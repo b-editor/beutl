@@ -14,7 +14,7 @@
                     <TextBlock VerticalAlignment="Center"
                                DockPanel.Dock="Right"
                                FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                Text="{Binding Description}" />
                     <controls:MarqueeTextBlock Text="{Binding DisplayName}" ToolTip.Tip="{Binding DisplayName}" />

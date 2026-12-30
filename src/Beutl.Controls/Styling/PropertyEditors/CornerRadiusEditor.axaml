@@ -84,7 +84,7 @@
                                         Width="12"
                                         Height="12"
                                         Margin="12,0"
-                                        BorderBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                        BorderBrush="{DynamicResource TextPrimaryBrush}"
                                         BorderThickness="2,2,0,0"
                                         CornerRadius="8,0,0,0" />
 
@@ -175,7 +175,7 @@
                                             Width="12"
                                             Height="12"
                                             Margin="12,0"
-                                            BorderBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                            BorderBrush="{DynamicResource TextPrimaryBrush}"
                                             BorderThickness="2,2,0,0"
                                             CornerRadius="8,0,0,0" />
 
@@ -234,7 +234,7 @@
         </Style>
 
         <Style Selector="^:settings">
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
             <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThemeThickness}" />
             <Setter Property="Padding" Value="12" />
             <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
@@ -334,7 +334,7 @@
                                                 Width="12"
                                                 Height="12"
                                                 Margin="12,0"
-                                                BorderBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                                BorderBrush="{DynamicResource TextPrimaryBrush}"
                                                 BorderThickness="2,2,0,0"
                                                 CornerRadius="8,0,0,0" />
 
@@ -402,7 +402,7 @@
                                             Width="12"
                                             Height="12"
                                             Margin="12,0"
-                                            BorderBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                            BorderBrush="{DynamicResource TextPrimaryBrush}"
                                             BorderThickness="2,2,0,0"
                                             CornerRadius="8,0,0,0" />
 
@@ -461,14 +461,14 @@
                 <Setter Property="Template" Value="{StaticResource UniformVectorFieldTemplate}" />
             </Style>
             <Style Selector="^:has-keyframes /template/ TextBox">
-                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource AnimatedBrush}" />
             </Style>
             <!--  Of several numbers the one that is edited has the outline.  -->
             <Style Selector="^:uniform:focus-any-textbox /template/ Border#FieldBorder">
                 <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
             </Style>
             <Style Selector="^:error /template/ Border#FieldBorder">
-                <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
             </Style>
         </Style>
 
@@ -489,7 +489,7 @@
         </Style>
 
         <Style Selector="^:error /template/ Border#PART_BackgroundBorder">
-            <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
         </Style>
 
         <Style Selector="^:not(:visible-left-button) /template/ Button#PART_LeftButton">

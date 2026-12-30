@@ -8,10 +8,10 @@
              is painted over the chrome, not measured, so using the keyboard does not move nearby controls. -->
         <ControlTheme x:Key="AgentCardActionTheme" TargetType="Button">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineOutlineBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="FocusAdorner" Value="{x:Null}" />
@@ -29,22 +29,22 @@
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}" />
                         <Border x:Name="KeyboardFocusRing" IsVisible="False" IsHitTestVisible="False"
-                                BorderBrush="{DynamicResource FocusStrokeColorOuterBrush}"
+                                BorderBrush="{DynamicResource AccentMarkBrush}"
                                 BorderThickness="2" CornerRadius="{TemplateBinding CornerRadius}" />
                     </Grid>
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:checked">
-                <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+                <Setter Property="Background" Value="{DynamicResource ItemSelectedBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Style>
             <Style Selector="^:pointerover:not(:checked)">
-                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+                <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
             </Style>
             <Style Selector="^:pressed:not(:checked)">
-                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
                 <Setter Property="Opacity" Value="0.85" />
             </Style>
             <Style Selector="^:focus-visible /template/ Border#KeyboardFocusRing">
@@ -64,7 +64,7 @@
                 </StackPanel>
                 <Border x:Name="BadgeBorder" Grid.Column="1" VerticalAlignment="Top" IsVisible="False"
                         Padding="6,2" CornerRadius="4"
-                        Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                        Background="{DynamicResource BlockFillBrush}">
                     <TextBlock x:Name="BadgeText" Classes="agent-caption" />
                 </Border>
             </Grid>

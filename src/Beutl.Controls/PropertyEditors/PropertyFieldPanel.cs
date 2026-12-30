@@ -102,7 +102,7 @@ public sealed partial class PropertyFieldPanel : Panel
                 Width = MarkSize,
                 Height = MarkSize,
                 IsHitTestVisible = false,
-                [!Shape.FillProperty] = new DynamicResourceExtension("AccentFillColorDefaultBrush"),
+                [!Shape.FillProperty] = new DynamicResourceExtension("AccentBrush"),
             };
             LogicalChildren.Add(_mark);
             VisualChildren.Add(_mark);
@@ -245,7 +245,7 @@ public sealed partial class PropertyFieldPanel : Panel
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
                 IsHitTestVisible = false,
-                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorSecondaryBrush"),
+                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextSecondaryBrush"),
             };
             LogicalChildren.Add(_mixedText);
             VisualChildren.Add(_mixedText);

@@ -70,7 +70,7 @@
                IsVisible="{Binding CanPickColor.Value}">
             <TextBlock x:Name="PickColorPrompt"
                        VerticalAlignment="Center"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
                        IsVisible="{Binding IsPickingColor.Value}"
                        Text="{x:Static lang:Strings.Curves_PickColorPrompt}"
                        TextWrapping="Wrap" />
@@ -89,7 +89,7 @@
                             Height="16"
                             VerticalAlignment="Center"
                             Background="{Binding PickedColorBrush.Value}"
-                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            BorderBrush="{DynamicResource LineOutlineBrush}"
                             BorderThickness="1"
                             CornerRadius="3" />
                     <TextBlock MinWidth="32"

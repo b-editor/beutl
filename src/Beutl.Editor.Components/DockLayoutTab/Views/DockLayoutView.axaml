@@ -18,7 +18,7 @@
         <Style Selector="TextBlock.section">
             <Setter Property="Margin" Value="12,10,12,4" />
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
     </UserControl.Styles>
 

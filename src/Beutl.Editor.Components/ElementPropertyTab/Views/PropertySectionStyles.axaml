@@ -2,7 +2,7 @@
     <!--  Fields that belong together, below a line that divides them from those above.  -->
     <Style Selector="Border.section">
         <Setter Property="Padding" Value="8,6,8,8" />
-        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />
     </Style>
     <!--  At the top of a tab, whose own edge divides enough.  -->
@@ -14,7 +14,7 @@
         <Setter Property="Height" Value="32" />
         <Setter Property="Padding" Value="0,6,0,0" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
     </Style>
     <!--  What a title has at the end of its row.  -->
     <Style Selector="Button.sectionButton">

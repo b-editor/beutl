@@ -68,7 +68,7 @@
         <Panel x:Name="content"
                Grid.Row="1"
                MinHeight="24">
-            <controls:TreeLineDecorator LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+            <controls:TreeLineDecorator LineBrush="{DynamicResource LineDividerBrush}">
                 <Panel>
                     <TextBlock Classes="unset"
                                IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}"

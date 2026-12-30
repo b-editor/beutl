@@ -65,7 +65,7 @@ internal sealed class FoldedTailNames : Control
     }
 
     private IBrush GetTextBrush()
-        => this.TryFindResource("TextFillColorPrimaryBrush", ActualThemeVariant, out object? found) && found is IBrush brush ? brush : Brushes.White;
+        => this.TryFindResource("TextPrimaryBrush", ActualThemeVariant, out object? found) && found is IBrush brush ? brush : Brushes.White;
 
     private FormattedText CreateText(string text, IBrush brush)
         => new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,

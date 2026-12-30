@@ -22,7 +22,7 @@
         <!--  A row of the queue, whose menu both its button and a right click open.  -->
         <DataTemplate x:Key="JobTemplate" x:DataType="vm:ExportJobViewModel">
             <Border MinHeight="52"
-                    Background="{DynamicResource PropertyFieldBackground}"
+                    Background="{DynamicResource FillRestBrush}"
                     CornerRadius="{DynamicResource ControlCornerRadius}">
                 <Border.ContextFlyout>
                     <MenuFlyout>
@@ -61,11 +61,11 @@
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                             <TextBlock Text="{Binding Title.Value}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title.Value}" />
                             <Panel Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                <icons:FluentIcon Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                                <icons:FluentIcon Foreground="{DynamicResource SuccessBrush}"
                                                   Icon="CheckmarkCircle"
                                                   IconVariant="Filled"
                                                   IsVisible="{Binding IsCompleted.Value}" />
-                                <icons:FluentIcon Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                <icons:FluentIcon Foreground="{DynamicResource ErrorBrush}"
                                                   Icon="ErrorCircle"
                                                   IconVariant="Filled"
                                                   IsVisible="{Binding IsFailed.Value}" />
@@ -122,7 +122,7 @@
                         <DataTemplate x:DataType="vm:ExportFieldOption">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="{Binding Text}" />
-                                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                            IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}"
                                            Text="{Binding Detail}" />
                             </StackPanel>
@@ -140,7 +140,7 @@
                 <TextBox.InnerRightContent>
                     <TextBlock Margin="4,0,0,0"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                IsVisible="{Binding ShowsUnit.Value}"
                                Text="{Binding Unit}" />
                 </TextBox.InnerRightContent>
@@ -153,18 +153,18 @@
     <UserControl.Styles>
         <Style Selector="TextBlock.small">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="TextBlock.failed">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
         </Style>
         <Style Selector="TextBlock.caution">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
         </Style>
         <Style Selector="TextBlock.title">
             <Setter Property="Height" Value="20" />
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
 
         <Style Selector="ItemsControl.fields, ItemsControl.rows">
@@ -186,21 +186,21 @@
             <Setter Property="Height" Value="40" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="Theme" Value="{StaticResource PropertyFieldButton}" />
             <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
         <Style Selector="Button.tab.selected">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
         <!--  What an export can be for.  -->
         <Style Selector="Button.purpose">
             <Setter Property="Height" Value="54" />
             <Setter Property="Theme" Value="{StaticResource PropertyFieldButton}" />
-            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+            <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
         </Style>
         <Style Selector="Button.purpose:pointerover">
-            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
+            <Setter Property="Background" Value="{DynamicResource FillHoverBrush}" />
         </Style>
         <Style Selector="Border.purpose">
             <Setter Property="Transitions">
@@ -215,7 +215,7 @@
         </Style>
         <Style Selector="Border.purpose.selected">
             <Setter Property="Background" Value="{DynamicResource ExportPurposeSelectedBackground}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         </Style>
 
         <!--  One of the options in a row.  -->
@@ -228,15 +228,15 @@
             <Setter Property="Height" Value="26" />
             <Setter Property="MinWidth" Value="44" />
             <Setter Property="Theme" Value="{StaticResource PropertyFieldButton}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="CornerRadius" Value="6" />
         </Style>
         <Style Selector="Button.option:pointerover">
-            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
+            <Setter Property="Background" Value="{DynamicResource FillHoverBrush}" />
         </Style>
         <Style Selector="Button.option.selected">
             <Setter Property="Background" Value="{DynamicResource PropertyFieldNumberPointerOver}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
         <Style Selector="Button.option > TextBlock">
             <Setter Property="Margin" Value="10,0" />
@@ -271,7 +271,7 @@
         <Style Selector="Button.act">
             <Setter Property="Theme" Value="{StaticResource PropertyFieldButton}" />
             <Setter Property="FontSize" Value="13" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
             <Setter Property="VerticalAlignment" Value="Top" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
@@ -281,14 +281,14 @@
     </UserControl.Styles>
 
     <Border Width="420"
-            Background="{DynamicResource MainWindowBackground}"
-            BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
+            Background="{DynamicResource SurfacePanelBrush}"
+            BorderBrush="{DynamicResource LineOutlineBrush}"
             BorderThickness="1"
             BoxShadow="0 24 64 0 #99000000"
             CornerRadius="12">
         <Grid RowDefinitions="Auto,*,Auto">
             <!--  The pages  -->
-            <Border BorderBrush="{DynamicResource TitleBarBottomBorderBrush}" BorderThickness="0,0,0,1">
+            <Border BorderBrush="{DynamicResource LineDividerBrush}" BorderThickness="0,0,0,1">
                 <Grid Margin="8,0,13,0" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="20">
                     <Button x:Name="exportTab"
                             Classes="tab"
@@ -308,7 +308,7 @@
                             Height="2"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Bottom"
-                            Background="{DynamicResource AccentFillColorDefaultBrush}"
+                            Background="{DynamicResource AccentBrush}"
                             CornerRadius="1"
                             IsHitTestVisible="False" />
                     <Button Grid.Column="3"
@@ -368,15 +368,15 @@
                                     <DataTemplate x:DataType="vm:ExportNoticeViewModel">
                                         <Grid Margin="7,0,11,0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                             <Panel Margin="0,2,0,0" VerticalAlignment="Top">
-                                                <icons:FluentIcon Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                <icons:FluentIcon Foreground="{DynamicResource WarningBrush}"
                                                                   Icon="Warning"
                                                                   IconVariant="Filled"
                                                                   IsVisible="{Binding IsWarning}" />
-                                                <icons:FluentIcon Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                <icons:FluentIcon Foreground="{DynamicResource TextSecondaryBrush}"
                                                                   Icon="Info"
                                                                   IconVariant="Filled"
                                                                   IsVisible="{Binding IsInfo}" />
-                                                <icons:FluentIcon Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                <icons:FluentIcon Foreground="{DynamicResource TextSecondaryBrush}"
                                                                   Icon="Clock"
                                                                   IsVisible="{Binding IsPending}" />
                                             </Panel>
@@ -456,7 +456,7 @@
                                         <DockPanel>
                                             <icons:FluentIcon Margin="0,0,9,0"
                                                               DockPanel.Dock="Right"
-                                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
                                                               Icon="Folder" />
                                             <propertyEditors:PropertyFieldPanel Margin="0,0,10,0">
                                                 <TextBlock Text="{x:Static lang:ExportStrings.Folder}" Theme="{StaticResource PropertyFieldName}" />
@@ -512,7 +512,7 @@
                                             <icons:FluentIcon Margin="0,0,11,0"
                                                               DockPanel.Dock="Right"
                                                               FontSize="12"
-                                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                              Foreground="{DynamicResource TextSecondaryBrush}"
                                                               Icon="ChevronDown" />
                                             <propertyEditors:PropertyFieldPanel Margin="0,0,10,0">
                                                 <TextBlock Text="{x:Static lang:ExportStrings.ExportOn}" Theme="{StaticResource PropertyFieldName}" />
@@ -529,7 +529,7 @@
                                         <icons:FluentIcon Margin="0,0,11,0"
                                                           DockPanel.Dock="Right"
                                                           FontSize="12"
-                                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                          Foreground="{DynamicResource TextSecondaryBrush}"
                                                           Icon="ChevronRight" />
                                         <TextBlock Margin="8,0,10,0"
                                                    VerticalAlignment="Center"
@@ -632,7 +632,7 @@
                                     </ComboBox>
                                 </Border>
                                 <TextBlock FontSize="13"
-                                           Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                           Foreground="{DynamicResource WarningBrush}"
                                            IsVisible="{Binding Output.SupersampleWarning.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                                            Text="{Binding Output.SupersampleWarning.Value}"
                                            TextWrapping="Wrap" />
@@ -674,7 +674,7 @@
                                 </Border>
                                 <Grid Margin="7,0,11,0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                     <icons:FluentIcon VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                                                      Foreground="{DynamicResource SuccessBrush}"
                                                       Icon="CheckmarkCircle"
                                                       IconVariant="Filled" />
                                     <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Title.Value}" TextTrimming="CharacterEllipsis" />
@@ -696,14 +696,14 @@
                             <StackPanel IsVisible="{Binding IsFailed.Value, FallbackValue=False}" Spacing="8">
                                 <StackPanel Margin="7,0,0,0" Orientation="Horizontal" Spacing="8">
                                     <icons:FluentIcon VerticalAlignment="Center"
-                                                      Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                                      Foreground="{DynamicResource ErrorBrush}"
                                                       Icon="ErrorCircle"
                                                       IconVariant="Filled" />
                                     <TextBlock Text="{x:Static lang:ExportStrings.FailedTitle}" />
                                 </StackPanel>
                                 <TextBlock Margin="31,0,11,0"
                                            FontSize="13"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                            Text="{Binding Status.Value}"
                                            TextWrapping="Wrap" />
                                 <UniformGrid ColumnSpacing="8" Columns="2">
@@ -750,7 +750,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="output:RunningOutputViewModel">
                                         <Border MinHeight="52"
-                                                Background="{DynamicResource PropertyFieldBackground}"
+                                                Background="{DynamicResource FillRestBrush}"
                                                 CornerRadius="{DynamicResource ControlCornerRadius}">
                                             <Grid ColumnDefinitions="Auto,*,Auto">
                                                 <Border Width="64"
@@ -812,9 +812,9 @@
                                         Spacing="8">
                                 <icons:FluentIcon HorizontalAlignment="Center"
                                                   FontSize="24"
-                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                  Foreground="{DynamicResource TextFaintBrush}"
                                                   Icon="ArrowExport" />
-                                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                            Text="{x:Static lang:ExportStrings.EmptyQueue}"
                                            TextAlignment="Center"
                                            TextWrapping="Wrap" />
@@ -826,7 +826,7 @@
 
             <!--  Starts the export  -->
             <Border Grid.Row="2"
-                    BorderBrush="{DynamicResource TitleBarBottomBorderBrush}"
+                    BorderBrush="{DynamicResource LineDividerBrush}"
                     BorderThickness="0,1,0,0"
                     IsVisible="{Binding HasExportFooter.Value}">
                 <Grid Margin="7,8"
@@ -853,7 +853,7 @@
                 </Grid>
             </Border>
             <Border Grid.Row="2"
-                    BorderBrush="{DynamicResource TitleBarBottomBorderBrush}"
+                    BorderBrush="{DynamicResource LineDividerBrush}"
                     BorderThickness="0,1,0,0"
                     IsVisible="{Binding HasQueueFooter.Value}">
                 <Grid Margin="7,8"

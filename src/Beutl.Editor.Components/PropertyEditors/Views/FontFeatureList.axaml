@@ -11,7 +11,7 @@
                     <StackPanel>
                         <TextBlock Margin="8,8,8,4"
                                    FontSize="12"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    Text="{Binding Name}" />
                         <ItemsControl ItemsSource="{Binding Rows}">
                             <ItemsControl.ItemTemplate>

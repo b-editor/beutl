@@ -7,15 +7,7 @@
                     xmlns:sty="using:FluentAvalonia.Styling"
                     xmlns:viewModel="using:Beutl.Editor.Components.GraphEditorTab.ViewModels">
     <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-            <SolidColorBrush x:Key="GraphEditorBackgroundBrush">#F5F5F5</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorGridLineBrush">#19000000</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorScaleTextBrush">#E4000000</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorControlPointFillBrush">#E0EAF5</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorControlPointStrokeBrush">#4080D0</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorHandleLineBrush">#80606060</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorKeyFrameBrush">#FF8C3D</SolidColorBrush>
-        </ResourceDictionary>
+        <!--  The light theme and the default dark one take these from their color tokens (FluentColorResources).  -->
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="GraphEditorBackgroundBrush">#1E1E1E</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorGridLineBrush">#28FFFFFF</SolidColorBrush>

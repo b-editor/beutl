@@ -31,7 +31,7 @@ internal abstract class AgentFormFieldEditor
     protected AgentFormFieldEditor(AgentUiFormField field)
     {
         Field = field;
-        _error.Bind(TextBlock.ForegroundProperty, _error.GetResourceObservable("SystemFillColorCriticalBrush"));
+        _error.Bind(TextBlock.ForegroundProperty, _error.GetResourceObservable("ErrorBrush"));
     }
 
     public AgentUiFormField Field { get; }
@@ -87,7 +87,7 @@ internal abstract class AgentFormFieldEditor
             Background = new SolidColorBrush(Color.FromUInt32(argb)),
             VerticalAlignment = VerticalAlignment.Center
         };
-        swatch.Bind(Border.BorderBrushProperty, swatch.GetResourceObservable("ControlStrongStrokeColorDefaultBrush"));
+        swatch.Bind(Border.BorderBrushProperty, swatch.GetResourceObservable("LineStrongBrush"));
         return swatch;
     }
 
@@ -313,7 +313,7 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
                 ClipToBounds = true,
                 Child = new Panel { Children = { image, placeholder } }
             };
-            preview.Bind(Border.BackgroundProperty, preview.GetResourceObservable("ControlAltFillColorTertiaryBrush"));
+            preview.Bind(Border.BackgroundProperty, preview.GetResourceObservable("BlockFillBrush"));
             text.MaxWidth = 128;
             return new StackPanel { Spacing = 5, Children = { preview, text } };
         }
@@ -346,7 +346,7 @@ internal sealed class AgentFormChoiceEditor : AgentFormFieldEditor
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
-        frame.Bind(Border.BorderBrushProperty, frame.GetResourceObservable("TextFillColorSecondaryBrush"));
+        frame.Bind(Border.BorderBrushProperty, frame.GetResourceObservable("TextSecondaryBrush"));
         return new Panel { Width = box, Height = box, VerticalAlignment = VerticalAlignment.Center, Children = { frame } };
     }
 }
@@ -470,7 +470,7 @@ internal sealed class AgentFormColorEditor : AgentFormFieldEditor
             BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center
         };
-        _swatch.Bind(Border.BorderBrushProperty, _swatch.GetResourceObservable("ControlStrongStrokeColorDefaultBrush"));
+        _swatch.Bind(Border.BorderBrushProperty, _swatch.GetResourceObservable("LineStrongBrush"));
         Button = new Button
         {
             Name = "FormColorButton",
@@ -511,7 +511,7 @@ internal sealed class AgentFormColorEditor : AgentFormFieldEditor
         }
         else
         {
-            _swatch.Bind(Border.BackgroundProperty, _swatch.GetResourceObservable("ControlAltFillColorTertiaryBrush"));
+            _swatch.Bind(Border.BackgroundProperty, _swatch.GetResourceObservable("BlockFillBrush"));
             _text.Text = AgentStrings.SurfaceFormPickColor;
             _text.Classes.Set("agent-caption", true);
         }

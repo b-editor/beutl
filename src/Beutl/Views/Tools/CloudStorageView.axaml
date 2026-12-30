@@ -48,16 +48,16 @@
                             Spacing="12">
                     <Border Width="48"
                             Height="48"
-                            Background="{DynamicResource TextFillColorTertiaryBrush}"
+                            Background="{DynamicResource TextFaintBrush}"
                             CornerRadius="8" />
                     <StackPanel Spacing="6">
                         <Border Width="64"
                                 Height="8"
-                                Background="{DynamicResource TextFillColorTertiaryBrush}"
+                                Background="{DynamicResource TextFaintBrush}"
                                 CornerRadius="4" />
                         <Border Width="42"
                                 Height="8"
-                                Background="{DynamicResource TextFillColorTertiaryBrush}"
+                                Background="{DynamicResource TextFaintBrush}"
                                 CornerRadius="4" />
                     </StackPanel>
                 </StackPanel>
@@ -69,13 +69,13 @@
                   ColumnDefinitions="24,8,*">
                 <Border Width="20"
                         Height="20"
-                        Background="{DynamicResource TextFillColorTertiaryBrush}"
+                        Background="{DynamicResource TextFaintBrush}"
                         CornerRadius="4" />
                 <Border Grid.Column="2"
                         Width="160"
                         Height="8"
                         HorizontalAlignment="Left"
-                        Background="{DynamicResource TextFillColorTertiaryBrush}"
+                        Background="{DynamicResource TextFaintBrush}"
                         CornerRadius="4" />
             </Grid>
         </DataTemplate>
@@ -85,7 +85,7 @@
             <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}" />
         </Style>
         <Style Selector="ui|FAMenuFlyoutItem.storage-destructive">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
         </Style>
         <Style Selector="ui|FAMenuFlyoutItem.storage-hint /template/ TextBlock">
             <Setter Property="MaxWidth" Value="230" />
@@ -157,7 +157,7 @@
             <TextBlock x:Name="ErrorText"
                        Grid.Row="1"
                        Margin="8,4"
-                       Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                       Foreground="{DynamicResource ErrorBrush}"
                        IsVisible="{Binding Error.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                        Text="{Binding Error.Value}"
                        TextWrapping="Wrap" />
@@ -190,7 +190,7 @@
             </ctrls:EmptyState>
             <StackPanel Grid.Row="3" Spacing="4">
                 <TextBlock Margin="8,4"
-                           Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                           Foreground="{DynamicResource ErrorBrush}"
                            IsVisible="{Binding ActionError.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Text="{Binding ActionError.Value}"
                            TextWrapping="Wrap" />
@@ -199,7 +199,7 @@
                              IsVisible="{Binding ShowBackgroundProgress.Value}" />
                 <Border Margin="8"
                         Padding="8"
-                        BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                        BorderBrush="{DynamicResource LineDividerBrush}"
                         BorderThickness="1"
                         CornerRadius="4"
                         IsVisible="{Binding DetailsItem.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -262,7 +262,7 @@
                       ColumnSpacing="8"
                       IsVisible="{Binding LoadMoreError.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                     <TextBlock VerticalAlignment="Center"
-                               Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                               Foreground="{DynamicResource ErrorBrush}"
                                Text="{Binding LoadMoreError.Value}"
                                TextWrapping="Wrap" />
                     <Button Grid.Column="1"
@@ -284,7 +284,7 @@
                             Spacing="4">
                     <TextBlock x:Name="UsageText"
                                FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                Text="{Binding UsageText.Value}"
                                TextWrapping="Wrap" />
                     <ProgressBar Height="2"

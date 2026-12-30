@@ -38,12 +38,12 @@
                                 <TextBlock Text="{Binding Name}" />
 
                                 <TextBlock Grid.Row="2"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                            Text="{Binding VideoExtensions}"
                                            Theme="{StaticResource CaptionTextBlockStyle}" />
 
                                 <TextBlock Grid.Row="4"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                            Text="{Binding AudioExtensions}"
                                            Theme="{StaticResource CaptionTextBlockStyle}" />
                             </Grid>

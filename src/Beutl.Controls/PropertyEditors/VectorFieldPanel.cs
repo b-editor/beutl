@@ -253,7 +253,7 @@ internal sealed partial class VectorFieldPanel : Panel
 
         _letters ??= Add(new VectorLetters
         {
-            [!VectorLetters.ForegroundProperty] = new DynamicResourceExtension("TextFillColorTertiaryBrush"),
+            [!VectorLetters.ForegroundProperty] = new DynamicResourceExtension("TextFaintBrush"),
         });
         // A letter gives way to a number that needs its place.
         _letters.Starts = [.. letters.Select((letter, i) =>
@@ -403,7 +403,7 @@ internal sealed partial class VectorFieldPanel : Panel
     {
         for (int i = 0; !IsTable && i < Count - 1; i++)
         {
-            if (_separators.Count == i) _separators.Add(AddText("TextFillColorTertiaryBrush"));
+            if (_separators.Count == i) _separators.Add(AddText("TextFaintBrush"));
             _separators[i].Text = Separator;
             _separators[i].IsVisible = Editor is not { } editor || (editor.EditedNumber != i && (editor.LitNumbers & (1 << i)) == 0);
         }
@@ -414,7 +414,7 @@ internal sealed partial class VectorFieldPanel : Panel
             if (isMixed && _mixedTexts.Count <= i)
             {
                 while (_mixedTexts.Count <= i)
-                    _mixedTexts.Add(AddText("TextFillColorSecondaryBrush"));
+                    _mixedTexts.Add(AddText("TextSecondaryBrush"));
             }
 
             Box(i).Opacity = isMixed ? 0 : 1;
@@ -427,7 +427,7 @@ internal sealed partial class VectorFieldPanel : Panel
         string? names = IsTable ? null : Editor?.LitNames;
         if (names is null && _label is null) return;
 
-        _label ??= AddText("TextFillColorPrimaryBrush");
+        _label ??= AddText("TextPrimaryBrush");
         _label.Text = names;
         _label.IsVisible = names is not null && LabelEnd() <= _firstNumber - LightPadding;
     }

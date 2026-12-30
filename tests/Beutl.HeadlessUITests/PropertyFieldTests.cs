@@ -414,7 +414,7 @@ public sealed class PropertyFieldTests
         DataValidationErrors.SetErrors(box, ["What is wrong."]);
         HeadlessTestHelpers.Render(2);
         Assert.That(Text(box, "What is wrong.").IsEffectivelyVisible, Is.True);
-        Assert.That(ColorOf(input.Foreground), Is.EqualTo(ColorOf((IBrush)box.FindResource(box.ActualThemeVariant, "SystemFillColorCriticalBrush")!)));
+        Assert.That(ColorOf(input.Foreground), Is.EqualTo(ColorOf((IBrush)box.FindResource(box.ActualThemeVariant, "ErrorBrush")!)));
     }
 
     // A text box has a light fill with dark text there, where a field has no fill.

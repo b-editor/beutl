@@ -65,7 +65,7 @@
                 <views:AgentShimmerTextBlock x:Name="ToolHeading" Grid.Column="1" Classes="agent-tool-heading" Classes.running="{Binding IsInProgress}"
                                              IsLive="{Binding IsInProgress}" VerticalAlignment="Center" Text="{Binding Heading}"
                                              MaxLines="1" TextTrimming="CharacterEllipsis" />
-                <Border Grid.Column="2" CornerRadius="4" Padding="5,1" Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                <Border Grid.Column="2" CornerRadius="4" Padding="5,1" Background="{DynamicResource BlockFillBrush}"
                         VerticalAlignment="Center" IsVisible="{Binding ShowsServerName}">
                     <TextBlock Text="{Binding ServerName}" Classes="agent-caption agent-disclosure-label" MaxWidth="68" TextTrimming="CharacterEllipsis" />
                 </Border>
@@ -86,16 +86,16 @@
                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                         <views:AgentShimmerTextBlock Text="{Binding Title}" IsLive="{Binding IsInProgress}"
                                                      FontSize="12.5" TextTrimming="CharacterEllipsis"
-                                                     MutedBrush="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                     MutedBrush="{DynamicResource TextSecondaryBrush}" />
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                             <TextBlock Text="{Binding WorkKindLabel}" Classes="agent-caption" MaxWidth="112" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="1" Text="{Binding WorkPreview}" Classes="agent-caption" TextTrimming="CharacterEllipsis"
-                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                       Foreground="{DynamicResource TextFaintBrush}" />
                         </Grid>
                     </StackPanel>
                     <Border Grid.Column="2" IsVisible="{Binding HasChildTools}" Padding="5,1" VerticalAlignment="Center"
                             CornerRadius="{DynamicResource ControlCornerRadius}" ToolTip.Tip="{Binding ChildToolCountLabel}"
-                            Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                            Background="{DynamicResource BlockFillBrush}">
                         <TextBlock Text="{Binding ChildToolCount}" Classes="agent-caption" />
                     </Border>
                     <Panel Grid.Column="3" Classes="agent-task-actions" VerticalAlignment="Center">
@@ -125,13 +125,13 @@
                                         IsVisible="{Binding HasThumbnail}"
                                         Click="OnOpenToolImage" ToolTip.Tip="{x:Static lang:AgentStrings.OpenImagePreview}"
                                         AutomationProperties.Name="{x:Static lang:AgentStrings.OpenImagePreview}">
-                                    <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" ClipToBounds="True">
+                                    <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource LineOutlineBrush}" ClipToBounds="True">
                                         <Image Source="{Binding Thumbnail}" Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="156" />
                                     </Border>
                                 </Button>
                                 <TextBlock Text="{x:Static lang:AgentStrings.ToolImageUnavailable}"
                                            IsVisible="{Binding HasNoThumbnail}"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                            TextWrapping="Wrap" />
                             </Grid>
                         </DataTemplate>
@@ -148,7 +148,7 @@
             <controls:RevealHost.ChildTemplate>
                 <Template>
                     <Border Margin="9,4,0,2" Padding="9,6" CornerRadius="{DynamicResource ControlCornerRadius}"
-                            Background="{DynamicResource ControlAltFillColorSecondaryBrush}">
+                            Background="{DynamicResource BlockFillBrush}">
                         <ScrollViewer x:Name="ToolDetailsScroll" MaxHeight="260" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ToolDetails}" />
                         </ScrollViewer>

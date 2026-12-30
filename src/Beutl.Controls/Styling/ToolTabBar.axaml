@@ -11,7 +11,7 @@
     <ControlTheme x:Key="{x:Type local:ToolTabBar}" TargetType="local:ToolTabBar">
         <Setter Property="MinHeight" Value="{DynamicResource ToolTabBarMinHeight}" />
         <Setter Property="Padding" Value="{DynamicResource ToolTabBarPadding}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
         <Setter Property="BorderThickness" Value="{DynamicResource ToolTabBarBorderThickness}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -51,7 +51,7 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
 
         <Style Selector="^:pointerover /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
     </ControlTheme>
 
@@ -74,7 +74,7 @@
                   BasedOn="{StaticResource ExpanderToggleButtonDownTheme}"
                   TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
         <Setter Property="BorderThickness" Value="{DynamicResource ToolTabBarBorderThickness}" />
         <Setter Property="Padding" Value="{DynamicResource ToolTabBarPadding}" />
         <Setter Property="CornerRadius" Value="0" />

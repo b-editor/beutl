@@ -18,7 +18,7 @@
                 <ProgressBar IsIndeterminate="{Binding IsProgressBarVisible.Value}" IsVisible="{Binding IsProgressBarVisible.Value}" />
                 <SelectableTextBlock Text="{Binding Message.Value}" TextWrapping="WrapWithOverflow" />
 
-                <TextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                <TextBlock Foreground="{DynamicResource ErrorBrush}"
                            IsVisible="{Binding ErrorMessage.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Text="{Binding ErrorMessage.Value}"
                            TextWrapping="WrapWithOverflow" />

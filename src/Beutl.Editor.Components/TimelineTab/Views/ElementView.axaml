@@ -68,7 +68,7 @@
             </Style>
             <!--  Behind pictures or a waveform the element is dark, with a tint of its color; see mediaTint.  -->
             <Style Selector="Border#border.on-media">
-                <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+                <Setter Property="Background" Value="{DynamicResource SurfacePanelBrush}" />
             </Style>
             <Style Selector="Border#veil">
                 <Setter Property="Opacity" Value="0" />
@@ -106,7 +106,7 @@
                 <Setter Property="BorderBrush" Value="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}" />
             </Style>
             <Style Selector="Border#border.drop-target">
-                <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
             </Style>
         </Border.Styles>
         <Border.ContextFlyout>
@@ -532,7 +532,7 @@
 
             <!--  The same around the element that takes what is dragged.  -->
             <Border x:Name="dropRing"
-                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource AccentBrush}"
                     BorderThickness="1"
                     CornerRadius="3"
                     IsHitTestVisible="False"
@@ -609,8 +609,8 @@
                         <Setter Property="Stroke" Value="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}" />
                     </Style>
                     <Style Selector="v|ElementKeyFrameMarks.on-media">
-                        <Setter Property="Fill" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <Setter Property="Stroke" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+                        <Setter Property="Fill" Value="{DynamicResource TextPrimaryBrush}" />
+                        <Setter Property="Stroke" Value="{DynamicResource SurfacePanelBrush}" />
                     </Style>
                 </v:ElementKeyFrameMarks.Styles>
             </v:ElementKeyFrameMarks>
@@ -648,7 +648,7 @@
                   would show through the name on it.  -->
             <Border x:Name="veil"
                     Margin="-1"
-                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                    Background="{DynamicResource SurfacePanelBrush}"
                     IsHitTestVisible="False">
                 <Border.Transitions>
                     <Transitions>

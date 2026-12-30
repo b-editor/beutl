@@ -30,11 +30,11 @@
                     <StackPanel IsVisible="{Binding #HostedSource.IsSelected}" Spacing="8">
                         <repo:HostedRepositoryPicker DataContext="{Binding Picker}" />
                         <Border Padding="8,6" CornerRadius="6"
-                                Background="{DynamicResource ControlAltFillColorSecondaryBrush}"
+                                Background="{DynamicResource BlockFillBrush}"
                                 IsVisible="{Binding Revision.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                 <icons:FluentIcon Icon="BranchFork" FontSize="14" VerticalAlignment="Center"
-                                                  Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                  Foreground="{DynamicResource AccentTextBrush}" />
                                 <TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap"
                                            Text="{Binding Revision.Value, StringFormat={x:Static lang:Strings.HostedGit_RevisionFormat}}" />
                             </Grid>
@@ -47,18 +47,18 @@
                     </StackPanel>
                 </StackPanel>
                 <StackPanel Spacing="8">
-                    <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                    <Border Height="1" Background="{DynamicResource LineDividerBrush}" />
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                         <TextBlock FontWeight="SemiBold" Text="{x:Static lang:Strings.DestinationToSaveTo}" />
                         <SelectableTextBlock Grid.Column="1" Text="{Binding Destination.Value}"
                                              IsVisible="{Binding Destination.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                                              FontSize="12" TextAlignment="Right" VerticalAlignment="Center"
                                              TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Destination.Value}"
-                                             Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                             Foreground="{DynamicResource TextSecondaryBrush}" />
                     </Grid>
                     <StackPanel Spacing="4">
                         <TextBlock FontSize="12" Text="{x:Static lang:Strings.HostedGit_ParentFolder}"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <TextBox Text="{Binding ParentFolder.Value, Mode=TwoWay}"
                                      AutomationProperties.Name="{x:Static lang:Strings.HostedGit_ParentFolder}" />
@@ -67,7 +67,7 @@
                     </StackPanel>
                     <StackPanel Spacing="4">
                         <TextBlock FontSize="12" Text="{x:Static lang:Strings.HostedGit_FolderName}"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                         <TextBox Text="{Binding FolderName.Value, Mode=TwoWay}"
                                  AutomationProperties.Name="{x:Static lang:Strings.HostedGit_FolderName}" />
                     </StackPanel>
@@ -83,7 +83,7 @@
             </Grid>
             <TextBlock Text="{Binding Error.Value}" TextWrapping="Wrap"
                        IsVisible="{Binding Error.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                       Foreground="{DynamicResource ErrorBrush}" />
         </StackPanel>
     </ScrollViewer>
 </repo:OperationDialog>

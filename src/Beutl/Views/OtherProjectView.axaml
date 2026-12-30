@@ -39,7 +39,7 @@
                        TextWrapping="Wrap"
                        Theme="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock HorizontalAlignment="Center"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
                        Text="{Binding ComputerName}"
                        TextAlignment="Center"
                        TextWrapping="Wrap" />
@@ -54,7 +54,7 @@
                     Spacing="12">
             <icons:FluentIcon HorizontalAlignment="Center"
                               FontSize="32"
-                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                              Foreground="{DynamicResource TextSecondaryBrush}"
                               Icon="{Binding Notice.Value.ShownIcon, FallbackValue=Warning}" />
             <TextBlock HorizontalAlignment="Center"
                        Text="{Binding Notice.Value.Text}"

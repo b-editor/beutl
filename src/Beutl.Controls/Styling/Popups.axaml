@@ -51,7 +51,7 @@
     <!--  The title of some of its fields.  -->
     <ControlTheme x:Key="PopupSectionTitle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
     </ControlTheme>
 
     <!--  The head is 40 px high and is what the popup is dragged by. Its last button is as far from the

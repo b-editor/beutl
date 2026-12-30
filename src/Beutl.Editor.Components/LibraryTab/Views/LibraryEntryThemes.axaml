@@ -25,13 +25,13 @@
                                    TextAlignment="Center"
                                    TextTrimming="CharacterEllipsis" />
                         <Panel Name="PART_Frame">
-                            <Border Background="{DynamicResource PropertyFieldBackground}"
+                            <Border Background="{DynamicResource FillRestBrush}"
                                     ClipToBounds="True"
                                     CornerRadius="8">
                                 <local:LibraryPicture Entry="{Binding}" IsPlaying="{TemplateBinding IsPlaying}" />
                             </Border>
                             <Border Name="PART_Ring"
-                                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                    BorderBrush="{DynamicResource AccentBrush}"
                                     BorderThickness="1"
                                     CornerRadius="8"
                                     IsHitTestVisible="False"
@@ -42,7 +42,7 @@
                                     Margin="7"
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Top"
-                                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                    Background="{DynamicResource SurfacePanelBrush}"
                                     CornerRadius="5"
                                     IsHitTestVisible="False"
                                     IsVisible="False">
@@ -126,7 +126,7 @@
                     <Grid ColumnDefinitions="40,*,Auto,Auto">
                         <Border Height="22.5"
                                 VerticalAlignment="Center"
-                                Background="{DynamicResource PropertyFieldBackground}"
+                                Background="{DynamicResource FillRestBrush}"
                                 ClipToBounds="True"
                                 CornerRadius="4">
                             <local:LibraryPicture Entry="{Binding}"
@@ -176,7 +176,7 @@
         <Style Selector="^:pointerover, ^:focus-visible">
             <Setter Property="IsPlaying" Value="True" />
             <Style Selector="^ /template/ Border#PART_Root">
-                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                <Setter Property="Background" Value="{DynamicResource BlockFillBrush}" />
             </Style>
             <Style Selector="^ /template/ icons|FluentIcon#PART_PinnedMark">
                 <Setter Property="IsVisible" Value="False" />

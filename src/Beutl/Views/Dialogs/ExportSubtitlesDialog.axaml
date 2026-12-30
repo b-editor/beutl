@@ -24,7 +24,7 @@
                 <StackPanel x:Name="LayerOptions" />
             </ScrollViewer>
             <TextBlock x:Name="NoLayersMessage" Margin="24,0,0,0"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
                        Text="{x:Static lang:Strings.ExportSubtitles_NoLayers}" TextWrapping="Wrap" />
         </StackPanel>
 

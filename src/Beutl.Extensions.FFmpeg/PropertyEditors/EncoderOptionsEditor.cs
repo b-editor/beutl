@@ -52,8 +52,8 @@ internal sealed class EncoderOptionsEditor : UserControl
         IsEnabled = !model.IsReadOnly;
         _status.Bind(ThemeProperty, new DynamicResourceExtension("LabelTextBlockStyle"));
         _warning.Bind(ThemeProperty, new DynamicResourceExtension("ErrorTextBlockStyle"));
-        _bitrateNote.Bind(ForegroundProperty, new DynamicResourceExtension("SystemFillColorCautionBrush"));
-        _summary.Bind(ForegroundProperty, new DynamicResourceExtension("TextFillColorSecondaryBrush"));
+        _bitrateNote.Bind(ForegroundProperty, new DynamicResourceExtension("WarningBrush"));
+        _summary.Bind(ForegroundProperty, new DynamicResourceExtension("TextSecondaryBrush"));
         _add = IconButton(Icon.Add, Strings.EncoderOptionsAdd, "AddEncoderOption");
         _optionName.Header = Strings.EncoderOptionsOptionName;
         _optionName.MenuContent = _add;

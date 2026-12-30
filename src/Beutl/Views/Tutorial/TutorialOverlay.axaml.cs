@@ -193,7 +193,7 @@ public partial class TutorialOverlay : UserControl
             var border = new Border
             {
                 Classes = { "tutorial-highlight" },
-                BorderBrush = Application.Current?.FindResource("AccentFillColorDefaultBrush") as IBrush,
+                BorderBrush = Application.Current?.FindResource("AccentBrush") as IBrush,
                 BorderThickness = new Thickness(2),
                 CornerRadius = Application.Current?.FindResource("ControlCornerRadius") is CornerRadius cornerRadius
                     ? cornerRadius

@@ -108,7 +108,7 @@
                                                          IsBottom="{Binding IsCombineRangeEnd.Value}"
                                                          IsTop="{Binding IsCombineBoundary.Value}"
                                                          IsVisible="{Binding IsInCombineRange.Value}"
-                                                         Stroke="{DynamicResource AccentFillColorDefaultBrush}">
+                                                         Stroke="{DynamicResource AccentBrush}">
                                     <views:CombineRangeFrame.Fill>
                                         <SolidColorBrush Opacity="0.08" Color="{DynamicResource SystemAccentColor}" />
                                     </views:CombineRangeFrame.Fill>
@@ -118,7 +118,7 @@
                                                Margin="12,10,12,0"
                                                FontSize="12"
                                                FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                               Foreground="{DynamicResource AccentTextBrush}"
                                                IsVisible="{Binding ShowsCombineHeader.Value}"
                                                Text="{Binding CombineHeaderText.Value}"
                                                TextWrapping="Wrap" />
@@ -149,7 +149,7 @@
                                                        TextTrimming="CharacterEllipsis"
                                                        ToolTip.Tip="{Binding OriginToolTip}">
                                                 <!--  In one line, as a space between runs is a space in the text.  -->
-                                                <Run Text="{Binding AuthorAndRelativeDate}" /><Run Text="{Binding ComputerSeparator}" /><Run Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="{Binding Commit.Computer}" />
+                                                <Run Text="{Binding AuthorAndRelativeDate}" /><Run Text="{Binding ComputerSeparator}" /><Run Foreground="{DynamicResource TextPrimaryBrush}" Text="{Binding Commit.Computer}" />
                                             </TextBlock>
                                             <Border Grid.Row="1"
                                                     Grid.Column="1"
@@ -188,7 +188,7 @@
         <Border x:Name="CombineBar"
                 Grid.Row="2"
                 Padding="12"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderBrush="{DynamicResource LineDividerBrush}"
                 BorderThickness="0,1,0,0"
                 IsVisible="{Binding IsCombining.Value}">
             <Grid x:Name="CombineFooterLayout"

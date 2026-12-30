@@ -31,11 +31,11 @@
         <Style Selector="TextBlock.sectionHeader">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
         <Style Selector="TextBlock.secondary">
             <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
     </UserControl.Styles>
     <Grid Name="panel" RowDefinitions="Auto,*" ColumnDefinitions="*,240">
@@ -83,9 +83,9 @@
             </Grid>
         </controls:ToolTabBar>
         <Panel x:Name="Viewport" Grid.Row="1" ClipToBounds="True"
-               Background="{DynamicResource SolidBackgroundFillColorTertiaryBrush}">
+               Background="{DynamicResource SurfacePopupBrush}">
             <Path Name="path"
-                  Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                  Fill="{DynamicResource TextPrimaryBrush}"
                   RenderTransform="{Binding #root.Matrix, Converter={x:Static convert:MatrixToTransformConverter.Instance}}"
                   RenderTransformOrigin="0%,0%"
                   StrokeThickness="2" />
@@ -150,8 +150,8 @@
                        Text="{x:Static lang:Strings.PathEditor_EmptyHint}" />
         </Panel>
         <Border x:Name="Inspector" Grid.Row="1" Grid.Column="1"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="1,0,0,0"
-                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+                BorderBrush="{DynamicResource LineDividerBrush}" BorderThickness="1,0,0,0"
+                Background="{DynamicResource SurfacePanelBrush}">
             <ScrollViewer x:Name="PropertiesScroll" HorizontalScrollBarVisibility="Disabled">
                 <Border x:Name="PointProperties" Padding="0,8">
                     <StackPanel Spacing="12">
@@ -184,7 +184,7 @@
                                              Tag="Symmetry"
                                              ToolTip.Tip="{x:Static lang:Strings.PathEditor_MirrorBoth}">
                                     <Path Width="16" Height="16" Stretch="Uniform"
-                                          Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                                          Fill="{DynamicResource TextPrimaryBrush}"
                                           Data="{StaticResource PathEditor_Symmetry}" />
                                 </RadioButton>
                                 <RadioButton usage:UsageTracking.Feature="PathEditor.DragMode.Asymmetry"
@@ -196,7 +196,7 @@
                                              Tag="Asymmetry"
                                              ToolTip.Tip="{x:Static lang:Strings.PathEditor_MirrorAngle}">
                                     <Path Width="16" Height="16" Stretch="Uniform"
-                                          Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                                          Fill="{DynamicResource TextPrimaryBrush}"
                                           Data="{StaticResource PathEditor_Asymmetry}" />
                                 </RadioButton>
                                 <RadioButton usage:UsageTracking.Feature="PathEditor.DragMode.Separately"
@@ -208,13 +208,13 @@
                                              Tag="Separately"
                                              ToolTip.Tip="{x:Static lang:Strings.PathEditor_Independent}">
                                     <Path Width="16" Height="16" Stretch="Uniform"
-                                          Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                                          Fill="{DynamicResource TextPrimaryBrush}"
                                           Data="{StaticResource PathEditor_Separately}" />
                                 </RadioButton>
                             </StackPanel>
                         </StackPanel>
                         <Border x:Name="ToolGroupSeparator" Height="1" Margin="8,0"
-                                Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                                Background="{DynamicResource LineDividerBrush}" />
                         <StackPanel Margin="8,0" Spacing="4">
                             <TextBlock Classes="sectionHeader" Text="{x:Static lang:Strings.PathEditor_Display}" />
                             <StackPanel x:Name="DisplayTools" Spacing="4">

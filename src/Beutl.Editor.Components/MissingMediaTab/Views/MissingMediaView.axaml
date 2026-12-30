@@ -12,14 +12,14 @@
     <UserControl.Styles>
         <Style Selector="TextBlock.secondary">
             <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="Border.mediaRow">
             <Setter Property="Padding" Value="12,10" />
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="Border.mediaRow:pointerover">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
         <Style Selector="Border.mediaRow.offline">
             <Setter Property="Opacity" Value="0.65" />
@@ -32,7 +32,7 @@
                 <TextBlock Text="{x:Static lang:MissingMediaStrings.PanelTitle}"
                            Theme="{StaticResource ToolTabBarTitleTextBlockTheme}" />
                 <Border Grid.Column="1" Padding="7,2" CornerRadius="4" VerticalAlignment="Center"
-                        Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                        Background="{DynamicResource BlockFillBrush}">
                     <TextBlock FontSize="11" Text="{Binding RowCount.Value}" />
                 </Border>
                 <Button Name="RefreshButton" Grid.Column="2" IsEnabled="{Binding CanEdit.Value}"
@@ -57,13 +57,13 @@
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:MissingMediaFolderRowViewModel">
                             <Border Name="MissingMediaFolderRow" Classes="mediaRow"
-                                    BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                    BorderThickness="0,0,0,1" BorderBrush="{DynamicResource LineDividerBrush}">
                                 <StackPanel Spacing="8">
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                         <Border Width="32" Height="32" CornerRadius="6" VerticalAlignment="Top"
-                                                Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                                Background="{DynamicResource BlockFillBrush}">
                                             <icons:FluentIcon Icon="Folder" FontSize="18"
-                                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                              Foreground="{DynamicResource TextSecondaryBrush}" />
                                         </Border>
                                         <StackPanel Grid.Column="1" Spacing="2">
                                             <TextBlock Name="MissingMediaFolderName" Text="{Binding Name}" FontWeight="SemiBold"
@@ -104,13 +104,13 @@
                     <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:MissingMediaRowViewModel">
                             <Border Name="MediaRow" Classes="mediaRow" Classes.offline="{Binding IsOffline.Value}"
-                                    BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                    BorderThickness="0,0,0,1" BorderBrush="{DynamicResource LineDividerBrush}">
                                 <StackPanel Spacing="8">
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                         <Border Width="32" Height="32" CornerRadius="6" VerticalAlignment="Top"
-                                                Background="{DynamicResource SubtleFillColorSecondaryBrush}" ToolTip.Tip="{Binding Kind}">
+                                                Background="{DynamicResource BlockFillBrush}" ToolTip.Tip="{Binding Kind}">
                                             <icons:FluentIcon Icon="{Binding MediaIcon}" FontSize="18"
-                                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                              Foreground="{DynamicResource TextSecondaryBrush}" />
                                         </Border>
                                         <StackPanel Grid.Column="1" Spacing="2">
                                             <TextBlock Name="MediaNameText" Text="{Binding Name}" FontWeight="SemiBold"
@@ -150,7 +150,7 @@
                                         </Button>
                                     </Grid>
                                     <Border Name="CandidatePanel" Padding="8" CornerRadius="4"
-                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}" IsVisible="{Binding HasCandidate.Value}">
+                                            Background="{DynamicResource BlockFillBrush}" IsVisible="{Binding HasCandidate.Value}">
                                         <StackPanel Spacing="6">
                                             <TextBlock Classes="secondary" Text="{x:Static lang:MissingMediaStrings.FoundCandidate}" />
                                             <TextBlock Name="CandidatePathText" FontSize="12" FontWeight="SemiBold"
@@ -162,7 +162,7 @@
                                         </StackPanel>
                                     </Border>
                                     <Border Name="DetailsPanel" Padding="0,8,0,0" IsVisible="{Binding IsExpanded.Value}"
-                                            BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                            BorderThickness="0,1,0,0" BorderBrush="{DynamicResource LineDividerBrush}">
                                         <StackPanel Spacing="6">
                                             <TextBlock Classes="secondary" Text="{x:Static lang:MissingMediaStrings.OriginalReference}" />
                                             <SelectableTextBlock Name="ExpectedPathText" Text="{Binding ExpectedLocation}" Background="Transparent"
@@ -176,7 +176,7 @@
                                             <SelectableTextBlock FontSize="11" Text="{Binding ReplacementPath.Value}" TextWrapping="Wrap" Background="Transparent"
                                                                  IsVisible="{Binding ReplacementPath.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                             <TextBlock FontSize="11" Text="{Binding Status.Value}" TextWrapping="Wrap"
-                                                       Foreground="{DynamicResource SystemFillColorCriticalBrush}" IsVisible="{Binding HasIssue.Value}" />
+                                                       Foreground="{DynamicResource ErrorBrush}" IsVisible="{Binding HasIssue.Value}" />
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -199,12 +199,12 @@
         </ScrollViewer>
 
         <Border Name="ErrorBanner" Grid.Row="3" Grid.Column="1" Margin="0,4" Padding="8" CornerRadius="6"
-                Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
+                Background="{DynamicResource ErrorBackgroundBrush}"
                 IsVisible="{Binding Error.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                 <ScrollViewer MaxHeight="68" HorizontalScrollBarVisibility="Disabled">
                     <TextBlock Name="ErrorText" Text="{Binding Error.Value}" FontSize="11" TextWrapping="Wrap"
-                               Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                               Foreground="{DynamicResource ErrorBrush}" />
                 </ScrollViewer>
                 <Button Grid.Column="1" Name="DismissErrorButton" VerticalAlignment="Top" Click="DismissErrorClick"
                         AutomationProperties.Name="{x:Static lang:Strings.Close}" ToolTip.Tip="{x:Static lang:Strings.Close}"
@@ -215,7 +215,7 @@
         </Border>
 
         <Border Name="FooterBorder" Grid.Row="4" Grid.ColumnSpan="3" Padding="8,10" BorderThickness="0,1,0,0"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" IsVisible="{Binding !IsEmpty.Value}">
+                BorderBrush="{DynamicResource LineDividerBrush}" IsVisible="{Binding !IsEmpty.Value}">
             <StackPanel Spacing="8">
                 <TextBlock Name="SummaryText" Classes="secondary" Text="{Binding Summary.Value}"
                            TextWrapping="Wrap" ToolTip.Tip="{Binding Summary.Value}" />

@@ -45,7 +45,7 @@
                            Text="{x:Static res:Strings.Skipped_verification_because_local_source_is_used}"
                            TextWrapping="WrapWithOverflow" />
 
-                <TextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                <TextBlock Foreground="{DynamicResource ErrorBrush}"
                            IsVisible="{Binding ErrorMessage.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Text="{Binding ErrorMessage.Value}"
                            TextWrapping="WrapWithOverflow" />

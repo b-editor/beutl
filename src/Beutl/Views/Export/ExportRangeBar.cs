@@ -124,9 +124,9 @@ internal sealed class ExportRangeBar : Control
     {
         base.Render(context);
         var bounds = new Rect(Bounds.Size);
-        IBrush? field = this.TryFindResource("PropertyFieldBackground", ActualThemeVariant, out object? fill) ? fill as IBrush : null;
-        IBrush? accent = this.TryFindResource("AccentFillColorDefaultBrush", ActualThemeVariant, out object? brush) ? brush as IBrush : null;
-        IBrush? ground = this.TryFindResource("MainWindowBackground", ActualThemeVariant, out object? window) ? window as IBrush : null;
+        IBrush? field = this.TryFindResource("FillRestBrush", ActualThemeVariant, out object? fill) ? fill as IBrush : null;
+        IBrush? accent = this.TryFindResource("AccentBrush", ActualThemeVariant, out object? brush) ? brush as IBrush : null;
+        IBrush? ground = this.TryFindResource("SurfacePanelBrush", ActualThemeVariant, out object? window) ? window as IBrush : null;
         using (context.PushClip(new RoundedRect(bounds, 6)))
         {
             context.FillRectangle(Brushes.Transparent, bounds);

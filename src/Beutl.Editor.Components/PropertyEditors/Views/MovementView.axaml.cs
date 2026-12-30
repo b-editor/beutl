@@ -71,7 +71,7 @@ internal sealed partial class MovementView : UserControl
                         Height = 20,
                         Easing = kind.Easing,
                         StrokeThickness = 1.6,
-                        [!BorderBrushProperty] = new DynamicResourceExtension("SystemFillColorCautionBrush"),
+                        [!BorderBrushProperty] = new DynamicResourceExtension("AnimatedBrush"),
                     },
                     new TextBlock { Text = name, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center },
                 },

@@ -52,7 +52,7 @@ public sealed partial class GradientStopsEditor : UserControl, IFieldView
         nameText.Background = AM.Brushes.Transparent;
         Padding = default;
         nameText.Height = NameLine;
-        nameText[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PropertyFieldNameForeground");
+        nameText[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFieldNameBrush");
         nameText.Bind(MarginProperty, this.GetObservable(PropertyFieldPanel.GripWidthProperty)
             .Select(grip => new Thickness(FieldLayout.TextInset + grip, 0, 0, 0)).ToBinding());
         slider.Margin = default;

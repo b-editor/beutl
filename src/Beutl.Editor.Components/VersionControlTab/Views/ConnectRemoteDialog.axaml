@@ -36,7 +36,7 @@
                 <StackPanel IsVisible="{Binding #CreateMode.IsSelected}" Spacing="8">
                     <StackPanel Spacing="8" IsVisible="{Binding Picker.NeedsSignIn.Value}">
                         <TextBlock Text="{x:Static lang:Strings.HostedGit_AuthenticationRequired}" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                         <Button Content="{x:Static lang:Strings.HostedGit_SignIn}"
                                 IsEnabled="{Binding Picker.CanSignIn.Value}" Click="SignIn_Click" />
                         <TextBlock Text="{Binding Picker.Status.Value}" TextWrapping="Wrap"
@@ -48,7 +48,7 @@
                                  AutomationProperties.Name="{x:Static lang:Strings.HostedGit_RepositoryName}" />
                         <TextBlock Text="{x:Static lang:Strings.HostedGit_InvalidRepositoryName}" TextWrapping="Wrap"
                                    IsVisible="{Binding !IsNameValid.Value}"
-                                   Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                                   Foreground="{DynamicResource ErrorBrush}" />
                     </StackPanel>
                 </StackPanel>
                 <Panel IsVisible="{Binding #ExistingMode.IsSelected}">
@@ -61,22 +61,22 @@
                 </StackPanel>
             </StackPanel>
             <Border IsVisible="{Binding Context.HasOrigin}" Padding="10,8" CornerRadius="6"
-                    Background="{DynamicResource SystemFillColorCautionBackgroundBrush}">
+                    Background="{DynamicResource WarningBackgroundBrush}">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                     <icons:FluentIcon Icon="Warning" FontSize="16"
-                                      Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+                                      Foreground="{DynamicResource WarningBrush}" />
                     <StackPanel Grid.Column="1" Spacing="3">
                         <TextBlock Text="{x:Static lang:Strings.HostedGit_ReplaceOrigin}"
                                    FontWeight="SemiBold" TextWrapping="Wrap" />
                         <SelectableTextBlock Text="{Binding Context.CurrentUrl}" TextWrapping="Wrap" FontSize="12"
-                                             Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                             Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
                 </Grid>
             </Border>
             <ui:FAProgressRing Width="20" Height="20" IsVisible="{Binding IsBusy.Value}" IsActive="{Binding IsBusy.Value}" />
             <TextBlock Text="{Binding Error.Value}" TextWrapping="Wrap"
                        IsVisible="{Binding Error.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                       Foreground="{DynamicResource ErrorBrush}" />
         </StackPanel>
     </ScrollViewer>
 </repo:OperationDialog>

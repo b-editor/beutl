@@ -44,7 +44,7 @@
             <controls:ToolTabBar>
                 <TextBlock x:Name="editNoteText"
                            Margin="{DynamicResource ToolTabBarTitleMargin}"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Text="{Binding EditNote.Value, Converter={x:Static converters:KeepLastConverter.Instance}}"
                            TextWrapping="Wrap" />
             </controls:ToolTabBar>
@@ -79,7 +79,7 @@
                     <Border Height="{DynamicResource ToolTabBarMinHeight}"
                             Margin="0,0,0,3"
                             Padding="8,0"
-                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                            BorderBrush="{DynamicResource LineDividerBrush}"
                             BorderThickness="0,0,0,1"
                             DockPanel.Dock="Top"
                             IsVisible="{Binding SelectionTitle.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -87,7 +87,7 @@
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis"
                                    TextWrapping="NoWrap"
-                                   ToolTip.Tip="{Binding SelectionNames.Value}"><Run Text="{Binding SelectionTitle.Value, Mode=OneWay}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding SelectionNames.Value, Mode=OneWay}" /></TextBlock>
+                                   ToolTip.Tip="{Binding SelectionNames.Value}"><Run Text="{Binding SelectionTitle.Value, Mode=OneWay}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Text="{Binding SelectionNames.Value, Mode=OneWay}" /></TextBlock>
                     </Border>
 
                     <ScrollViewer x:Name="fieldsScrollViewer"
@@ -107,7 +107,7 @@
                                         <StackPanel IsVisible="{Binding IsInPanel.Value}">
                                             <!--  The objects of an element are told apart once there are several. Each can be turned off alone.  -->
                                             <Border Padding="8,0"
-                                                    BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                                    BorderBrush="{DynamicResource LineDividerBrush}"
                                                     Classes="objectHeading"
                                                     Classes.first="{Binding IsFirstInPanel.Value}"
                                                     IsVisible="{Binding HasSiblings.Value}">
@@ -153,7 +153,7 @@
                                     HorizontalContentAlignment="Center"
                                     Click="UngroupClick"
                                     IsVisible="{Binding GroupContent.Value.CanUngroup.Value, FallbackValue=False}">
-                                <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{x:Static lang:Strings.Group_Ungroup}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run x:Name="ungroupGesture" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></TextBlock>
+                                <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{x:Static lang:Strings.Group_Ungroup}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run x:Name="ungroupGesture" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" /></TextBlock>
                             </Button>
                         </StackPanel>
                     </ScrollViewer>
@@ -177,7 +177,7 @@
                                        HorizontalAlignment="Right"
                                        VerticalAlignment="Center"
                                        FontSize="12"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                        Text="{Binding AllPropertiesTitle.Value}"
                                        TextTrimming="CharacterEllipsis" />
                         </Grid>
@@ -190,7 +190,7 @@
                     <TextBlock x:Name="nothingFound"
                                Margin="8"
                                DockPanel.Dock="Top"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                IsVisible="{Binding IsNothingFound.Value}"
                                Text="{x:Static lang:Strings.PropertyPanel_NoPropertiesFound}" />
 

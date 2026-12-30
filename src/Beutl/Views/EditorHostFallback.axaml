@@ -17,7 +17,7 @@
     <UserControl.Resources>
         <!-- An empty frame in the corner marks of a camera's viewfinder: nothing has been shot here yet. -->
         <ControlTheme x:Key="ViewfinderTheme" TargetType="ContentControl">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource BlockFillBrush}" />
             <Setter Property="Template">
                 <ControlTemplate>
                     <Panel>
@@ -75,11 +75,11 @@
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <icons:FluentIcon FontSize="13"
                                   VerticalAlignment="Center"
-                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                  Foreground="{DynamicResource TextSecondaryBrush}"
                                   Icon="{CompiledBinding RepositoryIcon}" />
                 <TextBlock VerticalAlignment="Center"
                            FontSize="12"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Text="{CompiledBinding RepositoryLabel.Value}" />
             </StackPanel>
         </DataTemplate>
@@ -90,7 +90,7 @@
                         Spacing="8"
                         ToolTip.Tip="{CompiledBinding ToolTipText}">
                 <local:WideFramePanel>
-                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                    <Border Background="{DynamicResource BlockFillBrush}"
                             ClipToBounds="True"
                             CornerRadius="{DynamicResource ControlCornerRadius}">
                         <Panel>
@@ -98,13 +98,13 @@
                                             IsVisible="{CompiledBinding HasNoThumbnail.Value}"
                                             Theme="{StaticResource ViewfinderTheme}">
                                 <icons:FluentIcon FontSize="28"
-                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                  Foreground="{DynamicResource TextFaintBrush}"
                                                   Icon="VideoClip" />
                             </ContentControl>
-                            <Border Background="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.10"
+                            <Border Background="{DynamicResource AccentBrush}" Opacity="0.10"
                                     IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}" />
                             <icons:FluentIcon FontSize="32" Icon="CloudArrowDown"
-                                              Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                              Foreground="{DynamicResource AccentTextBrush}"
                                               IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}" />
                             <Image Classes="recent-thumb" RenderOptions.BitmapInterpolationMode="HighQuality" Source="{CompiledBinding Thumbnail.Value}" />
                             <Border Background="{DynamicResource ControlOnImageFillColorDefaultBrush}" IsVisible="{Binding #openingRing.IsVisible}" />
@@ -159,18 +159,18 @@
                 <Border Width="64"
                         Height="36"
                         VerticalAlignment="Center"
-                        Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                        Background="{DynamicResource BlockFillBrush}"
                         ClipToBounds="True"
                         CornerRadius="4">
                     <Panel>
                         <icons:FluentIcon FontSize="16"
-                                          Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                          Foreground="{DynamicResource TextFaintBrush}"
                                           Icon="VideoClip"
                                           IsVisible="{CompiledBinding HasNoThumbnail.Value}" />
-                        <Border Background="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.10"
+                        <Border Background="{DynamicResource AccentBrush}" Opacity="0.10"
                                 IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}" />
                         <icons:FluentIcon FontSize="18" Icon="CloudArrowDown"
-                                          Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                          Foreground="{DynamicResource AccentTextBrush}"
                                           IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}" />
                         <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{CompiledBinding Thumbnail.Value}" />
                     </Panel>
@@ -225,7 +225,7 @@
             <Setter Property="Width" Value="16" />
             <Setter Property="Height" Value="16" />
             <Setter Property="Margin" Value="12" />
-            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
         </Style>
 
         <Style Selector="Border.frame-ring">
@@ -246,10 +246,10 @@
             <Setter Property="RenderTransform" Value="scale(1.03)" />
         </Style>
         <Style Selector="ListBoxItem:pointerover Border.frame-ring">
-            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineStrongBrush}" />
         </Style>
         <Style Selector="ListBoxItem:selected Border.frame-ring">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         </Style>
         <Style Selector=":is(Control).missing local|WideFramePanel, Grid.missing > Border">
             <Setter Property="Opacity" Value="0.5" />
@@ -361,7 +361,7 @@
                       DockPanel.Dock="Bottom">
                     <TextBlock VerticalAlignment="Center"
                                FontSize="12"
-                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                               Foreground="{DynamicResource TextFaintBrush}"
                                Text="{x:Static beutl:BeutlApplication.Version}"
                                TextTrimming="CharacterEllipsis" />
                     <StackPanel Grid.Column="1"
@@ -445,7 +445,7 @@
                     </WrapPanel>
                 </ScrollViewer>
             </DockPanel>
-            <Border x:Name="railDivider" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+            <Border x:Name="railDivider" Background="{DynamicResource LineDividerBrush}" />
 
             <Grid x:Name="sheet" RowDefinitions="Auto,*">
                 <Grid Margin="24,22,24,12" ColumnDefinitions="*,Auto">
@@ -513,7 +513,7 @@
                                       IsVisible="{Binding !#recentList.ItemCount}">
                     <ContentControl CornerRadius="{DynamicResource ControlCornerRadius}" Theme="{StaticResource ViewfinderTheme}">
                         <TextBlock Margin="32,0"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    Text="{x:Static lang:Strings.RecentProjectsEmpty}"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap" />

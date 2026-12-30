@@ -46,18 +46,18 @@
                 <StackPanel Grid.Row="2">
                     <StackPanel IsVisible="{Binding IsPrompting.Value}">
                         <TextBlock Margin="16,4,16,8"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    IsVisible="{Binding Prompt.Value.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"
                                    Text="{Binding Prompt.Value.Message}"
                                    TextWrapping="Wrap" />
                         <TextBlock Margin="16,4,16,8"
-                                   Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                   Foreground="{DynamicResource ErrorBrush}"
                                    IsVisible="{Binding Prompt.Value.ValidationError.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"
                                    Text="{Binding Prompt.Value.ValidationError.Value}"
                                    TextWrapping="Wrap" />
                     </StackPanel>
                     <Border Margin="8,0"
-                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            BorderBrush="{DynamicResource LineOutlineBrush}"
                             BorderThickness="0,0,0,1" />
                 </StackPanel>
 
@@ -88,12 +88,12 @@
                                         <TextBlock MaxWidth="120"
                                                    HorizontalAlignment="Left"
                                                    FontSize="11"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   Foreground="{DynamicResource TextFaintBrush}"
                                                    IsVisible="{Binding CategoryName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                    Text="{Binding CategoryName}"
                                                    TextTrimming="CharacterEllipsis" />
                                         <TextBlock FontSize="11"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                    IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                    Text="{Binding Description}"
                                                    TextTrimming="CharacterEllipsis" />
@@ -101,7 +101,7 @@
                                     <Border Grid.Column="1"
                                             Padding="6,2"
                                             VerticalAlignment="Center"
-                                            Background="{DynamicResource ControlAltFillColorSecondaryBrush}"
+                                            Background="{DynamicResource BlockFillBrush}"
                                             CornerRadius="{DynamicResource ControlCornerRadius}"
                                             IsVisible="{Binding KeyGestureText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                         <TextBlock Classes="shortcut"
@@ -116,7 +116,7 @@
                     <TextBlock Margin="16"
                                HorizontalAlignment="Center"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                IsVisible="{Binding HasNoResults.Value}"
                                Text="{x:Static lang:Strings.CommandPalette_NoResults}" />
                 </Panel>
@@ -144,7 +144,7 @@
                                                Text="{Binding Label}"
                                                TextTrimming="CharacterEllipsis" />
                                     <TextBlock FontSize="11"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                Text="{Binding Description}"
                                                TextTrimming="CharacterEllipsis" />
@@ -154,7 +154,7 @@
                     </ListBox>
                     <TextBlock Margin="16"
                                HorizontalAlignment="Center"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                IsVisible="{Binding Prompt.Value.HasNoResults.Value}"
                                Text="{x:Static lang:Strings.CommandPalette_NoChoices}" />
                 </Panel>

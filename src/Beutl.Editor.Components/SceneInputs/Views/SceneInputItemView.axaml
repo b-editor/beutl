@@ -20,7 +20,7 @@
                                TextWrapping="Wrap" />
                     <TextBlock x:Name="fallbackMessageText"
                                FontSize="11"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                Text="{Binding FallbackMessage}"
                                TextWrapping="Wrap" />
                 </StackPanel>
@@ -60,7 +60,7 @@
             <icons:FluentIcon HorizontalAlignment="Center"
                               VerticalAlignment="Center"
                               FontSize="14"
-                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                              Foreground="{DynamicResource TextSecondaryBrush}"
                               Icon="ReOrderDotsVertical" />
         </Border>
     </Panel>

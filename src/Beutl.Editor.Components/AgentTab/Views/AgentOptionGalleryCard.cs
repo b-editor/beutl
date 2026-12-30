@@ -136,7 +136,7 @@ internal sealed class AgentOptionGalleryCard : Border
                 ClipToBounds = true,
                 Child = new Panel { Children = { _image, _placeholder } }
             };
-            _previewBox.Bind(Border.BackgroundProperty, _previewBox.GetResourceObservable("ControlAltFillColorTertiaryBrush"));
+            _previewBox.Bind(Border.BackgroundProperty, _previewBox.GetResourceObservable("BlockFillBrush"));
 
             PreviewButton = new Button
             {
@@ -160,14 +160,14 @@ internal sealed class AgentOptionGalleryCard : Border
                 VerticalAlignment = VerticalAlignment.Center
             });
 
-            _chosenBadge = CreateBadge(AgentStrings.SurfaceOptionChosen, Icon.CheckmarkCircle, "AccentFillColorDefaultBrush",
-                "TextOnAccentFillColorPrimaryBrush");
+            _chosenBadge = CreateBadge(AgentStrings.SurfaceOptionChosen, Icon.CheckmarkCircle, "AccentBrush",
+                "OnAccentBrush");
             _chosenBadge.Name = "OptionChosenBadge";
             _chosenBadge.IsVisible = false;
             var badges = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Top };
             if (!string.IsNullOrWhiteSpace(option.Badge))
             {
-                _badge = CreateBadge(option.Badge, null, "SubtleFillColorSecondaryBrush", null);
+                _badge = CreateBadge(option.Badge, null, "BlockFillBrush", null);
                 _badge.Name = "OptionBadge";
                 ToolTip.SetTip(_badge, option.Badge);
                 badges.Children.Add(_badge);
@@ -227,7 +227,7 @@ internal sealed class AgentOptionGalleryCard : Border
             Root.Opacity = chosen == false ? 0.72 : 1;
             _chosenBadge.IsVisible = chosen == true;
             if (chosen == true)
-                _previewBox.Bind(Border.BorderBrushProperty, _previewBox.GetResourceObservable("AccentFillColorDefaultBrush"));
+                _previewBox.Bind(Border.BorderBrushProperty, _previewBox.GetResourceObservable("AccentBrush"));
             else
                 _previewBox.BorderBrush = Brushes.Transparent;
 

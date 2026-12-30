@@ -9,13 +9,13 @@
             <!--  LiteNav's content presenter already supplies 3px above and below.  -->
             <Setter Property="Padding" Value="7,3" />
             <Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
 
             <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-                <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             </Style>
             <Style Selector="^:selected">
-                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             </Style>
         </ControlTheme>
     </Styles.Resources>

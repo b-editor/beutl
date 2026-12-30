@@ -201,14 +201,14 @@
                                 <Button Name="PART_LeftButton"
                                         AutomationProperties.Name="{x:Static lang:Strings.PreviousKeyFrame}"
                                         Classes="left"
-                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                         Theme="{StaticResource PropertyEditorLeftRightButton}"
                                         ToolTip.Tip="{x:Static lang:Strings.PreviousKeyFrame}" />
 
                                 <Button Name="PART_RightButton"
                                         AutomationProperties.Name="{x:Static lang:Strings.NextKeyFrame}"
                                         Classes="right"
-                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                         Theme="{StaticResource PropertyEditorLeftRightButton}"
                                         ToolTip.Tip="{x:Static lang:Strings.NextKeyFrame}" />
                             </StackPanel>
@@ -255,16 +255,16 @@
         </Style>
 
         <Style Selector="^:list-item.selected">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemSelectedBrush}" />
             <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
             <Style Selector="^ /template/ Border#PART_ReorderHandle">
-                <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentTextBrush}" />
                 <Setter Property="TextElement.FontWeight" Value="SemiBold" />
             </Style>
         </Style>
 
         <Style Selector="^:settings">
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
             <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThemeThickness}" />
             <Setter Property="Padding" Value="12" />
             <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
@@ -447,24 +447,24 @@
             </Style>
             <Style Selector="^.selected">
                 <Style Selector="^ /template/ Border#FieldBorder">
-                    <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackground}" />
+                    <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
                 </Style>
                 <Style Selector="^ /template/ TextBlock#NumberText">
-                    <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                 </Style>
             </Style>
             <Style Selector="^:uniform">
                 <Setter Property="Template" Value="{StaticResource UniformVectorFieldTemplate}" />
             </Style>
             <Style Selector="^:has-keyframes /template/ TextBox">
-                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource AnimatedBrush}" />
             </Style>
             <!--  Of several numbers the one that is edited has the outline.  -->
             <Style Selector="^:uniform:focus-any-textbox /template/ Border#FieldBorder">
                 <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
             </Style>
             <Style Selector="^:error /template/ Border#FieldBorder">
-                <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
             </Style>
         </Style>
 
@@ -485,7 +485,7 @@
         </Style>
 
         <Style Selector="^:error /template/ Border#PART_BackgroundBorder">
-            <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
         </Style>
 
         <Style Selector="^:not(:visible-left-button) /template/ Button#PART_LeftButton">

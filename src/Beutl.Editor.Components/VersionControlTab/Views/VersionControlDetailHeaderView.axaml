@@ -31,7 +31,7 @@
                 <TextBlock x:Name="ShortShaText"
                            FontSize="11"
                            FontWeight="Normal"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Text="{Binding DetailCaption.Value}" />
                 <TextBlock x:Name="CommitMessageText"
                            Margin="0"

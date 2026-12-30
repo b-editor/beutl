@@ -13,12 +13,12 @@
         <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         <Setter Property="TextWrapping" Value="Wrap" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
     </ControlTheme>
 
 
     <ControlTheme x:Key="ErrorTextBlockStyle" TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </ControlTheme>
 

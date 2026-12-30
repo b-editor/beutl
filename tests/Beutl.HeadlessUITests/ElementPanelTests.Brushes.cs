@@ -349,11 +349,11 @@ public sealed partial class ElementPanelTests
         using Panel_ panel = await Panel_.OpenAsync(() => Filled(solid));
         var window = new BrushWindow(panel);
         TextBox hex = window.Part<TextBox>("HexBox");
-        Assert.That(Looks(), Is.EqualTo((false, "TextFillColorPrimaryBrush")));
+        Assert.That(Looks(), Is.EqualTo((false, "TextPrimaryBrush")));
 
         Animate(solid.Color, (0, Colors.Red), (1, Colors.Blue));
         HeadlessTestHelpers.Render(3);
-        Assert.That(Looks(), Is.EqualTo((true, "SystemFillColorCautionBrush")));
+        Assert.That(Looks(), Is.EqualTo((true, "AnimatedBrush")));
 
         Point middle = HeadlessTestHelpers.Center(hex, panel.Window);
         panel.Window.MouseMove(middle);
@@ -365,7 +365,7 @@ public sealed partial class ElementPanelTests
 
         (bool ShowsMovement, string? Color) Looks() => (
             hex.GetVisualDescendants().OfType<MovementButton>().Single().IsEffectivelyVisible,
-            new[] { "TextFillColorPrimaryBrush", "SystemFillColorCautionBrush" }.FirstOrDefault(key => Equals(hex.FindResource(hex.ActualThemeVariant, key), hex.Foreground)));
+            new[] { "TextPrimaryBrush", "AnimatedBrush" }.FirstOrDefault(key => Equals(hex.FindResource(hex.ActualThemeVariant, key), hex.Foreground)));
     }
 
     [AvaloniaTest]

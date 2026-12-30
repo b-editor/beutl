@@ -8,10 +8,10 @@
     </Design.PreviewWith>
 
     <ControlTheme x:Key="{x:Type local:GradingWheel}" TargetType="local:GradingWheel">
-        <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+        <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineOutlineBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="Cursor" Value="SizeWestEast" />
         <Setter Property="Height" Value="24" />
         <Setter Property="MinWidth" Value="60" />

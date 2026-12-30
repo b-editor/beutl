@@ -30,7 +30,7 @@
                         <!--  A line around the stop, as its color can let through what is below.  -->
                         <Border Name="SelectionRing"
                                 Margin="-2"
-                                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource AccentBrush}"
                                 BorderThickness="2"
                                 CornerRadius="12"
                                 IsVisible="False" />

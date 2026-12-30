@@ -16,7 +16,7 @@
             <TextBlock Text="{x:Static lang:AudioStrings.Panner_Title}" />
         </ToggleButton>
         <Panel x:Name="content" Grid.Row="2">
-            <controls:TreeLineDecorator x:Name="treeLine" LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+            <controls:TreeLineDecorator x:Name="treeLine" LineBrush="{DynamicResource LineDividerBrush}">
                 <StackPanel x:Name="controls">
                     <local:SoundPanner x:Name="Panner" Height="200" Margin="8,4" ViewModel="{Binding}"
                                       IsEnabled="{Binding CanDrag.Value}"

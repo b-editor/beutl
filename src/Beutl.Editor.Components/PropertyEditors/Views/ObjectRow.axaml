@@ -15,7 +15,7 @@
     <local:PresenterListItemEditor.Styles>
         <!--  An object that is off keeps its row, which can turn it on again.  -->
         <Style Selector="TextBlock.off">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
         </Style>
     </local:PresenterListItemEditor.Styles>
     <StackPanel>
@@ -86,7 +86,7 @@
                                   AutomationProperties.Name="{Binding InactiveReason.Value, FallbackValue={x:Null}}"
                                   DockPanel.Dock="Right"
                                   FontSize="16"
-                                  Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                  Foreground="{DynamicResource WarningBrush}"
                                   Icon="Warning"
                                   IconVariant="Filled"
                                   IsVisible="{Binding InactiveReason.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"
@@ -105,7 +105,7 @@
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center"
                            FontSize="12"
-                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                           Foreground="{DynamicResource TextFaintBrush}"
                            IsHitTestVisible="False"
                            Text="{Binding Summary.Value}"
                            TextTrimming="CharacterEllipsis" />

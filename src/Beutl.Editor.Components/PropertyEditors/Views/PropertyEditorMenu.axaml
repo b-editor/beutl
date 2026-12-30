@@ -41,22 +41,22 @@
                         <Setter Property="FontSize" Value="14" />
                         <Setter Property="HorizontalAlignment" Value="Center" />
                         <Setter Property="VerticalAlignment" Value="Center" />
-                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
                     </Style>
                     <Style Selector="icons|FluentIcon.atKeyFrame">
                         <Setter Property="IconVariant" Value="Filled" />
                     </Style>
                     <Style Selector="icons|FluentIcon.hasAnimation">
                         <Setter Property="Icon" Value="Diamond" />
-                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource AnimatedBrush}" />
                     </Style>
                     <Style Selector="icons|FluentIcon.hasExpression:not(.hasAnimation):not(.linked)">
                         <Setter Property="Icon" Value="MathFormula" />
-                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                     </Style>
                     <Style Selector="icons|FluentIcon.linked:not(.hasAnimation)">
                         <Setter Property="Icon" Value="Link" />
-                        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                     </Style>
                 </icons:FluentIcon.Styles>
             </icons:FluentIcon>
@@ -67,7 +67,7 @@
                               HorizontalAlignment="Right"
                               VerticalAlignment="Bottom"
                               Classes.linked="{Binding IsLinked.Value}"
-                              Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                              Foreground="{DynamicResource SuccessBrush}"
                               IsHitTestVisible="False">
                 <icons:FluentIcon.Styles>
                     <Style Selector="icons|FluentIcon">
@@ -100,7 +100,7 @@
                      Height="6"
                      HorizontalAlignment="Right"
                      VerticalAlignment="Top"
-                     Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                     Fill="{DynamicResource AccentBrush}"
                      IsHitTestVisible="False"
                      IsVisible="{Binding ValueDifference.Value, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </Panel>

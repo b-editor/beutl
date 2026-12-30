@@ -31,7 +31,7 @@
                                 Height="22.5"
                                 Margin="4,0,0,0"
                                 VerticalAlignment="Center"
-                                Background="{DynamicResource PropertyFieldBackground}"
+                                Background="{DynamicResource FillRestBrush}"
                                 ClipToBounds="True"
                                 CornerRadius="4">
                             <Panel>
@@ -77,7 +77,7 @@
         </Style>
         <Style Selector="^:pointerover, ^:selected">
             <Style Selector="^ /template/ Border#PART_Root">
-                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                <Setter Property="Background" Value="{DynamicResource BlockFillBrush}" />
             </Style>
             <Style Selector="^ /template/ controls|AnimatedThumbnail">
                 <Setter Property="IsPlaying" Value="True" />
@@ -127,7 +127,7 @@
                                TextAlignment="Center"
                                TextTrimming="CharacterEllipsis" />
                     <Panel>
-                        <Border Background="{DynamicResource PropertyFieldBackground}"
+                        <Border Background="{DynamicResource FillRestBrush}"
                                 ClipToBounds="True"
                                 CornerRadius="8">
                             <Panel>
@@ -140,7 +140,7 @@
                             </Panel>
                         </Border>
                         <Border Name="PART_Ring"
-                                BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                BorderBrush="{DynamicResource AccentBrush}"
                                 BorderThickness="1"
                                 CornerRadius="8"
                                 IsHitTestVisible="False"
@@ -151,7 +151,7 @@
                                 Margin="7"
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Top"
-                                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                Background="{DynamicResource SurfacePanelBrush}"
                                 Classes.pinned="{Binding IsPinned}"
                                 CornerRadius="5"
                                 IsHitTestVisible="False"
@@ -176,7 +176,7 @@
                         <!--  A tile has no room for a long name.  -->
                         <StackPanel MaxWidth="260">
                             <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                        IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                        Text="{Binding Description}"
                                        TextWrapping="Wrap" />
@@ -240,7 +240,7 @@
                         ClipToBounds="True"
                         CornerRadius="{TemplateBinding CornerRadius}">
                     <DockPanel>
-                        <Border BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                        <Border BorderBrush="{DynamicResource LineDividerBrush}"
                                 BorderThickness="0,0,0,1"
                                 DockPanel.Dock="Top">
                             <!--  The search field takes the head but for its icon, by which the picker is dragged.  -->
@@ -251,7 +251,7 @@
                                             DockPanel.Dock="Right"
                                             Orientation="Horizontal">
                                     <Button Name="ShowTilesButton"
-                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                            Foreground="{DynamicResource TextSecondaryBrush}"
                                             IsVisible="False"
                                             Theme="{StaticResource PopupHeadButton}">
                                         <Panel>
@@ -273,7 +273,7 @@
                                     </ToggleButton>
                                     <Button Name="AddFolderButton"
                                             AutomationProperties.Name="{x:Static lang:Strings.LutLibraryAddFolder}"
-                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                            Foreground="{DynamicResource TextSecondaryBrush}"
                                             IsVisible="{TemplateBinding CanAddFolder}"
                                             Theme="{StaticResource PopupHeadButton}"
                                             ToolTip.Tip="{x:Static lang:Strings.LutLibraryAddFolder}">
@@ -287,7 +287,7 @@
                                                   VerticalAlignment="Center"
                                                   DockPanel.Dock="Left"
                                                   FontSize="16"
-                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                  Foreground="{DynamicResource TextSecondaryBrush}"
                                                   Icon="Search"
                                                   IsHitTestVisible="False" />
                                 <!--  Enter confirms the picker, so it must not move the focus out of the search box first.  -->
@@ -320,7 +320,7 @@
 
                         <Border Height="33"
                                 Padding="1,0"
-                                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                BorderBrush="{DynamicResource LineDividerBrush}"
                                 BorderThickness="0,0,0,1"
                                 DockPanel.Dock="Top"
                                 IsVisible="{TemplateBinding ShowReferencesTab}">
@@ -374,7 +374,7 @@
                                        Margin="16"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                        IsVisible="False"
                                        Text="{TemplateBinding NoResultsText}"
                                        TextAlignment="Center"
