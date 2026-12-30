@@ -1764,6 +1764,11 @@ Beutl.Utilities
 [Beutl.ProjectSystem]:SceneInput
   sealed
   keys: Holder, Id, Name, PropertyNames
+[Beutl.ProjectSystem]:SceneInputContent
+  abstract
+[Beutl.ProjectSystem]:SceneInputValue
+  sealed
+  keys: Holder, Id, InputId, Name, PropertyNames
 [Beutl.ProjectSystem]:SceneMarker
   unsealed
   keys: Color, Id, Name, Note, Position, Time
