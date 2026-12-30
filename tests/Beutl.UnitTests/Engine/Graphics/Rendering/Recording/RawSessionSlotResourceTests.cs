@@ -10,20 +10,11 @@ public sealed class RawSessionSlotResourceTests
 {
     private static readonly Rect s_domain = new(0, 0, 8, 8);
 
-    [Test]
-    public void ARawScopeReachesTheResourceBoundToItsDeclaredSlot()
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ARawPassReachesTheResourceBoundToItsDeclaredSlot(bool throughScope)
     {
-        using var node = new SlotAddressingNode(throughScope: true);
-
-        Render(node);
-
-        Assert.That(node.Reached, Is.EqualTo(new[] { "bound" }));
-    }
-
-    [Test]
-    public void ARawCommandReachesTheResourceBoundToItsDeclaredSlot()
-    {
-        using var node = new SlotAddressingNode(throughScope: false);
+        using var node = new SlotAddressingNode(throughScope: throughScope);
 
         Render(node);
 

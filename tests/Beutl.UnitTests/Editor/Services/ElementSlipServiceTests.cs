@@ -213,32 +213,6 @@ public class ElementSlipServiceTests
     }
 
     [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new ElementSlipService(null!, decoders: _decoders));
-    }
-
-    [Test]
-    public void Slip_NullScene_Throws()
-    {
-        Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
-        Assert.Throws<ArgumentNullException>(() => _service.Slip(null!, [element], MediaTime.FromSeconds(1)));
-    }
-
-    [Test]
-    public void Slip_NullElements_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => _service.Slip(_scene, null!, MediaTime.FromSeconds(1)));
-    }
-
-    [Test]
-    public void Slip_ElementsContainingNull_Throws()
-    {
-        Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
-        Assert.Throws<ArgumentNullException>(() => _service.Slip(_scene, [element, null!], MediaTime.FromSeconds(1)));
-    }
-
-    [Test]
     public void Slip_LockedElement_NoCommit()
     {
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));

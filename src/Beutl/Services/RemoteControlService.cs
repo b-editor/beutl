@@ -207,6 +207,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
             ComputerCapabilities = Methods.ComputerCapabilities,
             SessionInitialized = AttachSession,
             Contents = contents,
+            Peers = new WebRtcPeers(),
             OnError = ex => _logger.LogWarning(ex, "Remote control connection failed."),
         };
         configureHost?.Invoke(options);

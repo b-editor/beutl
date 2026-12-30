@@ -1,3 +1,4 @@
+#include "native.hpp"
 #include "packetizer.hpp"
 #include <atomic>
 #include <cctype>
@@ -6,18 +7,11 @@
 #include <random>
 #include <regex>
 
-#ifdef _WIN32
-#define API extern "C" __declspec(dllexport)
-#else
-#define API extern "C" __attribute__((visibility("default")))
-#endif
-
 // All callbacks carry an opaque, monotonically increasing .NET token. The managed
 // callback remains rooted for process lifetime and ignores tokens removed before deletion.
 using Callback = void (*)(int64_t token, int kind, const char *value, const char *mid);
 // An RTP or RTCP packet of the peer that receives (beutl_rtc_offer), which .NET puts in order and reports on.
 using PacketCallback = void (*)(int64_t token, int video, const uint8_t *data, int size);
-struct IceServer { const char *url; const char *username; const char *password; };
 struct Peer {
     std::shared_ptr<rtc::PeerConnection> pc;
     std::shared_ptr<rtc::Track> video, audio;
@@ -31,7 +25,18 @@ struct Peer {
         if (pc) { pc->resetCallbacks(); pc->close(); }
     }
 };
-static thread_local std::string lastError;
+thread_local std::string lastError;
+rtc::Configuration configure(const IceServer *servers, int count) {
+    rtc::Configuration config;
+    config.disableAutoNegotiation = true;
+    for (int i = 0; i < count; ++i) {
+        rtc::IceServer server(servers[i].url);
+        if (servers[i].username) server.username = servers[i].username;
+        if (servers[i].password) server.password = servers[i].password;
+        config.iceServers.push_back(std::move(server));
+    }
+    return config;
+}
 static std::string lower(std::string value) {
     std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c) { return std::tolower(c); });
     return value;
@@ -44,15 +49,8 @@ static uint32_t nextSsrc() {
 // Kinds: 1 the local description, 2 a local candidate, 3 the connection's state. The peer that receives also tells when a connection
 // that has worked is lost; the viewers of the other one notice that themselves.
 static std::unique_ptr<Peer> connect(int relayOnly, const IceServer *servers, int count, int64_t token, Callback callback, bool receives) {
-    rtc::Configuration config;
-    config.disableAutoNegotiation = true;
+    auto config = configure(servers, count);
     config.iceTransportPolicy = relayOnly ? rtc::TransportPolicy::Relay : rtc::TransportPolicy::All;
-    for (int i = 0; i < count; ++i) {
-        rtc::IceServer server(servers[i].url);
-        if (servers[i].username) server.username = servers[i].username;
-        if (servers[i].password) server.password = servers[i].password;
-        config.iceServers.push_back(std::move(server));
-    }
     auto peer = std::make_unique<Peer>();
     peer->pc = std::make_shared<rtc::PeerConnection>(config);
     peer->pc->onLocalDescription([=](rtc::Description description) { callback(token, 1, std::string(description).c_str(), ""); });

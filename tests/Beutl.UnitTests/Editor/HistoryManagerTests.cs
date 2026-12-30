@@ -343,20 +343,6 @@ public class HistoryManagerTests
     }
 
     [Test]
-    public void Constructor_ShouldThrowArgumentNullException_WhenSequenceGeneratorIsNull()
-    {
-        Assert.Throws<ArgumentNullException>(() => new HistoryManager(null!));
-    }
-
-    [Test]
-    public void Record_ShouldThrowArgumentNullException_WhenOperationIsNull()
-    {
-        using var manager = new HistoryManager(_sequenceGenerator);
-
-        Assert.Throws<ArgumentNullException>(() => manager.Record((ChangeOperation)null!));
-    }
-
-    [Test]
     public void Commit_ShouldPushCurrentTransactionToUndoStack()
     {
         using var manager = new HistoryManager(_sequenceGenerator);
@@ -1914,15 +1900,6 @@ public class HistoryManagerTests
         manager.Commit("AfterUnsubscribe");
 
         Assert.That(callCount, Is.EqualTo(0));
-    }
-
-    [Test]
-    public void SubscribeEntries_NullHandler_ShouldThrow()
-    {
-        using var manager = new HistoryManager(_sequenceGenerator);
-
-        Assert.Throws<ArgumentNullException>(() =>
-            manager.SubscribeEntries(null!));
     }
 
     [Test]

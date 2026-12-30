@@ -44,6 +44,8 @@ internal sealed class AppWithComputers : IAsyncDisposable
     // How it reaches the others.
     public RemoteContentRoute? Route { get; private init; }
 
+    public IRemotePeers? Peers { get; private init; }
+
     // It also lists the projects of the others.
     public bool HasOtherProjects { get; private init; }
 
@@ -53,9 +55,9 @@ internal sealed class AppWithComputers : IAsyncDisposable
     // What it keeps of the exports that other computers make for it.
     public string SentDirectory => Path.Combine(Others.Directory, "app", "sent-exports");
 
-    public static async Task<AppWithComputers> StartAsync(RemoteContentRoute? route = null, bool hasOtherProjects = false)
+    public static async Task<AppWithComputers> StartAsync(RemoteContentRoute? route = null, bool hasOtherProjects = false, IRemotePeers? peers = null)
     {
-        var app = new AppWithComputers { Route = route, HasOtherProjects = hasOtherProjects };
+        var app = new AppWithComputers { Route = route, HasOtherProjects = hasOtherProjects, Peers = peers };
         await app.StartServiceAsync();
         return app;
     }
@@ -81,6 +83,7 @@ internal sealed class AppWithComputers : IAsyncDisposable
             configureHost: options =>
             {
                 options.ContentRoute = Route ?? LinkedComputers.CreateRoute();
+                options.Peers = Peers;
                 (options.MinRetryDelay, options.MaxRetryDelay) = (TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(100));
             });
         ((TestApp)Application.Current!).RemoteControl = Service;
@@ -96,9 +99,9 @@ internal sealed class AppWithComputers : IAsyncDisposable
 
     public async Task<LinkedComputer> AddAsync(
         string name, ControllableEncodingExtension encoder, bool isLinked = true, RemoteContentRoute? route = null, string platform = "Test OS",
-        Action<RemoteMethods>? register = null)
+        Action<RemoteMethods>? register = null, IRemotePeers? peers = null)
     {
-        LinkedComputer computer = await Others.StartAsync(name, route, [encoder], platform, register);
+        LinkedComputer computer = await Others.StartAsync(name, route, [encoder], platform, register, peers);
         if (isLinked) Link(computer);
         await WaitUntilSeenAsync(computer);
         return computer;

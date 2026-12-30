@@ -41,32 +41,17 @@ public class OnionSkinTests
         Assert.That(config.OnionSkinNextOpacity.Value, Is.EqualTo(0.2f).Within(0.0001f));
     }
 
-    [Test]
-    public void EnumerateOnionSkinTimes_ZeroCounts_ReturnsEmpty()
+    [TestCase(30, 0)]
+    [TestCase(0, 2)]
+    public void EnumerateOnionSkinTimes_WithoutFramesToShow_ReturnsEmpty(int frameRate, int count)
     {
         var result = OnionSkinHelper.EnumerateOnionSkinTimes(
             currentFrame: 300,
             sceneStart: MediaTime.Zero,
             sceneDuration: MediaTime.FromSeconds(60),
-            frameRate: new Rational(30),
-            prevCount: 0,
-            nextCount: 0,
-            prevBaseOpacity: 0.5f,
-            nextBaseOpacity: 0.5f);
-
-        Assert.That(result, Is.Empty);
-    }
-
-    [Test]
-    public void EnumerateOnionSkinTimes_NonPositiveRate_ReturnsEmpty()
-    {
-        var result = OnionSkinHelper.EnumerateOnionSkinTimes(
-            currentFrame: 300,
-            sceneStart: MediaTime.Zero,
-            sceneDuration: MediaTime.FromSeconds(60),
-            frameRate: new Rational(0),
-            prevCount: 2,
-            nextCount: 2,
+            frameRate: new Rational(frameRate),
+            prevCount: count,
+            nextCount: count,
             prevBaseOpacity: 0.5f,
             nextBaseOpacity: 0.5f);
 
@@ -446,17 +431,20 @@ public class OnionSkinTests
         Assert.That(result, Is.True);
     }
 
-    [Test]
-    public void IsEditAffectingPreview_EditAwayFromPlayhead_OnionDisabled_ReturnsFalse()
+    [TestCase(5, false, 3, 0.5f)] // Onion skin is off
+    [TestCase(1, true, 2, 0f)] // The frame is fully transparent
+    [TestCase(3, true, 1, 0.5f)] // Between the shown frames
+    public void IsEditAffectingPreview_EditOutsideTheShownFrames_ReturnsFalse(
+        int distance, bool enabled, int count, float previousOpacity)
     {
         int rate = 30, playhead = 100;
 
         bool result = OnionSkinHelper.IsEditAffectingPreview(
-            [RangeAtFrame(playhead - 5, rate)],
+            [RangeAtFrame(playhead - distance, rate)],
             currentTime: FrameTime(playhead, rate),
-            onionSkinEnabled: false,
-            prevCount: 3, prevOpacity: 0.5f,
-            nextCount: 3, nextOpacity: 0.5f,
+            onionSkinEnabled: enabled,
+            prevCount: count, prevOpacity: previousOpacity,
+            nextCount: count, nextOpacity: 0.5f,
             frameRate: new Rational(rate), sceneStart: MediaTime.Zero, sceneDuration: MediaTime.FromSeconds(60));
 
         Assert.That(result, Is.False);
@@ -492,39 +480,5 @@ public class OnionSkinTests
             frameRate: new Rational(rate), sceneStart: MediaTime.Zero, sceneDuration: MediaTime.FromSeconds(60));
 
         Assert.That(result, Is.True);
-    }
-
-    [Test]
-    public void IsEditAffectingPreview_EditOnNeighbor_ButSideOpacityZero_ReturnsFalse()
-    {
-        int rate = 30, playhead = 100;
-
-        // prevOpacity == 0 folds prevCount to 0, so the prev neighbor is not visible.
-        bool result = OnionSkinHelper.IsEditAffectingPreview(
-            [RangeAtFrame(playhead - 1, rate)],
-            currentTime: FrameTime(playhead, rate),
-            onionSkinEnabled: true,
-            prevCount: 2, prevOpacity: 0f,
-            nextCount: 2, nextOpacity: 0.5f,
-            frameRate: new Rational(rate), sceneStart: MediaTime.Zero, sceneDuration: MediaTime.FromSeconds(60));
-
-        Assert.That(result, Is.False);
-    }
-
-    [Test]
-    public void IsEditAffectingPreview_EditBetweenVisibleFrames_ReturnsFalse()
-    {
-        int rate = 30, playhead = 100;
-
-        // The edit sits on frame playhead-3, outside both the playhead and the +/-1 neighbors.
-        bool result = OnionSkinHelper.IsEditAffectingPreview(
-            [RangeAtFrame(playhead - 3, rate)],
-            currentTime: FrameTime(playhead, rate),
-            onionSkinEnabled: true,
-            prevCount: 1, prevOpacity: 0.5f,
-            nextCount: 1, nextOpacity: 0.5f,
-            frameRate: new Rational(rate), sceneStart: MediaTime.Zero, sceneDuration: MediaTime.FromSeconds(60));
-
-        Assert.That(result, Is.False);
     }
 }

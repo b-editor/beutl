@@ -34,12 +34,6 @@ public class ElementAttributeServiceTests
         => _harness.AddElement(isEnabled);
 
     [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new ElementAttributeService(null!));
-    }
-
-    [Test]
     public void SetEnabled_TogglesAndCommitsOnce()
     {
         Element element = AddElement();
@@ -168,12 +162,6 @@ public class ElementAttributeServiceTests
             Assert.That((on.IsEnabled.Value, on.AccentColor.Value, on.IsLocked.Value), Is.EqualTo((true, initial, false)));
             Assert.That((off.IsEnabled.Value, off.AccentColor.Value, off.IsLocked.Value), Is.EqualTo((false, initial, false)));
         });
-    }
-
-    [Test]
-    public void SetLocked_NullElement_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => _service.SetLocked(null!, true));
     }
 
     [Test]

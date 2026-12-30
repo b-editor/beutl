@@ -32,9 +32,6 @@ internal enum OtherProjectStreamState
 // each other, first directly, and then over a relay. On the UI thread, but for PictureShown.
 internal sealed class OtherProjectStream : IAsyncDisposable
 {
-    // Tells either computer what its address looks like from outside, which is all that most networks need.
-    private static readonly PreviewIceServer[] s_directServers = [new(["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"])];
-
     private readonly ILogger _logger = Log.CreateLogger<OtherProjectStream>();
     private readonly CancellationTokenSource _closing = new();
     private readonly OtherProjectSession _session;
@@ -79,7 +76,7 @@ internal sealed class OtherProjectStream : IAsyncDisposable
     public event Action<Bitmap>? PictureShown;
 
     // For tests.
-    internal IReadOnlyList<PreviewIceServer> DirectServers { get; init; } = s_directServers;
+    internal IReadOnlyList<PreviewIceServer> DirectServers { get; init; } = PreviewIceServer.Direct;
 
     internal Func<bool, IPreviewDecoder>? CreateDecoder { get; init; }
 

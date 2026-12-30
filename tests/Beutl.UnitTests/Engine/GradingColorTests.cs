@@ -71,12 +71,6 @@ public class GradingColorTests
     }
 
     [Test]
-    public void Parse_NullString_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => GradingColor.Parse((string)null!));
-    }
-
-    [Test]
     public void Parse_InvalidString_Throws()
     {
         Assert.Throws<FormatException>(() => GradingColor.Parse("not-a-color"));

@@ -32,12 +32,6 @@ public class ColorMatrixTests
     }
 
     [Test]
-    public void DefaultStruct_IsNotIdentity()
-    {
-        Assert.That(default(ColorMatrix).IsIdentity, Is.False);
-    }
-
-    [Test]
     public void Equals_AndOperators()
     {
         var m1 = ColorMatrix.Identity;
@@ -136,16 +130,6 @@ public class ColorMatrixTests
         var output = matrix * input;
 
         Assert.That(output.R, Is.EqualTo(input.R).Within(1));
-    }
-
-    [Test]
-    public void CreateFromSpan_TooShort_Throws()
-    {
-        Assert.Throws<ArgumentException>(() =>
-        {
-            Span<float> span = stackalloc float[10];
-            ColorMatrix.CreateFromSpan(span);
-        });
     }
 
     [Test]

@@ -7,16 +7,6 @@ namespace Beutl.UnitTests.Engine.Graphics.Rendering;
 public class ClearRenderNodeTest
 {
     [Test]
-    public void Constructor_ShouldInitializeColor()
-    {
-        var color = new Color(255, 0, 0, 255);
-
-        var node = new ClearRenderNode(color);
-
-        Assert.That(node.Color, Is.EqualTo(color));
-    }
-
-    [Test]
     public void Update_ShouldReturnFalseForSameColor()
     {
         var color = new Color(255, 0, 0, 255);

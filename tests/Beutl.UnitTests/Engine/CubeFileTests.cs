@@ -96,37 +96,18 @@ public class CubeFileTests
         Assert.Throws<ArgumentException>(() => cube.ToLUT(1f, r, g, b));
     }
 
-    [Test]
-    public void ToLUT_IdentityWithFullStrength_ProducesIdentity()
+    [TestCase(1f)]
+    [TestCase(0f)]
+    public void ToLUT_OfAnIdentity_KeepsTheRampAtAnyStrength(float strength)
     {
         CubeFile cube = MakeIdentity1D(size: 256);
         var r = new byte[256];
         var g = new byte[256];
         var b = new byte[256];
 
-        cube.ToLUT(1f, r, g, b);
+        cube.ToLUT(strength, r, g, b);
 
-        // 完全恒等LUTかつstrength=1の場合、各チャネルは入力と等しくなる
-        for (int i = 0; i < 256; i++)
-        {
-            Assert.That(r[i], Is.EqualTo((byte)i));
-            Assert.That(g[i], Is.EqualTo((byte)i));
-            Assert.That(b[i], Is.EqualTo((byte)i));
-        }
-    }
-
-    [Test]
-    public void ToLUT_StrengthZero_ReturnsLinearRamp()
-    {
-        // strength=0 のとき LUT 値の寄与 (v*255 * strength) はゼロになり、
-        // パススルー項 add = i*(1-0) = i だけが残るため、出力はリニアランプ
-        CubeFile cube = MakeIdentity1D(size: 256);
-        var r = new byte[256];
-        var g = new byte[256];
-        var b = new byte[256];
-
-        cube.ToLUT(0f, r, g, b);
-
+        // 恒等LUTでは、strengthによらず各チャネルは入力と等しくなる
         for (int i = 0; i < 256; i++)
         {
             Assert.That(r[i], Is.EqualTo((byte)i));

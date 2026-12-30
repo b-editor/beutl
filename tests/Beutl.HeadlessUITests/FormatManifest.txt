@@ -111,6 +111,9 @@ Beutl.Utilities
   keys: Animations, CenterLevel, Duration, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Speed, Start, SurroundPan, ZIndex
 [Beutl.Editor].Services:ObjectRegenerator:ListWrapper<T>
   sealed
+[Beutl.Editor].Services:PlacedSceneInput:CopyRoot
+  sealed
+  keys: (no public parameterless constructor)
 [Beutl.Editor]:VirtualProjectRoot
   sealed
   keys: Id, Name
@@ -1764,6 +1767,11 @@ Beutl.Utilities
 [Beutl.ProjectSystem]:SceneInput
   sealed
   keys: Holder, Id, Name, PropertyNames
+[Beutl.ProjectSystem]:SceneInputContent
+  abstract
+[Beutl.ProjectSystem]:SceneInputValue
+  sealed
+  keys: Holder, Id, InputId, Name, PropertyNames
 [Beutl.ProjectSystem]:SceneMarker
   unsealed
   keys: Color, Id, Name, Note, Position, Time

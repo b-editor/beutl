@@ -4685,11 +4685,11 @@
       ]
     },
     "RemoteContentConnectParams": {
-      "description": "The parameters of contents/connect. One computer listens and the other one connects to it.",
+      "description": "The parameters of contents/connect. One computer listens and the other one connects to it, or both try at the same time.",
       "type": "object",
       "properties": {
         "addresses": {
-          "description": "The IP addresses at which the client listens; absent when the host is to listen.",
+          "description": "The IP addresses at which the client listens; absent when the host is to listen, or with an offer.",
           "type": [
             "array",
             "null"
@@ -4703,6 +4703,14 @@
           "description": "The TCP port at which the client listens.",
           "type": "integer",
           "default": 0
+        },
+        "offer": {
+          "description": "For a WebRTC data channel in place of a TCP connection: the client's offer as SDP, with all of its candidates.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       }
     },
@@ -4719,7 +4727,7 @@
           "type": "string"
         },
         "addresses": {
-          "description": "The IP addresses at which the host listens; absent when the client does.",
+          "description": "The IP addresses at which the host listens; absent when the client does, or with an answer.",
           "type": [
             "array",
             "null"
@@ -4733,6 +4741,14 @@
           "description": "The TCP port at which the host listens.",
           "type": "integer",
           "default": 0
+        },
+        "answer": {
+          "description": "The host's answer to an offer as SDP, with all of its candidates.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [

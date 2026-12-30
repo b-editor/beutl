@@ -5,6 +5,8 @@ public class EvaluationContext(MediaTime time)
 {
     public MediaTime Time { get; set; } = time;
 
+    internal virtual ObjectSubstitution? Substitution { get; set; }
+
     internal (CoreObject Owner, MediaTime Start, MediaTime Duration)? PreviewTimeRange { get; init; }
 
     internal (MediaTime Start, MediaTime Duration)? GetPreviewTimeRange(CoreObject? owner)

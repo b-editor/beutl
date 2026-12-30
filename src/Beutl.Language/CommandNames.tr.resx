@@ -236,6 +236,9 @@
   <data name="DeleteSceneInput" xml:space="preserve">
     <value>Sahne girişini sil</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Sahne değerine dön</value>
+  </data>
   <data name="MoveSceneInput" xml:space="preserve">
     <value>Sahne girişini taşı</value>
   </data>

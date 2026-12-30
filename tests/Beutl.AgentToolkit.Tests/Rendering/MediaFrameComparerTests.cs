@@ -6,36 +6,17 @@ namespace Beutl.AgentToolkit.Tests.Rendering;
 
 public sealed class MediaFrameComparerTests
 {
-    [Test]
-    public void FitInto_EqualAspectFillsTheCanvas()
+    [TestCase(160, 90, 1920, 1080, 0, 0, 1920, 1080)]
+    [TestCase(200, 100, 100, 200, 0, 75, 100, 50)]
+    [TestCase(100, 200, 200, 100, 75, 0, 50, 100)]
+    [TestCase(854, 480, 1920, 1080, 0, 0, 1920, 1080)] // Less than two pixels short of the canvas
+    public void FitInto_KeepsTheAspectRatioAndCenters(
+        int width, int height, int canvasWidth, int canvasHeight, int x, int y, int fitWidth, int fitHeight)
     {
-        PixelRect region = MediaFrameComparer.FitInto(new PixelSize(160, 90), new PixelSize(1920, 1080));
+        PixelRect region = MediaFrameComparer.FitInto(
+            new PixelSize(width, height), new PixelSize(canvasWidth, canvasHeight));
 
-        Assert.That(region, Is.EqualTo(new PixelRect(0, 0, 1920, 1080)));
-    }
-
-    [Test]
-    public void FitInto_WidePictureInTallCanvasIsCentered()
-    {
-        PixelRect region = MediaFrameComparer.FitInto(new PixelSize(200, 100), new PixelSize(100, 200));
-
-        Assert.That(region, Is.EqualTo(new PixelRect(0, 75, 100, 50)));
-    }
-
-    [Test]
-    public void FitInto_TallPictureInWideCanvasIsCentered()
-    {
-        PixelRect region = MediaFrameComparer.FitInto(new PixelSize(100, 200), new PixelSize(200, 100));
-
-        Assert.That(region, Is.EqualTo(new PixelRect(75, 0, 50, 100)));
-    }
-
-    [Test]
-    public void FitInto_WithinTwoPixelsUsesTheFullCanvasSide()
-    {
-        PixelRect region = MediaFrameComparer.FitInto(new PixelSize(854, 480), new PixelSize(1920, 1080));
-
-        Assert.That(region, Is.EqualTo(new PixelRect(0, 0, 1920, 1080)));
+        Assert.That(region, Is.EqualTo(new PixelRect(x, y, fitWidth, fitHeight)));
     }
 
     [Test]

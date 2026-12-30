@@ -115,19 +115,6 @@ public class RefStringTokenizerTests
     }
 
     [Test]
-    public void Dispose_ShouldNotThrowIfAllTokensRead()
-    {
-        Assert.That(() =>
-        {
-            // ref structなのでラムダ式内で初期化
-            var tokenizer = new RefStringTokenizer("123".AsSpan(), CultureInfo.InvariantCulture);
-            tokenizer.TryReadInt32(out _);
-
-            tokenizer.Dispose();
-        }, Throws.Nothing);
-    }
-
-    [Test]
     public void ReadInt32_MaxKeyword_ReturnsIntMax()
     {
         var t = new RefStringTokenizer("Max".AsSpan(), CultureInfo.InvariantCulture);

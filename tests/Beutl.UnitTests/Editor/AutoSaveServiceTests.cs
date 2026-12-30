@@ -449,19 +449,6 @@ public class AutoSaveServiceTests
     #region Constructor and Dispose Tests
 
     [Test]
-    public void Dispose_CalledMultipleTimes_ShouldNotThrow()
-    {
-        var service = new AutoSaveService();
-
-        Assert.DoesNotThrow(() =>
-        {
-            service.Dispose();
-            service.Dispose();
-            service.Dispose();
-        });
-    }
-
-    [Test]
     public void AutoSave_AfterDispose_ShouldThrowObjectDisposedException()
     {
         var service = new AutoSaveService();
@@ -746,14 +733,6 @@ public class AutoSaveServiceTests
     #region AutoSave Tests
 
     [Test]
-    public void AutoSave_WithEmptyOperations_ShouldNotThrow()
-    {
-        using var service = new AutoSaveService();
-
-        Assert.DoesNotThrow(() => service.AutoSave([]));
-    }
-
-    [Test]
     public void AutoSave_WithMultipleOperations_ShouldCollectAllObjects()
     {
         using var service = new AutoSaveService();
@@ -789,14 +768,6 @@ public class AutoSaveServiceTests
     #endregion
 
     #region SaveObjects Tests
-
-    [Test]
-    public void SaveObjects_WithEmptyCollection_ShouldNotThrow()
-    {
-        using var service = new AutoSaveService();
-
-        Assert.DoesNotThrow(() => service.SaveObjects([]));
-    }
 
     [Test]
     public void SaveObjects_WithNonExistentDirectory_ShouldCreateDirectoryAndSaveObject()

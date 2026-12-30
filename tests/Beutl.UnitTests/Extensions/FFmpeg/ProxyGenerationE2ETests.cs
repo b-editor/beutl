@@ -73,44 +73,26 @@ public sealed class ProxyGenerationE2ETests
     // A container/VFR source can report nb_frames == 0 (NumFrames) while still carrying a real
     // duration; the encode loop is bounded by FrameCount, so the derived count must come from
     // duration * frame rate rather than skipping the clip or encoding an empty proxy.
-    [Test]
-    public void ResolveFrameCount_ReportedZero_DerivesFromDurationAndFrameRate()
+    [TestCase(10, 1, 300)]
+    [TestCase(1, 60, 1)] // Less than a frame
+    public void ResolveFrameCount_ReportedZero_DerivesFromDurationAndFrameRate(
+        int numerator, int denominator, int expected)
     {
         var info = new VideoStreamInfo("h264", 0L, new PixelSize(1920, 1080), new Rational(30, 1))
         {
-            Duration = new Rational(10, 1), // 10 seconds
+            Duration = new Rational(numerator, denominator),
         };
 
-        Assert.That(FFmpegProxyGenerator.ResolveFrameCount(info), Is.EqualTo(300));
+        Assert.That(FFmpegProxyGenerator.ResolveFrameCount(info), Is.EqualTo(expected));
     }
 
-    [Test]
-    public void ResolveFrameCount_ReportedPositive_UsesReportedCount()
+    [TestCase(120L, 120)]
+    [TestCase(0L, 0)]
+    public void ResolveFrameCount_WithoutDuration_UsesTheReportedCount(long reported, int expected)
     {
-        var info = new VideoStreamInfo("h264", 120L, new PixelSize(1920, 1080), new Rational(30, 1));
+        var info = new VideoStreamInfo("h264", reported, new PixelSize(1920, 1080), new Rational(30, 1));
 
-        Assert.That(FFmpegProxyGenerator.ResolveFrameCount(info), Is.EqualTo(120));
-    }
-
-    // A sub-one-frame estimate (very short clip) must floor to 1, not 0, so a valid clip is not
-    // skipped over truncation.
-    [Test]
-    public void ResolveFrameCount_SubOneFrameEstimate_FloorsToOne()
-    {
-        var info = new VideoStreamInfo("h264", 0L, new PixelSize(1920, 1080), new Rational(30, 1))
-        {
-            Duration = new Rational(1, 60), // 1/60 s * 30 fps = 0.5 frames
-        };
-
-        Assert.That(FFmpegProxyGenerator.ResolveFrameCount(info), Is.EqualTo(1));
-    }
-
-    [Test]
-    public void ResolveFrameCount_NoDurationAndNoFrames_IsZero()
-    {
-        var info = new VideoStreamInfo("h264", 0L, new PixelSize(1920, 1080), new Rational(30, 1));
-
-        Assert.That(FFmpegProxyGenerator.ResolveFrameCount(info), Is.EqualTo(0));
+        Assert.That(FFmpegProxyGenerator.ResolveFrameCount(info), Is.EqualTo(expected));
     }
 
     [Test]

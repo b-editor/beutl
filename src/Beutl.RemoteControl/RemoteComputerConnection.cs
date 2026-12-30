@@ -12,7 +12,7 @@ public enum RemoteComputerError
     NotLinked,
     // It runs a Beutl that cannot do this.
     Unsupported,
-    // The two computers do not reach each other directly, as they do in one network or in a VPN.
+    // The two computers do not reach each other directly. They always do in one network or in a VPN, and from most others.
     NoDirectConnection,
     // The drive of the other computer has no room.
     StorageFull,
@@ -55,8 +55,6 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
     // Completes when another session has taken the place of one that has closed.
     private TaskCompletionSource _renewed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private (string Id, RemoteContentChannel Channel)? _direct;
-    // The direction in which the two computers reached each other the last time.
-    private bool? _hostListens;
 
     internal RemoteComputerConnection(RemoteDesktopHost owner, RemotePublicKey computer, RemoteClient client, RemoteDesktopHostOptions options)
     {
@@ -380,7 +378,7 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
         }
     }
 
-    // The direct connection that is there, or a new one. First one computer listens, then the other.
+    // The direct connection that is there, or a new one. First one computer listens, then the other, and then both look for each other.
     private async Task<(string Id, RemoteContentChannel Channel)> ConnectDirectlyAsync(CancellationToken cancellationToken)
     {
         await _directGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -389,11 +387,10 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
             if (_direct is { Channel.IsClosed: false } current) return current;
             if (_direct is { } ended) await ended.Channel.DisposeAsync().ConfigureAwait(false);
             _direct = null;
-            bool hostListens = _hostListens ?? HostListensFirst();
-            for (int i = 0; i < 2; i++, hostListens = !hostListens)
+            foreach (RemoteContentWay way in GetWays())
             {
-                if (await TryConnectAsync(hostListens, cancellationToken).ConfigureAwait(false) is not { } direct) continue;
-                _hostListens = hostListens;
+                if (await TryConnectAsync(way, cancellationToken).ConfigureAwait(false) is not { } direct) continue;
+                _owner.RememberWay(Computer, way);
                 _direct = direct;
                 return direct;
             }
@@ -413,15 +410,25 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
         finally { _directGate.Release(); }
     }
 
-    private bool HostListensFirst()
-        => _owner.OnlinePeers.FirstOrDefault(peer => peer.Key == Computer.Value) is { } host
+    // The one that worked the last time comes first. A TCP connection is faster than what the peers make, so it is looked for before that.
+    private IEnumerable<RemoteContentWay> GetWays()
+    {
+        bool hostListens = _owner.OnlinePeers.FirstOrDefault(peer => peer.Key == Computer.Value) is { } host
             && RemoteContentRoute.HostListensFirst(OperatingSystem.IsWindows(), host.Platform);
+        RemoteContentWay[] ways = hostListens
+            ? [RemoteContentWay.HostListens, RemoteContentWay.ClientListens, RemoteContentWay.Peers]
+            : [RemoteContentWay.ClientListens, RemoteContentWay.HostListens, RemoteContentWay.Peers];
+        RemoteContentWay? last = _owner.RecallWay(Computer);
+        return ways.Where(way => way != RemoteContentWay.Peers || _options.Peers is not null).OrderBy(way => way != last);
+    }
 
-    private async Task<(string, RemoteContentChannel)?> TryConnectAsync(bool hostListens, CancellationToken cancellationToken)
+    private async Task<(string, RemoteContentChannel)?> TryConnectAsync(RemoteContentWay way, CancellationToken cancellationToken)
     {
         RemoteContentRoute route = _options.ContentRoute;
+        if (way == RemoteContentWay.Peers) return await TryMeetAsync(route, _options.Peers!, cancellationToken).ConfigureAwait(false);
+
         RemoteContentRoute.Listener? listener = null;
-        if (!hostListens)
+        if (way == RemoteContentWay.ClientListens)
         {
             try { listener = route.Listen(); }
             catch (Win32Exception ex)
@@ -432,19 +439,49 @@ public sealed class RemoteComputerConnection : IAsyncDisposable
         }
         using (listener)
         {
-            RemoteContentConnectResult agreed;
-            try
-            {
-                agreed = await AskAsync<RemoteContentConnectParams, RemoteContentConnectResult>(RemoteContentMethods.Capability,
-                    RemoteContentMethods.Connect, new(listener?.Addresses, listener?.Port ?? 0), cancellationToken).ConfigureAwait(false);
-            }
-            catch (RemoteComputerException ex) when (ex.Error == RemoteComputerError.NoDirectConnection) { return null; }
-            var secret = new RemoteContentSecret(Base64Url.DecodeFromChars(agreed.Id), Base64Url.DecodeFromChars(agreed.Secret));
+            if (await AgreeAsync(new(listener?.Addresses, listener?.Port ?? 0), cancellationToken).ConfigureAwait(false) is not var (agreed, secret)) return null;
             RemoteContentStream? stream = listener is not null
                 ? await listener.AcceptAsync(secret, isHost: false, route.ListenTimeout, cancellationToken).ConfigureAwait(false)
                 : await route.DialAsync(agreed.Addresses ?? [], agreed.Port, secret, isHost: false, cancellationToken).ConfigureAwait(false);
             return stream is null ? null : (agreed.Id, new RemoteContentChannel(stream, Find, Serve));
         }
+    }
+
+    private async Task<(string, RemoteContentChannel)?> TryMeetAsync(RemoteContentRoute route, IRemotePeers peers, CancellationToken cancellationToken)
+    {
+        IRemotePeer? peer = null;
+        try
+        {
+            peer = await peers.OfferAsync(cancellationToken).ConfigureAwait(false);
+            if (await AgreeAsync(new(Offer: peer.Description), cancellationToken).ConfigureAwait(false) is not var (agreed, secret)) return null;
+            IRemotePeer mine = peer;
+            peer = null;
+            RemoteContentStream? stream = await route.MeetAsync(mine, agreed.Answer, secret, isHost: false, route.PeerTimeout, cancellationToken)
+                .ConfigureAwait(false);
+            return stream is null ? null : (agreed.Id, new RemoteContentChannel(stream, Find, Serve));
+        }
+        catch (IOException ex)
+        {
+            _options.OnError?.Invoke(ex);
+            return null;
+        }
+        finally
+        {
+            if (peer is not null) await peer.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    // Null when the other computer cannot connect this way.
+    private async Task<(RemoteContentConnectResult Agreed, RemoteContentSecret Secret)?> AgreeAsync(RemoteContentConnectParams parameters,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            RemoteContentConnectResult agreed = await AskAsync<RemoteContentConnectParams, RemoteContentConnectResult>(
+                RemoteContentMethods.Capability, RemoteContentMethods.Connect, parameters, cancellationToken).ConfigureAwait(false);
+            return (agreed, new RemoteContentSecret(Base64Url.DecodeFromChars(agreed.Id), Base64Url.DecodeFromChars(agreed.Secret)));
+        }
+        catch (RemoteComputerException ex) when (ex.Error == RemoteComputerError.NoDirectConnection) { return null; }
     }
 
     private string? Find(string sha256)
