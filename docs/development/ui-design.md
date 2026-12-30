@@ -231,6 +231,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - The times and their ticks stand on the middle line of the ruler. Only while the scene has markers do they move up, above the tags of the markers, so that no half of the ruler is empty.
 - The values beside a graph follow the same rules (`ValueRulerTicks`): round at every zoom, with ticks that divide them into round steps, in the text and the tick color of the times. A line across the graph is where a tick is.
 - The handle of the start of the scene is the right half of the one at the present time, and that of the end is its left half (`TimelineScale`). The present time is drawn over both.
+- The horizontal scroll bar is a line that grows into a picture of the whole timeline while the pointer is on it (`TimelineOverview`). It lies over the lowest layer then and moves none. A drag of its frame scrolls, a drag of the frame's edges zooms, and a double click shows everything and then what was there before. It moves the view and never the playhead. It stays shut while an element is dragged over it, while one scrolls, and in a scene without elements.
 
 ## The library
 

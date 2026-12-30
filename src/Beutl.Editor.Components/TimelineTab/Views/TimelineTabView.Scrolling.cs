@@ -226,8 +226,12 @@ public sealed partial class TimelineTabView
 
         viewModel.PendingFit.Value = null;
         (float scale, double offsetX) = TimelineHelper.FitRange(range, ContentScroll.Viewport.Width, FitMargin);
-        var target = new Avalonia.Vector(offsetX, zindex is { } layer ? OffsetYShowing(viewModel, layer) : ContentScroll.Offset.Y);
+        await ZoomTimelineTo(viewModel, scale,
+            new Avalonia.Vector(offsetX, zindex is { } layer ? OffsetYShowing(viewModel, layer) : ContentScroll.Offset.Y));
+    }
 
+    private async Task ZoomTimelineTo(TimelineTabViewModel viewModel, float scale, Avalonia.Vector target)
+    {
         _scrollCts?.Cancel();
         using var cancellation = new CancellationTokenSource();
         _scrollCts = cancellation;

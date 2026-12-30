@@ -54,8 +54,12 @@ public sealed partial class TimelineTabView : UserControl
         NativeScrollInput.AttachWhileShown(this, attachNativeInput);
         _rulerDrag = new TimelineRulerDrag(() => _mouseFlag = MouseFlags.Free);
         InitializeComponent();
-        AddHandler(PointerPressedEvent, (_, _) => AgentMarks?.DismissFinished(),
-            RoutingStrategies.Tunnel, handledEventsToo: true);
+        // The way to a mark leads through the overview, which has the marks as well.
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (e.Source != Overview) AgentMarks?.DismissFinished();
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        InitializeOverview();
         TimelineEditingModeMenu.Populate(EditingModeMenu);
         ShowToolTip(RazorModeButton, Strings.RazorTool, Strings.RazorTool_Description, "timeline.toggleRazorMode");
         ShowToolTip(SlipModeButton, Strings.SlipTool, Strings.SlipTool_Description, "timeline.toggleSlipMode");
@@ -194,6 +198,7 @@ public sealed partial class TimelineTabView : UserControl
             overlay.SelectionRange = default;
         }
         Scale.SetFrameSelection(null);
+        Overview.Detach();
         ViewModel = null;
         ClearElementViewport();
         _recycledElementViews.Clear();
@@ -208,6 +213,7 @@ public sealed partial class TimelineTabView : UserControl
         ViewModel = vm;
         if (vm.EditorContext is Beutl.Editor.Services.IReadOnlyEditorContext) MakeReadOnly(vm);
         vm.ViewportView = new(this);
+        AttachOverview(vm);
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
         SubscribeNoteRanges(vm);
         // The saved width can arrive after the view attaches, when the tab's state is read.

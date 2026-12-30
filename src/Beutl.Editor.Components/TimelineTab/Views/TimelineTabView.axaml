@@ -235,7 +235,7 @@
                       Grid.Row="1"
                       Grid.Column="2"
                       BringIntoViewOnFocusChange="False"
-                      HorizontalScrollBarVisibility="Visible">
+                      HorizontalScrollBarVisibility="Hidden">
             <Panel x:Name="TimelinePanel"
                    Width="{CompiledBinding PanelWidth.Value}"
                    MinWidth="{Binding #ContentScroll.Bounds.Width}"
@@ -411,6 +411,17 @@
                                      Offset="{Binding #ContentScroll.Offset, Mode=OneWay}" />
             </Panel>
         </ScrollViewer>
+
+        <!-- In place of the horizontal scroll bar. -->
+        <local:TimelineOverview x:Name="Overview"
+                                Grid.Row="1"
+                                Grid.Column="2"
+                                VerticalAlignment="Bottom"
+                                Divider="{DynamicResource LineDividerBrush}"
+                                Frame="{DynamicResource TextPrimaryBrush}"
+                                Ground="{DynamicResource SurfacePanelBrush}"
+                                Line="{DynamicResource TextFaintBrush}"
+                                Playhead="{DynamicResource BeutlSelectionIndicatorBrush}" />
 
         <local:TimelineSelectionBar x:Name="selectionBar"
                                     Grid.Row="1"
