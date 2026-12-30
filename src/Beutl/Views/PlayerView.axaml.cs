@@ -71,6 +71,7 @@ public partial class PlayerView : UserControl
                 vm.FrameMatrix.Value *= BtlMatrix.CreateTranslation((float)delta.X, (float)delta.Y);
         };
         SetupFrameOnlyInput();
+        SetupTurnPlaybackInput();
         SetupMarkerPins();
         SetupMotionPath();
         SetupSceneInputs();
@@ -428,6 +429,7 @@ public partial class PlayerView : UserControl
             SubscribeSceneInputs(vm);
             SubscribeSubjectPicking(vm);
             SubscribeAgentMarks(vm);
+            SubscribeTurnPlayback(vm);
             SubscribeArrivals(vm);
             SubscribeNewTexts(vm);
             vm.OverlayDrawableResolver = ResolveOverlayDrawable;

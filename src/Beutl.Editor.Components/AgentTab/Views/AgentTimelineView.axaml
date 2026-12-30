@@ -272,7 +272,7 @@
         <DataTemplate DataType="vm:AgentHistoryItem" x:DataType="vm:AgentHistoryItem">
             <Border Padding="0,3">
                 <StackPanel>
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                         <ToggleButton x:Name="HistoryToggle" Classes="agent-disclosure" Padding="2,3"
                                       IsChecked="{Binding IsExpanded, Mode=TwoWay}"
                                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
@@ -285,7 +285,14 @@
                                 <icons:FluentIcon Grid.Column="2" Classes="agent-status agent-chevron agent-disclosure-glyph" IsVisible="{Binding HasChanges}" />
                             </Grid>
                         </ToggleButton>
-                        <Button Grid.Column="1" Command="{Binding RevertAsync}" IsVisible="{Binding CanRevert}" Theme="{StaticResource TransparentButton}"
+                        <Button x:Name="PlayTurnButton" Grid.Column="1" Command="{Binding Play}" IsVisible="{Binding CanPlay}" Theme="{StaticResource TransparentButton}"
+                                AutomationProperties.Name="{Binding PlayText}" ToolTip.Tip="{x:Static lang:AgentStrings.PlayTurnTip}" Padding="5,3">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <icons:FluentIcon Icon="{Binding PlayIcon}" IconVariant="{Binding PlayIconVariant}" FontSize="13" />
+                                <TextBlock Text="{Binding PlayText}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2" Command="{Binding RevertAsync}" IsVisible="{Binding CanRevert}" Theme="{StaticResource TransparentButton}"
                                 AutomationProperties.Name="{x:Static lang:AgentStrings.RevertTurn}" Padding="5,3">
                             <StackPanel Orientation="Horizontal" Spacing="5">
                                 <icons:FluentIcon Icon="ArrowUndo" FontSize="13" />

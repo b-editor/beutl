@@ -125,8 +125,8 @@ public partial class PlayerView
                 ((Point[]? Corners, int Count)[] found, Point[]? corners) = await RenderThread.Dispatcher.InvokeAsync(
                     () => renderer.IsDisposed
                         ? ([], null)
-                        : (counts.Select(item => (FindCorners(renderer, item.Drawable, frame), item.Count)).ToArray(),
-                            target is null ? null : FindCorners(renderer, target, frame)));
+                        : (counts.Select(item => (PlayerViewModel.FindCorners(renderer, item.Drawable, frame), item.Count)).ToArray(),
+                            target is null ? null : PlayerViewModel.FindCorners(renderer, target, frame)));
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
                     if (generation != _inputBadgesGeneration) return;
@@ -225,7 +225,7 @@ public partial class PlayerView
             : [.. renderer.HitTestAll(renderer.Compositor.EvaluateGraphics(time), new Point((float)point.X, (float)point.Y))
                 .Select(FindOwnObject)
                 .Distinct()
-                .Select(drawable => (drawable, FindCorners(renderer, drawable, frame)))];
+                .Select(drawable => (drawable, PlayerViewModel.FindCorners(renderer, drawable, frame)))];
 
         // The object of the element that holds the drawable, or the drawable where that is it.
         static Drawable FindOwnObject(Drawable drawable)

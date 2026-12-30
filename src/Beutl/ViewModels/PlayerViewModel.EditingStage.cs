@@ -46,9 +46,9 @@ public partial class PlayerViewModel
             .Subscribe(_ => FinishPickingSubjects())
             .DisposeWith(_disposables);
         AreEditingHandlesShown = IsMoveMode
-            .CombineLatest(IsPlaying, PathEditor.IsVisible, IsFrameOnlyView, AddsSceneInputs, _pickingSubjects,
-                static (move, playing, path, frameOnly, addsInputs, picked)
-                    => move && !playing && !path && !frameOnly && !addsInputs && picked is null)
+            .CombineLatest(IsPlaying, PathEditor.IsVisible, IsFrameOnlyView, AddsSceneInputs, _pickingSubjects, IsReviewing,
+                static (move, playing, path, frameOnly, addsInputs, picked, reviewing)
+                    => move && !playing && !path && !frameOnly && !addsInputs && picked is null && !reviewing)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         // Without handles the whole chain shows.

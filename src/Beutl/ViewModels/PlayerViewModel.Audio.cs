@@ -142,7 +142,7 @@ public partial class PlayerViewModel
         try
         {
             playbackToken.ThrowIfCancellationRequested();
-            AudioChannelLayout projectLayout = EditViewModel.Composer.Value.ChannelLayout;
+            AudioChannelLayout projectLayout = ShownComposer.ChannelLayout;
             bool useMultichannelBackend = AudioPlaybackOutput.UseMultichannelBackend(projectLayout);
             if (OperatingSystem.IsWindows())
             {
@@ -234,7 +234,7 @@ public partial class PlayerViewModel
                 return ((AudioBuffer?)null, MediaTime.Zero);
 
             MediaTime sceneEnd = GetPlaybackEnd(scene);
-            SceneComposer composer = EditViewModel.Composer.Value;
+            SceneComposer composer = ShownComposer;
             AudioBuffer? audio = composer.ComposePlayback(new TimeRange(time, s_second), sceneEnd, generation);
             if (audio is not null)
                 SilenceTailBeyondSceneEnd(audio, time, sceneEnd);
@@ -257,7 +257,7 @@ public partial class PlayerViewModel
                 if (_isPausing || playbackToken.IsCancellationRequested || !_sessionGuard.Owns(generation))
                     return null;
 
-                return ComposeLoopAudio(EditViewModel.Composer.Value, range, passEnd,
+                return ComposeLoopAudio(ShownComposer, range, passEnd,
                     scene.Start.Value + scene.Duration.Value, generation);
             }));
         return (buffer, loop.EndTime is { } end ? startTime + end : MediaTime.MaxValue);

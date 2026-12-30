@@ -43,6 +43,10 @@ internal sealed partial class BeutlAgentWorkspaceHost
             ? AgentTurnChanges.ToRecord(scene.Changes, edit.Scene, edit.Count) : new AgentTurnSceneEdits(edit.Scene, edit.Count))];
     }
 
+    // What the turn's edits came to in the scene of this history, or null when that is no longer kept.
+    internal AgentTurnScene? FindTurnScene(HistoryManager history, Guid turnId)
+        => endpoint.TurnHistory.ScenesOf(turnId).Where(kept => ReferenceEquals(kept.History, history)).Select(kept => kept.Scene).FirstOrDefault();
+
     public PixelSize? FindTurnFrameSize(Guid turnId)
         => endpoint.TurnHistory.ScenesOf(turnId) is [var (_, scene), ..] ? scene.FrameSize : null;
 

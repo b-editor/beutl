@@ -58,6 +58,7 @@ public sealed partial class TimelineTabView : UserControl
         AddHandler(PointerPressedEvent, (_, e) =>
         {
             if (e.Source != Overview) AgentMarks?.DismissFinished();
+            EndTurnPlayback(e);
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         InitializeOverview();
         TimelineEditingModeMenu.Populate(EditingModeMenu);
@@ -216,6 +217,7 @@ public sealed partial class TimelineTabView : UserControl
         AttachOverview(vm);
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
         SubscribeNoteRanges(vm);
+        SubscribeTurnPlayback(vm);
         // The saved width can arrive after the view attaches, when the tab's state is read.
         vm.HeaderWidth
             .Subscribe(_ => ApplyHeaderWidth())

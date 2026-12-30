@@ -58,6 +58,7 @@
     <SolidColorBrush x:Key="ToolSlipBrush" Color="#2BC4B6" />
     <SolidColorBrush x:Key="ToolRollBrush" Color="#C58BFF" />
     <SolidColorBrush x:Key="ToolSlideBrush" Color="#5B9BFF" />
+    <SolidColorBrush x:Key="AgentBrush" Color="#B49CFF" />
 
     <!--  Replaced by AccentResolution while the accent color is another one.  -->
     <Color x:Key="TextOnAccentFillColorPrimary">#FFFFFF</Color>

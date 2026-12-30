@@ -185,8 +185,7 @@ internal sealed class BufferedPlayer : IDisposable
             }
 
             // Re-read the pair each frame; a rebuild-by-replacement may have disposed the old instances.
-            activeRenderer = _editViewModel.Renderer.Value;
-            activeCacheManager = _editViewModel.FrameCacheManager.Value;
+            (activeRenderer, activeCacheManager) = _editViewModel.Player.GetShown();
             if (activeRenderer.IsDisposed || activeCacheManager.IsDisposed)
             {
                 _logger.LogInformation(
@@ -293,7 +292,7 @@ internal sealed class BufferedPlayer : IDisposable
             wake = _restartFrame.HasValue
                 || Volatile.Read(ref _loopRenderFrom) > _frame
                 || (reason == WaitingAtEnd && _loop?.TryGetPass(_frame, out _) == true)
-                || (reason == WaitingForRoom && !IsQueueFull(_editViewModel.Renderer.Value));
+                || (reason == WaitingForRoom && !IsQueueFull(_editViewModel.Player.ShownRenderer));
         }
 
         if (wake || ShouldStopProducing)
@@ -343,6 +342,9 @@ internal sealed class BufferedPlayer : IDisposable
     // Comparison frames are already consistent. Keep the short queue and render subsequent pairs from the edit.
     private void OnSceneEdited(object? sender, EventArgs e)
     {
+        // A copy of the scene does not change with it.
+        if (_editViewModel.Player.SceneCopy is not null) return;
+
         if (_editViewModel.Player.ComparisonTarget is { } target)
             _editViewModel.Player.RequestPlaybackComparisonCapture(target);
 
@@ -380,7 +382,7 @@ internal sealed class BufferedPlayer : IDisposable
                 _restartFrame = Math.Min(_restartFrame ?? int.MaxValue, dropped[0].Position);
 
             // Under the lock, so a frame job that sees the new count also finds these frames gone from the cache.
-            FrameCacheManager cacheManager = _editViewModel.FrameCacheManager.Value;
+            FrameCacheManager cacheManager = _editViewModel.Player.ShownFrameCache;
             if (invalidateCache && !cacheManager.IsDisposed)
                 cacheManager.DeleteAndUpdateBlocks(ranges);
         }
@@ -447,6 +449,7 @@ internal sealed class BufferedPlayer : IDisposable
         if (IsCanceled)
             return EnqueueResult.Canceled;
 
+        _editViewModel.Player.SceneCopy?.Measure(frame, time);
         using (Ref<Bitmap> bitmap = Ref<Bitmap>.Create(renderer.Snapshot()))
         {
             if (IsCanceled)
@@ -497,7 +500,7 @@ internal sealed class BufferedPlayer : IDisposable
         {
             if (!_restartFrame.HasValue
                 // An old cache read can finish after the switch even when no queued frame needed a restart.
-                && (!_editViewModel.FrameCacheManager.Value.Options.PreserveLinearLight || frame.Bitmap.Value.ColorSpace.GammaIsLinear)
+                && (!_editViewModel.Player.ShownFrameCache.Options.PreserveLinearLight || frame.Bitmap.Value.ColorSpace.GammaIsLinear)
                 && ReferenceEquals(frame.Comparison?.Target, _editViewModel.Player.ComparisonTarget))
             {
                 _queue.Enqueue(frame);

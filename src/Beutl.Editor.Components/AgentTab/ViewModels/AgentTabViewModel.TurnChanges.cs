@@ -1,6 +1,7 @@
 ﻿using Beutl.Agents;
 using Beutl.Editor.Components.VersionControlTab.ViewModels;
 using Beutl.Editor.Services;
+using Beutl.Editor.VersionControl.Changes;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,7 +12,32 @@ namespace Beutl.Editor.Components.AgentTab.ViewModels;
 internal sealed partial class AgentTabViewModel
 {
     private AgentTurnHistoryActions TurnHistoryActions
-        => field ??= new(RevertTurnAsync, OpenChange, _host.FindTurnFrameSize, RenderTurnAsync);
+        => field ??= new(RevertTurnAsync, OpenChange, _host.FindTurnFrameSize, RenderTurnAsync, FindPlayableChanges, PlayTurn);
+
+    private SceneChanges? FindPlayableChanges(AgentTurnHistoryRecorded entry)
+    {
+        if (_turnPlayback is null || _editor.Object is not Scene scene)
+            return null;
+        string path = scene.Id.Value.ToString("D");
+        return (entry.Scenes ?? []).Select(AgentTurnChanges.FromRecord)
+            .FirstOrDefault(changes => changes?.ScenePath == path && !AgentTurnChange.Create(changes, scene).IsEmpty);
+    }
+
+    // The same button ends it.
+    private void PlayTurn(Guid turnId, SceneChanges changes)
+    {
+        if (_turnPlayback?.State.Value?.TurnId == turnId)
+            _turnPlayback.Stop(goBack: true);
+        else
+            _turnPlayback?.Start(turnId, changes);
+    }
+
+    private AgentHistoryItem CreateHistoryItem(AgentTurnHistoryRecorded entry)
+    {
+        var item = new AgentHistoryItem(entry, _sceneName, TurnHistoryActions);
+        item.ShowPlayback(_turnPlayback?.State.Value);
+        return item;
+    }
 
     // Goes to what a turn changed, or to where it was. This tab stays in front, for the next of the changes.
     private void OpenChange(VersionChangeTarget target)
