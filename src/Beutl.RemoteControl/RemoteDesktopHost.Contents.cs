@@ -56,7 +56,7 @@ public sealed partial class RemoteDesktopHost
                 IReadOnlyList<RemoteContent> asked = Validate(Read<RemoteContentList>(method, parameters).Contents);
                 return RemoteJson.ToElement(new RemoteContentNeeds([.. asked.Select(store.GetMissing)], GetRoom(store)));
             case RemoteContentMethods.Connect:
-                return RemoteJson.ToElement(await ConnectDirectlyAsync(session, Read<RemoteContentConnectParams>(method, parameters))
+                return RemoteJson.ToElement(await ConnectDirectlyAsync(session, Read<RemoteContentConnectParams>(method, parameters), cancellationToken)
                     .ConfigureAwait(false));
             default:
                 var receive = Read<RemoteContentReceiveParams>(method, parameters);
@@ -79,13 +79,15 @@ public sealed partial class RemoteDesktopHost
 
     private static long GetRoom(RemoteContentStore store) => Math.Max(0, store.GetFreeSpace() - ReservedSpace);
 
-    // Answers at once. The connection comes about while the client reads the answer.
-    private async Task<RemoteContentConnectResult> ConnectDirectlyAsync(RemoteSession session, RemoteContentConnectParams parameters)
+    // Answers at once, or as soon as this computer knows how it can be reached. The connection comes about while the client reads the answer.
+    private async Task<RemoteContentConnectResult> ConnectDirectlyAsync(RemoteSession session, RemoteContentConnectParams parameters,
+        CancellationToken cancellationToken)
     {
         RemoteContentRoute route = _options.ContentRoute;
         var secret = RemoteContentSecret.Create();
         RemoteContentRoute.Listener? listener = null;
-        if (parameters.Addresses is null)
+        IRemotePeer? peer = parameters.Offer is { } offer ? await AnswerAsync(offer, cancellationToken).ConfigureAwait(false) : null;
+        if (peer is null && parameters.Addresses is null)
         {
             try { listener = route.Listen(); }
             catch (Win32Exception ex)
@@ -99,7 +101,9 @@ public sealed partial class RemoteDesktopHost
         {
             using (listener)
             {
-                RemoteContentStream? stream = listener is not null
+                RemoteContentStream? stream = peer is not null
+                    ? await route.MeetAsync(peer, answer: null, secret, isHost: true, s_listening, stopping).ConfigureAwait(false)
+                    : listener is not null
                     ? await listener.AcceptAsync(secret, isHost: true, s_listening, stopping).ConfigureAwait(false)
                     : await route.DialAsync(parameters.Addresses!, parameters.Port, secret, isHost: true, stopping).ConfigureAwait(false);
                 return stream is null ? null : new RemoteContentChannel(
@@ -117,7 +121,20 @@ public sealed partial class RemoteDesktopHost
         if (previous is null) session.Closed += (_, _) => _ = DisconnectAsync(session);
         else await previous.DisposeAsync().ConfigureAwait(false);
         if (session.IsClosed) await DisconnectAsync(session).ConfigureAwait(false);
-        return new RemoteContentConnectResult(connection.Id, Base64Url.EncodeToString(secret.Key), listener?.Addresses, listener?.Port ?? 0);
+        return new RemoteContentConnectResult(
+            connection.Id, Base64Url.EncodeToString(secret.Key), listener?.Addresses, listener?.Port ?? 0, peer?.Description);
+    }
+
+    private async Task<IRemotePeer> AnswerAsync(string offer, CancellationToken cancellationToken)
+    {
+        if (offer.Length > RemoteContentConnectParams.MaxOfferLength)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The offer is too long.");
+        try
+        {
+            if (_options.Peers is { } peers) return await peers.AnswerAsync(offer, cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException ex) { _options.OnError?.Invoke(ex); }
+        throw new RemoteRpcException(RemoteErrorCodes.NoDirectConnection, "This computer cannot be reached this way.");
     }
 
     private async Task DisconnectAsync(RemoteSession session)

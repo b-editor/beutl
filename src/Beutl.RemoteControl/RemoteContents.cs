@@ -47,17 +47,23 @@ public sealed record RemoteContentNeeds(
     [property: Description("For each of the contents, in order: null when the host has them, or else how many of their bytes it does not have yet.")] IReadOnlyList<long?> Missing,
     [property: Description("How many bytes the host has room for.")] long FreeSpace);
 
-[Description("The parameters of contents/connect. One computer listens and the other one connects to it.")]
+[Description("The parameters of contents/connect. One computer listens and the other one connects to it, or both try at the same time.")]
 public sealed record RemoteContentConnectParams(
-    [property: Description("The IP addresses at which the client listens; absent when the host is to listen.")] IReadOnlyList<string>? Addresses = null,
-    [property: Description("The TCP port at which the client listens.")] int Port = 0);
+    [property: Description("The IP addresses at which the client listens; absent when the host is to listen, or with an offer.")] IReadOnlyList<string>? Addresses = null,
+    [property: Description("The TCP port at which the client listens.")] int Port = 0,
+    [property: Description("For a WebRTC data channel in place of a TCP connection: the client's offer as SDP, with all of its candidates.")] string? Offer = null)
+{
+    // One with a dozen candidates has about 2000 characters.
+    internal const int MaxOfferLength = 16 * 1024;
+}
 
 [Description("The result of contents/connect. A new connection takes the place of an earlier one of the same session.")]
 public sealed record RemoteContentConnectResult(
     [property: Description("Names the connection: 16 random bytes in base64url.")] string Id,
     [property: Description("What both computers derive the keys of the connection from: 32 random bytes in base64url.")] string Secret,
-    [property: Description("The IP addresses at which the host listens; absent when the client does.")] IReadOnlyList<string>? Addresses = null,
-    [property: Description("The TCP port at which the host listens.")] int Port = 0);
+    [property: Description("The IP addresses at which the host listens; absent when the client does, or with an answer.")] IReadOnlyList<string>? Addresses = null,
+    [property: Description("The TCP port at which the host listens.")] int Port = 0,
+    [property: Description("The host's answer to an offer as SDP, with all of its candidates.")] string? Answer = null);
 
 [Description("The parameters of contents/receive.")]
 public sealed record RemoteContentReceiveParams(

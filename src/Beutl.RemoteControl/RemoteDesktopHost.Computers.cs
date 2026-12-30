@@ -47,6 +47,8 @@ public sealed partial class RemoteDesktopHost
     private readonly HashSet<RemotePublicKey> _tookForPhone = [];
     // What this computer uses other ones over.
     private readonly List<RemoteComputerConnection> _used = [];
+    // By the key of the other computer, with the addresses that this one had then, and since when it is known.
+    private readonly Dictionary<string, (RemoteContentWay Way, string Network, long Since)> _ways = [];
 
     // The links that are being made and have come to this computer's user.
     public IReadOnlyList<RemoteLinkRequest> LinkRequests
@@ -467,6 +469,39 @@ public sealed partial class RemoteDesktopHost
     {
         lock (_gate) _used.Remove(connection);
     }
+
+    // How this computer has reached another one the last time. Trying the ways that do not work takes some seconds.
+    internal RemoteContentWay? RecallWay(RemotePublicKey computer)
+    {
+        (RemoteContentWay Way, string Network, long Since) known;
+        lock (_ways)
+        {
+            if (!_ways.TryGetValue(computer.Value, out known)) return null;
+        }
+        // From another network, that says nothing. The faster ways may work after a while, as once the user has allowed Beutl in the firewall.
+        return known.Network != GetNetwork()
+            || (known.Way == RemoteContentWay.Peers && Environment.TickCount64 - known.Since >= _options.ContentRoute.PeersMemory.TotalMilliseconds)
+            ? null : known.Way;
+    }
+
+    internal void RememberWay(RemotePublicKey computer, RemoteContentWay way)
+    {
+        if (RecallWay(computer) == way) return;
+        string network = GetNetwork();
+        lock (_ways) _ways[computer.Value] = (way, network, Environment.TickCount64);
+    }
+
+    // One that leaves the relay can come back in another network.
+    private void ForgetWays()
+    {
+        HashSet<string> online = [.. OnlinePeers.Select(peer => peer.Key)];
+        lock (_ways)
+        {
+            foreach (string gone in _ways.Keys.Where(key => !online.Contains(key)).ToArray()) _ways.Remove(gone);
+        }
+    }
+
+    private static string GetNetwork() => string.Join(' ', RemoteContentRoute.GetAddresses());
 
     private RemoteClient CreateClient(RemotePublicKey computer, IReadOnlyList<string>? capabilities = null, RemoteNotificationHandler? notified = null)
     {
