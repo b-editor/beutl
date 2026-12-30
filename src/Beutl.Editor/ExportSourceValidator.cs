@@ -151,12 +151,15 @@ public static class ExportSourceValidator
                 await Parallel.ForEachAsync(
                     present,
                     new ParallelOptions { MaxDegreeOfParallelism = MediaCheck.MaxDecoders, CancellationToken = cancellationToken },
-                    (file, token) =>
+                    async (file, token) =>
                     {
                         token.ThrowIfCancellationRequested();
-                        if (!MediaCheck.IsOpenableForExport(decoders!, file.Path, file.Streams!.Value))
+                        if (!await MediaCheck.IsOpenableForExportAsync(decoders!, file.Path, file.Streams!.Value, token)
+                                .ConfigureAwait(false))
+                        {
+                            token.ThrowIfCancellationRequested();
                             unopenable.Add(file.Path);
-                        return ValueTask.CompletedTask;
+                        }
                     }).ConfigureAwait(false);
             }
 

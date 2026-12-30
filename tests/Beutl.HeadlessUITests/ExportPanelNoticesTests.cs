@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Avalonia.Headless.NUnit;
 using Beutl.Audio;
+using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
@@ -575,6 +576,80 @@ public sealed class ExportPanelNoticesTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task Closing_the_panel_stops_its_check_from_opening_refused_files()
+    {
+        var gate = new CancelGate(refuses: true);
+        try
+        {
+            using ExportPanelHarness harness = await OpenBlockedCheckAsync("notice-cancel-closed-refused", gate);
+            Task old = harness.Panel.Checking;
+            harness.Panel.Close();
+            gate.Release();
+            await old.WaitAsync(TestLimits.Hang);
+
+            Assert.That(gate.OpenCount, Is.EqualTo(4), "The check of the closed panel kept opening refused files.");
+        }
+        finally
+        {
+            gate.Release();
+            TestShell.Decoders.Unregister(gate);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_newer_check_waits_for_the_openings_of_the_check_it_replaced()
+    {
+        var gate = new LimitGate();
+        try
+        {
+            using ExportPanelHarness harness = await OpenBlockedLimitCheckAsync("notice-limit", gate);
+            Task old = harness.Panel.Checking;
+            // All six files stay in the range, and all are good.
+            harness.Panel.RangeEnd.Value = 0.95;
+            Task next = harness.Panel.Checking;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => MediaCheck.WaitingForPlaceForTest > 0 || gate.Peak > MediaCheck.MaxDecoders || next.IsCompleted,
+                TestLimits.Hang, "The newer check did not reach the shared limit.");
+
+            gate.Release();
+            await old.WaitAsync(TestLimits.Hang);
+            await harness.SettleAsync();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(gate.Peak, Is.LessThanOrEqualTo(MediaCheck.MaxDecoders), "More than four files were opened at once.");
+                Assert.That(harness.Panel.CanExport.Value, Is.True, "The export was turned off for good files.");
+                Assert.That(harness.Notices, Is.Empty, "A good file was named as bad.");
+            }
+        }
+        finally
+        {
+            gate.Release();
+            TestShell.Decoders.Unregister(gate);
+        }
+    }
+
+    private static async Task<ExportPanelHarness> OpenBlockedLimitCheckAsync(string name, LimitGate gate)
+    {
+        ExportPanelHarness harness = await ExportPanelHarness.OpenAsync(name, seconds: 10, filled: 0);
+        harness.Panel.Close();
+        for (int i = 0; i < 6; i++)
+        {
+            string file = harness.PathOf($"g{i}.limitgate");
+            File.WriteAllText(file, "good");
+            string path = file;
+            await TestShell.AddElementAsync(harness.Editor, () => MissingSound(path),
+                MediaTime.FromSeconds(5), MediaTime.FromSeconds(2), layer: i);
+        }
+
+        await harness.Editor.WaitForMissingMediaAsync();
+        TestShell.Decoders.Register(gate);
+        harness.Panel.Toggle();
+        await gate.FourStarted.Task.WaitAsync(TestLimits.Hang);
+        return harness;
+    }
+
     private static async Task<ExportPanelHarness> OpenBlockedCheckAsync(string name, CancelGate gate)
     {
         ExportPanelHarness harness = await ExportPanelHarness.OpenAsync(name, seconds: 10, filled: 0);
@@ -596,7 +671,52 @@ public sealed class ExportPanelNoticesTests
         return harness;
     }
 
-    private sealed class CancelGate : IDecoderInfo
+    private sealed class LimitGate : IDecoderInfo
+    {
+        private readonly ManualResetEventSlim _gate = new(false);
+        private int _opens;
+        private int _active;
+        private int _peak;
+
+        public TaskCompletionSource FourStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Peak => Volatile.Read(ref _peak);
+
+        public string Name => nameof(LimitGate);
+
+        public IEnumerable<string> VideoExtensions() => [];
+
+        public IEnumerable<string> AudioExtensions() => [".limitgate"];
+
+        public void Release() => _gate.Set();
+
+        public MediaReader? Open(string file, MediaOptions options)
+        {
+            if (options.IsBackground) return null;
+
+            int opens = Interlocked.Increment(ref _opens);
+            int active = Interlocked.Increment(ref _active);
+            int seen;
+            while ((seen = Volatile.Read(ref _peak)) < active
+                   && Interlocked.CompareExchange(ref _peak, active, seen) != seen)
+            {
+            }
+
+            try
+            {
+                if (opens == 4) FourStarted.TrySetResult();
+                if (active > MediaCheck.MaxDecoders) return null;
+                if (!_gate.Wait(TestLimits.Hang)) throw new TimeoutException("The limit gate was not released.");
+                return new CancelGateReader();
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _active);
+            }
+        }
+    }
+
+    private sealed class CancelGate(bool refuses = false) : IDecoderInfo
     {
         private readonly ManualResetEventSlim _gate = new(false);
         private int _opens;
@@ -621,7 +741,7 @@ public sealed class ExportPanelNoticesTests
             int count = Interlocked.Increment(ref _opens);
             if (count == 4) FourStarted.TrySetResult();
             if (!_gate.Wait(TestLimits.Hang)) throw new TimeoutException("The cancel gate was not released.");
-            return new CancelGateReader();
+            return refuses ? null : new CancelGateReader();
         }
     }
 

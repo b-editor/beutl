@@ -27,37 +27,54 @@ public sealed class FFmpegReaderUnknownAudioContractTests
     }
 
     [OneTimeTearDown]
-    public void OneTimeTearDown()
+    public async Task OneTimeTearDown()
     {
-        try
+        if (_path is null) return;
+        for (int attempt = 0; ; attempt++)
         {
-            if (_path is not null && File.Exists(_path)) File.Delete(_path);
-        }
-        catch (Exception)
-        {
-            // Best-effort cleanup of the temp fixture; a leftover file must not fail the run.
+            try
+            {
+                if (File.Exists(_path)) File.Delete(_path);
+                return;
+            }
+            catch (IOException) when (attempt < 19)
+            {
+                // The FFmpeg worker may still be releasing the file handle.
+                await Task.Delay(50);
+            }
         }
     }
 
     [Test]
-    public void OpenFile_WithAnUnknownSoundCodec_ReportsTheSoundStreamAndNotTheSound()
+    public async Task OpenFile_WithAnUnknownSoundCodec_ReportsTheSoundStreamAndNotTheSound()
     {
         IpcConnection connection = DecodingWorkerTestHelpers.RequireDecodingWorker();
-
-        OpenFileResponse both = Open(connection, MediaMode.AudioVideo);
-        Assert.Multiple(() =>
+        var responses = new List<OpenFileResponse>();
+        try
         {
-            Assert.That(both.HasVideo, Is.True);
-            Assert.That(both.HasAudio, Is.False);
-            Assert.That(both.HasAudioStream, Is.True, "the worker reports the sound stream it could not decode");
-        });
+            OpenFileResponse both = Open(connection, MediaMode.AudioVideo);
+            responses.Add(both);
+            Assert.Multiple(() =>
+            {
+                Assert.That(both.HasVideo, Is.True);
+                Assert.That(both.HasAudio, Is.False);
+                Assert.That(both.HasAudioStream, Is.True, "the worker reports the sound stream it could not decode");
+            });
 
-        OpenFileResponse audio = Open(connection, MediaMode.Audio);
-        Assert.That((audio.HasAudio, audio.HasAudioStream), Is.EqualTo((false, true)));
+            OpenFileResponse audio = Open(connection, MediaMode.Audio);
+            responses.Add(audio);
+            Assert.That((audio.HasAudio, audio.HasAudioStream), Is.EqualTo((false, true)));
 
-        OpenFileResponse video = Open(connection, MediaMode.Video);
-        Assert.That((video.HasVideo, video.HasAudio, video.HasAudioStream), Is.EqualTo((true, false, false)),
-            "Asked for the picture alone, the worker reports nothing of the sound.");
+            OpenFileResponse video = Open(connection, MediaMode.Video);
+            responses.Add(video);
+            Assert.That((video.HasVideo, video.HasAudio, video.HasAudioStream), Is.EqualTo((true, false, false)),
+                "Asked for the picture alone, the worker reports nothing of the sound.");
+        }
+        finally
+        {
+            foreach (OpenFileResponse response in responses)
+                await FFmpegWorkerRequests.CloseReader(connection, response.ReaderId, FFmpegWorkerRequests.DefaultTimeout);
+        }
     }
 
     [Test]
