@@ -27,7 +27,7 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
     private readonly OtherProjectEditor _editor;
     private readonly OtherProjectPlayer _player;
     private readonly string _computerName;
-    private readonly RuntimeComponentInstaller? _ffmpeg;
+    private readonly RuntimeComponentManager? _components;
     private readonly Func<Task<bool>>? _installThere;
     private readonly DispatcherTimer _patience;
     // The last frame that the window has not shown yet.
@@ -48,7 +48,7 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
         _editor = editor;
         _player = player;
         _computerName = computerName;
-        _ffmpeg = components?.Find(ComputerExportServices.FFmpegId);
+        _components = components;
         _patience = new DispatcherTimer(s_quiet, DispatcherPriority.Normal, (_, _) => OnStillConnecting()) { IsEnabled = false };
         Frame = new ReactivePropertySlim<Ref<Bitmap>?>().DisposeWith(_disposables);
         Notice = new ReactivePropertySlim<OtherProjectNotice?>().DisposeWith(_disposables);
@@ -74,11 +74,10 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
 
         player.Stream.PictureShown += OnPictureShown;
         player.Stream.State.Subscribe(OnStreamChanged).DisposeWith(_disposables);
-        if (_ffmpeg is not null)
-        {
-            _ffmpeg.StatusChanged += OnFFmpegChanged;
-            _ffmpeg.Installed += OnFFmpegInstalled;
-        }
+        if (_components is null) return;
+
+        _components.StatusChanged += OnComponentChanged;
+        _components.Installed += OnComponentInstalled;
     }
 
     // The last one that has come. Null before the first.
@@ -125,6 +124,8 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
 
     // What keeps the scene from playing here.
     public ReactivePropertySlim<OtherProjectNotice?> Notice { get; }
+
+    private RuntimeComponentInstaller? FFmpeg => _components?.Find(ComputerExportServices.FFmpegId);
 
     private void Seek(MediaTime time) => _ = _player.SeekAsync(time);
 
@@ -179,7 +180,7 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
                 _wantsToPlay = true;
                 ShowNotice();
                 // It may have been installed without Beutl.
-                if (_ffmpeg is not null && await _ffmpeg.FindInstalledAsync() is null || _isDisposed) return;
+                if (FFmpeg is { } installer && await installer.FindInstalledAsync() is null || _isDisposed) return;
             }
 
             await _player.PlayPauseAsync();
@@ -231,8 +232,9 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
     {
         OtherProjectStreamState.Connecting when !isPatient => new OtherProjectNotice(string.Format(SyncStrings.Stream_Connecting, _computerName), Icon.ArrowSync),
         // Nobody needs it to look at the project.
-        OtherProjectStreamState.NeedsFFmpeg when _wantsToPlay && _ffmpeg is not null => new OtherProjectNotice(
-            SyncStrings.Stream_NeedsFFmpeg, Icon.Warning, ActionText: _ffmpeg.IsRunning ? ExportStrings.Installing : ExportStrings.Install, Action: InstallFFmpeg),
+        OtherProjectStreamState.NeedsFFmpeg when _wantsToPlay && FFmpeg is { } installer => new OtherProjectNotice(
+            SyncStrings.Stream_NeedsFFmpeg, Icon.Warning, ActionText: installer.IsRunning ? ExportStrings.Installing : ExportStrings.Install,
+            Action: () => InstallFFmpeg(installer)),
         OtherProjectStreamState.NeedsFFmpeg when _wantsToPlay => new OtherProjectNotice(SyncStrings.Stream_NeedsFFmpeg, Icon.Warning),
         OtherProjectStreamState.NeedsFFmpegThere when _installThere is not null => new OtherProjectNotice(
             string.Format(_hasFailedThere ? ExportStrings.Computer_FFmpegNotInstalled : ExportStrings.Computer_NoFFmpeg, _computerName), Icon.Warning,
@@ -242,13 +244,13 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
         _ => null,
     };
 
-    private async void InstallFFmpeg()
+    private async void InstallFFmpeg(RuntimeComponentInstaller installer)
     {
-        if (_ffmpeg is null || _ffmpeg.IsRunning) return;
+        if (installer.IsRunning) return;
 
         try
         {
-            Task installing = _ffmpeg.InstallAsync(reinstall: false, CancellationToken.None);
+            Task installing = installer.InstallAsync(reinstall: false, CancellationToken.None);
             ShowNotice();
             await installing;
         }
@@ -284,15 +286,19 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
     }
 
     // Whoever has asked for it.
-    private void OnFFmpegChanged(RuntimeComponentStatus status) => Dispatcher.UIThread.Post(() =>
-    {
-        if (!_isDisposed && _player.Stream.State.Value == OtherProjectStreamState.NeedsFFmpeg) ShowNotice();
-    });
+    private void OnComponentChanged(RuntimeComponentInstaller installer) => WhenFFmpegIsMissing(installer, () => ShowNotice());
 
-    private void OnFFmpegInstalled() => Dispatcher.UIThread.Post(() =>
+    private void OnComponentInstalled(RuntimeComponentInstaller installer) => WhenFFmpegIsMissing(installer, _player.Stream.Connect);
+
+    private void WhenFFmpegIsMissing(RuntimeComponentInstaller installer, Action action)
     {
-        if (!_isDisposed && _player.Stream.State.Value == OtherProjectStreamState.NeedsFFmpeg) _player.Stream.Connect();
-    });
+        if (installer.Component.Id != ComputerExportServices.FFmpegId) return;
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_isDisposed && _player.Stream.State.Value == OtherProjectStreamState.NeedsFFmpeg) action();
+        });
+    }
 
     // Before the session.
     public async ValueTask DisposeAsync()
@@ -302,10 +308,10 @@ internal sealed class OtherProjectPlayback : IAsyncDisposable
         _isDisposed = true;
         _patience.Stop();
         _editor.Sought -= Seek;
-        if (_ffmpeg is not null)
+        if (_components is not null)
         {
-            _ffmpeg.StatusChanged -= OnFFmpegChanged;
-            _ffmpeg.Installed -= OnFFmpegInstalled;
+            _components.StatusChanged -= OnComponentChanged;
+            _components.Installed -= OnComponentInstalled;
         }
 
         await _player.DisposeAsync();
