@@ -750,17 +750,24 @@ in part goes on where it stopped. Only a linked computer gets the capability `co
 
 #### Direct connection
 
-The contents never pass Beutl Web. They travel on a TCP connection between the two computers, which exists within one network
-or a VPN. There is no other way for them: without one the client gets `-32023`, or finds out by itself, and tells its user.
+The contents never pass Beutl Web, and no relay either. They travel directly between the two computers: on a TCP connection
+within one network or a VPN, and otherwise on a WebRTC data channel. Without either the client gets `-32023`, or finds out by
+itself, and tells its user.
 
 The two agree on it with `contents/connect`. Either the client listens and names its IP addresses and its port, or it leaves
 them out and the host answers with its own. The other one tries all of them at once. The answer also has an `id` (16 random
 bytes) and a `secret` (32 random bytes), both new each time and known to nobody else, as the session is encrypted. When the
-connection does not come about within 4 seconds, the client asks again for the opposite direction.
+connection does not come about within 4 seconds, the client asks again for the opposite direction, and then for a data channel.
 
 Windows asks its user before it lets anybody in, and macOS before a program connects to another computer in the network. So
 a host on a Mac listens first, and so does any host that is not on Windows when the client is; otherwise the client does. If
 there is a question at all, it comes up on the client, where the user is.
+
+For a data channel the client names no addresses but an `offer`, and the host answers with an `answer`. Both are SDP with all
+candidates of the computer in it, so that nothing follows them. Each computer asks a STUN server how it looks from outside, and
+waits for the answer for at most 2 seconds. There is one channel, reliable and ordered, which both create with the ID 0
+(`negotiated`). The two are given 8 seconds to find each other. The client is the dialer below. It remembers which way worked, and
+tries that one first until one of the two computers is in another network.
 
 ```text
 dialer   -> "beutl-contents/1" (16 bytes), id (16), nonce (16 random bytes)

@@ -44,4 +44,8 @@ public sealed record PreviewSessionResponse(
 public sealed record PreviewIceServer(
     [property: JsonPropertyName("urls")] string[] Urls,
     [property: JsonPropertyName("username")] string? Username = null,
-    [property: JsonPropertyName("credential")] string? Credential = null);
+    [property: JsonPropertyName("credential")] string? Credential = null)
+{
+    // Tell a computer what its address looks like from outside, which is all that two of them need on most networks.
+    public static IReadOnlyList<PreviewIceServer> Direct { get; } = [new(["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"])];
+}

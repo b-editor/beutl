@@ -4,6 +4,15 @@ using System.Net.Sockets;
 
 namespace Beutl.RemoteControl;
 
+// How two computers reach each other directly.
+internal enum RemoteContentWay
+{
+    HostListens,
+    ClientListens,
+    // Neither has an address for the other one (IRemotePeers).
+    Peers,
+}
+
 // Connects two computers that agreed on it over the session: one of them listens, and the other one tries all of its
 // addresses at once. That reaches a computer in the same network or in the same VPN.
 internal sealed class RemoteContentRoute
@@ -26,6 +35,9 @@ internal sealed class RemoteContentRoute
     // For the client. The host first has to tell where it listens, and waits for longer.
     internal TimeSpan ListenTimeout { get; init; } = s_timeout;
 
+    // For two computers without an address for each other. Most find each other within a second.
+    internal TimeSpan PeerTimeout { get; init; } = TimeSpan.FromSeconds(8);
+
     // Windows asks its user before anyone may connect to a program, and macOS before a program connects to another computer
     // in the network. So Windows connects and a Mac listens. Between two of them the question comes up on the client, which
     // is the computer that the user is at.
@@ -36,7 +48,7 @@ internal sealed class RemoteContentRoute
     // Throws a Win32Exception, such as a SocketException, when this computer cannot listen.
     internal Listener Listen() => new(OnlyAddress, Wrap);
 
-    private static IReadOnlyList<string> GetAddresses()
+    internal static IReadOnlyList<string> GetAddresses()
         => [.. NetworkInterface.GetAllNetworkInterfaces()
             .Where(network => network.OperationalStatus != OperationalStatus.Down && network.NetworkInterfaceType != NetworkInterfaceType.Loopback)
             .SelectMany(network => network.GetIPProperties().UnicastAddresses)
@@ -101,6 +113,24 @@ internal sealed class RemoteContentRoute
             await race.EnterAsync(socket, isDialer: true).ConfigureAwait(false);
             return;
         }
+    }
+
+    // Null when the two do not find each other within the time. Takes ownership of the peer.
+    internal async Task<RemoteContentStream?> MeetAsync(IRemotePeer peer, string? answer, RemoteContentSecret secret, bool isHost, TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        using var ending = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        ending.CancelAfter(timeout);
+        var race = new Race(secret, isHost, Wrap, ending);
+        try
+        {
+            await race.EnterAsync(await peer.ConnectAsync(answer, race.Token).ConfigureAwait(false), isDialer: !isHost).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException)
+        {
+            await peer.DisposeAsync().ConfigureAwait(false);
+        }
+        return await race.EndAsync(cancellationToken).ConfigureAwait(false);
     }
 
     internal sealed class Listener : IDisposable
@@ -186,23 +216,36 @@ internal sealed class RemoteContentRoute
 
         internal async Task EnterAsync(Socket socket, bool isDialer)
         {
-            RemoteContentStream? stream = null;
             try
             {
                 Prepare(socket);
-                Stream network = wrap(new NetworkStream(socket, ownsSocket: true));
+                await EnterAsync(new NetworkStream(socket, ownsSocket: true), isDialer, () => GetLinkSpeed(socket)).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException)
+            {
+                // It has gone again.
+                socket.Dispose();
+            }
+        }
+
+        // Takes ownership of the stream.
+        internal async Task EnterAsync(Stream network, bool isDialer, Func<long?>? getLinkSpeed = null)
+        {
+            RemoteContentStream? stream = null;
+            try
+            {
                 stream = isDialer
-                    ? await RemoteContentStream.DialAsync(network, secret, isHost, Token).ConfigureAwait(false)
-                    : await RemoteContentStream.AcceptAsync(network, secret, isHost, Token).ConfigureAwait(false);
+                    ? await RemoteContentStream.DialAsync(wrap(network), secret, isHost, Token).ConfigureAwait(false)
+                    : await RemoteContentStream.AcceptAsync(wrap(network), secret, isHost, Token).ConfigureAwait(false);
                 if (isHost) await stream.SendAsync(RemoteContentRecord.Ready, default, Token).ConfigureAwait(false);
                 if (await stream.ReceiveAsync(Token).ConfigureAwait(false) is not (RemoteContentRecord.Ready, _)) return;
                 if (Interlocked.Exchange(ref _isAnswered, 1) != 0) return;
                 if (!isHost)
                 {
                     await stream.SendAsync(RemoteContentRecord.Ready, default, Token).ConfigureAwait(false);
-                    stream.LinkSpeed = GetLinkSpeed(socket);
+                    stream.LinkSpeed = getLinkSpeed?.Invoke();
                 }
-                (_winner, stream, socket) = (stream, null, null!);
+                (_winner, stream) = (stream, null);
                 await ending.CancelAsync().ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException or OperationCanceledException or RemoteProtocolException)
@@ -212,7 +255,6 @@ internal sealed class RemoteContentRoute
             finally
             {
                 if (stream is not null) await stream.DisposeAsync().ConfigureAwait(false);
-                socket?.Dispose();
             }
         }
 
