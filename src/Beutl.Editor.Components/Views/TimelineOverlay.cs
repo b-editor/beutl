@@ -93,10 +93,10 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
     public partial IBrush? ReadoutForeground { get; set; }
 
     [GeneratedStyledProperty]
-    public partial IBrush? ReadoutBorderBrush { get; set; }
+    public partial IBrush? ReadoutStopBrush { get; set; }
 
     [GeneratedStyledProperty]
-    public partial IBrush? ReadoutStopBrush { get; set; }
+    public partial IBrush? ReadoutBorderBrush { get; set; }
 
     internal (Point Position, string Change, string Details)? DragReadout { get; private set; }
 
