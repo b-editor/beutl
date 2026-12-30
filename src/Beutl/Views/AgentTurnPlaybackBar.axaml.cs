@@ -121,11 +121,12 @@ internal sealed class AgentTurnSegments : Control
     {
         double gap = Math.Min(Gap, Bounds.Width / Math.Max(1, _ranges.Length) / 3);
         double room = Bounds.Width - (gap * (_ranges.Length - 1)), all = _ranges.Sum(range => range.Duration.ToSeconds());
+        double least = Math.Min(MinLength, room / Math.Max(1, _ranges.Length)), rest = room - (least * _ranges.Length);
         var segments = new Rect[_ranges.Length];
         double x = 0;
         for (int i = 0; i < segments.Length; i++)
         {
-            double width = Math.Max(Math.Min(MinLength, room / segments.Length), _ranges[i].Duration.ToSeconds() / all * room);
+            double width = least + (_ranges[i].Duration.ToSeconds() / all * rest);
             segments[i] = new Rect(x, (Bounds.Height - Thickness) / 2, width, Thickness);
             x += width + gap;
         }

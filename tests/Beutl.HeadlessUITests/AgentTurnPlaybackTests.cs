@@ -137,8 +137,10 @@ public sealed class AgentTurnPlaybackTests
         // Elements that are there together are one stretch. Of two that follow each other, neither is shown twice.
         Check([(string.Format(AgentStrings.EditMark_ElementsChanged, 2), 9.5, 14)], Edited("A", 10, 3.5, size), Edited("B", 11, 2.5, size));
         Check([("A", 9.5, 12.2), ("B", 12.2, 14.5)], Edited("A", 10, 2, size), Edited("B", 12.2, 1.8, size));
-        // A keyframe far from the start, and the end of an element that became shorter.
-        Check([("A", 29.5, 30.5)], Edited("A", 0, 60, size with { Time = MediaTime.FromSeconds(30), KeyFrameId = Guid.NewGuid() }));
+        // A keyframe far from the start, many of them that are told as one, and the end of an element that became shorter.
+        ProjectChange keyFrame = Change(ProjectChangeKind.KeyFrameValueChanged, "Size") with { Time = MediaTime.FromSeconds(30) };
+        Check([("A", 29.5, 30.5)], Edited("A", 0, 60, keyFrame));
+        Check([("A", 29.5, 34)], Edited("A", 0, 60, keyFrame with { Count = 4 }));
         Check([("A", 19, 23)], Edited("A", 0, 20, Change(ProjectChangeKind.Trimmed, nameof(Element.Length), 30)));
         // Its name is not in the picture.
         Check([], Edited("A", 0, 5, Change(ProjectChangeKind.ElementSettingChanged, nameof(Element.Name))));

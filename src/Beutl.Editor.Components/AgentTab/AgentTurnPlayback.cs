@@ -115,10 +115,12 @@ internal sealed record AgentTurnChange(string Name, string? Detail, ImmutableArr
             MediaTime end = part.Before.End < part.After.End ? part.Before.End : part.After.End;
             stretch = new TimeRange(end - s_beforeEnd, s_most);
         }
-        else if (items.All(item => item.KeyFrameId is not null && item.Time is not null))
+        else if (items.All(item => IsKeyFrame(item) && item.Time is not null))
         {
-            // The keyframes, unless the start of the element has them already.
-            MediaTime first = items.Min(item => item.Time!.Value), last = items.Max(item => item.Time!.Value);
+            // The keyframes, unless the start of the element has them already. Many of them are told as one item, with the time of
+            // the first.
+            MediaTime first = items.Min(item => item.Time!.Value);
+            MediaTime last = items.Any(item => item.Count > 1) ? part.After.End : items.Max(item => item.Time!.Value);
             if (!stretch.Contains(first)) stretch = Around(first, last);
         }
 
@@ -153,6 +155,10 @@ internal sealed record AgentTurnChange(string Name, string? Detail, ImmutableArr
     private static bool ShowsOrSounds(ProjectChange item)
         => item.Kind is not (ProjectChangeKind.MarkerAdded or ProjectChangeKind.MarkerRemoved or ProjectChangeKind.MarkerChanged or ProjectChangeKind.GroupChanged)
            && !(item.Kind == ProjectChangeKind.ElementSettingChanged && item.PropertyName is nameof(Element.Name) or nameof(Element.AccentColor));
+
+    private static bool IsKeyFrame(ProjectChange item)
+        => item.Kind is ProjectChangeKind.KeyFrameAdded or ProjectChangeKind.KeyFrameRemoved or ProjectChangeKind.KeyFrameMoved
+            or ProjectChangeKind.KeyFrameValueChanged or ProjectChangeKind.KeyFrameEasingChanged;
 
     // The last name of the path, which the property panel shows as well.
     private static string NameOf(ProjectChange item)
