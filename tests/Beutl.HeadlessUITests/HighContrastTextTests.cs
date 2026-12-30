@@ -324,7 +324,6 @@ public class HighContrastTextTests
                     .Single(button => button.IsEffectivelyVisible && button.IsChecked == true);
                 var library = view.GetVisualDescendants().OfType<LibraryTabView>().Single();
                 var strip = library.GetVisualDescendants().OfType<TabStrip>().Single(tabs => tabs.Name == "tabStrip");
-                var category = strip.GetVisualDescendants().OfType<TabStripItem>().Single(item => item.IsSelected);
                 TimelineBarsControl[] playheads = [.. view.GetVisualDescendants().OfType<TimelineBarsControl>()
                     .Where(control => control.Name is "Scale" or "overlay")];
                 Assert.That(playheads, Has.Length.EqualTo(2));
@@ -368,11 +367,11 @@ public class HighContrastTextTests
                     }
 
                     Rectangle toolMark = SelectionMark(tool);
-                    Rectangle categoryMark = SelectionMark(category);
+                    Border categoryMark = SelectionLine(strip);
                     Assert.That(toolMark.IsEffectivelyVisible, Is.True, "the selected preview tool mark");
                     Assert.That(categoryMark.IsEffectivelyVisible, Is.True, "the selected library category mark");
                     Assert.That(ColorOf(toolMark.Fill), Is.EqualTo(accent), $"the preview tool in {theme}");
-                    Assert.That(ColorOf(categoryMark.Fill), Is.EqualTo(accent), $"the library category in {theme}");
+                    Assert.That(ColorOf(categoryMark.Background), Is.EqualTo(accent), $"the library category in {theme}");
                     foreach (TimelineBarsControl playhead in playheads)
                     {
                         Assert.That(ColorOf(playhead.SeekBarBrush), Is.EqualTo(accent), $"{playhead.Name} in {theme}");
@@ -382,7 +381,7 @@ public class HighContrastTextTests
                 if (highContrast)
                     AssertDockSelectorBadges(SystemColor(window, "SystemColorWindowColor"));
                 if (theme == ThemeVariant.Dark)
-                    AssertAccentSwap(SelectionMark(tool), SelectionMark(category), playheads);
+                    AssertAccentSwap(SelectionMark(tool), SelectionLine(strip), playheads);
             }
         }
         finally
@@ -430,7 +429,7 @@ public class HighContrastTextTests
             }
         }
 
-        void AssertAccentSwap(Rectangle toolMark, Rectangle categoryMark, TimelineBarsControl[] playheads)
+        void AssertAccentSwap(Rectangle toolMark, Border categoryMark, TimelineBarsControl[] playheads)
         {
             const string key = "AccentFillColorDefaultBrush";
             IBrush original = Brush(window, key);
@@ -459,7 +458,7 @@ public class HighContrastTextTests
             void AssertSelectionBrush(IBrush expected) => Assert.Multiple(() =>
             {
                 Assert.That(toolMark.Fill, Is.SameAs(expected), "the preview tool mark");
-                Assert.That(categoryMark.Fill, Is.SameAs(expected), "the library category mark");
+                Assert.That(categoryMark.Background, Is.SameAs(expected), "the library category mark");
                 foreach (TimelineBarsControl playhead in playheads)
                     Assert.That(playhead.SeekBarBrush, Is.SameAs(expected), playhead.Name);
             });
@@ -696,6 +695,9 @@ public class HighContrastTextTests
 
     private static Rectangle SelectionMark(Control selection) =>
         selection.GetVisualDescendants().OfType<Rectangle>().Single(mark => mark.Name == "PART_SelectedPipe");
+
+    private static Border SelectionLine(TabStrip tabs) =>
+        tabs.GetVisualDescendants().OfType<Border>().Single(line => line.Name == "SelectionLine");
 
     private static Color SystemColor(Control control, string key)
     {

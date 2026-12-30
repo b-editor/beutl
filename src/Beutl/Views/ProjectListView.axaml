@@ -164,9 +164,14 @@
                                         <ui:FAMenuFlyoutItem Click="DeleteFromDisk_Click"
                                                              Tag="deleteFromDisk"
                                                              Text="{x:Static lang:Strings.DeleteFromDiskMenu}" />
-                                        <ui:FAMenuFlyoutItem Click="DeleteHostedRepository_Click"
-                                                             IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                             Text="{x:Static lang:Strings.HostedGit_DeleteRepositoryMenu}" />
+                                        <ui:FAMenuFlyoutItem Click="DeleteHostedRepository_Click" Text="{x:Static lang:Strings.HostedGit_DeleteRepositoryMenu}">
+                                            <ui:FAMenuFlyoutItem.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                                    <Binding Path="IsInCloud" />
+                                                    <Binding Path="IsLocalCopy.Value" />
+                                                </MultiBinding>
+                                            </ui:FAMenuFlyoutItem.IsVisible>
+                                        </ui:FAMenuFlyoutItem>
                                     </ui:FAMenuFlyout>
                                 </Setter>
                             </Style>
@@ -211,20 +216,20 @@
                                         <TextBlock Text="{CompiledBinding Name}"
                                                    TextTrimming="CharacterEllipsis"
                                                    TextWrapping="NoWrap" />
-                                        <!-- Where the project comes from, as the start screen's list shows it. -->
+                                        <!-- That it is a copy of one in the cloud, as the start screen's list shows it. -->
                                         <DockPanel>
                                             <StackPanel Margin="0,0,8,0"
                                                         DockPanel.Dock="Left"
-                                                        IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                        IsVisible="{CompiledBinding IsLocalCopy.Value}"
                                                         Orientation="Horizontal"
                                                         Spacing="4">
                                                 <icons:FluentIcon VerticalAlignment="Center"
                                                                   FontSize="12"
                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                                                  Icon="{CompiledBinding RepositoryIcon}" />
+                                                                  Icon="HardDrive" />
                                                 <TextBlock VerticalAlignment="Center"
                                                            FontSize="12"
-                                                           Text="{CompiledBinding RepositoryLabel.Value}"
+                                                           Text="{x:Static lang:Strings.HostedGit_ClonedProject}"
                                                            Theme="{StaticResource LabelTextBlockStyle}" />
                                             </StackPanel>
                                             <!-- The folder, or what there is to say about other computers in its place. -->

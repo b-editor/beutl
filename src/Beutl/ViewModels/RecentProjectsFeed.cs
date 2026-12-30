@@ -20,7 +20,8 @@ namespace Beutl.ViewModels;
 // The entries of a recent-projects list, kept in the list it is given: the recent project files, then the hosted
 // repositories of the signed-in account that no listed project is a clone of. The start screen and the project list each
 // keep one, the start screen only while it is shown. The start screen lists the files most recent first, and the project
-// list leaves each where it is. Rows has them with the projects of the linked computers below, each computer under a heading.
+// list leaves each where it is. Rows has them with the hosted repositories and the projects of the linked computers below,
+// the cloud and each computer under a heading.
 internal sealed class RecentProjectsFeed : IDisposable
 {
     // Every picture stays decoded while it is listed, and the recent list has no end, so a list shows the most recent
@@ -63,7 +64,8 @@ internal sealed class RecentProjectsFeed : IDisposable
         _items.CollectionChanged += (_, _) => SyncRows();
     }
 
-    // What a view lists: the entries, and headings (ProjectListHeading) between them as soon as another computer has projects.
+    // What a view lists: the entries, and headings (ProjectListHeading) between them as soon as the cloud or another computer
+    // has projects.
     public ReadOnlyObservableCollection<object> Rows { get; }
 
     // Test seam: replaces asking the server to mark a shared media repository as media.
@@ -149,9 +151,13 @@ internal sealed class RecentProjectsFeed : IDisposable
     private void SyncRows()
     {
         List<object> rows = [];
-        // With nothing from another computer, there is nothing to tell apart.
-        if (_others.Count > 0 && _items.Count > 0) rows.Add(ProjectListHeading.Own);
-        rows.AddRange(_items);
+        RecentProjectItem[] own = [.. _items.Where(item => item.UnclonedRepositoryId is null)];
+        RecentProjectItem[] cloud = [.. _items.Where(item => item.UnclonedRepositoryId is not null)];
+        // With nothing from anywhere else, there is nothing to tell apart.
+        if (own.Length > 0 && (cloud.Length > 0 || _others.Count > 0)) rows.Add(ProjectListHeading.Own);
+        rows.AddRange(own);
+        if (cloud.Length > 0) rows.Add(ProjectListHeading.Cloud);
+        rows.AddRange(cloud);
         foreach ((RemotePublicKey key, List<RecentProjectItem> items) in _others)
         {
             if (_overview?.FindComputer(key) is not { } computer) continue;
@@ -164,7 +170,7 @@ internal sealed class RecentProjectsFeed : IDisposable
         for (int i = _rows.Count - 1; i >= 0; i--)
         {
             // A heading that says something else stays where it is.
-            if (!kept.Contains(_rows[i]) && !(_rows[i] is ProjectListHeading heading && rows.Exists(row => row is ProjectListHeading other && Equals(other.Computer, heading.Computer))))
+            if (!kept.Contains(_rows[i]) && !(_rows[i] is ProjectListHeading heading && rows.Exists(row => row is ProjectListHeading other && other.IsSamePlace(heading))))
                 _rows.RemoveAt(i);
         }
 
@@ -183,7 +189,7 @@ internal sealed class RecentProjectsFeed : IDisposable
     {
         for (int i = 0; i < _rows.Count; i++)
         {
-            if (_rows[i].Equals(row) || (_rows[i] is ProjectListHeading heading && row is ProjectListHeading other && Equals(heading.Computer, other.Computer))) return i;
+            if (_rows[i].Equals(row) || (_rows[i] is ProjectListHeading heading && row is ProjectListHeading other && heading.IsSamePlace(other))) return i;
         }
 
         return -1;
@@ -524,7 +530,7 @@ internal sealed class RecentProjectsFeed : IDisposable
             {
                 _items.Move(current, i);
             }
-            _items[i].RepositoryLabel.Value = _localRepositories.ContainsKey(path) ? Strings.HostedGit_ClonedProject : null;
+            _items[i].IsLocalCopy.Value = _localRepositories.ContainsKey(path);
         }
 
         int position = files.Count;

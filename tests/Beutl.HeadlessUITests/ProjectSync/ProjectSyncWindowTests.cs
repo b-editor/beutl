@@ -144,6 +144,14 @@ public sealed class ProjectSyncWindowTests
         Studio.Listed.Add((Listed("game"), []));
         Studio.Tell();
         await UntilRowsAsync($"# {ExportStrings.ThisComputer}", "trip", $"# {StudioName} *", "game");
+
+        // The cloud comes before the other computers, which can be away.
+        SyncedWindow.List.Feed.ShowHostedRepositories(
+            [new(Guid.NewGuid().ToString("D"), "backup", "https://example.invalid/backup", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow)],
+            new Dictionary<string, Guid>(StringComparer.Ordinal));
+        await UntilRowsAsync($"# {ExportStrings.ThisComputer}", "trip", $"# {Strings.HostedGit_CloudProject}", "backup", $"# {StudioName} *", "game");
+        SyncedWindow.List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
+
         Studio.Listed.Clear();
         Studio.Tell("id-game");
         await UntilRowsAsync("trip");

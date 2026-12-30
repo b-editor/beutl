@@ -1577,7 +1577,7 @@ public class ProjectListTests
             HeadlessTestHelpers.Render();
             ListBox list = view.FindControl<ListBox>("projectList")!;
             ListBoxItem Row(Guid repository) => list.GetRealizedContainers().OfType<ListBoxItem>()
-                .Single(item => ((RecentProjectItem)item.DataContext!).UnclonedRepositoryId == repository);
+                .Single(item => item.DataContext is RecentProjectItem project && project.UnclonedRepositoryId == repository);
             ListBoxItem passedRow = Row(passed);
             await UntilMoving(passedRow);
             double before = passedRow.Bounds.Y;
@@ -2045,7 +2045,10 @@ public class ProjectListTests
             Assert.Multiple(() =>
             {
                 Assert.That(List.Items.Select(item => item.UnclonedRepositoryId), Is.EqualTo(new Guid?[] { null, newer, older }));
-                Assert.That(List.Items[1].RepositoryLabel.Value, Is.EqualTo(Strings.HostedGit_CloudProject));
+                Assert.That(List.Rows, Is.EqualTo(new object[]
+                {
+                    ProjectListHeading.Own, Entry(local), ProjectListHeading.Cloud, List.Items[1], List.Items[2],
+                }));
             });
 
             List.SelectedItem.Value = List.Items[1];
@@ -2064,8 +2067,12 @@ public class ProjectListTests
             Assert.Multiple(() =>
             {
                 Assert.That(List.Items.Select(item => item.UnclonedRepositoryId), Is.EqualTo(new Guid?[] { null, older }));
-                Assert.That(Entry(local).RepositoryLabel.Value, Is.EqualTo(Strings.HostedGit_ClonedProject));
+                Assert.That(Entry(local).IsLocalCopy.Value, Is.True);
             });
+
+            // Without any other place there is nothing to tell apart.
+            List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
+            Assert.That(List.Rows, Is.EqualTo(new object[] { Entry(local) }));
         }
         finally
         {

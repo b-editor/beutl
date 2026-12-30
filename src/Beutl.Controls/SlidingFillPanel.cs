@@ -4,8 +4,9 @@ using Avalonia.Controls.Primitives;
 
 namespace Beutl.Controls;
 
-// The choices of a segmented switch, over the fill of the one that is taken. When another is taken, the fill slides there and
-// takes its width. The first child is the fill, and the second presents the choices.
+// The choices of a segmented switch, over the fill of the one that is taken, or tabs with a line under the selected one. When
+// another is taken, the fill slides there and takes its width. The first child is the fill or the line, whose margin and
+// alignment say where it is in the choice, and the second presents the choices.
 internal sealed class SlidingFillPanel : Panel
 {
     private readonly MotionFrames _frames;

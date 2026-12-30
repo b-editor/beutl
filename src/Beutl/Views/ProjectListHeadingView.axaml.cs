@@ -2,7 +2,7 @@
 
 namespace Beutl.Views;
 
-// The name of a computer above its projects (ProjectListHeading).
+// The name of a computer, or of the cloud, above its projects (ProjectListHeading).
 internal sealed partial class ProjectListHeadingView : UserControl
 {
     public ProjectListHeadingView() => InitializeComponent();
