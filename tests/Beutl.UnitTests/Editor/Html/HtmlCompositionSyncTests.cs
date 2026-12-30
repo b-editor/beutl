@@ -1652,7 +1652,7 @@ public sealed class HtmlCompositionSyncTests
 
         _host.Run(() => At("intro").Start.Value = MediaTime.FromSeconds(2));
 
-        Assert.That(SpinWait.SpinUntil(() => File.ReadAllText(_file).Contains("data-start=\"2\""), TestLimits.Hang), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => _host.Run(() => Text).Contains("data-start=\"2\""), TestLimits.Hang), Is.True);
     }
 
     [Test]
@@ -1685,7 +1685,7 @@ public sealed class HtmlCompositionSyncTests
 
         // One timer writes what is done to an element, the other reads what is done to the file.
         _host.Run(() => At("intro").Start.Value = MediaTime.FromSeconds(2));
-        Assert.That(SpinWait.SpinUntil(() => File.ReadAllText(_file).Contains("data-start=\"2\""), TestLimits.Hang), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => _host.Run(() => Text).Contains("data-start=\"2\""), TestLimits.Hang), Is.True);
         File.WriteAllText(_file, Text.Replace("""data-start="1" data-duration="4" data-track-index="2">Title""", """data-start="3" data-duration="4" data-track-index="2">Title"""));
         Assert.That(
             SpinWait.SpinUntil(() => _host.Run(() => At("title").Start.Value) == MediaTime.FromSeconds(3), TestLimits.Hang), Is.True);
@@ -4260,7 +4260,7 @@ public sealed class HtmlCompositionSyncTests
             UndoAll(history);
         });
         Thread.Sleep(delay * 4);
-        Assert.That(Text, Does.Contain("data-start=\"2\""));
+        Assert.That(_host.Run(() => Text), Does.Contain("data-start=\"2\""));
 
         _host.Run(() => history.History.Redo());
 
