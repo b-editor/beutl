@@ -36,6 +36,8 @@ internal sealed class SyncedComputers : IAsyncDisposable
         return all;
     }
 
+    public SyncedComputer GetOther(SyncedComputer computer) => computer == Laptop ? Studio : Laptop;
+
     public async ValueTask DisposeAsync()
     {
         await Laptop.StopAsync();
@@ -144,7 +146,10 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
         });
         _connections = new ComputerConnections(
             Host, [.. ProjectSynchronizer.ConnectionCapabilities, RemoteProjectMethods.Capability], (key, method, parameters) => Others.Hear(key, method, parameters));
-        Others = new OtherProjects(Host, Store, _connections, GetComputers, Path.Combine(Drive.Path, "home", "elsewhere"));
+        Others = new OtherProjects(Host, Store, _connections, GetComputers, Path.Combine(Drive.Path, "home", "elsewhere"))
+        {
+            CreateStream = session => all.GetOther(this).Operated.Playback.CreateStream(session),
+        };
         Sync = new ProjectSynchronizer(Host, Store, _connections, Path.Combine(Drive.Path, "home", "projects"), Services ?? Drive.Services);
         Sync.Register(methods, (id, _) => Task.FromResult(
             ListedFiles.TryGetValue(id, out string? listed) ? listed : Drive.Services.Projects.First(file => ProjectReader.ReadId(file)?.ToString() == id)));
@@ -159,6 +164,7 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
         if (!IsRunning) return;
 
         IsRunning = false;
+        await Operated.Playback.StopAsync();
         await Sync.DisposeAsync();
         await Others.DisposeAsync();
         await _connections.DisposeAsync();

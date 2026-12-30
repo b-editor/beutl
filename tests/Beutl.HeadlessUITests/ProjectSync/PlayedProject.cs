@@ -1,7 +1,9 @@
 ﻿using System.Collections.Concurrent;
+using Beutl.Media;
 using Beutl.PreviewStreaming;
 using Beutl.RemoteControl;
 using Beutl.Services;
+using Beutl.Services.OtherComputers;
 
 namespace Beutl.HeadlessUITests.ProjectSync;
 
@@ -30,6 +32,36 @@ internal sealed class PlayedProject
 
     // It answers an offer only then.
     public Task Ready { get; set; } = Task.CompletedTask;
+
+    // What the picture of a number looks like to whoever receives it.
+    public Func<byte, Bitmap> Draw { get; set; } = static number => new Bitmap(number, 1);
+
+    // Why nothing can be decoded, if so.
+    public Exception? DecoderFailure { get; set; }
+
+    // The end of the computer that uses the project, which has neither a decoder nor a sound device.
+    public OtherProjectStream CreateStream(OtherProjectSession session) => new(session)
+    {
+        DirectServers = [],
+        CreateDecoder = _ => new Decoder(this),
+        OpenSound = static () => throw new InvalidOperationException("There is no sound device."),
+        Delay = TimeSpan.FromMilliseconds(20),
+        Patience = (TestLimits.Hang, TestLimits.Hang),
+    };
+
+    private sealed class Decoder(PlayedProject project) : IPreviewDecoder
+    {
+        public Task PrepareAsync(CancellationToken cancellationToken)
+            => project.DecoderFailure is { } failure ? Task.FromException(failure) : Task.CompletedTask;
+
+        public Task<Bitmap?> DecodePictureAsync(byte[] packet, CancellationToken cancellationToken) => Task.FromResult<Bitmap?>(project.Draw(packet[1]));
+
+        public Task<float[]> DecodeSoundAsync(byte[] packet, CancellationToken cancellationToken) => Task.FromResult<float[]>([]);
+
+        public void Dispose()
+        {
+        }
+    }
 
     private RemotePlaybackState State => new(_getProject(), "Main.scene", IsPlaying, Position, Duration, "30", Resolution, [], RemotePreviewQuality.Full, true);
 
