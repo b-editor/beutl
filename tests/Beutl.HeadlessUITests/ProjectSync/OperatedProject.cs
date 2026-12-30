@@ -257,6 +257,15 @@ internal sealed class OperatedProject
         return request;
     }
 
+    public AgentUserQuestionRequest AskQuestion(Guid thread, params AgentQuestion[] questions)
+    {
+        Guid turn = GetTurn(thread);
+        var request = new AgentUserQuestionRequest(Guid.NewGuid().ToString("N"), thread, turn, questions);
+        SetState(thread, RemoteAgentState.NeedsApproval);
+        Tell(new AgentUserQuestionRequested(thread, turn, DateTimeOffset.UtcNow, request));
+        return request;
+    }
+
     public void Rewind(Guid thread, Guid turn)
     {
         lock (_gate)
