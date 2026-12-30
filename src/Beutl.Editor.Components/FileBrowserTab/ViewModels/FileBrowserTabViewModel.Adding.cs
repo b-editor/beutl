@@ -1,4 +1,5 @@
 ﻿using Avalonia.Controls;
+using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.ProjectSystem;
@@ -9,6 +10,10 @@ namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 // Puts files on the timeline without a drag, at the playhead.
 public sealed partial class FileBrowserTabViewModel
 {
+    // What a double click and Enter do with a file, which the menu offers both of.
+    internal bool AddsOnDoubleClick
+        => _editorContext.GetService<GlobalConfiguration>()?.EditorConfig.FileDoubleClickAction.Value != FileDoubleClickAction.OpenWithDefaultApp;
+
     internal bool CanAdd(FileSystemItemViewModel item)
         => !item.IsDirectory
             && _editorContext.GetService<Scene>() != null

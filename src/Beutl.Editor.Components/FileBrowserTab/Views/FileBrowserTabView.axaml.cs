@@ -151,7 +151,13 @@ public partial class FileBrowserTabView : UserControl
         {
             try
             {
-                if (await storage.TryGetWellKnownFolderAsync(folder) is { } found && found.TryGetLocalPath() is { } path)
+                string? path = (await storage.TryGetWellKnownFolderAsync(folder))?.TryGetLocalPath();
+                // Avalonia 12.2 looks for a folder named "~" on macOS and Linux.
+                if (path == null && folder == WellKnownFolder.Downloads
+                    && Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads") is var downloads
+                    && Directory.Exists(downloads))
+                    path = downloads;
+                if (path != null)
                     folders.Add((path, name, icon));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)

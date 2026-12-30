@@ -205,6 +205,74 @@ public sealed class FileBrowserPagesTests
     }
 
     [AvaloniaTest]
+    public async Task One_click_opens_a_place_in_the_column_which_has_the_headings_too()
+    {
+        using Scope scope = await OpenAsync(width: 900);
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.Browser.Locations.Count > 0);
+        HeadlessTestHelpers.Render(3);
+        var column = scope.View.FindControl<Border>("Navigation")!;
+        string?[] headings = [.. column.GetVisualDescendants().OfType<TextBlock>()
+            .Where(text => text.Classes.Contains("heading") && text.IsEffectivelyVisible).Select(text => text.Text)];
+        Assert.That(headings, Is.EqualTo(new[] { Strings.Favorites, Strings.FileBrowser_Locations }), "Without shared folders there is no heading of them.");
+
+        scope.Click(column.GetVisualDescendants().OfType<FileEntryControl>().Single(entry => entry.Item?.FullPath == _root));
+        Assert.That(scope.Browser.RootPath.Value, Is.EqualTo(_root));
+    }
+
+    [AvaloniaTest]
+    public async Task Folders_are_beside_each_other_where_files_are_tiles_and_there_is_room()
+    {
+        foreach (string name in (string[])["a", "b", "c", "d", "e"]) Directory.CreateDirectory(Path.Combine(_root, name));
+        Write("f.txt");
+        using Scope scope = await OpenAsync(width: 900, folder: true);
+        Assert.That(CountRows(), Is.EqualTo(2), "900 px less the column have room for three.");
+
+        FileEntryControl first = scope.View.FindEntry(Folder("a"));
+        scope.Press(Key.Right, first);
+        Assert.That(Selected, Is.EqualTo(new[] { "b" }));
+        scope.Press(Key.Down, scope.View.FindEntry(Folder("b")));
+        Assert.That(Selected, Is.EqualTo(new[] { "e" }));
+
+        scope.Browser.ViewMode.Value = FileBrowserViewMode.List;
+        HeadlessTestHelpers.Render(3);
+        Assert.That(CountRows(), Is.EqualTo(5), "In a list they are rows like the files.");
+
+        scope.Browser.ViewMode.Value = FileBrowserViewMode.Icon;
+        scope.Window.Width = 400;
+        HeadlessTestHelpers.Render(3);
+        Assert.That(CountRows(), Is.EqualTo(5), "A narrow tab has room for one.");
+
+        FileSystemItemViewModel Folder(string name) => scope.Browser.Items.Single(item => item.FileName == name);
+        int CountRows() => scope.Browser.Items.Where(item => item.IsDirectory)
+            .Select(item => scope.View.FindEntry(item).TranslatePoint(default, scope.View)!.Value.Y).Distinct().Count();
+    }
+
+    [AvaloniaTest]
+    public async Task A_double_click_opens_a_file_in_its_app_where_the_user_wants_that()
+    {
+        string image = Image("a.png");
+        IProperty<FileDoubleClickAction> action = TestShell.Configuration.EditorConfig.FileDoubleClickAction;
+        using Scope scope = await OpenAsync(editor: "files-open", folder: true);
+        var opened = new List<string>();
+        scope.Browser.StartProcess = info => opened.Add(info.FileName);
+        FileEntryControl entry = scope.View.FindEntry(scope.Browser.Items.Single());
+        action.Value = FileDoubleClickAction.OpenWithDefaultApp;
+        try
+        {
+            scope.Click(entry);
+            scope.Click(entry);
+            Assert.That(opened, Is.EqualTo(new[] { image }));
+            scope.Press(Key.Enter, entry);
+            Assert.That(opened, Is.EqualTo(new[] { image, image }));
+            Assert.That(((EditViewModel)scope.Browser.EditorContext).Scene.Children, Is.Empty);
+        }
+        finally
+        {
+            action.Value = FileDoubleClickAction.AddAtPlayhead;
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_device_tab_goes_back_to_the_folder_that_was_open()
     {
         Directory.CreateDirectory(Path.Combine(_root, "footage"));
@@ -217,8 +285,15 @@ public sealed class FileBrowserPagesTests
         HeadlessTestHelpers.Render(3);
         FileSystemItemViewModel project = scope.Browser.Locations[0];
         Assert.That(project.FullPath, Is.EqualTo(_root), "The folder of the project is the first location.");
-        scope.Click(scope.View.FindEntry(project));
-        Assert.That(scope.Browser.RootPath.Value, Is.EqualTo(_root), "One click opens a place.");
+        FileEntryControl place = scope.View.FindEntry(project);
+        scope.Click(place);
+        Assert.Multiple(() =>
+        {
+            Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Places), "One click selects a place.");
+            Assert.That(place.IsSelected, Is.True);
+        });
+        scope.Click(place);
+        Assert.That(scope.Browser.RootPath.Value, Is.EqualTo(_root), "Two open it.");
 
         scope.Click(tabs.ContainerFromIndex(0)!);
         Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Project));

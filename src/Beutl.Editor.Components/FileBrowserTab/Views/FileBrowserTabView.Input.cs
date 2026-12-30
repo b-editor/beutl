@@ -25,7 +25,12 @@ public partial class FileBrowserTabView
         SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
     }
 
+    // In the page of the places.
+    private FileEntryControl? _selectedPlace;
+
     private static bool IsPlace(FileEntryControl entry) => entry.Classes.Contains("place");
+
+    private static bool IsInColumn(FileEntryControl entry) => entry.Classes.Contains("compact");
 
     // The files that an action on this one is for: all that are selected when it is one of them.
     private IReadOnlyList<FileSystemItemViewModel> GetTargets(FileSystemItemViewModel item)
@@ -48,12 +53,13 @@ public partial class FileBrowserTabView
         return viewModel.AddAsync(items, target, _captionChooser);
     }
 
-    // Opens a folder, puts a file on the timeline that can go there, and leaves any other file to its app.
+    // Opens a folder, puts a file on the timeline that can go there, and leaves any other file to its app, or all of them
+    // where the user wants that.
     private async Task ActivateAsync(FileSystemItemViewModel item, Control target)
     {
         if (ViewModel is not { } viewModel) return;
 
-        if (!item.IsDirectory && viewModel.CanAdd(item))
+        if (!item.IsDirectory && viewModel.AddsOnDoubleClick && viewModel.CanAdd(item))
             await AddAsync([item], target);
         else
             viewModel.OpenItem(item);
@@ -68,22 +74,34 @@ public partial class FileBrowserTabView
         }
 
         e.Handled = true;
-        // One click has opened a folder of the places already.
         if (!IsPlace(entry) || !item.IsDirectory)
             await ActivateAsync(item, entry);
+        else if (!IsInColumn(entry))
+            OpenPlace(item);
     }
 
     private void OnPlaceTapped(object? sender, TappedEventArgs e)
     {
-        if (FilePage.FindEntry(e.Source) is { Item: { IsDirectory: true } item } entry && IsPlace(entry))
-        {
-            e.Handled = true;
+        if (FilePage.FindEntry(e.Source) is not { Item: { } item } entry || !IsPlace(entry)) return;
+
+        e.Handled = true;
+        // The column is there to go from one place to another, so one click does it. A page of places works as a folder does.
+        if (!IsInColumn(entry))
+            SelectPlace(entry);
+        else if (item.IsDirectory)
             OpenPlace(item);
-        }
+    }
+
+    private void SelectPlace(FileEntryControl? entry)
+    {
+        _selectedPlace?.IsSelected = false;
+        _selectedPlace = entry;
+        entry?.IsSelected = true;
     }
 
     private void OpenPlace(FileSystemItemViewModel item)
     {
+        SelectPlace(null);
         ViewModel?.ShowLocalFiles();
         ViewModel?.RootPath.Value = item.FullPath;
     }
@@ -120,7 +138,7 @@ public partial class FileBrowserTabView
                 e.Handled = true;
                 if (isPlace && item.IsDirectory)
                     OpenPlace(item);
-                else if (viewModel.SelectedItems.Count > 1 && viewModel.SelectedItems.Contains(item))
+                else if (viewModel.AddsOnDoubleClick && viewModel.SelectedItems.Count > 1 && viewModel.SelectedItems.Contains(item))
                     await AddAsync(GetTargets(item), entry);
                 else
                     await ActivateAsync(item, entry);

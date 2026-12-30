@@ -251,6 +251,12 @@
   <data name="TimelineAutoScrollMode_PageScroll" xml:space="preserve">
     <value>Seitenweise scrollen</value>
   </data>
+  <data name="FileDoubleClickAction" xml:space="preserve">
+    <value>Doppelklick auf eine Datei</value>
+  </data>
+  <data name="FileDoubleClickAction_Description" xml:space="preserve">
+    <value>Was ein Doppelklick oder die Eingabetaste mit einer Datei im Dateien-Tab macht.</value>
+  </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>Zeitanzeigeformat</value>
   </data>

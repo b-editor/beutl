@@ -155,6 +155,24 @@
                 </Border>
 
                 <TextBlock Margin="0,16,0,0"
+                           Text="{x:Static lang:Strings.FileBrowser}"
+                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
+
+                <Border Classes="options-group">
+                    <ctrls:OptionsGroupPanel>
+                        <!--  In the order of FileDoubleClickAction's values.  -->
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.FileDoubleClickAction_Description}" Header="{x:Static lang:SettingsStrings.FileDoubleClickAction}" local:SettingsSyncRow.Keys="Editor.FileDoubleClickAction">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding FileDoubleClickAction.Value}">
+                                    <ComboBoxItem Content="{x:Static lang:Strings.Library_AddAtPlayhead}" />
+                                    <ComboBoxItem Content="{x:Static lang:Strings.FileBrowser_OpenWithDefaultApp}" />
+                                </ComboBox>
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+                    </ctrls:OptionsGroupPanel>
+                </Border>
+
+                <TextBlock Margin="0,16,0,0"
                            Text="{x:Static lang:Strings.Project}"
                            Theme="{StaticResource BodyStrongTextBlockStyle}" />
 

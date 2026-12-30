@@ -12,11 +12,14 @@ namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
 public sealed partial class FileBrowserTabViewModel
 {
+    // Opens a file in its app. A test looks at what is asked for in its place.
+    internal Action<ProcessStartInfo> StartProcess { get; set; } = static info => Process.Start(info)?.Dispose();
+
     public void OpenFile(string path)
     {
         try
         {
-            Process.Start(new ProcessStartInfo(path)
+            StartProcess(new ProcessStartInfo(path)
             {
                 UseShellExecute = true
             });

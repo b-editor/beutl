@@ -16,6 +16,7 @@ internal sealed class FileGroupView : Panel
     private const double HeadingHeight = 28;
     private const double WideTileWidth = 125;
     private const double TileWidth = 100;
+    private const double RowWidth = 220;
 
     private readonly FileTileLayout _layout;
     private readonly TextBlock _title = new()
@@ -29,10 +30,11 @@ internal sealed class FileGroupView : Panel
     private (double Offset, Size Size) _stuck;
 
     // The controls of tiles and of rows are different ones, so a view has only one kind of them.
-    public FileGroupView(bool isRows)
+    public FileGroupView(bool isRows, bool hasColumns)
     {
         IsRows = isRows;
-        _layout = new FileTileLayout(isRows);
+        HasColumns = hasColumns;
+        _layout = new FileTileLayout(isRows) { MinRowWidth = hasColumns ? RowWidth : null };
         // Its text starts where the entries do.
         var button = new Button
         {
@@ -59,7 +61,7 @@ internal sealed class FileGroupView : Panel
         {
             Layout = _layout,
             ItemTemplate = new FuncDataTemplate<FileSystemItemViewModel>(
-                (_, _) => CreateEntry(isRows), supportsRecycling: true),
+                (_, _) => CreateEntry(isRows, hasColumns), supportsRecycling: true),
         };
         // The heading is drawn over the entries, so it comes after them.
         Children.Add(Entries);
@@ -70,6 +72,8 @@ internal sealed class FileGroupView : Panel
     public event Action<FileGroupView, Control>? JumpRequested;
 
     public bool IsRows { get; }
+
+    public bool HasColumns { get; }
 
     public ItemsRepeater Entries { get; }
 
@@ -91,9 +95,10 @@ internal sealed class FileGroupView : Panel
         InvalidateMeasure();
     }
 
-    private static FileEntryControl CreateEntry(bool isRow)
+    private static FileEntryControl CreateEntry(bool isRow, bool isInColumns)
     {
         var entry = new FileEntryControl { Classes = { isRow ? "row" : "tile" } };
+        entry.Classes.Set("column", isInColumns);
         Interaction.GetBehaviors(entry).Add(new FileItemDragBehavior());
         return entry;
     }

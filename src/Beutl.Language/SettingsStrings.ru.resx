@@ -251,6 +251,12 @@
   <data name="TimelineAutoScrollMode_PageScroll" xml:space="preserve">
     <value>Постраничная прокрутка</value>
   </data>
+  <data name="FileDoubleClickAction" xml:space="preserve">
+    <value>Двойной щелчок по файлу</value>
+  </data>
+  <data name="FileDoubleClickAction_Description" xml:space="preserve">
+    <value>Что делает двойной щелчок или клавиша Enter с файлом на вкладке файлов.</value>
+  </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>Формат отображения времени</value>
   </data>

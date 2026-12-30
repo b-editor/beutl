@@ -313,6 +313,12 @@
     <value>ページスクロール</value>
     <comment/>
   </data>
+  <data name="FileDoubleClickAction" xml:space="preserve">
+    <value>ファイルのダブルクリック</value>
+  </data>
+  <data name="FileDoubleClickAction_Description" xml:space="preserve">
+    <value>ファイルタブでファイルをダブルクリックするか、Enter キーを押したときの動作です。</value>
+  </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>時刻の表示形式</value>
     <comment/>

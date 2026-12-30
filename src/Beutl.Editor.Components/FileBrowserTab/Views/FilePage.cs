@@ -106,16 +106,16 @@ internal sealed class FilePage : UserControl
         for (int i = 0; i < groups.Count; i++)
         {
             if (i == _groups.Children.Count)
-                _groups.Children.Add(CreateView(groups[i].IsRows));
-            else if (((FileGroupView)_groups.Children[i]).IsRows != groups[i].IsRows)
-                _groups.Children[i] = CreateView(groups[i].IsRows);
+                _groups.Children.Add(CreateView(groups[i]));
+            else if (_groups.Children[i] is FileGroupView shown && (shown.IsRows, shown.HasColumns) != (groups[i].IsRows, groups[i].HasColumns))
+                _groups.Children[i] = CreateView(groups[i]);
             ((FileGroupView)_groups.Children[i]).Show(groups[i], _browser!.IsWide.Value);
         }
     }
 
-    private FileGroupView CreateView(bool isRows)
+    private FileGroupView CreateView(FileGroup group)
     {
-        var view = new FileGroupView(isRows);
+        var view = new FileGroupView(group.IsRows, group.HasColumns);
         view.JumpRequested += OnJumpRequested;
         view.Entries.ElementPrepared += (_, e) => OnPrepared(e.Element);
         view.Entries.ElementClearing += (_, e) => OnClearing(e.Element);

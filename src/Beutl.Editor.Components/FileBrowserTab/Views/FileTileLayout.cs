@@ -30,6 +30,9 @@ internal sealed class FileTileLayout(bool isRows) : VirtualizingLayout
         }
     } = 100;
 
+    // The least width of a row where there are as many beside each other as fit, or null for one below the other.
+    public double? MinRowWidth { get; init; }
+
     // The items of a file browser are not changed but replaced, so none of the controls shows what it did.
     protected override void OnItemsChangedCore(VirtualizingLayoutContext context, object? source, NotifyCollectionChangedEventArgs args)
     {
@@ -71,12 +74,12 @@ internal sealed class FileTileLayout(bool isRows) : VirtualizingLayout
     {
         if (double.IsInfinity(width))
             return (1, new Size(MinTileWidth, isRows ? RowHeight : GetTileHeight(MinTileWidth)));
-        if (isRows)
+        if (isRows && MinRowWidth == null)
             return (1, new Size(width, RowHeight));
 
-        int columns = Math.Max(1, (int)(width / MinTileWidth));
+        int columns = Math.Max(1, (int)(width / (MinRowWidth ?? MinTileWidth)));
         double itemWidth = Math.Max(0, (width - ((columns - 1) * ColumnSpacing)) / columns);
-        return (columns, new Size(itemWidth, GetTileHeight(itemWidth)));
+        return (columns, new Size(itemWidth, isRows ? RowHeight : GetTileHeight(itemWidth)));
     }
 
     private static double GetTileHeight(double width) => Math.Round(width * 9 / 16) + NameHeight;

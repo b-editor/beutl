@@ -251,6 +251,12 @@
   <data name="TimelineAutoScrollMode_PageScroll" xml:space="preserve">
     <value>Sayfa kaydırma</value>
   </data>
+  <data name="FileDoubleClickAction" xml:space="preserve">
+    <value>Bir dosyaya çift tıklama</value>
+  </data>
+  <data name="FileDoubleClickAction_Description" xml:space="preserve">
+    <value>Dosyalar sekmesinde çift tıklamanın veya Enter tuşunun bir dosyayla ne yapacağı.</value>
+  </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>Zaman gösterim biçimi</value>
   </data>

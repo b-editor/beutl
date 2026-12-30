@@ -173,7 +173,8 @@
         <Setter Property="Padding" Value="4,0" />
         <Setter Property="IconWidth" Value="40" />
 
-        <Style Selector="^.place">
+        <!--  Without pictures in the rows around it, the icon needs no more than its own room.  -->
+        <Style Selector="^.place, ^.column">
             <Setter Property="IconWidth" Value="24" />
         </Style>
         <!--  In the column beside the files a place is below This Device, without an icon of its own.  -->

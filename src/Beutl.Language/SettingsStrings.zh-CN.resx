@@ -317,6 +317,12 @@
     <value>页面滚动</value>
     <comment />
   </data>
+  <data name="FileDoubleClickAction" xml:space="preserve">
+    <value>双击文件</value>
+  </data>
+  <data name="FileDoubleClickAction_Description" xml:space="preserve">
+    <value>在文件选项卡中双击文件或按 Enter 键时的操作。</value>
+  </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>时间显示格式</value>
     <comment />

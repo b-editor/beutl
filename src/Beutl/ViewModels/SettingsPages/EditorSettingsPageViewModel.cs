@@ -532,6 +532,8 @@ public sealed class EditorSettingsPageViewModel : IDisposable
 
         TimeDisplayFormat = SettingBinding.BindIndex(config.TimeDisplayFormat, _disposables);
 
+        FileDoubleClickAction = SettingBinding.BindIndex(config.FileDoubleClickAction, _disposables);
+
         if (_sharedMediaFolderService is not null)
         {
             _sharedMediaFolderService.Changed += OnSharedMediaFolderServiceChanged;
@@ -572,6 +574,8 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     public ReactiveProperty<int> TimelineAutoScrollMode { get; }
 
     public ReactiveProperty<int> TimeDisplayFormat { get; }
+
+    public ReactiveProperty<int> FileDoubleClickAction { get; }
 
     public ReactiveProperty<bool> ClampResizeToOriginalLength { get; }
 

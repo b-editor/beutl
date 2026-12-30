@@ -253,7 +253,7 @@ public sealed partial class FileBrowserTabViewModel
         IEnumerable<FileSystemItemViewModel> listed = IsSearchingFolder ? _folderSearcher.Items : Items;
         FileSystemItemViewModel[] folders = [.. listed.Where(item => item.IsDirectory)];
         if (folders.Length > 0)
-            yield return new FileGroup(null, true, folders);
+            yield return new FileGroup(null, true, folders, HasColumns: ViewMode.Value == FileBrowserViewMode.Icon);
 
         IReadOnlyList<FileSystemItemViewModel> files = Sort(listed.Where(item => !item.IsDirectory), FolderSort.Value);
         if (files.Count > 0)

@@ -71,6 +71,7 @@
     "IsTimelineSnapEnabled": true,
     "IsRippleEnabled": false,
     "TimelineAutoScrollMode": 1,
+    "FileDoubleClickAction": 1,
     "TimeDisplayFormat": 1,
     "ToneMappingMode": 2,
     "ToneMappingExposure": 0.5,
