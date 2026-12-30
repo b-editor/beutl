@@ -19,7 +19,7 @@ internal sealed class FrameEncoder : ControllableEncodingExtension
 
     public Exception? Failure { get; set; }
 
-    public int PartCount { get; init; }
+    public int PartCount { get; set; }
 
     // The names of the many files, from that of the one that was asked for, without its ending.
     public Func<string, int, string> PartName { get; init; } = static (name, i) => $"{name}_{i:0000}.parts";
