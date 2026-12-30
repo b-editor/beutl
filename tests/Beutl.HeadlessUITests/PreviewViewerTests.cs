@@ -20,7 +20,7 @@ public sealed class PreviewViewerTests
         public async Task<Bitmap?> DecodePictureAsync(byte[] packet, CancellationToken cancellationToken)
         {
             decoded.Enqueue(packet);
-            await hold();
+            await hold().WaitAsync(cancellationToken);
             return new Bitmap(packet[1] + 1, 1);
         }
 
@@ -47,11 +47,11 @@ public sealed class PreviewViewerTests
                 [], relayOnly: false, OnViewerTold, picture =>
                 {
                     using (picture) Shown.Enqueue(picture.Width - 1);
-                }, Failures.Enqueue, () => throw new InvalidOperationException("There is no sound device."), isAudio => new Decoder(isAudio ? Sounds : Pictures, () => Hold), delay);
+                }, Failures.Enqueue, () => throw new InvalidOperationException("There is no sound device."), isAudio => new Decoder(isAudio ? Sounds : Pictures, () => Hold()), delay);
         }
 
-        // The decoder goes on after this.
-        public Task Hold { get; set; } = Task.CompletedTask;
+        // What the decoder waits for with each picture.
+        public Func<Task> Hold { get; set; } = static () => Task.CompletedTask;
 
         public PreviewViewer Viewer { get; }
 
@@ -202,7 +202,7 @@ public sealed class PreviewViewerTests
         await using var link = new Link();
         await link.ConnectAsync();
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        link.Hold = release.Task;
+        link.Hold = () => release.Task;
         await UntilAsync(() =>
         {
             link.Send(CreatePicture(0, 500, isKey: true), 0, isVideo: true);
@@ -230,6 +230,22 @@ public sealed class PreviewViewerTests
         await link.ConnectAsync();
         link.Disconnect();
         await UntilAsync(() => link.HasFailed, "Nobody tells it.");
+    }
+
+    // Each of them is decoded anyway, as the next one builds on it.
+    [Test]
+    public async Task Pictures_that_come_faster_than_they_are_decoded_show_all_the_same([Values] bool isPlaying)
+    {
+        await using var link = new Link(delay: TimeSpan.Zero);
+        await link.ConnectAsync();
+        link.Viewer.IsPlaying = isPlaying;
+        link.Hold = static () => Task.Delay(30);
+        uint time = 0;
+        await UntilAsync(() =>
+        {
+            link.Send(CreatePicture(1, 500, isKey: true), time += 450, isVideo: true);
+            return link.Shown.Count >= 5;
+        }, "They do not show.");
     }
 
     // While something plays, each picture has its time, which nobody waits for after a pause.

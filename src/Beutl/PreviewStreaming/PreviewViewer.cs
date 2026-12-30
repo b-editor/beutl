@@ -24,6 +24,8 @@ internal sealed class PreviewViewer : IAsyncDisposable
     internal const int MaxPictures = 60;
     // How long before it is due a picture is decoded.
     private static readonly TimeSpan s_lead = TimeSpan.FromMilliseconds(60);
+    // A computer that is too slow for all of the pictures shows one of them at least that often.
+    private static readonly TimeSpan s_longestGap = TimeSpan.FromMilliseconds(100);
     // How often those that are missing are looked for while nothing comes.
     private static readonly TimeSpan s_checkInterval = TimeSpan.FromMilliseconds(20);
     // The sender takes more than a few in ten seconds for a slow connection, which it is then.
@@ -187,6 +189,7 @@ internal sealed class PreviewViewer : IAsyncDisposable
     {
         using IPreviewDecoder decoder = _createDecoder(false);
         await decoder.PrepareAsync(token).ConfigureAwait(false);
+        TimeSpan shown = Now;
         await foreach ((byte[] data, long time) in _pictures.Reader.ReadAllAsync(token).ConfigureAwait(false))
         {
             await WaitUntilAsync(time, s_lead, token).ConfigureAwait(false);
@@ -203,9 +206,16 @@ internal sealed class PreviewViewer : IAsyncDisposable
             }
 
             // It is late when the next one is due as well. The next one needs it all the same.
-            bool isLate = _pictures.Reader.TryPeek(out (byte[] Data, long Time) next) && (!IsPlaying || _pictureClock.GetDue(next.Time) <= Now);
-            if (isLate || IsHeld || IsSkipped(time)) picture.Dispose();
-            else _show(picture);
+            TimeSpan now = Now;
+            bool isLate = IsPlaying && now - shown < s_longestGap && _pictures.Reader.TryPeek(out (byte[] Data, long Time) next) && _pictureClock.GetDue(next.Time) <= now;
+            if (isLate || IsHeld || IsSkipped(time))
+            {
+                picture.Dispose();
+                continue;
+            }
+
+            shown = now;
+            _show(picture);
         }
     }
 
