@@ -74,7 +74,8 @@ public class PropertyLookup(ICoreObject root)
 
     public bool TryGetPropertyValue<T>(Guid id, string propertyName, ExpressionContext context, out T? value)
     {
-        value = default;
+        if (TryReadStandIn(id, propertyName, context, out value))
+            return true;
 
         if (FindById(id) is not CoreObject coreObject)
             return false;
@@ -82,8 +83,23 @@ public class PropertyLookup(ICoreObject root)
         return TryReadValue(FindProperty(coreObject, propertyName), context, out value);
     }
 
+    // What an expression gets that refers to a property of an object that another one stands in for, or false when none does.
+    internal static bool TryReadStandIn<T>(Guid id, string propertyName, EvaluationContext context, out T? value)
+    {
+        if (context.Substitution is { } substitution
+            && substitution.TryGetStandIn(id, out CoreObject standIn)
+            && FindProperty(standIn, propertyName) is { } property)
+        {
+            var standInContext = new EvaluationContext(context.Time + substitution.TimeOffset) { Substitution = substitution.Outer };
+            return TryReadValue(property, standInContext, out value);
+        }
+
+        value = default;
+        return false;
+    }
+
     // What an expression gets that refers to property, or false when it holds another type.
-    internal static bool TryReadValue<T>(IProperty? property, ExpressionContext context, out T? value)
+    internal static bool TryReadValue<T>(IProperty? property, EvaluationContext context, out T? value)
     {
         if (property is IProperty<T> typedProperty)
         {

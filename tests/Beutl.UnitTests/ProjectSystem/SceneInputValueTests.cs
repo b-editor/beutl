@@ -1,0 +1,830 @@
+﻿using System.Text.Json.Nodes;
+using Beutl.Animation;
+using Beutl.Composition;
+using Beutl.Configuration;
+using Beutl.Editor;
+using Beutl.Editor.Services;
+using Beutl.Engine;
+using Beutl.Engine.Expressions;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Shapes;
+using Beutl.Language;
+using Beutl.Media.Decoding;
+using Beutl.Media.Source;
+using Beutl.NodeGraph;
+using Beutl.NodeGraph.Composition;
+using Beutl.NodeGraph.Nodes;
+using Beutl.ProjectSystem;
+using Beutl.Serialization;
+using Beutl.UnitTests.Engine.Graphics.Rendering;
+using Beutl.UnitTests.TestInfrastructure;
+
+namespace Beutl.UnitTests.ProjectSystem;
+
+[TestFixture]
+public class SceneInputValueTests
+{
+    private const string MissingHolderType = "[Missing.Plugin]Missing.Namespace:MissingHolder";
+    private static MediaTime Seconds(double value) => MediaTime.FromSeconds(value);
+
+    [Test]
+    public void Each_placement_shows_its_own_value_and_the_scene_keeps_its_own()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Width = { Value = 10 } };
+        SceneInput input = AddInput(inner, "Width", sceneHolder, nameof(RectShape.Width));
+        var widthFollower = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        var heightFollower = new RectShape
+        {
+            Height = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        AddElement(inner, widthFollower, MediaTime.Zero, Seconds(10));
+        AddElement(inner, heightFollower, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var firstHolder = new RectShape { Width = { Value = 111 } };
+        var secondHolder = new RectShape { Width = { Value = 222 } };
+        var (_, firstDrawable) = AddPlacement(outer, inner, MediaTime.Zero, Seconds(10), zIndex: 0, values: [CreateValue(input.Id.Value, firstHolder, nameof(RectShape.Width))]);
+        var (_, secondDrawable) = AddPlacement(outer, inner, MediaTime.Zero, Seconds(10), zIndex: 1, values: [CreateValue(input.Id.Value, secondHolder, nameof(RectShape.Width))]);
+        var (_, thirdDrawable) = AddPlacement(outer, inner, MediaTime.Zero, Seconds(10), zIndex: 2);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(MediaTime.Zero);
+
+        CompositionFrame firstFrame = DrawableResource(frame, firstDrawable).Frame!.Value;
+        CompositionFrame secondFrame = DrawableResource(frame, secondDrawable).Frame!.Value;
+        CompositionFrame thirdFrame = DrawableResource(frame, thirdDrawable).Frame!.Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ShapeResource(firstFrame, widthFollower).Width, Is.EqualTo(111));
+            Assert.That(ShapeResource(firstFrame, heightFollower).Height, Is.EqualTo(111));
+            Assert.That(ShapeResource(secondFrame, widthFollower).Width, Is.EqualTo(222));
+            Assert.That(ShapeResource(secondFrame, heightFollower).Height, Is.EqualTo(222));
+            Assert.That(ShapeResource(thirdFrame, widthFollower).Width, Is.EqualTo(10));
+            Assert.That(ShapeResource(thirdFrame, heightFollower).Height, Is.EqualTo(10));
+            Assert.That(sceneHolder.Width.Value, Is.EqualTo(10));
+            Assert.That(widthFollower.Width.Value, Is.EqualTo(100));
+        });
+    }
+
+    [Test]
+    public void Placement_value_keyframes_count_from_the_start_of_the_placed_element()
+    {
+        Scene inner = NewScene("inner", start: Seconds(5));
+        var sceneHolder = new RectShape { Width = { Value = 10 } };
+        SceneInput input = AddInput(inner, "Width", sceneHolder, nameof(RectShape.Width));
+        var follower = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        AddElement(inner, follower, Seconds(5), Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementHolder = new RectShape();
+        placementHolder.Width.SetKeyFrameAnimation(CreateAnimation(100, 500, 4));
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10), offset: Seconds(1), values: [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Width))]);
+
+        using var compositor = CreateCompositor(outer);
+        float first = EvaluateShapeWidth(compositor, drawable, follower, Seconds(3));
+        float second = EvaluateShapeWidth(compositor, drawable, follower, Seconds(5));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first, Is.EqualTo(200), "Local time 1 s counts from the element's start 2 s, not the scene start or offset.");
+            Assert.That(second, Is.EqualTo(400), "Local time 3 s counts from the element's start 2 s.");
+        });
+    }
+
+    [Test]
+    public void Scene_input_keyframes_count_from_the_scene_start_beside_a_placement_value()
+    {
+        Scene inner = NewScene("inner", start: Seconds(5));
+        var placedHolder = new RectShape { Width = { Value = 10 } };
+        SceneInput placedInput = AddInput(inner, "Placed", placedHolder, nameof(RectShape.Width));
+        var sceneHolder = new RectShape { Width = { Value = 0 } };
+        SceneInput sceneInput = AddInput(inner, "Scene", sceneHolder, nameof(RectShape.Width));
+        sceneHolder.Width.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        var placedFollower = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(placedHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        var sceneFollower = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        AddElement(inner, placedFollower, Seconds(5), Seconds(10));
+        AddElement(inner, sceneFollower, Seconds(5), Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementHolder = new RectShape { Width = { Value = 99 } };
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10), offset: Seconds(1), values: [CreateValue(placedInput.Id.Value, placementHolder, nameof(RectShape.Width))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(3));
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(ShapeResource(innerFrame, placedFollower).Width, Is.EqualTo(99));
+            Assert.That(ShapeResource(innerFrame, sceneFollower).Width, Is.EqualTo(70),
+                "The scene input is read at scene time (2 + 5 = 7 s), not at the placement's time.");
+            Assert.That(sceneInput.Holder.Value, Is.SameAs(sceneHolder));
+        });
+    }
+
+    [Test]
+    public void A_placement_inside_a_placed_scene_follows_the_outer_placement_at_the_outer_time()
+    {
+        Scene inner = NewScene("inner", start: Seconds(3));
+        Scene middle = NewScene("middle", start: Seconds(2));
+        Scene outer = NewScene("outer");
+        AddProject(outer, middle, inner);
+
+        var innerHolder = new RectShape { Width = { Value = 7 } };
+        SceneInput innerInput = AddInput(inner, "Width", innerHolder, nameof(RectShape.Width));
+        var innerShape = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(innerHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        AddElement(inner, innerShape, Seconds(3), Seconds(15));
+
+        var middleHolder = new RectShape { Width = { Value = 5 } };
+        SceneInput middleInput = AddInput(middle, "Width", middleHolder, nameof(RectShape.Width));
+        var middleValueHolder = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(middleHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        var (_, middleDrawable) = AddPlacement(middle, inner, Seconds(2), Seconds(15), offset: Seconds(1.5), values: [CreateValue(innerInput.Id.Value, middleValueHolder, nameof(RectShape.Width))]);
+
+        var outerValueHolder = new RectShape();
+        outerValueHolder.Width.SetKeyFrameAnimation(CreateAnimation(100, 500, 4));
+        var (_, outerDrawable) = AddPlacement(outer, middle, Seconds(1), Seconds(15), offset: Seconds(0.5), values: [CreateValue(middleInput.Id.Value, outerValueHolder, nameof(RectShape.Width))]);
+
+        using var compositor = CreateCompositor(outer);
+        Assert.Multiple(() =>
+        {
+            Assert.That(EvaluateInnermostWidth(compositor, outerDrawable, middleDrawable, innerShape, Seconds(4)),
+                Is.EqualTo(400), "Outer time 4 s gives local time 3 s on the outer placement's value.");
+            Assert.That(EvaluateInnermostWidth(compositor, outerDrawable, middleDrawable, innerShape, Seconds(2)),
+                Is.EqualTo(200), "Outer time 2 s gives local time 1 s on the outer placement's value.");
+        });
+        Assert.That(middleValueHolder.Width.Expression, Is.InstanceOf<ReferenceExpression<float>>());
+        Assert.That(((IReferenceExpression)middleValueHolder.Width.Expression!).ObjectId, Is.EqualTo(middleHolder.Id.Value));
+    }
+
+    [Test]
+    public void A_text_expression_gets_the_placement_value_at_the_frame_and_another_time()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Width = { Value = 10 } };
+        SceneInput input = AddInput(inner, "Width", sceneHolder, nameof(RectShape.Width));
+        var currentFollower = new RectShape
+        {
+            Width = { Expression = new StringExpression<float>($"GetProperty<float>(\"{sceneHolder.Id.Value}.Width\")") }
+        };
+        var timedFollower = new RectShape
+        {
+            Width = { Expression = new StringExpression<float>($"GetProperty<float>(\"{sceneHolder.Id.Value}.Width\", 1.0)") }
+        };
+        AddElement(inner, currentFollower, MediaTime.Zero, Seconds(10));
+        AddElement(inner, timedFollower, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementHolder = new RectShape();
+        placementHolder.Width.SetKeyFrameAnimation(CreateAnimation(100, 500, 4));
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Width))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(5));
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ShapeResource(innerFrame, currentFollower).Width, Is.EqualTo(400));
+            Assert.That(ShapeResource(innerFrame, timedFollower).Width, Is.EqualTo(200));
+        });
+    }
+
+    [Test]
+    public void A_filter_effect_sampling_its_input_reads_the_placement_keyframes_at_its_sample_times()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Width = { Value = 10 } };
+        SceneInput input = AddInput(inner, "Width", sceneHolder, nameof(RectShape.Width));
+        var follower = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Width)) },
+            FilterEffect = { Value = new MotionBlur { ShutterAngle = { Value = 360 }, Samples = { Value = 4 } } }
+        };
+        AddElement(inner, follower, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementHolder = new RectShape();
+        placementHolder.Width.SetKeyFrameAnimation(CreateAnimation(100, 500, 4));
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(1), Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Width))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(3), new Rational(2, 1));
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+        RectShape.Resource shape = ShapeResource(innerFrame, follower);
+        var blur = (MotionBlur.Resource)shape.FilterEffect!;
+        var samples = blur.TimeSamples;
+
+        Assert.That(samples, Has.Count.EqualTo(4));
+        Assert.Multiple(() =>
+        {
+            foreach (FilterEffectInputSample sample in samples)
+            {
+                float expected = (float)(100 + 100 * sample.Time.ToSeconds());
+                Assert.That(((RectShape.Resource)sample.Resource!).Width, Is.EqualTo(expected).Within(0.01),
+                    $"Sample at inner time {sample.Time.ToSeconds()} s reads the placement value at the matching outer time.");
+            }
+        });
+    }
+
+    // A delayed effect and a filter graph read their values again while the frame renders, when the evaluation of the
+    // placement has returned.
+    [Test]
+    public void An_effect_that_reads_its_values_while_rendering_gets_the_placement_value_at_its_times()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Opacity = { Value = 10 } };
+        SceneInput input = AddInput(inner, "Opacity", sceneHolder, nameof(RectShape.Opacity));
+        var opacity = new OpacityEffect
+        {
+            Opacity = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Opacity)) }
+        };
+        var delayed = new RectShape
+        {
+            FilterEffect = { Value = new DelayAnimationEffect { Delay = { Value = 500 }, Effect = { Value = opacity } } }
+        };
+        var probe = new PropertyProbeNode { Probed = opacity.Opacity };
+        var graph = new NodeGraphFilterEffect();
+        var graphInput = new FilterEffectInputNode();
+        var graphOutput = new OutputNode();
+        graph.Model.Value!.Nodes.AddRange([graphInput, probe, graphOutput]);
+        graph.Model.Value.Connect(graphOutput.InputPort, graphInput.Output);
+        var graphed = new RectShape { FilterEffect = { Value = graph } };
+        AddElement(inner, delayed, MediaTime.Zero, Seconds(10));
+        AddElement(inner, graphed, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementHolder = new RectShape();
+        placementHolder.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 4));
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(1), Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Opacity))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(3));
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+
+        var delayResource = (DelayAnimationEffect.Resource)ShapeResource(innerFrame, delayed).FilterEffect!;
+        using (var targets = new EffectTargets { new EffectTarget(), new EffectTarget() })
+        using (var effectContext = new FilterEffectContext(new Rect(0, 0, 100, 100)))
+        {
+            effectContext.ApplyTransactional(delayResource);
+            ((IFEItem_Custom)effectContext.GetOrderedItems().Single()).Accepts(new CustomFilterEffectContext(
+                targets, new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary)));
+        }
+
+        FilterEffect.Resource graphResource = ShapeResource(innerFrame, graphed).FilterEffect!;
+        _ = ScaleRecordingTestHelper.MeasureThrough(graphResource.CreateRenderNode(), EffectiveScale.At(1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(delayResource.DelayedResources.Cast<OpacityEffect.Resource>().Select(resource => resource.Opacity),
+                Is.EqualTo(new[] { 50f, 37.5f }), "The second copy is half a second behind.");
+            Assert.That(probe.Values, Is.Not.Empty.And.All.EqualTo(50f));
+        });
+    }
+
+    [Test]
+    public void A_layer_query_and_a_track_matte_inside_the_placed_scene_show_the_placement_value()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Width = { Value = 10 } };
+        SceneInput input = AddInput(inner, "Width", sceneHolder, nameof(RectShape.Width));
+        var matteShape = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        var targetShape = new RectShape();
+        float queriedWidth = -1;
+        var capture = new EvaluationCaptureDrawable
+        {
+            OnEvaluate = context =>
+            {
+                queriedWidth = context.EvaluationServices!.ReadLayer(1, context.Time,
+                    resources => resources.OfType<RectShape.Resource>().Single().Width);
+            }
+        };
+        AddElement(inner, capture, MediaTime.Zero, Seconds(10), zIndex: 0);
+        AddElement(inner, matteShape, MediaTime.Zero, Seconds(10), zIndex: 1);
+        Element targetElement = AddElement(inner, targetShape, MediaTime.Zero, Seconds(10), zIndex: 2);
+        targetElement.MatteSourceKind.Value = MatteSourceKind.Layer;
+        targetElement.MatteSourceZIndex.Value = 1;
+        targetElement.MatteMode.Value = MatteMode.Alpha;
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementHolder = new RectShape { Width = { Value = 77 } };
+        var (_, drawable) = AddPlacement(outer, inner, MediaTime.Zero, Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Width))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(MediaTime.Zero);
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+        var presenter = innerFrame.Objects.OfType<TrackMattePresenter.Resource>().Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(queriedWidth, Is.EqualTo(77));
+            Assert.That(presenter.Matte, Is.Not.Null);
+            Assert.That(((RectShape.Resource)presenter.Matte!.Drawables.Single()).Width, Is.EqualTo(77));
+        });
+    }
+
+    [Test]
+    public void A_value_for_a_missing_input_does_nothing_survives_saving_and_works_after_undo()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Width = { Value = 10 } };
+        SceneInput input = AddInput(inner, "Width", sceneHolder, nameof(RectShape.Width));
+        var follower = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        AddElement(inner, follower, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementHolder = new RectShape { Width = { Value = 99 } };
+        Guid valueId;
+        var (_, drawable) = AddPlacement(outer, inner, MediaTime.Zero, Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Width))]);
+        valueId = drawable.InputValues.Single().Id.Value;
+
+        using var compositor = CreateCompositor(outer);
+        Assert.That(EvaluateShapeWidth(compositor, drawable, follower, MediaTime.Zero), Is.EqualTo(99));
+
+        using var history = new HistoryHarness(inner);
+        Assert.That(SceneInputOperations.Delete(inner, input, MediaTime.Zero), Is.Empty);
+        history.History.Commit(CommandNames.DeleteSceneInput);
+
+        Assert.That(EvaluateShapeWidth(compositor, drawable, follower, MediaTime.Zero), Is.EqualTo(10),
+            "A value whose input the scene does not have does nothing.");
+
+        JsonObject saved = SerializeScene(outer);
+        JsonObject savedValue = FindDrawableJson(saved, drawable.Id.Value)[nameof(SceneDrawable.InputValues)]![0]!.AsObject();
+        var loadedOuter = (Scene)CoreSerializer.DeserializeFromJsonObject(saved, typeof(Scene));
+        SceneDrawable loadedDrawable = loadedOuter.Children.Single().Objects.OfType<SceneDrawable>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(savedValue[nameof(SceneInputValue.InputId)]!.GetValue<string>(), Is.EqualTo(input.Id.Value.ToString()));
+            Assert.That(loadedDrawable.InputValues, Has.Count.EqualTo(1));
+            Assert.That(loadedDrawable.InputValues[0].Id.Value, Is.EqualTo(valueId));
+            Assert.That(loadedDrawable.InputValues[0].InputId.Value, Is.EqualTo(input.Id.Value));
+            Assert.That(((RectShape)loadedDrawable.InputValues[0].Holder.Value!).Width.Value, Is.EqualTo(99));
+        });
+
+        Assert.That(history.History.Undo(), Is.True);
+        Assert.That(EvaluateShapeWidth(compositor, drawable, follower, MediaTime.Zero), Is.EqualTo(99),
+            "The value applies again when the input comes back.");
+    }
+
+    [Test]
+    public void A_value_with_a_missing_holder_type_does_nothing_and_the_scene_value_shows()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Width = { Value = 10 } };
+        SceneInput input = AddInput(inner, "Width", sceneHolder, nameof(RectShape.Width));
+        var follower = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        AddElement(inner, follower, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementHolder = new RectShape { Width = { Value = 99 } };
+        var (_, drawable) = AddPlacement(outer, inner, MediaTime.Zero, Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Width))]);
+
+        JsonObject saved = SerializeScene(outer);
+        JsonObject valueJson = FindDrawableJson(saved, drawable.Id.Value)[nameof(SceneDrawable.InputValues)]![0]!.AsObject();
+        ((JsonObject)valueJson[nameof(SceneInputContent.Holder)]!)["$type"] = MissingHolderType;
+        var loadedOuter = (Scene)CoreSerializer.DeserializeFromJsonObject(saved, typeof(Scene));
+        AddProjectItem(inner, loadedOuter);
+
+        using var compositor = CreateCompositor(loadedOuter);
+        SceneDrawable loadedDrawable = loadedOuter.Children.Single().Objects.OfType<SceneDrawable>().Single();
+        CompositionFrame frame = compositor.EvaluateGraphics(MediaTime.Zero);
+        CompositionFrame innerFrame = DrawableResource(frame, loadedDrawable).Frame!.Value;
+        JsonObject savedAgain = SerializeScene(loadedOuter);
+        JsonObject savedHolder = FindDrawableJson(savedAgain, loadedDrawable.Id.Value)
+            [nameof(SceneDrawable.InputValues)]![0]![nameof(SceneInputContent.Holder)]!.AsObject();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(loadedDrawable.InputValues.Single().Holder.Value, Is.InstanceOf<IFallback>());
+            Assert.That(loadedDrawable.InputValues.Single().GetValueProperties(), Is.Empty);
+            Assert.That(ShapeResource(innerFrame, follower).Width, Is.EqualTo(10));
+            Assert.That(savedHolder["$type"]!.GetValue<string>(), Is.EqualTo(MissingHolderType));
+        });
+    }
+
+    [Test]
+    public void Saving_and_loading_keeps_the_values_and_a_placement_without_values_saves_no_key()
+    {
+        Scene inner = NewScene("inner");
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+        Guid inputId = Guid.NewGuid();
+        var holder = new RectShape();
+        holder.Width.SetKeyFrameAnimation(CreateAnimation(10, 110, 10));
+        var (_, valuedDrawable) = AddPlacement(outer, inner, MediaTime.Zero, Seconds(10), zIndex: 0, values: [CreateValue(inputId, holder, nameof(RectShape.Width))]);
+        var (_, plainDrawable) = AddPlacement(outer, inner, MediaTime.Zero, Seconds(10), zIndex: 1);
+        Guid valueId = valuedDrawable.InputValues.Single().Id.Value;
+        Guid holderId = holder.Id.Value;
+
+        JsonObject json = SerializeScene(outer);
+        JsonObject valuedJson = FindDrawableJson(json, valuedDrawable.Id.Value);
+        JsonObject plainJson = FindDrawableJson(json, plainDrawable.Id.Value);
+        var loaded = (Scene)CoreSerializer.DeserializeFromJsonObject(json, typeof(Scene));
+        SceneDrawable loadedValued = loaded.Children.Single(e => e.ZIndex.Value == 0).Objects.OfType<SceneDrawable>().Single();
+        SceneDrawable loadedPlain = loaded.Children.Single(e => e.ZIndex.Value == 1).Objects.OfType<SceneDrawable>().Single();
+        SceneInputValue loadedValue = loadedValued.InputValues.Single();
+        var loadedHolder = (RectShape)loadedValue.Holder.Value!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(valuedJson.ContainsKey(nameof(SceneDrawable.InputValues)), Is.True);
+            Assert.That(plainJson.ContainsKey(nameof(SceneDrawable.InputValues)), Is.False);
+            Assert.That(loadedValue.Id.Value, Is.EqualTo(valueId));
+            Assert.That(loadedValue.InputId.Value, Is.EqualTo(inputId));
+            Assert.That(loadedHolder.Id.Value, Is.EqualTo(holderId));
+            Assert.That(loadedHolder.Width.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(2));
+            Assert.That(loadedHolder.Width.Evaluate(new EvaluationContext(Seconds(5))), Is.EqualTo(60));
+            Assert.That(loadedPlain.InputValues, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Duplicating_an_element_copies_values_with_new_ids_and_the_same_input()
+    {
+        Scene scene = NewScene("scene");
+        Scene inner = NewScene("inner");
+        AddProject(scene, inner);
+        Guid inputId = Guid.NewGuid();
+        var holder = new RectShape { Width = { Value = 12 } };
+        var (element, drawable) = AddPlacement(scene, inner, MediaTime.Zero, Seconds(2),
+            [CreateValue(inputId, holder, nameof(RectShape.Width))]);
+        SceneInputValue originalValue = drawable.InputValues.Single();
+        Guid originalValueId = originalValue.Id.Value;
+
+        ObjectRegenerator.Regenerate(element, out Element copy);
+
+        SceneDrawable copiedDrawable = copy.Objects.OfType<SceneDrawable>().Single();
+        SceneInputValue copiedValue = copiedDrawable.InputValues.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(copiedDrawable.Id.Value, Is.Not.EqualTo(drawable.Id.Value));
+            Assert.That(copiedValue.Id.Value, Is.Not.EqualTo(originalValue.Id.Value));
+            Assert.That(copiedValue.InputId.Value, Is.EqualTo(inputId));
+            Assert.That(copiedValue.Holder.Value, Is.Not.SameAs(originalValue.Holder.Value));
+            Assert.That(copiedValue.Holder.Value!.Id.Value, Is.Not.EqualTo(holder.Id.Value));
+            Assert.That(((RectShape)copiedValue.Holder.Value).Width.Value, Is.EqualTo(12));
+            Assert.That(drawable.InputValues.Single(), Is.SameAs(originalValue));
+        });
+    }
+
+    [Test]
+    public void Splitting_an_element_shifts_the_keyframes_of_its_values()
+    {
+        using var harness = new SceneHistoryHarness("scene-input-value-split", duration: Seconds(30));
+        var project = new Project();
+        _ = new BeutlApplication { Projects = { project } };
+        project.Items.Add(harness.Scene);
+        Element element = harness.AddElement(MediaTime.Zero, Seconds(4), zIndex: 1);
+        var drawable = new SceneDrawable();
+        element.AddObject(drawable);
+        Guid inputId = Guid.NewGuid();
+        var holder = new RectShape();
+        holder.Width.SetKeyFrameAnimation(CreateAnimation(10, 50, 4));
+        drawable.InputValues.Add(CreateValue(inputId, holder, nameof(RectShape.Width)));
+        Guid originalValueId = drawable.InputValues.Single().Id.Value;
+        harness.History.Commit("setup");
+
+        var service = new ElementStructureService(
+            harness.History, new EditorConfig(), new DecoderRegistry(new()));
+        service.Split(harness.Scene, [element], Seconds(2));
+
+        Element back = harness.Scene.Children.Single(child => !ReferenceEquals(child, element));
+        SceneDrawable backDrawable = back.Objects.OfType<SceneDrawable>().Single();
+        SceneInputValue backValue = backDrawable.InputValues.Single();
+        var backHolder = (RectShape)backValue.Holder.Value!;
+        var frontHolder = (RectShape)drawable.InputValues.Single().Holder.Value!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(backValue.Id.Value, Is.Not.EqualTo(originalValueId));
+            Assert.That(backValue.InputId.Value, Is.EqualTo(inputId));
+            Assert.That(backHolder.Id.Value, Is.Not.EqualTo(holder.Id.Value));
+            Assert.That(backHolder.Start, Is.EqualTo(Seconds(2)));
+            Assert.That(KeyTimes(backHolder), Is.EqualTo(new[] { Seconds(-2), Seconds(2) }));
+            Assert.That(KeyTimes(frontHolder), Is.EqualTo(new[] { MediaTime.Zero, Seconds(4) }));
+            Assert.That(backHolder.Width.Evaluate(new EvaluationContext(Seconds(2))), Is.EqualTo(30));
+            Assert.That(backHolder.Width.Evaluate(new EvaluationContext(Seconds(3))), Is.EqualTo(40));
+            Assert.That(frontHolder.Width.Evaluate(new EvaluationContext(Seconds(1))), Is.EqualTo(20));
+        });
+    }
+
+    [Test]
+    public void An_unchanged_frame_keeps_the_drawable_version_and_a_changed_value_raises_it_and_Edited()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Width = { Value = 10 } };
+        SceneInput input = AddInput(inner, "Width", sceneHolder, nameof(RectShape.Width));
+        var follower = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        AddElement(inner, follower, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementHolder = new RectShape { Width = { Value = 100 } };
+        var (_, drawable) = AddPlacement(outer, inner, MediaTime.Zero, Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Width))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame firstFrame = compositor.EvaluateGraphics(MediaTime.Zero);
+        SceneDrawable.Resource resource = DrawableResource(firstFrame, drawable);
+        int version = resource.Version;
+        Assert.That(ShapeResource(resource.Frame!.Value, follower).Width, Is.EqualTo(100));
+
+        CompositionFrame secondFrame = compositor.EvaluateGraphics(MediaTime.Zero);
+        Assert.Multiple(() =>
+        {
+            Assert.That(DrawableResource(secondFrame, drawable), Is.SameAs(resource));
+            Assert.That(resource.Version, Is.EqualTo(version));
+        });
+
+        int edits = 0;
+        drawable.Edited += (_, _) => edits++;
+        placementHolder.Width.Value = 200;
+        Assert.That(edits, Is.GreaterThan(0));
+
+        CompositionFrame thirdFrame = compositor.EvaluateGraphics(MediaTime.Zero);
+        Assert.Multiple(() =>
+        {
+            Assert.That(resource.Version, Is.GreaterThan(version));
+            Assert.That(ShapeResource(DrawableResource(thirdFrame, drawable).Frame!.Value, follower).Width, Is.EqualTo(200));
+        });
+
+        int changedVersion = resource.Version;
+        compositor.EvaluateGraphics(MediaTime.Zero);
+        Assert.That(resource.Version, Is.EqualTo(changedVersion));
+    }
+
+    [Test]
+    public void A_scene_that_contains_itself_with_a_value_ends_and_shows_the_value_in_the_copy()
+    {
+        Scene scene = NewScene("self");
+        var sceneHolder = new RectShape { Width = { Value = 10 } };
+        SceneInput input = AddInput(scene, "Width", sceneHolder, nameof(RectShape.Width));
+        var follower = new RectShape
+        {
+            Width = { Expression = new ReferenceExpression<float>(sceneHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        AddElement(scene, follower, MediaTime.Zero, Seconds(10), zIndex: 0);
+        var placementHolder = new RectShape { Width = { Value = 77 } };
+        var (_, drawable) = AddPlacement(scene, scene, MediaTime.Zero, Seconds(10), zIndex: 1, values: [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Width))]);
+
+        using var compositor = CreateCompositor(scene);
+        CompositionFrame frame = compositor.EvaluateGraphics(MediaTime.Zero);
+        CompositionFrame copyFrame = DrawableResource(frame, drawable).Frame!.Value;
+        SceneDrawable.Resource deeper = copyFrame.Objects.OfType<SceneDrawable.Resource>().Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ShapeResource(frame, follower).Width, Is.EqualTo(10));
+            Assert.That(ShapeResource(copyFrame, follower).Width, Is.EqualTo(77));
+            Assert.That(deeper.Frame, Is.Null, "The copy draws no further copy of the scene.");
+        });
+    }
+
+    [Test]
+    public void ExternalResourceCollector_and_ProxySourceEnumerator_find_a_placement_values_image()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"beutl_input_value_resources_{Guid.NewGuid():N}");
+        string projectDir = Path.Combine(root, "project");
+        string imageDir = Path.Combine(root, "external");
+        Directory.CreateDirectory(projectDir);
+        Directory.CreateDirectory(imageDir);
+        try
+        {
+            Scene inner = NewScene("inner");
+            Scene outer = NewScene("outer");
+            outer.Uri = new Uri(Path.Combine(projectDir, "outer.scene"));
+            AddProject(outer, inner);
+            var imageSource = new ImageSource();
+            imageSource.ReadFrom(new Uri(Path.Combine(imageDir, "placement.png")));
+            var valueHolder = new SourceImage { Source = { Value = imageSource } };
+            var (_, drawable) = AddPlacement(outer, inner, MediaTime.Zero, Seconds(10),
+                [CreateValue(Guid.NewGuid(), valueHolder, nameof(SourceImage.Source))]);
+            Element element = outer.Children.Single();
+
+            ExternalResourceCollector collector = ExternalResourceCollector.Collect(outer, projectDir);
+            IReadOnlySet<string> sceneFiles = ProxySourceEnumerator.EnumerateFileSources(outer);
+            IEnumerable<string> elementFiles = ProxySourceEnumerator.EnumerateFileSources(element)
+                .Select(source => Path.GetFileName(source.Uri.LocalPath));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(collector.FileSources, Does.Contain((
+                    valueHolder.Id.Value, nameof(SourceImage.Source), imageSource.Uri)));
+                Assert.That(sceneFiles.Select(Path.GetFileName), Does.Contain("placement.png"));
+                Assert.That(elementFiles, Does.Contain("placement.png"));
+                Assert.That(drawable.InputValues, Has.Count.EqualTo(1));
+            });
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static Scene NewScene(string name, MediaTime? start = null)
+    {
+        return new Scene(100, 100, name)
+        {
+            Uri = new Uri(Path.Combine(Path.GetTempPath(), $"beutl_input_value_{name}_{Guid.NewGuid():N}.scene")),
+            Start = { Value = start ?? MediaTime.Zero },
+            Duration = { Value = Seconds(20) },
+        };
+    }
+
+    private static Project AddProject(params Scene[] scenes)
+    {
+        var project = new Project();
+        foreach (Scene scene in scenes)
+            project.Items.Add(scene);
+        _ = new BeutlApplication { Projects = { project } };
+        return project;
+    }
+
+    private static void AddProjectItem(Scene sibling, Scene scene)
+    {
+        Project project = sibling.FindHierarchicalParent<Project>() ?? AddProject(sibling);
+        project.Items.Add(scene);
+    }
+
+    private static SceneInput AddInput(Scene scene, string name, EngineObject holder, params string[] propertyNames)
+    {
+        var input = new SceneInput { Name = { Value = name } };
+        foreach (string propertyName in propertyNames)
+            input.PropertyNames.Add(propertyName);
+        input.Holder.Value = holder;
+        scene.Inputs.Add(input);
+        return input;
+    }
+
+    private static Element AddElement(Scene scene, EngineObject obj, MediaTime start, MediaTime length, int zIndex = 0)
+    {
+        var element = new Element
+        {
+            Start = { Value = start },
+            Length = { Value = length },
+            ZIndex = { Value = zIndex },
+        };
+        element.AddObject(obj);
+        scene.Children.Add(element);
+        return element;
+    }
+
+    private static (Element Element, SceneDrawable Drawable) AddPlacement(
+        Scene outer, Scene inner, MediaTime start, MediaTime length, SceneInputValue[]? values = null,
+        int zIndex = 0, MediaTime? offset = null)
+    {
+        var drawable = new SceneDrawable
+        {
+            ReferencedScene = { Expression = SceneReferenceTestHelper.Create(outer, inner) }
+        };
+        if (offset is { } offsetValue)
+            drawable.OffsetPosition.Value = offsetValue;
+        Element element = AddElement(outer, drawable, start, length, zIndex);
+        foreach (SceneInputValue value in values ?? [])
+            drawable.InputValues.Add(value);
+        return (element, drawable);
+    }
+
+    private static SceneInputValue CreateValue(Guid inputId, EngineObject holder, params string[] propertyNames)
+    {
+        var value = new SceneInputValue { InputId = { Value = inputId } };
+        foreach (string propertyName in propertyNames)
+            value.PropertyNames.Add(propertyName);
+        value.Holder.Value = holder;
+        return value;
+    }
+
+    private static SceneCompositor CreateCompositor(Scene scene)
+        => new(scene, TestFonts.RenderServices)
+        {
+            DisableResourceShare = true,
+            ForceOriginalSource = true,
+        };
+
+    private static SceneDrawable.Resource DrawableResource(CompositionFrame frame, SceneDrawable drawable)
+        => frame.Objects.OfType<SceneDrawable.Resource>()
+            .Single(resource => ReferenceEquals(resource.RequireOriginal(), drawable));
+
+    private static RectShape.Resource ShapeResource(CompositionFrame frame, RectShape shape)
+        => frame.Objects.OfType<RectShape.Resource>()
+            .Single(resource => ReferenceEquals(resource.RequireOriginal(), shape));
+
+    private static float EvaluateShapeWidth(
+        SceneCompositor compositor, SceneDrawable drawable, RectShape shape, MediaTime time)
+    {
+        CompositionFrame frame = compositor.EvaluateGraphics(time);
+        return ShapeResource(DrawableResource(frame, drawable).Frame!.Value, shape).Width;
+    }
+
+    private static float EvaluateInnermostWidth(
+        SceneCompositor compositor, SceneDrawable outerDrawable, SceneDrawable middleDrawable,
+        RectShape innerShape, MediaTime time)
+    {
+        CompositionFrame outerFrame = compositor.EvaluateGraphics(time);
+        CompositionFrame middleFrame = DrawableResource(outerFrame, outerDrawable).Frame!.Value;
+        CompositionFrame innerFrame = DrawableResource(middleFrame, middleDrawable).Frame!.Value;
+        return ShapeResource(innerFrame, innerShape).Width;
+    }
+
+    private static KeyFrameAnimation<float> CreateAnimation(float first, float last, double durationSeconds)
+    {
+        var animation = new KeyFrameAnimation<float>();
+        animation.KeyFrames.Add(new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.Zero },
+            Value = { Value = first },
+        });
+        animation.KeyFrames.Add(new KeyFrame<float>
+        {
+            KeyTime = { Value = Seconds(durationSeconds) },
+            Value = { Value = last },
+        });
+        return animation;
+    }
+
+    private static MediaTime[] KeyTimes(RectShape holder)
+        => [.. holder.Width.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value)];
+
+    private static JsonObject SerializeScene(Scene scene)
+        => CoreSerializer.SerializeToJsonObject(scene, new CoreSerializerOptions
+        {
+            Mode = CoreSerializationMode.EmbedReferencedObjects,
+        });
+
+    private static JsonObject FindDrawableJson(JsonObject sceneJson, Guid drawableId)
+    {
+        foreach (JsonNode? element in sceneJson["Elements"]!.AsArray())
+        {
+            foreach (JsonNode? obj in element!["Objects"]!.AsArray())
+            {
+                if (obj is JsonObject objJson && objJson["Id"]!.GetValue<string>() == drawableId.ToString())
+                    return objJson;
+            }
+        }
+
+        throw new AssertionException($"No drawable with Id {drawableId} in the saved scene.");
+    }
+}
+
+// Reads a property each time the graph runs, as a node reads the values of its ports.
+internal sealed partial class PropertyProbeNode : GraphNode
+{
+    public IExpressionProperty<float>? Probed { get; init; }
+
+    public List<float> Values { get; } = [];
+
+    public partial class Resource
+    {
+        public override void Update(GraphCompositionContext context)
+        {
+            PropertyProbeNode node = RequireOriginal();
+            node.Values.Add(node.Probed!.Evaluate(context));
+        }
+    }
+}

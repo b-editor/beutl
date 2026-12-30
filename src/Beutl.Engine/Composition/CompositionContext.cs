@@ -116,6 +116,17 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
         set => Conditions = Conditions with { Decoders = value };
     }
 
+    // A condition, so that it also reaches what evaluates again after the composition, as a graph or a delayed effect does.
+    internal override ObjectSubstitution? Substitution
+    {
+        get => Conditions.Substitution;
+        set
+        {
+            if (!ReferenceEquals(Conditions.Substitution, value))
+                Conditions = Conditions with { Substitution = value };
+        }
+    }
+
     /// <inheritdoc cref="CompositionConditions.FrameRate"/>
     public Rational FrameRate
     {

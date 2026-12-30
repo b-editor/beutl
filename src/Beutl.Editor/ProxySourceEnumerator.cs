@@ -302,6 +302,20 @@ public static partial class ProxySourceEnumerator
             }
         }
 
+        // The holders of a placement's input values store media the placement carries, like its own properties do.
+        if (obj is SceneDrawable placement)
+        {
+            foreach (SceneInputValue value in placement.InputValues)
+            {
+                if (value.Holder.Value is not { } holder)
+                    continue;
+
+                foreach (FileSourceUse source in EnumeratePropertyFileSources(
+                    holder, localRange, skipDisabledElements, sceneWindow: walkContext.SceneWindow, walkContext: walkContext))
+                    yield return source;
+            }
+        }
+
         // A SceneSound's referenced scene contributes only audio, so narrow to Audio. localRange maps
         // directly only when its offset and speed are identity; any other remap falls back to the full walk.
         if (obj is SceneSound sceneSound

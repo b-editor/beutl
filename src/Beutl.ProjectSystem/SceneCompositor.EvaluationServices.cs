@@ -57,7 +57,7 @@ public sealed partial class SceneCompositor
             try
             {
                 compositor = owner._layerQueries.Rent(zIndex, time);
-                CompositionFrame frame = compositor.EvaluateGraphics(time, zIndex, this, conditions);
+                CompositionFrame frame = compositor.EvaluateGraphics(time, zIndex, this, conditions, substitution: conditions.Substitution);
                 IReadOnlyList<EngineObject.Resource> resources = frame.Objects;
                 SceneCompositor rented = compositor;
                 void Release()

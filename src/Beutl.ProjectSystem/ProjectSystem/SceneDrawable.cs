@@ -7,6 +7,7 @@ using Beutl.Graphics.Rendering;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
+using Beutl.Serialization;
 
 namespace Beutl.ProjectSystem;
 
@@ -29,11 +30,33 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
         ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.Transform))]
     public IExpressionProperty<FrameFit> FrameFit { get; } = Property.CreateExpression(Media.FrameFit.None);
 
+    // The values this placement gives to the inputs of the scene it draws. Saved only when there are any.
+    [NotAutoSerialized]
+    public IListProperty<SceneInputValue> InputValues { get; } = new ListProperty<SceneInputValue>();
+
     IExpressionProperty<float>? ITimeMappedSource.Speed => null;
 
     bool ITimeMappedSource.HasDynamicTimeline => SceneReference.IsDynamic(ReferencedScene);
 
     MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders) => SceneReference.GetDuration(this, ReferencedScene);
+
+    public override void Serialize(ICoreSerializationContext context)
+    {
+        base.Serialize(context);
+        if (InputValues.Count > 0)
+        {
+            context.SetValue(nameof(InputValues), InputValues);
+        }
+    }
+
+    public override void Deserialize(ICoreSerializationContext context)
+    {
+        base.Deserialize(context);
+        if (context.GetValue<SceneInputValue[]>(nameof(InputValues)) is { } values)
+        {
+            InputValues.Replace(values);
+        }
+    }
 
     // The scenes that scene references are drawing on the current flow. A filter effect's graph runs when the frame
     // renders, after the evaluation that built it has returned, so it takes the path along and resumes it there: a Scene
@@ -136,10 +159,8 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
 
                 SceneCompositor.Refresh(ref _compositor, scene, obj, context);
                 CapturedCompositionFrame? oldFrame = Frame != null ? new CapturedCompositionFrame(Frame.Value) : null;
-                // The embed plays the referenced scene's own window from the offset and element-local time, matching
-                // the standalone renderer's FromWindowTime evaluation (#3603).
                 Frame = scene != null
-                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
+                    ? EvaluateFrame(obj, scene, context.Time - obj.Start + OffsetPosition, context)
                     : null;
 
                 // Particle drawables still keep their original offsets.
@@ -148,7 +169,7 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                     && !obj.OffsetPosition.HasExpression
                     && Frame?.Objects.Any(static item => item is Drawable.Resource) != true)
                 {
-                    Frame = _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(OffsetPosition), context);
+                    Frame = EvaluateFrame(obj, scene, OffsetPosition, context);
                 }
 
                 context.ContainsScene3D |= Frame?.ContainsScene3D == true;
@@ -167,6 +188,34 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                     Version++;
                 }
             }
+        }
+
+        // The embed plays the referenced scene's own window from the offset and element-local time, matching
+        // the standalone renderer's FromWindowTime evaluation (#3603).
+        private CompositionFrame? EvaluateFrame(SceneDrawable obj, Scene scene, MediaTime windowTime, CompositionContext context)
+        {
+            MediaTime sceneTime = scene.FromWindowTime(windowTime);
+            return _compositor?.EvaluateGraphicsWithContext(
+                sceneTime, context, CreateSubstitution(obj, scene, context.Time - sceneTime, context.Substitution));
+        }
+
+        private static ObjectSubstitution? CreateSubstitution(
+            SceneDrawable obj, Scene scene, MediaTime timeOffset, ObjectSubstitution? outer)
+        {
+            if (obj.InputValues.Count == 0) return null;
+
+            Dictionary<Guid, CoreObject>? standIns = null;
+            foreach (SceneInputValue value in obj.InputValues)
+            {
+                // The scene's own value shows where it has no such input, and while the type of this holder is missing.
+                if (value.Holder.Value is { } standIn and not IFallback
+                    && scene.Inputs.FirstOrDefault(input => input.Id.Value == value.InputId.Value)?.Holder.Value is { } holder)
+                {
+                    (standIns ??= []).TryAdd(holder.Id.Value, standIn);
+                }
+            }
+
+            return standIns is null ? null : new ObjectSubstitution(standIns, timeOffset, outer);
         }
 
         partial void PostDispose(bool disposing)
