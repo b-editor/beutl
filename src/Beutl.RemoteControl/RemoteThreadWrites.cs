@@ -16,6 +16,8 @@ public static class RemoteThreadWriteMethods
     // Material file attachments extend threads.send and need their own capability so a phone can tell an older desktop
     // apart.
     public const string FilesCapability = "threads.files";
+    // Only a linked computer gets it: the background commands of a thread and the next message its agent predicts.
+    public const string BackgroundCapability = "threads.background";
     // Only a linked computer gets it.
     public const string EditCapability = "threads.edit";
     // The largest decoded JPEG a frame attachment may carry, leaving room for base64 and the message text in one 128 KiB message.
@@ -39,6 +41,8 @@ public static class RemoteThreadWriteMethods
     public const string Edit = "threads/edit";
     // Request: RemoteThreadParams; no result. ThreadBusy while a turn runs.
     public const string Delete = "threads/delete";
+    // Request: RemoteThreadBackgroundStopParams; result: RemoteBackgroundStopResult. Needs "threads.background".
+    public const string StopBackgroundTask = "threads/stopBackgroundTask";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<RemotePermissionDecision>))]
@@ -164,6 +168,25 @@ public sealed record RemoteThreadModel(
     [property: Description("The provider's ID from agents/providers.")] string ProviderId,
     [property: Description("The model's ID; the provider's default when absent.")] string? Model = null,
     [property: Description("The reasoning effort; the model's default when absent.")] string? ReasoningEffort = null);
+
+[Description("The parameters of threads/stopBackgroundTask.")]
+public sealed record RemoteThreadBackgroundStopParams(
+    [property: Description("The project's ID from projects/list.")] string ProjectId,
+    [property: Description("The thread's ID.")] string ThreadId,
+    [property: Description("The turn that started the command.")] string TurnId,
+    [property: Description("The tool call's ID, from its toolCallStarted event.")] string ToolCallId);
+
+[Description("What came of threads/stopBackgroundTask.")]
+[JsonConverter(typeof(JsonStringEnumConverter<RemoteBackgroundStopResult>))]
+public enum RemoteBackgroundStopResult
+{
+    // No such command runs in the thread.
+    [JsonStringEnumMemberName("unavailable")] Unavailable,
+    // The host asked its agent to stop it; its end follows as a toolCallCompleted event.
+    [JsonStringEnumMemberName("requested")] Requested,
+    // The agent provider cannot stop it.
+    [JsonStringEnumMemberName("unsupported")] Unsupported,
+}
 
 [Description("The parameters of threads/edit. What is absent stays as it is.")]
 public sealed record RemoteThreadEditParams(

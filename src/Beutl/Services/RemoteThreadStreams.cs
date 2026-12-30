@@ -419,10 +419,12 @@ internal sealed class RemoteThreadStreams
     }
 
     // Live events of one thread for one session: text deltas wait a moment to be joined, anything else goes at once,
-    // and every event keeps its order.
+    // and every event keeps its order. Without threads.background, background work changes and next-message predictions
+    // go before the pending list, so they reach neither the session nor the joining of its text deltas.
     private sealed class Subscription(RemoteSession session, Guid threadId, TimeSpan batchDelay) : IDisposable
     {
         private readonly object _gate = new();
+        private readonly bool _background = session.Supports(RemoteThreadWriteMethods.BackgroundCapability);
         private List<PendingItem> _pending = [];
         private bool _started;
         private bool _scheduled;
@@ -450,6 +452,8 @@ internal sealed class RemoteThreadStreams
 
         public void OnEvent(AgentTimelineEvent entry)
         {
+            if (!_background && (entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted))
+                return;
             bool now;
             lock (_gate)
             {
