@@ -37,11 +37,12 @@ public sealed class LibraryDropTests
         ElementViewModel sound = scope.ViewModelOf<SourceSound>();
 
         DragEventArgs over = scope.Raise(DragDrop.DragOverEvent, shape, blur);
+        Border border = scope.BorderOf(shape);
         Assert.Multiple(() =>
         {
             Assert.That(over.DragEffects, Is.EqualTo(DragDropEffects.Copy));
             Assert.That(shape.IsDropTarget.Value, Is.True);
-            Assert.That(scope.BorderOf(shape).Classes, Does.Contain("drop-target"));
+            Assert.That(border.BorderBrush, Is.Not.Null.And.SameAs(border.FindResource(border.ActualThemeVariant, "AccentBrush")));
         });
 
         over = scope.Raise(DragDrop.DragOverEvent, sound, blur);
