@@ -237,7 +237,7 @@ internal sealed partial class MobilePreviewServer
     internal sealed class FrameConverter : IDisposable
     {
         // Skia rasterizes on the calling thread, so the SDR frame is drawn as horizontal bands on several.
-        private static readonly int s_bands = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+        private static readonly int s_bands = Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
         private readonly byte[] _pixels;
         private readonly SKSurface[] _bands = [];
         private readonly Bitmap? _resized;
