@@ -139,7 +139,7 @@ public sealed class AgentTurnPlaybackTests
         Check([("A", 9.5, 12.2), ("B", 12.2, 14.5)], Edited("A", 10, 2, size), Edited("B", 12.2, 1.8, size));
         // A keyframe far from the start, many of them that are told as one, and the end of an element that became shorter.
         ProjectChange keyFrame = Change(ProjectChangeKind.KeyFrameValueChanged, "Size") with { Time = MediaTime.FromSeconds(30) };
-        Check([("A", 29.5, 30.5)], Edited("A", 0, 60, keyFrame));
+        Check([("A", 29.5, 30.5)], Edited("A", 0, 60, keyFrame with { PropertyName = nameof(Element.Length) }));
         Check([("A", 29.5, 34)], Edited("A", 0, 60, keyFrame with { Count = 4 }));
         Check([("A", 16, 20.5)], Edited("A", 0, 20, keyFrame with { Count = 4 }));
         Check([("A", 19, 23)], Edited("A", 0, 20, Change(ProjectChangeKind.Trimmed, nameof(Element.Length), 30)));

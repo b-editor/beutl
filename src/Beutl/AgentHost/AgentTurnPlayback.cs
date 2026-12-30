@@ -18,7 +18,8 @@ using Reactive.Bindings;
 namespace Beutl.AgentHost;
 
 // Plays what a turn changed in the preview of an editor, from copies of the scene as the turn found it and as it left it. The
-// scene can be edited meanwhile, by another turn too. What the user edits, plays or seeks to ends it.
+// scene can be edited meanwhile, by another turn too. What the user edits or plays ends it, and so does a seek
+// out of the current change. Within it, one can go from frame to frame.
 internal sealed class AgentTurnPlayback(EditViewModel editor, Func<Guid, AgentTurnScene?> findScene) : IAgentTurnPlayback, IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentTurnPlayback>();

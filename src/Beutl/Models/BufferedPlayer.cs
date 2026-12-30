@@ -185,8 +185,7 @@ internal sealed class BufferedPlayer : IDisposable
             }
 
             // Re-read the pair each frame; a rebuild-by-replacement may have disposed the old instances.
-            activeRenderer = _editViewModel.Player.ShownRenderer;
-            activeCacheManager = _editViewModel.Player.ShownFrameCache;
+            (activeRenderer, activeCacheManager) = _editViewModel.Player.GetShown();
             if (activeRenderer.IsDisposed || activeCacheManager.IsDisposed)
             {
                 _logger.LogInformation(

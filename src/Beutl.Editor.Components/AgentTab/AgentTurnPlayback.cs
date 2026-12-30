@@ -109,7 +109,8 @@ internal sealed record AgentTurnChange(string Name, string? Detail, ImmutableArr
         if (part.IsMoved) return (Around(part.Before.Start, part.Before.End), Around(part.After.Start, part.After.End));
 
         TimeRange stretch = Around(part.After.Start, part.After.End);
-        if (items.All(item => item.PropertyName == nameof(Element.Length)))
+        // An effect can have a length as well.
+        if (items.All(item => item is { Kind: ProjectChangeKind.Trimmed, PropertyName: nameof(Element.Length) }))
         {
             // Where one of them ends and the other goes on.
             MediaTime end = part.Before.End < part.After.End ? part.Before.End : part.After.End;

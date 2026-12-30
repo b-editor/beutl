@@ -121,7 +121,9 @@ public partial class PlayerView
                 .Select(item => (item.Part, item.Corners, Seconds: (time - Max(first, item.Part.GetRange(state.ShowsBefore).Start)).ToSeconds()))
                 .Where(item => item.Seconds < s_turnFrameTime.ToSeconds()),
         ];
-        if (parts.Length == 0 || ViewportTransform is not { } viewport || image.TransformToVisual(agentMarkOverlay) is not { } toOverlay)
+        // A turn can have changed the size of the frame.
+        if (parts.Length == 0 || viewModel.SceneCopy is not { } copy
+            || PlayerViewportTransform.Create(image.Bounds.Size, copy.Scene.FrameSize.Value) is not { } viewport || image.TransformToVisual(agentMarkOverlay) is not { } toOverlay)
         {
             _turnMarks = ("", default, []);
             agentMarkOverlay.Show([], [], []);

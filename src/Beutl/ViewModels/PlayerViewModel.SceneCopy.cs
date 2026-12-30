@@ -49,6 +49,10 @@ public partial class PlayerViewModel
 
     internal FrameCacheManager ShownFrameCache => _sceneCopy?.FrameCache ?? EditViewModel.FrameCacheManager.Value;
 
+    // Of the same scene, also while the UI thread puts another one on the preview.
+    internal (SceneRenderer Renderer, FrameCacheManager FrameCache) GetShown()
+        => _sceneCopy is { } copy ? (copy.Renderer, copy.FrameCache) : (EditViewModel.Renderer.Value, EditViewModel.FrameCacheManager.Value);
+
     private SceneComposer ShownComposer => _sceneCopy?.Composer ?? EditViewModel.Composer.Value;
 
     // Takes effect at once, so it is for when nothing plays. Null is the scene itself. The copy stays with the caller.

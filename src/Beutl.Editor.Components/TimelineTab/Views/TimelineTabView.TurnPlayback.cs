@@ -45,7 +45,7 @@ public sealed partial class TimelineTabView
             [
                 .. state.Changes.SelectMany(change => change.Parts).Where(part => part.Status == ElementChangeStatus.Removed)
                     .Select(part => (
-                        new Rect(part.Before.Start.TimeToPixel(scale), viewModel.CalculateLayerTop(part.Layer),
+                        new Rect(part.Before.Start.TimeToPixel(scale), viewModel.CalculateLayerTop(viewModel.Folding.GetShownRow(part.Layer)),
                             part.Before.Duration.TimeToPixel(scale), viewModel.LayerRowHeight.Value),
                         // The name of what is there now can be read instead.
                         viewModel.Scene.Children.Any(element => element.ZIndex.Value == part.Layer
