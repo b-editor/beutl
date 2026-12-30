@@ -18,7 +18,7 @@
         </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="Auto,*">
-        <controls:ToolTabBar IsVisible="{Binding !Playback.IsFrameOnly.Value}">
+        <controls:ToolTabBar x:Name="NoticeBar" IsVisible="{Binding !Playback.IsFrameOnly.Value}">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                 <icons:FluentIcon Margin="4,0,0,0"
                                   VerticalAlignment="Center"

@@ -56,6 +56,30 @@ public sealed class OtherProjectExportTests
         return release;
     }
 
+    // It makes the preview with it, too.
+    [AvaloniaTest]
+    public async Task FFmpeg_is_installed_there_for_the_preview([Values] bool succeeds)
+    {
+        await using OtherProjectStage stage = await StartAsync(opensPanel: false);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ffmpeg = new ExportPanelNoticesTests.MissingFFmpeg(release.Task);
+        stage.Studio.Components.Register(ffmpeg);
+        await stage.OpenAsync();
+        OtherProjectViewModel project = OtherProjectStage.Shown!;
+        await stage.UntilAsync(() => stage.Operated.Playback.Asked.Contains("offer"), "Nobody asks for the preview.");
+
+        stage.Operated.Playback.Fail("encoding-failed", ComputerExportServices.FFmpegId);
+        await stage.UntilAsync(() => project.Notice.Value?.Text == string.Format(ExportStrings.Computer_NoFFmpeg, StudioName), "Nobody says what is missing.");
+        Assert.That(project.Notice.Value!.ActionText, Is.EqualTo(ExportStrings.Install));
+        project.Notice.Value.Action!();
+        await stage.UntilAsync(() => ffmpeg.Installations == 1 && project.Notice.Value?.ActionText == ExportStrings.Installing, "It is not installed.");
+
+        if (succeeds) release.SetResult();
+        else release.SetException(new IOException("The server does not answer."));
+        await stage.UntilAsync(() => project.Notice.Value?.Text == (succeeds ? SyncStrings.ViewOnly : string.Format(ExportStrings.Computer_FFmpegNotInstalled, StudioName)),
+            "The notice does not change.");
+    }
+
     [AvaloniaTest]
     public async Task The_other_computer_exports_and_the_file_arrives_here()
     {

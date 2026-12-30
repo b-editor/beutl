@@ -168,8 +168,9 @@ internal sealed class PlayedProject
     // The connection is lost, as when a cable is pulled out.
     public void Disconnect() => _transport?.Remove(Viewer);
 
-    // Its encoder has stopped, for example.
-    public void Fail(string message) => Tell(new RemotePreviewSignal(_getProject(), RemotePreviewSignalType.Error, Message: message));
+    // Its encoder has stopped, for example. component is what it lacks for that.
+    public void Fail(string message, string? component = null)
+        => Tell(new RemotePreviewSignal(_getProject(), RemotePreviewSignalType.Error, Message: message, Component: component));
 
     // One that needs no other, a thirtieth of a second after the one before it. Whoever decodes it finds the number in its second byte.
     public void SendPicture(byte number) => _transport?.SendMedia([0x10, number, .. new byte[100]], _time += 3000, video: true);

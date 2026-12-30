@@ -656,12 +656,13 @@ public sealed class OtherProjectWindowTests
     private Task UntilSentAsync(int count) => SyncedWindow.UntilAsync(
         () => Studio.Answered.Count(method => method == RemoteThreadWriteMethods.Send) == count, $"The agent does not get message {count}.");
 
-    // The studio is away for so long that the project has to be opened anew.
-    private async Task LeaveAndComeBackAsync(Action meanwhile)
+    // The studio is away for so long that the project has to be opened anew. So many messages wait until then.
+    private async Task LeaveAndComeBackAsync(int waiting, Action meanwhile)
     {
         AgentTabViewModel before = Agents;
         await Studio.StopAsync();
-        await SyncedWindow.UntilAsync(() => Shown!.State.Value == OtherProjectState.Offline, "Nothing tells that the computer is away.");
+        await SyncedWindow.UntilAsync(
+            () => Shown!.State.Value == OtherProjectState.Offline && before.QueuedMessages.Count == waiting, "Nothing tells that the computer is away.");
         meanwhile();
         await Studio.StartAsync();
         await SyncedWindow.UntilAsync(() => Shown!.State.Value == OtherProjectState.Open && Agents != before, "It does not go on.");
@@ -683,7 +684,7 @@ public sealed class OtherProjectWindowTests
         }
 
         Assert.That(WaitingTexts, Is.EqualTo(new[] { "Make it red", "Make it larger" }));
-        await LeaveAndComeBackAsync(() =>
+        await LeaveAndComeBackAsync(waiting: 2, () =>
         {
             if (turn == AgentTurnStatus.Running) return;
 
@@ -730,7 +731,7 @@ public sealed class OtherProjectWindowTests
         _ = Agents.SendAsync();
         await SyncedWindow.UntilAsync(() => Agents.IsRunning && Agents.SelectedThreadId is not null, "Nothing is sent.");
         Guid thread = Agents.SelectedThreadId!.Value;
-        await LeaveAndComeBackAsync(() =>
+        await LeaveAndComeBackAsync(waiting: 1, () =>
         {
             Studio.Hold = null;
             AgentQueuedMessage message = Agents.QueuedMessages.Single();

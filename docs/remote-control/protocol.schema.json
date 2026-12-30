@@ -6031,6 +6031,14 @@
             "null"
           ],
           "default": null
+        },
+        "component": {
+          "description": "The software that the host lacks to encode, \"ffmpeg\", for error; absent when that is not the reason.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
