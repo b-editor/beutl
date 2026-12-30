@@ -31,7 +31,7 @@ internal sealed class OtherProjectSession : IAsyncDisposable
     [
         RemoteProjectMethods.Capability, RemoteThreadMethods.Capability, RemoteThreadMethods.PagingCapability, RemoteThreadMethods.RewindCapability,
         RemoteThreadWriteMethods.Capability, RemoteThreadWriteMethods.SurfaceCapability, RemoteThreadWriteMethods.EditCapability,
-        RemoteTimelineMethods.Capability,
+        RemoteTimelineMethods.Capability, RemotePlaybackMethods.Capability,
     ];
 
     private readonly ILogger _logger = Log.CreateLogger<OtherProjectSession>();

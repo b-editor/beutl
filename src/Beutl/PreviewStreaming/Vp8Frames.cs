@@ -6,8 +6,12 @@ internal readonly record struct Vp8Frame(byte[] Data, uint Timestamp, bool IsKey
 // loss there is none until the next that needs none (NeedsKeyFrame).
 internal sealed class Vp8Frames
 {
+    // Far more than any encoder makes of a preview, in bytes.
+    internal const int MaxSize = 4 * 1024 * 1024;
+
     private readonly List<byte> _frame = [];
     private bool _hasBegun;
+    private uint _timestamp;
 
     public bool NeedsKeyFrame { get; private set; } = true;
 
@@ -21,9 +25,16 @@ internal sealed class Vp8Frames
             if (_hasBegun) Drop();
             _frame.Clear();
             _hasBegun = true;
+            _timestamp = packet.Timestamp;
         }
 
         if (!_hasBegun) return null;
+
+        if (packet.Timestamp != _timestamp || payload.Length > MaxSize - _frame.Count)
+        {
+            Drop();
+            return null;
+        }
 
         _frame.AddRange(payload);
         if (!packet.IsLast) return null;

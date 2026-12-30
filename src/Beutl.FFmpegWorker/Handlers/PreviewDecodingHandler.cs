@@ -41,6 +41,11 @@ internal sealed unsafe class PreviewDecodingHandler : IDisposable
                 _codec->sample_rate = PreviewEncodingFormat.SampleRate;
                 ffmpeg.av_channel_layout_default(&_codec->ch_layout, PreviewEncodingFormat.AudioChannels);
             }
+            else
+            {
+                // A larger one is refused before there is any memory for it.
+                _codec->max_pixels = settings.Capacity / PreviewEncodingFormat.BytesPerPixel(hdr: false);
+            }
 
             Check(ffmpeg.avcodec_open2(_codec, decoder, null));
             return IpcMessage.CreateSimple(message.Id, MessageType.StartPreviewDecoderResult);

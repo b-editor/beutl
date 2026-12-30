@@ -33,6 +33,8 @@ internal sealed class OperatedProject
     // Everything that somebody has asked for, but for reading.
     public ConcurrentQueue<object> Asked { get; } = new();
 
+    public PlayedProject Playback { get; } = new();
+
     public void Set(RemoteProject project, Func<RemoteProject> describe, RemoteTimelineOverview timeline)
     {
         Id = project.Id;
@@ -66,6 +68,7 @@ internal sealed class OperatedProject
             return Task.FromResult<object?>(null);
         });
         methods.Add<RemoteTimelineParams, RemoteTimelineOverview>(RemoteTimelineMethods.Capability, RemoteTimelineMethods.Subscribe, (_, _, _) => Task.FromResult(Timeline));
+        Playback.Register(methods, () => Id);
         const string threads = RemoteThreadMethods.Capability, write = RemoteThreadWriteMethods.Capability, edit = RemoteThreadWriteMethods.EditCapability;
         methods.AddCapability(RemoteThreadMethods.PagingCapability);
         methods.AddCapability(RemoteThreadMethods.RewindCapability);

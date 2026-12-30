@@ -2,6 +2,7 @@
 using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.FFmpegIpc.SharedMemory;
+using Beutl.FFmpegIpc.Transport;
 using Beutl.Media;
 
 namespace Beutl.Extensions.FFmpeg;
@@ -20,6 +21,9 @@ public sealed class PreviewDecoder : IDisposable
         _buffer = SharedMemoryBuffer.Create($"beutl-preview-{Guid.NewGuid():N}", capacity);
         _settings = new(_buffer.Name, capacity, audio);
     }
+
+    // Starts the worker, which would hold up the first packet. Throws an FFmpegLibrariesNotFoundException without FFmpeg.
+    public async Task PrepareAsync(CancellationToken cancellationToken) => _ = await StartAsync(cancellationToken).ConfigureAwait(false);
 
     // Null when nothing has come out of the packet.
     public async Task<Bitmap?> DecodePictureAsync(byte[] packet, CancellationToken cancellationToken)
@@ -54,20 +58,24 @@ public sealed class PreviewDecoder : IDisposable
         }
     }
 
+    private async Task<IpcConnection> StartAsync(CancellationToken cancellationToken)
+    {
+        IpcConnection connection = await _worker.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
+        if (_started) return connection;
+
+        var response = await connection.SendAndReceiveAsync(
+            IpcMessage.Create(connection.NextId(), MessageType.StartPreviewDecoder, _settings), cancellationToken).ConfigureAwait(false);
+        if (response.Type == MessageType.Error) throw new InvalidOperationException(response.Error);
+
+        _started = true;
+        // Both ends hold it by now, so a crash of either leaves nothing behind.
+        _buffer.UnlinkBacking();
+        return connection;
+    }
+
     private async Task<PreviewDecodedPacket> DecodeAsync(byte[] packet, CancellationToken cancellationToken)
     {
-        var connection = await _worker.EnsureStartedAsync(cancellationToken).ConfigureAwait(false);
-        if (!_started)
-        {
-            var response = await connection.SendAndReceiveAsync(
-                IpcMessage.Create(connection.NextId(), MessageType.StartPreviewDecoder, _settings), cancellationToken).ConfigureAwait(false);
-            if (response.Type == MessageType.Error) throw new InvalidOperationException(response.Error);
-
-            _started = true;
-            // Both ends hold it by now, so a crash of either leaves nothing behind.
-            _buffer.UnlinkBacking();
-        }
-
+        IpcConnection connection = await StartAsync(cancellationToken).ConfigureAwait(false);
         return await connection.RequestAsync<PreviewDecoderPacket, PreviewDecodedPacket>(
             MessageType.DecodePreviewPacket, MessageType.DecodePreviewPacketResult, new(packet), cancellationToken).ConfigureAwait(false);
     }

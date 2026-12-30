@@ -125,6 +125,17 @@ public sealed class PreviewReceivingTests
         Assert.That(_reports, Is.Empty);
     }
 
+    // As from a sender that wants this computer to remember all of them.
+    [Test]
+    public void Only_so_many_packets_are_waited_for()
+    {
+        Receive(0);
+        for (int number = 1000; number < 100_000; number += 1000) Receive(number, number / 1000);
+        // Each jump goes beyond what is waited for, so that it goes on from there.
+        Assert.That(_ready, Has.Count.GreaterThan(40));
+        Assert.That(_reports.Sum(report => report.Length), Is.LessThan(100 * 256));
+    }
+
     [Test]
     public void The_header_can_have_an_extension_and_padding_and_reports_are_left_out()
     {
@@ -189,6 +200,23 @@ public sealed class PreviewReceivingTests
         Assert.That(frames.Add(Part(begins: true, isLast: true, hasGap: false, 0x11)), Is.Null);
         Assert.That(frames.Add(Part(begins: true, isLast: true, hasGap: false, 0x10)), Is.Not.Null);
         Assert.That(frames.NeedsKeyFrame, Is.False);
+    }
+
+    [Test]
+    public void A_picture_without_an_end_is_dropped()
+    {
+        var frames = new Vp8Frames();
+        Assert.That(frames.Add(Part(begins: true, isLast: true, hasGap: false, 0x10)), Is.Not.Null);
+        frames.Add(Part(begins: true, isLast: false, hasGap: false, 0x11));
+        byte[] part = [0x80, 0x80, 0x80, 1, .. new byte[1024 * 1024]];
+        for (int i = 0; i < 4; i++) Assert.That(frames.Add(new RtpPacket(3000, false, false, part)), Is.Null);
+        Assert.That(frames.NeedsKeyFrame, Is.True);
+        Assert.That(frames.Add(Part(begins: false, isLast: true, hasGap: false, 1)), Is.Null);
+
+        // One that goes on with another time.
+        frames.Add(Part(begins: true, isLast: false, hasGap: false, 0x10));
+        Assert.That(frames.Add(new RtpPacket(6000, true, false, new byte[] { 0x80, 0x80, 0x80, 1, 2 })), Is.Null);
+        Assert.That(frames.Add(Part(begins: true, isLast: true, hasGap: false, 0x10)), Is.Not.Null);
     }
 
     [Test]

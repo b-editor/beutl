@@ -9,7 +9,8 @@ internal readonly record struct RtpPacket(uint Timestamp, bool IsLast, bool HasG
 // Puts the packets of one track in their order again, and asks the sender for those that do not come. Not thread-safe.
 internal sealed class RtpReceiver(Action<byte[]> report)
 {
-    // Those that may wait for an earlier one: about a second of the video at its best quality. The sender keeps fewer to send again.
+    // How far the packets may be apart, those that wait for an earlier one and those that are missing: about a second of the video at its
+    // best quality. The sender keeps fewer to send again.
     internal const int Capacity = 1024;
     // The sender has 512 packets to send again, and what comes later than this is not shown in time.
     internal static readonly TimeSpan Patience = TimeSpan.FromMilliseconds(200);
@@ -45,7 +46,7 @@ internal sealed class RtpReceiver(Action<byte[]> report)
             long at = _highest + (short)(number - (ushort)_highest);
             if (at < _next) return;
 
-            if (at - _highest > Capacity)
+            if (at - _next >= Capacity)
             {
                 // The connection was gone for so long that nothing of it comes any more.
                 _waiting.Clear();

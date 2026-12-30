@@ -5,6 +5,7 @@ using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.HeadlessUITests.ComputerExports;
+using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
 using Beutl.RemoteControl.Tests;
@@ -238,6 +239,40 @@ public sealed class OtherProjectHostTests
         element.ZIndex.Value = 3;
         _computers.Editor.Scene.Children.Add(element);
         await UntilAsync(() => _computers.Session.Timeline is { Tracks: [{ Index: 3, Elements: [{ Name: "Title", Start: 1, Length: 2 }] }] }, "The element does not show.");
+    }
+
+    // Whether the studio can make a stream depends on its FFmpeg, so that nothing plays here.
+    [AvaloniaTest]
+    public async Task The_scene_has_a_playhead_for_this_computer()
+    {
+        Scene scene = _computers.Editor.Scene;
+        MediaTime seen = MediaTime.FromSeconds(3), length = scene.Duration.Value;
+        _computers.Editor.Player.CurrentFrame.Value = seen;
+        var frame = MediaTime.FromFrames(1, scene.GetFrameRate());
+        await using var player = new OtherProjectPlayer(_computers.Session, new OtherProjectStream(_computers.Session) { DirectServers = [] });
+        await UntilAsync(() => player.Duration.Value == length, "The length is not told.");
+        Assert.That(player.FrameRate.Value, Is.EqualTo(scene.GetFrameRate()));
+
+        await player.SeekAsync(MediaTime.FromSeconds(1));
+        await player.StepAsync(1);
+        await player.StepAsync(1);
+        await player.SetResolutionAsync(RenderScale.Half);
+        RemotePlaybackState there = await _computers.Session.RequestAsync<RemotePlaybackParams, RemotePlaybackState>(
+            RemotePlaybackMethods.Capability, RemotePlaybackMethods.State, new RemotePlaybackParams(_computers.Session.Project.Id), CancellationToken.None)
+            .WaitAsync(TestLimits.Hang);
+        Assert.Multiple(() =>
+        {
+            Assert.That(player.Position.Value, Is.EqualTo(MediaTime.FromSeconds(1) + frame + frame));
+            Assert.That(MediaTime.FromSeconds(there.Position), Is.EqualTo(player.Position.Value));
+            Assert.That(there.Resolution, Is.EqualTo(RemotePlaybackResolution.Half));
+            Assert.That(_computers.Editor.Player.CurrentFrame.Value, Is.EqualTo(seen), "The studio has its own playhead.");
+        });
+
+        await player.SeekAsync(length);
+        Assert.That(player.Position.Value, Is.EqualTo(length - frame));
+        scene.Duration.Value = MediaTime.FromSeconds(2);
+        await UntilAsync(() => player.Position.Value == MediaTime.FromSeconds(2) - frame, "The playhead is beyond the end.");
+        Assert.That(player.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
     }
 
     // With edits that are not saved yet, and also while nobody over there has the project open.

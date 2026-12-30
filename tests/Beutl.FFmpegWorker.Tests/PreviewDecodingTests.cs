@@ -99,6 +99,18 @@ public sealed class PreviewDecodingTests
         }
     }
 
+    // The first packet says how large the picture is, and need not be true.
+    [Test]
+    public void A_picture_that_is_larger_than_any_preview_is_refused()
+    {
+        Start(audio: false);
+        byte[] packet = Encode(64, 32, audio: false, CreatePicture(64, 32, 0xffffffff, 0xff000000)).Single();
+        // The width and the height, in 14 bits each, after the tag and the start code of a key frame.
+        (packet[6], packet[7], packet[8], packet[9]) = (0xff, 0x3f, 0xff, 0x3f);
+        Assert.That(Decode(packet), Is.EqualTo(new PreviewDecodedPacket()));
+        Assert.That(Decode(Encode(64, 32, audio: false, CreatePicture(64, 32, 0xffffffff, 0xff000000)).Single()), Is.EqualTo(new PreviewDecodedPacket(64, 32)));
+    }
+
     [Test]
     public void Sound_comes_out_as_it_went_in()
     {

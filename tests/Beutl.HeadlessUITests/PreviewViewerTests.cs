@@ -14,6 +14,8 @@ public sealed class PreviewViewerTests
 {
     private sealed class Decoder(ConcurrentQueue<byte[]> decoded) : IPreviewDecoder
     {
+        public Task PrepareAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
         // A picture as wide as its number, which is the second byte.
         public Task<Bitmap?> DecodePictureAsync(byte[] packet, CancellationToken cancellationToken)
         {

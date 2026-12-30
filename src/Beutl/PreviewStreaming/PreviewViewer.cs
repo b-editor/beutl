@@ -9,6 +9,9 @@ namespace Beutl.PreviewStreaming;
 // Decodes what a PreviewViewer has received. Each call waits for the one before it.
 internal interface IPreviewDecoder : IDisposable
 {
+    // Before the first packet. Fails when nothing can be decoded.
+    Task PrepareAsync(CancellationToken cancellationToken);
+
     Task<Bitmap?> DecodePictureAsync(byte[] packet, CancellationToken cancellationToken);
 
     Task<float[]> DecodeSoundAsync(byte[] packet, CancellationToken cancellationToken);
@@ -39,6 +42,10 @@ internal sealed class PreviewViewer : IAsyncDisposable
     private readonly Task _loops;
     private TaskCompletionSource _playingChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private volatile bool _isPlaying;
+    private volatile bool _isHeld;
+    // The time of the last picture that has come, and of the last one that is not shown any more.
+    private long _received = -1;
+    private long _skipped = -1;
 
     // told gets what the connection tells (PreviewConnection), show the pictures, which it owns, and fail why there are none any more. All
     // of them are called on other threads. A test sets another delay (RtpClock).
@@ -68,9 +75,28 @@ internal sealed class PreviewViewer : IAsyncDisposable
 
             _isPlaying = value;
             if (!value) _sound.Stop();
-            Interlocked.Exchange(ref _playingChanged, new(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+            Hurry();
         }
     }
+
+    // No picture shows until this is over, so that the last one stays.
+    public bool IsHeld
+    {
+        get => _isHeld;
+        set => _isHeld = value;
+    }
+
+    // What has come up to now is neither shown nor heard any more, as when the playhead jumps.
+    public void Skip()
+    {
+        Volatile.Write(ref _skipped, Volatile.Read(ref _received));
+        _sound.Stop();
+        Hurry();
+    }
+
+    private bool IsSkipped(long time) => time <= Volatile.Read(ref _skipped);
+
+    private void Hurry() => Interlocked.Exchange(ref _playingChanged, new(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
 
     public bool Answer(string sdp) => _connection.Answer(sdp);
 
@@ -132,8 +158,16 @@ internal sealed class PreviewViewer : IAsyncDisposable
         {
             foreach (RtpPacket packet in ready)
             {
-                if (!isVideo) _sounds.Writer.TryWrite((packet.Payload.ToArray(), _soundClock.Add(packet.Timestamp, at)));
-                else if (frames.Add(packet) is { } frame) _pictures.Writer.TryWrite((frame.Data, _pictureClock.Add(frame.Timestamp, at)));
+                if (!isVideo)
+                {
+                    _sounds.Writer.TryWrite((packet.Payload.ToArray(), _soundClock.Add(packet.Timestamp, at)));
+                }
+                else if (frames.Add(packet) is { } frame)
+                {
+                    long time = _pictureClock.Add(frame.Timestamp, at);
+                    Volatile.Write(ref _received, time);
+                    _pictures.Writer.TryWrite((frame.Data, time));
+                }
             }
 
             ready.Clear();
@@ -143,14 +177,15 @@ internal sealed class PreviewViewer : IAsyncDisposable
     private async Task ShowAsync(CancellationToken token)
     {
         using IPreviewDecoder decoder = _createDecoder(false);
+        await decoder.PrepareAsync(token).ConfigureAwait(false);
         await foreach ((byte[] data, long time) in _pictures.Reader.ReadAllAsync(token).ConfigureAwait(false))
         {
-            await WaitUntilAsync(() => _pictureClock.GetDue(time) - s_lead, token).ConfigureAwait(false);
+            await WaitUntilAsync(time, s_lead, token).ConfigureAwait(false);
             if (await decoder.DecodePictureAsync(data, token).ConfigureAwait(false) is not { } picture) continue;
 
             try
             {
-                await WaitUntilAsync(() => _pictureClock.GetDue(time), token).ConfigureAwait(false);
+                await WaitUntilAsync(time, TimeSpan.Zero, token).ConfigureAwait(false);
             }
             catch
             {
@@ -158,18 +193,20 @@ internal sealed class PreviewViewer : IAsyncDisposable
                 throw;
             }
 
-            // This one is late when the next one is due as well.
-            if (_pictures.Reader.TryPeek(out (byte[] Data, long Time) next) && (!IsPlaying || _pictureClock.GetDue(next.Time) <= Now)) picture.Dispose();
+            // It is late when the next one is due as well. The next one needs it all the same.
+            bool isLate = _pictures.Reader.TryPeek(out (byte[] Data, long Time) next) && (!IsPlaying || _pictureClock.GetDue(next.Time) <= Now);
+            if (isLate || IsHeld || IsSkipped(time)) picture.Dispose();
             else _show(picture);
         }
     }
 
-    private async Task WaitUntilAsync(Func<TimeSpan> getTime, CancellationToken token)
+    // Until the picture of that time is due, but for a lead. Nobody waits for one that shows at once or not at all.
+    private async Task WaitUntilAsync(long time, TimeSpan lead, CancellationToken token)
     {
-        while (IsPlaying && getTime() - Now is { Ticks: > 0 } rest)
+        while (IsPlaying && !IsSkipped(time) && _pictureClock.GetDue(time) - lead - Now is { Ticks: > 0 } rest)
         {
             Task changed = Volatile.Read(ref _playingChanged).Task;
-            if (IsPlaying) await Task.WhenAny(Task.Delay(rest, token), changed).ConfigureAwait(false);
+            if (IsPlaying && !IsSkipped(time)) await Task.WhenAny(Task.Delay(rest, token), changed).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
         }
     }
@@ -177,6 +214,7 @@ internal sealed class PreviewViewer : IAsyncDisposable
     private async Task PlayAsync(CancellationToken token)
     {
         using IPreviewDecoder decoder = _createDecoder(true);
+        await decoder.PrepareAsync(token).ConfigureAwait(false);
         await foreach ((byte[] data, long time) in _sounds.Reader.ReadAllAsync(token).ConfigureAwait(false))
         {
             float[] samples = await decoder.DecodeSoundAsync(data, token).ConfigureAwait(false);
@@ -198,6 +236,8 @@ internal sealed class PreviewViewer : IAsyncDisposable
     private sealed class Decoder(bool audio) : IPreviewDecoder
     {
         private readonly PreviewDecoder _decoder = new(audio);
+
+        public Task PrepareAsync(CancellationToken cancellationToken) => _decoder.PrepareAsync(cancellationToken);
 
         public Task<Bitmap?> DecodePictureAsync(byte[] packet, CancellationToken cancellationToken) => _decoder.DecodePictureAsync(packet, cancellationToken);
 
