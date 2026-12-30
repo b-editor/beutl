@@ -4695,6 +4695,51 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Scostamento del media {0}</value>
   </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Punto di modifica precedente</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Punto di modifica successivo</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Riproduci intorno al punto di modifica</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Deseleziona punto di modifica</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Raggiunto l’inizio del file multimediale</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Raggiunta la fine del file multimediale</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Impossibile accorciare ulteriormente</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Limitato dall’elemento adiacente</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Raggiunto l’inizio della scena</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Un elemento collegato è bloccato</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>L’elemento adiacente è bloccato</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>{0} prima dell’immagine</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>{0} dopo l’immagine</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>{0} prima dell’audio</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>{0} dopo l’audio</value>
+  </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Progetti</value>
   </data>

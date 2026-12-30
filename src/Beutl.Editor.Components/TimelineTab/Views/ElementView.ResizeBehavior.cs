@@ -114,7 +114,7 @@ public sealed partial class ElementView
             SlippableMedia.ResizeConstraints? MediaConstraints,
             bool ResampleRange);
 
-        private enum TrimDragKind { None, Roll, Slide }
+        private enum TrimDragKind { None, Roll, Slide, Start }
 
         private record struct TrimSegment(
             ElementViewModel ViewModel,
@@ -134,7 +134,16 @@ public sealed partial class ElementView
             double InitialPointerX,
             Func<MediaTime, MediaTime> ClampDelta);
 
+        // How far from the edge of an element a drag trims it, and how near to a cut it moves both sides of the cut.
+        private const double HandleWidth = 10;
+        private const double CutWidth = 4;
+
         private bool _pressed;
+        private Point _pressPosition;
+        // What the press takes hold of, unless several elements are selected, which trim together.
+        private EditPoint? _pressedPoint;
+        private bool _isOnCut;
+        private bool _isOnEditPoint;
         private AlignmentX _resizeType;
         private ElementResizeContext[] _resizeContexts = [];
         private IReadOnlyDictionary<Element, SlippableMedia.ResizeConstraints>? _resizeMediaConstraints;
@@ -163,6 +172,7 @@ public sealed partial class ElementView
             AssociatedObject.border.AddHandler(PointerReleasedEvent, OnBorderPointerReleased);
             AssociatedObject.border.AddHandler(PointerMovedEvent, OnBorderPointerMoved);
             AssociatedObject.border.AddHandler(PointerCaptureLostEvent, OnBorderPointerCaptureLost);
+            AssociatedObject.border.AddHandler(PointerExitedEvent, OnBorderPointerExited);
         }
 
         protected override void OnDetaching()
@@ -176,6 +186,7 @@ public sealed partial class ElementView
                 AssociatedObject.border.RemoveHandler(PointerReleasedEvent, OnBorderPointerReleased);
                 AssociatedObject.border.RemoveHandler(PointerMovedEvent, OnBorderPointerMoved);
                 AssociatedObject.border.RemoveHandler(PointerCaptureLostEvent, OnBorderPointerCaptureLost);
+                AssociatedObject.border.RemoveHandler(PointerExitedEvent, OnBorderPointerExited);
             }
         }
 
@@ -222,13 +233,22 @@ public sealed partial class ElementView
 
             if (view._timeline is null || !_pressed) return;
 
-            _drag ??= DragSession.Begin(
-                viewModel.Timeline.EditorContext, view.border, CommandNames.MoveElement, ConfirmResize, CancelResize);
             if (_drag is null)
             {
-                // Another gesture holds history.
-                CancelResize();
-                return;
+                // Below that the press stays a click, which chooses the edit point.
+                if (!TimelineHelper.IsBeyondDragThreshold(_pressPosition, point)) return;
+
+                _drag = DragSession.Begin(
+                    viewModel.Timeline.EditorContext, view.border, CommandNames.MoveElement, ConfirmResize, CancelResize);
+                if (_drag is null)
+                {
+                    // Another gesture holds history.
+                    CancelResize();
+                    return;
+                }
+
+                // The point stays chosen after the drag, for the keys to go on.
+                if (_pressedPoint is { } dragged) viewModel.Timeline.ChooseEditPoint(dragged, viewModel.Model);
             }
 
             bool alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
@@ -243,6 +263,17 @@ public sealed partial class ElementView
                 return;
             }
 
+            if (_pressedPoint is { Side: EditPointSide.Both } blocked && blocked.Resolve(viewModel.Scene) is { } parts)
+            {
+                // A locked side keeps the cut where it is.
+                EditPointStop stop = ElementResizeService.FindStop(
+                    viewModel.Scene, blocked, parts, pointerFrame, MediaTime.Zero, ripple: false, isApplied: false);
+                viewModel.Timeline.SetEditPointStopped(true);
+                view.ShowDragReadout(e, MediaTime.Zero, viewModel.Timeline.DescribeEditPoint(blocked, MediaTime.Zero, stop), isStopped: true);
+                e.Handled = true;
+                return;
+            }
+
             SnapResult snap = view.SnapTime(pointerFrame, scale, alt);
             pointerFrame = snap.Time;
             point = point.WithX(pointerFrame.TimeToPixel(scale));
@@ -251,7 +282,7 @@ public sealed partial class ElementView
             if (view.Cursor != Cursors.Arrow && view.Cursor is { })
             {
                 bool leftEdge = _resizeType == AlignmentX.Left;
-                bool ripple = viewModel.Timeline.IsRippleEnabled.Value;
+                bool ripple = Ripples(viewModel);
                 foreach (ElementResizeContext ctx in _resizeContexts)
                 {
                     ctx.ViewModel.BeginMediaPreview();
@@ -324,6 +355,16 @@ public sealed partial class ElementView
 
             Element anchor = view.ViewModel.Model;
             string details;
+            if (_pressedPoint is { } point && point.Resolve(view.ViewModel.Scene) is { } parts)
+            {
+                TimelineTabViewModel timeline = view.ViewModel.Timeline;
+                EditPointStop stop = ElementResizeService.FindStop(
+                    timeline.Scene, point, parts, requestedDelta, previewDelta, ripple: false, isApplied: false);
+                timeline.SetEditPointStopped(stop != EditPointStop.None);
+                view.ShowDragReadout(e, previewDelta, timeline.DescribeEditPoint(point, previewDelta, stop), stop != EditPointStop.None);
+                return;
+            }
+
             if (_trimDrag.Kind == TrimDragKind.Roll)
             {
                 ElementTrimPair pair = _trimDrag.RollPairs.First(pair => pair.Front == anchor || pair.Back == anchor);
@@ -466,29 +507,89 @@ public sealed partial class ElementView
                 }
 
                 Point timelinePosition = e.GetPosition(view);
-                if (viewModel.Timeline.IsRollMode.Value)
+                TimelineTabViewModel timeline = viewModel.Timeline;
+                timeline.HoveredEditPoint.Value = null;
+                _pressPosition = timelinePosition;
+                bool atStart = _resizeType == AlignmentX.Left;
+                _pressedPoint = IsAmongSeveralSelected(viewModel) ? null : timeline.FindDraggedEditPoint(viewModel.Model, atStart, _isOnCut);
+                if (_isOnCut)
                 {
-                    if (TryStartRollDrag(viewModel, timelinePosition))
-                    {
-                        _pressed = true;
-                        e.Pointer.Capture(view.border);
-                    }
-
+                    // A locked side keeps the cut where it is, and the click still chooses it.
+                    _pressed = TryStartRollDrag(viewModel, timelinePosition) || _pressedPoint is not null;
+                    if (_pressed) e.Pointer.Capture(view.border);
                     e.Handled = true;
                     return;
                 }
 
-                BeginEdgeResize(viewModel);
+                if (timeline.IsRollMode.Value)
+                {
+                    // Nothing touches this edge.
+                    _pressedPoint = null;
+                    e.Handled = true;
+                    return;
+                }
+
+                if (_pressedPoint is { } pressed && ElementResizeService.IsStartTrimInPlace(pressed))
+                    StartTrimInPlace(viewModel, timelinePosition);
+                else
+                    BeginEdgeResize(viewModel);
 
                 _pressed = true;
                 e.Handled = true;
             }
         }
 
+        // A point without what is linked with it does not move what follows it, which would no longer fit the linked elements.
+        private bool Ripples(ElementViewModel viewModel)
+            => viewModel.Timeline.IsRippleEnabled.Value && _pressedPoint?.IsAlone != true;
+
+        // Whether a click at the pointer chooses an edit point. On an element with little room it takes less of it than a drag
+        // does, so that the element itself can still be clicked.
+        internal bool IsOnEditPoint(PointerPressedEventArgs e)
+        {
+            if (_pressed || AssociatedObject is not { ViewModel.Timeline: { IsSlipMode.Value: false, IsSlideMode.Value: false } }) return false;
+
+            LocateEdge(e);
+            return _isOnEditPoint;
+        }
+
+        private void OnBorderPointerExited(object? sender, PointerEventArgs e)
+        {
+            if (AssociatedObject?.DataContext is ElementViewModel viewModel) viewModel.Timeline.HoveredEditPoint.Value = null;
+        }
+
+        private void UpdateHoveredPoint(ElementViewModel viewModel)
+        {
+            TimelineTabViewModel timeline = viewModel.Timeline;
+            bool shows = _isOnEditPoint && !timeline.IsSlipMode.Value && !timeline.IsSlideMode.Value;
+            EditPoint? point = shows
+                ? timeline.FindDraggedEditPoint(viewModel.Model, _resizeType == AlignmentX.Left, _isOnCut)
+                : null;
+            timeline.HoveredEditPoint.Value = point is null || timeline.IsChosen(point) ? null : point;
+        }
+
+        private void StartTrimInPlace(ElementViewModel viewModel, Point position)
+        {
+            var constraints = ElementResizeService.CreateStartTrimConstraints(viewModel.Scene, viewModel.Model,
+                viewModel.Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig,
+                viewModel.Timeline.EditorContext.GetRequiredService<DecoderRegistry>());
+            var segment = new TrimSegment(viewModel, viewModel.BorderMargin.Value.Left, viewModel.Width.Value, viewModel.Model.Range,
+                viewModel.FindResampledThumbnailTarget(constraints.BackTargets, trim: true));
+            _trimDrag = new TrimDragContext(
+                Kind: TrimDragKind.Start,
+                Fronts: [],
+                Middles: [],
+                Backs: [segment],
+                RollPairs: [],
+                SlideLanes: [],
+                InitialPointerX: position.X,
+                ClampDelta: constraints.Clamp);
+        }
+
         private void BeginEdgeResize(ElementViewModel viewModel)
         {
-            ElementViewModel[] participants = _resizeType is AlignmentX.Left or AlignmentX.Right
-                ? TrimGroupCollector.CollectResizeMembers(viewModel.GetLinkedOrSelectedModels(), viewModel.Model,
+            ElementViewModel[] participants = _resizeType is AlignmentX.Left or AlignmentX.Right && _pressedPoint?.IsAlone != true
+                ? TrimGroupCollector.CollectResizeMembers(CollectTrimMembers(viewModel), viewModel.Model,
                         _resizeType == AlignmentX.Left)
                     .Select(viewModel.Timeline.GetViewModelFor)
                     .OfType<ElementViewModel>()
@@ -546,8 +647,10 @@ public sealed partial class ElementView
         {
             if (_resizeType is not (AlignmentX.Left or AlignmentX.Right)) return false;
 
-            IReadOnlyList<ElementTrimPair>? pairs = TrimGroupCollector.CollectRollPairs(
-                viewModel.Scene, CollectTrimMembers(viewModel), viewModel.Model, _resizeType == AlignmentX.Left, out _);
+            IReadOnlyList<ElementTrimPair>? pairs = _pressedPoint is { } point
+                ? point.Resolve(viewModel.Scene) is { Locked: null } parts ? parts.Pairs : null
+                : TrimGroupCollector.CollectRollPairs(
+                    viewModel.Scene, CollectTrimMembers(viewModel), viewModel.Model, _resizeType == AlignmentX.Left, out _);
             if (pairs is null) return false;
 
             var constraints = ElementResizeService.CreateTrimConstraints(viewModel.Scene, pairs, viewModel.Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig, viewModel.Timeline.EditorContext.GetRequiredService<DecoderRegistry>());
@@ -631,9 +734,19 @@ public sealed partial class ElementView
             }
 
             if (_drag is { } drag)
+            {
                 drag.Confirm();
-            else
-                ConfirmResize();
+                return;
+            }
+
+            // Nothing was dragged. The press is what the element's selection makes of it, or a click on the edit point.
+            bool isClick = _pressedPoint is not null && _isOnEditPoint && AssociatedObject?._isDoubleClickTaken != true;
+            CancelResize();
+            if (isClick && AssociatedObject is { ViewModel: { } viewModel }
+                && viewModel.Timeline.FindClickedEditPoint(viewModel.Model, _resizeType == AlignmentX.Left, _isOnCut) is { } point)
+            {
+                viewModel.Timeline.ChooseEditPoint(point, viewModel.Model);
+            }
         }
 
         // Release, capture loss, playback start and detach all keep the resize where it reached.
@@ -654,8 +767,7 @@ public sealed partial class ElementView
                     return;
                 }
 
-                bool ripple = viewModel.Timeline.IsRippleEnabled.Value
-                    && _resizeType is AlignmentX.Right or AlignmentX.Left;
+                bool ripple = Ripples(viewModel) && _resizeType is AlignmentX.Right or AlignmentX.Left;
                 bool leftEdge = _resizeType == AlignmentX.Left;
 
                 if (contexts.Length == 1)
@@ -687,9 +799,13 @@ public sealed partial class ElementView
             {
                 IElementResizeService resizeService = viewModel.Timeline.EditorContext
                     .GetRequiredService<IElementResizeService>();
-                applied = ctx.Kind == TrimDragKind.Roll
-                    ? resizeService.Roll(viewModel.Scene, ctx.RollPairs, delta)
-                    : resizeService.Slide(viewModel.Scene, ctx.SlideLanes, delta);
+                applied = ctx.Kind switch
+                {
+                    TrimDragKind.Roll => resizeService.Roll(viewModel.Scene, ctx.RollPairs, delta),
+                    TrimDragKind.Start => resizeService is ElementResizeService service
+                                          && service.TrimStart(viewModel.Scene, viewModel.Model, delta),
+                    _ => resizeService.Slide(viewModel.Scene, ctx.SlideLanes, delta)
+                };
             }
 
             EndTrimMediaPreviews(ctx, applied, scale);
@@ -802,28 +918,31 @@ public sealed partial class ElementView
             }
         }
 
-        private void OnBorderPointerMoved(object? sender, PointerEventArgs e)
+        private void OnBorderPointerMoved(object? sender, PointerEventArgs e) => LocateEdge(e);
+
+        // Also at a press, since a key can have moved the edge away from a pointer that stayed.
+        private void LocateEdge(PointerEventArgs e)
         {
             if (AssociatedObject is { border: { } border, ViewModel: { } viewModel } view)
             {
                 if (viewModel.Timeline.IsRazorMode.Value)
                 {
                     view.Cursor = Cursors.Cross;
-                    _resizeType = AlignmentX.Center;
+                    LeaveEdge(viewModel);
                     return;
                 }
 
                 if (!viewModel.IsEditable.Value)
                 {
                     view.Cursor = null;
-                    _resizeType = AlignmentX.Center;
+                    LeaveEdge(viewModel);
                     return;
                 }
 
                 if (e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Alt))
                 {
                     view.Cursor = null;
-                    _resizeType = AlignmentX.Center;
+                    LeaveEdge(viewModel);
                 }
                 else if (!_pressed)
                 {
@@ -833,7 +952,7 @@ public sealed partial class ElementView
                     Point point = e.GetPosition(border);
                     double horizon = point.X;
 
-                    double handleWidth = 10;
+                    double handleWidth = HandleWidth;
                     if (border.Width <= minWidth)
                     {
                         handleWidth = minWidth / 2;
@@ -854,8 +973,26 @@ public sealed partial class ElementView
                         view.Cursor = null;
                         _resizeType = AlignmentX.Center;
                     }
+
+                    double fromEdge = _resizeType == AlignmentX.Left ? horizon : border.Bounds.Width - horizon;
+                    double quarter = border.Bounds.Width / 4;
+                    _isOnEditPoint = _resizeType != AlignmentX.Center && fromEdge < Math.Min(handleWidth, quarter);
+                    _isOnCut = _resizeType != AlignmentX.Center
+                        && (viewModel.Timeline.IsRollMode.Value || fromEdge < Math.Min(CutWidth, quarter))
+                        && !viewModel.Timeline.IsSlipMode.Value
+                        && EditPoint.Find(viewModel.Scene, viewModel.Model, _resizeType == AlignmentX.Left, isCut: true) is not null;
+                    // The Roll tool takes only cuts.
+                    if (viewModel.Timeline.IsRollMode.Value) _isOnEditPoint &= _isOnCut;
+                    UpdateHoveredPoint(viewModel);
                 }
             }
+        }
+
+        private void LeaveEdge(ElementViewModel viewModel)
+        {
+            _resizeType = AlignmentX.Center;
+            _isOnEditPoint = _isOnCut = false;
+            viewModel.Timeline.HoveredEditPoint.Value = null;
         }
     }
 }

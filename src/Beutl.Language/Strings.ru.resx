@@ -4695,6 +4695,51 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Смещение медиа: {0}</value>
   </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Предыдущая точка монтажа</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Следующая точка монтажа</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Воспроизвести вокруг точки монтажа</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Снять выделение точки монтажа</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Достигнуто начало медиафайла</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Достигнут конец медиафайла</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Короче сделать нельзя</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Ограничено соседним элементом</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Достигнуто начало сцены</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Связанный элемент заблокирован</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>Соседний элемент заблокирован</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>{0} раньше изображения</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>{0} позже изображения</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>{0} раньше звука</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>{0} позже звука</value>
+  </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Проекты</value>
   </data>

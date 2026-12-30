@@ -29,7 +29,7 @@ public sealed partial class TimelineEditToolsTests
             ["ripple_delete"] = (["elementIds"], []),
             ["duplicate_elements"] = (["elementIds", "timeSeconds", "layer"], []),
             ["ripple_trim"] = (["elementId", "edge", "timeSeconds"], ["includeLinked"]),
-            ["roll_elements"] = (["elementId", "edge", "deltaSeconds"], []),
+            ["roll_elements"] = (["elementId", "edge", "deltaSeconds"], ["includeLinked"]),
             ["slide_elements"] = (["elementIds", "deltaSeconds"], []),
             ["close_gap"] = (["elementId"], []),
             ["find_gaps"] = ([], ["layers"]),

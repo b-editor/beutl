@@ -4695,6 +4695,51 @@ khi bật ghi lịch sử.</value>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Độ lệch phương tiện {0}</value>
   </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Điểm chỉnh sửa trước</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Điểm chỉnh sửa tiếp theo</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Phát quanh điểm chỉnh sửa</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Bỏ chọn điểm chỉnh sửa</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Đã đến đầu tệp phương tiện</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Đã đến cuối tệp phương tiện</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Không thể rút ngắn thêm</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Bị giới hạn bởi phần tử liền kề</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Đã đến đầu cảnh</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Một phần tử được liên kết đang bị khóa</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>Phần tử liền kề đang bị khóa</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>Trước hình ảnh {0}</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>Sau hình ảnh {0}</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>Trước âm thanh {0}</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>Sau âm thanh {0}</value>
+  </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Dự án</value>
   </data>

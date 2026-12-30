@@ -4696,6 +4696,51 @@ when history recording is enabled.</value>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Media offset {0}</value>
   </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Previous Edit Point</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Next Edit Point</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Play Around Edit Point</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Deselect Edit Point</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Start of the media reached</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>End of the media reached</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Cannot get any shorter</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Stopped by the adjacent element</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Start of the scene reached</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>A linked element is locked</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>The adjacent element is locked</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>{0} ahead of the picture</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>{0} behind the picture</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>{0} ahead of the sound</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>{0} behind the sound</value>
+  </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Projects</value>
   </data>

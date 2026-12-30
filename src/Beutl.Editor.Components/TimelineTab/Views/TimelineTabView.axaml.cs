@@ -54,6 +54,7 @@ public sealed partial class TimelineTabView : UserControl
         NativeScrollInput.AttachWhileShown(this, attachNativeInput);
         _rulerDrag = new TimelineRulerDrag(() => _mouseFlag = MouseFlags.Free);
         InitializeComponent();
+        _editPointReadout.Tick += (_, _) => EndEditPointReadout();
         AddHandler(PointerPressedEvent, (_, _) => AgentMarks?.DismissFinished(),
             RoutingStrategies.Tunnel, handledEventsToo: true);
         TimelineEditingModeMenu.Populate(EditingModeMenu);
@@ -128,12 +129,13 @@ public sealed partial class TimelineTabView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    internal void ShowDragReadout(ElementView owner, PointerEventArgs e, string change, string details)
+    internal void ShowDragReadout(ElementView owner, PointerEventArgs e, string change, string details, bool isStopped = false)
     {
+        _editPointReadout.Stop();
         _dragReadoutOwner = owner;
         // Keep the anchor in viewport coordinates so scrolling leaves it under the pointer.
         Point position = e.GetPosition(TimelinePanel) - ContentScroll.Offset;
-        overlay.SetDragReadout((position, change, details));
+        overlay.SetDragReadout((position, change, details), isStopped);
     }
 
     internal void ClearDragReadout(ElementView? owner = null)
@@ -141,6 +143,7 @@ public sealed partial class TimelineTabView : UserControl
         if (owner != null && _dragReadoutOwner != owner) return;
 
         _dragReadoutOwner = null;
+        _editPointReadout.Stop();
         overlay.SetDragReadout(null);
     }
 
@@ -249,6 +252,7 @@ public sealed partial class TimelineTabView : UserControl
             })
             .DisposeWith(_disposables);
         vm.GroupChange.Subscribe(ShowGroupChange).DisposeWith(_disposables);
+        ShowEditPointMoves(vm);
         vm.RunFoldMotion = move =>
         {
             if (UiMotion.IsReduced(this)) move(1);

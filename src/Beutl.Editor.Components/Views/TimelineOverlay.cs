@@ -50,7 +50,8 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
             SnapBarBrushProperty,
             ReadoutBackgroundProperty,
             ReadoutForegroundProperty,
-            ReadoutBorderBrushProperty);
+            ReadoutBorderBrushProperty,
+            ReadoutStopBrushProperty);
     }
 
     public TimelineOverlay()
@@ -94,12 +95,19 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
     [GeneratedStyledProperty]
     public partial IBrush? ReadoutBorderBrush { get; set; }
 
+    [GeneratedStyledProperty]
+    public partial IBrush? ReadoutStopBrush { get; set; }
+
     internal (Point Position, string Change, string Details)? DragReadout { get; private set; }
 
-    internal void SetDragReadout((Point Position, string Change, string Details)? value)
+    // The details say what keeps the change from going on.
+    internal bool IsReadoutStopped { get; private set; }
+
+    internal void SetDragReadout((Point Position, string Change, string Details)? value, bool isStopped = false)
     {
-        if (DragReadout == value) return;
+        if (DragReadout == value && IsReadoutStopped == isStopped) return;
         DragReadout = value;
+        IsReadoutStopped = isStopped;
         InvalidateVisual();
     }
 
@@ -160,7 +168,8 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
             double textWidth = bounds.Width - 2 * ReadoutPadding;
             using var change = new TextLayout(readout.Change, s_deltaTypeface, 13, ReadoutForeground,
                 textTrimming: TextTrimming.CharacterEllipsis, maxWidth: textWidth, maxLines: 1, fontFeatures: s_tabularNumbers);
-            using var details = new TextLayout(readout.Details, s_readoutTypeface, 11, ReadoutForeground,
+            using var details = new TextLayout(readout.Details, s_readoutTypeface, 11,
+                IsReadoutStopped ? ReadoutStopBrush : ReadoutForeground,
                 textTrimming: TextTrimming.CharacterEllipsis, maxWidth: textWidth, maxLines: 1, fontFeatures: s_tabularNumbers);
             change.Draw(context, new Point(bounds.X + ReadoutPadding, bounds.Y + 5));
             details.Draw(context, new Point(bounds.X + ReadoutPadding, bounds.Y + 24));
