@@ -117,20 +117,11 @@ public class ContourTracerTests
         Assert.That(contours.List, Has.Count.GreaterThanOrEqualTo(2));
     }
 
-    [Test]
-    public void FindContours_HorizontalLine_ReturnsContour()
+    [TestCase(10, 7, 2, 3, 5, 1)]
+    [TestCase(7, 10, 3, 2, 1, 5)]
+    public void FindContours_Line_ReturnsContour(int width, int height, int x, int y, int lineWidth, int lineHeight)
     {
-        using var bitmap = CreateBitmap(10, 7, b => FillRect(b, 2, 3, 5, 1));
-
-        using var contours = ContourTracer.FindContours(bitmap);
-
-        Assert.That(contours.List, Has.Count.GreaterThanOrEqualTo(1));
-    }
-
-    [Test]
-    public void FindContours_VerticalLine_ReturnsContour()
-    {
-        using var bitmap = CreateBitmap(7, 10, b => FillRect(b, 3, 2, 1, 5));
+        using var bitmap = CreateBitmap(width, height, b => FillRect(b, x, y, lineWidth, lineHeight));
 
         using var contours = ContourTracer.FindContours(bitmap);
 

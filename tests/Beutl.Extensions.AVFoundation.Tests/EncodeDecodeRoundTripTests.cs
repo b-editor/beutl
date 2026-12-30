@@ -301,10 +301,11 @@ public class EncodeDecodeRoundTripTests
     }
 
     // A provider without frames returns null on its first read; one audio block keeps the file non-empty.
-    [Test]
-    public async Task EncodesAClipWithoutFrames()
+    [TestCase("empty.mp4", 0, 1024)]
+    [TestCase("silent.mp4", 1, 0)]
+    public async Task EncodesAClipWithoutFramesOrSamples(string fileName, int frames, int samples)
     {
-        string outputPath = Path.Combine(_workDir, "empty.mp4");
+        string outputPath = Path.Combine(_workDir, fileName);
         var controller = new AVFEncodingController(outputPath);
         var frameRate = new Rational(30, 1);
         controller.VideoSettings.DestinationSize.Value = new PixelSize(64, 64);
@@ -312,7 +313,9 @@ public class EncodeDecodeRoundTripTests
         controller.VideoSettings.FrameRate.Value = frameRate;
 
         await controller.Encode(
-            new GradientFrameProvider(0, frameRate, 64, 64), new SineSampleProvider(1024, 44100), CancellationToken.None);
+            new GradientFrameProvider(frames, frameRate, 64, 64),
+            new SineSampleProvider(samples, 44100),
+            CancellationToken.None);
 
         Assert.That(new FileInfo(outputPath).Length, Is.GreaterThan(0));
     }
@@ -541,22 +544,5 @@ public class EncodeDecodeRoundTripTests
                 Assert.That(nonBlack, Is.True, "HDR decode returned an entirely-black frame.");
             }
         }
-    }
-
-    // A provider without samples returns null on its first read.
-    [Test]
-    public async Task EncodesAClipWithoutSamples()
-    {
-        string outputPath = Path.Combine(_workDir, "silent.mp4");
-        var controller = new AVFEncodingController(outputPath);
-        var frameRate = new Rational(30, 1);
-        controller.VideoSettings.DestinationSize.Value = new PixelSize(64, 64);
-        controller.VideoSettings.SourceSize.Value = new PixelSize(64, 64);
-        controller.VideoSettings.FrameRate.Value = frameRate;
-
-        await controller.Encode(
-            new GradientFrameProvider(1, frameRate, 64, 64), new SineSampleProvider(0, 44100), CancellationToken.None);
-
-        Assert.That(new FileInfo(outputPath).Length, Is.GreaterThan(0));
     }
 }

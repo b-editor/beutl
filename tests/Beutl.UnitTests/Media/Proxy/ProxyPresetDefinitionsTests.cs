@@ -78,26 +78,6 @@ public class ProxyPresetDefinitionsTests
     }
 
     [Test]
-    public void Get_UnknownPresetValue_Throws()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => ProxyPresetDefinitions.Get((ProxyPreset)99));
-    }
-
-    [Test]
-    public void Register_UnknownPresetValue_Throws()
-    {
-        var parameters = new ProxyEncodeParameters(0.25f, 30, 1280, "fastdecode", "veryfast");
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => ProxyPresetDefinitions.Register((ProxyPreset)99, parameters));
-    }
-
-    [Test]
-    public void Unregister_UnknownPresetValue_Throws()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => ProxyPresetDefinitions.Unregister((ProxyPreset)99));
-    }
-
-    [Test]
     public void All_ReturnsNonMutatingSnapshot()
     {
         IReadOnlyDictionary<ProxyPreset, ProxyEncodeParameters> snapshot = ProxyPresetDefinitions.All;

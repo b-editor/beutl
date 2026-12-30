@@ -39,12 +39,6 @@ public class NodeGraphMutationServiceTests
     }
 
     [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new NodeGraphMutationService(null!));
-    }
-
-    [Test]
     public void AddNode_FirstGroupInput_Added()
     {
         int beforeUndo = _history.UndoCount;

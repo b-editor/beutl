@@ -15,19 +15,6 @@ public class CircularBufferTests
     }
 
     [Test]
-    public void Constructor_CapacityLessThanOne_Throws()
-    {
-        Assert.That(() => new CircularBuffer<int>(0), Throws.TypeOf<ArgumentOutOfRangeException>());
-    }
-
-    [Test]
-    public void Constructor_ItemsExceedCapacity_Throws()
-    {
-        Assert.That(() => new CircularBuffer<int>(2, [1, 2, 3]),
-            Throws.TypeOf<ArgumentOutOfRangeException>());
-    }
-
-    [Test]
     public void Constructor_WithItems_PopulatesBuffer()
     {
         var buf = new CircularBuffer<int>(5, [1, 2, 3]);

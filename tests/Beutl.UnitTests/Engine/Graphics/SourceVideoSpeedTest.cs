@@ -54,36 +54,24 @@ public class SourceVideoSpeedTest
         Assert.That(resource.RequestedPosition.ToSeconds(), Is.EqualTo(expectedSeconds).Within(0.1));
     }
 
-    [Test]
-    public void CalculateVideoTime_WithLinearSpeedAnimation_ShouldInterpolateSmoothly()
+    [TestCase(200f, 2, 1, 1.25, 0.1)] // ∫₀¹(100 + 50t)dt = 125%
+    [TestCase(300f, 4, 2, 3.0, 0.2)] // ∫₀²(100 + 50t)dt = 300%
+    public void CalculateVideoTime_WithLinearSpeedAnimation_ShouldInterpolateSmoothly(
+        float endSpeed, int endSeconds, int seconds, double expected, double tolerance)
     {
-        // Arrange: 0秒で速度100、2秒で速度200の線形アニメーション
+        // Arrange: 0秒で速度100、endSecondsでendSpeedの線形アニメーション
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100f }, KeyTime = { Value = MediaTime.Zero } });
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 200f }, KeyTime = { Value = MediaTime.FromSeconds(2) } });
+        animation.KeyFrames.Add(new KeyFrame<float>
+        {
+            Value = { Value = endSpeed },
+            KeyTime = { Value = MediaTime.FromSeconds(endSeconds) }
+        });
         _sourceVideo!.Speed.SetKeyFrameAnimation(animation);
 
-        SourceVideo.Resource resource = EvaluateAt(MediaTime.FromSeconds(1));
+        SourceVideo.Resource resource = EvaluateAt(MediaTime.FromSeconds(seconds));
 
-        // Assert: ∫₀¹(100 + 50t)dt = 125 % なので 1.25 秒
-        Assert.That(resource.RequestedPosition.ToSeconds(), Is.EqualTo(1.25).Within(0.1));
-    }
-
-    [Test]
-    public void CalculateVideoTime_WithLinearSpeedAnimation_AtMidpoint_ShouldInterpolateCorrectly()
-    {
-        // Arrange: 0秒で速度100、4秒で速度300の線形アニメーション
-        var animation = new KeyFrameAnimation<float>();
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100f }, KeyTime = { Value = MediaTime.Zero } });
-        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 300f }, KeyTime = { Value = MediaTime.FromSeconds(4) } });
-        _sourceVideo!.Speed.SetKeyFrameAnimation(animation);
-
-        SourceVideo.Resource resource = EvaluateAt(MediaTime.FromSeconds(2));
-
-        // Assert: 0-2秒の積分
-        // 速度関数: s(t) = 100 + 50t (線形)
-        // 積分: ∫s(t)dt from 0 to 2 = [100t + 25t²] from 0 to 2 = 200 + 100 = 300% → 3秒
-        Assert.That(resource.RequestedPosition.ToSeconds(), Is.EqualTo(3.0).Within(0.2));
+        Assert.That(resource.RequestedPosition.ToSeconds(), Is.EqualTo(expected).Within(tolerance));
     }
 
     // 一定の速度のアニメーションでも、映像時刻 = 再生時刻 × 速度 / 100

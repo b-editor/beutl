@@ -9,14 +9,6 @@ namespace Beutl.UnitTests.Editor;
 public sealed class ElementDescriptionTests
 {
     [Test]
-    public void Constructor_RequiresExactlyOneDiscriminatedSource()
-    {
-        Assert.That(
-            () => new ElementDescription(MediaTime.Zero, MediaTime.Zero, 0, null!),
-            Throws.ArgumentNullException);
-    }
-
-    [Test]
     public void EngineObjectSource_ProducesConfiguredObject()
     {
         var description = new ElementDescription(

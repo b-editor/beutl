@@ -30,24 +30,14 @@ public class SceneGapTests
         Assert.That(Gaps(scene), Is.Empty);
     }
 
-    [Test]
-    public void EnumerateGaps_ContiguousElements_NoGaps()
+    [TestCase(2, 2, 4)] // Contiguous
+    [TestCase(1, 3, 2)] // Overlapping
+    public void EnumerateGaps_ElementsWithoutAGap_NoGaps(int firstStart, int length, int secondStart)
     {
         using var harness = new SceneHistoryHarness("beutl_scene_gaps");
         Scene scene = harness.Scene;
-        harness.AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
-        harness.AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(2));
-
-        Assert.That(Gaps(scene), Is.Empty);
-    }
-
-    [Test]
-    public void EnumerateGaps_OverlappingElements_NoGaps()
-    {
-        using var harness = new SceneHistoryHarness("beutl_scene_gaps");
-        Scene scene = harness.Scene;
-        harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(3));
-        harness.AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(3));
+        harness.AddElement(MediaTime.FromSeconds(firstStart), MediaTime.FromSeconds(length));
+        harness.AddElement(MediaTime.FromSeconds(secondStart), MediaTime.FromSeconds(length));
 
         Assert.That(Gaps(scene), Is.Empty);
     }

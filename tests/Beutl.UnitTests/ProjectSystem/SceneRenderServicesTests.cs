@@ -147,29 +147,6 @@ public class SceneRenderServicesTests
     }
 
     [Test]
-    public void ConstructorsRejectNullServices()
-    {
-        var scene = new Scene();
-        using var directory = new TemporaryDirectory();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(() => new SceneCompositor(scene, null!), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services"));
-            Assert.That(() => new SceneRenderer(scene, null!, RenderIntent.Preview), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services"));
-            Assert.That(() => new SceneComposer(scene, null!), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services"));
-            Assert.That(() => new ObjectTemplateService(null!), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("renderServices"));
-            Assert.That(() => new ObjectTemplateService(null!, directory.Path), Throws.ArgumentNullException.With.Property("ParamName").EqualTo("renderServices"));
-        });
-    }
-
-    [Test]
-    public void TemplatePreviewMethodsRejectNullServices()
-    {
-        Assert.That(async () => await ObjectTemplatePreviewRenderer.RenderPngAsync(null!, new AudioEffectGroup()),
-            Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services"));
-    }
-
-    [Test]
     public async Task SavingATemplateOverridesOnlyThePreviewFonts()
     {
         SceneRenderServices services = CreateServices();

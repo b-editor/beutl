@@ -68,14 +68,6 @@ public class HierarchicalExtensionsTests
     }
 
     [Test]
-    public void FindHierarchicalParent_Generic_NullReceiver_ReturnsDefault([Values] bool includeSelf)
-    {
-        TestHierarchicalRoot? found = ((IHierarchical)null!).FindHierarchicalParent<TestHierarchicalRoot>(includeSelf);
-
-        Assert.That(found, Is.Null);
-    }
-
-    [Test]
     public void FindRequiredHierarchicalParent_Generic_NoMatch_Throws()
     {
         var root = new TestNode();

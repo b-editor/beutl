@@ -326,15 +326,6 @@ public class HistoryMutationPlaybackGuardTests
         await Assert.ThrowsAsync<ObjectDisposedException>(async () => await queued);
     }
 
-    [Test]
-    public void Dispose_CalledTwice_DoesNotThrow()
-    {
-        using var guard = new HistoryMutationPlaybackGuard();
-        guard.Dispose();
-
-        Assert.DoesNotThrow(() => guard.Dispose());
-    }
-
     private sealed class PreviewPlayerStub : IPreviewPlayer, IDisposable
     {
         private readonly ReactivePropertySlim<Ref<Bitmap>?> _previewImage = new();

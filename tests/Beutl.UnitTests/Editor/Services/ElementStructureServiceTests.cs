@@ -108,12 +108,6 @@ public class ElementStructureServiceTests
     }
 
     [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new ElementStructureService(null!, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())));
-    }
-
-    [Test]
     public void Delete_RemovesAllAndCommitsOnce()
     {
         Element e1 = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));

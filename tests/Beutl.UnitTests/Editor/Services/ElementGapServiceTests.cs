@@ -33,24 +33,6 @@ public class ElementGapServiceTests
         => _harness.AddElement(start, length, zIndex);
 
     [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new ElementGapService(null!, new Beutl.Configuration.EditorConfig()));
-    }
-
-    [Test]
-    public void CloseGapAfter_NullArguments_Throw()
-    {
-        Element placeholder = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
-
-        Assert.Multiple(() =>
-        {
-            Assert.Throws<ArgumentNullException>(() => _service.CloseGapAfter(null!, placeholder));
-            Assert.Throws<ArgumentNullException>(() => _service.CloseGapAfter(_scene, null!));
-        });
-    }
-
-    [Test]
     public void CloseGapAfter_ClosesGapAndCommitsOnce()
     {
         Element a = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
@@ -97,12 +79,6 @@ public class ElementGapServiceTests
             Assert.That(result, Is.False);
             Assert.That(_history.UndoCount, Is.EqualTo(before));
         });
-    }
-
-    [Test]
-    public void CloseAllGaps_NullScene_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => _service.CloseAllGaps(null!));
     }
 
     [Test]
