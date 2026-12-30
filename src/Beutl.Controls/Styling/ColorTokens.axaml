@@ -1,0 +1,172 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sty="using:FluentAvalonia.Styling"
+                    xmlns:styling="using:Beutl.Controls.Styling">
+    <!--
+        The colors of Beutl, each named by what it is for. A view takes its colors from these brushes, and docs/development/ui-design.md
+        says when to use which. The default dark theme has its own values in Themes/BeutlDarkBorder.axaml, with the same names.
+        ColorTokenTests checks that every theme has all of them.
+    -->
+    <ResourceDictionary.ThemeDictionaries>
+        <!--  Light: white panels on a gray window, without lines between them.  -->
+        <ResourceDictionary x:Key="Default">
+            <ResourceDictionary.MergedDictionaries>
+                <styling:FluentColorResources Variant="Light" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!--  Surfaces: the window and what shows between panels, panels and dialogs, what lies behind a list, and menus with popups.  -->
+            <SolidColorBrush x:Key="SurfaceWindowBrush" Color="#EEEEF0" />
+            <SolidColorBrush x:Key="SurfacePanelBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="SurfaceSunkenBrush" Color="#F3F3F4" />
+            <SolidColorBrush x:Key="SurfacePopupBrush" Color="#FFFFFF" />
+            <!--  Fills of fields, buttons and headings that open: at rest, under the pointer, pressed or disabled, and what can be on while it is off.  -->
+            <SolidColorBrush x:Key="FillRestBrush" Color="#0D000000" />
+            <SolidColorBrush x:Key="FillHoverBrush" Color="#14000000" />
+            <SolidColorBrush x:Key="FillPressedBrush" Color="#08000000" />
+            <SolidColorBrush x:Key="FillOffBrush" Color="#1F000000" />
+            <!--  Items of a list or a menu, and the block around code or a note.  -->
+            <SolidColorBrush x:Key="ItemHoverBrush" Color="#0A000000" />
+            <SolidColorBrush x:Key="ItemSelectedBrush" Color="#14000000" />
+            <SolidColorBrush x:Key="ItemSelectedPointerOverBrush" Color="#1C000000" />
+            <SolidColorBrush x:Key="ItemSelectedPressedBrush" Color="#0F000000" />
+            <SolidColorBrush x:Key="BlockFillBrush" Color="#0A000000" />
+            <!--  Lines: between sections, around a popup or a group, and marks such as those of a ruler.  -->
+            <SolidColorBrush x:Key="LineDividerBrush" Color="#E7E7EA" />
+            <SolidColorBrush x:Key="LineOutlineBrush" Color="#D2D2D7" />
+            <SolidColorBrush x:Key="LineStrongBrush" Color="#9C9DA3" />
+            <!--  Texts: values and headings, names in fields, descriptions, marks that one can do without, and what is disabled.  -->
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#18181B" />
+            <SolidColorBrush x:Key="TextFieldNameBrush" Color="#37383C" />
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5B5D63" />
+            <SolidColorBrush x:Key="TextFaintBrush" Color="#83858B" />
+            <SolidColorBrush x:Key="TextDisabledBrush" Color="#ACAEB3" />
+            <!--  The accent color: fills, thin marks on a surface, texts, and what lies on it.  -->
+            <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource SystemAccentColor}" />
+            <SolidColorBrush x:Key="AccentPointerOverBrush" Color="{DynamicResource SystemAccentColorDark1}" />
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="{DynamicResource SystemAccentColor}" Opacity="0.8" />
+            <SolidColorBrush x:Key="AccentMarkBrush" Color="{DynamicResource SystemAccentColor}" />
+            <SolidColorBrush x:Key="AccentTextBrush" Color="{DynamicResource SystemAccentColorDark1}" />
+            <SolidColorBrush x:Key="OnAccentBrush" Color="{DynamicResource TextOnAccentFillColorPrimary}" />
+            <!--  States.  -->
+            <SolidColorBrush x:Key="SuccessBrush" Color="#1B7F46" />
+            <SolidColorBrush x:Key="WarningBrush" Color="#8A6400" />
+            <SolidColorBrush x:Key="ErrorBrush" Color="#C62F3B" />
+            <SolidColorBrush x:Key="SuccessBackgroundBrush" Color="#E4F5EA" />
+            <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#FDF4D3" />
+            <SolidColorBrush x:Key="ErrorBackgroundBrush" Color="#FDE8EA" />
+            <!--  Editing: a value that changes over time, and the tools of the timeline.  -->
+            <SolidColorBrush x:Key="AnimatedBrush" Color="#C76A12" />
+            <SolidColorBrush x:Key="ToolRazorBrush" Color="#C8431F" />
+            <SolidColorBrush x:Key="ToolSlipBrush" Color="#0E7C73" />
+            <SolidColorBrush x:Key="ToolRollBrush" Color="#7C3AED" />
+            <SolidColorBrush x:Key="ToolSlideBrush" Color="#2563EB" />
+
+            <!--  FluentAvalonia multiplies these by DataGridRowSelected*Opacity (0.6 and 0.8), which gives about the fill of a selected item.  -->
+            <SolidColorBrush x:Key="DataGridRowSelectedUnfocusedBackgroundBrush" Color="#21000000" />
+            <SolidColorBrush x:Key="DataGridRowSelectedHoveredUnfocusedBackgroundBrush" Color="#21000000" />
+            <SolidColorBrush x:Key="DataGridRowSelectedBackgroundBrush" Color="#21000000" />
+            <SolidColorBrush x:Key="DataGridRowSelectedHoveredBackgroundBrush" Color="#21000000" />
+        </ResourceDictionary>
+
+        <!--  Dark (Classic): the look of FluentAvalonia, whose keys keep their own values in BeutlDarkColors.axaml.  -->
+        <ResourceDictionary x:Key="Dark">
+            <!--  Surfaces: the window and what shows between panels, panels and dialogs, what lies behind a list, and menus with popups.  -->
+            <SolidColorBrush x:Key="SurfaceWindowBrush" Color="#161616" />
+            <SolidColorBrush x:Key="SurfacePanelBrush" Color="#1A1A1A" />
+            <SolidColorBrush x:Key="SurfaceSunkenBrush" Color="#111111" />
+            <SolidColorBrush x:Key="SurfacePopupBrush" Color="#222222" />
+            <!--  Fills of fields, buttons and headings that open: at rest, under the pointer, pressed or disabled, and what can be on while it is off.  -->
+            <SolidColorBrush x:Key="FillRestBrush" Color="#0DFFFFFF" />
+            <SolidColorBrush x:Key="FillHoverBrush" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="FillPressedBrush" Color="#08FFFFFF" />
+            <SolidColorBrush x:Key="FillOffBrush" Color="#1AFFFFFF" />
+            <!--  Items of a list or a menu, and the block around code or a note.  -->
+            <SolidColorBrush x:Key="ItemHoverBrush" Color="#0FFFFFFF" />
+            <SolidColorBrush x:Key="ItemSelectedBrush" Color="#15FFFFFF" />
+            <SolidColorBrush x:Key="ItemSelectedPointerOverBrush" Color="#1CFFFFFF" />
+            <SolidColorBrush x:Key="ItemSelectedPressedBrush" Color="#0FFFFFFF" />
+            <SolidColorBrush x:Key="BlockFillBrush" Color="#0DFFFFFF" />
+            <!--  Lines: between sections, around a popup or a group, and marks such as those of a ruler.  -->
+            <SolidColorBrush x:Key="LineDividerBrush" Color="#15FFFFFF" />
+            <SolidColorBrush x:Key="LineOutlineBrush" Color="#12FFFFFF" />
+            <SolidColorBrush x:Key="LineStrongBrush" Color="#8BFFFFFF" />
+            <!--  Texts: values and headings, names in fields, descriptions, marks that one can do without, and what is disabled.  -->
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextFieldNameBrush" Color="#C5FFFFFF" />
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#C5FFFFFF" />
+            <SolidColorBrush x:Key="TextFaintBrush" Color="#87FFFFFF" />
+            <SolidColorBrush x:Key="TextDisabledBrush" Color="#5DFFFFFF" />
+            <!--  The accent color: fills, thin marks on a surface, texts, and what lies on it.  -->
+            <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource SystemAccentColorLight2}" />
+            <SolidColorBrush x:Key="AccentPointerOverBrush" Color="{DynamicResource SystemAccentColorLight2}" />
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="{DynamicResource SystemAccentColorLight2}" Opacity="0.8" />
+            <SolidColorBrush x:Key="AccentMarkBrush" Color="{DynamicResource SystemAccentColorLight2}" />
+            <SolidColorBrush x:Key="AccentTextBrush" Color="{DynamicResource SystemAccentColorLight3}" />
+            <SolidColorBrush x:Key="OnAccentBrush" Color="{DynamicResource TextOnAccentFillColorPrimary}" />
+            <!--  States.  -->
+            <SolidColorBrush x:Key="SuccessBrush" Color="#6CCB5F" />
+            <SolidColorBrush x:Key="WarningBrush" Color="#FCE100" />
+            <SolidColorBrush x:Key="ErrorBrush" Color="#FF99A4" />
+            <SolidColorBrush x:Key="SuccessBackgroundBrush" Color="#2F3317" />
+            <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#392C14" />
+            <SolidColorBrush x:Key="ErrorBackgroundBrush" Color="#3A2120" />
+            <!--  Editing: a value that changes over time, and the tools of the timeline.  -->
+            <SolidColorBrush x:Key="AnimatedBrush" Color="#FFB84D" />
+            <SolidColorBrush x:Key="ToolRazorBrush" Color="#FF7A59" />
+            <SolidColorBrush x:Key="ToolSlipBrush" Color="#2BC4B6" />
+            <SolidColorBrush x:Key="ToolRollBrush" Color="#C58BFF" />
+            <SolidColorBrush x:Key="ToolSlideBrush" Color="#5B9BFF" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+            <!--  Surfaces: the window and what shows between panels, panels and dialogs, what lies behind a list, and menus with popups.  -->
+            <SolidColorBrush x:Key="SurfaceWindowBrush" Color="{DynamicResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="SurfacePanelBrush" Color="{DynamicResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="SurfaceSunkenBrush" Color="{DynamicResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="SurfacePopupBrush" Color="{DynamicResource SystemColorWindowColor}" />
+            <!--  Fills of fields, buttons and headings that open: at rest, under the pointer, pressed or disabled, and what can be on while it is off.  -->
+            <SolidColorBrush x:Key="FillRestBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="FillHoverBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="FillPressedBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="FillOffBrush" Color="{DynamicResource SystemColorButtonFaceColor}" />
+            <!--  Items of a list or a menu, and the block around code or a note.  -->
+            <SolidColorBrush x:Key="ItemHoverBrush" Color="{DynamicResource SystemColorButtonFaceColor}" />
+            <SolidColorBrush x:Key="ItemSelectedBrush" Color="{DynamicResource SystemColorButtonFaceColor}" />
+            <SolidColorBrush x:Key="ItemSelectedPointerOverBrush" Color="{DynamicResource SystemColorButtonFaceColor}" />
+            <SolidColorBrush x:Key="ItemSelectedPressedBrush" Color="{DynamicResource SystemColorButtonFaceColor}" />
+            <SolidColorBrush x:Key="BlockFillBrush" Color="Transparent" />
+            <!--  Lines: between sections, around a popup or a group, and marks such as those of a ruler.  -->
+            <SolidColorBrush x:Key="LineDividerBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="LineOutlineBrush" Color="{DynamicResource SystemColorButtonTextColor}" />
+            <SolidColorBrush x:Key="LineStrongBrush" Color="{DynamicResource SystemColorButtonTextColor}" />
+            <!--  Texts: values and headings, names in fields, descriptions, marks that one can do without, and what is disabled.  -->
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TextFieldNameBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TextFaintBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TextDisabledBrush" Color="{DynamicResource SystemColorGrayTextColor}" />
+            <!--  The accent color: fills, thin marks on a surface, texts, and what lies on it.  -->
+            <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="AccentPointerOverBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="AccentMarkBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="AccentTextBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="OnAccentBrush" Color="{DynamicResource SystemColorHighlightTextColor}" />
+            <!--  States.  -->
+            <SolidColorBrush x:Key="SuccessBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="WarningBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="ErrorBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="SuccessBackgroundBrush" Color="{DynamicResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="WarningBackgroundBrush" Color="{DynamicResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="ErrorBackgroundBrush" Color="{DynamicResource SystemColorWindowColor}" />
+            <!--  Editing: a value that changes over time, and the tools of the timeline.  -->
+            <SolidColorBrush x:Key="AnimatedBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="ToolRazorBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="ToolSlipBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="ToolRollBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="ToolSlideBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+
+            <SolidColorBrush x:Key="MainWindowBackground" Color="{DynamicResource SystemColorWindowColor}" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

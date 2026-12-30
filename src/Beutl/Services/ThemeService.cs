@@ -21,7 +21,7 @@ namespace Beutl.Services;
 // RequestedThemeVariant (or PreferSystemTheme for the system theme), and merges the descriptor's
 // brush-override resources. Re-applies on ViewConfig.Theme changes and ThemeRegistry.Changed.
 // Also the sole writer of FluentAvaloniaTheme.CustomAccentColor: the user's custom accent (when
-// enabled) wins, then the applied descriptor's AccentColor, then null (the OS accent).
+// enabled) wins, then the accent of the applied theme, then null (the OS accent).
 internal sealed class ThemeService : IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger<ThemeService>();
@@ -77,8 +77,16 @@ internal sealed class ThemeService : IDisposable
             platformSettings.ColorValuesChanged += OnPlatformColorValuesChanged;
         }
 
+        // The system can turn from light to dark while Beutl follows it.
+        if (Application.Current is { } app)
+        {
+            app.ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        }
+
         ScheduleApply();
     }
+
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e) => ScheduleApply();
 
     private void OnPlatformColorValuesChanged(object? sender, PlatformColorValues e) =>
         NotifyOsAccentChanged();
@@ -100,7 +108,7 @@ internal sealed class ThemeService : IDisposable
 
     private static ThemeDescriptor[] GetBuiltinThemes() =>
     [
-        new(BuiltinThemeIds.Light, SettingsStrings.Light, ThemeVariant.Light),
+        new(BuiltinThemeIds.Light, SettingsStrings.Light, ThemeVariant.Light, AccentColor: AccentResolution.DesignAccent),
         // "Classic" distinguishes this from DarkBorderThemeExtension, which also shows as "Dark".
         new(BuiltinThemeIds.Dark, SettingsStrings.DarkClassic, ThemeVariant.Dark),
         new(BuiltinThemeIds.HighContrast, SettingsStrings.HighContrast, FluentAvaloniaTheme.HighContrastTheme),
@@ -182,7 +190,7 @@ internal sealed class ThemeService : IDisposable
         Color? accent = AccentResolution.Normalize(
             _viewConfig.UseCustomAccentColor.Value && Color.TryParse(_viewConfig.CustomAccentColor.Value, out Color custom)
                 ? custom
-                : _appliedDescriptor?.AccentColor);
+                : ThemeAccent());
 
         if (_theme.CustomAccentColor != accent)
         {
@@ -192,6 +200,13 @@ internal sealed class ThemeService : IDisposable
         ApplyTextOnAccent(accent);
         return accent;
     }
+
+    // The theme that follows the system is the light theme or Dark (Classic), and only the light one has an accent color of its own.
+    private Color? ThemeAccent()
+        => _appliedDescriptor is { IsSystemFollowing: true, AccentColor: null }
+            && Application.Current!.ActualThemeVariant == ThemeVariant.Light
+                ? AccentResolution.DesignAccent
+                : _appliedDescriptor?.AccentColor;
 
     // Cache the derived foreground because different accents can resolve to the same value.
     private void ApplyTextOnAccent(Color? accent)
@@ -310,6 +325,11 @@ internal sealed class ThemeService : IDisposable
         {
             platformSettings.ColorValuesChanged -= OnPlatformColorValuesChanged;
             _platformSettings = null;
+        }
+
+        if (Application.Current is { } app)
+        {
+            app.ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         }
 
         ThemeRegistry.Changed -= OnThemeRegistryChanged;
