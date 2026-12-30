@@ -53,8 +53,8 @@ public sealed partial class TimelineTabView : UserControl
         _usesGestureAxes = usesGestureAxes;
         NativeScrollInput.AttachWhileShown(this, attachNativeInput);
         _rulerDrag = new TimelineRulerDrag(() => _mouseFlag = MouseFlags.Free);
-        InitializeComponent();
         _editPointReadout.Tick += (_, _) => EndEditPointReadout();
+        InitializeComponent();
         AddHandler(PointerPressedEvent, (_, _) => AgentMarks?.DismissFinished(),
             RoutingStrategies.Tunnel, handledEventsToo: true);
         TimelineEditingModeMenu.Populate(EditingModeMenu);
