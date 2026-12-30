@@ -86,7 +86,7 @@ internal sealed class ExportThumbnail(IExportEditor editor) : IDisposable
     {
         using Bitmap frame = Bitmap.FromFile(file);
         using Bitmap picture = ExportPicture.Fit(frame, output, fit);
-        return picture.ToAvaWriteableBitmap();
+        return picture.ToAvaBitmap();
     }
 
     private async Task DrawAsync()

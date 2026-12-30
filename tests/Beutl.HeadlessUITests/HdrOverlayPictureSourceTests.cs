@@ -20,6 +20,7 @@ using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.HeadlessUITests.ComputerExports;
+using Beutl.HeadlessUITests.ProjectSync;
 using Beutl.Media;
 using Beutl.Media.Encoding;
 using Beutl.Media.Pixel;
@@ -28,10 +29,12 @@ using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
 using Beutl.Serialization;
 using Beutl.Services.ComputerExports;
+using Beutl.Services.OtherComputers;
 using Beutl.Testing.Headless;
 using Beutl.Threading;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Export;
+using Moq;
 using SkiaSharp;
 using AvaBitmap = Avalonia.Media.Imaging.Bitmap;
 using AvaImageBrush = Avalonia.Media.ImageBrush;
@@ -57,6 +60,7 @@ public sealed class HdrOverlayPictureSourceTests
     [TestCase("noise-brush")]
     [TestCase("drawable-brush")]
     [TestCase("export-panel")]
+    [TestCase("other-export-panel")]
     [TestCase("hosted-export")]
     public async Task Pictures_made_by_the_product_are_immutable_and_survive_their_release(string place)
     {
@@ -79,6 +83,9 @@ public sealed class HdrOverlayPictureSourceTests
                 break;
             case "export-panel":
                 await CheckExportPanelAsync();
+                break;
+            case "other-export-panel":
+                await CheckOtherExportPanelAsync();
                 break;
             case "hosted-export":
                 await CheckHostedExportAsync();
@@ -259,6 +266,25 @@ public sealed class HdrOverlayPictureSourceTests
             },
             MediaTime.Zero,
             MediaTime.FromSeconds(1));
+        await CheckExportPanelAsync("export-panel", editor);
+    }
+
+    // The scene is on another computer, which has sent a picture of it.
+    private static async Task CheckOtherExportPanelAsync()
+    {
+        using var folder = new SyncedFolder();
+        await using var editor = new OtherProjectEditor(TestShell.Editor, Mock.Of<IServiceProvider>());
+        var scene = new RemoteSceneInfo("Main.scene", "Main", 64, 36, "30", 1);
+        var project = new RemoteProject("id", "Trip", "Trip.bep", false, 0, 0, RemoteAgentState.Idle, true, null);
+        editor.Show(
+            new ExportComputer(RemoteIdentity.Create().PublicKey, "Studio PC"),
+            new RemoteProjectOpened(project, false, [scene], [], scene.Path), scene, folder.Path);
+        editor.ShowPicture(folder.WriteImage("picture.png", SKColors.Red));
+        await CheckExportPanelAsync("other-export-panel", editor);
+    }
+
+    private static async Task CheckExportPanelAsync(string place, IExportEditor editor)
+    {
         using var thumbnail = new ExportThumbnail(editor);
         thumbnail.Show(MediaTime.Zero, new Beutl.Media.PixelSize(64, 36), FrameFitMode.Letterbox);
         IImage? picture = null;
@@ -270,7 +296,7 @@ public sealed class HdrOverlayPictureSourceTests
                    && (image.Size.Width, image.Size.Height) == (64, 36);
         }, TestLimits.Hang, "The export panel picture did not show.");
         using var frame = new Frame(new Image { Source = picture }, 80, 60);
-        using Captured captured = frame.Capture("export-panel", picture!);
+        using Captured captured = frame.Capture(place, picture!);
         thumbnail.Dispose();
         frame.Clear();
         HeadlessTestHelpers.Render();
