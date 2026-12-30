@@ -112,6 +112,11 @@
         <Border.ContextFlyout>
             <!--  The groups that are wanted most often come first. What the element does not allow is left out; see OnContextFlyoutOpening.  -->
             <ctrls:NearestFirstMenuFlyout>
+                <ui:FAMenuFlyoutItem x:Name="openScene"
+                                     usage:UsageTracking.Feature="Timeline.OpenScene"
+                                     Click="OpenScene_Click"
+                                     Text="{x:Static lang:Strings.OpenScene}" />
+                <ui:FAMenuFlyoutSeparator />
                 <ui:FAMenuFlyoutItem x:Name="closeInlines"
                                      usage:UsageTracking.Feature="Timeline.FinishEditingAnimation"
                                      Command="{Binding FinishEditingAnimation}"

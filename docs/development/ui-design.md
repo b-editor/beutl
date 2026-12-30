@@ -201,7 +201,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 
 ## The preview
 
-- What one can see is edited where it is: a drag moves an object, a double click edits its text or its path, and a gradient whose window is open has its line and its colors over what it fills. Only one of these is there at a time. While a gradient or a text is edited, the handles and the bar of the object are away.
+- What one can see is edited where it is: a drag moves an object, a double click edits its text or its path or opens the scene that it shows, and a gradient whose window is open has its line and its colors over what it fills. Only one of these is there at a time. While a gradient or a text is edited, the handles and the bar of the object are away.
 - The bar beside what was selected in the preview (`PreviewSelectionBar`) has a few buttons for what is done most often. Nothing is only in it: the menu of the preview has the same actions with their names, and more. A selection made on the timeline does not bring it up, a drag and the playback take it away, and it can be switched off.
 - What the bar offers follows from the properties of the object, such as a fill or a source (`PreviewSelectionViewModel`), so an object of an extension has it too.
 - The bar is above the object, below it where the preview ends, or over its top where the object fills the preview.
@@ -258,7 +258,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - The drives are those that the file manager of the system shows, without the ones that only have backups (`MacOSVolumes`).
 - What is dropped on a shared media folder or a location is copied there, and on the favorites becomes one of them. Dragging a place moves nothing.
 - What the project uses has a check mark, in every listing (`IProjectMediaUse`). Used media from outside the project's folder are listed with its own, and those that are gone with a warning in place of the picture and their name in the color of one. A double click on one of those opens the tab that finds it.
-- The other scenes of the project are a kind of media. They go to the playhead as files do, and what is for files only, such as renaming, is not in their menu.
+- The other scenes of the project are a kind of media. They go to the playhead as files do, or are dragged to where they are to be, and what is for files only, such as renaming, is not in their menu. The file of a scene can be dropped too, but only one of this project.
 - A shared media folder that is not on this computer stays listed, dimmed, with the button that downloads or finds it.
 
 ## Interaction

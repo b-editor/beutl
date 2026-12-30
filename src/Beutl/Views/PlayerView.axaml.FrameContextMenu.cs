@@ -67,6 +67,17 @@ public partial class PlayerView
         };
         addMarkerHere.Click += OnAddMarkerHereClick;
         var addMarkerSeparator = new FAMenuFlyoutSeparator();
+        var openScene = new FAMenuFlyoutItem
+        {
+            Text = Strings.OpenScene,
+            IconSource = new FluentIconSource { Icon = Icon.Open },
+        };
+        openScene.Click += (_, _) =>
+        {
+            if (DataContext is PlayerViewModel { Selection.Value.Drawable: { } placement } viewModel)
+                PlacedScene.Open(viewModel.EditViewModel, placement);
+        };
+        var openSceneSeparator = new FAMenuFlyoutSeparator();
         var selectionSeparator = new FAMenuFlyoutSeparator();
         FAMenuFlyoutItemBase[] selectionItems = [.. CreateSelectionItems()];
         var showBar = new FAToggleMenuFlyoutItem { Text = Strings.PreviewBar_Show };
@@ -77,6 +88,8 @@ public partial class PlayerView
         {
             Items =
             {
+                openScene,
+                openSceneSeparator,
                 addMarkerHere,
                 addMarkerSeparator,
                 saveFrameAsImage,
@@ -87,8 +100,9 @@ public partial class PlayerView
                 showBar
             }
         };
-        for (int i = 0; i < selectionItems.Length; i++) menu.Items.Insert(i, selectionItems[i]);
-        menu.Items.Insert(selectionItems.Length, selectionSeparator);
+        int selectionIndex = menu.Items.IndexOf(addMarkerHere);
+        for (int i = 0; i < selectionItems.Length; i++) menu.Items.Insert(selectionIndex + i, selectionItems[i]);
+        menu.Items.Insert(selectionIndex + selectionItems.Length, selectionSeparator);
         menu.Opening += (sender, e) =>
         {
             AvaPoint? pressed = _rightPressImagePoint;
@@ -136,6 +150,8 @@ public partial class PlayerView
             }
 
             selectionSeparator.IsVisible = selection is not null;
+            openScene.IsVisible = openSceneSeparator.IsVisible
+                = selection is { Drawable: { } placement } && DataContext is PlayerViewModel player && PlacedScene.CanOpen(player.EditViewModel, placement);
 
             // The frame-only view selects nothing and edits nothing, so only what looks at the frame stays.
             _saveElementAsImage.IsVisible = !isFrameOnly;

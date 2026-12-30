@@ -96,6 +96,9 @@ public class FileSystemItemViewModel : IDisposable
     // Whether it stands for a file that is there, which can be copied, renamed and deleted. The one of a scene is the project's.
     internal bool IsFile => !IsDirectory && !IsMissing.Value && Entry.Scene == null;
 
+    // A scene can be dragged to where it is shown, and nowhere else.
+    internal bool CanDrag => IsDirectory || IsFile || Entry.Scene != null;
+
     public string FullPath { get; }
 
     public bool IsDirectory { get; }

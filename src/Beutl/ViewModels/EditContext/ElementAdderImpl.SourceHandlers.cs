@@ -350,6 +350,11 @@ internal sealed partial class ElementAdderImpl
                 return await owner.PreflightCompositionAsync(fileName, cancellationToken);
             }
 
+            if (SceneFileImporter.IsScene(fileName))
+            {
+                return PreflightScene(context, fileName);
+            }
+
             if (context.Description.Length is null)
             {
                 return ElementSourcePreflightResult.Rejected(
@@ -439,6 +444,11 @@ internal sealed partial class ElementAdderImpl
                     {
                         KeepsArrangement = true
                     });
+            }
+
+            if (preflight is ScenePreflight placed)
+            {
+                return ElementSourceMaterializationResult.Materialized(MaterializeScene(context, placed));
             }
 
             if (preflight is not FilePreflight filePreflight)

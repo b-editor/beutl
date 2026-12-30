@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Mở</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Mở cảnh</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Đóng</value>
   </data>
@@ -4475,6 +4478,9 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Hãy lưu dự án trước khi dán phần tử.</value>
+  </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>Chỉ có thể thêm cảnh thuộc dự án này.</value>
   </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Đưa nội dung của các lớp bên dưới vào lớp hiện tại (tham chiếu lớp, đầu vào luồng).</value>

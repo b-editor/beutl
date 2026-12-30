@@ -96,7 +96,7 @@ public sealed partial class TimelineTabView
             await ElementAdding.AddAndSelectAsync(
                 viewModel.EditorContext, PlaceDrop(viewModel, description.Start, description.Layer)(description));
         }
-        else if (SceneFileDrop.GetLocalPaths(e.DataTransfer.TryGetFiles()) is { Length: > 0 } files)
+        else if (SceneFileDrop.GetLocalPaths(e.DataTransfer) is { Length: > 0 } files)
         {
             e.Handled = true;
             await AddDroppedFilesAsync(viewModel, files);
@@ -242,7 +242,7 @@ public sealed partial class TimelineTabView
         }
         if (e.DataTransfer.Contains(BeutlDataFormats.ObjectTemplate)
             || e.DataTransfer.Contains(BeutlDataFormats.EngineObject)
-            || e.DataTransfer.Contains(DataFormat.File))
+            || SceneFileDrop.CanHoldPaths(e.DataTransfer))
         {
             e.DragEffects = DragDropEffects.Copy;
         }
