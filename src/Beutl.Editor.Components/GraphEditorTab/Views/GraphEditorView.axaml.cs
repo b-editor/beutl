@@ -79,7 +79,7 @@ public partial class GraphEditorView : UserControl
 
     private void OnSmartMagnify(object? sender, PointerEventArgs e)
     {
-        FitGraph(false);
+        if (!IsGraphGestureActive) FitGraph(false);
         e.Handled = true;
     }
 

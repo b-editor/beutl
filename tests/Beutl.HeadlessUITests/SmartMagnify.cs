@@ -8,7 +8,7 @@ namespace Beutl.HeadlessUITests;
 
 internal static class SmartMagnify
 {
-    public static void Raise(Control target, Point position = default)
+    public static void Raise(Control target, Point position = default, bool expectedHandled = true)
     {
         var root = TopLevel.GetTopLevel(target)!;
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
@@ -29,8 +29,8 @@ internal static class SmartMagnify
         {
             target.RemoveHandler(MacOSEvents.SmartMagnifyEvent, Observe);
         }
-        Assert.That(args.Handled, Is.True, target.Name);
-        Assert.That(handled, Is.EqualTo(1));
+        Assert.That(args.Handled, Is.EqualTo(expectedHandled), target.Name);
+        Assert.That(handled, Is.EqualTo(expectedHandled ? 1 : 0));
         HeadlessTestHelpers.Render();
     }
 

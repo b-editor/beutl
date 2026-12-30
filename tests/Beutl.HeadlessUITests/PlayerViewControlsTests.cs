@@ -653,25 +653,49 @@ public sealed class PlayerViewControlsTests
     }
 
     [AvaloniaTest]
-    public async Task SmartMagnify_toggles_actual_pixels_at_the_pointer_and_fits_a_panned_frame()
+    [TestCase(1d)]
+    [TestCase(1.25d)]
+    [TestCase(1.5d)]
+    [TestCase(2d)]
+    public async Task SmartMagnify_toggles_actual_pixels_at_the_pointer_and_fits_a_panned_frame(double scaling)
     {
-        PlayerViewModel player = (await OpenEditor()).Player;
+        var editor = await OpenEditor();
+        PlayerViewModel player = editor.Player;
         var view = new PlayerView { DataContext = player };
         var window = new Window { Content = view, Width = 800, Height = 600 };
         try
         {
             await Prepare(view, window);
-            Point anchor = new(143, 117);
-            Point before = view.framePanel.TranslatePoint(anchor, window)!.Value;
-            SmartMagnify.Raise(view.framePanel, anchor);
-            Assert.That(view.ScreenZoom, Is.EqualTo(1).Within(1e-6));
-            Point after = view.framePanel.TranslatePoint(anchor, window)!.Value;
-            Assert.That(((Vector)(after - before)).Length, Is.LessThan(0.001));
+            window.SetRenderScaling(scaling);
+            BtlPixelSize[] sizes = [new(1920, 1080), new(320, 320), new(1080, 1920), new(3840, 720)];
+            foreach (var size in sizes)
+            {
+                editor.Scene.FrameSize.Value = size;
+                // Wait until the image of the previous aspect ratio has been replaced.
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                {
+                    HeadlessTestHelpers.Render();
+                    Size image = view.image.Bounds.Size;
+                    return image.Height > 0 && Math.Abs(image.Width / image.Height - (double)size.Width / size.Height) < 0.05;
+                });
+                Size panel = view.framePanel.Bounds.Size;
+                Point[] anchors = [new(143, 117), new(panel.Width / 2, panel.Height / 2), new(panel.Width - 1, panel.Height - 1)];
+                foreach (Point anchor in anchors)
+                {
+                    string context = $"Frame {size}, scaling {scaling}, pointer {anchor}";
+                    Point before = view.framePanel.TranslatePoint(anchor, window)!.Value;
+                    SmartMagnify.Raise(view.framePanel, anchor);
+                    Assert.That(view.ScreenZoom, Is.EqualTo(1).Within(1e-6), context);
+                    Point after = view.framePanel.TranslatePoint(anchor, window)!.Value;
+                    Assert.That(((Vector)(after - before)).Length, Is.LessThan(0.001), context);
 
-            SmartMagnify.Raise(view.framePanel, anchor);
-            Assert.That(player.FrameMatrix.Value, Is.EqualTo(BtlMatrix.Identity));
+                    SmartMagnify.Raise(view.framePanel, anchor);
+                    Assert.That(player.FrameMatrix.Value, Is.EqualTo(BtlMatrix.Identity), context);
+                }
+            }
+
             player.FrameMatrix.Value = BtlMatrix.CreateTranslation(30, -20);
-            SmartMagnify.Raise(view.framePanel, anchor);
+            SmartMagnify.Raise(view.framePanel, new Point(143, 117));
             Assert.That(player.FrameMatrix.Value, Is.EqualTo(BtlMatrix.Identity));
         }
         finally

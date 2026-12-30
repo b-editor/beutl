@@ -374,6 +374,57 @@ public class PathEditorInteractionTests
     }
 
     [AvaloniaTest]
+    [TestCase(20, 10)]
+    [TestCase(-15, -20)]
+    public async Task SmartMagnify_preserves_the_point_drag(int dx, int dy)
+    {
+        var plain = await Drag(false);
+        Assert.That(plain.End, Is.Not.EqualTo(new BtlPoint(80, 100)));
+        Assert.That(await Drag(true), Is.EqualTo(plain));
+
+        async Task<(BtlPoint End, Matrix Matrix)> Drag(bool magnify)
+        {
+            using var editor = await Fixture.Create();
+            var segment = editor.Figure.Segments[0];
+            Point start = new(80, 100);
+            editor.WaitForCanvasHit(Fixture.FindAnchor(editor.View, segment), start);
+            editor.MouseMove(start);
+            editor.MouseDown(start, MouseButton.Left);
+            Point middle = start + new Vector(dx, dy);
+            editor.MouseMove(middle, RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Render();
+            Assert.That(editor.View.SkipUpdatePosition, Is.True);
+            if (magnify)
+                SmartMagnify.Raise(editor.View, editor.CanvasPointInView(middle));
+
+            Point end = middle + new Vector(1, 0);
+            editor.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            editor.MouseUp(end, MouseButton.Left);
+            HeadlessTestHelpers.Render();
+            return (segment.GetEndPoint().Value, editor.View.Matrix);
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase("Inspector")]
+    [TestCase("ZoomValueButton")]
+    public async Task SmartMagnify_ignores_controls_outside_the_canvas(string name)
+    {
+        using var editor = await Fixture.Create();
+        Matrix original = Matrix.CreateScale(2, 2) * Matrix.CreateTranslation(30, 20);
+        editor.View.Matrix = original;
+        HeadlessTestHelpers.Render();
+        var target = editor.View.FindControl<Control>(name)!;
+        Point center = HeadlessTestHelpers.Center(target, editor.Window);
+        TimelineTestHost.WaitForHitTest(editor.Window, target, center);
+        Assert.Multiple(() =>
+        {
+            SmartMagnify.Raise(target, HeadlessTestHelpers.Center(target, target), expectedHandled: false);
+            Assert.That(editor.View.Matrix, Is.EqualTo(original));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task SmartMagnify_fits_the_whole_path()
     {
         using var editor = await Fixture.Create();
@@ -384,7 +435,7 @@ public class PathEditorInteractionTests
         HeadlessTestHelpers.Render();
         for (int i = 0; i < 2; i++)
         {
-            SmartMagnify.Raise(editor.View);
+            SmartMagnify.Raise(editor.View, editor.CanvasPointInView(new Point(230, 170)));
             Assert.That(editor.View.Matrix.M11, Is.EqualTo(fitted.M11).Within(1e-9));
             Assert.That(editor.View.Matrix.M31, Is.EqualTo(fitted.M31).Within(1e-9));
             Assert.That(editor.View.Matrix.M32, Is.EqualTo(fitted.M32).Within(1e-9));
@@ -2305,6 +2356,8 @@ public class PathEditorInteractionTests
         public static Thumb FindAnchor(IPathEditorView view, PathSegment segment)
             => ((Control)view).FindControl<Canvas>("canvas")!.Children.OfType<Thumb>()
                 .Single(t => ReferenceEquals(t.DataContext, segment) && !t.Classes.Contains("control"));
+
+        public Point CanvasPointInView(Point point) => View.FindControl<Canvas>("canvas")!.TranslatePoint(point, View)!.Value;
 
         private Point WindowPoint(Point point) => ((Control)Window.Content!).FindControl<Canvas>("canvas")!.TranslatePoint(point, Window)!.Value;
 

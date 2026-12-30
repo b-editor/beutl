@@ -47,7 +47,8 @@ public partial class PathEditorTabView : PathEditorViewBase
         AddHandler(PointerTouchPadGestureMagnifyEvent, OnMagnify);
         MacOSEvents.AddSmartMagnifyHandler(this, (_, e) =>
         {
-            Fit(false);
+            if (!new Rect(canvas.Bounds.Size).Contains(e.GetPosition(canvas))) return;
+            if (!SkipUpdatePosition) Fit(false);
             e.Handled = true;
         });
 
