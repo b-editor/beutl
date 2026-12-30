@@ -269,7 +269,7 @@ public sealed partial class TimelineTabView
         TimelineTabViewModel viewModel = ViewModel;
         if (_isReadOnly)
         {
-            PressReadOnlyRuler(viewModel, e);
+            PressReadOnly(viewModel, e);
             return;
         }
 
