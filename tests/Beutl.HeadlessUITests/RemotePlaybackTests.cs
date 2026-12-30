@@ -119,6 +119,35 @@ public sealed class RemotePlaybackTests
         }
     }
 
+    // The stream takes 30 pictures a second at most. Whatever else this computer does, none is made twice.
+    [AvaloniaTest]
+    public async Task Playing_takes_even_steps_through_the_scene([Values(24, 30, 50, 60)] int frameRate)
+    {
+        var (project, _, _) = await TestShell.OpenNewSceneAsync("remote-steps", 320, 180, frameRate, duration: MediaTime.FromSeconds(60));
+        try
+        {
+            await using var harness = await Harness.StartAsync(_directory);
+            string id = (await harness.ListAsync()).Single(item => item.Path == project.Uri!.LocalPath).Id;
+            await harness.OpenAsync(id);
+            await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.Offer, new RemotePreviewOfferParams(id, "first", PreviewTransportTests.Offer));
+            var frames = new ConcurrentQueue<MediaTime>();
+            harness.Service.Playbacks!.Active.Single().FrameRendered += (time, _) => frames.Enqueue(time);
+            await harness.RequestAsync<RemotePlaybackState>(RemotePlaybackMethods.Play, new RemotePlaybackParams(id));
+            await HeadlessTestHelpers.WaitUntilAsync(() => frames.Any(time => time > MediaTime.FromSeconds(0.7)), TestLimits.Hang, "It does not play.");
+
+            var rate = new Rational(frameRate);
+            // The first one is also what the still picture shows.
+            MediaTime[] played = [.. frames.SkipWhile(time => time == MediaTime.Zero)];
+            long[] numbers = [.. played.Select(time => time.ToFrame(rate, MidpointRounding.AwayFromZero))];
+            Assert.That(played, Is.EqualTo(numbers.Select(number => MediaTime.FromFrames(number, rate))));
+            Assert.That(numbers.Zip(numbers.Skip(1), (one, other) => other - one), Is.All.GreaterThanOrEqualTo(frameRate > 30 ? 2 : 1));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task The_background_quality_lowers_the_frame_rate_and_bitrate_and_full_restores_them()
     {

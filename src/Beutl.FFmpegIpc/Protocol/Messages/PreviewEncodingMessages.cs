@@ -37,6 +37,10 @@ public static class PreviewEncodingFormat
 
     public static int BytesPerPixel(bool hdr) => hdr ? 8 : 4;
 
+    // Room for whatever a packet holds, as only the packet says how large the picture is.
+    public static int DecodedBytes(bool audio)
+        => BufferBytes(MaxDimension(relayed: false), MaxDimension(relayed: false), hdr: false, audio);
+
     public static int BufferBytes(int width, int height, bool hdr, bool audio)
         => audio ? AudioPacketSamples * AudioChannels * sizeof(float) : checked(width * height * BytesPerPixel(hdr));
 }

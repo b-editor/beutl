@@ -5,6 +5,13 @@ and Opus buffers are passed directly from .NET. `preview.cpp` handles track
 negotiation; `packetizer.hpp` adds the VP8/VP9 payload fragmentation absent from
 upstream. libdatachannel owns ICE, DTLS/SRTP, RTP headers, RTCP reports, NACK and PLI.
 Mbed TLS and the upstream submodules are linked statically into one native library.
+
+`beutl_rtc_create` answers the offer of a viewer, and `beutl_rtc_offer` is the viewer
+itself, for the preview of another computer. The offering end hands every RTP packet to
+.NET as it arrives. `RtpReceiver` puts them in order and asks for lost ones and for key
+frames through `beutl_rtc_report`, `Vp8Frames` joins the pictures, and the FFmpeg worker
+decodes them.
+
 Playhead updates use the negotiated `beutl-playback` DataChannel (ID 0) so ongoing
 playback does not send periodic messages through the signaling Durable Object.
 Remote control frames (`docs/remote-control/README.md`) use the negotiated

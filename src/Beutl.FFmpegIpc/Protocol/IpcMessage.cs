@@ -194,6 +194,9 @@ public sealed class IpcMessage
 [JsonSerializable(typeof(PreviewEncoderStart))]
 [JsonSerializable(typeof(PreviewEncoderFrame))]
 [JsonSerializable(typeof(PreviewEncodedPacket))]
+[JsonSerializable(typeof(PreviewDecoderStart))]
+[JsonSerializable(typeof(PreviewDecoderPacket))]
+[JsonSerializable(typeof(PreviewDecodedPacket))]
 // Codec queries
 [JsonSerializable(typeof(QueryCodecsRequest))]
 [JsonSerializable(typeof(QueryCodecsResponse))]

@@ -100,36 +100,50 @@ internal sealed partial class MobilePreviewServer
         }
     }
 
+    // How long before its turn a frame may be encoded. A playback with a clock of its own renders its frames at the rate of the stream, but as
+    // evenly as timers are, which would drop some of them here.
+    private TimeSpan EarlyBy()
+    {
+        lock (_gate) return _latest is { Playing: true } && PlaybackClockOf(_latest) is not null ? TimeSpan.FromSeconds(0.5 / CurrentSettings().FrameRate) : TimeSpan.Zero;
+    }
+
     private async Task EncodeFramesAsync()
     {
         var encoders = new Dictionary<bool, (FrameConverter Converter, PreviewEncoder Encoder)>();
         var still = new StillRefinement();
         var settings = new StreamSettings(Relayed: true, Background: false);
-        var cadence = Stopwatch.StartNew();
+        // When the next frame may be encoded, on the media clock, and the timestamp of the last one.
+        TimeSpan next = TimeSpan.Zero;
+        long sent = -1;
         try
         {
             while (await _updates.Reader.WaitToReadAsync(_stop.Token))
             {
-                var remaining = TimeSpan.FromSeconds(1d / settings.FrameRate) - cadence.Elapsed;
+                var remaining = next - _mediaClock.Elapsed - EarlyBy();
                 if (remaining > TimeSpan.Zero) await Task.Delay(remaining, _stop.Token);
                 PendingFrame? frame;
+                (double Time, double Clock)? playback;
                 long published;
                 bool[] profiles;
                 lock (_gate)
                 {
                     _updates.Reader.TryRead(out _);
                     frame = _latest?.Snapshot();
+                    playback = PlaybackClockOf(frame);
                     published = _published;
                     profiles = _peers.Values.Select(viewer => viewer.Hdr).Distinct().Where(hdr => !hdr || !_hdrUnavailable).ToArray();
                     settings = CurrentSettings();
                 }
                 if (frame is null) continue;
-                // Pace from the start of each frame, so the time spent converting and encoding it does not lower the rate.
-                cadence.Restart();
+                // Pace from when this one was due, so that neither a timer that is late nor the time spent converting and
+                // encoding lowers the rate.
+                var interval = TimeSpan.FromSeconds(1d / settings.FrameRate);
+                var now = _mediaClock.Elapsed;
+                next = (next > now - interval ? next : now) + interval;
                 using (frame)
                 {
-                    // A keyframe requested while paused is a new RTP frame, even with unchanged pixels.
-                    uint timestamp = (uint)(_mediaClock.Elapsed.TotalSeconds * 90000);
+                    sent = GetTimestamp(frame, playback, now.TotalSeconds, sent);
+                    uint timestamp = (uint)sent;
                     bool keyFrame = Interlocked.Exchange(ref _keyFrame, 0) != 0;
                     bool keyFrameCoded = false;
                     var (width, height) = FrameSize(frame.Image.Value, settings.Relayed, settings.Background);
@@ -203,6 +217,15 @@ internal sealed partial class MobilePreviewServer
         }
     }
 
+    // While a playback goes on, the moment at which its playhead is at the picture, as for the sound: a viewer shows the two
+    // together, and the pictures as evenly as they are in the scene. Always later than the last one, as a keyframe requested
+    // while paused is a new RTP frame, even with unchanged pixels.
+    internal static long GetTimestamp(PendingFrame frame, (double Time, double Clock)? playback, double now, long last)
+    {
+        double clock = frame.Playing && playback is { } anchor ? anchor.Clock + frame.Time - anchor.Time : now;
+        return Math.Max((long)Math.Round(clock * 90000), last + 1);
+    }
+
     internal static (int Width, int Height) FrameSize(Bitmap bitmap, bool relayed, bool background = false)
     {
         float scale = Math.Min(1f, (float)PreviewEncodingFormat.MaxDimension(relayed, background) / Math.Max(bitmap.Width, bitmap.Height));
@@ -214,7 +237,7 @@ internal sealed partial class MobilePreviewServer
     internal sealed class FrameConverter : IDisposable
     {
         // Skia rasterizes on the calling thread, so the SDR frame is drawn as horizontal bands on several.
-        private static readonly int s_bands = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+        private static readonly int s_bands = Math.Clamp(Environment.ProcessorCount / 2, 1, 8);
         private readonly byte[] _pixels;
         private readonly SKSurface[] _bands = [];
         private readonly Bitmap? _resized;

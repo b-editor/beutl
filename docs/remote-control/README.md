@@ -642,10 +642,13 @@ project that is not loaded is refused with `-32017`.
   negotiated DataChannels `beutl-playback` (ID 0) and `beutl-control` (ID 1). The answer, the host's candidates and
   its connection states arrive as `preview/signal`, tagged with the offer's `connectionId`; send the phone's
   candidates with `preview/candidate`. The host uses the ICE servers the offer lists: on the same network none are
-  needed, and STUN finds most other paths (TURN credentials for the phone are b-editor/beutl-web#403). With `relayOnly` the host keeps to the relayed settings, as it does for a
+  needed, and STUN finds most other paths. For the rest, `POST /api/v3/remote/ice-servers` of Beutl Web gives a signed-in
+  device TURN credentials for some hours. With `relayOnly` the host keeps to the relayed settings, as it does for a
   TURN viewer of the Mobile Preview tab. Frames are rendered only while a stream is open; the phone's stream carries
   its video and, unless its quality is `background`, the scene's audio composed for the phone's own playhead. Pausing,
-  seeking and playing again start the audio at the phone's playhead instead of the desktop's.
+  seeking and playing again start the audio at the phone's playhead instead of the desktop's. The RTP timestamps of both
+  tracks count from the same second, and say when the playhead is at a picture or a sound, so what has the same time
+  belongs together.
   `preview/close` ends the stream and keeps the playhead.
 - **Quality:** `preview/setQuality` chooses between three. A switch takes effect at the next frame, from a key frame,
   and the audio plays on through one between `full` and `reduced`.
@@ -660,6 +663,10 @@ project that is not loaded is refused with `-32017`.
   Mobile Preview tab.
 - **Lifetime:** a playback ends when the phone closes the project (`projects/close`), when its session ends, or
   when the project is no longer loaded on the host.
+
+Beutl on another computer plays a project of the host the same way (`OtherProjectPlayer`). It shows and plays what
+arrives a quarter of a second later, so that a packet can be asked for again, and moves its playhead with the picture
+that it shows. When its user pauses, it therefore seeks back to that picture.
 
 ### Timeline (`timeline`)
 
