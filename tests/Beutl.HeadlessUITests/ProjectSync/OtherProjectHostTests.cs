@@ -1,4 +1,5 @@
 ﻿using System.Reactive.Disposables;
+using System.Text.Json;
 using Avalonia.Headless.NUnit;
 using Beutl.Agents;
 using Beutl.Api.Services;
@@ -135,6 +136,175 @@ public sealed class OtherProjectHostTests
 
         await UntilSameAsync();
         Assert.That(Read(Here), Has.Length.EqualTo(5));
+    }
+
+    // The tab that has the project answers the question while both tabs show it.
+    [AvaloniaTest]
+    public async Task A_question_answered_there_shows_answered_here()
+    {
+        _computers.Bridge.Script = async (request, cancellationToken) =>
+        {
+            await _computers.Bridge.AskQuestionAsync(request, [new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")])], cancellationToken);
+            Answer(request, "Done.");
+        };
+
+        Here.Prompt = "Make the title red";
+        Task sending = Here.SendAsync();
+        await UntilAsync(() => Here.HasActiveQuestion, "Nobody here is asked the question.");
+        await FollowAsync(There, Here.SelectedThreadId!.Value);
+        await UntilAsync(() => There.HasActiveQuestion, "Nobody there is asked the question.");
+
+        AgentQuestionItem question = There.ActiveQuestion!;
+        question.Questions[0].SelectedIndex = 1;
+        question.Advance();
+        await sending.WaitAsync(TestLimits.Hang);
+        await UntilAsync(
+            () => !Here.IsRunning && !There.IsRunning && Here.Timeline.OfType<AgentQuestionItem>().Any() && There.Timeline.OfType<AgentQuestionItem>().Any(),
+            "The question does not end.");
+
+        string answered = Language.AgentStrings.Answered;
+        Assert.Multiple(() =>
+        {
+            // The card is added once its cancelled wait returns, which can be after the text that follows it.
+            Assert.That(Read(Here), Is.EquivalentTo(new[] { "> Make the title red", $"({answered})", "Done." }));
+            Assert.That(Read(There), Is.EqualTo(new[] { "> Make the title red", $"({answered} · Red)", "Done." }));
+            Assert.That(Here.Timeline.OfType<AgentQuestionItem>().Single().WasAnswered, Is.True);
+            Assert.That(There.Timeline.OfType<AgentQuestionItem>().Single().WasAnswered, Is.True);
+        });
+
+        // Both read it the same once it is opened again, without the answers on either card.
+        Guid thread = Here.SelectedThreadId!.Value;
+        foreach (AgentTabViewModel tab in new[] { Here, There })
+        {
+            await tab.NewThreadAsync();
+            await FollowAsync(tab, thread);
+        }
+
+        await UntilSameAsync();
+        Assert.That(Read(Here), Is.EqualTo(new[] { "> Make the title red", $"({answered})", "Done." }));
+    }
+
+    // A caller that does not watch for permissions answered elsewhere goes on after the permission is answered over there.
+    [AvaloniaTest]
+    public async Task A_permission_answered_there_without_a_callback_lets_the_turn_go_on()
+    {
+        AgentPermissionDecision? decided = null;
+        _computers.Bridge.Script = async (request, cancellationToken) =>
+        {
+            decided = await _computers.Bridge.AskPermissionAsync(request, "Write a file", null, cancellationToken);
+            Answer(request, "Done.");
+        };
+        var asked = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbacks = new AgentTurnCallbacks(
+            _ => { },
+            (_, token) =>
+            {
+                var waiting = new TaskCompletionSource<AgentPermissionDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
+                token.Register(() =>
+                {
+                    cancelled.TrySetResult();
+                    waiting.TrySetCanceled(token);
+                });
+                asked.TrySetResult(token);
+                return waiting.Task;
+            },
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        int permissionAnswersTold = 0;
+        void OnTold(string method, JsonElement? parameters)
+        {
+            if (method == RemoteThreadMethods.Event && RemoteJson.FromElement<RemoteThreadEvents>(parameters) is { } news)
+            {
+                Interlocked.Add(ref permissionAnswersTold, news.Events
+                    .Select(entry => entry.Event.Deserialize<AgentTimelineEvent>(AgentTimelineJson.Options))
+                    .OfType<AgentPermissionResolved>()
+                    .Count());
+            }
+        }
+        string project = Path.Combine(_directory, "permission.bep");
+        using var runtime = new OtherProjectAgentRuntime(_computers.Session, project);
+        _computers.Session.Told += OnTold;
+        try
+        {
+            await runtime.LoadProvidersAsync(CancellationToken.None);
+            string providerId = runtime.DefaultProviderId ?? Here.SelectedProvider!.Descriptor.Id;
+            AgentProviderDescriptor provider = runtime.GetProviders().Single(item => item.Id == providerId);
+            AgentThreadMetadata thread = await runtime.CreateThreadAsync(project, provider, "Permission", AgentPermissionMode.Auto);
+            await runtime.LoadTimelineAsync(project, thread.Id);
+            Task<AgentTurnSummary> turn = runtime.RunTurnAsync(new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Ask"), callbacks, CancellationToken.None);
+            await asked.Task.WaitAsync(TestLimits.Hang);
+            await FollowAsync(There, thread.Id);
+            await UntilAsync(() => There.HasActivePermission, "Nobody there is asked for the permission.");
+            There.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
+            await cancelled.Task.WaitAsync(TestLimits.Hang);
+            AgentTurnSummary summary = await turn.WaitAsync(TestLimits.Hang);
+            Assert.Multiple(() =>
+            {
+                Assert.That(decided, Is.EqualTo(AgentPermissionDecision.AllowOnce));
+                Assert.That(summary.Status, Is.EqualTo(AgentTurnStatus.Completed));
+                Assert.That(permissionAnswersTold, Is.EqualTo(1), "The permission answer stopped the session's listeners.");
+            });
+        }
+        finally
+        {
+            _computers.Session.Told -= OnTold;
+        }
+    }
+
+    // The callback is told before the token that closes the card is cancelled, without waiting for either.
+    [AvaloniaTest]
+    public async Task A_question_answered_there_is_told_before_its_token_is_cancelled()
+    {
+        _computers.Bridge.Script = async (request, cancellationToken) =>
+        {
+            await _computers.Bridge.AskQuestionAsync(request, [new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")])], cancellationToken);
+            Answer(request, "Done.");
+        };
+        var asked = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var observed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken askedToken = default;
+        bool told = false, cancelledAtTell = true, answersWereNull = false;
+        var callbacks = new AgentTurnCallbacks(
+            _ => { },
+            (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+            (request, token) =>
+            {
+                askedToken = token;
+                var waiting = new TaskCompletionSource<IReadOnlyDictionary<string, string[]>>(TaskCreationOptions.RunContinuationsAsynchronously);
+                token.Register(() => waiting.TrySetCanceled(token));
+                asked.TrySetResult(token);
+                return waiting.Task;
+            })
+        {
+            QuestionAnsweredElsewhere = (request, answers) =>
+            {
+                told = true;
+                cancelledAtTell = askedToken.IsCancellationRequested;
+                answersWereNull = answers is null;
+                observed.TrySetResult();
+            }
+        };
+        string project = Path.Combine(_directory, "order.bep");
+        using var runtime = new OtherProjectAgentRuntime(_computers.Session, project);
+        await runtime.LoadProvidersAsync(CancellationToken.None);
+        string providerId = runtime.DefaultProviderId ?? Here.SelectedProvider!.Descriptor.Id;
+        AgentProviderDescriptor provider = runtime.GetProviders().Single(item => item.Id == providerId);
+        AgentThreadMetadata thread = await runtime.CreateThreadAsync(project, provider, "Question", AgentPermissionMode.Auto);
+        await runtime.LoadTimelineAsync(project, thread.Id);
+        Task<AgentTurnSummary> turn = runtime.RunTurnAsync(new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Ask"), callbacks, CancellationToken.None);
+        await asked.Task.WaitAsync(TestLimits.Hang);
+        await FollowAsync(There, thread.Id);
+        await UntilAsync(() => There.HasActiveQuestion, "Nobody there is asked the question.");
+        There.ActiveQuestion!.Questions[0].SelectedIndex = 0;
+        There.ActiveQuestion.Advance();
+        await observed.Task.WaitAsync(TestLimits.Hang);
+        Assert.Multiple(() =>
+        {
+            Assert.That(told, Is.True);
+            Assert.That(cancelledAtTell, Is.False, "The token was cancelled before the callback was told.");
+            Assert.That(answersWereNull, Is.True);
+        });
+        await turn.WaitAsync(TestLimits.Hang);
     }
 
     [AvaloniaTest]

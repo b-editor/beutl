@@ -54,11 +54,13 @@ public sealed partial class TimelineTabView : UserControl
         NativeScrollInput.AttachWhileShown(this, attachNativeInput);
         _rulerDrag = new TimelineRulerDrag(() => _mouseFlag = MouseFlags.Free);
         InitializeComponent();
+        // The way to a mark leads through the overview, which has the marks as well.
         AddHandler(PointerPressedEvent, (_, e) =>
         {
-            AgentMarks?.DismissFinished();
+            if (e.Source != Overview) AgentMarks?.DismissFinished();
             EndTurnPlayback(e);
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        InitializeOverview();
         TimelineEditingModeMenu.Populate(EditingModeMenu);
         ShowToolTip(RazorModeButton, Strings.RazorTool, Strings.RazorTool_Description, "timeline.toggleRazorMode");
         ShowToolTip(SlipModeButton, Strings.SlipTool, Strings.SlipTool_Description, "timeline.toggleSlipMode");
@@ -86,6 +88,8 @@ public sealed partial class TimelineTabView : UserControl
         ContentScroll.AddHandler(PointerWheelChangedEvent, ContentScroll_PointerWheelChanged, RoutingStrategies.Tunnel);
         RulerBar.AddHandler(PointerTouchPadGestureMagnifyEvent, OnTimelineMagnify);
         ContentScroll.AddHandler(PointerTouchPadGestureMagnifyEvent, OnTimelineMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(RulerBar, OnSmartMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(ContentScroll, OnSmartMagnify);
         ContentScroll.GestureRecognizers.Add(new PinchGestureRecognizer());
         RulerBar.GestureRecognizers.Add(new PinchGestureRecognizer());
         ContentScroll.AddHandler(PinchEvent, ContentScroll_Pinch);
@@ -122,6 +126,12 @@ public sealed partial class TimelineTabView : UserControl
                 }
             };
         }
+    }
+
+    private void OnSmartMagnify(object? sender, PointerEventArgs e)
+    {
+        ViewModel?.FitAll.Execute();
+        e.Handled = true;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -189,6 +199,7 @@ public sealed partial class TimelineTabView : UserControl
             overlay.SelectionRange = default;
         }
         Scale.SetFrameSelection(null);
+        Overview.Detach();
         ViewModel = null;
         ClearElementViewport();
         _recycledElementViews.Clear();
@@ -203,6 +214,7 @@ public sealed partial class TimelineTabView : UserControl
         ViewModel = vm;
         if (vm.EditorContext is Beutl.Editor.Services.IReadOnlyEditorContext) MakeReadOnly(vm);
         vm.ViewportView = new(this);
+        AttachOverview(vm);
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
         SubscribeNoteRanges(vm);
         SubscribeTurnPlayback(vm);

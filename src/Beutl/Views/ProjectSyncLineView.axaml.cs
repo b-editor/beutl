@@ -1,13 +1,22 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Beutl.ViewModels;
+using FluentAvalonia.Styling;
 
 namespace Beutl.Views;
 
 // How a project is on the computers that share it (ProjectSyncLine), below its name in a list.
 internal sealed partial class ProjectSyncLineView : UserControl
 {
-    public ProjectSyncLineView() => InitializeComponent();
+    public ProjectSyncLineView()
+    {
+        InitializeComponent();
+        OnActualThemeVariantChanged(null, EventArgs.Empty);
+        ActualThemeVariantChanged += OnActualThemeVariantChanged;
+    }
+
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e) =>
+        Classes.Set("highContrast", ActualThemeVariant == FluentAvaloniaTheme.HighContrastTheme);
 
     protected override void OnDataContextChanged(EventArgs e)
     {

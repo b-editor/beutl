@@ -1,5 +1,6 @@
 ﻿using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.Editor;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -43,8 +44,8 @@ internal sealed class OwnScene(HostedExportSettings settings, SceneSnapshot.Scen
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         long size = 0;
         Add(parameters with { Request = default });
-        Add(capture.Scene);
-        foreach (SceneSnapshot.CapturedObject reference in capture.References) Add(reference.Json);
+        AddObject(capture.Scene);
+        foreach (SceneSnapshot.CapturedObject reference in capture.References) AddObject(reference.Json);
         // Expressions can read these.
         Add(capture.Project.Name.Value);
         Add(capture.Project.Variables.Value);
@@ -56,6 +57,10 @@ internal sealed class OwnScene(HostedExportSettings settings, SceneSnapshot.Scen
         }
 
         return new RemoteContent(Convert.ToHexStringLower(hash.GetHashAndReset()), size);
+
+        // Without the fingerprints of the media of a scene. They come from the background some time after it was opened, and only help to
+        // find a file that has moved.
+        void AddObject(JsonObject obj) => Add(obj.Where(member => member.Key != MediaFingerprintFile.SceneProperty).ToArray());
 
         void Add<T>(T part)
         {

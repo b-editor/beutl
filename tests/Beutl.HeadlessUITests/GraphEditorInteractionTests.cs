@@ -19,6 +19,101 @@ namespace Beutl.HeadlessUITests;
 public class GraphEditorInteractionTests
 {
     [AvaloniaTest]
+    [TestCase("key")]
+    [TestCase("box")]
+    [TestCase("tangent")]
+    [TestCase("range")]
+    public async Task SmartMagnify_preserves_the_drag_result(string drag)
+    {
+        var plain = await Drag(false);
+        Assert.That(await Drag(true), Is.EqualTo(plain), drag);
+
+        async Task<object> Drag(bool magnify)
+        {
+            using var graph = await GraphScope.CreateAsync(separateHandles: true, selectAll: drag == "box");
+            var model = graph.Model;
+            model.ShowTransformBox.Value = drag == "box";
+            if (drag == "tangent") model.SelectedView.Value!.SetSelection([graph.Second]);
+            HeadlessTestHelpers.Render();
+            Point first = graph.Position(graph.First), second = graph.Position(graph.Second);
+            Point start = drag switch
+            {
+                "key" => first,
+                "box" => new Point(second.X, first.Y),
+                "tangent" => graph.Handle("ControlPoint2").TranslatePoint(default, graph.Window)!.Value,
+                "range" => second + new Vector(-12, 12),
+                _ => throw new ArgumentOutOfRangeException(nameof(drag))
+            };
+            var modifiers = drag == "range" ? GraphScope.CommandModifier : RawInputModifiers.None;
+            var panel = graph.View.FindControl<Panel>("graphPanel")!;
+            graph.HitTest(start);
+            graph.Window.MouseMove(start, modifiers);
+            graph.Window.MouseDown(start, MouseButton.Left, modifiers);
+            Point middle = start + new Vector(16, -15);
+            graph.Window.MouseMove(middle, modifiers | RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Render();
+            if (magnify)
+                SmartMagnify.Raise(panel, graph.Window.TranslatePoint(middle, panel)!.Value);
+
+            // The next move uses the current scale together with the original press position.
+            Point end = middle + new Vector(1, 0);
+            graph.Window.MouseMove(end, modifiers | RawInputModifiers.LeftMouseButton);
+            graph.Window.MouseUp(end, MouseButton.Left, modifiers);
+            HeadlessTestHelpers.Render();
+            if (magnify && drag == "key")
+                HeadlessCapture.SaveIfRequested(graph.View, nameof(GraphEditorInteractionTests), "smart-drag");
+
+            var curve = (SplineEasing)graph.Second.Easing.Value;
+            bool selected = Selected(graph).Contains(graph.Second);
+            if (!magnify)
+            {
+                Assert.That(drag switch
+                {
+                    "key" => graph.First.Value.Value != 100,
+                    "box" => graph.Second.KeyTime.Value != MediaTime.FromSeconds(1.5),
+                    "tangent" => curve.X2 != 0.75f,
+                    _ => selected
+                }, Is.True, $"The {drag} drag did not take effect.");
+            }
+            return new
+            {
+                First = (graph.First.KeyTime.Value, graph.First.Value.Value),
+                Second = (graph.Second.KeyTime.Value, graph.Second.Value.Value),
+                curve.X2,
+                curve.Y2,
+                Selection = (Selected(graph).Contains(graph.First), selected),
+                Scale = (model.Options.Value.Scale, model.ScaleY.Value),
+                Offset = model.ScrollOffset.Value
+            };
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase("RulerBar")]
+    [TestCase("graphPanel")]
+    [TestCase("verticalScale")]
+    public async Task SmartMagnify_fits_both_axes(string surface)
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        graph.View.Focus();
+        graph.FitAll();
+        HeadlessTestHelpers.Render();
+        var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
+        var model = graph.Model;
+        var fitted = (model.Options.Value.Scale, model.ScaleY.Value, scroll.Offset);
+        model.Options.Value = model.Options.Value with { Scale = fitted.Scale * 2 };
+        model.ScaleY.Value *= 2;
+        HeadlessTestHelpers.Render();
+        for (int i = 0; i < 2; i++)
+        {
+            SmartMagnify.Raise(graph.View.FindControl<Control>(surface)!);
+            if (surface == "graphPanel" && i == 0)
+                HeadlessCapture.SaveIfRequested(graph.View, nameof(GraphEditorInteractionTests), "smart-magnify");
+            Assert.That((model.Options.Value.Scale, model.ScaleY.Value, scroll.Offset), Is.EqualTo(fitted));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Fit_selection_shows_a_key_at_the_end_at_the_left_margin_on_a_wide_view()
     {
         using var graph = await GraphScope.CreateAsync(elementStart: MediaTime.FromSeconds(20));

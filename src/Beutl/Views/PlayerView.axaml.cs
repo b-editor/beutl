@@ -84,6 +84,15 @@ public partial class PlayerView : UserControl
         framePanel.PointerCaptureLost += OnFramePointerCaptureLost;
         framePanel.AddHandler(PointerWheelChangedEvent, OnFramePointerWheelChanged, RoutingStrategies.Tunnel);
         framePanel.AddHandler(PointerTouchPadGestureMagnifyEvent, OnFrameMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(framePanel, (_, e) =>
+        {
+            if (DataContext is not PlayerViewModel player) return;
+            if (player.FrameMatrix.Value != BtlMatrix.Identity)
+                player.RequestPreviewZoom(PreviewZoomAction.Fit);
+            else if (ScreenZoom is { } zoom)
+                ZoomFrameAt(player, (float)(1 / zoom), e.GetPosition(framePanel));
+            e.Handled = true;
+        });
         SetupPointPicking();
         SetupSubjectPicking();
 

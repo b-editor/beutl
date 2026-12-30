@@ -3,12 +3,14 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Api.Clients;
@@ -21,9 +23,12 @@ using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
+using FluentAvalonia.Styling;
 using FluentAvalonia.UI.Controls;
+using FluentIcons.Avalonia.Fluent;
 using SkiaSharp;
 using Bitmap = Beutl.Media.Bitmap;
+using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.HeadlessUITests;
 
@@ -2082,6 +2087,95 @@ public class ProjectListTests
             view.DataContext = null;
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    [AvaloniaTest]
+    public async Task The_whole_text_of_a_row_selected_or_pointed_at_has_the_color_of_the_selection_in_high_contrast()
+    {
+        string selected = await CreateClosedProjectAsync("contrast-selected");
+        string other = await CreateClosedProjectAsync("contrast-other");
+        await SelectAsync(selected);
+        Guid id = Guid.NewGuid();
+        List.Feed.ShowHostedRepositories(
+            [HostedRepository("Cloud project", id, 1)],
+            new Dictionary<string, Guid>(StringComparer.Ordinal) { [selected] = id, [other] = id });
+        using ThemeVariantScope scope = ThemeVariantScope.Use(ThemeVariant.Light);
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        ProjectSyncLine?[] lines =
+        [
+            null,
+            new("Sent", Icon.Checkmark),
+            new("New", Icon.ArrowDownload, IsNew: true),
+            new("Changed on both", Icon.Warning, IsCaution: true),
+        ];
+        try
+        {
+            window.Show();
+            foreach (ThemeVariant theme in (ThemeVariant[])[.. ThemePixels.Themes, ThemeVariant.Light])
+            {
+                Application.Current!.RequestedThemeVariant = theme;
+                foreach (ProjectSyncLine? line in lines)
+                {
+                    // ProjectSyncOverview reads in the background how the projects are, and the list then puts what it says in place
+                    // of these lines.
+                    using IDisposable keptOnSelected = Keep(Entry(selected), line);
+                    using IDisposable keptOnOther = Keep(Entry(other), line);
+                    window.MouseMove(new Point(150, 590));
+                    HeadlessTestHelpers.Render(2);
+                    CaptureIfRequested(window, $"contrast-{theme.Key}-{line?.Text ?? "folder"}");
+                    Color name = Name(selected);
+                    Color[] texts = Below(selected);
+                    Color[] others = Below(other);
+                    ListBoxItem otherRow = Row(other);
+                    window.MouseMove(otherRow.TranslatePoint(new Point(100, otherRow.Bounds.Height / 2), window)!.Value);
+                    HeadlessTestHelpers.Render(2);
+                    Color[] pointedAt = Below(other);
+                    string context = $"{theme}, {line?.Text ?? "folder"}";
+                    Assert.That(otherRow.IsPointerOver, context);
+                    Assert.That(texts, Has.Length.GreaterThanOrEqualTo(3), context);
+                    if (theme == FluentAvaloniaTheme.HighContrastTheme)
+                    {
+                        Assert.That(texts, Is.All.EqualTo(name), context);
+                        Assert.That(others, Has.None.EqualTo(name), context);
+                        Assert.That(Name(other), Is.EqualTo(name), context);
+                        Assert.That(pointedAt, Is.All.EqualTo(name), context);
+                    }
+                    else
+                    {
+                        Assert.That(texts, Is.EqualTo(others), context);
+                        Assert.That(pointedAt, Is.EqualTo(others), context);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Entry(selected).Sync.Value = null;
+            Entry(other).Sync.Value = null;
+            List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+
+        ListBoxItem Row(string file) =>
+            view.GetVisualDescendants().OfType<ListBoxItem>().Single(row => ReferenceEquals(row.DataContext, Entry(file)));
+
+        Color Name(string file) =>
+            ColorOf(Row(file).GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == Entry(file).Name));
+
+        // The icon and label of the repository, then the folder or what the line about other computers shows.
+        Color[] Below(string file) =>
+        [
+            .. Row(file).GetVisualDescendants().OfType<DockPanel>().Single().GetVisualDescendants().OfType<Control>()
+                .Where(control => control is TextBlock or FluentIcon && control.IsEffectivelyVisible)
+                .Select(ColorOf)
+        ];
+
+        static Color ColorOf(Control control) => ((ISolidColorBrush)control.GetValue(TextElement.ForegroundProperty)!).Color;
+
+        static IDisposable Keep(RecentProjectItem item, ProjectSyncLine? line) => item.Sync.Subscribe(_ => item.Sync.Value = line);
     }
 
     private static FAMenuFlyoutItem[] OpenMenu(ListBox list, RecentProjectItem entry, out FAMenuFlyout menu)
