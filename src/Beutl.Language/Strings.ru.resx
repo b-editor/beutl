@@ -995,6 +995,15 @@
   <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
     <value>Открыть в приложении по умолчанию</value>
   </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>Используется</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>Только неиспользуемые</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>Нет неиспользуемых медиафайлов</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Показаны первые файлы: {0}.</value>
   </data>

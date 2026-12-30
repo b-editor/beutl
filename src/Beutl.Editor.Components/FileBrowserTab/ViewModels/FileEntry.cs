@@ -6,6 +6,9 @@ internal readonly record struct FileEntry(string Path, bool IsDirectory, DateTim
     // Listed as a way to the folder alone. What is in it is not looked at, as a drive or a network can take long to answer.
     public bool IsPlace { get; init; }
 
+    // Used by the project, and not there.
+    public bool IsMissing { get; init; }
+
     public static FileEntry Place(string path) => new(path, true) { IsPlace = true };
 
     // A copied file keeps the time of its last change, which can be long ago, and a file that is written again keeps that of

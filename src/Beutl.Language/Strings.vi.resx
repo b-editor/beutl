@@ -995,6 +995,15 @@
   <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
     <value>Mở bằng ứng dụng mặc định</value>
   </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>Đang dùng</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>Chỉ mục chưa dùng</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>Không có phương tiện nào chưa dùng</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Đang hiển thị {0} tệp đầu tiên.</value>
   </data>

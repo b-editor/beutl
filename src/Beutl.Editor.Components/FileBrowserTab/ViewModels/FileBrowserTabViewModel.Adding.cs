@@ -16,6 +16,7 @@ public sealed partial class FileBrowserTabViewModel
 
     internal bool CanAdd(FileSystemItemViewModel item)
         => !item.IsDirectory
+            && !item.IsMissing.Value
             && _editorContext.GetService<Scene>() != null
             && (item.Kind != null || _thumbnails.IsObjectTemplateFile(item.FullPath));
 

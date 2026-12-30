@@ -55,6 +55,14 @@ public partial class FileBrowserTabView
             AddSort(FileBrowserSort.Name, Strings.Name);
             AddSort(FileBrowserSort.Size, Strings.Size);
         }
+        if (viewModel.Page.Value == FileBrowserPage.Project && viewModel.KnowsUse)
+        {
+            menu.Items.Add(new FAMenuFlyoutSeparator());
+            var unused = new FAToggleMenuFlyoutItem { Text = Strings.FileBrowser_UnusedOnly, IsChecked = viewModel.ShowsUnusedOnly.Value, Tag = "UnusedOnly" };
+            UsageTracking.SetFeature(unused, "FileBrowser.UnusedOnly");
+            unused.Click += (_, _) => viewModel.ShowsUnusedOnly.Value = !viewModel.ShowsUnusedOnly.Value;
+            menu.Items.Add(unused);
+        }
 
         OpenedMenu = menu;
         menu.ShowAt(ViewModeButton);
@@ -157,6 +165,17 @@ public partial class FileBrowserTabView
             menu.Items.Add(CreateItem(
                 Strings.Library_AddAtPlayhead, () => _ = AddAsync(targets, entry), Icon.Add, "AddAtPlayhead", tag: "Add"));
         }
+
+        if (isSingle && item.IsMissing.Value && viewModel.CanRelink)
+            menu.Items.Add(CreateItem(MissingMediaStrings.Title, () => _ = viewModel.RelinkAsync(), Icon.Link, "Relink", tag: "Relink"));
+        if (isSingle && viewModel.IsUsed(item))
+        {
+            menu.Items.Add(CreateItem(
+                Strings.Scene3DTabShowOnTimeline, () => viewModel.ShowUsers(item), Icon.Timeline, "ShowOnTimeline", tag: "ShowOnTimeline"));
+        }
+
+        // What follows needs the file.
+        if (targets.Any(target => target.IsMissing.Value)) return menu;
 
         if (isSingle)
         {

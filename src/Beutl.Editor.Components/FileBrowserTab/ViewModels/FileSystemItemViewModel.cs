@@ -77,7 +77,18 @@ public class FileSystemItemViewModel : IDisposable
     }
 
     // What the listing said about it, for the order of the items.
-    internal FileEntry Entry { get; set; }
+    internal FileEntry Entry
+    {
+        get;
+        set
+        {
+            field = value;
+            IsMissing.Value = value.IsMissing;
+        }
+    }
+
+    // Used by the project, and not there.
+    internal ReactivePropertySlim<bool> IsMissing { get; } = new();
 
     // Null for a folder and for a file that cannot be put on the timeline.
     internal FileKind? Kind => IsDirectory ? null : _kind ??= FileKinds.Find(_thumbnails, FullPath);
