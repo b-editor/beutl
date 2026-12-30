@@ -6,8 +6,8 @@ internal interface IFEItem_Custom : IFEItem
 
     CustomFilterEffectOptions Options { get; }
 
-    /// <summary>The clock time of the resource that recorded this continuation, if it was recorded from one.</summary>
-    MediaTime? SourceEvaluationTime { get; }
+    /// <summary>The clock offset of the resource that recorded this continuation, if it was recorded from one.</summary>
+    MediaTime? SourceClockOffset { get; }
 
     void Accepts(CustomFilterEffectContext context);
 

@@ -360,7 +360,8 @@ public sealed partial class FilterEffectExecutor : IDisposable
             customContext.InputSource = inputSource;
         if (continuation is not null)
             customContext.Continuation = new FilterEffectContinuation(
-                customContext, continuation, custom.SourceEvaluationTime ?? _settings.ContinuationSourceTime);
+                customContext, continuation,
+                custom.SourceClockOffset ?? _settings.ContinuationClockOffset ?? MediaTime.Zero);
         if (execution is { CanAccessTarget: true })
             customContext.TargetAccess = new CompositionTargetAccess(execution);
         using RenderExecutionCallbackGuard.Scope guard = ExecutionContext is null

@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Animation;
+using Beutl.Audio;
 using Beutl.Composition;
 using Beutl.Configuration;
 using Beutl.Editor;
@@ -7,6 +8,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Graphics.AudioVisualizers;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Requests;
@@ -21,6 +23,7 @@ using Beutl.NodeGraph.Composition;
 using Beutl.NodeGraph.Nodes;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Beutl.UnitTests.Engine.Audio;
 using Beutl.UnitTests.Engine.Graphics.Rendering;
 using Beutl.UnitTests.TestInfrastructure;
 using SkiaSharp;
@@ -343,97 +346,108 @@ public class SceneInputValueTests
         MediaTime[] innerStarts = [MediaTime.Zero, Seconds(5)];
         MediaTime[] offsets = [MediaTime.Zero, Seconds(1)];
         double[] localTimes = [0, 0.5, 1, 2, 3, 4, 6];
+        (MediaTime Start, MediaTime Offset)[] nestedInnerPlacements =
+        [
+            (MediaTime.Zero, MediaTime.Zero),
+            (Seconds(2), Seconds(3)),
+            (Seconds(2.01), Seconds(3.5)),
+        ];
 
         foreach (MediaTime elementStart in elementStarts)
             foreach (MediaTime innerStart in innerStarts)
                 foreach (MediaTime offset in offsets)
                     foreach (bool nested in new[] { false, true })
-                    {
-                        Scene inner = NewScene("inner", start: innerStart);
-                        var sceneHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
-                        SceneInput innerInput = AddInput(inner, "Fill", sceneHolder, nameof(RectShape.Fill));
-                        var follower = new RectShape
+                        foreach ((MediaTime innerPlacementStart, MediaTime innerPlacementOffset) in
+                                 nested ? nestedInnerPlacements : [(MediaTime.Zero, MediaTime.Zero)])
                         {
-                            Fill = { Expression = new ReferenceExpression<Brush?>(sceneHolder.Id.Value, nameof(RectShape.Fill)) }
-                        };
-                        AddElement(inner, follower, innerStart, Seconds(20));
-
-                        Scene outer = NewScene("outer");
-                        var offsetHolder = new RectShape();
-                        offsetHolder.Width.SetKeyFrameAnimation(CreateKeys((1, 0.1f), (3, 0.5f), (5, 0.9f)));
-                        AddElement(outer, offsetHolder, elementStart, Seconds(20), zIndex: 2);
-                        SceneDrawable placementDrawable;
-                        SceneDrawable? middleInnerDrawable = null;
-                        if (nested)
-                        {
-                            Scene middle = NewScene("middle");
-                            AddProject(outer, middle, inner);
-                            var middleHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
-                            SceneInput middleInput = AddInput(middle, "Fill", middleHolder, nameof(RectShape.Fill));
-                            var middleValueHolder = new RectShape
+                            Scene inner = NewScene("inner", start: innerStart);
+                            var sceneHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
+                            SceneInput innerInput = AddInput(inner, "Fill", sceneHolder, nameof(RectShape.Fill));
+                            var follower = new RectShape
                             {
-                                Fill = { Expression = new ReferenceExpression<Brush?>(middleHolder.Id.Value, nameof(RectShape.Fill)) }
+                                Fill = { Expression = new ReferenceExpression<Brush?>(sceneHolder.Id.Value, nameof(RectShape.Fill)) }
                             };
-                            (_, middleInnerDrawable) = AddPlacement(middle, inner, MediaTime.Zero, Seconds(20),
-                                [CreateValue(innerInput.Id.Value, middleValueHolder, nameof(RectShape.Fill))]);
-                            var outerHolder = new RectShape { Fill = { Value = CreateRuleBrush(offsetHolder.Id.Value) } };
-                            (_, placementDrawable) = AddPlacement(outer, middle, elementStart, Seconds(20), offset: offset,
-                                values: [CreateValue(middleInput.Id.Value, outerHolder, nameof(RectShape.Fill))]);
-                        }
-                        else
-                        {
-                            AddProject(outer, inner);
-                            var placementHolder = new RectShape { Fill = { Value = CreateRuleBrush(offsetHolder.Id.Value) } };
-                            (_, placementDrawable) = AddPlacement(outer, inner, elementStart, Seconds(20), offset: offset,
-                                values: [CreateValue(innerInput.Id.Value, placementHolder, nameof(RectShape.Fill))]);
-                        }
+                            AddElement(inner, follower, innerStart, Seconds(20));
 
-                        var directShape = new RectShape { Fill = { Value = CreateRuleBrush(offsetHolder.Id.Value) } };
-                        AddElement(outer, directShape, elementStart, Seconds(20), zIndex: 1);
-
-                        using var compositor = CreateCompositor(outer);
-                        foreach (double localTime in localTimes)
-                        {
-                            MediaTime frameTime = elementStart + Seconds(localTime);
-                            string combination =
-                                $"start={elementStart.ToSeconds():0.###}s innerStart={innerStart.ToSeconds():0}s "
-                                + $"offset={offset.ToSeconds():0}s nested={nested} local={localTime}s";
-                            CompositionFrame frame;
-                            try
-                            {
-                                frame = compositor.EvaluateGraphics(frameTime);
-                            }
-                            catch (Exception ex)
-                            {
-                                throw new AssertionException($"{combination}: evaluating the frame failed: {ex.Message}", ex);
-                            }
-                            CompositionFrame innerFrame;
+                            Scene outer = NewScene("outer");
+                            var offsetHolder = new RectShape();
+                            offsetHolder.Width.SetKeyFrameAnimation(CreateKeys((1, 0.1f), (3, 0.5f), (5, 0.9f)));
+                            AddElement(outer, offsetHolder, elementStart, Seconds(20), zIndex: 2);
+                            SceneDrawable placementDrawable;
+                            SceneDrawable? middleInnerDrawable = null;
                             if (nested)
                             {
-                                CompositionFrame middleFrame = DrawableResource(frame, placementDrawable).Frame!.Value;
-                                innerFrame = DrawableResource(middleFrame, middleInnerDrawable!).Frame!.Value;
+                                Scene middle = NewScene("middle", start: innerPlacementStart);
+                                AddProject(outer, middle, inner);
+                                var middleHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
+                                SceneInput middleInput = AddInput(middle, "Fill", middleHolder, nameof(RectShape.Fill));
+                                var middleValueHolder = new RectShape
+                                {
+                                    Fill = { Expression = new ReferenceExpression<Brush?>(middleHolder.Id.Value, nameof(RectShape.Fill)) }
+                                };
+                                (_, middleInnerDrawable) = AddPlacement(middle, inner, innerPlacementStart, Seconds(20),
+                                    offset: innerPlacementOffset,
+                                    values: [CreateValue(innerInput.Id.Value, middleValueHolder, nameof(RectShape.Fill))]);
+                                var outerHolder = new RectShape { Fill = { Value = CreateRuleBrush(offsetHolder.Id.Value) } };
+                                (_, placementDrawable) = AddPlacement(outer, middle, elementStart, Seconds(20), offset: offset,
+                                    values: [CreateValue(middleInput.Id.Value, outerHolder, nameof(RectShape.Fill))]);
                             }
                             else
                             {
-                                innerFrame = DrawableResource(frame, placementDrawable).Frame!.Value;
+                                AddProject(outer, inner);
+                                var placementHolder = new RectShape { Fill = { Value = CreateRuleBrush(offsetHolder.Id.Value) } };
+                                (_, placementDrawable) = AddPlacement(outer, inner, elementStart, Seconds(20), offset: offset,
+                                    values: [CreateValue(innerInput.Id.Value, placementHolder, nameof(RectShape.Fill))]);
                             }
-                            var placed = (LinearGradientBrush.Resource)ShapeResource(innerFrame, follower).Fill!;
-                            RectShape.Resource directResource = frame.Objects.OfType<RectShape.Resource>()
-                                .SingleOrDefault(resource => ReferenceEquals(resource.RequireOriginal(), directShape))
-                                ?? throw new AssertionException(
-                                    $"{combination}: no direct shape in the outer frame of {frame.Objects.Length} objects.");
-                            var direct = (LinearGradientBrush.Resource)directResource.Fill!;
-                            Assert.Multiple(() =>
+
+                            var directShape = new RectShape { Fill = { Value = CreateRuleBrush(offsetHolder.Id.Value) } };
+                            AddElement(outer, directShape, elementStart, Seconds(20), zIndex: 1);
+
+                            using var compositor = CreateCompositor(outer);
+                            foreach (double localTime in localTimes)
                             {
-                                Assert.That(placed.Opacity, Is.EqualTo(direct.Opacity).Within(0.01),
-                                    $"{combination}: opacity");
-                                Assert.That(placed.Transform!.Matrix.M31, Is.EqualTo(direct.Transform!.Matrix.M31).Within(0.01),
-                                    $"{combination}: transform");
-                                Assert.That(placed.GradientStops[0].Offset, Is.EqualTo(direct.GradientStops[0].Offset).Within(0.001f),
-                                    $"{combination}: gradient stop");
-                            });
+                                MediaTime frameTime = elementStart + Seconds(localTime);
+                                string combination =
+                                    $"start={elementStart.ToSeconds():0.###}s innerStart={innerStart.ToSeconds():0}s "
+                                    + $"offset={offset.ToSeconds():0}s nested={nested} "
+                                    + $"innerPlacementStart={innerPlacementStart.ToSeconds():0.###}s "
+                                    + $"innerPlacementOffset={innerPlacementOffset.ToSeconds():0.###}s local={localTime}s";
+                                CompositionFrame frame;
+                                try
+                                {
+                                    frame = compositor.EvaluateGraphics(frameTime);
+                                }
+                                catch (Exception ex)
+                                {
+                                    throw new AssertionException($"{combination}: evaluating the frame failed: {ex.Message}", ex);
+                                }
+                                CompositionFrame innerFrame;
+                                if (nested)
+                                {
+                                    CompositionFrame middleFrame = DrawableResource(frame, placementDrawable).Frame!.Value;
+                                    innerFrame = DrawableResource(middleFrame, middleInnerDrawable!).Frame!.Value;
+                                }
+                                else
+                                {
+                                    innerFrame = DrawableResource(frame, placementDrawable).Frame!.Value;
+                                }
+                                var placed = (LinearGradientBrush.Resource)ShapeResource(innerFrame, follower).Fill!;
+                                RectShape.Resource directResource = frame.Objects.OfType<RectShape.Resource>()
+                                    .SingleOrDefault(resource => ReferenceEquals(resource.RequireOriginal(), directShape))
+                                    ?? throw new AssertionException(
+                                        $"{combination}: no direct shape in the outer frame of {frame.Objects.Length} objects.");
+                                var direct = (LinearGradientBrush.Resource)directResource.Fill!;
+                                Assert.Multiple(() =>
+                                {
+                                    Assert.That(placed.Opacity, Is.EqualTo(direct.Opacity).Within(0.01),
+                                        $"{combination}: opacity");
+                                    Assert.That(placed.Transform!.Matrix.M31, Is.EqualTo(direct.Transform!.Matrix.M31).Within(0.01),
+                                        $"{combination}: transform");
+                                    Assert.That(placed.GradientStops[0].Offset, Is.EqualTo(direct.GradientStops[0].Offset).Within(0.001f),
+                                        $"{combination}: gradient stop");
+                                });
+                            }
                         }
-                    }
     }
 
     [Test]
@@ -566,8 +580,8 @@ public class SceneInputValueTests
         {
             Assert.That(shown.Target, Is.Not.Null);
             Assert.That(shown.Target!.RequireOriginal(), Is.SameAs(outerShape));
-            Assert.That(((RectShape.Resource)shown.Target).Opacity, Is.EqualTo(30).Within(0.01),
-                "The target counts from the placed element's start 2 s at the outer frame 5 s.");
+            Assert.That(((RectShape.Resource)shown.Target).Opacity, Is.EqualTo(40).Within(0.01),
+                "With AdjustTimeRange off, the controller's own start counts: inner time 9 s - start 5 s = 4 s, matching the direct layout.");
         });
     }
 
@@ -1658,6 +1672,547 @@ public class SceneInputValueTests
         });
     }
 
+    [Test]
+    public void Continuations_keep_the_clock_of_the_instance_over_chains_and_placements()
+    {
+        float[] shiftAmounts = [1f, 0.5f, 0.25f];
+        for (int ownerCount = 1; ownerCount <= 3; ownerCount++)
+        {
+            for (int stepMask = 0; stepMask < 1 << ownerCount; stepMask++)
+            {
+                float?[] steps = new float?[ownerCount];
+                double totalShift = 0;
+                for (int i = 0; i < ownerCount; i++)
+                {
+                    bool shifts = (stepMask & (1 << i)) != 0;
+                    steps[i] = shifts ? shiftAmounts[i] : null;
+                    if (shifts) totalShift += shiftAmounts[i];
+                }
+
+                double expected = 3 - totalShift;
+                string chain = string.Join(",", steps.Select(step => step is { } shift ? $"shift{shift}" : "pass"));
+
+                foreach (bool nested in new[] { false, true })
+                {
+                    double baseline = RunContinuationChain(steps, nested, [], followerPlaced: false, withPlacement: false)
+                        .ToSeconds();
+                    Assert.That(baseline, Is.EqualTo(expected).Within(1e-6),
+                        $"{chain} nested={nested}: the chain without a placement runs the follower at {expected} s.");
+
+                    for (int ownerMask = 0; ownerMask < 1 << ownerCount; ownerMask++)
+                    {
+                        bool[] ownersPlaced = new bool[ownerCount];
+                        for (int i = 0; i < ownerCount; i++)
+                            ownersPlaced[i] = (ownerMask & (1 << i)) != 0;
+
+                        foreach (bool followerPlaced in new[] { false, true })
+                        {
+                            double observed = RunContinuationChain(steps, nested, ownersPlaced, followerPlaced, withPlacement: true)
+                                .ToSeconds();
+                            double placedExpected = baseline + (followerPlaced ? 2 : 0);
+                            Assert.That(observed, Is.EqualTo(placedExpected).Within(1e-6),
+                                $"{chain} nested={nested} ownersPlaced={Convert.ToString(ownerMask, 2).PadLeft(ownerCount, '0')} "
+                                + $"followerPlaced={followerPlaced} keeps the follower at {placedExpected} s, not {observed} s.");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    [Test]
+    public void Reconciling_an_unchanged_number_without_a_substitution_allocates_nothing()
+    {
+        var shape = new RectShape { Width = { Value = 10 } };
+        using var resource = (RectShape.Resource)shape.ToResource(CompositionContext.Default);
+        var context = new CompositionContext(MediaTime.Zero);
+        float field = 10;
+
+        void ReconcileNumber()
+        {
+            bool versionBumped = false;
+            ResourceReconciler.ReconcileValue(resource, context, shape.Width, ref field, ref versionBumped);
+        }
+
+        for (int i = 0; i < 200; i++)
+            ReconcileNumber();
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        const int Iterations = 2000;
+        for (int i = 0; i < Iterations; i++)
+            ReconcileNumber();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.That(allocated, Is.EqualTo(0),
+            $"{Iterations} reconciles of an unchanged number without a substitution allocated {allocated} bytes.");
+    }
+
+    [Test]
+    public void A_visualizer_of_a_placement_sound_shows_the_same_samples_as_direct()
+    {
+        const int SampleRate = 44100;
+        const int Frames = SampleRate * 10;
+        AudioTestWaves.WithTemporaryWave(SampleRate, Frames, i =>
+        {
+            float level = i / (float)Frames;
+            return (level, level);
+        }, source =>
+        {
+            foreach (MediaTime elementStart in new[] { MediaTime.Zero, Seconds(2) })
+                foreach (MediaTime innerStart in new[] { MediaTime.Zero, Seconds(5) })
+                    foreach (MediaTime offset in new[] { MediaTime.Zero, Seconds(1) })
+                        foreach (string kind in new[] { "waveform", "spectrum", "spectrogram" })
+                        {
+                            string combination =
+                                $"kind={kind} start={elementStart.ToSeconds():0}s "
+                                + $"innerStart={innerStart.ToSeconds():0}s offset={offset.ToSeconds():0}s";
+                            Scene inner = NewScene("inner", start: innerStart);
+                            var holder = CreateAudioVisualizer(kind);
+                            SceneInput input = AddInput(inner, "Source", holder, nameof(AudioVisualizerDrawable.Source));
+                            AudioVisualizerDrawable placed = CreateAudioVisualizer(kind);
+                            placed.Source.Expression = new ReferenceExpression<Sound?>(
+                                holder.Id.Value, nameof(AudioVisualizerDrawable.Source));
+                            AddElement(inner, placed, innerStart, Seconds(20));
+                            Scene outer = NewScene("outer");
+                            AddProject(outer, inner);
+
+                            AudioVisualizerDrawable placementHolder = CreateAudioVisualizer(kind);
+                            placementHolder.TimeRange.Value = new TimeRange(elementStart, Seconds(10));
+                            placementHolder.Source.Value = new SourceSound { Source = { Value = source } };
+                            SceneDrawable placementDrawable;
+                            (_, placementDrawable) = AddPlacement(outer, inner, elementStart, Seconds(10),
+                                offset: offset,
+                                values:
+                                [
+                                    CreateValue(input.Id.Value, placementHolder, nameof(AudioVisualizerDrawable.Source))
+                                ]);
+
+                            AudioVisualizerDrawable direct = CreateAudioVisualizer(kind);
+                            direct.Source.Value = new SourceSound { Source = { Value = source } };
+                            AddElement(outer, direct, elementStart, Seconds(10));
+
+                            using var compositor = CreateCompositor(outer);
+                            CompositionFrame frame = compositor.EvaluateGraphics(elementStart + Seconds(3));
+                            CompositionFrame innerFrame = DrawableResource(frame, placementDrawable).Frame!.Value;
+                            var placedResource = FindResource<AudioVisualizerDrawable.Resource>(innerFrame, placed);
+                            var directResource = FindResource<AudioVisualizerDrawable.Resource>(frame, direct);
+
+                            Assert.That(placedResource.CachedSampleLength, Is.GreaterThan(0), $"{combination}: no placed samples");
+                            Assert.That(directResource.CachedSampleLength, Is.GreaterThan(0), $"{combination}: no direct samples");
+                            if (kind == "spectrum")
+                            {
+                                var placedSpectrum = (AudioSpectrumDrawable.Resource)placedResource;
+                                var directSpectrum = (AudioSpectrumDrawable.Resource)directResource;
+                                float[] placedBars = placedSpectrum.Bars.ToArray();
+                                float[] directBars = directSpectrum.Bars.ToArray();
+                                Assert.That(placedBars, Is.EqualTo(directBars).Within(0.01f),
+                                    $"{combination}: spectrum bars");
+                                Assert.That(placedBars.Max(), Is.GreaterThan(0.01f), $"{combination}: empty bars");
+                            }
+                            else
+                            {
+                                float placedLevel = CachedVisualizerSamples(placedResource).Average();
+                                float directLevel = CachedVisualizerSamples(directResource).Average();
+                                Assert.That(placedLevel, Is.EqualTo(directLevel).Within(0.005f),
+                                    $"{combination}: visualizer level {placedLevel} vs direct {directLevel}");
+                                Assert.That(directLevel, Is.GreaterThan(0.2f), $"{combination}: direct level is too small");
+                            }
+                        }
+        });
+    }
+
+    [Test]
+    public void A_spectrum_of_a_placement_sound_holds_peaks_like_the_direct_visualizer()
+    {
+        const int SampleRate = 44100;
+        const int Frames = SampleRate * 10;
+        AudioTestWaves.WithTemporaryWave(SampleRate, Frames, i =>
+        {
+            float level = 1f - i / (float)Frames;
+            return (level, level);
+        }, source =>
+        {
+            foreach (MediaTime elementStart in new[] { MediaTime.Zero, Seconds(2) })
+                foreach (MediaTime innerStart in new[] { MediaTime.Zero, Seconds(5) })
+                    foreach (MediaTime offset in new[] { MediaTime.Zero, Seconds(1) })
+                    {
+                        string combination =
+                            $"start={elementStart.ToSeconds():0}s innerStart={innerStart.ToSeconds():0}s "
+                            + $"offset={offset.ToSeconds():0}s";
+                        Scene inner = NewScene("inner", start: innerStart);
+                        var holder = CreateAudioVisualizer("spectrum");
+                        SceneInput input = AddInput(inner, "Source", holder, nameof(AudioVisualizerDrawable.Source));
+                        AudioVisualizerDrawable placed = CreateAudioVisualizer("spectrum");
+                        placed.Source.Expression = new ReferenceExpression<Sound?>(
+                            holder.Id.Value, nameof(AudioVisualizerDrawable.Source));
+                        AddElement(inner, placed, innerStart, Seconds(20));
+                        Scene outer = NewScene("outer");
+                        AddProject(outer, inner);
+
+                        AudioVisualizerDrawable placementHolder = CreateAudioVisualizer("spectrum");
+                        placementHolder.TimeRange.Value = new TimeRange(elementStart, Seconds(10));
+                        placementHolder.Source.Value = new SourceSound { Source = { Value = source } };
+                        SceneDrawable placementDrawable;
+                        (_, placementDrawable) = AddPlacement(outer, inner, elementStart, Seconds(10), offset: offset,
+                            values:
+                            [
+                                CreateValue(input.Id.Value, placementHolder, nameof(AudioVisualizerDrawable.Source))
+                            ]);
+
+                        AudioVisualizerDrawable direct = CreateAudioVisualizer("spectrum");
+                        direct.Source.Value = new SourceSound { Source = { Value = source } };
+                        AddElement(outer, direct, elementStart, Seconds(10));
+
+                        using var compositor = CreateCompositor(outer);
+                        var frameRate = new Rational(30, 1);
+                        for (int second = 1; second <= 3; second++)
+                        {
+                            MediaTime time = elementStart + Seconds(second);
+                            CompositionFrame frame = compositor.EvaluateGraphics(time, frameRate);
+                            CompositionFrame innerFrame = DrawableResource(frame, placementDrawable).Frame!.Value;
+                            var placedSpectrum = (AudioSpectrumDrawable.Resource)FindResource<AudioVisualizerDrawable.Resource>(innerFrame, placed);
+                            var directSpectrum = (AudioSpectrumDrawable.Resource)FindResource<AudioVisualizerDrawable.Resource>(frame, direct);
+                            float[] placedBars = placedSpectrum.Bars.ToArray();
+                            float[] directBars = directSpectrum.Bars.ToArray();
+                            Assert.Multiple(() =>
+                            {
+                                Assert.That(placedBars, Is.EqualTo(directBars).Within(0.01f),
+                                    $"{combination} second={second}: spectrum hold bars");
+                                Assert.That(directBars.Max(), Is.GreaterThan(0.05f), $"{combination} second={second}: empty bars");
+                            });
+                        }
+                    }
+        });
+    }
+
+    [Test]
+    public void A_time_controller_target_from_a_placement_matches_the_direct_layout()
+    {
+        MediaTime placementStart = Seconds(2);
+        MediaTime frameTime = Seconds(7);
+        MediaTime[] controllerStarts = [MediaTime.Zero, Seconds(3)];
+        MediaTime[] placementOffsets = [MediaTime.Zero, Seconds(1)];
+        float[] speeds = [100f, 200f];
+        bool[] reverses = [false, true];
+        float[] frameRates = [0f, 24f];
+        bool[] adjusts = [false, true];
+
+        foreach (MediaTime controllerStart in controllerStarts)
+            foreach (MediaTime placementOffset in placementOffsets)
+                foreach (float speed in speeds)
+                    foreach (bool reverse in reverses)
+                        foreach (float frameRate in frameRates)
+                            foreach (bool adjust in adjusts)
+                            {
+                                string combination =
+                                    $"start={controllerStart.ToSeconds():0}s offset={placementOffset.ToSeconds():0}s "
+                                    + $"speed={speed:0} reverse={reverse} frameRate={frameRate:0} adjust={adjust}";
+                                Scene inner = NewScene("inner");
+                                var sceneHolder = new DrawableBrush { Drawable = { Value = new RectShape() } };
+                                SceneInput input = AddInput(inner, "Target", sceneHolder, nameof(DrawableBrush.Drawable));
+                                var placedController = CreateTimeController(controllerStart, speed, reverse, frameRate, adjust);
+                                placedController.Target.Expression = new ReferenceExpression<Drawable?>(
+                                    sceneHolder.Id.Value, nameof(DrawableBrush.Drawable));
+                                Scene outer = NewScene("outer");
+                                AddProject(outer, inner);
+
+                                var placementTarget = new RectShape();
+                                placementTarget.Width.SetKeyFrameAnimation(CreateAnimation(0, 200, 20));
+                                var targetHolder = new DrawableBrush { Drawable = { Value = placementTarget } };
+                                var (_, placement) = AddPlacement(outer, inner, placementStart, Seconds(10),
+                                    offset: placementOffset,
+                                    values: [CreateValue(input.Id.Value, targetHolder, nameof(DrawableBrush.Drawable))]);
+
+                                var directTarget = new RectShape();
+                                directTarget.Width.SetKeyFrameAnimation(CreateAnimation(0, 200, 20));
+                                AddElement(outer, directTarget, placementStart, Seconds(10));
+                                MediaTime directControllerStart = placementStart - placementOffset + controllerStart;
+                                var directController = CreateTimeController(directControllerStart, speed, reverse, frameRate, adjust);
+                                directController.Target.Value = directTarget;
+
+                                MediaTime innerTime = frameTime - placementStart + placementOffset;
+                                ObjectSubstitution? substitution =
+                                    placement.CreateSubstitution(inner, frameTime - innerTime, null);
+                                var placedContext = new CompositionContext(innerTime) { Substitution = substitution };
+                                var directContext = new CompositionContext(frameTime);
+                                float placedWidth = EvaluateControllerTargetWidth(placedController, placedContext);
+                                float directWidth = EvaluateControllerTargetWidth(directController, directContext);
+
+                                Assert.That(placedWidth, Is.EqualTo(directWidth).Within(0.05f),
+                                    $"{combination}: placed {placedWidth} vs direct {directWidth}");
+                            }
+    }
+
+    [TestCase(100f, false)]
+    [TestCase(200f, false)]
+    [TestCase(100f, true)]
+    [TestCase(200f, true)]
+    public void A_time_controller_target_from_a_placement_behind_a_motion_blur_matches_direct(float speed, bool adjust)
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new DrawableBrush { Drawable = { Value = new RectShape() } };
+        SceneInput input = AddInput(inner, "Target", sceneHolder, nameof(DrawableBrush.Drawable));
+        var placedController = new DrawableTimeController
+        {
+            Target =
+            {
+                Expression = new ReferenceExpression<Drawable?>(
+                    sceneHolder.Id.Value, nameof(DrawableBrush.Drawable))
+            },
+            Speed = { Value = speed },
+            AdjustTimeRange = { Value = adjust },
+        };
+        var placedShape = new RectShape
+        {
+            Fill = { Value = new DrawableBrush { Drawable = { Value = placedController } } },
+            FilterEffect = { Value = new MotionBlur { ShutterAngle = { Value = 360 }, Samples = { Value = 4 } } },
+        };
+        AddElement(inner, placedShape, Seconds(3), Seconds(10));
+
+        var directTarget = new RectShape();
+        directTarget.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        var directScene = NewScene("direct");
+        var directController = new DrawableTimeController
+        {
+            Target = { Value = directTarget },
+            Speed = { Value = speed },
+            AdjustTimeRange = { Value = adjust },
+            TimeRange = { Value = new TimeRange(Seconds(5), Seconds(10)) },
+        };
+        var directShape = new RectShape
+        {
+            Fill = { Value = new DrawableBrush { Drawable = { Value = directController } } },
+            FilterEffect = { Value = new MotionBlur { ShutterAngle = { Value = 360 }, Samples = { Value = 4 } } },
+        };
+        AddElement(directScene, directTarget, Seconds(2), Seconds(10));
+        AddElement(directScene, directShape, Seconds(5), Seconds(10));
+
+        var placementTarget = new RectShape();
+        placementTarget.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner, directScene);
+        var outerBrush = new DrawableBrush { Drawable = { Value = placementTarget } };
+        var (_, placement) = AddPlacement(outer, inner, Seconds(2), Seconds(10),
+            values: [CreateValue(input.Id.Value, outerBrush, nameof(DrawableBrush.Drawable))]);
+
+        using var placedCompositor = CreateCompositor(outer);
+        CompositionFrame placedFrame = placedCompositor.EvaluateGraphics(Seconds(7));
+        CompositionFrame innerFrame = DrawableResource(placedFrame, placement).Frame!.Value;
+        float placedOpacity = ControllerTargetOpacity(innerFrame, placedShape);
+
+        using var directCompositor = CreateCompositor(directScene);
+        CompositionFrame directFrame = directCompositor.EvaluateGraphics(Seconds(7));
+        float directOpacity = ControllerTargetOpacity(directFrame, directShape);
+        float expected = (adjust, speed) switch
+        {
+            (true, 100f) => 50f,
+            (true, _) => 100f,
+            (false, 100f) => 20f,
+            _ => 40f,
+        };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(placedOpacity, Is.EqualTo(directOpacity).Within(0.5f),
+                $"speed={speed:0} adjust={adjust}: placed {placedOpacity} vs direct {directOpacity}");
+            Assert.That(directOpacity, Is.EqualTo(expected).Within(0.5f),
+                $"speed={speed:0} adjust={adjust}: the direct layout draws {expected}.");
+        });
+    }
+
+    private static MediaTime RunContinuationChain(
+        IReadOnlyList<float?> steps, bool nested, bool[] ownersPlaced, bool followerPlaced, bool withPlacement)
+    {
+        Scene inner = NewScene(withPlacement ? "inner" : "baseline");
+        Scene outer = withPlacement ? NewScene("outer") : inner;
+        if (withPlacement)
+            AddProject(outer, inner);
+
+        var values = new List<SceneInputValue>();
+        var ownerNodes = new FilterEffect[steps.Count];
+        for (int i = 0; i < steps.Count; i++)
+        {
+            var effect = new ChainContinuationEffect(steps[i]);
+            if (withPlacement && i < ownersPlaced.Length && ownersPlaced[i])
+            {
+                var inputHolder = new RectShape { FilterEffect = { Value = new FilterEffectGroup() } };
+                SceneInput input = AddInput(inner, $"Owner{i}", inputHolder, nameof(RectShape.FilterEffect));
+                var valueHolder = new RectShape { FilterEffect = { Value = effect } };
+                values.Add(CreateValue(input.Id.Value, valueHolder, nameof(RectShape.FilterEffect)));
+                ownerNodes[i] = new FilterEffectPresenter
+                {
+                    Target =
+                    {
+                        Expression = new ReferenceExpression<FilterEffect?>(
+                            inputHolder.Id.Value, nameof(RectShape.FilterEffect))
+                    }
+                };
+            }
+            else
+            {
+                ownerNodes[i] = effect;
+            }
+        }
+
+        StandInProbeEffect observer;
+        FilterEffect followerNode;
+        if (withPlacement && followerPlaced)
+        {
+            var inputHolder = new RectShape { FilterEffect = { Value = new StandInProbeEffect() } };
+            SceneInput input = AddInput(inner, "Follower", inputHolder, nameof(RectShape.FilterEffect));
+            observer = new StandInProbeEffect();
+            var valueHolder = new RectShape { FilterEffect = { Value = observer } };
+            values.Add(CreateValue(input.Id.Value, valueHolder, nameof(RectShape.FilterEffect)));
+            followerNode = new FilterEffectPresenter
+            {
+                Target =
+                {
+                    Expression = new ReferenceExpression<FilterEffect?>(
+                        inputHolder.Id.Value, nameof(RectShape.FilterEffect))
+                }
+            };
+        }
+        else
+        {
+            observer = new StandInProbeEffect();
+            followerNode = observer;
+        }
+
+        var chainGroup = new FilterEffectGroup();
+        if (nested && ownerNodes.Length > 1)
+        {
+            chainGroup.Children.Add(ownerNodes[0]);
+            var group = new FilterEffectGroup();
+            for (int i = 1; i < ownerNodes.Length; i++)
+                group.Children.Add(ownerNodes[i]);
+            chainGroup.Children.Add(group);
+        }
+        else if (nested)
+        {
+            var group = new FilterEffectGroup();
+            group.Children.Add(ownerNodes[0]);
+            chainGroup.Children.Add(group);
+        }
+        else
+        {
+            foreach (FilterEffect owner in ownerNodes)
+                chainGroup.Children.Add(owner);
+        }
+        chainGroup.Children.Add(followerNode);
+
+        var shape = new RectShape { FilterEffect = { Value = chainGroup } };
+        AddElement(inner, shape, MediaTime.Zero, Seconds(10));
+
+        SceneDrawable? placementDrawable = null;
+        if (withPlacement)
+            (_, placementDrawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10), values: [.. values]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(withPlacement ? Seconds(5) : Seconds(3));
+        CompositionFrame chainFrame = withPlacement
+            ? DrawableResource(frame, placementDrawable!).Frame!.Value
+            : frame;
+        FilterEffect.Resource resource = ShapeResource(chainFrame, shape).FilterEffect!;
+        ExecuteFilterEffect(resource);
+
+        Assert.That(observer.Seen, Is.Not.Empty, "The follower ran.");
+        return observer.Seen[^1].Time!.Value;
+    }
+
+    private static void ExecuteFilterEffect(FilterEffect.Resource resource)
+    {
+        var bounds = new Rect(0, 0, 8, 8);
+        using var program = new FilterEffectContext(bounds);
+        program.Apply(resource);
+        using var target = new CpuRenderTarget(new PixelSize(8, 8));
+        target.Value.Canvas.Clear(SKColors.Red);
+        using var targets = new EffectTargets { new(target, bounds) };
+        using var builder = new SKImageFilterBuilder();
+        using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Delivery,
+            RenderRequestPurpose.Frame, null, targetDomain: bounds);
+        executor.Apply(program);
+        executor.Flush();
+    }
+
+    private static AudioVisualizerDrawable CreateAudioVisualizer(string kind)
+        => kind switch
+        {
+            "waveform" => new AudioWaveformDrawable
+            {
+                Width = { Value = 320f },
+                Height = { Value = 80f },
+                WindowSeconds = { Value = 0.2f },
+                Fill = { Value = new SolidColorBrush(Colors.White) },
+            },
+            "spectrum" => new AudioSpectrumDrawable
+            {
+                Width = { Value = 320f },
+                Height = { Value = 80f },
+                FftSize = { Value = 256 },
+                BarCount = { Value = 16 },
+                Smoothing = { Value = 85f },
+                FloorDb = { Value = -60f },
+                FrequencyScale = { Value = FrequencyScale.Linear },
+                Fill = { Value = new SolidColorBrush(Colors.White) },
+            },
+            "spectrogram" => new AudioSpectrogramDrawable
+            {
+                Width = { Value = 320f },
+                Height = { Value = 80f },
+                WindowSeconds = { Value = 0.5f },
+                FftSize = { Value = 256 },
+                TimeColumns = { Value = 8 },
+                FrequencyScale = { Value = FrequencyScale.Linear },
+                Fill = { Value = new SolidColorBrush(Colors.White) },
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        };
+
+    private static float[] CachedVisualizerSamples(AudioVisualizerDrawable.Resource resource)
+    {
+        var field = typeof(AudioVisualizerDrawable.Resource).GetField(
+            "_cachedSamples", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var cache = (float[])field.GetValue(resource)!;
+        return cache[..resource.CachedSampleLength];
+    }
+
+    private static DrawableTimeController CreateTimeController(
+        MediaTime start, float speed, bool reverse, float frameRate, bool adjust)
+        => new()
+        {
+            Speed = { Value = speed },
+            Reverse = { Value = reverse },
+            FrameRate = { Value = frameRate },
+            AdjustTimeRange = { Value = adjust },
+            TimeRange = { Value = new TimeRange(start, Seconds(10)) },
+        };
+
+    private static float EvaluateControllerTargetWidth(
+        DrawableTimeController controller, CompositionContext context)
+    {
+        using var shown = (DrawableTimeController.Resource)controller.ToResource(context);
+        return ((RectShape.Resource)shown.Target!).Width;
+    }
+
+    private static float ControllerTargetOpacity(CompositionFrame frame, RectShape shape)
+    {
+        RectShape.Resource shapeResource = ShapeResource(frame, shape);
+        var blur = (MotionBlur.Resource)shapeResource.FilterEffect!;
+        Assert.That(blur.TimeSamples, Is.Not.Empty, "The motion blur sampled the shape.");
+        return blur.TimeSamples.Average(sample =>
+        {
+            var sampledShape = (RectShape.Resource)sample.Resource!;
+            var brush = (DrawableBrush.Resource)sampledShape.Fill!;
+            var controller = (DrawableTimeController.Resource)brush.Drawable!;
+            return ((RectShape.Resource)controller.Target!).Opacity;
+        });
+    }
+
+    private static T FindResource<T>(CompositionFrame frame, EngineObject original)
+        where T : EngineObject.Resource
+        => frame.Objects.OfType<T>()
+            .Single(resource => ReferenceEquals(resource.RequireOriginal(), original));
+
     private static Scene NewScene(string name, MediaTime? start = null)
     {
         return new Scene(100, 100, name)
@@ -1731,8 +2286,10 @@ public class SceneInputValueTests
         return value;
     }
 
+    private static readonly DecoderRegistry s_audioDecoders = TestMediaHelper.CreateRegistry();
+
     private static SceneCompositor CreateCompositor(Scene scene)
-        => new(scene, TestFonts.RenderServices)
+        => new(scene, new SceneRenderServices(TestFonts.Manager, s_audioDecoders))
         {
             DisableResourceShare = true,
             ForceOriginalSource = true,
@@ -1987,6 +2544,53 @@ internal sealed class ContinuationSamplePrefixEffect : FilterEffect
             context.ContinuationEffect(sampleTime, static (time, execution, continuation) =>
                 continuation.ApplyTo(execution.Targets,
                     new FilterEffectInstance(0, 1, time, time)));
+        }
+    }
+}
+
+[SuppressResourceClassGeneration]
+internal sealed class ChainContinuationEffect(float? shiftSeconds) : FilterEffect
+{
+    public float? ShiftSeconds { get; } = shiftSeconds;
+
+    public override Resource ToResource(CompositionContext context)
+    {
+        var resource = new Resource();
+        bool versionBumped = true;
+        resource.Reconcile(this, context, ref versionBumped);
+        return resource;
+    }
+
+    public new sealed class Resource : FilterEffect.Resource
+    {
+        private MediaTime _time;
+
+        public override bool ControlsContinuation => true;
+
+        public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
+        {
+            base.Reconcile(obj, context, ref versionBumped);
+            _time = context.Time;
+        }
+
+        protected override void ApplyTo(FilterEffectContext context)
+        {
+            var effect = (ChainContinuationEffect)RequireOriginal();
+            context.ContinuationEffect((time: _time, shift: effect.ShiftSeconds),
+                static (state, execution, continuation) =>
+                {
+                    if (state.shift is null)
+                    {
+                        continuation.ApplyTo(execution.Targets);
+                        return;
+                    }
+
+                    FilterEffectInstance template = execution.Instance
+                        ?? new FilterEffectInstance(0, 1, state.time, state.time);
+                    MediaTime time = state.time - MediaTime.FromSeconds(state.shift.Value);
+                    continuation.ApplyTo(execution.Targets,
+                        new FilterEffectInstance(template.Index, template.Count, time, template.OriginTime ?? state.time));
+                });
         }
     }
 }

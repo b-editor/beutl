@@ -65,8 +65,11 @@ internal sealed record FilterEffectExecutionSettings
     /// <summary>The individual input an enclosing continuation is executing, or null outside one.</summary>
     public FilterEffectInstance? Instance { get; init; }
 
-    /// <summary>The clock time of the effect that owns the running continuation, if any.</summary>
-    public MediaTime? ContinuationSourceTime { get; init; }
+    /// <summary>The clock offset of the individual input being executed, if any.</summary>
+    public MediaTime? InstanceClockOffset { get; init; }
+
+    /// <summary>The clock offset of the continuation owner for recordings made outside a resource.</summary>
+    public MediaTime? ContinuationClockOffset { get; init; }
 
     // Per call: the graphics context may first answer after the settings are made.
     public BufferDimensionBudget ResolveBudget()

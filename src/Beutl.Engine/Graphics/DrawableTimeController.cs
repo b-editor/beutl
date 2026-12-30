@@ -57,7 +57,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
     public IExpressionProperty<bool> HoldLastFrame { get; } = Property.CreateExpression<bool>();
 
     private MediaTime CalculateTargetTime(MediaTime currentTime, Resource resource, Drawable? targetDrawable,
-        out bool continuesBeforeStart, out bool beforeTargetStart, MediaTime? originStart = null)
+        out bool continuesBeforeStart, out bool beforeTargetStart)
     {
         continuesBeforeStart = false;
         beforeTargetStart = false;
@@ -70,9 +70,9 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
         if (targetDuration <= MediaTime.Zero)
             return currentTime;
 
-        MediaTime baseTime = currentTime - (originStart ?? TimeRange.Value.Start);
+        MediaTime baseTime = currentTime - TimeRange.Value.Start;
 
-        // 1. AdjustTimeRange: baseTime = currentTime - Target's Start
+        // 1. AdjustTimeRange: baseTime = currentTime - Target's Start, on the target's clock.
         if (resource.AdjustTimeRange)
         {
             baseTime = currentTime - targetStart;
@@ -221,10 +221,13 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                     context.ControllerStartsBeforeTarget |= startsBeforeTarget;
                 }
                 bool hasTargetClock = targetClock is not null && targetDrawable is not null;
-                MediaTime targetCurrentTime = hasTargetClock ? targetClock!.Value.Time : context.Time;
-                MediaTime? originStart = hasTargetClock ? targetDrawable!.TimeRange.Value.Start : null;
-                context.Time = obj.CalculateTargetTime(targetCurrentTime, this, targetDrawable,
-                    out bool continuesBeforeStart, out bool beforeTargetStart, originStart);
+                // The elapsed time off the controller's own start is on the controller's clock; only
+                // AdjustTimeRange counts from the target's start, which is on the target's clock.
+                MediaTime calculationTime = hasTargetClock && AdjustTimeRange
+                    ? targetClock!.Value.Time
+                    : context.Time;
+                context.Time = obj.CalculateTargetTime(calculationTime, this, targetDrawable,
+                    out bool continuesBeforeStart, out bool beforeTargetStart);
                 context.ControllerTarget = context.TimeRemappedTarget = targetDrawable;
                 // Counted from the target's own start, what another element holds runs on that element's clock, which
                 // the cut did not move, so what an outer controller or effect continues stops at this one.

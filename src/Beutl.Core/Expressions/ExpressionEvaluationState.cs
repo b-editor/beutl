@@ -1,4 +1,5 @@
-﻿using Beutl.Logging;
+﻿using System.Runtime.CompilerServices;
+using Beutl.Logging;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl;
@@ -80,9 +81,17 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
     // property can mean, and a range validator would turn infinity into a bound that looks valid.
     public static T RequireFinite(T value)
     {
-        if (value is float single && !float.IsFinite(single) || value is double number && !double.IsFinite(number))
+        if (typeof(T) == typeof(float))
         {
-            throw new ExpressionException($"The expression returned {value}, which is not a finite number.");
+            float single = Unsafe.As<T, float>(ref value);
+            if (!float.IsFinite(single))
+                throw new ExpressionException($"The expression returned {value}, which is not a finite number.");
+        }
+        else if (typeof(T) == typeof(double))
+        {
+            double number = Unsafe.As<T, double>(ref value);
+            if (!double.IsFinite(number))
+                throw new ExpressionException($"The expression returned {value}, which is not a finite number.");
         }
 
         return value;

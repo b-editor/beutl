@@ -14,14 +14,17 @@ public class EvaluationContext(MediaTime time)
     internal MediaTime? StandInTimeOffset { get; set; }
 
     // Only reference objects that are not strings can be the object a stand-in lookup returns.
-    internal static bool IsStandInClockValue(object? value)
-        => value is not null && value is not string && !value.GetType().IsValueType;
+    // Value types have no stand-in clock, so the check stays generic and never boxes them.
+    internal static bool IsStandInClockValue<T>(T value)
+        => !typeof(T).IsValueType && value is not null && value is not string;
 
-    internal StandInClock? GetStandInClock(object? value)
-        => IsStandInClockValue(value) && _standInClocks is { } clocks
-           && clocks.TryGetValue(value!, out StandInClock clock)
+    internal StandInClock? GetStandInClock<T>(T value)
+    {
+        if (!IsStandInClockValue(value)) return null;
+        return _standInClocks is { } clocks && clocks.TryGetValue(value!, out StandInClock clock)
             ? clock
             : null;
+    }
 
     internal void SetStandInClock(object value, StandInClock clock)
     {
@@ -36,10 +39,24 @@ public class EvaluationContext(MediaTime time)
         return previous;
     }
 
-    internal (CoreObject Owner, MediaTime Start, MediaTime Duration)? PreviewTimeRange { get; init; }
+    // Kept in one reference so a context cloned for each effect does not carry the larger nullable tuple.
+    private sealed class PreviewRange(CoreObject owner, MediaTime start, MediaTime duration)
+    {
+        public CoreObject Owner { get; } = owner;
+        public MediaTime Start { get; } = start;
+        public MediaTime Duration { get; } = duration;
+    }
+
+    private PreviewRange? _previewRange;
+
+    internal (CoreObject Owner, MediaTime Start, MediaTime Duration)? PreviewTimeRange
+    {
+        get => _previewRange is { } range ? (range.Owner, range.Start, range.Duration) : null;
+        init => _previewRange = value is { } range ? new PreviewRange(range.Owner, range.Start, range.Duration) : null;
+    }
 
     internal (MediaTime Start, MediaTime Duration)? GetPreviewTimeRange(CoreObject? owner)
-        => PreviewTimeRange is { } range && ReferenceEquals(range.Owner, owner)
+        => _previewRange is { } range && ReferenceEquals(range.Owner, owner)
             ? (range.Start, range.Duration)
             : null;
 }

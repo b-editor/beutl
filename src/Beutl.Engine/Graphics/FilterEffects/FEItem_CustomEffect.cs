@@ -6,7 +6,11 @@ internal record FEItem_CustomEffect<T>(
 {
     public CustomFilterEffectOptions Options { get; init; }
 
-    public MediaTime? SourceEvaluationTime { get; init; }
+    /// <summary>
+    /// How far the clock of the resource that recorded this continuation is from the enclosing scene's clock,
+    /// so an instance time can be mapped between clocks that stay the same distance apart.
+    /// </summary>
+    public MediaTime? SourceClockOffset { get; init; }
 
     /// <summary>
     /// Maps a requested part of the output to the part of the input the callback reads for it, or
