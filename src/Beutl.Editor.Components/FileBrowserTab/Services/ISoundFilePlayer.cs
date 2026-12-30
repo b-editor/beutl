@@ -3,8 +3,12 @@
 // Plays a sound file as it is, without an element or the project. The app has the sound device.
 internal interface ISoundFilePlayer
 {
-    // In place of the sound that was played last, whose playback ends.
+    // In place of what is heard: a sound that was started in any tab, whose playback ends, or a scene in any window.
     ISoundFilePlayback Play(string path);
+
+    // Ends the sound that is heard, in whichever tab it was started, and has closed its file once that is done. isMeant tells by its path
+    // whether it is one that has to end.
+    Task StopAsync(Func<string, bool>? isMeant = null);
 }
 
 // Disposing it stops the sound, and has closed the file once that is done.

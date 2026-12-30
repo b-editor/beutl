@@ -360,6 +360,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
             if (SelectedItems[i].IsDisposed)
                 SelectedItems.RemoveAt(i);
         }
+
+        StopListeningToUnlisted();
     }
 
     private void RefreshItems()

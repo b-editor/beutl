@@ -13,16 +13,19 @@ using Beutl.ViewModels;
 namespace Beutl.Services;
 
 // Plays a file with its own sample rate, in stereo and as loud as an element that nothing was changed on.
-internal sealed class SoundFilePlayer(DecoderRegistry decoders, Func<PreviewSoundDevice>? open = null) : ISoundFilePlayer
+internal sealed class SoundFilePlayer(DecoderRegistry decoders, Action? pauseScenes = null, Func<PreviewSoundDevice>? open = null) : ISoundFilePlayer
 {
     private Playback? _last;
 
-    // Several tabs can list files, also in other windows. One sound is heard at a time.
     public ISoundFilePlayback Play(string path)
     {
-        Interlocked.Exchange(ref _last, null)?.Stop();
+        pauseScenes?.Invoke();
+        _ = StopAsync();
         return _last = new Playback(decoders, open ?? PreviewSoundDevice.Open, path);
     }
+
+    public Task StopAsync(Func<string, bool>? isMeant = null)
+        => _last is { } last && isMeant?.Invoke(last.Path) != false ? last.DisposeAsync().AsTask() : Task.CompletedTask;
 
     private sealed class Playback : ISoundFilePlayback
     {
@@ -37,7 +40,12 @@ internal sealed class SoundFilePlayer(DecoderRegistry decoders, Func<PreviewSoun
         private MediaTime _duration;
 
         public Playback(DecoderRegistry decoders, Func<PreviewSoundDevice> open, string path)
-            => Completion = Task.Run(() => PlayAsync(decoders, open, path, _cancellation.Token));
+        {
+            Path = path;
+            Completion = Task.Run(() => PlayAsync(decoders, open, path, _cancellation.Token));
+        }
+
+        public string Path { get; }
 
         public Task Completion { get; }
 
@@ -88,8 +96,6 @@ internal sealed class SoundFilePlayer(DecoderRegistry decoders, Func<PreviewSoun
             context.Connect(source, panner);
             return panner;
         }
-
-        public void Stop() => _cancellation.Cancel();
 
         public async ValueTask DisposeAsync()
         {

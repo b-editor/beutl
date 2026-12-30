@@ -115,7 +115,7 @@ public sealed partial class FileBrowserTabViewModel
         string[] folders = [.. items.Where(item => item.IsDirectory).Select(folder => Path.TrimEndingDirectorySeparator(folder.FullPath) + Path.DirectorySeparatorChar)];
         items = [.. items.Where(item => !folders.Any(folder => item.FullPath.StartsWith(folder, PathBoundary.Comparison)))];
         if (items.Count == 0) return;
-        using IDisposable closed = await CloseFilesAsync(items.Select(item => item.FullPath));
+        using IDisposable closed = await CloseFilesAsync([.. items.Select(item => item.FullPath)]);
         // After the wait, during which the document can begin to use one of them.
         if (!CanMutateAll(items)) return;
         if (!TryBeginProjectFileWrite(Strings.Delete, out IProjectFileWriteLease? trashWrite))
@@ -509,7 +509,7 @@ public sealed partial class FileBrowserTabViewModel
             .. move ? entries : [],
             .. destinations.Values.Where(file => file.Replaces).Select(file => (Path.Combine(plannedTargetDir, file.Name), false)),
         ];
-        using IDisposable? closed = atStake.Length > 0 ? await CloseFilesAsync(atStake.Select(file => file.Path)) : null;
+        using IDisposable? closed = atStake.Length > 0 ? await CloseFilesAsync([.. atStake.Select(file => file.Path)]) : null;
         if (atStake.Length > 0 && !CanMutateAll(atStake))
             return;
 

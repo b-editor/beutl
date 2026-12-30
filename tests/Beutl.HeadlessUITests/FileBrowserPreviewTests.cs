@@ -162,9 +162,8 @@ public sealed class FileBrowserPreviewTests
         Assert.That(_player.Playbacks[1].IsClosed, Is.True, "Another page is open.");
 
         tab.Browser.ToggleListening(item);
-        tab.Editor.Player.IsPlaying.Value = true;
-        await HeadlessTestHelpers.WaitUntilAsync(() => _player.Playbacks[2].IsClosed);
-        tab.Editor.Player.IsPlaying.Value = false;
+        TestShell.Editor.PlaybackStarted!(tab.Editor);
+        await HeadlessTestHelpers.WaitUntilAsync(() => _player.Playbacks[2].IsClosed && tab.Browser.GetPlayback(item) is null);
 
         // A tree gives way to the list of what is found.
         tab.Browser.RootPath.Value = tab.Root;
@@ -176,6 +175,39 @@ public sealed class FileBrowserPreviewTests
         Assert.That(_player.Playbacks[3].IsClosed, Is.False);
         tab.Browser.SearchText.Value = "nothing";
         Assert.That(_player.Playbacks[3].IsClosed, Is.True);
+
+        // In the tree itself, the file can go.
+        tab.Browser.SearchText.Value = "";
+        tab.Browser.ToggleListening(tab.Browser.TreeRootItems.Single(entry => entry.FileName == "a.wav"));
+        _player.Playbacks[4].LetGo();
+        File.Delete(item.FullPath);
+        await HeadlessTestHelpers.WaitUntilAsync(() => _player.Playbacks[4].IsClosed);
+    }
+
+    // The file of one is in a folder that goes. It is played by another tab.
+    [AvaloniaTest]
+    public async Task Only_a_sound_that_is_affected_stops_for_a_file_operation()
+    {
+        using Tab tab = await Tab.OpenAsync("preview-affected", root =>
+        {
+            WriteWave(Path.Combine(root, "a.wav"), 1);
+            WriteWave(Path.Combine(root, "b.wav"), 1);
+            WriteWave(Path.Combine(Directory.CreateDirectory(Path.Combine(root, "sounds")).FullName, "c.wav"), 1);
+        });
+        tab.Browser.ToggleListening(tab.Item("a.wav"));
+        await tab.Browser.RenameItemAsync(tab.Item("b.wav"), "d.wav");
+        Assert.That(_player.Playbacks[0].IsClosed, Is.False);
+
+        using var other = new FileBrowserTabViewModel(tab.Editor);
+        other.RootPath.Value = tab.Root;
+        tab.Browser.ToggleListening(tab.Item("c.wav"));
+        await other.RenameItemAsync(other.Items.Single(item => item.FileName == "sounds"), "noises");
+        Assert.Multiple(() =>
+        {
+            Assert.That(_player.Playbacks[1].IsClosed, Is.True);
+            Assert.That(File.Exists(Path.Combine(tab.Root, "noises", "c.wav")), Is.True);
+        });
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.Browser.ListeningPath is null);
     }
 
     // Its picture is still being read.
@@ -278,11 +310,12 @@ public sealed class FileBrowserPreviewTests
         string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"pass-{Guid.NewGuid():N}{NumberedDecoder.Extension}");
         File.WriteAllBytes(path, [0]);
         var decoders = new DecoderRegistry(new());
-        decoders.Register(_videos);
+        var videos = new NumberedDecoder();
+        decoders.Register(videos);
         var scrubber = new VideoScrubber(decoders, path, 256, _ => Assert.Fail("Nothing is to be shown."), rest: TestLimits.Hang);
         scrubber.Seek(0.5);
         await scrubber.DisposeAsync();
-        Assert.That(_videos.Opened, Is.Zero);
+        Assert.That(videos.Opened, Is.Zero);
         File.Delete(path);
     }
 
@@ -294,7 +327,7 @@ public sealed class FileBrowserPreviewTests
         try
         {
             var sink = new Sink();
-            var player = new SoundFilePlayer(CreateDecoders(), () => new PreviewSoundDevice(sink));
+            var player = new SoundFilePlayer(CreateDecoders(), open: () => new PreviewSoundDevice(sink));
             await using ISoundFilePlayback playback = player.Play(path);
             Assert.That(playback.Progress, Is.Zero);
             sink.PlayTo(Rate * 3 / 4);
@@ -324,7 +357,7 @@ public sealed class FileBrowserPreviewTests
         string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"two-{Guid.NewGuid():N}.wav");
         WriteWave(path, 30);
         var sinks = new ConcurrentQueue<Sink>();
-        var player = new SoundFilePlayer(CreateDecoders(), () =>
+        var player = new SoundFilePlayer(CreateDecoders(), open: () =>
         {
             sinks.Enqueue(new Sink());
             return new PreviewSoundDevice(sinks.Last());
@@ -349,7 +382,7 @@ public sealed class FileBrowserPreviewTests
         string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"stop-{Guid.NewGuid():N}.wav");
         WriteWave(path, 30);
         var sink = new Sink();
-        ISoundFilePlayback playback = new SoundFilePlayer(CreateDecoders(), () => new PreviewSoundDevice(sink)).Play(path);
+        ISoundFilePlayback playback = new SoundFilePlayer(CreateDecoders(), open: () => new PreviewSoundDevice(sink)).Play(path);
         sink.PlayTo(Rate);
         Assert.That(await TestLimits.UntilAsync(() => playback.Progress > 0), Is.True);
         await playback.DisposeAsync();
@@ -357,7 +390,7 @@ public sealed class FileBrowserPreviewTests
         File.Delete(path);
 
         // What cannot be played says so.
-        ISoundFilePlayback missing = new SoundFilePlayer(CreateDecoders(), () => new PreviewSoundDevice(new Sink())).Play(path);
+        ISoundFilePlayback missing = new SoundFilePlayer(CreateDecoders(), open: () => new PreviewSoundDevice(new Sink())).Play(path);
         Assert.That(async () => await missing.Completion, Throws.Exception);
         await missing.DisposeAsync();
     }
@@ -489,10 +522,14 @@ public sealed class FileBrowserPreviewTests
 
         public ISoundFilePlayback Play(string path)
         {
+            _ = StopAsync();
             var playback = new Playback(path);
             Playbacks.Add(playback);
             return playback;
         }
+
+        public Task StopAsync(Func<string, bool>? isMeant = null)
+            => Playbacks.LastOrDefault() is { } last && isMeant?.Invoke(last.Path) != false ? last.DisposeAsync().AsTask() : Task.CompletedTask;
     }
 
     // Has the file open as a decoder does, which keeps Windows from moving or deleting it.
@@ -510,6 +547,8 @@ public sealed class FileBrowserPreviewTests
         public bool IsClosed { get; private set; }
 
         public void End() => _end.SetResult();
+
+        public void LetGo() => _file.Dispose();
 
         public ValueTask DisposeAsync()
         {

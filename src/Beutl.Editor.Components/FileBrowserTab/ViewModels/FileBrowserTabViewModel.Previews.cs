@@ -11,7 +11,6 @@ namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 // Listening to a sound and looking through a video before they are on the timeline.
 public sealed partial class FileBrowserTabViewModel
 {
-    private readonly SerialDisposable _playerWatch = new();
     private (string Path, ISoundFilePlayback Playback)? _listening;
     private (FileSystemItemViewModel Item, VideoScrubber Scrubber)? _scrubbing;
     private Task _closing = Task.CompletedTask;
@@ -32,22 +31,22 @@ public sealed partial class FileBrowserTabViewModel
         Groups.Skip(1).Select(_ => 0).Merge(SearchText.Skip(1).Select(_ => 0))
             .Subscribe(_ => StopListeningToUnlisted())
             .AddTo(_disposables);
-        _playerWatch.AddTo(_disposables);
     }
 
     private void StopListeningToUnlisted()
     {
+        if (_listening is not { Path: var path }) return;
+
         // The tree is not listed in groups, but what is searched for in it is.
         bool showsTree = Page.Value == FileBrowserPage.Folder && ViewMode.Value == FileBrowserViewMode.Tree && !IsSearching;
-        if (_listening is { Path: var path } && !showsTree
-            && !Groups.Value.Any(group => group.Items.Any(item => item.FullPath == path)))
-        {
+        if (showsTree ? !File.Exists(path) : !Groups.Value.Any(group => group.Items.Any(item => item.FullPath == path)))
             StopListening();
-        }
     }
 
     internal bool CanListen(FileSystemItemViewModel item)
         => item.IsFile && item.Kind == FileKind.Audio && _editorContext.GetService<ISoundFilePlayer>() != null;
+
+    internal string? ListeningPath => _listening?.Path;
 
     // The playback of the file, or null while it is not heard.
     internal ISoundFilePlayback? GetPlayback(FileSystemItemViewModel item)
@@ -61,15 +60,6 @@ public sealed partial class FileBrowserTabViewModel
         if (isHeard || _disposed || _closed > 0 || !CanListen(item)) return;
 
         UsageTelemetry.Current?.Record("tool.command", "FileBrowser", "Listen");
-        // The scene and the file do not play at the same time.
-        if (_editorContext.GetService<IPreviewPlayer>() is { } player)
-        {
-            _ = player.Pause();
-            _playerWatch.Disposable = player.IsPlaying.SkipWhile(playing => playing).Where(playing => playing)
-                .ObserveOnUIDispatcher()
-                .Subscribe(_ => StopListening());
-        }
-
         ISoundFilePlayback playback = _editorContext.GetRequiredService<ISoundFilePlayer>().Play(item.FullPath);
         _listening = (item.FullPath, playback);
         ListeningChanged?.Invoke();
@@ -99,7 +89,6 @@ public sealed partial class FileBrowserTabViewModel
         if (_listening is not { Playback: var playback }) return;
 
         _listening = null;
-        _playerWatch.Disposable = null;
         CloseLater(playback);
         ListeningChanged?.Invoke();
     }
@@ -134,22 +123,28 @@ public sealed partial class FileBrowserTabViewModel
         CloseLater(scrubbing.Scrubber);
     }
 
-    // Lets go of the files that are looked at or listened to, as Windows neither moves nor deletes paths while they are open, and opens
-    // none until the returned handle is disposed, as the pointer is often still over the file.
-    private async Task<IDisposable> CloseFilesAsync(IEnumerable<string> paths)
+    // Lets go of paths, where one of them or a file below it is looked at or listened to, as Windows neither moves nor deletes them while
+    // they are open. Opens none until the returned handle is disposed, as the pointer is often still over the file.
+    private async Task<IDisposable> CloseFilesAsync(IReadOnlyCollection<string> paths)
     {
         _closed++;
-        StopListening();
+        string[] open = [.. new[] { _listening?.Path, _scrubbing?.Item.FullPath }.OfType<string>().Where(IsAffected)];
         StopScrubbing();
+        // Another tab can play it too.
+        if (_editorContext.GetService<ISoundFilePlayer>() is { } player)
+            await player.StopAsync(IsAffected);
         await _closing;
         if (OperatingSystem.IsWindows())
         {
             long start = Stopwatch.GetTimestamp();
-            foreach (string path in paths)
+            foreach (string path in paths.Union(open))
                 await WaitUntilClosedAsync(path, start);
         }
 
         return Disposable.Create(() => _closed--);
+
+        bool IsAffected(string file) => paths.Any(path => file.Equals(path, PathBoundary.Comparison)
+            || file.StartsWith(Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar, PathBoundary.Comparison));
     }
 
     // A decoder in another process lets go of the file a little later, and its picture can still be read. What another app keeps open is
