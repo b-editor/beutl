@@ -1,5 +1,4 @@
-﻿using System.Reactive.Linq;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -347,10 +346,7 @@ public sealed class CornerPinEditingHandleTests
     {
         public async Task Render()
         {
-            var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable subscription = Editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
-            Editor.Player.QueuePreviewRender();
-            await rendered.Task.WaitAsync(TestLimits.Hang);
+            await NewPreviewFrame.RenderAsync(Editor.Player);
             HeadlessTestHelpers.Render(3);
         }
 
