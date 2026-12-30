@@ -995,6 +995,21 @@
   <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
     <value>Mit Standard-App öffnen</value>
   </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>Verwendet</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>Nur nicht verwendete</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>Keine nicht verwendeten Medien</value>
+  </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>Medium des ausgewählten Elements ersetzen</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>Proxy erstellen</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Die ersten {0} Dateien werden angezeigt.</value>
   </data>

@@ -16,6 +16,7 @@ public sealed partial class FileBrowserTabViewModel
 
     internal bool CanAdd(FileSystemItemViewModel item)
         => !item.IsDirectory
+            && !item.IsMissing.Value
             && _editorContext.GetService<Scene>() != null
             && (item.Kind != null || _thumbnails.IsObjectTemplateFile(item.FullPath));
 
@@ -25,7 +26,10 @@ public sealed partial class FileBrowserTabViewModel
         // A suspended editor takes no edits, as with drag and drop.
         if (_disposed || !_editorContext.IsEnabled.Value || _editorContext.GetService<Scene>() is not { } scene) return;
 
-        string[] files = [.. items.Where(CanAdd).Select(item => item.FullPath)];
+        foreach (Scene added in items.Select(item => item.Entry.Scene).OfType<Scene>().ToArray())
+            await AddSceneAsync(added, scene);
+
+        string[] files = [.. items.Where(item => item.IsFile && CanAdd(item)).Select(item => item.FullPath)];
         if (files.Length == 0) return;
 
         (MediaTime start, int layer) = PlayheadPlacement.Find(_editorContext, scene);

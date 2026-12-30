@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Media;
@@ -10,8 +11,8 @@ using MouseFlags = Beutl.Editor.Components.Helpers.TimelineHelper.MouseFlags;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
-// A timeline that is only looked at (IReadOnlyEditorContext): it scrolls and zooms, and its ruler moves the playhead. Nothing on it can be
-// picked or changed.
+// A timeline that is only looked at (IReadOnlyEditorContext): it scrolls and zooms, and a press anywhere on it moves the playhead, as nothing
+// on it can be picked or changed.
 public sealed partial class TimelineTabView
 {
     // Wide enough for the names of the layers, and never for the buttons beside them.
@@ -29,6 +30,9 @@ public sealed partial class TimelineTabView
         DragDrop.SetAllowDrop(TimelinePanel, false);
         // What is over the elements goes to the scroll viewer, which has no ground of its own.
         ContentScroll.Background = Brushes.Transparent;
+        ContentScroll.AddDisposableHandler(PointerPressedEvent, TimelinePanel_PointerPressed).DisposeWith(_disposables);
+        ContentScroll.AddDisposableHandler(PointerMovedEvent, TimelinePanel_PointerMoved).DisposeWith(_disposables);
+        ContentScroll.AddDisposableHandler(PointerReleasedEvent, TimelinePanel_PointerReleased).DisposeWith(_disposables);
         gridSplitter.IsVisible = false;
         vm.HeaderWidth.Value = ReadOnlyHeaderWidth;
         // There is no handle to take a layer by.
@@ -54,9 +58,9 @@ public sealed partial class TimelineTabView
             .DisposeWith(_disposables);
     }
 
-    private void PressReadOnlyRuler(TimelineTabViewModel viewModel, PointerPressedEventArgs e)
+    private void PressReadOnly(TimelineTabViewModel viewModel, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(RulerBar).Properties.IsLeftButtonPressed) return;
+        if (!e.Properties.IsLeftButtonPressed) return;
 
         _mouseFlag = MouseFlags.SeekBarPressed;
         SeekReadOnly(viewModel, e);
