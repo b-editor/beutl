@@ -44,6 +44,33 @@ public sealed partial class AgentThreadStore
         return directory;
     }
 
+    // The folder that holds the project's threads, if it can be told without waiting for a lock; null when the
+    // project file is absent or unreadable and its folder was never seen. A folder that may have moved with the
+    // project's Id is not known.
+    internal string? ProjectDirectoryIfKnown(string projectPath)
+    {
+        string path = CanonicalPath(projectPath);
+        var file = new FileInfo(path);
+        _projectFolders.TryGetValue(path, out var known);
+        if (!file.Exists)
+            return known?.Directory;
+        if (known is not null && known.WriteTime == file.LastWriteTimeUtc && known.Length == file.Length)
+            return known.Directory;
+
+        Guid? id;
+        try
+        {
+            id = ReadProjectId(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return known?.Directory;
+        }
+        string directory = id is { } value ? Path.Combine(_root, value.ToString("N")) : PathDirectory(path);
+        _projectFolders[path] = new(file.LastWriteTimeUtc, file.Length, directory);
+        return directory;
+    }
+
     // Earlier builds kept the threads in a folder named after the project's path; the first use moves them in.
     internal async Task<string> OpenProjectDirectoryAsync(string projectPath)
     {

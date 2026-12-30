@@ -28,14 +28,29 @@ internal static class AgentMentionTokens
         return byToken.ContainsKey(trimmed) ? trimmed : null;
     }
 
-    // baseToken, or else the first of baseToken-2, baseToken-3 and so on, under which taken has no other target.
+    // baseToken, or else the first of baseToken-2, baseToken-3 and so on, under which taken has no other target
+    // through the same spelling, also when a period or colon that Match trims off follows it.
     public static string Unused(
         IReadOnlyDictionary<string, AgentContextMention> taken, AgentContextMention mention, string baseToken)
     {
         string token = baseToken;
-        for (int suffix = 2; taken.TryGetValue(token, out var existing) && !HaveSameTarget(existing, mention); suffix++)
+        for (int suffix = 2; ConflictsWith(taken, mention, token); suffix++)
             token = FormattableString.Invariant($"{baseToken}-{suffix}");
         return token;
+    }
+
+    private static bool ConflictsWith(
+        IReadOnlyDictionary<string, AgentContextMention> taken, AgentContextMention mention, string token)
+    {
+        string normalized = token.TrimEnd('.', ':');
+        foreach (var (name, existing) in taken)
+        {
+            if (HaveSameTarget(existing, mention))
+                continue;
+            if (string.Equals(name.TrimEnd('.', ':'), normalized, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     // text with the tokens that names gives another name under that name.
@@ -51,7 +66,7 @@ internal static class AgentMentionTokens
         return result.ToString();
     }
 
+    // The same mention of the same target, with its saved context, ignores only the name it has in the text.
     private static bool HaveSameTarget(AgentContextMention first, AgentContextMention second)
-        => first.Kind == second.Kind && first.TargetId == second.TargetId && first.Path == second.Path
-            && first.SceneId == second.SceneId && first.ElementId == second.ElementId;
+        => (first with { Token = null }) == (second with { Token = null });
 }

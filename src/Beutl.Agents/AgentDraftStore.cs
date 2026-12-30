@@ -57,12 +57,23 @@ public sealed class AgentDraftStore(string? beutlHome = null)
 
     public async Task<AgentDraftEntry> LoadByKeyAsync(
         string projectPath, string draftKey, CancellationToken cancellationToken = default)
+        => (await LoadVersionedAsync(projectPath, draftKey, cancellationToken).ConfigureAwait(false)).Entry;
+
+    // The entry and the version of the latest save in its storage, read under the same lock.
+    internal async Task<(AgentDraftEntry Entry, long Version)> LoadVersionedAsync(
+        string projectPath, string draftKey, CancellationToken cancellationToken = default)
     {
         string directory = await _threads.OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
+        string canonical = CanonicalPath(projectPath);
         await using var projectLock = await AgentThreadStore.LockAsync(directory, cancellationToken).ConfigureAwait(false);
         var entries = await ReadAsync(Path.Combine(directory, "drafts.json"), cancellationToken).ConfigureAwait(false);
-        return entries.GetValueOrDefault(draftKey) ?? new(null, []);
+        long version;
+        lock (s_failed)
+            version = LatestSavedLocked(directory, canonical, draftKey);
+        return (entries.GetValueOrDefault(draftKey) ?? new(null, []), version);
     }
+
+    internal string? ProjectDirectoryIfKnown(string projectPath) => _threads.ProjectDirectoryIfKnown(projectPath);
 
     internal Task SaveEditAsync(string projectPath, string key, SaveAttempt attempt)
         => UpdateAsync(projectPath, key, entry => entry with { Draft = attempt.Draft }, default, attempt: attempt);
@@ -76,26 +87,26 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     // Reads and writes the draft in one step, under the store's lock, so that what another window saved before is part of
     // what update is given. The newest failed edit that no later save has superseded is the base, or else the file's
     // draft. Returns the draft that was written.
-    internal async Task<AgentDraft?> UpdateByKeyAsync(
+    internal async Task<(AgentDraft? Draft, long Version)> UpdateByKeyAsync(
         string projectPath, string draftKey, Func<AgentDraft?, AgentDraft?> update, CancellationToken cancellationToken = default)
     {
         string directory = await _threads.OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         string canonical = CanonicalPath(projectPath);
         AgentDraft? updated = null;
-        SaveAttempt? baseAttempt = null;
+        long version;
         await using (var projectLock = await AgentThreadStore.LockAsync(directory, cancellationToken).ConfigureAwait(false))
         {
+            version = NextVersion();
             await WriteEntryAsync(Path.Combine(directory, "drafts.json"), draftKey, entry =>
             {
-                baseAttempt = NewestFailed(directory, canonical, draftKey);
+                SaveAttempt? baseAttempt = NewestFailed(directory, canonical, draftKey);
                 AgentDraft? baseDraft = baseAttempt is not null ? baseAttempt.Draft : entry.Draft;
                 updated = update(baseDraft);
                 return entry with { Draft = updated };
             }, cancellationToken).ConfigureAwait(false);
-            if (baseAttempt is not null)
-                MarkSaved(directory, canonical, draftKey, baseAttempt.Version);
+            MarkSaved(directory, canonical, draftKey, version);
         }
-        return updated;
+        return (updated, version);
     }
 
     public Task RecordPromptAsync(

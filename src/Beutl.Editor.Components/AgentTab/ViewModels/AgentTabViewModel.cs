@@ -60,6 +60,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         _sessions.ActivityNotified += OnActivityNotified;
         _sessions.DraftChanged += OnDraftChanged;
         _sessions.FlushingDrafts += FlushDraft;
+        _sessions.LeavingStateChanged += OnLeavingChanged;
         _draftTimer.Tick += OnDraftTimerTick;
         _providerProbe.DisposeWith(_subscriptions);
         host.RuntimeSettingsChanged += OnRuntimeSettingsChanged;
@@ -255,6 +256,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 
         AgentThreadController? controller;
         AgentDraftEntry draft;
+        long draftVersion;
         int recoveries = _sessions.RecoveriesOf(targetDraftKey);
         // Held while it loads, as a controller that no tab shows yet is released once it has nothing left to do, such as
         // after the queue of a project that left has gone into its drafts.
@@ -270,7 +272,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             controller = thread is null ? null : _sessions.GetOrCreate(_host, thread.Id);
             if (controller is not null)
                 await controller.LoadAsync(thread!, ct);
-            draft = await _sessions.LoadDraftByKeyAsync(targetDraftKey, ct);
+            (draft, draftVersion) = await _sessions.LoadDraftVersionedAsync(targetDraftKey, ct);
             ct.ThrowIfCancellationRequested();
             if (controller is not null && _sessions.Find(controller.ThreadId) != controller)
                 return;
@@ -295,12 +297,13 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         ApplyThread(thread is null ? null : _threads.FirstOrDefault(item => item.Id == thread.Id) ?? thread);
         if (Transcript.LimitedTurnId is not null)
             _ = RequestUsageLimitsAsync();
-        await RestoreDraftAsync(draft.Draft, ct);
+        await RestoreDraftAsync(draft.Draft, draftVersion, ct);
         // Unsent messages that went back into the draft while it was read or restored are missing from what was restored.
         while (_sessions.RecoveriesOf(targetDraftKey) != recoveries)
         {
             recoveries = _sessions.RecoveriesOf(targetDraftKey);
-            await RestoreDraftAsync((await _sessions.LoadDraftByKeyAsync(targetDraftKey, ct)).Draft, ct);
+            (draft, draftVersion) = await _sessions.LoadDraftVersionedAsync(targetDraftKey, ct);
+            await RestoreDraftAsync(draft.Draft, draftVersion, ct);
         }
         if (thread is not null && (IsInSight || markRead))
             await _sessions.MarkReadAsync(_host.Runtime, thread.Id, ct);
@@ -483,6 +486,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         _sessions.ActivityNotified -= OnActivityNotified;
         _sessions.DraftChanged -= OnDraftChanged;
         _sessions.FlushingDrafts -= FlushDraft;
+        _sessions.LeavingStateChanged -= OnLeavingChanged;
         _sessions.DetachEditor(_editor);
         CancelDraftSync();
         CancelThreadBodySearch();
@@ -533,6 +537,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             }
         }
     }
+
+    private void OnLeavingChanged() => Post(NotifyAvailability);
 
     private void ReportError(Exception ex)
     {

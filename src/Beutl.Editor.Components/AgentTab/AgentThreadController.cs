@@ -66,8 +66,11 @@ internal sealed partial class AgentThreadController : AgentBindable
     // The provider has ended the turn, which the run follows a moment later.
     public bool HasTurnEnded => _active?.Ended == true;
     public bool CanConfigure => !_closed && !_configuring && !IsRunning;
-    public bool CanSubmit => !_closed && !_configuring && !_project.Lifetime.IsCancellationRequested;
+    public bool CanSubmit => !_closed && !_configuring && !_project.IsLeaving && !_project.Lifetime.IsCancellationRequested;
     public bool CanManageQueue => CanSubmit && !IsSteering;
+    // The project has started or finished leaving; its tabs show again that messages can be sent, or that they cannot.
+    internal void NotifyProjectState() => Notify(nameof(CanSubmit), nameof(CanManageQueue));
+
     public bool HasScheduledMessages => _queue.Any(message => message.SendAt is not null);
     public bool HasBackgroundWork => _host.Runtime.GetBackgroundWork(ThreadId) is not null;
     public string? PredictedMessage => _host.Runtime.GetPredictedMessage(ThreadId);
@@ -328,7 +331,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         }
 
         if (retry is not null && !cancellationToken.IsCancellationRequested)
-            _ = SubmitAsync(retry);
+            _ = SubmitOrRecoverAsync(retry);
     }
 
     public Task SubmitAsync(AgentQueuedMessage message)
@@ -426,6 +429,13 @@ internal sealed partial class AgentThreadController : AgentBindable
         foreach (var message in _queue)
             message.Editor = _project.ResolveEditor(message);
     }
+
+    // A message that is not a new send of the composer, such as a retry or what a usage limit keeps back. While the
+    // project leaves it goes into the draft with the queued messages, so that its text stays instead of being dropped.
+    internal Task SubmitOrRecoverAsync(AgentQueuedMessage message)
+        => CanSubmit ? SubmitAsync(message)
+            : _project.IsLeaving ? _project.RecoverDraftAsync(ThreadId, [message], null)
+            : Task.CompletedTask;
 
     public async Task SteerAsync(AgentQueuedMessage message)
     {

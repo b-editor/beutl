@@ -150,7 +150,7 @@ internal sealed partial class AgentTabViewModel
                 : BuildRetryMessage(provider.Descriptor, asked);
             message.SendAt = sendAt;
             if (goesOn)
-                _ = controller.SubmitAsync(message);
+                _ = controller.SubmitOrRecoverAsync(message);
             else
                 await controller.RewindTurnAsync(turnId, ct, message);
         });

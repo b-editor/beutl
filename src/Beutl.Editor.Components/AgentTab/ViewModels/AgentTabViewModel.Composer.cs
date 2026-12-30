@@ -59,7 +59,7 @@ internal sealed partial class AgentTabViewModel
     public AgentComposerSendKey ComposerSendKey => _host.ComposerSendKey;
     private bool HasPromptContent => !string.IsNullOrWhiteSpace(Prompt) || HasNotes || _attachments.Any(item => item.IsPastedText);
     private bool HasContextCommand => ContextCommand(Prompt) is not null;
-    private bool CanSubmitPrompt => CanManage && ShowComposer && (_controller?.CanSubmit ?? true)
+    private bool CanSubmitPrompt => CanManage && ShowComposer && !_sessions.IsLeaving && (_controller?.CanSubmit ?? true)
         && (HasContextCommand ? CanManageContext : SelectedProvider?.IsAvailable == true && HasPromptContent);
     private bool SendSteers => IsRunning && _host.SteerOnSend;
     public bool CanSend => CanSubmitPrompt && (!SendSteers || CanPromoteQueuedMessage);

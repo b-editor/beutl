@@ -12,6 +12,8 @@ internal sealed partial class AgentTabViewModel
     private bool _draftLoaded;
     private bool _draftDirty;
     private bool _restoringDraft;
+    // The version of the draft state the composer was last based on.
+    private long _draftVersion;
     private CancellationTokenSource? _draftSyncCancellation;
     private readonly List<AgentAttachedFile> _pendingSyncedAttachments = [];
     private int _historyIndex;
@@ -28,7 +30,7 @@ internal sealed partial class AgentTabViewModel
         if (!_draftLoaded || _restoringDraft || _disposed)
             return;
         _draftDirty = true;
-        _sessions.PublishDraft(CurrentDraftKey, CreateDraftSnapshot(), this);
+        _sessions.PublishDraft(CurrentDraftKey, CreateDraftSnapshot(), this, _draftVersion);
         _draftTimer.Stop();
         _draftTimer.Start();
     }
@@ -67,7 +69,7 @@ internal sealed partial class AgentTabViewModel
         AgentDraft? draft = CreateDraftSnapshot();
         try
         {
-            await _sessions.SaveDraftByKeyAsync(draftKey, draft, this);
+            await _sessions.SaveDraftByKeyAsync(draftKey, draft, this, _draftVersion);
             await _sessions.WaitForDraftWritesAsync();
         }
         catch (Exception ex)
@@ -78,11 +80,11 @@ internal sealed partial class AgentTabViewModel
         }
     }
 
-    private void OnDraftChanged(string draftKey, AgentDraft? draft, object? source)
+    private void OnDraftChanged(string draftKey, AgentDraft? draft, object? source, long version)
     {
         if (!Dispatcher.UIThread.CheckAccess())
         {
-            Post(() => OnDraftChanged(draftKey, draft, source));
+            Post(() => OnDraftChanged(draftKey, draft, source, version));
             return;
         }
         if (_disposed || ReferenceEquals(source, this) || !_draftLoaded || draftKey != CurrentDraftKey)
@@ -91,6 +93,7 @@ internal sealed partial class AgentTabViewModel
         _draftTimer.Stop();
         _draftDirty = false;
         CancelDraftSync();
+        _draftVersion = version;
 
         var incomingFiles = draft is null
             ? []
@@ -204,7 +207,7 @@ internal sealed partial class AgentTabViewModel
         _draftSyncCancellation = null;
     }
 
-    private async Task RestoreDraftAsync(AgentDraft? draft, CancellationToken ct)
+    private async Task RestoreDraftAsync(AgentDraft? draft, long version, CancellationToken ct)
     {
         CancelDraftSync();
         _restoringDraft = true;
@@ -212,6 +215,7 @@ internal sealed partial class AgentTabViewModel
         {
             await ApplyComposerDraftAsync(draft?.Prompt, draft?.Mentions, draft?.IncludeSceneContext ?? true,
                 draft?.Attachments ?? [], draft?.Notes, ct, clearExisting: true);
+            _draftVersion = version;
             _draftLoaded = true;
             _draftDirty = false;
         }

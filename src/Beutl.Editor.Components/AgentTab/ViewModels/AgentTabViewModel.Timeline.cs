@@ -180,7 +180,7 @@ internal sealed partial class AgentTabViewModel
                 is { } fork)
             {
                 await LoadThreadAsync(fork, ct);
-                _ = _controller?.SubmitAsync(retry);
+                _ = _controller?.SubmitOrRecoverAsync(retry);
             }
         });
     }
