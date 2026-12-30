@@ -45,14 +45,21 @@ internal sealed class ExtensionComponentRecorder : IDisposable
         {
             // Reserve the position here. The thread pool can start the callbacks in a different order.
             RuntimeComponent component = installer.Component;
+            string packageId = package.Name;
             string id = component.Id;
             var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             Task? previous;
             lock (_pending)
             {
-                // An installation can outlive unregistration. Keep its folder for removal unless another installer owns the ID.
+                // An installation can outlive unregistration. If another installer owns the ID now, record what that installer's
+                // component finds with its package; when none owns it, keep what this installation left for removal.
                 if (_components.Find(id) is { } current && current != installer)
-                    return;
+                {
+                    if (current.Owner is not Extension owner || ExtensionGuard.GetPackage(owner) is not { SideLoad: false } currentPackage)
+                        return;
+                    component = current.Component;
+                    packageId = currentPackage.Name;
+                }
 
                 _pending.TryGetValue(id, out previous);
                 _pending[id] = completed.Task;
@@ -64,7 +71,7 @@ internal sealed class ExtensionComponentRecorder : IDisposable
                 {
                     if (previous != null)
                         await previous.ConfigureAwait(false);
-                    await RecordAsync(component, package.Name).ConfigureAwait(false);
+                    await RecordAsync(component, packageId).ConfigureAwait(false);
                 }
                 finally
                 {

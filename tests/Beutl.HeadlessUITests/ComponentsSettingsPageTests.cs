@@ -369,10 +369,182 @@ public sealed class ComponentsSettingsPageTests
         }
     }
 
-    [TestCase(true, true)]
-    [TestCase(true, false)]
-    [TestCase(false, true)]
-    public async Task A_late_installation_is_recorded_only_if_no_replacement_owns_the_id(bool replace, bool found)
+    [Test]
+    public async Task A_late_installation_records_what_the_current_component_finds()
+    {
+        (bool SameFolder, bool Present, bool Throws)[] combinations =
+        [
+            (true, false, false),
+            (true, false, true),
+            (true, true, false),
+            (true, true, true),
+            (false, false, false),
+            (false, false, true),
+            (false, true, false),
+            (false, true, true),
+        ];
+        int ready = 0;
+        var allReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<string?>[] runs = [.. combinations.Select(combination =>
+            Task.Factory.StartNew(() => RunAsync(combination), CancellationToken.None,
+                TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap())];
+
+        await allReady.Task.WaitAsync(TestLimits.Hang);
+        go.SetResult();
+
+        string?[] problems = await Task.WhenAll(runs).WaitAsync(TestLimits.Hang);
+        string[] failed = [.. problems.Where(problem => problem is not null).Select(problem => problem!)];
+        Assert.That(failed, Is.Empty, string.Join(Environment.NewLine, failed));
+
+        async Task<string?> RunAsync((bool SameFolder, bool Present, bool Throws) combination)
+        {
+            bool sameFolder = combination.SameFolder;
+            bool present = combination.Present;
+            bool throws = combination.Throws;
+            string label = $"folder={(sameFolder ? "same" : "other")}, software there={present}, first lookup={(throws ? "throws" : "answers")}";
+            string home = Directory.CreateTempSubdirectory("beutl-components-late-").FullName;
+            var components = new RuntimeComponentManager(home,
+                () => new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded.")));
+            var pending = new List<Task>();
+            var pendingLock = new object();
+            ExtensionComponentRecorder? recorder = null;
+            TaskCompletionSource? finish = null;
+            TaskCompletionSource? firstAnswer = null;
+            Task<RuntimeComponentResult>? installation = null;
+            try
+            {
+                var owner = new NamedExtension("Tool");
+                ExtensionGuard.SetPackage(owner, new LocalPackage { Name = "Test.Tool" });
+                recorder = new ExtensionComponentRecorder(components, home)
+                {
+                    Schedule = start =>
+                    {
+                        Task task = start();
+                        lock (pendingLock)
+                            pending.Add(task);
+                    }
+                };
+                var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                string oldDirectory = Path.Combine(home, "old");
+                string currentDirectory = sameFolder ? oldDirectory : Path.Combine(home, "current");
+                var old = new ScriptedComponent(
+                    () => Task.FromResult<RuntimeComponentInfo?>(
+                        File.Exists(Path.Combine(oldDirectory, "installed.txt")) ? new("1.0", oldDirectory) : null),
+                    install: async () =>
+                    {
+                        started.SetResult();
+                        await finish.Task.ConfigureAwait(false);
+                        Directory.CreateDirectory(oldDirectory);
+                        File.WriteAllText(Path.Combine(oldDirectory, "installed.txt"), "x");
+                    });
+                RuntimeComponentInstaller oldInstaller = components.Register(old, owner);
+                installation = oldInstaller.InstallAsync(reinstall: true, CancellationToken.None);
+                await started.Task.WaitAsync(TestLimits.Hang);
+                if (Interlocked.Increment(ref ready) == combinations.Length)
+                    allReady.SetResult();
+                await go.Task.WaitAsync(TestLimits.Hang);
+
+                // Stop gives up waiting after three seconds. The installations ignore cancellation.
+                components.Unregister(old);
+
+                if (present)
+                {
+                    Directory.CreateDirectory(currentDirectory);
+                    File.WriteAllText(Path.Combine(currentDirectory, "installed.txt"), "x");
+                }
+
+                int lookups = 0;
+                var firstEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var firstGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                firstAnswer = firstGate;
+                var current = new ScriptedComponent(
+                    () =>
+                    {
+                        if (Interlocked.Increment(ref lookups) == 1)
+                        {
+                            firstEntered.SetResult();
+                            return FirstLookupAsync();
+                        }
+
+                        return Task.FromResult<RuntimeComponentInfo?>(
+                            File.Exists(Path.Combine(currentDirectory, "installed.txt"))
+                                ? new("1.0", currentDirectory)
+                                : null);
+                    },
+                    old.Id);
+
+                int beforeRegistration;
+                lock (pendingLock)
+                    beforeRegistration = pending.Count;
+                components.Register(current, owner);
+                Task registrationLookup;
+                lock (pendingLock)
+                {
+                    Assert.That(pending.Count, Is.EqualTo(beforeRegistration + 1), label);
+                    registrationLookup = pending[^1];
+                }
+
+                await firstEntered.Task.WaitAsync(TestLimits.Hang);
+                firstGate.SetResult();
+                await registrationLookup.WaitAsync(TestLimits.Hang);
+
+                finish.SetResult();
+                RuntimeComponentResult result = await installation.WaitAsync(TestLimits.Hang);
+                Task[] scheduled;
+                lock (pendingLock)
+                    scheduled = [.. pending];
+                await Task.WhenAll(scheduled).WaitAsync(TestLimits.Hang);
+                if (!result.IsInstalled)
+                    return $"{label}: the installation did not finish installed";
+
+                var records = components.Records.GetInstalled()
+                    .Select(record => (record.Id, record.Name, record.PackageId, record.Directory))
+                    .OrderBy(record => record.Id, StringComparer.Ordinal)
+                    .ToArray();
+                RuntimeComponentInfo? found = await current.FindInstalledAsync(CancellationToken.None).WaitAsync(TestLimits.Hang);
+                (string Id, string Name, string PackageId, string Directory)[] expected =
+                    found is { Origin: RuntimeComponentOrigin.Beutl, Directory: { } directory }
+                        ? [(current.Id, current.DisplayName, "Test.Tool", Path.GetFullPath(directory))]
+                        : [];
+                string Recorded() => records.Length == 0
+                    ? "nothing"
+                    : string.Join(", ", records.Select(record => $"{record.Id} at {record.Directory}"));
+                string Found() => expected.Length == 0
+                    ? "nothing"
+                    : string.Join(", ", expected.Select(record => $"{record.Id} at {record.Directory}"));
+                if (!records.SequenceEqual(expected))
+                    return $"{label}: recorded {Recorded()}, but the registered component finds {Found()}";
+                return null;
+
+                async Task<RuntimeComponentInfo?> FirstLookupAsync()
+                {
+                    await firstGate.Task.ConfigureAwait(false);
+                    if (throws)
+                        throw new IOException("Lookup failed.");
+                    return present ? new("1.0", currentDirectory) : null;
+                }
+            }
+            finally
+            {
+                finish?.TrySetResult();
+                firstAnswer?.TrySetResult();
+                if (installation is not null)
+                    await installation.WaitAsync(TestLimits.Hang);
+                Task[] remaining;
+                lock (pendingLock)
+                    remaining = [.. pending];
+                await Task.WhenAll(remaining).WaitAsync(TestLimits.Hang);
+                recorder?.Dispose();
+                components.Dispose();
+                Directory.Delete(home, recursive: true);
+            }
+        }
+    }
+
+    [Test]
+    public async Task A_late_installation_without_a_replacement_keeps_the_folder()
     {
         var owner = new NamedExtension("Tool");
         ExtensionGuard.SetPackage(owner, new LocalPackage { Name = "Test.Tool" });
@@ -382,7 +554,7 @@ public sealed class ComponentsSettingsPageTests
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         string oldDirectory = Path.Combine(_home, "old");
         var old = new ScriptedComponent(
-            () => Task.FromResult<RuntimeComponentInfo?>(finish.Task.IsCompleted && found ? new("1.0", oldDirectory) : null),
+            () => Task.FromResult<RuntimeComponentInfo?>(finish.Task.IsCompleted ? new("1.0", oldDirectory) : null),
             install: () =>
             {
                 started.SetResult();
@@ -391,17 +563,11 @@ public sealed class ComponentsSettingsPageTests
         RuntimeComponentInstaller installer = _components.Register(old, owner);
         Task<RuntimeComponentResult> installation = installer.InstallAsync(reinstall: true, CancellationToken.None);
         RuntimeComponentResult result;
-        var current = new FakeComponent(Path.Combine(_home, "current"), old.Id);
         try
         {
             await started.Task.WaitAsync(TestLimits.Hang);
             // Stop gives up waiting after three seconds. The installation ignores cancellation.
             _components.Unregister(old);
-            if (replace)
-            {
-                current.Put();
-                _components.Register(current, owner);
-            }
         }
         finally
         {
@@ -412,7 +578,7 @@ public sealed class ComponentsSettingsPageTests
 
         Assert.That(result.IsInstalled, Is.True);
         Assert.That(_components.Records.GetInstalled().Select(record => record.Directory),
-            Is.EqualTo(new[] { replace ? current.Directory : oldDirectory }));
+            Is.EqualTo(new[] { oldDirectory }));
     }
 
     private sealed class ScriptedComponent(Func<Task<RuntimeComponentInfo?>> find, string id = "tool",
