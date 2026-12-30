@@ -29,13 +29,13 @@ internal sealed class VideoScrubber : IAsyncDisposable
     private int _place = -1;
 
     // show is called on another thread, with pictures that fit in a square of size pixels.
-    public VideoScrubber(DecoderRegistry decoders, string path, int size, Action<Bitmap> show)
+    public VideoScrubber(DecoderRegistry decoders, string path, int size, Action<Bitmap> show, TimeSpan? rest = null)
     {
         _decoders = decoders;
         _path = path;
         _size = size;
         _show = show;
-        _reading = Task.Run(ReadAsync);
+        _reading = Task.Run(() => ReadAsync(rest ?? s_rest));
     }
 
     // From 0 to 1.
@@ -46,12 +46,12 @@ internal sealed class VideoScrubber : IAsyncDisposable
             _sought.Release();
     }
 
-    private async Task ReadAsync()
+    private async Task ReadAsync(TimeSpan rest)
     {
         CancellationToken token = _cancellation.Token;
         try
         {
-            await Task.Delay(s_rest, token).ConfigureAwait(false);
+            await Task.Delay(rest, token).ConfigureAwait(false);
             // As on the timeline: a proxy is quicker, where there is one.
             using MediaReader? reader = _decoders.OpenMediaFile(
                 _path, new MediaOptions(MediaMode.Video) { IsBackground = true, PreferProxy = true, VideoThumbnailHeight = _size });

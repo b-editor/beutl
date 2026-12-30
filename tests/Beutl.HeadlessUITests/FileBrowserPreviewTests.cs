@@ -248,7 +248,7 @@ public sealed class FileBrowserPreviewTests
         File.WriteAllBytes(path, [0]);
         var decoders = new DecoderRegistry(new());
         decoders.Register(_videos);
-        var scrubber = new VideoScrubber(decoders, path, 256, _ => Assert.Fail("Nothing is to be shown."));
+        var scrubber = new VideoScrubber(decoders, path, 256, _ => Assert.Fail("Nothing is to be shown."), rest: TestLimits.Hang);
         scrubber.Seek(0.5);
         await scrubber.DisposeAsync();
         Assert.That(_videos.Opened, Is.Zero);
@@ -267,10 +267,10 @@ public sealed class FileBrowserPreviewTests
             await using ISoundFilePlayback playback = player.Play(path);
             Assert.That(playback.Progress, Is.Zero);
             sink.PlayTo(Rate * 3 / 4);
-            await WaitAsync(() => playback.Progress >= 0.5);
+            Assert.That(await TestLimits.UntilAsync(() => playback.Progress >= 0.5), Is.True);
             Assert.That(playback.Completion.IsCompleted, Is.False);
             sink.PlayTo(Rate * 2);
-            await playback.Completion.WaitAsync(TimeSpan.FromSeconds(10));
+            await playback.Completion.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(sink.Rates, Is.EqualTo(new[] { Rate }));
@@ -294,7 +294,7 @@ public sealed class FileBrowserPreviewTests
         var sink = new Sink();
         ISoundFilePlayback playback = new SoundFilePlayer(CreateDecoders(), () => new PreviewSoundDevice(sink)).Play(path);
         sink.PlayTo(Rate);
-        await WaitAsync(() => playback.Progress > 0);
+        Assert.That(await TestLimits.UntilAsync(() => playback.Progress > 0), Is.True);
         await playback.DisposeAsync();
         Assert.That(sink.HasStopped, Is.True);
         File.Delete(path);
@@ -310,12 +310,6 @@ public sealed class FileBrowserPreviewTests
         var decoders = new DecoderRegistry(new());
         decoders.Register(BuiltInDecoders.Wave);
         return decoders;
-    }
-
-    private static async Task WaitAsync(Func<bool> condition)
-    {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        while (!condition()) await Task.Delay(5, limit.Token);
     }
 
     private static T Part<T>(Visual entry, string name)
