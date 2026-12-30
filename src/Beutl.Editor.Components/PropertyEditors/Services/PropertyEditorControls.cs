@@ -207,6 +207,12 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         }
 
         if (context is PropertyEditorViewModel animated) ShowMovement(editor, animated);
+        if (context is PropertyEditorViewModel placed && PropertyEditorMenu.PlacedSceneInputCommandsOf(placed.LinkedFrom ?? placed) is { } input)
+        {
+            editor[!PropertyEditor.NameMarkProperty] = input.IsChanged
+                .Select(isChanged => isChanged ? MessageStrings.SceneInput_ChangedInPlacement : null)
+                .ToBinding();
+        }
 
         var menu = new PropertyEditorMenu { IsField = true, ShowsAtRest = editor.EditsNumbers };
         editor.MenuContent = menu;

@@ -236,6 +236,9 @@
   <data name="DeleteSceneInput" xml:space="preserve">
     <value>删除场景输入</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>恢复为场景的值</value>
+  </data>
   <data name="MoveSceneInput" xml:space="preserve">
     <value>移动场景输入</value>
   </data>

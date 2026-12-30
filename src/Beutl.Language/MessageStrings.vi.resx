@@ -433,6 +433,9 @@ Bạn có muốn khởi động lại ứng dụng không?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Đã liên kết với đầu vào của cảnh "{0}"</value>
   </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Chỉ thay đổi ở vị trí đặt cảnh này</value>
+  </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>Thêm đầu vào bằng cách nhấp vào thuộc tính cần liên kết. Bạn cũng có thể chọn "Liên kết với đầu vào của cảnh" trong menu của thuộc tính.</value>
   </data>

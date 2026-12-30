@@ -236,6 +236,9 @@
   <data name="DeleteSceneInput" xml:space="preserve">
     <value>Excluir entrada da cena</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Voltar ao valor da cena</value>
+  </data>
   <data name="MoveSceneInput" xml:space="preserve">
     <value>Mover entrada da cena</value>
   </data>

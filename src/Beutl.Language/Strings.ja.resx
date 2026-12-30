@@ -1239,6 +1239,9 @@
   <data name="SceneInputs" xml:space="preserve">
     <value>シーンの入力</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>シーンの値に戻す</value>
+  </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>接続先を表示…</value>
   </data>

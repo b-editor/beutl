@@ -433,6 +433,9 @@ Deseja reiniciar o aplicativo?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Vinculado à entrada da cena "{0}"</value>
   </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Alterado somente neste posicionamento da cena</value>
+  </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>Adicione uma entrada clicando na propriedade a ser vinculada. Também é possível usar "Vincular à entrada da cena" no menu de uma propriedade.</value>
   </data>
