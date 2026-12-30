@@ -120,6 +120,20 @@ public sealed class OtherProjectPreviewTests
 
     private static string? ReadNotice() => Shown.Notice.Value?.Text;
 
+    // The panes take some passes of the layout to get their sizes.
+    private Task UntilFittedAsync()
+    {
+        double last = 0;
+        return UntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render(2);
+            double width = Shown.Timeline.ViewportWidth.Value, before = last;
+            last = width;
+            double end = MediaTime.FromSeconds(Operated.Timeline.Duration).TimeToPixel(Shown.Timeline.Options.Value.Scale);
+            return width == before && end > width / 2 && end < width;
+        }, "The timeline does not show the whole scene");
+    }
+
     [AvaloniaTest]
     public async Task The_frames_and_the_playhead_show_what_plays()
     {
@@ -161,8 +175,9 @@ public sealed class OtherProjectPreviewTests
 
         var timeline = _window.Window.GetVisualDescendants().OfType<TimelineTabView>().Single();
         Border ruler = timeline.FindControl<Border>("RulerBar")!;
-        float scale = Shown.Timeline.Options.Value.Scale;
-        Point At(double seconds) => ruler.TranslatePoint(new Point(MediaTime.FromSeconds(seconds).TimeToPixel(scale), 10), _window.Window)!.Value;
+        await UntilFittedAsync();
+        Point At(double seconds)
+            => ruler.TranslatePoint(new Point(MediaTime.FromSeconds(seconds).TimeToPixel(Shown.Timeline.Options.Value.Scale), 10), _window.Window)!.Value;
         _window.Window.MouseDown(At(6), MouseButton.Left);
         await UntilAskedAsync("seek 6");
         _window.Window.MouseMove(At(8), RawInputModifiers.LeftMouseButton);
@@ -300,13 +315,10 @@ public sealed class OtherProjectPreviewTests
     public async Task The_timeline_shows_the_whole_scene_until_the_user_zooms()
     {
         await OpenAsync();
-        double End() => MediaTime.FromSeconds(Operated.Timeline.Duration).TimeToPixel(Shown.Timeline.Options.Value.Scale);
-        double width = Shown.Timeline.ViewportWidth.Value;
-        Assert.That(End(), Is.GreaterThan(width / 2).And.LessThan(width));
-
+        await UntilFittedAsync();
         Operated.Show(CreateTimeline(48));
         await UntilAsync(() => Shown.Timeline.Scene.Duration.Value == MediaTime.FromSeconds(48), "The scene is not longer");
-        Assert.That(End(), Is.GreaterThan(width / 2).And.LessThan(width));
+        await UntilFittedAsync();
 
         Shown.Timeline.Options.Value = Shown.Timeline.Options.Value with { Scale = 1 };
         Operated.Show(CreateTimeline(24));
