@@ -92,9 +92,6 @@
             <Style Selector="Border#border.group">
                 <Setter Property="CornerRadius" Value="5" />
             </Style>
-            <Style Selector="Border#border.group Border#selectionRing">
-                <Setter Property="CornerRadius" Value="4" />
-            </Style>
             <Style Selector="Border#border.selected">
                 <Setter Property="BorderBrush" Value="{DynamicResource TextControlForeground}" />
             </Style>
@@ -522,32 +519,11 @@
                 </Panel>
             </v:ElementNameHost>
 
-            <!--  With the border, two pixels around a selected element.  -->
-            <Border x:Name="selectionRing"
-                    BorderBrush="{DynamicResource TextControlForeground}"
-                    BorderThickness="1"
-                    IsHitTestVisible="False"
-                    IsVisible="{Binding IsSelected.Value}">
-                <Border.Styles>
-                    <Style Selector="Border#selectionRing">
-                        <Setter Property="CornerRadius" Value="3" />
-                    </Style>
-                </Border.Styles>
-            </Border>
-
-            <!--  The same around the element that takes what is dragged.  -->
-            <Border x:Name="dropRing"
-                    BorderBrush="{DynamicResource AccentBrush}"
-                    BorderThickness="1"
-                    CornerRadius="3"
-                    IsHitTestVisible="False"
-                    IsVisible="{Binding IsDropTarget.Value}" />
-
             <!--  What an agent has just changed: a ring and its sign on the last one, and a dot on those before it.  -->
             <Panel x:Name="agentMark"
                    IsHitTestVisible="False"
                    IsVisible="{Binding AgentMark.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <!--  Over the border, or within the ring of a selected element.  -->
+                <!--  Over the border, or within that of a selected element.  -->
                 <Border x:Name="agentRing"
                         BorderBrush="{Binding AgentMark.Value.Brush}"
                         BorderThickness="2"
@@ -559,8 +535,8 @@
                             <Setter Property="CornerRadius" Value="{DynamicResource TimelineElementCornerRadius}" />
                         </Style>
                         <Style Selector="Border#agentRing.selected">
-                            <Setter Property="Margin" Value="1" />
-                            <Setter Property="CornerRadius" Value="2" />
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="CornerRadius" Value="3" />
                         </Style>
                     </Border.Styles>
                 </Border>

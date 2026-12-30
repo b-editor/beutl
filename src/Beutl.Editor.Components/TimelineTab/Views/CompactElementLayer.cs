@@ -124,7 +124,7 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
             context.FillRectangle(mark.Brush, bounds.Deflate(new Thickness(0, 1)));
         else
         {
-            double inset = isSelected && bounds.Width > 8 ? 3 : 1;
+            double inset = isSelected && bounds.Width > 8 ? 2 : 1;
             context.DrawRectangle(null, new ImmutablePen(mark.Brush.ToImmutable(), 2), bounds.Deflate(new Thickness(inset, 1 + inset)), 3, 3);
         }
     }
@@ -134,7 +134,7 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
     {
         IBrush brush = FindBrush("TextControlForeground", Brushes.White);
         if (_selectionPen is null || !ReferenceEquals(_selectionPen.Brush, brush))
-            _selectionPen = new Pen(brush, 2);
+            _selectionPen = new Pen(brush);
         return _selectionPen;
     }
 

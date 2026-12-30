@@ -245,8 +245,8 @@ public sealed class ElementNameTests
 
         host.Model.SelectElement(host.Model.GetViewModelFor(Find(host, "box"))!);
         HeadlessTestHelpers.Render(3);
-        Assert.That(GetBrightness(ReadPixel(host, host.Content.TranslatePoint(new AvaPoint(15, 52), host.Window)!.Value)), Is.GreaterThan(600),
-            "The outline of a selected one is light on the dark theme.");
+        Assert.That(GetBrightness(At(51)), Is.GreaterThan(600), "The outline of a selected one is light on the dark theme.");
+        Assert.That(At(52), Is.EqualTo(box), "It is 1 px wide.");
         host.Model.ClearSelected();
         HeadlessTestHelpers.Render(3);
 
@@ -267,7 +267,8 @@ public sealed class ElementNameTests
         Assert.That(Middle(2), Is.Not.EqualTo(box));
 
         // The elements are from 3 to 27 px on rows of 25 px.
-        (int, int, int) Middle(int row) => ReadPixel(host, host.Content.TranslatePoint(new AvaPoint(15, (row * 25) + 12), host.Window)!.Value);
+        (int, int, int) Middle(int row) => At((row * 25) + 12);
+        (int, int, int) At(int y) => ReadPixel(host, host.Content.TranslatePoint(new AvaPoint(15, y), host.Window)!.Value);
     }
 
     // The color in the middle of the element's height.
