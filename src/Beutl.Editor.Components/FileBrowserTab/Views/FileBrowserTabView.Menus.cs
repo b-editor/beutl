@@ -175,7 +175,7 @@ public partial class FileBrowserTabView
         if (isSingle && item.Entry.Scene != null)
             menu.Items.Add(CreateItem(Strings.Open, () => viewModel.OpenScene(item), Icon.Open, "OpenScene", tag: "OpenScene"));
         if (isSingle && item.IsMissing.Value && viewModel.CanRelink)
-            menu.Items.Add(CreateItem(MissingMediaStrings.Title, () => _ = viewModel.RelinkAsync(), Icon.Link, "Relink", tag: "Relink"));
+            menu.Items.Add(CreateItem(MissingMediaStrings.Title, () => _ = viewModel.RelinkAsync(item), Icon.Link, "Relink", tag: "Relink"));
         if (isSingle && viewModel.IsUsed(item))
         {
             menu.Items.Add(CreateItem(

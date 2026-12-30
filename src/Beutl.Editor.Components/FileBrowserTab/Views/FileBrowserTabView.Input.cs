@@ -60,7 +60,7 @@ public partial class FileBrowserTabView
         if (ViewModel is not { } viewModel) return;
 
         if (item.IsMissing.Value)
-            await viewModel.RelinkAsync();
+            await viewModel.RelinkAsync(item);
         else if (item.Entry.Scene != null && !viewModel.AddsOnDoubleClick)
             viewModel.OpenScene(item);
         else if (!item.IsDirectory && viewModel.AddsOnDoubleClick && viewModel.CanAdd(item))

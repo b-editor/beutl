@@ -13,6 +13,7 @@ using Beutl.Language;
 using Beutl.Media.Proxy;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
@@ -109,8 +110,58 @@ public sealed class FileBrowserUseTests
             project.Items.Add(closed);
         await tab.WaitForUseAsync(image, true);
 
+        // An edit of the open scene does not look at the closed one again.
+        var use = (ProjectMediaUse)editor.GetRequiredService<IProjectMediaUse>();
+        int scanned = use.ScannedScenes;
+        await AddAsync(editor, Image(root, "open.png"));
+        editor.Scene.Children.Single().Start.Value = MediaTime.FromSeconds(1);
+        use.GetUses();
+        Assert.That(use.ScannedScenes, Is.EqualTo(scanned));
+
         closed.Children.Remove(element);
         await tab.WaitForUseAsync(image, false);
+    }
+
+    [AvaloniaTest]
+    public async Task A_file_that_is_gone_from_another_scene_leads_to_that_scene()
+    {
+        (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("use-gone-elsewhere");
+        string root = TestShell.ProjectRoot(editor);
+        string gone = Path.Combine(_outside, "gone.png");
+        var other = new Scene(320, 240, "Other") { Uri = new Uri(Path.Combine(root, "other", "other.scene")) };
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Uri = new Uri(Path.Combine(root, "other", "a.belm")) };
+        element.Objects.Add(new SourceImage { Source = { Value = ImageSource.Open(gone) } });
+        other.Children.Add(element);
+        using (TestShell.Editor.SuppressProjectItemActivation())
+            project.Items.Add(other);
+        using var tab = new Tab(editor);
+        await tab.WaitForUseAsync(gone, true);
+
+        await tab.Browser.RelinkAsync(tab.Item(gone));
+        await HeadlessTestHelpers.WaitUntilAsync(() => (TestShell.Editor.SelectedTabItem.Value?.Context.Value as EditViewModel)?.Scene == other);
+    }
+
+    [AvaloniaTest]
+    public async Task A_file_that_is_used_through_a_link_can_be_shown_too()
+    {
+        EditViewModel editor = (await TestShell.OpenNewSceneAsync("use-link")).Editor;
+        string image = Image(TestShell.ProjectRoot(editor), "real.png");
+        string link = Path.Combine(_outside, "link.png");
+        try
+        {
+            File.CreateSymbolicLink(link, image);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Assert.Ignore("This system does not let the test make links.");
+        }
+
+        await AddAsync(editor, link);
+        using var tab = new Tab(editor);
+        await tab.WaitForUseAsync(image, true);
+        tab.Browser.ShowUsers(tab.Browser.MediaFileItems.Single(item => item.FullPath == image));
+        HeadlessTestHelpers.Settle();
+        Assert.That(editor.GetRequiredService<IEditorSelection>().SelectedElements, Has.Count.EqualTo(1));
     }
 
     [AvaloniaTest]

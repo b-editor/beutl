@@ -13,8 +13,7 @@ namespace Beutl.Services;
 internal sealed class ProjectMediaUse : IProjectMediaUse
 {
     private readonly EditorWorkspace _workspace;
-    // Null for a scene that has to be looked at again.
-    private readonly Dictionary<Scene, IReadOnlyList<MediaReference>?> _scenes = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<Scene, SceneUse> _scenes = new(ReferenceEqualityComparer.Instance);
     private Project? _project;
 
     public ProjectMediaUse(EditorWorkspace workspace)
@@ -25,6 +24,9 @@ internal sealed class ProjectMediaUse : IProjectMediaUse
     }
 
     public event Action? Changed;
+
+    // How many times a whole scene was looked at, for tests.
+    internal int ScannedScenes { get; private set; }
 
     public IReadOnlyList<MediaUse> GetUses()
     {
@@ -43,7 +45,7 @@ internal sealed class ProjectMediaUse : IProjectMediaUse
         {
             IReadOnlyList<MediaReference> references = editors.TryGetValue(scene, out EditViewModel? editor)
                 ? ((IMediaRepairHost)editor).GetMediaReferencesForRepair()
-                : _scenes.GetValueOrDefault(scene) ?? (_scenes[scene] = new MediaReferenceIndex(scene).GetReferences(includeSharedReferences: true));
+                : _scenes[scene].References ??= Scan(scene);
             foreach (MediaReference reference in references)
             {
                 if (MissingMediaService.GetUri(reference.Value) is { IsFile: true } uri)
@@ -52,6 +54,12 @@ internal sealed class ProjectMediaUse : IProjectMediaUse
         }
 
         return uses;
+    }
+
+    private IReadOnlyList<MediaReference> Scan(Scene scene)
+    {
+        ScannedScenes++;
+        return new MediaReferenceIndex(scene).GetReferences(includeSharedReferences: true);
     }
 
     private void Follow(Project? project)
@@ -66,33 +74,40 @@ internal sealed class ProjectMediaUse : IProjectMediaUse
 
     private void FollowScenes()
     {
-        foreach (Scene scene in _scenes.Keys)
-            scene.Edited -= OnEdited;
-        _scenes.Clear();
-        foreach (Scene scene in _project?.Items.OfType<Scene>() ?? [])
+        Scene[] scenes = [.. _project?.Items.OfType<Scene>().Distinct() ?? []];
+        foreach (Scene scene in _scenes.Keys.Except(scenes).ToArray())
         {
-            if (_scenes.TryAdd(scene, null))
-                scene.Edited += OnEdited;
+            scene.Edited -= _scenes[scene].OnEdited;
+            _scenes.Remove(scene);
+        }
+
+        foreach (Scene scene in scenes)
+        {
+            if (_scenes.ContainsKey(scene)) continue;
+
+            _scenes[scene] = new SceneUse(this);
+            scene.Edited += _scenes[scene].OnEdited;
         }
 
         Changed?.Invoke();
     }
 
-    private void OnEdited(object? sender, EventArgs e)
+    // The sender of Scene.Edited is what was edited, so each scene has a handler of its own.
+    private sealed class SceneUse(ProjectMediaUse owner)
     {
-        if (!Dispatcher.UIThread.CheckAccess())
-        {
-            Dispatcher.UIThread.Post(() => OnEdited(sender, e));
-            return;
-        }
+        // Null while the scene has to be looked at again.
+        public IReadOnlyList<MediaReference>? References { get; set; }
 
-        // The sender can be what was edited in the scene.
-        foreach (Scene scene in _scenes.Keys)
+        public void OnEdited(object? sender, EventArgs e)
         {
-            if (sender is not Scene || ReferenceEquals(sender, scene))
-                _scenes[scene] = null;
-        }
+            if (!Dispatcher.UIThread.CheckAccess())
+            {
+                Dispatcher.UIThread.Post(() => OnEdited(sender, e));
+                return;
+            }
 
-        Changed?.Invoke();
+            References = null;
+            owner.Changed?.Invoke();
+        }
     }
 }
