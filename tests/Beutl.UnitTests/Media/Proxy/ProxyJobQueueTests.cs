@@ -932,6 +932,9 @@ public class ProxyJobQueueTests
 
         Assert.Throws<AggregateException>(queue.CancelAll);
 
+        await WaitForTerminalAsync(second);
+        await WaitForTerminalAsync(third);
+
         Assert.Multiple(() =>
         {
             Assert.That(second.Status, Is.EqualTo(ProxyJobStatus.Canceled));
