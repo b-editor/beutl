@@ -13,6 +13,7 @@ internal sealed class PlacedSceneInput : IDisposable
     private readonly SceneDrawable _placement;
     private readonly Scene _scene;
     private readonly Func<MediaTime> _getTime;
+    private readonly List<(SceneInputValue Value, NotifyCollectionChangedEventHandler Handler)> _watchedValues = [];
     private SceneInputValue? _covered;
     private (SceneInputValue Value, int Index)[]? _replaced;
     private SceneInputValue? _replacedCovered;
@@ -45,6 +46,7 @@ internal sealed class PlacedSceneInput : IDisposable
         input.Edited += OnInputEdited;
         input.PropertyNames.CollectionChanged += OnInputPropertyNamesChanged;
         placement.TimeRange.Edited += OnTimeRangeEdited;
+        UpdateWatchedValues();
     }
 
     // Raised when Value starts or ends to be the placement's own.
@@ -112,6 +114,7 @@ internal sealed class PlacedSceneInput : IDisposable
             _isKeeping = false;
         }
 
+        UpdateWatchedValues();
         IsChangedChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -151,12 +154,42 @@ internal sealed class PlacedSceneInput : IDisposable
         Input.Edited -= OnInputEdited;
         Input.PropertyNames.CollectionChanged -= OnInputPropertyNamesChanged;
         _placement.TimeRange.Edited -= OnTimeRangeEdited;
+        foreach ((SceneInputValue value, NotifyCollectionChangedEventHandler handler) in _watchedValues)
+            value.PropertyNames.CollectionChanged -= handler;
+        _watchedValues.Clear();
         SetCovered(null);
     }
 
-    // The placement's value for this input, whether or not what it shows already covers it.
+    // The placement's value for this input, whether or not what it shows already covers it, chosen as the frame chooses:
+    // the first value with a value property and an input whose holder is there.
     private SceneInputValue? FindOwnValue()
-        => _placement.InputValues.FirstOrDefault(value => value.InputId.Value == Input.Id.Value);
+        => _placement.InputValues.FirstOrDefault(value => value.InputId.Value == Input.Id.Value
+            && SceneDrawable.HasValueForSubstitution(value, _scene));
+
+    private void UpdateWatchedValues()
+    {
+        for (int i = _watchedValues.Count - 1; i >= 0; i--)
+        {
+            (SceneInputValue value, NotifyCollectionChangedEventHandler handler) = _watchedValues[i];
+            if (value.InputId.Value != Input.Id.Value
+                || !_placement.InputValues.Any(own => ReferenceEquals(own, value)))
+            {
+                value.PropertyNames.CollectionChanged -= handler;
+                _watchedValues.RemoveAt(i);
+            }
+        }
+
+        foreach (SceneInputValue value in _placement.InputValues)
+        {
+            if (value.InputId.Value == Input.Id.Value
+                && !_watchedValues.Any(watched => ReferenceEquals(watched.Value, value)))
+            {
+                NotifyCollectionChangedEventHandler handler = (_, _) => OnPlacementValuePropertyNamesChanged(value);
+                value.PropertyNames.CollectionChanged += handler;
+                _watchedValues.Add((value, handler));
+            }
+        }
+    }
 
     private static bool IsExactFit(SceneInputValue value, SceneInput input)
         => value.GetValueProperties().Select(property => (property.Name, property.ValueType))
@@ -181,9 +214,11 @@ internal sealed class PlacedSceneInput : IDisposable
     private bool FitsInput(SceneInputValue value) => IsExactFit(value, Input);
 
     // Decides again which value the field shows, after the placement or the input changed.
-    private void Synchronize(bool inputEdited)
+    private void Synchronize(bool inputEdited, bool rebuildCovered = false)
     {
-        if (_isDisposed || _isKeeping) return;
+        if (_isDisposed) return;
+        UpdateWatchedValues();
+        if (_isKeeping) return;
 
         SceneInputValue? own = FindOwnValue();
         if (own is not null && IsExactFit(own, Input))
@@ -203,7 +238,7 @@ internal sealed class PlacedSceneInput : IDisposable
 
         if (own is not null && Covers(own, Input))
         {
-            if (_covered is not null && ReferenceEquals(_covered, own)
+            if (!rebuildCovered && _covered is not null && ReferenceEquals(_covered, own)
                 && Value.DraftFor is not null && FitsInput(Value))
             {
                 if (inputEdited)
@@ -237,6 +272,7 @@ internal sealed class PlacedSceneInput : IDisposable
     {
         SceneInputValue copy = CreateContents(covered);
         CopyRoot.Hold(copy, _placement);
+        // An edit can still come after the row is gone, as when a property to link to is picked elsewhere.
         copy.Edited += (_, _) =>
         {
             if (!_takesSceneValue) Keep(copy);
@@ -291,6 +327,7 @@ internal sealed class PlacedSceneInput : IDisposable
             _isKeeping = false;
         }
 
+        UpdateWatchedValues();
         IsChangedChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -307,6 +344,7 @@ internal sealed class PlacedSceneInput : IDisposable
         _takesSceneValue = true;
         try
         {
+            // The clock that the copy's keyframes go by, which it gets from the placement once it is there.
             holder.TimeRange.Value = _placement.TimeRange.Value;
             IReadOnlySet<string>? coveredNames = covered is null
                 ? null
@@ -356,6 +394,14 @@ internal sealed class PlacedSceneInput : IDisposable
 
     private void OnInputPropertyNamesChanged(object? sender, NotifyCollectionChangedEventArgs e)
         => Synchronize(inputEdited: true);
+
+    private void OnPlacementValuePropertyNamesChanged(SceneInputValue value)
+    {
+        if (_isDisposed || _isKeeping || value.InputId.Value != Input.Id.Value)
+            return;
+
+        Synchronize(inputEdited: false, rebuildCovered: ReferenceEquals(_covered, value));
+    }
 
     private void OnTimeRangeEdited(object? sender, EventArgs e) => Refresh();
 

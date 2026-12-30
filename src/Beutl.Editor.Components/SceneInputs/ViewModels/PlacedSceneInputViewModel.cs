@@ -18,12 +18,14 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
     private readonly SerialDisposable _preview = new();
     private bool _isPreviewing;
     private bool _keptByPreview;
+    private bool _isDraft;
 
     public PlacedSceneInputViewModel(SceneDrawable placement, Scene scene, SceneInput input, IServiceProvider services)
     {
         _services = services;
         _input = new PlacedSceneInput(
             placement, scene, input, () => services.GetService<IEditorClock>()?.CurrentTime.Value ?? MediaTime.Zero);
+        _isDraft = _input.Value.DraftFor is not null;
         _isChanged = new ReactivePropertySlim<bool>(_input.IsChanged);
         _input.IsChangedChanged += OnIsChangedChanged;
         _input.Replaced += OnReplaced;
@@ -109,13 +111,26 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
     private void OnIsChangedChanged(object? sender, EventArgs e)
     {
         _keptByPreview = _isPreviewing && _input.IsChanged;
-        _isChanged.Value = _input.IsChanged;
+        UpdateIsChanged();
     }
 
     private void OnReplaced(object? sender, EventArgs e)
     {
-        _isChanged.Value = _input.IsChanged;
+        UpdateIsChanged();
         ReplaceEditor();
+    }
+
+    // Notifies also when only the draft status changed, which keeps IsChanged true for a partial or reordered value.
+    private void UpdateIsChanged()
+    {
+        bool isChanged = _input.IsChanged;
+        bool isDraft = _input.Value.DraftFor is not null;
+        bool draftChanged = _isDraft != isDraft;
+        _isDraft = isDraft;
+        bool changed = _isChanged.Value != isChanged;
+        _isChanged.Value = isChanged;
+        if (draftChanged && !changed)
+            _isChanged.ForceNotify();
     }
 
     private void OnNameChanged(object? sender, PropertyValueChangedEventArgs<string> e) => ReplaceEditor();

@@ -64,12 +64,16 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
         }
     }
 
+    // Whether value holds properties the frame can substitute for input's, as CreateSubstitution uses them.
+    internal static bool HasValueForSubstitution(SceneInputValue value, Scene scene)
+        => value.GetValueProperties() is { Count: > 0 } && value.FindInput(scene)?.Holder.Value is not null;
+
     // The values that the scene has inputs for, each with the name of its input, in the order of the scene.
     internal IEnumerable<(SceneInputValue Value, string Name)> GetNamedInputValues()
         => InputValues.Count == 0 || SceneReference.Find(this, ReferencedScene) is not { } scene
             ? []
             : scene.Inputs.SelectMany(input => InputValues
-                .Where(value => value.InputId.Value == input.Id.Value)
+                .Where(value => value.InputId.Value == input.Id.Value && HasValueForSubstitution(value, scene))
                 .Take(1)
                 .Select(value => (value, input.Name.Value)));
 
