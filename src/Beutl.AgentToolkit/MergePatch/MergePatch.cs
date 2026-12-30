@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
+using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.MergePatch;
 
@@ -150,6 +151,7 @@ public static class MergePatch
 
             JsonObject currentItem = (JsonObject)result[currentIndex]!;
             ValidateTypeMatch(currentItem, patchItem, id);
+            ValidateInputHolder(target, patchItem, path, id);
             JsonObject nextItem = (JsonObject)Apply(currentItem, patchItem, $"{path}[Id={id}]", mintedIds)!;
             RemoveDirectives(nextItem);
             result[currentIndex] = nextItem;
@@ -265,6 +267,26 @@ public static class MergePatch
                 ErrorCode.ValidationRejected,
                 "Only one of $index, $after, or $before may be supplied on an array member."));
         }
+    }
+
+    private static void ValidateInputHolder(JsonArray target, JsonObject patch, string path, Guid id)
+    {
+        // A merge removes null members, so the input applier would see an omitted Holder and keep the old value.
+        if (!patch.TryGetPropertyValue(nameof(SceneInputContent.Holder), out JsonNode? holder) || holder is not null)
+            return;
+
+        bool isPlacement = target.Parent is JsonObject owner
+                           && target.GetPropertyName() == nameof(SceneDrawable.InputValues)
+                           && ReadType(owner) == IdentityHelper.WriteDiscriminator(typeof(SceneDrawable));
+        if (path != "$/Inputs" && !isPlacement)
+            return;
+
+        string holderPath = $"{path}[Id={id}]/Holder";
+        throw new ReconcileException(new ToolError(
+            ErrorCode.ValidationRejected,
+            $"'{holderPath}' cannot be set to null.",
+            holderPath,
+            $"To remove this entry from {target.GetPropertyName()}, send its Id with \"$delete\": true."));
     }
 
     private static void ValidateTypeMatch(JsonObject current, JsonObject patch, Guid id)
