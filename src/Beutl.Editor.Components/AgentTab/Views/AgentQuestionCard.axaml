@@ -12,7 +12,7 @@
         <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="7">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Border HorizontalAlignment="Left" Padding="7,3" CornerRadius="4"
-                        Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                        Background="{DynamicResource BlockFillBrush}">
                     <TextBlock Classes="agent-caption" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                Text="{Binding CurrentQuestion.Header, TargetNullValue={x:Static lang:AgentStrings.Question}}" />
                 </Border>

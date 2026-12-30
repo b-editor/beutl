@@ -28,7 +28,7 @@
 
                     <SelectableTextBlock Text="{Binding Message.Value}" TextWrapping="WrapWithOverflow" />
 
-                    <SelectableTextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                    <SelectableTextBlock Foreground="{DynamicResource ErrorBrush}"
                                          IsVisible="{Binding ErrorMessage.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                          Text="{Binding ErrorMessage.Value}"
                                          TextWrapping="WrapWithOverflow" />

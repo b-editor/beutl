@@ -468,13 +468,13 @@ public partial class PropertyExpressionTests
             if (expression) Assert.That(tip, Does.Contain(MessageStrings.ExpressionIsSet));
             if (animation || expression)
             {
-                Assert.That(menu.TryFindResource(animation ? "SystemFillColorCaution" : "SystemFillColorSuccess", menu.ActualThemeVariant, out object? fill), Is.True);
-                Assert.That(((Avalonia.Media.ISolidColorBrush)icon.Foreground!).Color, Is.EqualTo(fill));
+                Assert.That(menu.TryFindResource(animation ? "AnimatedBrush" : "SuccessBrush", menu.ActualThemeVariant, out object? fill), Is.True);
+                Assert.That(((Avalonia.Media.ISolidColorBrush)icon.Foreground!).Color, Is.EqualTo(((Avalonia.Media.ISolidColorBrush)fill!).Color));
             }
             if (animation && expression)
             {
-                Assert.That(menu.TryFindResource("SystemFillColorSuccess", menu.ActualThemeVariant, out object? fill), Is.True);
-                Assert.That(((Avalonia.Media.ISolidColorBrush)badge.Foreground!).Color, Is.EqualTo(fill));
+                Assert.That(menu.TryFindResource("SuccessBrush", menu.ActualThemeVariant, out object? fill), Is.True);
+                Assert.That(((Avalonia.Media.ISolidColorBrush)badge.Foreground!).Color, Is.EqualTo(((Avalonia.Media.ISolidColorBrush)fill!).Color));
                 Assert.That(badge.IsHitTestVisible, Is.False);
             }
         });

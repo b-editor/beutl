@@ -26,14 +26,14 @@
                 <Template>
                     <TextBlock Margin="4,0,0,0"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                Text="fps" />
                 </Template>
             </Setter>
         </Style>
         <Style Selector=":is(pe|PropertyEditor)#sampleRateEditor /template/ TextBlock#UnitText">
             <Setter Property="Margin" Value="4,0,0,0" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <!--  Beside one with a message below it, a field keeps its height.  -->
         <Style Selector="pev|PropertyFieldsPanel &gt; :is(Control)">
@@ -49,12 +49,12 @@
                 <Border x:Name="tile"
                         Width="20"
                         Height="20"
-                        Background="{DynamicResource TextFillColorSecondaryBrush}"
+                        Background="{DynamicResource TextSecondaryBrush}"
                         CornerRadius="5">
                     <icons:FluentIcon HorizontalAlignment="Center"
                                       VerticalAlignment="Center"
                                       FontSize="14"
-                                      Foreground="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                      Foreground="{DynamicResource SurfacePanelBrush}"
                                       Icon="MoviesAndTv" />
                 </Border>
                 <TextBlock x:Name="title"
@@ -63,17 +63,17 @@
                            VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis"
                            TextWrapping="NoWrap"
-                           ToolTip.Tip="{Binding Name.Value}"><Run Text="{Binding Name.Value, Mode=OneWay}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{x:Static lang:Strings.Scene}" /></TextBlock>
+                           ToolTip.Tip="{Binding Name.Value}"><Run Text="{Binding Name.Value, Mode=OneWay}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Text="{x:Static lang:Strings.Scene}" /></TextBlock>
             </Grid>
             <local:ElementTimeLine x:Name="timeLine"
                                    Height="11"
                                    Margin="0,-5,0,0"
                                    ClipToBounds="False"
                                    Length="{Binding Duration.Value}"
-                                   PlayheadBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                                   PlayheadBrush="{DynamicResource ErrorBrush}"
                                    Position="{Binding Position.Value}"
                                    SeekRequested="TimeLineSeekRequested"
-                                   TrackBrush="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                                   TrackBrush="{DynamicResource LineDividerBrush}" />
         </StackPanel>
 
         <ScrollViewer x:Name="scrollViewer"
@@ -125,7 +125,7 @@
                                 <ComboBox x:Name="aspectBox"
                                           AutomationProperties.Name="{x:Static lang:ExportStrings.AspectRatio}"
                                           ItemsSource="{x:Static viewModel:SceneFrameShape.All}"
-                                          PlaceholderForeground="{DynamicResource TextFillColorPrimaryBrush}"
+                                          PlaceholderForeground="{DynamicResource TextPrimaryBrush}"
                                           PlaceholderText="{Binding AspectRatio.Value}"
                                           SelectionChanged="AspectSelectionChanged"
                                           Tag="{x:Static lang:ExportStrings.AspectRatio}"
@@ -143,7 +143,7 @@
                                                            Margin="16,0,0,0"
                                                            VerticalAlignment="Center"
                                                            FontSize="12"
-                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                                            Text="{Binding SizeText}" />
                                             </Grid>
                                         </DataTemplate>

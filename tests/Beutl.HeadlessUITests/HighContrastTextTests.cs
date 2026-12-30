@@ -171,9 +171,9 @@ public class HighContrastTextTests
             {
                 Application.Current!.RequestedThemeVariant = theme;
                 HeadlessTestHelpers.Render(1);
-                string key = state == "hasAnimation" ? "SystemFillColorCautionBrush" : "SystemFillColorSuccessBrush";
+                string key = state == "hasAnimation" ? "AnimatedBrush" : "SuccessBrush";
                 Assert.That(ColorOf(mark.Foreground), Is.EqualTo(ColorOf(Brush(menu, key))), $"{theme}");
-                Assert.That(ColorOf(badge.Foreground), Is.EqualTo(ColorOf(Brush(menu, "SystemFillColorSuccessBrush"))), $"{theme}");
+                Assert.That(ColorOf(badge.Foreground), Is.EqualTo(ColorOf(Brush(menu, "SuccessBrush"))), $"{theme}");
             }
         }
         finally

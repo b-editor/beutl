@@ -22,7 +22,7 @@
                             Tag="{Binding Id}">
                         <StackPanel Spacing="4">
                             <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
-                            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                        Text="{Binding Description}"
                                        TextWrapping="Wrap" />
                         </StackPanel>

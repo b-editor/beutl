@@ -51,7 +51,7 @@
                                                 ToolTip.Tip="{Binding Path}" AutomationProperties.Name="{Binding Label}"
                                                 AutomationProperties.HelpText="{x:Static lang:AgentStrings.OpenImagePreview}">
                                             <Border Width="128" CornerRadius="6" ClipToBounds="True" BorderThickness="1"
-                                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                                                    BorderBrush="{DynamicResource LineOutlineBrush}">
                                                 <Grid RowDefinitions="76,Auto">
                                                     <Image Source="{Binding Preview.Thumbnail}" Stretch="UniformToFill" />
                                                     <TextBlock Grid.Row="1" Classes="agent-caption" Margin="7,3"
@@ -61,11 +61,11 @@
                                         </Button>
                                         <Border x:Name="SentFileChip" IsVisible="{Binding !HasPreview}" Padding="7,5" MaxWidth="208" VerticalAlignment="Top"
                                                 CornerRadius="5" BorderThickness="1" ToolTip.Tip="{Binding Path}"
-                                                Background="{DynamicResource ControlAltFillColorSecondaryBrush}"
-                                                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                                Background="{DynamicResource BlockFillBrush}"
+                                                BorderBrush="{DynamicResource LineDividerBrush}">
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                                                 <icons:FluentIcon Icon="{Binding Icon}" FontSize="15" VerticalAlignment="Center"
-                                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}" />
                                                 <StackPanel Grid.Column="1" Spacing="1">
                                                     <TextBlock Text="{Binding Label}" FontSize="11" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Classes="agent-caption" FontSize="10" Text="{Binding Detail}" TextTrimming="CharacterEllipsis"
@@ -129,7 +129,7 @@
                                             IsVisible="{Binding HasThumbnail}"
                                             Click="OnOpenAssistantImage" ToolTip.Tip="{Binding Caption}" AutomationProperties.Name="{Binding Caption}"
                                             AutomationProperties.HelpText="{x:Static lang:AgentStrings.OpenImagePreview}">
-                                        <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" ClipToBounds="True">
+                                        <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource LineOutlineBrush}" ClipToBounds="True">
                                             <Image Source="{Binding Thumbnail}" Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="156" />
                                         </Border>
                                     </Button>
@@ -193,7 +193,7 @@
                     <controls:RevealHost.ChildTemplate>
                         <Template>
                             <Border Margin="8,2,0,2" Padding="9,4" CornerRadius="{DynamicResource ControlCornerRadius}"
-                                    Background="{DynamicResource ControlAltFillColorSecondaryBrush}">
+                                    Background="{DynamicResource BlockFillBrush}">
                                 <ScrollViewer MaxHeight="260" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                                     <SelectableTextBlock Text="{Binding PlainText}" Classes="agent-secondary" TextWrapping="Wrap" />
                                 </ScrollViewer>
@@ -234,7 +234,7 @@
         </DataTemplate>
 
         <DataTemplate DataType="vm:AgentPlanItem" x:DataType="vm:AgentPlanItem">
-            <Border Padding="10,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+            <Border Padding="10,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource LineDividerBrush}">
                 <controls:SmoothHeight>
                     <StackPanel Spacing="5">
                         <Grid ColumnDefinitions="*,Auto">
@@ -382,9 +382,9 @@
                 <Button x:Name="ScrollToBottomButton" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,17,12"
                         Width="34" Height="34" CornerRadius="17" Padding="0" Click="OnScrollToBottom"
                         controls:RevealMotion.IsShown="False" controls:RevealMotion.Mode="Pop"
-                        Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                        Background="{DynamicResource SurfaceSunkenBrush}"
                         ToolTip.Tip="{x:Static lang:AgentStrings.ScrollToBottom}" AutomationProperties.Name="{x:Static lang:AgentStrings.ScrollToBottom}">
-                    <icons:FluentIcon Icon="ArrowDown" FontSize="16" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <icons:FluentIcon Icon="ArrowDown" FontSize="16" Foreground="{DynamicResource TextPrimaryBrush}" />
                 </Button>
                 <Border x:Name="ScrollToBottomInset" Grid.Row="1" />
             </Grid>

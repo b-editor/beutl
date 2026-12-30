@@ -19,13 +19,13 @@
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="Grid.scene3d-row icons|FluentIcon#TypeIcon">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
         <Style Selector="Grid.scene3d-row.hidden TextBlock#NameText">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="Grid.scene3d-row.hidden icons|FluentIcon#TypeIcon">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="Grid.scene3d-row.hidden ToggleButton#VisibilityButton">
             <Setter Property="Opacity" Value="0.5" />
@@ -118,7 +118,7 @@
                                    Margin="4,0,4,0"
                                    VerticalAlignment="Center"
                                    HorizontalAlignment="Right"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    FontSize="12"
                                    Text="{Binding LayerNumber.Value}"
                                    ToolTip.Tip="{Binding LayerTooltip.Value}"
@@ -191,7 +191,7 @@
                                    Margin="4,0,4,0"
                                    VerticalAlignment="Center"
                                    HorizontalAlignment="Right"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    FontSize="12"
                                    Text="{Binding LayerNumber.Value}"
                                    ToolTip.Tip="{Binding LayerTooltip.Value}"

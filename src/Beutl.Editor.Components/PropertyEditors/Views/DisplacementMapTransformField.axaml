@@ -16,7 +16,7 @@
             </Border.ContextFlyout>
             <ComboBox x:Name="kinds"
                       IsEnabled="{Binding CanEdit.Value}"
-                      PlaceholderForeground="{DynamicResource TextFillColorPrimaryBrush}"
+                      PlaceholderForeground="{DynamicResource TextPrimaryBrush}"
                       SelectionChanged="KindChosen"
                       Tag="{Binding Header}"
                       Theme="{StaticResource PropertyFieldComboBox}"

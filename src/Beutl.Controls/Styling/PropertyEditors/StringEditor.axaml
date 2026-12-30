@@ -203,7 +203,7 @@
         </Style>
 
         <Style Selector="^:settings">
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
             <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThemeThickness}" />
             <Setter Property="Padding" Value="12" />
             <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
@@ -290,10 +290,10 @@
             </Setter>
 
             <Style Selector="^:has-keyframes /template/ TextBlock#UnitText">
-                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource AnimatedBrush}" />
             </Style>
             <Style Selector="^[IsReadOnly=True] /template/ TextBlock#UnitText, ^:disabled /template/ TextBlock#UnitText">
-                <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
             </Style>
             <Style Selector="^:text-focused /template/ Border#FieldBorder">
                 <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
@@ -382,7 +382,7 @@
         </Style>
         <!--  A value with keyframes, which the field shows as it is at the playhead.  -->
         <Style Selector="^:field:has-keyframes /template/ TextBox#PART_InnerTextBox">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AnimatedBrush}" />
         </Style>
 
         <Style Selector="^.multiline /template/ TextBox#PART_InnerTextBox">

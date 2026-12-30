@@ -11,17 +11,17 @@
     <UserControl.Styles>
         <Style Selector="Border.destinationCard">
             <Setter Property="Padding" Value="10" />
-            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+            <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="10" />
         </Style>
         <Style Selector="Border.destinationCard.selected">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         </Style>
         <Style Selector="TextBlock.secondary">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="*,Auto">
@@ -30,12 +30,12 @@
                         Margin="12"
                         Spacing="16">
                 <Border Padding="10"
-                        Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                        Background="{DynamicResource BlockFillBrush}"
                         CornerRadius="12">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <icons:FluentIcon VerticalAlignment="Center"
                                           FontSize="28"
-                                          Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                          Foreground="{DynamicResource AccentTextBrush}"
                                           Icon="Document" />
                         <StackPanel Grid.Column="1" Spacing="4">
                             <TextBlock FontSize="14"
@@ -117,7 +117,7 @@
                                FontWeight="SemiBold"
                                Text="{x:Static lang:Strings.BrowserDownloadAfter}" />
                     <Border Padding="10"
-                            Background="{DynamicResource PropertyFieldBackground}"
+                            Background="{DynamicResource FillRestBrush}"
                             BorderBrush="{DynamicResource PropertyFieldBorderBrush}"
                             BorderThickness="1"
                             CornerRadius="10">
@@ -132,7 +132,7 @@
         </ScrollViewer>
         <Border Grid.Row="1"
                 Padding="12,8"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderBrush="{DynamicResource LineDividerBrush}"
                 BorderThickness="0,1,0,0">
             <Grid MaxWidth="560">
                 <StackPanel HorizontalAlignment="Right"

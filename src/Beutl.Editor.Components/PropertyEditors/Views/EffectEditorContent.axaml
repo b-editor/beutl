@@ -11,7 +11,7 @@
                    IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}"
                    Text="{x:Static lang:MessageStrings.PropertyUnset}" />
 
-        <controls:TreeLineDecorator IsVisible="{Binding Group.Value, Converter={x:Static ObjectConverters.IsNull}}" LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+        <controls:TreeLineDecorator IsVisible="{Binding Group.Value, Converter={x:Static ObjectConverters.IsNull}}" LineBrush="{DynamicResource LineDividerBrush}">
             <local:PropertiesEditor Padding="0"
                                     DataContext="{Binding Properties.Value}" />
         </controls:TreeLineDecorator>

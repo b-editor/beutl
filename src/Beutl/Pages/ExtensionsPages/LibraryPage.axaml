@@ -51,11 +51,11 @@
                                 Click="Package_Click">
                             <Grid ColumnDefinitions="Auto,12,*,12,Auto,4,Auto">
                                 <Panel Width="40" Height="40">
-                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                    <Border Background="{DynamicResource BlockFillBrush}"
                                             CornerRadius="6"
                                             IsVisible="{Binding LogoUrl.Value, Converter={x:Static StringConverters.IsNullOrEmpty}}">
                                         <icons:FluentIcon FontSize="20"
-                                                          Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                          Foreground="{DynamicResource TextFaintBrush}"
                                                           Icon="PuzzlePiece" />
                                     </Border>
                                     <asyncImageLoader:AdvancedImage ImageClipping.CornerRadius="6" Source="{Binding LogoUrl.Value}" />
@@ -72,7 +72,7 @@
                                                IsVisible="{Binding DisplayName.Value, Converter={x:Static StringConverters.IsNullOrEmpty}}"
                                                Text="{Binding Name}"
                                                TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                                Text="{Binding Publisher}"
                                                TextTrimming="CharacterEllipsis"
                                                Theme="{StaticResource CaptionTextBlockStyle}" />

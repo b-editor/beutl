@@ -97,7 +97,7 @@ public class RoundedCornerBorderTests
             window.Show();
             HeadlessTestHelpers.Render(4);
 
-            Assert.That(view.TryFindResource("FocusStrokeColorOuterBrush", ThemeVariant.Dark, out object? brushObj), Is.True);
+            Assert.That(view.TryFindResource("AccentMarkBrush", ThemeVariant.Dark, out object? brushObj), Is.True);
             Color borderColor = ((ISolidColorBrush)brushObj!).Color;
 
             HeadlessCapture.SaveIfRequested(view, nameof(RoundedCornerBorderTests), "graph-node-expanded");

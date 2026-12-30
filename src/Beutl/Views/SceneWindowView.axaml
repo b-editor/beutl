@@ -44,7 +44,7 @@
                         Orientation="Horizontal"
                         Spacing="4">
                 <TextBlock VerticalAlignment="Center"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Text="{Binding ProjectName.Value}"
                            TextTrimming="CharacterEllipsis" />
                 <icons:FluentIcon VerticalAlignment="Center"
@@ -121,7 +121,7 @@
                            TextWrapping="Wrap"
                            Theme="{StaticResource SubtitleTextBlockStyle}" />
                 <TextBlock HorizontalAlignment="Center"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Text="{Binding EditorHost.LifecycleProgress.Value.Message}"
                            TextAlignment="Center"
                            TextWrapping="Wrap" />

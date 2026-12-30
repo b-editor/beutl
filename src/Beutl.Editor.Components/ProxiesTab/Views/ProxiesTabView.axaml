@@ -26,7 +26,7 @@
         </Style>
         <Style Selector="TextBlock.secondary">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="TextBlock.metricValue">
             <Setter Property="FontSize" Value="14" />
@@ -37,10 +37,10 @@
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="Border.proxyItem:pointerover">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
         <Style Selector="Border.proxyItem.selected">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemSelectedBrush}" />
         </Style>
         <Style Selector="controls|StatusLabel.ready">
             <Setter Property="Kind" Value="Success" />
@@ -212,7 +212,7 @@
 
                                             <TextBlock Classes="secondary" Text="{Binding ProxyInfoText.Value}"
                                                        TextWrapping="Wrap" IsVisible="{Binding !IsMissing.Value}" />
-                                            <TextBlock FontSize="12" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource ErrorBrush}"
                                                        Text="{Binding FailureReason.Value}" TextWrapping="Wrap"
                                                        IsVisible="{Binding FailureReason.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                             <StackPanel x:Name="JobProgressPanel" Spacing="4" IsVisible="{Binding HasJob.Value}">

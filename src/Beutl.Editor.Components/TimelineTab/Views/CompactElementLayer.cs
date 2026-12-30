@@ -93,14 +93,14 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
                 Rect outline = bounds.Deflate(new Thickness(pen.Thickness / 2, 1 + (pen.Thickness / 2)));
                 // The ground of the timeline hides an element below on the same row.
                 if (entry.ShowsMedia)
-                    context.DrawRectangle(groundBrush ??= FindBrush("SolidBackgroundFillColorBaseBrush", Brushes.Black), null, outline, 3, 3);
+                    context.DrawRectangle(groundBrush ??= FindBrush("SurfacePanelBrush", Brushes.Black), null, outline, 3, 3);
                 context.DrawRectangle(entry.FillBrush, pen, outline, 3, 3);
             }
 
             if (entry.AgentMark is { } mark) DrawAgentMark(context, mark, bounds, _selected);
             if (entry.HasFlowInputWarning && bounds.Height >= 6)
             {
-                warningBrush ??= FindBrush("SystemFillColorCautionBrush", Brushes.Orange);
+                warningBrush ??= FindBrush("WarningBrush", Brushes.Orange);
                 IBrush outline = entry.FillBrush is ISolidColorBrush fill && ColorGenerator.GetTextColor(fill.Color) == Colors.White
                     ? Brushes.White : Brushes.Black;
                 double width = Math.Min(9, bounds.Width);

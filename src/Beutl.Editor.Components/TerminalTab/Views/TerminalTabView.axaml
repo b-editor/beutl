@@ -14,7 +14,7 @@
              x:DataType="vm:TerminalTabViewModel"
              mc:Ignorable="d">
     <DockPanel>
-        <Border Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+        <Border Background="{DynamicResource SurfaceSunkenBrush}"
                 DockPanel.Dock="Top"
                 IsVisible="{Binding IsProcessExited.Value, FallbackValue=False}"
                 Padding="8,4">

@@ -179,7 +179,7 @@ public sealed partial class PropertyFieldPanel : Panel
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
                 IsHitTestVisible = false,
-                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorSecondaryBrush"),
+                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextSecondaryBrush"),
             };
             LogicalChildren.Add(_mixedText);
             VisualChildren.Add(_mixedText);

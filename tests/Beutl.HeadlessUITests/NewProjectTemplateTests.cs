@@ -579,9 +579,9 @@ public class NewProjectTemplateTests
             {
                 Assert.That(darkSmoke, Is.GreaterThan(0x4D));
                 Assert.That(lightSmoke, Is.EqualTo(0x4D));
-                // The templates sit in a well sunk into the dark dialog, and in a paler one in the light theme.
-                Assert.That(darkWell, Is.EqualTo(ThemeColor("SolidBackgroundFillColorSecondary", ThemeVariant.Dark)));
-                Assert.That(lightWell, Is.EqualTo(ThemeColor("SolidBackgroundFillColorTertiary", ThemeVariant.Light)));
+                // The templates sit in a well sunk into the dialog.
+                Assert.That(darkWell, Is.Not.Null.And.EqualTo(ThemeColor("SurfaceSunkenBrush", ThemeVariant.Dark)));
+                Assert.That(lightWell, Is.Not.Null.And.EqualTo(ThemeColor("SurfaceSunkenBrush", ThemeVariant.Light)));
             });
 
             // A smaller window shrinks the dialog instead of cutting it, and the settings scroll to the dock layouts.
@@ -910,7 +910,7 @@ public class NewProjectTemplateTests
         => card.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("frame-ring"));
 
     private static Color? ThemeColor(string key, ThemeVariant variant)
-        => Application.Current!.TryGetResource(key, variant, out object? value) ? value as Color? : null;
+        => Application.Current!.TryGetResource(key, variant, out object? value) ? (value as ISolidColorBrush)?.Color : null;
 
     private static LinearGradientBrush BrightBackdrop() => new()
     {

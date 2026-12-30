@@ -15,7 +15,7 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="ContentTemplate">
             <DataTemplate x:DataType="x:String">
                 <DockPanel HorizontalSpacing="4">
@@ -30,7 +30,7 @@
             </DataTemplate>
         </Setter>
         <Style Selector="^:pointerover">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
     </ControlTheme>
 
@@ -45,14 +45,14 @@
         <!--  Hidden once the focus is elsewhere, so they take none; Enter adds the entry.  -->
         <Setter Property="Focusable" Value="False" />
         <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
-        <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfacePanelBrush}" />
         <Style Selector="^:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
         </Style>
         <Style Selector="^:disabled /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfacePanelBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 
@@ -67,7 +67,7 @@
         <Setter Property="Focusable" Value="False" />
         <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
         <Style Selector="^:disabled /template/ ContentPresenter">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 </ResourceDictionary>

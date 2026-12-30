@@ -33,8 +33,8 @@ internal sealed class PropertyLinkSelectionPrompt : Border
 
         Padding = new Thickness(12, 6);
         BorderThickness = new Thickness(0, 0, 0, 1);
-        this[!BackgroundProperty] = new DynamicResourceExtension("SolidBackgroundFillColorBaseBrush");
-        this[!BorderBrushProperty] = new DynamicResourceExtension("ControlStrokeColorDefaultBrush");
+        this[!BackgroundProperty] = new DynamicResourceExtension("SurfacePanelBrush");
+        this[!BorderBrushProperty] = new DynamicResourceExtension("LineOutlineBrush");
         Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { _text, _doneButton } };
     }
 

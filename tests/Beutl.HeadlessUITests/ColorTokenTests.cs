@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Text.RegularExpressions;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Markup.Xaml;
@@ -14,7 +15,7 @@ namespace Beutl.HeadlessUITests;
 // The colors of Beutl by what they are for, and the keys of FluentAvalonia and Dock that take them. Dark is the border theme in this app;
 // the classic one is read from the file.
 [TestFixture]
-public sealed class ColorTokenTests
+public sealed partial class ColorTokenTests
 {
     private static readonly Uri s_tokens = new("avares://Beutl.Controls/Styling/ColorTokens.axaml");
 
@@ -51,8 +52,6 @@ public sealed class ColorTokenTests
             {
                 // The border theme has lines between the panels, in place of the gap that this key is for.
                 if (!light && key == "DockSurfaceWorkbenchBrush") continue;
-                // The file of the graph editor has colors of its own for the light theme.
-                if (light && key.StartsWith("GraphEditor")) continue;
 
                 Assert.That(Find(key, theme), Is.Not.Null.And.SameAs(Find(token, theme)), key);
             }
@@ -85,6 +84,33 @@ public sealed class ColorTokenTests
             }
         });
     }
+
+    // A key of FluentAvalonia says where a color lies in Fluent, and has another meaning in the light theme than in the dark one.
+    [Test]
+    public void The_views_name_the_tokens_and_not_the_keys_of_FluentAvalonia()
+    {
+        DirectoryInfo? root = new(TestContext.CurrentContext.TestDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Beutl.slnx")))
+            root = root.Parent;
+        Assert.That(root, Is.Not.Null);
+
+        // These say which color each key takes.
+        string[] tables = ["BeutlDarkColors.axaml", "BeutlDarkBorder.axaml", "ColorTokens.axaml", "ControlFills.axaml", "TextOnAccentColors.axaml",
+            "ControlFillResources.cs", "FluentColorResources.cs", "ThemeColorTokens.cs", "AccentResolution.cs", "DockFluent.axaml"];
+        string[] files = [.. new[] { "Beutl", "Beutl.Controls", "Beutl.Editor.Components", "Beutl.PackageTools.UI" }
+            .SelectMany(project => Directory.EnumerateFiles(Path.Combine(root!.FullName, "src", project), "*", SearchOption.AllDirectories))
+            .Where(file => Path.GetExtension(file) is ".axaml" or ".cs" && !tables.Contains(Path.GetFileName(file)))
+            .Where(file => !file.Split(Path.DirectorySeparatorChar).Any(part => part is "obj" or "bin"))];
+        string[] found = [.. files.SelectMany(file => FluentBrush().Matches(File.ReadAllText(file))
+            .Select(match => $"{Path.GetFileName(file)}: {match.Value}"))];
+
+        Assert.That(files, Is.Not.Empty);
+        Assert.That(found, Is.Empty);
+    }
+
+    // Those for what lies on a picture and behind a dialog have no token.
+    [GeneratedRegex(@"\b(?!ControlOnImage|SmokeFill)\w*(FillColor|StrokeColor)\w*Brush\b")]
+    private static partial Regex FluentBrush();
 
     // Themes of extensions named the keys of FluentAvalonia before the tokens were there.
     [AvaloniaTest]

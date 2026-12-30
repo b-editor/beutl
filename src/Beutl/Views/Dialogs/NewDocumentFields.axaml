@@ -32,7 +32,7 @@
                 <Template>
                     <TextBlock Margin="4,0,0,0"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                Text="fps" />
                 </Template>
             </Setter>
@@ -42,7 +42,7 @@
                 <Template>
                     <TextBlock Margin="4,0,0,0"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                Text="Hz" />
                 </Template>
             </Setter>
@@ -71,14 +71,14 @@
         </StackPanel>
         <TextBlock Margin="11,6,11,0"
                    FontSize="12"
-                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                   Foreground="{DynamicResource TextFaintBrush}"
                    Text="{CompiledBinding Destination.Value}"
                    TextTrimming="PathSegmentEllipsis"
                    ToolTip.Tip="{CompiledBinding Destination.Value}" />
 
         <Separator Height="1"
                    Margin="0,14"
-                   Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                   Background="{DynamicResource LineDividerBrush}" />
 
         <StackPanel Spacing="8">
             <StackPanel>
@@ -93,7 +93,7 @@
                         <pe:PropertyEditor.NameContent>
                             <TextBlock VerticalAlignment="Center"
                                        FontSize="12"
-                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Foreground="{DynamicResource TextFaintBrush}"
                                        IsHitTestVisible="False"
                                        Text="{CompiledBinding AspectRatio.Value}" />
                         </pe:PropertyEditor.NameContent>
@@ -111,7 +111,7 @@
                 </DataValidationErrors>
                 <TextBlock Margin="11,4,11,0"
                            FontSize="12"
-                           Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                           Foreground="{DynamicResource ErrorBrush}"
                            IsVisible="{CompiledBinding SizeError.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                            Text="{CompiledBinding SizeError.Value}"
                            TextWrapping="Wrap" />

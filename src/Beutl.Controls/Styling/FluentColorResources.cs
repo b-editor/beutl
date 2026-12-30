@@ -48,6 +48,10 @@ internal sealed class FluentColorResources : ResourceProvider
             ToolTipBackgroundBrush CommandBarFlyoutBackground TabViewItemHeaderBackgroundSelected TeachingTipBackgroundBrush
             TeachingTipTransientBackground BreadcrumbBarEllipsisFlyoutPresenterBackground DockThemeControlBackgroundBrush
             """,
+        ["AnimatedBrush"] =
+            """
+            GraphEditorControlPointFillBrush GraphEditorControlPointStrokeBrush GraphEditorKeyFrameBrush
+            """,
         ["FillRestBrush"] =
             """
             ControlFillColorDefaultBrush CardBackgroundFillColorSecondaryBrush LayerOnMicaBaseAltFillColorSecondaryBrush
@@ -154,6 +158,7 @@ internal sealed class FluentColorResources : ResourceProvider
             """
             ControlStrongStrokeColorDefaultBrush ListViewItemCheckBoxBorderBrush ListViewItemCheckBoxPointerOverBorderBrush
             ListViewItemCheckBoxPressedBorderBrush CalendarViewBlackoutStrikethroughBrush
+            GraphEditorGridLineBrush
             """,
         ["TextPrimaryBrush"] =
             """
@@ -256,7 +261,7 @@ internal sealed class FluentColorResources : ResourceProvider
             CalendarViewOutOfScopePressedForeground CommandBarFlyoutAppBarButtonKeyboardTextLabelForegroundPressed
             CommandBarFlyoutAppBarButtonSubItemChevronPressedForeground TabViewItemHeaderForegroundPressed
             TabViewItemIconForegroundPressed TaskDialogCommandDescriptionForegroundPressed BreadcrumbBarPressedForegroundBrush
-            BreadcrumbBarCurrentPressedForegroundBrush GraphEditorGridLineBrush
+            BreadcrumbBarCurrentPressedForegroundBrush
             """,
         ["TextDisabledBrush"] =
             """
@@ -347,8 +352,7 @@ internal sealed class FluentColorResources : ResourceProvider
         ["WarningBrush"] =
             """
             SystemFillColorCautionBrush InfoBarWarningSeverityIconBackground ProgressBarPausedForegroundColor
-            TaskDialogProgressBarSuspendColor GraphEditorControlPointFillBrush GraphEditorControlPointStrokeBrush
-            GraphEditorKeyFrameBrush
+            TaskDialogProgressBarSuspendColor
             """,
         ["ErrorBrush"] =
             """

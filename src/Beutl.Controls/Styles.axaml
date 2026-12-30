@@ -132,7 +132,7 @@
     <StyleInclude Source="/Styling/ToolTip.axaml" />
 
     <Style Selector="MenuFlyoutPresenter /template/ Border#LayoutRoot">
-        <Setter Property="Background" Value="{DynamicResource AcrylicInAppFillColorDefaultBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfacePopupBrush}" />
     </Style>
 
     <!--  Opacity rather than IsVisible: the row must not change height when actions appear.  -->
@@ -177,8 +177,8 @@
     </Style>
 
     <Style Selector="Border.OverlayCard">
-        <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfacePanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineOutlineBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource OverlayCornerRadius}" />
         <Setter Property="BoxShadow" Value="0 8 32 0 #40000000" />

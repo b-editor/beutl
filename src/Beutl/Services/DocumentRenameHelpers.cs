@@ -288,7 +288,7 @@ internal static class DocumentRenameHelpers
         {
             IsVisible = false,
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Avalonia.Application.Current?.TryGetResource("SystemFillColorCriticalBrush", null, out object? brush) == true
+            Foreground = Avalonia.Application.Current?.TryGetResource("ErrorBrush", null, out object? brush) == true
                 ? brush as IBrush
                 : Brushes.IndianRed,
         };

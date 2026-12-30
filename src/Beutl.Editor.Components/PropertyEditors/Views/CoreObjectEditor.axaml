@@ -41,7 +41,7 @@
             </pe:ReferenceEditor>
         </DataTemplate>
         <DataTemplate x:Key="ContentTemplate" x:DataType="vm:ICoreObjectEditorViewModel">
-            <controls:TreeLineDecorator LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+            <controls:TreeLineDecorator LineBrush="{DynamicResource LineDividerBrush}">
                 <Panel>
                     <TextBlock Classes="unset"
                                IsVisible="{Binding IsNull.Value}"

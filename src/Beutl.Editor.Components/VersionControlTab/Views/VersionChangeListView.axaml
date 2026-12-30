@@ -24,26 +24,26 @@
         </Style>
         <Style Selector="TextBlock.elementName.removed">
             <Setter Property="TextDecorations" Value="Strikethrough" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="Border.kindBadge.added">
-            <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SuccessBackgroundBrush}" />
         </Style>
         <Style Selector="Border.kindBadge.added > TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
         </Style>
         <Style Selector="Border.kindBadge.removed">
-            <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ErrorBackgroundBrush}" />
         </Style>
         <Style Selector="Border.kindBadge.removed > TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
         </Style>
         <Style Selector="Border.swatch">
             <Setter Property="Width" Value="10" />
             <Setter Property="Height" Value="10" />
             <Setter Property="CornerRadius" Value="2" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
         </Style>
         <Style Selector="Grid.changeRow">
             <Setter Property="Margin" Value="30,5,6,5" />
@@ -171,7 +171,7 @@
                             <icons:FluentIcon Margin="0,1,0,0"
                                               VerticalAlignment="Top"
                                               FontSize="14"
-                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                              Foreground="{DynamicResource TextSecondaryBrush}"
                                               Icon="{Binding Icon}" />
                             <Grid Grid.Column="1"
                                   RowDefinitions="Auto,Auto"
@@ -208,7 +208,7 @@
                                                Text="{Binding OldText}"
                                                ToolTip.Tip="{Binding OldText}" />
                                     <icons:FluentIcon FontSize="10"
-                                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
                                                       Icon="ArrowRight"
                                                       IsVisible="{Binding HasArrow}" />
                                     <Border x:Name="NewSwatch"
@@ -295,7 +295,7 @@
                             </Grid>
                             <Border x:Name="DiffPanel"
                                     Padding="6,4"
-                                    Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                    Background="{DynamicResource BlockFillBrush}"
                                     CornerRadius="4"
                                     IsVisible="{Binding IsDiffExpanded.Value}">
                                 <Panel>

@@ -156,7 +156,7 @@ internal sealed partial class ExportPanelView : UserControl
         {
             Text = computer.Detail,
             [Grid.ColumnProperty] = 1,
-            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorSecondaryBrush"),
+            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextSecondaryBrush"),
         };
         item.Header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 24, Children = { new TextBlock { Text = computer.Name }, detail } };
         return item;

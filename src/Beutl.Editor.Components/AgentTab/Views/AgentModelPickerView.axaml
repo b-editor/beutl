@@ -11,7 +11,7 @@
              x:DataType="vm:IAgentModelPicker">
     <Grid RowDefinitions="Auto,Auto">
         <Grid x:Name="PickerBody" ColumnDefinitions="44,*,156" RowDefinitions="*,0" Height="306">
-            <Border x:Name="ProviderRail" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+            <Border x:Name="ProviderRail" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource LineDividerBrush}">
                 <Grid RowDefinitions="*,Auto">
                     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="6,8" Spacing="4">
@@ -34,7 +34,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <Border Height="1" Margin="6,2"
-                                    Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                    Background="{DynamicResource LineDividerBrush}"
                                     IsVisible="{Binding HasSetupProviders}" />
                             <ItemsControl x:Name="SetupProviderRows" ItemsSource="{Binding SetupProviders}">
                                 <ItemsControl.ItemsPanel>
@@ -53,7 +53,7 @@
                                                                          Opacity="0.55" />
                                                 <icons:FluentIcon Icon="Add" FontSize="9"
                                                                   HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}" />
                                             </Panel>
                                         </Button>
                                     </DataTemplate>
@@ -68,7 +68,7 @@
                             ToolTip.Tip="{x:Static lang:AgentStrings.SetUpProviders}"
                             AutomationProperties.Name="{x:Static lang:AgentStrings.SetUpProviders}">
                         <icons:FluentIcon Icon="Add" FontSize="15"
-                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                         Foreground="{DynamicResource TextSecondaryBrush}" />
                     </Button>
                 </Grid>
             </Border>
@@ -83,7 +83,7 @@
                          AutomationProperties.Name="{x:Static lang:AgentStrings.ModelSearch}">
                     <TextBox.InnerLeftContent>
                         <icons:FluentIcon Icon="Search" FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                          Foreground="{DynamicResource TextSecondaryBrush}" />
                     </TextBox.InnerLeftContent>
                 </TextBox>
                 <ListBox x:Name="ModelRows" Grid.Row="1" ItemsSource="{Binding ModelRows}"
@@ -104,9 +104,9 @@
                                 <views:AgentProviderIcon Brand="{Binding Brand}" Width="15" Height="15" VerticalAlignment="Center"
                                                          IsVisible="{Binding !IsAutomatic}" />
                                 <icons:FluentIcon Icon="Sparkle" FontSize="15" VerticalAlignment="Center" IsVisible="{Binding IsAutomatic}"
-                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                  Foreground="{DynamicResource TextSecondaryBrush}" />
                                 <TextBlock Grid.Column="1" Text="{Binding Model.DisplayName}" FontSize="12.5" TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                           Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -116,11 +116,11 @@
                         Click="OnShowMoreModels" />
             </Grid>
 
-            <Border Grid.Column="2" x:Name="EffortPane" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+            <Border Grid.Column="2" x:Name="EffortPane" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource LineDividerBrush}">
                 <Grid RowDefinitions="Auto,*" Margin="8,8,8,6" RowSpacing="6">
-                    <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Height="30">
+                    <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource LineDividerBrush}" Height="30">
                         <TextBlock Text="{x:Static lang:AgentStrings.ReasoningEffort}" FontSize="12" Margin="4,0"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                   Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                     </Border>
                     <Panel Grid.Row="1">
                         <TextBlock Text="{Binding EffortHint}" Classes="agent-caption" Margin="4,6"
@@ -138,7 +138,7 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AgentEffortRow">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextPrimaryBrush}"
                                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="1" Text="{x:Static lang:AgentStrings.EffortDefault}" Classes="agent-caption"
                                                    IsVisible="{Binding ShowDefaultBadge}" VerticalAlignment="Center" />
@@ -150,7 +150,7 @@
                 </Grid>
             </Border>
         </Grid>
-        <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="8,4"
+        <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource LineDividerBrush}" Padding="8,4"
                 IsVisible="{Binding #Root.Footer, Converter={x:Static ObjectConverters.IsNotNull}}">
             <ContentPresenter Content="{Binding #Root.Footer}" />
         </Border>

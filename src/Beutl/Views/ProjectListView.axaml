@@ -87,8 +87,8 @@
         <!-- The same surface as the tool tabs, so the sidebar reads as one of the panels. -->
         <Border x:Name="pane"
                 HorizontalAlignment="Left"
-                Background="{DynamicResource DockSurfacePanelBrush}"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                Background="{DynamicResource SurfacePanelBrush}"
+                BorderBrush="{DynamicResource LineDividerBrush}"
                 BorderThickness="0,0,1,0"
                 ClipToBounds="True"
                 IsVisible="False">
@@ -187,19 +187,19 @@
                                     <Border Width="48"
                                             Height="27"
                                             VerticalAlignment="Center"
-                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                            Background="{DynamicResource BlockFillBrush}"
                                             ClipToBounds="True"
                                             CornerRadius="4">
                                         <Panel>
                                             <icons:FluentIcon FontSize="14"
-                                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                              Foreground="{DynamicResource TextFaintBrush}"
                                                               Icon="VideoClip"
                                                               IsVisible="{CompiledBinding HasNoThumbnail.Value}" />
-                                            <Border Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                            <Border Background="{DynamicResource AccentBrush}"
                                                     IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}"
                                                     Opacity="0.10" />
                                             <icons:FluentIcon FontSize="14"
-                                                              Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                              Foreground="{DynamicResource AccentTextBrush}"
                                                               Icon="CloudArrowDown"
                                                               IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}" />
                                             <Image RenderOptions.BitmapInterpolationMode="HighQuality"
@@ -220,7 +220,7 @@
                                                         Spacing="4">
                                                 <icons:FluentIcon VerticalAlignment="Center"
                                                                   FontSize="12"
-                                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
                                                                   Icon="{CompiledBinding RepositoryIcon}" />
                                                 <TextBlock VerticalAlignment="Center"
                                                            FontSize="12"
@@ -252,9 +252,9 @@
                                 Spacing="8">
                         <icons:FluentIcon HorizontalAlignment="Left"
                                           FontSize="24"
-                                          Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                          Foreground="{DynamicResource TextFaintBrush}"
                                           Icon="VideoClip" />
-                        <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                    Text="{x:Static lang:Strings.ProjectList_Empty}"
                                    TextWrapping="Wrap" />
                     </StackPanel>

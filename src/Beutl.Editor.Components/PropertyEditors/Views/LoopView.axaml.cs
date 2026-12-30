@@ -91,7 +91,7 @@ internal sealed partial class LoopView : UserControl
                         Width = 46,
                         Height = 24,
                         Mode = mode,
-                        [!LoopKindIcon.StrokeProperty] = new DynamicResourceExtension("SystemFillColorCautionBrush"),
+                        [!LoopKindIcon.StrokeProperty] = new DynamicResourceExtension("AnimatedBrush"),
                     },
                     // Not every language has a word that fits.
                     new TextBlock { Text = name, FontSize = 12, TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },

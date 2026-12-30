@@ -83,7 +83,7 @@
                                             controls:RevealMotion.From="0,-8"
                                             controls:RevealMotion.Mode="Slide">
                     <Border Margin="0,8"
-                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                            BorderBrush="{DynamicResource LineDividerBrush}"
                             BorderThickness="0,1,0,0"
                             Classes="separator" />
                     <RadioButton Name="noteShapeButton"
@@ -105,7 +105,7 @@
                                             controls:RevealMotion.From="0,-8"
                                             controls:RevealMotion.Mode="Slide">
                     <Border Margin="0,8"
-                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                            BorderBrush="{DynamicResource LineDividerBrush}"
                             BorderThickness="0,1,0,0"
                             Classes="separator" />
                     <RadioButton Name="gizmoTranslateButton"
@@ -130,7 +130,7 @@
                         <icons:FluentIcon Icon="ArrowExpand" />
                     </RadioButton>
                     <Border Margin="0,8"
-                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                            BorderBrush="{DynamicResource LineDividerBrush}"
                             BorderThickness="0,1,0,0"
                             Classes="separator" />
                     <ToggleButton Name="gizmoSpaceToggle"
@@ -250,7 +250,7 @@
                                             controls:RevealMotion.From="0,-8"
                                             controls:RevealMotion.Mode="Slide">
                     <Border Margin="0,8"
-                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                            BorderBrush="{DynamicResource LineDividerBrush}"
                             BorderThickness="0,1,0,0"
                             Classes="separator" />
                     <RadioButton Click="ToggleDragModeClick"
@@ -263,7 +263,7 @@
                             <Path Width="16"
                                   VerticalAlignment="Center"
                                   Data="{StaticResource PathEditor_Symmetry}"
-                                  Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                                  Fill="{DynamicResource TextPrimaryBrush}"
                                   Stretch="Uniform" />
                         </Border>
                     </RadioButton>
@@ -277,7 +277,7 @@
                             <Path Width="16"
                                   VerticalAlignment="Center"
                                   Data="{StaticResource PathEditor_Asymmetry}"
-                                  Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                                  Fill="{DynamicResource TextPrimaryBrush}"
                                   Stretch="Uniform" />
                         </Border>
                     </RadioButton>
@@ -291,7 +291,7 @@
                             <Path Width="16"
                                   VerticalAlignment="Center"
                                   Data="{StaticResource PathEditor_Separately}"
-                                  Fill="{DynamicResource TextFillColorPrimaryBrush}"
+                                  Fill="{DynamicResource TextPrimaryBrush}"
                                   Stretch="Uniform" />
                         </Border>
                     </RadioButton>
@@ -316,7 +316,7 @@
                     <icons:FluentIcon Icon="Settings" />
                 </Button>
                 <Border Margin="0,8,0,8"
-                        BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                        BorderBrush="{DynamicResource LineDividerBrush}"
                         BorderThickness="0,1,0,0" />
                 <ToggleButton Name="guidesToggle"
                               Padding="5,6,5,6"
@@ -365,7 +365,7 @@
                           Padding="0,3"
                           VerticalAlignment="Center"
                           DropDownOpened="OnZoomDropDownOpened"
-                          PlaceholderForeground="{DynamicResource TextFillColorPrimaryBrush}"
+                          PlaceholderForeground="{DynamicResource TextPrimaryBrush}"
                           PlaceholderText="{Binding $parent[local:PlayerView].ZoomLabel}"
                           SelectionChanged="OnZoomSelectionChanged"
                           Theme="{StaticResource LiteComboBoxStyle}"
@@ -376,7 +376,7 @@
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                                 <TextBlock Text="{Binding Label}" />
                                 <TextBlock Grid.Column="1"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                            Text="{Binding Shortcut}" />
                             </Grid>
                         </DataTemplate>
@@ -588,8 +588,8 @@
                                 Height="28"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
-                                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                Background="{DynamicResource SurfacePanelBrush}"
+                                BorderBrush="{DynamicResource LineOutlineBrush}"
                                 BorderThickness="1"
                                 CornerRadius="{DynamicResource ControlCornerRadius}"
                                 IsHitTestVisible="False">
@@ -618,8 +618,8 @@
                         MaxWidth="420"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Top"
-                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        Background="{DynamicResource SurfacePanelBrush}"
+                        BorderBrush="{DynamicResource LineOutlineBrush}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource ControlCornerRadius}"
                         IsHitTestVisible="False"
@@ -637,8 +637,8 @@
                         MaxWidth="420"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Bottom"
-                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        Background="{DynamicResource SurfacePanelBrush}"
+                        BorderBrush="{DynamicResource LineOutlineBrush}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource ControlCornerRadius}"
                         IsHitTestVisible="False"
@@ -658,8 +658,8 @@
                         MaxWidth="420"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Bottom"
-                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        Background="{DynamicResource SurfacePanelBrush}"
+                        BorderBrush="{DynamicResource LineOutlineBrush}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource ControlCornerRadius}"
                         controls:RevealMotion.IsShown="False"
@@ -710,8 +710,8 @@
                         MaxWidth="420"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Top"
-                        Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
-                        BorderBrush="{DynamicResource SystemFillColorCautionBrush}"
+                        Background="{DynamicResource WarningBackgroundBrush}"
+                        BorderBrush="{DynamicResource WarningBrush}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource ControlCornerRadius}"
                         IsHitTestVisible="False"
@@ -721,7 +721,7 @@
                     <live:SafeLiveRegionTextBlock Name="previewRenderWarningMessage"
                                AutomationProperties.LiveSetting="Polite"
                                AutomationProperties.Name="{Binding PreviewRenderWarning.Value}"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
                                Text="{Binding PreviewRenderWarning.Value, Converter={x:Static controlsConverters:KeepLastConverter.Instance}}"
                                TextWrapping="Wrap" />
                 </Border>
@@ -731,8 +731,8 @@
                         Padding="8,4"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Top"
-                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        Background="{DynamicResource SurfacePanelBrush}"
+                        BorderBrush="{DynamicResource LineOutlineBrush}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource ControlCornerRadius}"
                         controls:RevealMotion.IsShown="{Binding ShowViewport3DProjectionBadge.Value, FallbackValue=False}"
@@ -757,8 +757,8 @@
                         Padding="10,6"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Bottom"
-                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        Background="{DynamicResource SurfacePanelBrush}"
+                        BorderBrush="{DynamicResource LineOutlineBrush}"
                         BorderThickness="1"
                         CornerRadius="{DynamicResource ControlCornerRadius}"
                         AutomationProperties.Name="{x:Static lang:Strings.Viewport3D_TransformHud}"
@@ -783,7 +783,7 @@
                                 Content="{Binding GizmoSpaceLabel.Value}" />
                         <Border Width="1"
                                 Margin="0,2"
-                                Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                                Background="{DynamicResource LineDividerBrush}" />
                         <pe:Vector3Editor x:Name="gizmoHudEditor"
                                           x:TypeArguments="x:Single"
                                           Width="270"
@@ -799,7 +799,7 @@
                                           ValueConfirmed="OnGizmoHudValueConfirmed" />
                         <TextBlock VerticalAlignment="Center"
                                    FontSize="12"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    IsVisible="{Binding GizmoHudUnit.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                    Text="{Binding GizmoHudUnit.Value}" />
                     </StackPanel>
@@ -811,8 +811,8 @@
                         Margin="12"
                         HorizontalAlignment="Right"
                         AutomationProperties.Name="{x:Static lang:MessageStrings.PreviewWorkingScaleClamped}"
-                        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        Background="{DynamicResource SurfacePanelBrush}"
+                        BorderBrush="{DynamicResource LineOutlineBrush}"
                         BorderThickness="1"
                         Classes.comparingEffect="{Binding #effectComparisonOverlay.IsVisible}"
                         CornerRadius="{DynamicResource ControlCornerRadius}"
@@ -826,7 +826,7 @@
                     <icons:FluentIcon HorizontalAlignment="Center"
                                       VerticalAlignment="Center"
                                       FontSize="16"
-                                      Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                      Foreground="{DynamicResource TextPrimaryBrush}"
                                       Icon="Info" />
                 </Border>
 
@@ -841,21 +841,21 @@
                             Padding="16"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
-                            BorderBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                            Background="{DynamicResource ErrorBackgroundBrush}"
+                            BorderBrush="{DynamicResource ErrorBrush}"
                             BorderThickness="1"
                             CornerRadius="{DynamicResource ControlCornerRadius}">
                         <StackPanel Spacing="8">
                             <TextBlock HorizontalAlignment="Center"
                                        FontSize="18"
                                        FontWeight="SemiBold"
-                                       Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                       Foreground="{DynamicResource ErrorBrush}"
                                        Text="{x:Static lang:MessageStrings.UnexpectedError}" />
                             <live:SafeLiveRegionTextBlock Name="previewRenderErrorMessage"
                                        HorizontalAlignment="Center"
                                        AutomationProperties.LiveSetting="Assertive"
                                        AutomationProperties.Name="{Binding PreviewRenderError.Value}"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
                                        Text="{Binding PreviewRenderError.Value, Converter={x:Static controlsConverters:KeepLastConverter.Instance}}"
                                        TextAlignment="Center"
                                        TextWrapping="Wrap" />

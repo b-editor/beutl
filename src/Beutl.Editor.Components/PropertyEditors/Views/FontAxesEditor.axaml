@@ -11,7 +11,7 @@
                    Text="{Binding Header}" />
         <TextBlock x:Name="none"
                    Margin="8,0,4,4"
-                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
                    IsVisible="{Binding !HasContent.Value}"
                    Text="{x:Static lang:StatusStrings.None}" />
         <ItemsControl x:Name="fields" ItemsSource="{Binding Fields}" />

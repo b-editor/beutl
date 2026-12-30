@@ -55,7 +55,7 @@
     <ControlTheme x:Key="LiteNavTabStripItem" TargetType="TabStripItem">
         <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="Padding" Value="12,5,12,7" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -99,7 +99,7 @@
         </Setter>
 
         <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
 
         <Style Selector="^:selected">
@@ -111,7 +111,7 @@
 
         <Style Selector="^:not(:selected)">
             <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
-                <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             </Style>
         </Style>
 
@@ -120,7 +120,7 @@
     <ControlTheme x:Key="LiteNavRadioButton" TargetType="RadioButton">
         <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="Padding" Value="12,5,12,7" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -169,11 +169,11 @@
         </Style>
 
         <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
 
         <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFaintBrush}" />
         </Style>
         <Style Selector="^:pressed /template/ Rectangle#PART_SelectedPipe">
             <Setter Property="IsVisible" Value="True" />
@@ -183,7 +183,7 @@
 
         <Style Selector="^:not(:checked)">
             <Style Selector="^:pressed /template/ Rectangle#PART_SelectedPipe">
-                <Setter Property="Fill" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                <Setter Property="Fill" Value="{DynamicResource TextFaintBrush}" />
             </Style>
         </Style>
 
@@ -192,7 +192,7 @@
     <ControlTheme x:Key="LiteNavVerticalRadioButton" TargetType="RadioButton">
         <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="Padding" Value="7,12,5,12" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -241,11 +241,11 @@
         </Style>
 
         <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
 
         <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFaintBrush}" />
         </Style>
         <Style Selector="^:pressed /template/ Rectangle#PART_SelectedPipe">
             <Setter Property="IsVisible" Value="True" />
@@ -255,7 +255,7 @@
 
         <Style Selector="^:not(:checked)">
             <Style Selector="^:pressed /template/ Rectangle#PART_SelectedPipe">
-                <Setter Property="Fill" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                <Setter Property="Fill" Value="{DynamicResource TextFaintBrush}" />
             </Style>
         </Style>
 

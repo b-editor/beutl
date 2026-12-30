@@ -13,7 +13,7 @@
         <Border Width="64"
                 Height="64"
                 VerticalAlignment="Center"
-                Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                Background="{DynamicResource BlockFillBrush}"
                 CornerRadius="8"
                 IsVisible="{Binding LogoUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
 
@@ -40,7 +40,7 @@
             </Grid>
 
             <TextBlock Grid.Row="1"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
                        Text="{Binding Publisher}" />
 
             <TextBlock Grid.Row="2"

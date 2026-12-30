@@ -28,7 +28,7 @@
             <Setter Property="Padding" Value="0,6" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="LineHeight" Value="16" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <!--  The column beside the files has the names alone, on the line of the headings.  -->
         <Style Selector="local|FilePlacesView[IsCompact=True] TextBlock.heading">
@@ -62,17 +62,17 @@
                             <icons:FluentIcon Width="24"
                                               Classes="folder"
                                               FontSize="18"
-                                              Foreground="{DynamicResource TextFillColorDisabledBrush}"
+                                              Foreground="{DynamicResource TextDisabledBrush}"
                                               Icon="Folder" />
                             <local:NameAndStatusPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock VerticalAlignment="Center"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                            Text="{Binding Name}"
                                            TextTrimming="CharacterEllipsis" />
                                 <TextBlock VerticalAlignment="Center"
                                            Classes="status"
                                            FontSize="12"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                            Text="{Binding Status.Value}" />
                             </local:NameAndStatusPanel>
                             <Panel Grid.Column="2" VerticalAlignment="Center">

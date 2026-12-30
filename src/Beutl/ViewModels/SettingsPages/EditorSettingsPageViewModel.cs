@@ -351,12 +351,12 @@ public sealed class SharedMediaFolderRowViewModel : SharedMediaRowViewModel
                     ? SettingsStrings.SharedMediaFolder_SyncedWithHostedGit
                     : string.Format(SettingsStrings.SharedMediaFolder_Repository, Remote);
         _idleLine = IsMissing && CanDownload
-            ? CreateSecondLine(SettingsStrings.SharedMediaFolder_MissingCanDownload, "SystemFillColorCautionBrush")
+            ? CreateSecondLine(SettingsStrings.SharedMediaFolder_MissingCanDownload, "WarningBrush")
             : NeedsPublish
-                ? CreateSecondLine(SettingsStrings.SharedMediaFolder_NotPublished, "SystemFillColorCautionBrush")
+                ? CreateSecondLine(SettingsStrings.SharedMediaFolder_NotPublished, "WarningBrush")
                 : RepositoryText;
         _failureLine = IsMissing && FailureText is { } failure
-            ? CreateSecondLine(failure, "SystemFillColorCriticalBrush")
+            ? CreateSecondLine(failure, "ErrorBrush")
             : null;
     }
 
@@ -395,7 +395,7 @@ public sealed class HostedMediaFolderRowViewModel : SharedMediaRowViewModel
     internal HostedMediaFolderRowViewModel(GitRepositorySummary repository, SharedMediaFolderService? service)
         : base(repository.Name, repository, service)
     {
-        _failureLine = FailureText is { } failure ? CreateSecondLine(failure, "SystemFillColorCriticalBrush") : null;
+        _failureLine = FailureText is { } failure ? CreateSecondLine(failure, "ErrorBrush") : null;
     }
 
     // A running download whose folder is neither registered nor listed, such as one Missing Media started from

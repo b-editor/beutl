@@ -63,7 +63,7 @@ public sealed class ElementScopeView : Panel
     public ElementScopeView()
     {
         Children.AddRange([_box, _dropHint, _fit]);
-        _dropHint.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("TextFillColorSecondaryBrush"));
+        _dropHint.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("TextSecondaryBrush"));
         UsageTracking.SetFeature(_fit, "Timeline.FitGroupToContent");
         _fit.Click += OnFitClick;
         ActualThemeVariantChanged += (_, _) => UpdateBox();

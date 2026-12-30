@@ -27,7 +27,7 @@
         <DataTemplate DataType="viewModel:LibraryEntryViewModel">
             <StackPanel MaxWidth="260">
                 <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
-                <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                            IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}"
                            Text="{Binding Description}"
                            TextWrapping="Wrap" />
@@ -36,7 +36,7 @@
     </UserControl.DataTemplates>
     <UserControl.Styles>
         <Style Selector="TextBlock.librarySectionTitle, Border.librarySectionTitle > TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="local|LibraryEntryControl.tile">
             <Setter Property="Theme" Value="{StaticResource LibraryTileTheme}" />
@@ -65,9 +65,9 @@
                         <ResourceDictionary>
                             <ResourceDictionary.ThemeDictionaries>
                                 <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
-                                    <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="TextFillColorSecondaryBrush" />
-                                    <StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="TextFillColorSecondaryBrush" />
-                                    <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="TextFillColorSecondaryBrush" />
+                                    <StaticResource x:Key="TextControlPlaceholderForeground" ResourceKey="TextSecondaryBrush" />
+                                    <StaticResource x:Key="TextControlPlaceholderForegroundPointerOver" ResourceKey="TextSecondaryBrush" />
+                                    <StaticResource x:Key="TextControlPlaceholderForegroundFocused" ResourceKey="TextSecondaryBrush" />
                                 </ResourceDictionary>
                             </ResourceDictionary.ThemeDictionaries>
                         </ResourceDictionary>
@@ -75,7 +75,7 @@
                     <TextBox.InnerLeftContent>
                         <icons:FluentIcon Margin="6,0,0,0"
                                           FontSize="16"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Foreground="{DynamicResource TextSecondaryBrush}"
                                           Icon="Search" />
                     </TextBox.InnerLeftContent>
                     <TextBox.InnerRightContent>
@@ -116,7 +116,7 @@
                 Height="33"
                 Padding="1,0"
                 Background="Transparent"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderBrush="{DynamicResource LineDividerBrush}"
                 BorderThickness="0,0,0,1"
                 DockPanel.Dock="Top"
                 IsVisible="{Binding !IsSearching.Value}">

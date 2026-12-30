@@ -236,7 +236,7 @@
         </Style>
 
         <Style Selector="^:settings">
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
             <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThemeThickness}" />
             <Setter Property="Padding" Value="12" />
             <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
@@ -285,7 +285,7 @@
                                     <icons:FluentIcon Margin="0,0,9,0"
                                                       DockPanel.Dock="Right"
                                                       FontSize="16"
-                                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
                                                       Icon="FolderOpen" />
                                     <local:PropertyFieldPanel Margin="0,0,8,0">
                                         <TextBlock Name="PART_HeaderTextBlock"
@@ -312,11 +312,11 @@
             <!--  The file is gone.  -->
             <Style Selector="^:error">
                 <Style Selector="^ /template/ TextBlock#FileName">
-                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
                 </Style>
                 <Style Selector="^ /template/ TextBlock#Details">
                     <Setter Property="IsVisible" Value="True" />
-                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
                     <Setter Property="Text" Value="{x:Static lang:MessageStrings.FileDoesNotExist}" />
                 </Style>
             </Style>
@@ -329,7 +329,7 @@
                               ColumnDefinitions="Auto,*,Auto,Auto"
                               ToolTip.Tip="{TemplateBinding HeaderTooltip}">
                             <Border Width="85"
-                                    Background="{DynamicResource PropertyFieldBackground}"
+                                    Background="{DynamicResource FillRestBrush}"
                                     ClipToBounds="True"
                                     CornerRadius="{DynamicResource ControlCornerRadius}">
                                 <ContentPresenter Content="{TemplateBinding Preview}" />
@@ -342,7 +342,7 @@
                                 <TextBlock Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Name="Details"
                                            FontSize="12"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                            IsVisible="{TemplateBinding Details,
                                                                        Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                            Text="{TemplateBinding Details}"
@@ -383,7 +383,7 @@
                                     <TextBlock Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Name="Details"
                                                FontSize="12"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                IsVisible="{TemplateBinding Details,
                                                                            Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                Text="{TemplateBinding Details}"

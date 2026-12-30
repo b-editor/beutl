@@ -116,7 +116,7 @@
                 <TextBlock x:Name="emptyVariablesText"
                            Margin="8,2,8,6"
                            FontSize="12"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            IsVisible="{Binding !HasAnyVariables.Value}"
                            Text="{Binding EmptyVariablesMessage.Value}"
                            TextWrapping="Wrap" />
@@ -124,7 +124,7 @@
                 <TextBlock x:Name="usesNoVariablesText"
                            Margin="8,2,8,6"
                            FontSize="12"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            IsVisible="{Binding UsesNoVariables.Value}"
                            Text="{x:Static lang:GraphicsStrings.HtmlClip_UsesNoVariables}"
                            TextWrapping="Wrap" />

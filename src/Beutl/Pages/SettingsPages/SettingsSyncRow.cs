@@ -211,7 +211,7 @@ internal static class SettingsSyncRow
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            text.Bind(TextBlock.ForegroundProperty, text.GetResourceObservable("TextFillColorSecondaryBrush"));
+            text.Bind(TextBlock.ForegroundProperty, text.GetResourceObservable("TextSecondaryBrush"));
             // The border takes the pointer over the whole of the text's box, for the tooltip that says why there is no
             // editor.
             var host = new Border

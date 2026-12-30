@@ -176,9 +176,9 @@ public class EqualizerPropertiesEditorTests
             Rect plot = host.Curve.PlotBounds;
             // Between the 200 and 500 Hz lines and the +12 and +18 dB lines, clear of the curve.
             ThemePixels.AssertBrushOverWindow(host.Curve,
-                new Point(plot.X + plot.Width * 0.4, plot.Y + plot.Height * 0.19), "ControlFillColorDefaultBrush");
+                new Point(plot.X + plot.Width * 0.4, plot.Y + plot.Height * 0.19), "FillRestBrush");
             ThemePixels.AssertBrushOverWindow(host.Curve, host.Curve.GetHandleCenter(host.ViewModel.Bands[3]),
-                "AccentFillColorDefaultBrush");
+                "AccentBrush");
         }
     }
 

@@ -81,7 +81,7 @@
                     <Path Margin="{Binding Left.Value, ConverterParameter='Left', Converter={x:Static convert:AvaloniaThicknessConverter.Instance}}"
                           HorizontalAlignment="Left"
                           VerticalAlignment="Center"
-                          Fill="{DynamicResource SystemFillColorCautionBrush}">
+                          Fill="{DynamicResource AnimatedBrush}">
                         <Path.ContextFlyout>
                             <ui:FAMenuFlyout>
                                 <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.CopyCommand"

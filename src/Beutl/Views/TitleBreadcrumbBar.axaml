@@ -19,7 +19,7 @@
         <views:TitleBreadcrumbPanel IsVisible="{Binding OtherProject.Value, Converter={x:Static ObjectConverters.IsNull}}">
             <TextBlock Name="ProjectNameText"
                        VerticalAlignment="Center"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
                        Text="{Binding ProjectName.Value}"
                        TextTrimming="CharacterEllipsis">
                 <TextBlock.ContextFlyout>
@@ -50,7 +50,7 @@
                                     IsEnabled="{Binding IsProjectOpened.Value}"
                                     Tag="NewScene"
                                     Theme="{StaticResource CompactFlyoutItemButtonTheme}" />
-                            <Separator Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                            <Separator Height="1" Background="{DynamicResource LineDividerBrush}" />
                             <!-- The list marks the scene of the main window. Picking one that has a window of its own brings that
                                  window to the front instead. -->
                             <ListBox ItemsSource="{Binding TabItems}"
@@ -93,7 +93,7 @@
                                                               Grid.Column="1"
                                                               Margin="10,0,6,0"
                                                               VerticalAlignment="Center"
-                                                              Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                              Foreground="{DynamicResource AccentTextBrush}"
                                                               Icon="Window"
                                                               ToolTip.Tip="{x:Static lang:Strings.ShownInOwnWindow}">
                                                 <icons:FluentIcon.IsVisible>
@@ -164,11 +164,11 @@
                     <views:TitleBreadcrumbPanel>
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                             <icons:FluentIcon VerticalAlignment="Center"
-                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                              Foreground="{DynamicResource TextSecondaryBrush}"
                                               Icon="Desktop" />
                             <TextBlock Grid.Column="1"
                                        VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                        Text="{Binding ComputerName}"
                                        TextTrimming="CharacterEllipsis" />
                         </Grid>

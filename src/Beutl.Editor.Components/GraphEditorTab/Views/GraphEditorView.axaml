@@ -26,7 +26,7 @@
           RowDefinitions="Auto,*,Auto">
 
         <Border Grid.ColumnSpan="2"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderBrush="{DynamicResource LineDividerBrush}"
                 BorderThickness="{DynamicResource ToolTabBarBorderThickness}"
                 IsHitTestVisible="False" />
 
@@ -39,17 +39,17 @@
             <views:TimelineScale x:Name="scale"
                                  HorizontalAlignment="Stretch"
                                  VerticalAlignment="Stretch"
-                                 EndingBarBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                                 EndingBarBrush="{DynamicResource ErrorBrush}"
                                  EndingBarMargin="{Binding EndingBarMargin.Value}"
                                  FrameRate="{Binding FrameRate.Value}"
-                                 PartScaleBrush="{DynamicResource TextFillColorSecondaryBrush}"
+                                 PartScaleBrush="{DynamicResource TextSecondaryBrush}"
                                  Scale="{Binding Options.Value.Scale}"
-                                 ScaleBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                 ScaleBrush="{DynamicResource TextPrimaryBrush}"
                                  SeekBarBrush="{DynamicResource BeutlSelectionIndicatorBrush}"
                                  SeekBarMargin="{Binding SeekBarMargin.Value}"
-                                 StartingBarBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                                 StartingBarBrush="{DynamicResource ErrorBrush}"
                                  StartingBarMargin="{Binding StartingBarMargin.Value}"
-                                 TickBrush="{DynamicResource TextFillColorDisabledBrush}"
+                                 TickBrush="{DynamicResource LineStrongBrush}"
                                  TimeDisplayFormat="{Binding TimeDisplayFormat.Value}"
                                  Offset="{Binding #scroll.Offset, Mode=OneWay}" />
         </Border>
@@ -63,7 +63,7 @@
                                 VerticalAlignment="Top"
                                 Baseline="{Binding Baseline.Value}"
                                 Scale="{Binding ScaleY.Value}"
-                                TickBrush="{DynamicResource TextFillColorDisabledBrush}"
+                                TickBrush="{DynamicResource LineStrongBrush}"
                                 Offset="{Binding #scroll.Offset, Mode=OneWay}" />
 
         <ScrollViewer x:Name="scroll" SizeChanged="OnGraphViewportChanged"
@@ -242,10 +242,10 @@
 
                 <views:BpmGridOverlay x:Name="BpmGrid"
                                       VerticalAlignment="Stretch"
-                                      BeatBrush="{DynamicResource TextFillColorSecondaryBrush}"
+                                      BeatBrush="{DynamicResource TextSecondaryBrush}"
                                       BpmOptions="{Binding Options.Value.BpmGrid}"
                                       Scale="{Binding Options.Value.Scale}"
-                                      SubdivisionBrush="{DynamicResource TextFillColorTertiaryBrush}"
+                                      SubdivisionBrush="{DynamicResource TextFaintBrush}"
                                       Viewport="{Binding #scroll.Viewport, Mode=OneWay}"
                                       ZIndex="1"
                                       Offset="{Binding #scroll.Offset, Mode=OneWay}" />
@@ -307,11 +307,11 @@
 
                 <views:TimelineOverlay x:Name="overlay"
                                        VerticalAlignment="Stretch"
-                                       EndingBarBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                                       EndingBarBrush="{DynamicResource ErrorBrush}"
                                        EndingBarMargin="{Binding EndingBarMargin.Value}"
                                        SeekBarBrush="{DynamicResource BeutlSelectionIndicatorBrush}"
                                        SeekBarMargin="{Binding SeekBarMargin.Value}"
-                                       StartingBarBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                                       StartingBarBrush="{DynamicResource ErrorBrush}"
                                        StartingBarMargin="{Binding StartingBarMargin.Value}"
                                        Viewport="{Binding #scroll.Viewport, Mode=OneWay}"
                                        ZIndex="6"
@@ -387,7 +387,7 @@
                         <ToolTip.Tip>
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <TextBlock Text="{x:Static lang:Strings.GraphFitAll}" />
-                                <TextBlock x:Name="fitAllGesture" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="fitAllGesture" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
                         </ToolTip.Tip>
                         <Path Data="M1,6 L1,1 6,1 M10,1 L15,1 15,6 M15,10 L15,15 10,15 M6,15 L1,15 1,10 M4,11 C8,11 8,5 12,5" />
@@ -401,7 +401,7 @@
                         <ToolTip.Tip>
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <TextBlock Text="{x:Static lang:Strings.GraphFitSelection}" />
-                                <TextBlock x:Name="fitSelectionGesture" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock x:Name="fitSelectionGesture" Foreground="{DynamicResource TextSecondaryBrush}" />
                             </StackPanel>
                         </ToolTip.Tip>
                         <Path Data="M1,5 L1,1 5,1 M11,1 L15,1 15,5 M15,11 L15,15 11,15 M5,15 L1,15 1,11 M8,4 L12,8 8,12 4,8 Z" />

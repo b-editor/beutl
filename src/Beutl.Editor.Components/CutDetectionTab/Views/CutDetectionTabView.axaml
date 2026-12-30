@@ -11,7 +11,7 @@
     <UserControl.Styles>
         <Style Selector="TextBlock.secondary">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
     </UserControl.Styles>
@@ -39,14 +39,14 @@
                       IsVisible="{Binding HasAnalysis.Value}" IsEnabled="{Binding !IsApplying.Value}">
             <Grid x:Name="ContentLayout" RowDefinitions="Auto,Auto" ColumnDefinitions="*">
                 <Grid x:Name="PreviewPane" Margin="8" RowDefinitions="*,Auto,Auto,Auto" RowSpacing="8" Background="Transparent">
-                    <Border Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                    <Border Background="{DynamicResource BlockFillBrush}"
                             CornerRadius="{DynamicResource ControlCornerRadius}" Padding="8">
                         <Grid Background="Transparent" ClipToBounds="True">
                             <local:CutPreviewControl x:Name="Preview" Height="112" MinHeight="64"
-                                                     ScoreBrush="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                     ScoreBrush="{DynamicResource TextPrimaryBrush}" />
                             <Canvas IsHitTestVisible="False">
                                 <Border x:Name="Playhead" Width="2" IsVisible="False"
-                                        Background="{DynamicResource AccentFillColorDefaultBrush}" />
+                                        Background="{DynamicResource AccentBrush}" />
                             </Canvas>
                         </Grid>
                     </Border>
@@ -105,7 +105,7 @@
         </ScrollViewer>
 
         <Border Grid.Row="2" Padding="12" IsVisible="{Binding HasAnalysis.Value}"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                BorderBrush="{DynamicResource LineDividerBrush}" BorderThickness="0,1,0,0">
             <Grid x:Name="FooterLayout" RowDefinitions="Auto,Auto" ColumnDefinitions="*" RowSpacing="8" ColumnSpacing="16">
                 <StackPanel Spacing="4" VerticalAlignment="Center">
                     <Grid ColumnDefinitions="Auto,*">

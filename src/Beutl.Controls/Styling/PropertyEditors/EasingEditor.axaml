@@ -57,10 +57,10 @@
     </DataTemplate>
 
     <ControlTheme x:Key="{x:Type local:EasingCurveEditor}" TargetType="local:EasingCurveEditor">
-        <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
-        <Setter Property="GridBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
-        <Setter Property="CurveBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-        <Setter Property="HandleBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
+        <Setter Property="GridBrush" Value="{DynamicResource LineOutlineBrush}" />
+        <Setter Property="CurveBrush" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="HandleBrush" Value="{DynamicResource AccentBrush}" />
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type local:EasingEditor}" TargetType="local:EasingEditor">
@@ -292,7 +292,7 @@
         </Style>
 
         <Style Selector="^:settings">
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
             <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThemeThickness}" />
             <Setter Property="Padding" Value="12" />
             <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
@@ -366,7 +366,7 @@
                                                   ContentTemplate="{TemplateBinding MenuContentTemplate}" />
                             </Grid>
                         </Border>
-                        <Border Background="{DynamicResource PropertyFieldBackground}"
+                        <Border Background="{DynamicResource FillRestBrush}"
                                 BorderBrush="{DynamicResource PropertyFieldBorderBrush}"
                                 BorderThickness="1"
                                 ClipToBounds="True"

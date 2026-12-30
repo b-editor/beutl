@@ -31,7 +31,7 @@
                     <Border Padding="16,4">
                         <StackPanel Spacing="4">
                             <TextBlock FontSize="12"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                        Text="{x:Static lang:Strings.VersionControl_CurrentBranch}" />
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                 <icons:FluentIcon VerticalAlignment="Center"
@@ -54,11 +54,11 @@
                         </StackPanel>
                     </Border>
 
-                    <Separator Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                    <Separator Height="1" Background="{DynamicResource LineDividerBrush}" />
 
                     <TextBlock Margin="16,4,16,0"
                                FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                Text="{x:Static lang:Strings.VersionControl_Branches}" />
 
                     <ScrollViewer MaxHeight="320"
@@ -81,7 +81,7 @@
                                             <TextBlock Grid.Column="1"
                                                        VerticalAlignment="Center"
                                                        FontSize="12"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                        IsVisible="{Binding IsRemote}"
                                                        Text="{x:Static lang:Strings.VersionControl_RemoteBranch}" />
                                             <icons:FluentIcon x:Name="CurrentBranchMark"
@@ -89,7 +89,7 @@
                                                               HorizontalAlignment="Right"
                                                               VerticalAlignment="Center"
                                                               FontSize="13"
-                                                              Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                              Foreground="{DynamicResource AccentTextBrush}"
                                                               Icon="Checkmark"
                                                               IsVisible="{Binding IsCurrent}" />
                                         </Grid>
@@ -99,7 +99,7 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <Separator Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                    <Separator Height="1" Background="{DynamicResource LineDividerBrush}" />
 
                     <Button HorizontalContentAlignment="Stretch"
                             Command="{Binding CreateBranchCommand}"

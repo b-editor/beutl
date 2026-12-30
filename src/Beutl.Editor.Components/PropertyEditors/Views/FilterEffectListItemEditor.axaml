@@ -36,7 +36,7 @@
                               VerticalAlignment="Center"
                               AutomationProperties.Name="{Binding InactiveReason.Value}"
                               FontSize="16"
-                              Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                              Foreground="{DynamicResource WarningBrush}"
                               Icon="Warning"
                               IconVariant="Filled"
                               IsVisible="{Binding InactiveReason.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"

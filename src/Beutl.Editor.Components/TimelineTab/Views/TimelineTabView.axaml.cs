@@ -446,7 +446,7 @@ public sealed partial class TimelineTabView : UserControl
             : GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), commandId);
         var descriptionBlock = new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap };
         descriptionBlock.Bind(TextBlock.ForegroundProperty,
-            descriptionBlock.GetResourceObservable("TextFillColorSecondaryBrush"));
+            descriptionBlock.GetResourceObservable("TextSecondaryBrush"));
         return new StackPanel
         {
             MaxWidth = 300,
