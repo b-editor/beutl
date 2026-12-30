@@ -44,6 +44,10 @@
             <SolidColorBrush x:Key="SliderTrackBackground" Color="{DynamicResource SystemColorButtonFaceColor}" />
             <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="Transparent" />
             <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="Transparent" />
+            <!--  FluentAvalonia gives a progress bar a border here, which leaves nothing of a bar 2 px high for the part
+                  that is done. The track is a line in the middle instead, as in light and dark.  -->
+            <Thickness x:Key="ProgressBarBorderThemeThickness">0</Thickness>
+            <SolidColorBrush x:Key="ProgressBarBackground" Color="{DynamicResource SystemColorWindowTextColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

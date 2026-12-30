@@ -69,7 +69,6 @@
                          MinHeight="0"
                          MinWidth="0"
                          Margin="0,2,0,0"
-                         Background="{DynamicResource FillOffBrush}"
                          CornerRadius="2"
                          Maximum="1" />
         </StackPanel>
