@@ -154,12 +154,11 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // The tabs that show each controller. An idle controller that no tab shows is released, so its transcript can go.
     private readonly Dictionary<Guid, int> _shown = [];
 
-    private sealed class Edit(AgentDraft? draft, long version, long baseVersion = 0)
+    private sealed class Edit(AgentDraft? draft, long version)
     {
         public AgentDraft? Draft => draft;
         public AgentDraftStore.SaveAttempt Attempt { get; } = new(version, draft);
         public long Version => Attempt.Version;
-        public long BaseVersion { get; } = baseVersion;
         public Task? Save { get; set; }
     }
 
@@ -514,12 +513,13 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         => _liveDrafts.Values.Concat(UnwrittenEdits())
             .Any(edit => edit.Draft?.GetFilePaths().Contains(path, AgentThreadSessionHub.PathComparer) == true);
 
-    public void PublishDraft(string draftKey, AgentDraft? draft, object? source = null, long baseVersion = 0)
+    public void PublishDraft(string draftKey, AgentDraft? draft, object? source = null, long baseVersion = 0,
+        AgentDraftStore.Recovery? merged = null)
     {
         if (_liveDrafts.TryGetValue(draftKey, out var previous) && previous.Save is { IsCompletedSuccessfully: false })
             RememberUnwritten(draftKey, previous);
-        long version = AgentDraftStore.NextVersion();
-        _liveDrafts[draftKey] = new(draft, version, baseVersion);
+        long version = AgentDraftStore.Recovery.NewEdit(baseVersion, merged);
+        _liveDrafts[draftKey] = new(draft, version);
         DraftChanged?.Invoke(draftKey, draft, source, version);
     }
 
@@ -546,18 +546,22 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // left it, or the last edit of a tab that has closed, is part of a draft. When the storage of a project cannot be
     // told without a wait, its writes are waited for too, so that no newer text is missed.
     private static Task DraftWritesSharingStorageOf(AgentProjectThreadSessions target)
+        => Task.WhenAll(ProjectsSharingStorageOf(target).Select(project => project.PendingDraftWrites));
+
+    private static AgentProjectThreadSessions[] ProjectsSharingStorageOf(AgentProjectThreadSessions target)
     {
         string? directory = target.DraftStorageDirectory;
-        return Task.WhenAll(AgentThreadSessionHub.ProjectsOfEveryWindow()
+        return AgentThreadSessionHub.ProjectsOfEveryWindow()
             .Where(project => directory is null
                 || project.DraftStorageDirectory is not { } other
                 || AgentThreadSessionHub.PathComparer.Equals(other, directory))
-            .Select(project => project.PendingDraftWrites));
+            .ToArray();
     }
 
-    public Task SaveDraftByKeyAsync(string draftKey, AgentDraft? draft, object? source = null, long baseVersion = 0)
+    public Task SaveDraftByKeyAsync(string draftKey, AgentDraft? draft, object? source = null, long baseVersion = 0,
+        AgentDraftStore.Recovery? merged = null)
     {
-        PublishDraft(draftKey, draft, source, baseVersion);
+        PublishDraft(draftKey, draft, source, baseVersion, merged);
         var edit = _liveDrafts[draftKey];
         return edit.Save = QueueDraftWrite(() => drafts.SaveEditAsync(path, draftKey, edit.Attempt));
     }
@@ -584,7 +588,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         string key = AgentDraftStore.Key(threadId);
         AgentDraft[] messages = [.. queue.Select(AgentDraftRecovery.ToDraft)];
         // What the open tabs have not written yet belongs to the draft too.
-        var projects = AgentThreadSessionHub.ProjectsOfEveryWindow();
+        var projects = ProjectsSharingStorageOf(this);
         foreach (var project in projects)
         {
             if (project._liveDrafts.GetValueOrDefault(key) is { Save: null })
@@ -592,9 +596,9 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         }
         var before = projects.ToDictionary(project => project, project => project._liveDrafts.GetValueOrDefault(key));
         AgentDraft Merge(AgentDraft? draft) => AgentDraftRecovery.Join(messages, draft, predecessors);
-        Task earlier = DraftWritesSharingStorageOf(this);
+        Task earlier = Task.WhenAll(projects.Select(project => project.PendingDraftWrites));
+        using var recovery = new AgentDraftStore.Recovery(Merge);
         AgentDraft? saved = null;
-        long savedVersion = 0;
         try
         {
             // Queued at once, so that no place reads the draft before the messages are in it. The file is read and written
@@ -602,7 +606,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             await QueueDraftWrite(async () =>
             {
                 await earlier.ConfigureAwait(false);
-                (saved, savedVersion) = await drafts.UpdateByKeyAsync(path, key, Merge)
+                saved = await drafts.UpdateByKeyAsync(path, key, recovery)
                     .ConfigureAwait(false);
             });
         }
@@ -613,7 +617,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         }
 
         bool savedEverything = true;
-        var targets = projects.Concat(AgentThreadSessionHub.ProjectsOfEveryWindow()).Distinct().ToArray();
+        var targets = projects.Concat(ProjectsSharingStorageOf(this)).Distinct().ToArray();
         // An edit made while the recovery ran is saved first, so that tabs that did not change read what the file holds
         // after it, including an edit of another project with the same Id.
         HashSet<AgentProjectThreadSessions> changed = [];
@@ -622,12 +626,12 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             if (!project.HasChangedEdit(key, before.GetValueOrDefault(project)))
                 continue;
             changed.Add(project);
-            savedEverything &= await project.ShowChangedRecoveredAsync(key, Merge, savedVersion);
+            savedEverything &= await project.ShowChangedRecoveredAsync(key, recovery);
         }
         foreach (var project in targets)
         {
             if (!changed.Contains(project))
-                savedEverything &= await project.ShowRecoveredAsync(key, before.GetValueOrDefault(project), Merge, saved, savedVersion);
+                savedEverything &= await project.ShowRecoveredAsync(key, before.GetValueOrDefault(project), saved, recovery);
         }
         if (!savedEverything)
             DraftWriteFailed = true;
@@ -640,27 +644,28 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // The locked update already includes every successful save up to the snapshot and the newest failed edit as its base.
     // Only an edit published while that update was running can still replace it. The identity of an edit also
     // distinguishes successive clears. Its save is waited for, so a quit and the attachment sweep wait for it too.
-    private async Task<bool> ShowChangedRecoveredAsync(string draftKey, Func<AgentDraft?, AgentDraft> merge, long recoveredVersion)
+    private async Task<bool> ShowChangedRecoveredAsync(string draftKey, AgentDraftStore.Recovery recovery)
     {
         _recoveries[draftKey] = RecoveriesOf(draftKey) + 1;
-        return await SaveChangedEditAsync(draftKey, merge, recoveredVersion);
+        return await SaveChangedEditAsync(draftKey, recovery);
     }
 
     // The locked update already includes every successful save up to the snapshot and the newest failed edit as its base.
     // An edit published during the update is merged unless its composer already read the recovered draft, and its save is
     // waited for, so that a quit and the attachment sweep wait for it too.
     private async Task<bool> ShowRecoveredAsync(
-        string draftKey, Edit? before, Func<AgentDraft?, AgentDraft> merge, AgentDraft? saved, long recoveredVersion)
+        string draftKey, Edit? before, AgentDraft? saved,
+        AgentDraftStore.Recovery recovery)
     {
         _recoveries[draftKey] = RecoveriesOf(draftKey) + 1;
         if (HasChangedEdit(draftKey, before))
-            return await SaveChangedEditAsync(draftKey, merge, recoveredVersion);
+            return await SaveChangedEditAsync(draftKey, recovery);
         await DraftWritesSharingStorageOf(this);
         if (HasChangedEdit(draftKey, before))
-            return await SaveChangedEditAsync(draftKey, merge, recoveredVersion);
+            return await SaveChangedEditAsync(draftKey, recovery);
         // Read the file after the writes that share its storage, as another project with the same Id may have saved.
         AgentDraft? shown = saved;
-        long version = recoveredVersion;
+        long version = recovery.Version;
         try
         {
             var loaded = await drafts.LoadVersionedAsync(path, draftKey, CancellationToken.None);
@@ -672,19 +677,17 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             s_logger.LogWarning(ex, "Could not read an agent draft after the recovery.");
         }
         if (HasChangedEdit(draftKey, before))
-            return await SaveChangedEditAsync(draftKey, merge, recoveredVersion);
+            return await SaveChangedEditAsync(draftKey, recovery);
         RetireEdit(draftKey);
         DraftChanged?.Invoke(draftKey, shown, null, version);
         return true;
     }
 
-    private async Task<bool> SaveChangedEditAsync(string draftKey, Func<AgentDraft?, AgentDraft> merge, long recoveredVersion)
+    private async Task<bool> SaveChangedEditAsync(string draftKey, AgentDraftStore.Recovery recovery)
     {
         if (!_liveDrafts.TryGetValue(draftKey, out var edit))
             return true;
-        bool hasRecovered = edit.BaseVersion >= recoveredVersion;
-        Task save = SaveDraftByKeyAsync(draftKey, hasRecovered ? edit.Draft : merge(edit.Draft), null,
-            hasRecovered ? edit.BaseVersion : recoveredVersion);
+        Task save = SaveDraftByKeyAsync(draftKey, recovery.MergeEdit(edit.Version, edit.Draft), null, edit.Version, recovery);
         await _draftWrites;
         return save is not { IsFaulted: true };
     }

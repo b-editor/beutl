@@ -38,6 +38,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     private bool _configuring;
     private bool _closed;
     private bool _queueHeld;
+    private int _recoveringRetries;
     private string _title = AgentStrings.Title;
 
     public AgentThreadController(IAgentWorkspaceHost host, AgentProjectThreadSessions project, Guid threadId)
@@ -75,7 +76,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     public bool HasBackgroundWork => _host.Runtime.GetBackgroundWork(ThreadId) is not null;
     public string? PredictedMessage => _host.Runtime.GetPredictedMessage(ThreadId);
     public bool IsIdle => _active is null && _run is not { IsCompleted: false } && _queue.Count == 0 && !_configuring && !NeedsAttention
-        && !HasBackgroundWork;
+        && !HasBackgroundWork && _recoveringRetries == 0;
     public AgentDiagnostic? Diagnostic { get; private set => Set(ref field, value); }
     // The message that went back to the queue because Node.js, which every agent needs, could not be downloaded.
     public AgentQueuedMessage? MessageWithoutNode { get; private set; }
@@ -434,8 +435,30 @@ internal sealed partial class AgentThreadController : AgentBindable
     // project leaves it goes into the draft with the queued messages, so that its text stays instead of being dropped.
     internal Task SubmitOrRecoverAsync(AgentQueuedMessage message)
         => CanSubmit ? SubmitAsync(message)
-            : _project.IsLeaving ? _project.RecoverDraftAsync(ThreadId, [message], null)
+            : _project.IsLeaving ? RecoverRetryAsync(message)
             : Task.CompletedTask;
+
+    private async Task RecoverRetryAsync(AgentQueuedMessage message)
+    {
+        // Closing the last tab must not release this controller before the save has a result.
+        _recoveringRetries++;
+        try
+        {
+            if (await _project.RecoverDraftAsync(ThreadId, [message], null))
+                return;
+
+            // The rewind may already be on disk. Keep the retry available without scheduling another send.
+            message.SendAt = null;
+            _queueHeld = true;
+            _queue.Add(message);
+            UpdateQueue();
+        }
+        finally
+        {
+            _recoveringRetries--;
+            _project.ReleaseIfIdle(ThreadId);
+        }
+    }
 
     public async Task SteerAsync(AgentQueuedMessage message)
     {

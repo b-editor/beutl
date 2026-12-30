@@ -53,7 +53,87 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     private static readonly StringComparer s_pathComparer =
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
-    internal static long NextVersion() => Interlocked.Increment(ref s_version);
+    private static long NextVersion() => Interlocked.Increment(ref s_version);
+
+    // Only outstanding recoveries need to know which edits descend from their writes. A later
+    // version alone can be an edit from a composer that has never seen those messages.
+    internal sealed class Recovery(Func<AgentDraft?, AgentDraft> merge) : IDisposable
+    {
+        private static readonly List<Recovery> s_active = [];
+        private readonly HashSet<long> _versions = [];
+
+        private string? _directory;
+        private string? _key;
+        private readonly Func<AgentDraft?, AgentDraft> _merge = merge;
+
+        public long Version { get; private set; }
+
+        public AgentDraft? MergeEdit(long version, AgentDraft? draft)
+        {
+            lock (s_active)
+            {
+                if (_versions.Contains(version))
+                    return draft;
+            }
+            return _merge(draft);
+        }
+
+        // An edit inherits the recoveries of the draft it was based on, plus just the messages
+        // merged into this edit. A separate recovery may have read a different draft from disk.
+        public static long NewEdit(long parent, Recovery? merged)
+        {
+            long version = NextVersion();
+            lock (s_active)
+            {
+                foreach (var recovery in s_active)
+                {
+                    if (recovery == merged || recovery._versions.Contains(parent))
+                        recovery._versions.Add(version);
+                }
+            }
+            return version;
+        }
+
+        // A second locked update can read an ordinary edit that replaced an earlier recovery
+        // before its UI follow-up ran. A tab loading this write must see both messages already.
+        public AgentDraft Merge(string directory, string key, long version, long parent, AgentDraft? draft)
+        {
+            _directory = directory;
+            _key = key;
+            Version = version;
+            List<Recovery> missing = [];
+            lock (s_active)
+            {
+                foreach (var other in s_active)
+                {
+                    if (other._key != key || !s_pathComparer.Equals(other._directory, directory))
+                        continue;
+                    if (!other._versions.Contains(parent))
+                        missing.Add(other);
+                    other._versions.Add(version);
+                }
+            }
+
+            foreach (var other in missing)
+                draft = other._merge(draft);
+            return _merge(draft);
+        }
+
+        public void MarkWritten()
+        {
+            lock (s_active)
+            {
+                _versions.Add(Version);
+                s_active.Add(this);
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (s_active)
+                s_active.Remove(this);
+        }
+    }
 
     public async Task<AgentDraftEntry> LoadByKeyAsync(
         string projectPath, string draftKey, CancellationToken cancellationToken = default)
@@ -87,26 +167,28 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     // Reads and writes the draft in one step, under the store's lock, so that what another window saved before is part of
     // what update is given. The newest failed edit that no later save has superseded is the base, or else the file's
     // draft. Returns the draft that was written.
-    internal async Task<(AgentDraft? Draft, long Version)> UpdateByKeyAsync(
-        string projectPath, string draftKey, Func<AgentDraft?, AgentDraft?> update, CancellationToken cancellationToken = default)
+    internal async Task<AgentDraft?> UpdateByKeyAsync(
+        string projectPath, string draftKey, Recovery recovery,
+        CancellationToken cancellationToken = default)
     {
         string directory = await _threads.OpenProjectDirectoryAsync(projectPath).ConfigureAwait(false);
         string canonical = CanonicalPath(projectPath);
         AgentDraft? updated = null;
-        long version;
         await using (var projectLock = await AgentThreadStore.LockAsync(directory, cancellationToken).ConfigureAwait(false))
         {
-            version = NextVersion();
+            long version = NextVersion();
             await WriteEntryAsync(Path.Combine(directory, "drafts.json"), draftKey, entry =>
             {
                 SaveAttempt? baseAttempt = NewestFailed(directory, canonical, draftKey);
+                long parent = baseAttempt?.Version ?? LatestSaved(directory, canonical, draftKey);
                 AgentDraft? baseDraft = baseAttempt is not null ? baseAttempt.Draft : entry.Draft;
-                updated = update(baseDraft);
+                updated = recovery.Merge(directory, draftKey, version, parent, baseDraft);
                 return entry with { Draft = updated };
             }, cancellationToken).ConfigureAwait(false);
+            recovery.MarkWritten();
             MarkSaved(directory, canonical, draftKey, version);
         }
-        return (updated, version);
+        return updated;
     }
 
     public Task RecordPromptAsync(

@@ -809,6 +809,175 @@ public sealed class AgentTabDraftRetentionTests
     }
 
     [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task FailedDepartureRetryStaysInTheHeldQueue(bool closeTab)
+    {
+        await using var workspace = CombinationWorkspace();
+        await WriteProjectAsync(workspace.ProjectPath);
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        Guid id = Guid.NewGuid();
+        var controller = project.GetOrCreate(workspace, id);
+        project.ShowController(id);
+        await project.SaveDraftByKeyAsync(AgentDraftStore.Key(id), new("old", []));
+        using var gate = new Gate();
+        SetPendingWrites(project, gate.Task);
+        project.Leave("left");
+        using (Block(DraftsFile(workspace)))
+        {
+            var retry = Scheduled(Message(workspace, "retry"));
+            Task saving = controller.SubmitOrRecoverAsync(retry);
+            if (closeTab)
+                project.HideController(id);
+            gate.Release();
+            await saving.WaitAsync(s_timeout);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !project.IsLeaving);
+            Assert.That(project.Find(id)?.QueuedMessages, Is.EqualTo(new[] { retry }));
+            Assert.That(retry.SendAt, Is.Null);
+            controller.SendScheduled();
+            Assert.That(workspace.Submissions, Is.Empty);
+        }
+        await controller.RecoverQueueAsync(null);
+        Assert.That(controller.QueuedMessages, Is.Empty);
+        Assert.That((await SavedDraftAsync(workspace, workspace.ProjectPath, id))?.Prompt, Is.EqualTo("retry\n\nold"));
+    }
+
+    [AvaloniaTest]
+    public async Task RecoverySkipsUnrelatedProjects()
+    {
+        await using var workspace = CombinationWorkspace();
+        await WriteProjectAsync(workspace.ProjectPath);
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        string path = Path.Combine(workspace.Root, "other.beutl");
+        await WriteProjectAsync(path);
+        var other = workspace.ThreadSessions.ForProject(path);
+        Guid id = Guid.NewGuid();
+        other.PublishDraft(AgentDraftStore.Key(id), new("other", []));
+        bool flushed = false;
+        other.FlushingDrafts += () => flushed = true;
+        using var gate = new Gate();
+        SetPendingWrites(other, gate.Task);
+        var recovery = project.RecoverDraftAsync(id, [Message(workspace, "queued")], null);
+        try
+        {
+            Assert.That(flushed, Is.False);
+            Assert.That(await recovery.WaitAsync(s_timeout), Is.True);
+            Assert.That(other.RecoveriesOf(AgentDraftStore.Key(id)), Is.Zero);
+        }
+        finally
+        {
+            gate.Release();
+            await recovery;
+        }
+    }
+
+    // Hold just the UI continuation after the store has written the draft.
+    private sealed class FollowUp : SynchronizationContext
+    {
+        private readonly TaskCompletionSource<Action> _resume = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private Task<bool> _result = null!;
+
+        public override void Post(SendOrPostCallback callback, object? state) => _resume.SetResult(() => callback(state));
+
+        public async Task StartAsync(AgentProjectThreadSessions project, Guid id, AgentQueuedMessage message)
+        {
+            using var gate = new Gate();
+            await PendingWrites(project);
+            SetPendingWrites(project, gate.Task);
+            var previous = Current;
+            try
+            {
+                SetSynchronizationContext(this);
+                _result = project.RecoverDraftAsync(id, [message], null);
+            }
+            finally
+            {
+                SetSynchronizationContext(previous);
+            }
+            gate.Release();
+            await _resume.Task.WaitAsync(s_timeout);
+        }
+
+        public async Task FinishAsync()
+        {
+            (await _resume.Task)();
+            Assert.That(await _result.WaitAsync(s_timeout), Is.True);
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(1, false)]
+    [TestCase(2, false)]
+    [TestCase(2, true)]
+    public async Task RecoveryOrderKeepsEachMessageOnce(int count, bool reverse)
+    {
+        await using var workspace = CombinationWorkspace();
+        await WriteProjectAsync(workspace.ProjectPath);
+        using var first = workspace.CreateWorkspace(workspace.Editor);
+        await first.InitializeAsync();
+        first.Prompt = "begin";
+        await first.SendAsync();
+        Guid id = first.SelectedThread!.Id;
+        using var second = workspace.CreateWorkspace(workspace.Editor);
+        await second.InitializeAsync();
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        // -1 edits between the initial writes. Other positions count completed UI follow-ups.
+        int[] positions = count == 2 ? [-1, 0, 1, 2] : [0, 1];
+        foreach (bool other in new[] { false, true })
+            foreach (bool fail in new[] { false, true })
+                foreach (int position in positions)
+                {
+                    string label = $"count={count}, reverse={reverse}, other={other}, fail={fail}, editAfter={position}";
+                    var editor = other ? second : first;
+                    async Task EditAsync()
+                    {
+                        editor.Prompt = editor.Prompt!.Replace("typed", "newest");
+                        using var blocked = fail ? Block(DraftsFile(workspace)) : null;
+                        await SaveNow(editor);
+                    }
+
+                    first.Prompt = "old";
+                    await SaveNow(first);
+                    var writes = new List<FollowUp>();
+                    string[] messages = [.. Enumerable.Range(1, count).Select(i => $"queued{i}")];
+                    foreach (string text in messages)
+                    {
+                        var write = new FollowUp();
+                        await write.StartAsync(project, id, Message(workspace, text));
+                        writes.Add(write);
+                        if (position == -1 && writes.Count == 1)
+                        {
+                            first.Prompt = "typed";
+                            await EditAsync();
+                        }
+                    }
+                    if (position == -1)
+                    {
+                        // A tab opened now can already load the second write.
+                        var loaded = await project.LoadDraftAsync(id, default);
+                        Assert.That(loaded.Draft?.Prompt?.Split("\n\n"), Is.EquivalentTo(messages.Append("newest")), label);
+                    }
+                    if (reverse)
+                        writes.Reverse();
+                    if (position >= 0)
+                        first.Prompt = "typed";
+                    for (int i = 0; i <= count; i++)
+                    {
+                        if (i == position)
+                            await EditAsync();
+                        if (i < count)
+                            await writes[i].FinishAsync();
+                    }
+                    await SaveNow(editor);
+                    var saved = await SavedDraftAsync(workspace, workspace.ProjectPath, id);
+                    Assert.That(saved?.Prompt?.Split("\n\n"), Is.EquivalentTo(messages.Append("newest")), label);
+                    Assert.That(first.Prompt, Is.EqualTo(saved!.Prompt), label);
+                    Assert.That(second.Prompt, Is.EqualTo(saved.Prompt), label);
+                    Assert.That(workspace.Submissions.Select(item => item.Prompt), Is.EqualTo(new[] { "begin" }), label);
+                }
+    }
+
+    [AvaloniaTest]
     public async Task AReplacedPendingEditStillProtectsItsFiles()
     {
         await using var workspace = CombinationWorkspace();
