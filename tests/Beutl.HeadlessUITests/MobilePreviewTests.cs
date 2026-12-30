@@ -405,6 +405,31 @@ public sealed class MobilePreviewTests
 
         await WaitUntil(() => !errors.IsEmpty);
         Assert.That(errors, Is.EqualTo(new[] { message }));
+        Assert.That(encoder.Begun, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task An_encoder_that_fails_does_not_wait_for_the_frame_of_another_one()
+    {
+        var encoders = new ConcurrentQueue<HeldEncoder>();
+        await using var server = MobilePreviewServer.StartDirect("phone", (_, _) => { }, (_, _, _, _) =>
+        {
+            var encoder = new HeldEncoder();
+            encoders.Enqueue(encoder);
+            return encoder;
+        });
+        await OfferViewer(server, "phone", hdr: false);
+        using var image = SolidFrame(255, 0, 0);
+        server.Publish(image, UIToneMappingOperator.None, 0, true, 0, 7);
+        await WaitUntil(() => encoders.FirstOrDefault()?.Begun.Count == 1);
+        await OfferViewer(server, "phone", hdr: true);
+        server.Publish(image, UIToneMappingOperator.None, 0, true, 1, 7);
+        await WaitUntil(() => encoders.Count == 2 && encoders.Last().Begun.Count == 1);
+
+        encoders.First().Begun.First().Packet.SetException(new IOException("The worker is gone."));
+
+        await WaitUntil(() => encoders.Last().IsDisposed);
+        Assert.That(encoders.Last().Begun.First().Packet.Task.IsCompleted, Is.False);
     }
 
     [TestCase(false, "encoding-failed")]

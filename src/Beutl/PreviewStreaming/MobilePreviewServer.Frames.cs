@@ -195,6 +195,9 @@ internal sealed partial class MobilePreviewServer
                             await entry.Sending.ConfigureAwait(false);
                             var packet = await entry.Encoder.BeginEncodeAsync(pixels, keyFrame || reset, _stop.Token).ConfigureAwait(false);
                             var sending = SendFrameAsync(packet, timestamp, hdr);
+                            _ = sending.ContinueWith(_ => _updates.Writer.TryWrite(true), CancellationToken.None,
+                                TaskContinuationOptions.NotOnRanToCompletion | TaskContinuationOptions.ExecuteSynchronously,
+                                TaskScheduler.Default);
                             encoders[hdr] = entry with { Sending = sending };
                             if (!frame.Playing) keyFrameCoded |= await sending.ConfigureAwait(false);
                         }
@@ -219,8 +222,8 @@ internal sealed partial class MobilePreviewServer
         {
             foreach (var entry in encoders.Values)
             {
-                await entry.Sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 entry.Encoder.Dispose();
+                await entry.Sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 entry.Converter.Dispose();
             }
         }
@@ -231,8 +234,8 @@ internal sealed partial class MobilePreviewServer
             Log.CreateLogger<MobilePreviewServer>().LogWarning(ex, "HDR preview encoding is unavailable.");
             if (encoders.Remove(true, out var failed))
             {
-                await failed.Sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 failed.Encoder.Dispose();
+                await failed.Sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 failed.Converter.Dispose();
             }
             lock (_gate)
@@ -247,18 +250,10 @@ internal sealed partial class MobilePreviewServer
 
     private async Task<bool> SendFrameAsync(Task<byte[]> packet, uint timestamp, bool hdr)
     {
-        try
-        {
-            byte[] data = await packet.ConfigureAwait(false);
-            if (data.Length != 0 && _transport is { } transport)
-                transport.SendMedia(data, timestamp, video: true, hdr);
-            return IsKeyFrame(data, hdr);
-        }
-        catch
-        {
-            _updates.Writer.TryWrite(true);
-            throw;
-        }
+        byte[] data = await packet.ConfigureAwait(false);
+        if (data.Length != 0 && _transport is { } transport)
+            transport.SendMedia(data, timestamp, video: true, hdr);
+        return IsKeyFrame(data, hdr);
     }
 
     // While a playback goes on, the moment at which its playhead is at the picture, as for the sound: a viewer shows the two
