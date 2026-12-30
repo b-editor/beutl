@@ -589,6 +589,62 @@ public sealed class CombinedEditorTests
         }
     }
 
+    // #6485: an edit of X near the end of a far longer move must not make Y, which shares its easing, overshoot further.
+    [AvaloniaTest]
+    [TestCase(-960, 0, 0, 20, 8, -20)]
+    [TestCase(-960, 0, 0, 20, 10, -48)]
+    [TestCase(0, 400, 300, 320, 10, 390)]
+    public void An_edit_of_one_property_of_a_row_leaves_how_far_the_other_overshoots(
+        float fromX, float toX, float fromY, float toY, int frame, float typed)
+    {
+        static KeyFrameAnimation<float> Overshooting(float from, float to) => new()
+        {
+            KeyFrames =
+            {
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = from } },
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(2) },
+                    Value = { Value = to },
+                    Easing = { Value = new SplineEasing(0.34f, 1.56f, 0.64f, 1f) },
+                },
+            },
+        };
+        var transform = new TranslateTransform();
+        transform.X.SetKeyFrameAnimation(Overshooting(fromX, toX));
+        transform.Y.SetKeyFrameAnimation(Overshooting(fromY, toY));
+        float[] before = Sample(transform.Y);
+        using var scope = new AnimatedScope(transform);
+        using var combined = CreateCombined(transform);
+        combined.Accept(Services(scope.History.History, scope.Time));
+        scope.Time.Value = MediaTime.FromFrames(frame, new Rational(30, 1));
+        (float X, float Y) shown = default;
+        using IDisposable subscription = combined.EditValue.Subscribe(value => shown = value);
+        (float x, float y) = shown;
+
+        var request = new ValueEditRequest { EditedComponents = 0b01 };
+        combined.PreviewEdit((typed + 5, y), request);
+        combined.PreviewEdit((typed, y), request);
+        combined.ConfirmEdit((x, y), (typed, y));
+
+        float[] after = Sample(transform.Y);
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                transform.X.GetKeyFrameAnimation()!.KeyFrames.Cast<KeyFrame<float>>().Select(key => key.Value.Value),
+                Is.EqualTo(new[] { fromX, typed, toX }));
+            Assert.That(after.Min(), Is.GreaterThanOrEqualTo(before.Min() - 0.01f));
+            Assert.That(after.Max(), Is.LessThanOrEqualTo(before.Max() + 0.01f));
+            Assert.That(IsSeparated(combined), Is.False);
+        });
+
+        static float[] Sample(IProperty<float> property)
+        {
+            var animation = (KeyFrameAnimation<float>)property.GetKeyFrameAnimation()!;
+            return [.. Enumerable.Range(0, 601).Select(i => animation.Interpolate(MediaTime.FromSeconds(i / 300.0)))];
+        }
+    }
+
     [AvaloniaTest]
     public void Removing_the_only_keyframe_of_the_row_ends_the_animation_of_each_property()
     {

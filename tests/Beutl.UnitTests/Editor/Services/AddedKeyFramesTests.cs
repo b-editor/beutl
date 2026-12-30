@@ -196,6 +196,132 @@ public class AddedKeyFramesTests
         }
     }
 
+    // A later edit of the keyframes fits nothing again, and its rise multiplies what a control point lies outside 0 to 1.
+    [Test]
+    public void AnEdit_PutsNoControlPointFurtherOutside0To1ThanTheSplitDid()
+    {
+        foreach (Combination combination in Combinations())
+        {
+            foreach ((string kind, float value) in Values(combination).Concat(ValuesBesideTheKeyFrame(combination)))
+            {
+                Split split = combination.Begin();
+                Write(split.Animation, value, combination.Time, split.Added);
+                for (int i = 0; i < split.Parts.Length; i++)
+                {
+                    SplineEasing was = split.Parts[i].Easing, now = split.Parts[i].EasingNow;
+                    // float rounds a share to within a few ten-millionths of itself.
+                    if (Outside(now.Y1) > Outside(was.Y1) + (1e-6 * Math.Abs(was.Y1))
+                        || Outside(now.Y2) > Outside(was.Y2) + (1e-6 * Math.Abs(was.Y2)))
+                    {
+                        Assert.Fail($"{combination}, part {i}, {kind} {value}: {Format(now)}, and {Format(was)} at the split.");
+                    }
+                }
+            }
+        }
+    }
+
+    // A second edit finds the keyframe there and fits nothing, so it goes by the shares that the first one left.
+    [Test]
+    public void ASecondEditOfTheKeyFrame_GoesNoFurtherBeyondItsKeyframesThanTheSplitsSharesAllow()
+    {
+        int seconds = 0;
+        foreach (Combination combination in Combinations())
+        {
+            foreach ((string kind, float first) in Values(combination).Concat(ValuesBesideTheKeyFrame(combination)))
+            {
+                Split split = combination.Begin();
+                double[] shares = [.. split.Parts.Select(part => Shares(part.Easing))];
+                Commit(split, first, combination.Time);
+                // Back at the value it was added with, the keyframe is taken out again.
+                if (split.Animation.KeyFrames.Count == 2) continue;
+
+                float[] values = [combination.From, combination.To, split.Shown, split.Shown - 30, split.Shown + 300];
+                foreach (float second in values)
+                {
+                    Write(split.Animation, second, combination.Time, new AddedKeyFrames());
+                    seconds++;
+                    for (int i = 0; i < split.Parts.Length; i++)
+                    {
+                        AssertGoesNoFurtherThanTheShares(
+                            split.Animation, split.Parts[i], shares[i], $"{combination}, part {i}, {kind} {first} then {second}");
+                    }
+                }
+            }
+        }
+
+        // The rule above holds for nothing if no keyframe is left for a second edit.
+        Assert.That(seconds, Is.GreaterThan(10000));
+    }
+
+    // The pairs of #6485's audit: a value that leaves a part rising by much less than at the split, then one far from it.
+    [TestCase(0.34f, 1.56f, 0.64f, 1f, 10, 95f, 50f)]
+    [TestCase(0.34f, 1.56f, 0.64f, 1f, 10, 99f, 70f)]
+    [TestCase(0.34f, 1.56f, 0.64f, 1f, 10, 99.5f, 60f)]
+    [TestCase(0.34f, 1.56f, 0.64f, 1f, 10, 99.9f, 110f)]
+    [TestCase(0.34f, 1.56f, 0.64f, 1f, 8, 98f, 60f)]
+    [TestCase(0.68f, -0.6f, 0.32f, 1.6f, 45, 5f, 60f)]
+    public void TypingASecondValueOnTheKeyFrame_DoesNotSwing(
+        float x1, float y1, float x2, float y2, int frame, float first, float second)
+    {
+        var combination = new Combination(new SplineEasing(x1, y1, x2, y2), "audit", 0f, 100f, frame);
+        Split split = combination.Begin();
+        double[] shares = [.. split.Parts.Select(part => Shares(part.Easing))];
+        Commit(split, first, combination.Time);
+
+        Write(split.Animation, second, combination.Time, new AddedKeyFrames());
+
+        (float Minimum, float Maximum) range = MeasureRange(split.Animation);
+        TestContext.Out.WriteLine($"{range.Minimum:F2} to {range.Maximum:F2}");
+        for (int i = 0; i < split.Parts.Length; i++)
+            AssertGoesNoFurtherThanTheShares(split.Animation, split.Parts[i], shares[i], $"part {i}");
+    }
+
+    // The numbers of a value share their easing, whether they are those of one value or of the properties of a joined row.
+    // Editing one of them must not make the others reach further beyond their keyframes.
+    [Test]
+    public void AnEditOfOneNumber_LeavesTheOthersReachingNoFurtherThanRightAfterTheSplit()
+    {
+        // What the numbers move by: far apart in size, as in a slide in from the side, alike, and against each other.
+        (float From, float To)[][] moves =
+        [
+            [(-960, 0), (0, 20), (500, 495)],
+            [(0, 400), (300, 320), (0, -400)],
+            [(0, 100), (0, 100), (0, 100)],
+            [(100, 0), (0, 400), (-20, -25)],
+        ];
+        (float From, float To)[][] colors = [[(200, 20), (100, 110), (60, 50)], [(0, 255), (128, 138), (255, 0)]];
+
+        foreach ((SplineEasing spline, string name) in Splines())
+        {
+            for (int frame = 1; frame < 60; frame++)
+            {
+                foreach ((float From, float To)[] move in moves)
+                {
+                    string combination = $"{name}, frame {frame}, moves of {string.Join(", ", move)}";
+                    CheckJoinedRow(combination, spline, frame, move);
+                    CheckOneNumber(
+                        $"Point, {combination}", spline, frame, move[..2], numbers => new Point(numbers[0], numbers[1]),
+                        point => [point.X, point.Y], point => [point.X, point.Y]);
+                    CheckOneNumber(
+                        $"Vector3, {combination}", spline, frame, move, numbers => new Vector3(numbers[0], numbers[1], numbers[2]),
+                        vector => [vector.X, vector.Y, vector.Z], vector => [vector.X, vector.Y, vector.Z]);
+                }
+
+                foreach ((float From, float To)[] move in colors)
+                {
+                    CheckOneNumber(
+                        $"Color, {name}, frame {frame}, moves of {string.Join(", ", move)}", spline, frame, move,
+                        numbers => Color.FromRgb(ToByte(numbers[0]), ToByte(numbers[1]), ToByte(numbers[2])),
+                        color => [color.R, color.G, color.B],
+                        // Color blends in linear light, where its rises are.
+                        color => [color.ToLinear().X, color.ToLinear().Y, color.ToLinear().Z]);
+                }
+            }
+        }
+
+        static byte ToByte(float number) => (byte)Math.Clamp(MathF.Round(number), 0, 255);
+    }
+
     // A vector has one easing for its components, which is fitted to their rises together.
     [TestCase(10f, 0f, 0f)]
     [TestCase(10f, 10f, -10f)]
@@ -294,19 +420,22 @@ public class AddedKeyFramesTests
         Assert.That(tracks.SelectMany(track => track.KeyFrames).Select(keyFrame => keyFrame.Easing.Value), Is.EqualTo(split));
     }
 
+    // However small the new rise, no control point ends up further outside 0 to 1 than the split left it.
     [Test]
-    public void AControlPointThatCannotBeKept_LeavesTheSplitAsItIs()
+    public void ASmallNewRise_MakesNoControlPointLargerThanTheSplitDid()
     {
         var split = new SplineEasing(0.3f, 85f, 0.6f, 1f);
 
         // No easing moves a part that does not rise.
         Assert.That(SplitEasingFit.Fit(split, [0.3], [0]), Is.SameAs(split));
-        // A tiny rise makes a huge control point, which is kept as long as float holds it.
-        SplineEasing tiny = SplitEasingFit.Fit(split, [0.3], [1e-30]);
-        Assert.That(tiny.Y1, Is.EqualTo(2.52e31f).Within(1e28f));
-        Assert.That(tiny.Y2, Is.EqualTo(1f));
-        Assert.That(SplitEasingFit.Fit(split, [1e30], [1e-30]), Is.SameAs(split));
-        Assert.That(SplitEasingFit.Fit(new SplineEasing(0.3f, 0.2f, 0.6f, 1f), [1e30], [1e-30]).Y1, Is.EqualTo(0.2f));
+        // A part that rises by less than at the split keeps its easing.
+        Assert.That(SplitEasingFit.Fit(split, [0.3], [0.1]), Is.SameAs(split));
+        Assert.That(SplitEasingFit.Fit(split, [0.3], [1e-30]), Is.SameAs(split));
+        // One that falls by less than it rose turns over what lies outside 0 to 1.
+        SplineEasing turned = SplitEasingFit.Fit(split, [0.3], [-1e-30]);
+        Assert.That((turned.Y1, turned.Y2), Is.EqualTo((-83f, 1f)));
+        // A value typed as 1e39 is infinite, and tells of no rise.
+        Assert.That(SplitEasingFit.Fit(split, [0.3], [double.PositiveInfinity]), Is.SameAs(split));
     }
 
     private static void CheckVector<T>(
@@ -392,6 +521,138 @@ public class AddedKeyFramesTests
             ("far off", shown + 300),
         ];
     }
+
+    // Values that leave a part rising by much less than it did at the split, or the other way.
+    private static IEnumerable<(string Kind, float Value)> ValuesBesideTheKeyFrame(Combination combination)
+    {
+        float shown = combination.Begin().Shown;
+        return
+        [
+            ("halfway to the previous value", (shown + combination.From) / 2),
+            ("halfway to the next value", (shown + combination.To) / 2),
+            ("just short of the next value", combination.To - ((combination.To - shown) * 0.01f)),
+            ("past the next value", combination.To + ((combination.To - shown) / 2)),
+        ];
+    }
+
+    // The end of an edit that keeps the keyframe it added.
+    private static void Commit(Split split, float value, MediaTime time)
+    {
+        Write(split.Animation, value, time, split.Added);
+        split.Added.RemoveUnchanged();
+        split.Added.Clear();
+    }
+
+    // The part goes beyond its two keyframes by no more than the split's control points lay outside 0 to 1, times what it
+    // rises by now.
+    private static void AssertGoesNoFurtherThanTheShares(
+        KeyFrameAnimation<float> animation, Part part, double shares, string combination)
+    {
+        double bound = shares * Math.Abs((double)part.End.Value.Value - part.Start.Value.Value);
+        double beyond = Beyond(animation, part);
+        // float keeps a value to within a hundred-thousandth of itself.
+        if (beyond > bound + Tolerance + (bound * 1e-5))
+            Assert.Fail($"{combination}: goes {beyond} beyond its keyframes, against {bound}.");
+    }
+
+    // X and Y of a joined row, as its editor writes them: each gets a keyframe, one is written, and both are fitted together.
+    private static void CheckJoinedRow(string combination, SplineEasing spline, int frame, (float From, float To)[] move)
+    {
+        for (int edited = 0; edited < 2; edited++)
+        {
+            float shown = CreateAnimation(move[edited].From, move[edited].To, spline).Interpolate(Frame(frame));
+            foreach (float value in ValuesNearTheEnd(shown, move[edited].From, move[edited].To))
+            {
+                KeyFrameAnimation<float>[] row =
+                    [.. move[..2].Select(numbers => CreateAnimation(numbers.From, numbers.To, spline))];
+                AddedKeyFrames[] added = [new(), new()];
+                for (int i = 0; i < row.Length; i++)
+                    added[i].Add(row[i], Frame(frame), NullLogger.Instance, scene: null);
+                double[][][] atSplit = [.. row.Select(animation => Reaches(animation, number => [number]))];
+
+                Write(row[edited], value, Frame(frame), added[edited]);
+                AddedKeyFrames.FitEasingsTogether(added);
+
+                int other = 1 - edited;
+                double[][] now = Reaches(row[other], number => [number]);
+                for (int part = 0; part < 2; part++)
+                {
+                    Assert.That(
+                        row[other].KeyFrames[part + 1].Easing.Value.ValuesEqual(row[edited].KeyFrames[part + 1].Easing.Value),
+                        Is.True, $"One row shares its easings: {combination}, {value} typed into number {edited}, part {part}.");
+                    AssertNoFurther(
+                        now[part][0], atSplit[other][part][0],
+                        $"Joined row, {combination}, {value} typed into number {edited}, part {part}, number {other}");
+                }
+            }
+        }
+    }
+
+    // One value with several numbers, which share its easing. Each of them in turn is typed near the end of its move.
+    private static void CheckOneNumber<T>(
+        string combination, SplineEasing spline, int frame, (float From, float To)[] move,
+        Func<float[], T> make, Func<T, float[]> numbers, Func<T, double[]> blended)
+    {
+        T from = make([.. move.Select(number => number.From)]), to = make([.. move.Select(number => number.To)]);
+        float[] shown = numbers(CreateAnimation(from, to, spline).Interpolate(Frame(frame))!);
+        for (int edited = 0; edited < move.Length; edited++)
+        {
+            foreach (float value in ValuesNearTheEnd(shown[edited], move[edited].From, move[edited].To))
+            {
+                KeyFrameAnimation<T> animation = CreateAnimation(from, to, spline);
+                var added = new AddedKeyFrames();
+                var keyFrame = (KeyFrame<T>)added.Add(animation, Frame(frame), NullLogger.Instance, scene: null)!;
+                double[][] atSplit = Reaches(animation, blended);
+                float[] typed = numbers(keyFrame.Value.Value!);
+                typed[edited] = value;
+
+                Write(animation, make(typed), Frame(frame), added);
+
+                double[][] now = Reaches(animation, blended);
+                for (int part = 0; part < 2; part++)
+                {
+                    for (int other = 0; other < move.Length; other++)
+                    {
+                        if (other == edited) continue;
+
+                        AssertNoFurther(
+                            now[part][other], atSplit[part][other],
+                            $"{combination}, {value} typed into number {edited}, part {part}, number {other}");
+                    }
+                }
+            }
+        }
+    }
+
+    // Where an edit of a number near the end of its move leaves it, and back where the move began.
+    private static float[] ValuesNearTheEnd(float shown, float from, float to)
+        => [to, to + ((to - from) * 0.02f), to - ((to - from) * 0.02f), (shown + to) / 2, shown - ((to - from) * 0.3f), from];
+
+    // How far the control points of each part reach beyond its two keyframes, for each number of the value, in the space
+    // that the value is blended in.
+    private static double[][] Reaches<T>(KeyFrameAnimation<T> animation, Func<T, double[]> blended)
+    {
+        KeyFrame<T>[] keys = [.. animation.KeyFrames.Cast<KeyFrame<T>>()];
+        return
+        [
+            .. keys.Skip(1).Select((end, i) =>
+            {
+                double shares = Shares((SplineEasing)end.Easing.Value);
+                return blended(keys[i].Value.Value!).Zip(blended(end.Value.Value!), (a, b) => shares * Math.Abs(b - a)).ToArray();
+            })
+        ];
+    }
+
+    private static void AssertNoFurther(double now, double atSplit, string combination)
+    {
+        if (now > atSplit + 1e-6 + (atSplit * 1e-6))
+            Assert.Fail($"{combination}: reaches {now} beyond its keyframes, against {atSplit} right after the split.");
+    }
+
+    // How far the control points lie outside 0 to 1, as shares of the rise of the part.
+    private static double Shares(SplineEasing easing) => Math.Max(Outside(easing.Y1), Outside(easing.Y2));
+
+    private static double Outside(float share) => Math.Abs(share - (double)Math.Clamp(share, 0, 1));
 
     private sealed record Combination(SplineEasing Spline, string Name, float From, float To, int FrameNumber)
     {
