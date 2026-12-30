@@ -69,6 +69,15 @@
   <data name="Offline_Last" xml:space="preserve">
     <value>{0} đang ngoại tuyến. Đây là trạng thái gần nhất.</value>
   </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Đang kết nối với bản xem trước trên {0}…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>Cần có FFmpeg trên máy tính này để phát.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>Không nhận được bản xem trước từ {0}.</value>
+  </data>
   <data name="Ended" xml:space="preserve">
     <value>{0} đã ngắt kết nối.</value>
   </data>

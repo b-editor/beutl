@@ -69,6 +69,15 @@
   <data name="Offline_Last" xml:space="preserve">
     <value>{0} çevrimdışı. Bilinen son durum gösteriliyor.</value>
   </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Ön izlemeye bağlanılıyor: {0}…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>Oynatma için bu bilgisayarda FFmpeg gerekir.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>Ön izleme alınamıyor: {0}.</value>
+  </data>
   <data name="Ended" xml:space="preserve">
     <value>Bağlantı şu bilgisayarda sonlandırıldı: {0}.</value>
   </data>

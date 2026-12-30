@@ -229,6 +229,13 @@ public sealed partial class TimelineTabView
         var target = new Avalonia.Vector(offsetX, zindex is { } layer ? OffsetYShowing(viewModel, layer) : ContentScroll.Offset.Y);
 
         _scrollCts?.Cancel();
+        if (_fitsAtOnce)
+        {
+            _fitsAtOnce = false;
+            ShowView(viewModel, scale, target);
+            return;
+        }
+
         using var cancellation = new CancellationTokenSource();
         _scrollCts = cancellation;
         var motion = new TimelineHelper.ZoomMotion(viewModel.Options.Value.Scale, ContentScroll.Offset, scale, target);

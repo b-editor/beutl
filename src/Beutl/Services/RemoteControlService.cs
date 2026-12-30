@@ -228,7 +228,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
             _projectConnections = new ComputerConnections(
                 Host, [.. ProjectSynchronizer.ConnectionCapabilities, RemoteProjectMethods.Capability],
                 (computer, method, parameters) => OtherProjects?.Hear(computer, method, parameters));
-            OtherProjects = new OtherProjects(Host, Store, _projectConnections, Computers.GetComputers, Path.Combine(directory, "projects-elsewhere"));
+            OtherProjects = new OtherProjects(
+                Host, Store, _projectConnections, Computers.GetComputers, Path.Combine(directory, "projects-elsewhere"), _api.CreateRelayServersAsync);
             Synchronizer = new ProjectSynchronizer(Host, Store, _projectConnections, Path.Combine(directory, "projects"), projectSync(hashes));
             Synchronizer.Register(Methods, catalog.GetFileAsync);
             ProjectOverview = new ProjectSyncOverview(Synchronizer, OtherProjects);
