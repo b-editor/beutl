@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Beutl.Audio;
+using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
@@ -670,6 +671,43 @@ public class ExportTests
         {
             started.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Cancelling_an_export_while_opening_a_sound_leaves_the_destination_alone()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("export-held", seconds: 2, filled: 0);
+        harness.Panel.Close();
+        string sound = harness.PathOf("held.auditgate");
+        File.WriteAllText(sound, "held");
+        await TestShell.AddElementAsync(harness.Editor, () => SoundElement(sound),
+            MediaTime.Zero, MediaTime.FromSeconds(2));
+        string destination = harness.PathOf("existing.wav");
+        File.WriteAllText(destination, "old");
+        using var output = new OutputViewModel(harness.Editor);
+        output.DestinationFile.Value = destination;
+        output.SelectedEncoder.Value = harness.Encoder;
+        HeadlessTestHelpers.Settle();
+        using var cancellation = new CancellationTokenSource();
+        var gate = new ExportPanelNoticesTests.CancelGate();
+        TestShell.Decoders.Register(gate);
+        try
+        {
+            Task run = output.RunAsync(cancellation.Token);
+            await HeadlessTestHelpers.WaitUntilAsync(() => gate.OpenCount == 1, TestLimits.Hang);
+            cancellation.Cancel();
+            await Assert.CatchAsync<OperationCanceledException>(() => run.WaitAsync(TestLimits.Hang));
+            Assert.That(run.IsCanceled, Is.True);
+            Assert.That(MediaCheck.FreePlacesForTest, Is.EqualTo(MediaCheck.MaxDecoders - 1));
+            Assert.That(harness.Encoder.Started, Is.Zero);
+            Assert.That(File.ReadAllText(destination), Is.EqualTo("old"));
+        }
+        finally
+        {
+            gate.Release();
+            TestShell.Decoders.Unregister(gate);
+            await HeadlessTestHelpers.WaitUntilAsync(() => MediaCheck.FreePlacesForTest == MediaCheck.MaxDecoders, TestLimits.Hang);
         }
     }
 

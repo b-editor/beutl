@@ -132,7 +132,7 @@ public static class ExportSourceValidator
     {
         ArgumentNullException.ThrowIfNull(files);
 
-        return await Task.Run(async () =>
+        Task<ExportSourceCheck> check = Task.Run(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             var missing = new List<string>();
@@ -167,6 +167,19 @@ public static class ExportSourceValidator
             return new ExportSourceCheck(
                 [.. missing.OrderBy(static path => path, StringComparer.Ordinal)],
                 [.. unopenable.OrderBy(static path => path, StringComparer.Ordinal)]);
-        }, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken);
+
+        // A synchronous decoder cannot be interrupted. Its worker keeps the place and closes the reader
+        // even when the caller has already stopped waiting.
+        try
+        {
+            return await check.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _ = check.ContinueWith(static task => _ = task.Exception, CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            throw;
+        }
     }
 }

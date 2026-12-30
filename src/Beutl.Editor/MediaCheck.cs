@@ -20,12 +20,16 @@ internal static class MediaCheck
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(MediaCheck));
     // All checks for an export this computer makes share these places, one held for each opening and no more.
     private static readonly SemaphoreSlim s_openSlots = new(MaxDecoders, MaxDecoders);
+    private static readonly Dictionary<OpenKey, TaskCompletionSource> s_opening = [];
+    private static int s_waitingForOpening;
     private static int s_waitingForPlace;
     private static readonly Lock s_gate = new();
     private static readonly Dictionary<OpenKey, Remembered> s_remembered = [];
     private static readonly LinkedList<OpenKey> s_order = [];
 
-    // Test-only look at how many checks are waiting for a place to open a file.
+    // Test-only observations of the shared limit and the two kinds of waits.
+    internal static int FreePlacesForTest => s_openSlots.CurrentCount;
+    internal static int WaitingForOpeningForTest => Volatile.Read(ref s_waitingForOpening);
     internal static int WaitingForPlaceForTest => Volatile.Read(ref s_waitingForPlace);
 
     internal readonly record struct Opened(bool IsOpen, bool HasVideo, bool HasAudio, bool HasAudioStream)
@@ -48,196 +52,122 @@ internal static class MediaCheck
     // does not yet have the stream, since a decoder can be short of memory or of the graphics card for a moment.
     public static bool CanOpen(DecoderRegistry decoders, string file, MediaMode streams)
     {
-        string path = FullPath(file);
-        (long Length, long LastWriteTicks)? stamp = MissingMediaService.ReadFileStamp(path);
-        (long Id, long Version) decoderStamp = (decoders.CacheId, decoders.Version);
-        OpenKey key = stamp is { } known
-            ? new OpenKey(path, known.Length, known.LastWriteTicks, streams, decoderStamp.Id, decoderStamp.Version)
-            : default;
-        if (stamp is not null && Lookup(key) is { } remembered && remembered.IsOpen && remembered.Has(streams))
-            return true;
+        OpenKey key = KeyFor(decoders, file, streams);
+        if (Lookup(key) is { } remembered && remembered.Has(streams)) return true;
 
         Exception? failure = null;
         Opened opened = TryOpen(decoders, file, streams, ref failure);
-        if (opened.IsOpen && opened.Has(streams))
-        {
-            RememberIfStable(key, path, stamp, decoderStamp, decoders, opened);
-            return true;
-        }
-
-        LogFailure(failure);
-        return false;
+        return Finish(decoders, key, opened, opened.IsOpen && opened.Has(streams), failure);
     }
 
-    // Whether the file can be read for an export. Each requested stream is checked by itself, as the elements read
-    // them, since another decoder may read each stream. A video needs its picture. A sound needs its sound stream when
-    // the file has one; a file without any sound stream still opens its picture and goes on exporting.
-    internal static bool IsOpenableForExport(DecoderRegistry decoders, string file, MediaMode streams)
-        => IsOpenableForExportAsync(decoders, file, streams, CancellationToken.None).GetAwaiter().GetResult();
-
+    // Each element reads its stream independently. Different decoders may supply the picture and the sound.
     internal static async ValueTask<bool> IsOpenableForExportAsync(
         DecoderRegistry decoders, string file, MediaMode streams, CancellationToken cancellationToken)
+        => (!streams.HasFlag(MediaMode.Video)
+                || await CheckStreamAsync(decoders, file, MediaMode.Video, cancellationToken).ConfigureAwait(false))
+            && (!streams.HasFlag(MediaMode.Audio)
+                || await CheckStreamAsync(decoders, file, MediaMode.Audio, cancellationToken).ConfigureAwait(false));
+
+    private static async ValueTask<bool> CheckStreamAsync(
+        DecoderRegistry decoders, string file, MediaMode stream, CancellationToken token)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (streams.HasFlag(MediaMode.Video)
-            && !await CanOpenForExportAsync(decoders, file, MediaMode.Video, cancellationToken).ConfigureAwait(false))
+        OpenKey key;
+        TaskCompletionSource opening;
+        while (true)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            return false;
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        if (streams.HasFlag(MediaMode.Audio)
-            && !await CanReadAudioForExportAsync(decoders, file, cancellationToken).ConfigureAwait(false))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return false;
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        return true;
-    }
-
-    private static async ValueTask<bool> CanOpenForExportAsync(
-        DecoderRegistry decoders, string file, MediaMode streams, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        string path = FullPath(file);
-        (long Length, long LastWriteTicks)? stamp = MissingMediaService.ReadFileStamp(path);
-        (long Id, long Version) decoderStamp = (decoders.CacheId, decoders.Version);
-        OpenKey key = stamp is { } known
-            ? new OpenKey(path, known.Length, known.LastWriteTicks, streams, decoderStamp.Id, decoderStamp.Version)
-            : default;
-        if (stamp is not null && Lookup(key) is { } remembered && remembered.IsOpen && remembered.Has(streams))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return true;
-        }
-
-        (Opened opened, Exception? failure) =
-            await TryOpenForExportAsync(decoders, file, streams, cancellationToken).ConfigureAwait(false);
-        if (opened.IsOpen && opened.Has(streams))
-        {
-            RememberIfStable(key, path, stamp, decoderStamp, decoders, opened);
-            cancellationToken.ThrowIfCancellationRequested();
-            return true;
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        LogFailure(failure);
-        return false;
-    }
-
-    private static async ValueTask<bool> CanReadAudioForExportAsync(
-        DecoderRegistry decoders, string file, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        string path = FullPath(file);
-        (long Length, long LastWriteTicks)? stamp = MissingMediaService.ReadFileStamp(path);
-        (long Id, long Version) decoderStamp = (decoders.CacheId, decoders.Version);
-        OpenKey key = stamp is { } known
-            ? new OpenKey(path, known.Length, known.LastWriteTicks, MediaMode.Audio, decoderStamp.Id, decoderStamp.Version)
-            : default;
-        // Only passed files are remembered under Audio: either a decoder read the sound, or the file has none and opens.
-        if (stamp is not null && Lookup(key) is not null)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return true;
-        }
-
-        (Opened audio, Exception? audioFailure) =
-            await TryOpenForExportAsync(decoders, file, MediaMode.Audio, cancellationToken).ConfigureAwait(false);
-        Exception? failure = audioFailure;
-        if (audio.IsOpen)
-        {
-            if (audio.HasAudio || !audio.HasAudioStream)
+            key = KeyFor(decoders, file, stream);
+            lock (s_gate)
             {
-                RememberIfStable(key, path, stamp, decoderStamp, decoders, audio);
-                cancellationToken.ThrowIfCancellationRequested();
-                return true;
+                // Only passing answers are remembered. A refused file gets another try after the opener finishes.
+                if (Lookup(key) is not null) return true;
+                if (!s_opening.TryGetValue(key, out opening!))
+                {
+                    opening = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    s_opening.Add(key, opening);
+                    break;
+                }
             }
 
-            // A sound stream is in the file, but no decoder reads it.
-            cancellationToken.ThrowIfCancellationRequested();
-            LogFailure(failure);
-            return false;
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-
-        // A decoder that refuses the file for a sound it cannot read fails the whole file; ask for both streams to tell
-        // a file with a sound stream from one without any sound stream.
-        (Opened both, Exception? bothFailure) =
-            await TryOpenForExportAsync(decoders, file, MediaMode.AudioVideo, cancellationToken).ConfigureAwait(false);
-        failure ??= bothFailure;
-        if (both.IsOpen)
-        {
-            if (both.HasAudio || both.HasAudioStream)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                LogFailure(failure);
-                return false;
-            }
-
-            RememberIfStable(key, path, stamp, decoderStamp, decoders, both);
-            cancellationToken.ThrowIfCancellationRequested();
-            return true;
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        LogFailure(failure);
-        return false;
-    }
-
-    // One opening, holding one of the shared places until the reader has really been disposed.
-    private static async ValueTask<(Opened Opened, Exception? Failure)> TryOpenForExportAsync(
-        DecoderRegistry decoders, string file, MediaMode streams, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        Interlocked.Increment(ref s_waitingForPlace);
-        try
-        {
-            await s_openSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            Interlocked.Decrement(ref s_waitingForPlace);
-        }
-
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
+            Interlocked.Increment(ref s_waitingForOpening);
             try
             {
-                using MediaReader? reader = decoders.OpenMediaFile(file, new MediaOptions(streams));
-                Opened opened = reader is null
-                    ? default
-                    : new Opened(true, reader.HasVideo, reader.HasAudio, reader.HasAudioStream);
-                return (opened, null);
+                await opening.Task.WaitAsync(token).ConfigureAwait(false);
             }
-            catch (Exception ex)
+            finally
             {
-                return (default, ex);
+                Interlocked.Decrement(ref s_waitingForOpening);
+            }
+        }
+
+        try
+        {
+            Exception? failure = null;
+            Opened opened = await OpenAsync(stream).ConfigureAwait(false);
+            bool passes = opened.IsOpen && opened.Has(stream);
+            if (stream == MediaMode.Audio)
+            {
+                // A sound element may use a silent video. If audio alone failed, ask for both streams to
+                // distinguish a silent file from one whose sound cannot be decoded.
+                if (!opened.IsOpen)
+                    opened = await OpenAsync(MediaMode.AudioVideo).ConfigureAwait(false);
+                passes |= opened.IsOpen && !opened.HasAudio && !opened.HasAudioStream;
+            }
+
+            return Finish(decoders, key, opened, passes, failure);
+
+            async ValueTask<Opened> OpenAsync(MediaMode mode)
+            {
+                await WaitForPlaceAsync(token).ConfigureAwait(false);
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    return TryOpen(decoders, file, mode, ref failure);
+                }
+                finally
+                {
+                    s_openSlots.Release();
+                }
             }
         }
         finally
         {
-            s_openSlots.Release();
+            lock (s_gate) s_opening.Remove(key);
+            opening.SetResult();
         }
     }
 
-    private static void RememberIfStable(
-        OpenKey key, string path, (long Length, long LastWriteTicks)? stamp,
-        (long Id, long Version) decoderStamp, DecoderRegistry decoders, Opened opened)
+    private static async Task WaitForPlaceAsync(CancellationToken token)
     {
-        if (stamp is not { } before
-            || MissingMediaService.ReadFileStamp(path) != before
-            || (decoders.CacheId, decoders.Version) != decoderStamp)
+        Task place = s_openSlots.WaitAsync(token);
+        bool waiting = !place.IsCompleted;
+        if (waiting) Interlocked.Increment(ref s_waitingForPlace);
+        try
         {
-            return;
+            await place.ConfigureAwait(false);
+        }
+        finally
+        {
+            if (waiting) Interlocked.Decrement(ref s_waitingForPlace);
+        }
+    }
+
+    private static OpenKey KeyFor(DecoderRegistry decoders, string file, MediaMode streams)
+    {
+        string path = FullPath(file);
+        return new(path, MissingMediaService.ReadFileStamp(path), streams, decoders.CacheId, decoders.Version);
+    }
+
+    private static bool Finish(DecoderRegistry decoders, OpenKey key, Opened opened, bool passes, Exception? failure)
+    {
+        if (!passes)
+        {
+            if (failure is not null) s_logger.LogWarning(failure, "A media file of an export could not be opened.");
+            return false;
         }
 
-        Remember(key, opened);
+        if (key.Stamp is not null && KeyFor(decoders, key.Path, key.Streams) == key)
+            Remember(key, opened);
+        return true;
     }
 
     private static Opened TryOpen(DecoderRegistry decoders, string file, MediaMode streams, ref Exception? failure)
@@ -249,14 +179,9 @@ internal static class MediaCheck
         }
         catch (Exception ex)
         {
-            failure = ex;
+            failure ??= ex;
             return default;
         }
-    }
-
-    private static void LogFailure(Exception? failure)
-    {
-        if (failure is not null) s_logger.LogWarning(failure, "A media file of an export could not be opened.");
     }
 
     private static string FullPath(string file)
@@ -306,7 +231,7 @@ internal static class MediaCheck
     }
 
     private readonly record struct OpenKey(
-        string Path, long Length, long LastWriteTicks, MediaMode Streams, long DecoderId, long DecoderVersion);
+        string Path, (long Length, long LastWriteTicks)? Stamp, MediaMode Streams, long DecoderId, long DecoderVersion);
 
     private sealed class Remembered(Opened opened, LinkedListNode<OpenKey> node)
     {

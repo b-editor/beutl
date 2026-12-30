@@ -2303,10 +2303,16 @@ public sealed class ExportSourceValidatorTests
 
         Task<ExportSourceValidator.ExportSourceCheck> check =
             ExportSourceValidator.CheckSourcesAsync(sources, decoders, cancellation.Token);
-        await decoder.FourStarted.Task.WaitAsync(TestLimits.Hang);
-        Assert.That(decoder.OpenCount, Is.EqualTo(4), $"{state}: four openings started before cancelling.");
-        cancellation.Cancel();
-        decoder.Release();
+        try
+        {
+            await decoder.FourStarted.Task.WaitAsync(TestLimits.Hang);
+            Assert.That(decoder.OpenCount, Is.EqualTo(4), $"{state}: four openings started before cancelling.");
+            cancellation.Cancel();
+        }
+        finally
+        {
+            decoder.Release();
+        }
 
         try
         {
@@ -2341,6 +2347,75 @@ public sealed class ExportSourceValidatorTests
         Assert.That(decoder.OpenCount, Is.EqualTo(afterSecond), $"{state}: what opened is remembered.");
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task CheckSourcesAsync_ConcurrentChecksRetryOnlyRefusals(bool passes)
+    {
+        var decoder = new LimitDecoder(passes);
+        var decoders = new DecoderRegistry(new());
+        decoders.Register(decoder);
+        string file = CreateLimitSources(1)[0].Path;
+        Task<ExportSourceValidator.ExportSourceCheck> Check() =>
+            ExportSourceValidator.CheckSourcesAsync([new(file, MediaMode.Video)], decoders, CancellationToken.None);
+
+        Task<ExportSourceValidator.ExportSourceCheck> first = Check();
+        Task<ExportSourceValidator.ExportSourceCheck> second;
+        try
+        {
+            Assert.That(await TestLimits.UntilAsync(() => decoder.OpenCount == 1), Is.True);
+            second = Check();
+            Assert.That(await TestLimits.UntilAsync(() => MediaCheck.WaitingForOpeningForTest > 0 || decoder.OpenCount > 1), Is.True);
+            Assert.That(decoder.OpenCount, Is.EqualTo(1));
+        }
+        finally
+        {
+            decoder.Release();
+        }
+
+        foreach (var result in await Task.WhenAll(first, second).WaitAsync(TestLimits.Hang))
+            Assert.That(result.Unopenable.Count, Is.EqualTo(passes ? 0 : 1));
+        Assert.That(decoder.OpenCount, Is.EqualTo(passes ? 1 : 2));
+    }
+
+    [Test]
+    public async Task CheckSourcesAsync_ReplacingOneHangingFileLeavesRoomForNewFiles()
+    {
+        var decoder = new LimitDecoder();
+        var decoders = new DecoderRegistry(new());
+        decoders.Register(decoder);
+        var files = CreateLimitSources(1);
+        string path = Path.Combine(_root, "good.limit");
+        File.WriteAllText(path, "good");
+        try
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                using var cancellation = new CancellationTokenSource();
+                Task check = ExportSourceValidator.CheckSourcesAsync([files[0]], decoders, cancellation.Token);
+                Assert.That(await TestLimits.UntilAsync(() => i == 0 ? decoder.OpenCount == 1
+                    : MediaCheck.WaitingForOpeningForTest > 0 || decoder.OpenCount > 1), Is.True);
+                cancellation.Cancel();
+                await Assert.CatchAsync<OperationCanceledException>(() => check.WaitAsync(TestLimits.Hang));
+                Assert.That(await TestLimits.UntilAsync(() => MediaCheck.WaitingForOpeningForTest == 0), Is.True);
+                Assert.That(MediaCheck.FreePlacesForTest, Is.EqualTo(MediaCheck.MaxDecoders - 1));
+                Assert.That(decoder.OpenCount, Is.EqualTo(1));
+            }
+
+            var good = await ExportSourceValidator.CheckSourcesAsync([new(path, MediaMode.Audio)], decoders, CancellationToken.None)
+                .WaitAsync(TestLimits.Hang);
+            Assert.That(good.Unopenable, Is.Empty);
+            Assert.That(decoder.Peak, Is.EqualTo(2));
+        }
+        finally
+        {
+            decoder.Release();
+        }
+
+        await ExportSourceValidator.CheckSourcesAsync([files[0]], decoders, CancellationToken.None).WaitAsync(TestLimits.Hang);
+        Assert.That(decoder.OpenCount, Is.EqualTo(2));
+        Assert.That(MediaCheck.FreePlacesForTest, Is.EqualTo(MediaCheck.MaxDecoders));
+    }
+
     [Test]
     public async Task CheckSourcesAsync_ReplacedCheckKeepsTheSharedLimitOfFourOpenings()
     {
@@ -2352,15 +2427,20 @@ public sealed class ExportSourceValidatorTests
 
         Task<ExportSourceValidator.ExportSourceCheck> replaced =
             ExportSourceValidator.CheckSourcesAsync(sources, decoders, cancellation.Token);
-        await decoder.FourStarted.Task.WaitAsync(TestLimits.Hang);
-        cancellation.Cancel();
-        Task<ExportSourceValidator.ExportSourceCheck> next =
-            ExportSourceValidator.CheckSourcesAsync(sources, decoders, CancellationToken.None);
-        Assert.That(await TestLimits.UntilAsync(() =>
-            MediaCheck.WaitingForPlaceForTest > 0 || decoder.Peak > MediaCheck.MaxDecoders || next.IsCompleted),
-            Is.True, "The replaced check did not reach the shared limit.");
-
-        decoder.Release();
+        Task<ExportSourceValidator.ExportSourceCheck> next;
+        try
+        {
+            await decoder.FourStarted.Task.WaitAsync(TestLimits.Hang);
+            cancellation.Cancel();
+            next = ExportSourceValidator.CheckSourcesAsync(sources.Reverse().ToArray(), decoders, CancellationToken.None);
+            Assert.That(await TestLimits.UntilAsync(() =>
+                MediaCheck.WaitingForPlaceForTest > 0 || decoder.Peak > MediaCheck.MaxDecoders || next.IsCompleted),
+                Is.True, "The replaced check did not reach the shared limit.");
+        }
+        finally
+        {
+            decoder.Release();
+        }
         try
         {
             await replaced.WaitAsync(TestLimits.Hang);
@@ -2388,14 +2468,19 @@ public sealed class ExportSourceValidatorTests
 
         Task<ExportSourceValidator.ExportSourceCheck> first =
             ExportSourceValidator.CheckSourcesAsync(sources, decoders, CancellationToken.None);
-        await decoder.FourStarted.Task.WaitAsync(TestLimits.Hang);
-        Task<ExportSourceValidator.ExportSourceCheck> second =
-            ExportSourceValidator.CheckSourcesAsync(sources, decoders, CancellationToken.None);
-        Assert.That(await TestLimits.UntilAsync(() =>
-            MediaCheck.WaitingForPlaceForTest > 0 || decoder.Peak > MediaCheck.MaxDecoders || second.IsCompleted),
-            Is.True, "The second check did not reach the shared limit.");
-
-        decoder.Release();
+        Task<ExportSourceValidator.ExportSourceCheck> second;
+        try
+        {
+            await decoder.FourStarted.Task.WaitAsync(TestLimits.Hang);
+            second = ExportSourceValidator.CheckSourcesAsync(sources.Reverse().ToArray(), decoders, CancellationToken.None);
+            Assert.That(await TestLimits.UntilAsync(() =>
+                MediaCheck.WaitingForPlaceForTest > 0 || decoder.Peak > MediaCheck.MaxDecoders || second.IsCompleted),
+                Is.True, "The second check did not reach the shared limit.");
+        }
+        finally
+        {
+            decoder.Release();
+        }
         ExportSourceValidator.ExportSourceCheck[] results =
             await Task.WhenAll(first, second).WaitAsync(TestLimits.Hang);
 
@@ -2415,30 +2500,35 @@ public sealed class ExportSourceValidatorTests
         ExportSourceValidator.ExportSourceFile[] sources = CreateLimitSources(6);
         Task<ExportSourceValidator.ExportSourceCheck> first =
             ExportSourceValidator.CheckSourcesAsync(sources, decoders, CancellationToken.None);
-        await decoder.FourStarted.Task.WaitAsync(TestLimits.Hang);
-
-        string waiting = Path.Combine(_root, "waiting.limit");
-        File.WriteAllText(waiting, "good");
-        using var cancellation = new CancellationTokenSource();
-        Task<ExportSourceValidator.ExportSourceCheck> second = ExportSourceValidator.CheckSourcesAsync(
-            [new(waiting, MediaMode.Audio)], decoders, cancellation.Token);
-        Assert.That(await TestLimits.UntilAsync(() =>
-            MediaCheck.WaitingForPlaceForTest > 0 || second.IsCompleted),
-            Is.True, "The second check did not wait for a place.");
-
-        cancellation.Cancel();
         try
         {
-            await second.WaitAsync(TestLimits.Hang);
-            Assert.Fail("A check waiting for a place was not cancelled.");
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        Assert.That(decoder.OpenCount, Is.EqualTo(4), "The cancelled check opened its file.");
-        Assert.That(decoder.Peak, Is.LessThanOrEqualTo(MediaCheck.MaxDecoders));
+            await decoder.FourStarted.Task.WaitAsync(TestLimits.Hang);
 
-        decoder.Release();
+            string waiting = Path.Combine(_root, "waiting.limit");
+            File.WriteAllText(waiting, "good");
+            using var cancellation = new CancellationTokenSource();
+            Task<ExportSourceValidator.ExportSourceCheck> second = ExportSourceValidator.CheckSourcesAsync(
+                [new(waiting, MediaMode.Audio)], decoders, cancellation.Token);
+            Assert.That(await TestLimits.UntilAsync(() =>
+                MediaCheck.WaitingForPlaceForTest > 0 || second.IsCompleted),
+                Is.True, "The second check did not wait for a place.");
+
+            cancellation.Cancel();
+            try
+            {
+                await second.WaitAsync(TestLimits.Hang);
+                Assert.Fail("A check waiting for a place was not cancelled.");
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            Assert.That(decoder.OpenCount, Is.EqualTo(4), "The cancelled check opened its file.");
+            Assert.That(decoder.Peak, Is.LessThanOrEqualTo(MediaCheck.MaxDecoders));
+        }
+        finally
+        {
+            decoder.Release();
+        }
         ExportSourceValidator.ExportSourceCheck result = await first.WaitAsync(TestLimits.Hang);
         Assert.That(result.Unopenable, Is.Empty);
     }
@@ -2460,12 +2550,14 @@ public sealed class ExportSourceValidatorTests
         ExportSourceValidator.ExportSourceFile[] sources = CreateLimitSources(6);
         Task<ExportSourceValidator.ExportSourceCheck> check =
             ExportSourceValidator.CheckSourcesAsync(sources, decoders, CancellationToken.None);
-        Assert.That(await TestLimits.UntilAsync(() =>
-            decoder.FourStarted.Task.IsCompleted || MediaCheck.WaitingForPlaceForTest > 0),
-            Is.True, "The check did not start opening files.");
-        Assert.That(decoder.FourStarted.Task.IsCompleted, Is.True, "A place was not given back when an opening threw.");
-
-        decoder.Release();
+        try
+        {
+            await decoder.FourStarted.Task.WaitAsync(TestLimits.Hang);
+        }
+        finally
+        {
+            decoder.Release();
+        }
         ExportSourceValidator.ExportSourceCheck result = await check.WaitAsync(TestLimits.Hang);
         Assert.That(result.Unopenable, Is.Empty);
     }
@@ -2517,22 +2609,23 @@ public sealed class ExportSourceValidatorTests
     {
         string root = Path.Combine(_root, "matrix");
         Directory.CreateDirectory(root);
-        (bool Drops, bool ReportsEmptyAudio)[] kinds =
+        (bool Drops, bool ReportsEmptyAudio, bool Silent)[] kinds =
         [
-            (true, false),
-            (false, false),
-            (true, true),
+            (true, false, false),
+            (false, false, false),
+            (true, true, false),
+            (true, false, true),
         ];
         var sets = new List<IDecoderInfo[]>();
         foreach (var kind in kinds)
-            sets.Add([new MatrixDecoder('a', kind.Drops, kind.ReportsEmptyAudio)]);
+            sets.Add([new MatrixDecoder('a', kind.Drops, kind.ReportsEmptyAudio, kind.Silent)]);
         foreach (var first in kinds)
         {
             foreach (var second in kinds)
             {
                 sets.Add([
-                    new MatrixDecoder('a', first.Drops, first.ReportsEmptyAudio),
-                    new MatrixDecoder('b', second.Drops, second.ReportsEmptyAudio),
+                    new MatrixDecoder('a', first.Drops, first.ReportsEmptyAudio, first.Silent),
+                    new MatrixDecoder('b', second.Drops, second.ReportsEmptyAudio, second.Silent),
                 ]);
             }
         }
@@ -2588,8 +2681,13 @@ public sealed class ExportSourceValidatorTests
                             bool refused = firstCheck.Unopenable.Count > 0;
                             bool hasVideo = video != '-';
                             bool hasAudio = audio != '-';
+                            // Known gap: an extension can silently drop unsupported audio. If the picture opens
+                            // and the reader reports no sound stream, it is indistinguishable from a silent video.
+                            bool silentlyDroppedAudio = hasAudio && !soundReads && videoReads
+                                && !set.OfType<MatrixDecoder>().Any(d => d.ReportsEmptyAudio)
+                                && set.OfType<MatrixDecoder>().SingleOrDefault(d => d.Codec == video)?.Silent == true;
                             bool expectedRefused = (use.Contains('V') && !videoReads)
-                                || (use.Contains('A') && !soundReads && (hasAudio || !videoReads));
+                                || (use.Contains('A') && !soundReads && !silentlyDroppedAudio && (hasAudio || !videoReads));
                             string state = $"decoders=[{string.Join(", ", set.Select(d => d.Name))}] file(video={video}, audio={audio}) use={use}"
                                 + $" VideoSource reads={videoReads} SoundSource reads={soundReads} streams={files.Single().Streams}";
                             Assert.That(refused, Is.EqualTo(expectedRefused), state);
@@ -2621,7 +2719,7 @@ public sealed class ExportSourceValidatorTests
             Directory.Delete(root, recursive: true);
         }
 
-        Assert.That(total, Is.EqualTo(576));
+        Assert.That(total, Is.EqualTo(960));
     }
 
     [Test]
@@ -2737,9 +2835,15 @@ public sealed class ExportSourceValidatorTests
     }
 
     // codec: '-' no stream, 'a' decoder A knows it, 'b' decoder B knows it, 'x' nobody knows it
-    private sealed class MatrixDecoder(char knows, bool drops, bool reportsEmptyAudio = false) : IDecoderInfo
+    private sealed class MatrixDecoder(char knows, bool drops, bool reportsEmptyAudio, bool silent) : IDecoderInfo
     {
-        public string Name => $"{knows}{(drops ? (reportsEmptyAudio ? "-reports-empty" : "-drops") : "-refuses")}";
+        public char Codec => knows;
+
+        public bool Silent => silent;
+
+        public bool ReportsEmptyAudio => reportsEmptyAudio;
+
+        public string Name => silent ? $"{knows}-silent" : $"{knows}{(drops ? (reportsEmptyAudio ? "-reports-empty" : "-drops") : "-refuses")}";
 
         public IEnumerable<string> VideoExtensions() => [".matrix"];
 
@@ -2767,9 +2871,9 @@ public sealed class ExportSourceValidatorTests
             // Like FFmpegDecoderInfo, a reader is only returned for the streams that could be read; the fact that an
             // audio stream exists without a decoder is kept on the reader when another requested stream opened it.
             if (hasVideo || hasAudio)
-                return new TestReader(hasVideo, hasAudio, hasAudio || drops && wantsAudio && audio != '-');
+                return new TestReader(hasVideo, hasAudio, hasAudio || !silent && drops && wantsAudio && audio != '-');
 
-            // A decoder may also answer a sound request with a reader that knows only of the unreadable sound stream.
+            // No current decoder returns this empty reader. Exercise the reported but unreadable stream branch.
             return reportsEmptyAudio && drops && wantsAudio && audio != '-'
                 ? new TestReader(false, false, hasAudioStream: true)
                 : null;
@@ -2885,7 +2989,7 @@ public sealed class ExportSourceValidatorTests
     }
 
     // Refuses a fifth opening at once, as a decoder short of memory or of the graphics card does.
-    private sealed class LimitDecoder : IDecoderInfo
+    private sealed class LimitDecoder(bool passes = true) : IDecoderInfo
     {
         private readonly ManualResetEventSlim _gate = new(false);
         private int _openCount;
@@ -2920,7 +3024,8 @@ public sealed class ExportSourceValidatorTests
             {
                 if (count == 4) FourStarted.TrySetResult();
                 if (active > MediaCheck.MaxDecoders) return null;
-                if (!_gate.Wait(TestLimits.Hang)) throw new TimeoutException("The limit gate was not released.");
+                if (Path.GetFileName(file) != "good.limit" && !_gate.Wait(TestLimits.Hang)) throw new TimeoutException("The limit gate was not released.");
+                if (!passes) return null;
                 return new TestReader(
                     options.StreamsToLoad.HasFlag(MediaMode.Video),
                     options.StreamsToLoad.HasFlag(MediaMode.Audio),

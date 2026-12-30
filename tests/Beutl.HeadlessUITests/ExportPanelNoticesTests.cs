@@ -534,6 +534,51 @@ public sealed class ExportPanelNoticesTests
     }
 
     [AvaloniaTest]
+    public async Task Disabling_a_hanging_sound_allows_a_new_sound_to_export()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-hanging", seconds: 10, filled: 0);
+        harness.Panel.Close();
+        string held = harness.PathOf("held.auditgate");
+        string good = harness.PathOf("good.auditgate");
+        File.WriteAllText(held, "held");
+        File.WriteAllText(good, "good");
+        var first = await TestShell.AddElementAsync(harness.Editor, () => MissingSound(held),
+            MediaTime.Zero, MediaTime.FromSeconds(2));
+        var second = await TestShell.AddElementAsync(harness.Editor, () => MissingSound(good),
+            MediaTime.Zero, MediaTime.FromSeconds(2), layer: 1);
+        second.Elements[0].IsEnabled.Value = false;
+        await harness.Editor.WaitForMissingMediaAsync();
+        var gate = new CancelGate();
+        TestShell.Decoders.Register(gate);
+        try
+        {
+            harness.Panel.Toggle();
+            await HeadlessTestHelpers.WaitUntilAsync(() => gate.OpenCount == 1, TestLimits.Hang);
+            for (int i = 1; i <= 5; i++)
+            {
+                Task old = harness.Panel.Checking;
+                harness.Panel.RangeEnd.Value = 1 - i * 0.05;
+                await old.WaitAsync(TestLimits.Hang);
+                await HeadlessTestHelpers.WaitUntilAsync(() => MediaCheck.WaitingForOpeningForTest > 0 || gate.OpenCount > 1,
+                    TestLimits.Hang);
+                Assert.That(gate.OpenCount, Is.EqualTo(1));
+            }
+
+            first.Elements[0].IsEnabled.Value = false;
+            second.Elements[0].IsEnabled.Value = true;
+            await HeadlessTestHelpers.WaitUntilAsync(() => gate.OpenCount == 2, TestLimits.Hang);
+            await harness.SettleAsync();
+            Assert.That(harness.Panel.CanExport.Value, Is.True);
+            Assert.That(harness.Notices, Is.Empty);
+        }
+        finally
+        {
+            gate.Release();
+            TestShell.Decoders.Unregister(gate);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_newer_check_stops_the_check_it_replaced_from_opening_files()
     {
         var gate = new CancelGate();
@@ -609,7 +654,7 @@ public sealed class ExportPanelNoticesTests
             harness.Panel.RangeEnd.Value = 0.95;
             Task next = harness.Panel.Checking;
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => MediaCheck.WaitingForPlaceForTest > 0 || gate.Peak > MediaCheck.MaxDecoders || next.IsCompleted,
+                () => MediaCheck.WaitingForOpeningForTest > 0 || MediaCheck.WaitingForPlaceForTest > 0 || gate.Peak > MediaCheck.MaxDecoders || next.IsCompleted,
                 TestLimits.Hang, "The newer check did not reach the shared limit.");
 
             gate.Release();
@@ -716,7 +761,7 @@ public sealed class ExportPanelNoticesTests
         }
     }
 
-    private sealed class CancelGate(bool refuses = false) : IDecoderInfo
+    internal sealed class CancelGate(bool refuses = false) : IDecoderInfo
     {
         private readonly ManualResetEventSlim _gate = new(false);
         private int _opens;
@@ -740,7 +785,8 @@ public sealed class ExportPanelNoticesTests
 
             int count = Interlocked.Increment(ref _opens);
             if (count == 4) FourStarted.TrySetResult();
-            if (!_gate.Wait(TestLimits.Hang)) throw new TimeoutException("The cancel gate was not released.");
+            if (Path.GetFileName(file) != "good.auditgate" && !_gate.Wait(TestLimits.Hang))
+                throw new TimeoutException("The cancel gate was not released.");
             return refuses ? null : new CancelGateReader();
         }
     }
