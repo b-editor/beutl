@@ -369,7 +369,54 @@ public sealed class ComponentsSettingsPageTests
         }
     }
 
-    private sealed class ScriptedComponent(Func<Task<RuntimeComponentInfo?>> find, string id = "tool") : RuntimeComponent
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public async Task A_late_installation_is_recorded_only_if_no_replacement_owns_the_id(bool replace, bool found)
+    {
+        var owner = new NamedExtension("Tool");
+        ExtensionGuard.SetPackage(owner, new LocalPackage { Name = "Test.Tool" });
+        var pending = new List<Task>();
+        using var recorder = new ExtensionComponentRecorder(_components, _home) { Schedule = start => pending.Add(start()) };
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string oldDirectory = Path.Combine(_home, "old");
+        var old = new ScriptedComponent(
+            () => Task.FromResult<RuntimeComponentInfo?>(finish.Task.IsCompleted && found ? new("1.0", oldDirectory) : null),
+            install: () =>
+            {
+                started.SetResult();
+                return finish.Task;
+            });
+        RuntimeComponentInstaller installer = _components.Register(old, owner);
+        Task<RuntimeComponentResult> installation = installer.InstallAsync(reinstall: true, CancellationToken.None);
+        RuntimeComponentResult result;
+        var current = new FakeComponent(Path.Combine(_home, "current"), old.Id);
+        try
+        {
+            await started.Task.WaitAsync(TestLimits.Hang);
+            // Stop gives up waiting after three seconds. The installation ignores cancellation.
+            _components.Unregister(old);
+            if (replace)
+            {
+                current.Put();
+                _components.Register(current, owner);
+            }
+        }
+        finally
+        {
+            finish.SetResult();
+            result = await installation.WaitAsync(TestLimits.Hang);
+            await Task.WhenAll(pending).WaitAsync(TestLimits.Hang);
+        }
+
+        Assert.That(result.IsInstalled, Is.True);
+        Assert.That(_components.Records.GetInstalled().Select(record => record.Directory),
+            Is.EqualTo(new[] { replace ? current.Directory : oldDirectory }));
+    }
+
+    private sealed class ScriptedComponent(Func<Task<RuntimeComponentInfo?>> find, string id = "tool",
+        Func<Task>? install = null) : RuntimeComponent
     {
         public override string Id => id;
 
@@ -378,7 +425,7 @@ public sealed class ComponentsSettingsPageTests
         public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken) => find();
 
         public override Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => install?.Invoke() ?? Task.CompletedTask;
     }
 
     [TestCase(false)]

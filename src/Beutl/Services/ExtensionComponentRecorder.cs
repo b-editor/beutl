@@ -50,6 +50,10 @@ internal sealed class ExtensionComponentRecorder : IDisposable
             Task? previous;
             lock (_pending)
             {
+                // An installation can outlive unregistration. Keep its folder for removal unless another installer owns the ID.
+                if (_components.Find(id) is { } current && current != installer)
+                    return;
+
                 _pending.TryGetValue(id, out previous);
                 _pending[id] = completed.Task;
             }
