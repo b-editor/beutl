@@ -73,6 +73,11 @@ public abstract class AnalysisTabView : UserControl
         // Cover the empty preview area and handle input before nested scroll controls consume it.
         _previewPane!.AddHandler(PointerWheelChangedEvent, OnPreviewWheelChanged, RoutingStrategies.Tunnel);
         _previewPane.AddHandler(PointerTouchPadGestureMagnifyEvent, OnPreviewMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(_previewPane, (_, e) =>
+        {
+            ResetZoom();
+            e.Handled = true;
+        });
         PreviewControl.SizeChanged += (_, _) => UpdatePlayhead();
     }
 
@@ -200,7 +205,9 @@ public abstract class AnalysisTabView : UserControl
 
     protected void OnZoomInClick(object? sender, RoutedEventArgs e) => _analysis?.ZoomPreview(true);
     protected void OnZoomOutClick(object? sender, RoutedEventArgs e) => _analysis?.ZoomPreview(false);
-    protected void OnResetZoomClick(object? sender, RoutedEventArgs e) => _analysis?.ResetPreview();
+    protected void OnResetZoomClick(object? sender, RoutedEventArgs e) => ResetZoom();
+
+    private void ResetZoom() => _analysis?.ResetPreview();
     protected void OnRefreshClick(object? sender, RoutedEventArgs e) => (DataContext as AnalysisTabViewModel)?.Refresh();
 
     protected async void OnApplyClick(object? sender, RoutedEventArgs e)
