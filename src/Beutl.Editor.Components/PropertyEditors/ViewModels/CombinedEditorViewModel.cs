@@ -343,6 +343,9 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
                 if (changes[i]) Components[i].SetCurrentValue(values[i]);
                 else if (!_isSeparated.Value) Components[i].AddEditedKeyFrame();
             }
+
+            // In one row they share the easing of each keyframe, so each editor's own fit is not theirs.
+            if (!_isSeparated.Value) AddedKeyFrames.FitEasingsTogether([.. Components.Select(component => component.AddedKeyFrames)]);
         }
         finally
         {

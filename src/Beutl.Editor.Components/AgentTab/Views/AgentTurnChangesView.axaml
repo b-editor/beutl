@@ -13,6 +13,14 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Padding" Value="6,3" />
         </Style>
+        <!--  Beside what the preview plays at the moment.  -->
+        <Style Selector="Border.agent-played">
+            <Setter Property="BorderThickness" Value="2,0,0,0" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.agent-played.played">
+            <Setter Property="BorderBrush" Value="{DynamicResource AgentBrush}" />
+        </Style>
         <Style Selector="StackPanel.agent-go">
             <Setter Property="Opacity" Value="0" />
         </Style>
@@ -87,45 +95,49 @@
                 </DataTemplate>
                 <DataTemplate x:DataType="vm:AgentChangedElementRow">
                     <Border Margin="0,3,0,0" Padding="0,3,0,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource LineDividerBrush}">
-                        <Button Classes="agent-change" Theme="{StaticResource TransparentButton}" Click="OnOpenChange"
-                                IsHitTestVisible="{Binding HasTarget}" Focusable="{Binding HasTarget}" AutomationProperties.Name="{Binding Name}">
-                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                <TextBlock Text="{Binding Name}" Classes.removed="{Binding IsRemoved}" FontSize="12" FontWeight="SemiBold"
-                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                <Border Grid.Column="1" Classes="badge" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}"
-                                        IsVisible="{Binding HasBadge}">
-                                    <TextBlock Text="{Binding Badge}" FontSize="11" />
-                                </Border>
-                                <TextBlock Grid.Column="2" Classes="agent-caption" Text="{Binding Span}" VerticalAlignment="Center" />
-                            </Grid>
-                        </Button>
+                        <Border Classes="agent-played" Classes.played="{Binding IsPlayed}">
+                            <Button Classes="agent-change" Theme="{StaticResource TransparentButton}" Click="OnOpenChange"
+                                    IsHitTestVisible="{Binding HasTarget}" Focusable="{Binding HasTarget}" AutomationProperties.Name="{Binding Name}">
+                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                    <TextBlock Text="{Binding Name}" Classes.removed="{Binding IsRemoved}" FontSize="12" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    <Border Grid.Column="1" Classes="badge" Classes.added="{Binding IsAdded}" Classes.removed="{Binding IsRemoved}"
+                                            IsVisible="{Binding HasBadge}">
+                                        <TextBlock Text="{Binding Badge}" FontSize="11" />
+                                    </Border>
+                                    <TextBlock Grid.Column="2" Classes="agent-caption" Text="{Binding Span}" VerticalAlignment="Center" />
+                                </Grid>
+                            </Button>
+                        </Border>
                     </Border>
                 </DataTemplate>
                 <DataTemplate x:DataType="vm:AgentChangeRow">
-                    <Button Classes="agent-change" Theme="{StaticResource TransparentButton}" Click="OnOpenChange"
-                            AutomationProperties.Name="{Binding Description}">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                            <WrapPanel ItemSpacing="6" LineSpacing="1">
-                                <TextBlock Classes="agent-secondary" Text="{Binding Label}" IsVisible="{Binding Label, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                           TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding Title}" IsVisible="{Binding Title, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="12"
-                                           TextWrapping="Wrap" />
-                                <Border Classes="swatch" Background="{Binding OldSwatch}" IsVisible="{Binding OldSwatch, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                <TextBlock Classes="agent-secondary" Text="{Binding OldText}" IsVisible="{Binding OldText, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                           TextWrapping="Wrap" />
-                                <icons:FluentIcon Icon="ArrowRight" FontSize="10" IsVisible="{Binding HasArrow}" VerticalAlignment="Center"
-                                                  Foreground="{DynamicResource TextSecondaryBrush}" />
-                                <Border Classes="swatch" Background="{Binding NewSwatch}" IsVisible="{Binding NewSwatch, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                <TextBlock Text="{Binding NewText}" IsVisible="{Binding NewText, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="12"
-                                           TextWrapping="Wrap" />
-                            </WrapPanel>
-                            <StackPanel Grid.Column="1" Classes="agent-go" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Classes="agent-caption" Text="{x:Static lang:AgentStrings.GoToChange}" VerticalAlignment="Center" />
-                                <icons:FluentIcon Icon="ChevronRight" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}"
-                                                  VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Grid>
-                    </Button>
+                    <Border Classes="agent-played" Classes.played="{Binding IsPlayed}">
+                        <Button Classes="agent-change" Theme="{StaticResource TransparentButton}" Click="OnOpenChange"
+                                AutomationProperties.Name="{Binding Description}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <WrapPanel ItemSpacing="6" LineSpacing="1">
+                                    <TextBlock Classes="agent-secondary" Text="{Binding Label}" IsVisible="{Binding Label, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Title}" IsVisible="{Binding Title, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="12"
+                                               TextWrapping="Wrap" />
+                                    <Border Classes="swatch" Background="{Binding OldSwatch}" IsVisible="{Binding OldSwatch, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    <TextBlock Classes="agent-secondary" Text="{Binding OldText}" IsVisible="{Binding OldText, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                               TextWrapping="Wrap" />
+                                    <icons:FluentIcon Icon="ArrowRight" FontSize="10" IsVisible="{Binding HasArrow}" VerticalAlignment="Center"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Border Classes="swatch" Background="{Binding NewSwatch}" IsVisible="{Binding NewSwatch, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    <TextBlock Text="{Binding NewText}" IsVisible="{Binding NewText, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="12"
+                                               TextWrapping="Wrap" />
+                                </WrapPanel>
+                                <StackPanel Grid.Column="1" Classes="agent-go" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Classes="agent-caption" Text="{x:Static lang:AgentStrings.GoToChange}" VerticalAlignment="Center" />
+                                    <icons:FluentIcon Icon="ChevronRight" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}"
+                                                      VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                    </Border>
                 </DataTemplate>
             </ItemsControl.DataTemplates>
         </ItemsControl>

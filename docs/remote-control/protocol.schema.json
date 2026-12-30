@@ -3126,6 +3126,14 @@
         "needsApproval"
       ]
     },
+    "RemoteBackgroundStopResult": {
+      "description": "What came of threads/stopBackgroundTask.",
+      "enum": [
+        "unavailable",
+        "requested",
+        "unsupported"
+      ]
+    },
     "RemoteCancelParams": {
       "description": "The params of $/cancelRequest.",
       "type": "object",
@@ -7019,6 +7027,34 @@
         "threadId",
         "toolCallId",
         "surfaceId"
+      ]
+    },
+    "RemoteThreadBackgroundStopParams": {
+      "description": "The parameters of threads/stopBackgroundTask.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "threadId": {
+          "description": "The thread's ID.",
+          "type": "string"
+        },
+        "turnId": {
+          "description": "The turn that started the command.",
+          "type": "string"
+        },
+        "toolCallId": {
+          "description": "The tool call's ID, from its toolCallStarted event.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "threadId",
+        "turnId",
+        "toolCallId"
       ]
     },
     "RemoteThreadCreateParams": {

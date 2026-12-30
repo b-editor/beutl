@@ -225,6 +225,21 @@
   <data name="RevertTurn" xml:space="preserve">
     <value>Undo</value>
   </data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>Play only what this turn changed</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>Previous change</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>Next change</value>
+  </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>Turn reverted.</value>
   </data>

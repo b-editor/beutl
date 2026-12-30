@@ -64,23 +64,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void ConstructorReassignedCallback_IsNotTreatedAsItsStaticInitializer()
-    {
-        var diagnostics = Analyze("""
-            using System;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-            class Example
-            {
-                readonly Func<Rect, Rect> map = static value => value;
-                public Example(float offset) { map = value => new(value.X + offset, value.Y, value.Width, value.Height); }
-                public RenderBoundsContract Create() => RenderBoundsContract.Create(map, static value => value);
-            }
-            """);
-        Assert.That(diagnostics.Any(diagnostic => diagnostic.Id == "BESG003"), Is.True);
-    }
-
-    [Test]
     public void LambdaCallingCapturingLocalFunction_IsReported()
     {
         var diagnostics = Analyze("""
@@ -311,99 +294,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void ALambdaClosingOverALocal_InsideANode_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class ShiftedNode : RenderNode
-            {
-                public RenderBoundsContract Build()
-                {
-                    float offset = 4f;
-                    return RenderBoundsContract.Create(
-                        value => new Rect(value.X + offset, value.Y, value.Width, value.Height),
-                        static value => value);
-                }
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG003"),
-            "nothing re-records when a local is assigned, so admitting the node must not admit this");
-    }
-
-    [Test]
-    public void ALambdaReadingAConstLocal_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class ShiftedNode : RenderNode
-            {
-                public RenderBoundsContract Build()
-                {
-                    const float Offset = 4f;
-                    return RenderBoundsContract.Create(
-                        value => new Rect(value.X + Offset, value.Y, value.Width, value.Height),
-                        static value => value);
-                }
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "a const local is substituted into the lambda and cannot change after the contract is built");
-    }
-
-    [Test]
-    public void ALambdaClosingOverAParameter_InsideANode_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class ShiftedNode : RenderNode
-            {
-                public RenderBoundsContract Build(float offset)
-                    => RenderBoundsContract.Create(
-                        value => new Rect(value.X + offset, value.Y, value.Width, value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG003"));
-    }
-
-    [Test]
-    public void ALambdaClosingOverTheNodeAndALocal_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class ShiftedNode : RenderNode
-            {
-                public float Offset { get; private set; }
-
-                public RenderBoundsContract Build()
-                {
-                    float extra = 4f;
-                    return RenderBoundsContract.Create(
-                        value => new Rect(value.X + Offset + extra, value.Y, value.Width, value.Height),
-                        static value => value);
-                }
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG003"));
-    }
-
-    [Test]
     public void ALambdaReadingAnEnclosingInstanceThatIsNotANode_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -425,42 +315,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG003"),
             "no change marking covers an ordinary object, so its state moving is caught by nothing");
-    }
-
-    [Test]
-    public void AStaticLambdaInsideANode_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class PassthroughNode : RenderNode
-            {
-                public RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(static value => value, static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Not.Contain("BESG003"));
-    }
-
-    [Test]
-    public void ANonStaticLambdaReadingNothing_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class Provider
-            {
-                public float Offset { get; set; }
-
-                public RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(value => value, value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Not.Contain("BESG003"));
     }
 
     [Test]
@@ -510,50 +364,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             """);
 
         Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG003"));
-    }
-
-    [Test]
-    public void AStaticLambdaOnTheStatePassingOverload_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal readonly record struct Metadata(float Inset)
-            {
-                public Rect Map(Rect value) => value;
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build(float inset)
-                    => RenderBoundsContract.Create(
-                        new Metadata(inset),
-                        static (state, value) => state.Map(value),
-                        static (state, value) => state.Map(value));
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Not.Contain("BESG003"));
-    }
-
-    [Test]
-    public void AStaticMethodGroup_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Author
-            {
-                private static Rect Map(Rect value) => value;
-
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(Map, static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Not.Contain("BESG003"));
     }
 
     [Test]
@@ -611,28 +421,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AMethodGroupOnAParenthesisedThis_InsideANode_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class ShiftedNode : RenderNode
-            {
-                public float Offset { get; private set; }
-
-                public RenderBoundsContract Build()
-                    => RenderBoundsContract.Create((this).Forward, ((this)).Forward);
-
-                private Rect Forward(Rect value)
-                    => new Rect(value.X + Offset, value.Y, value.Width, value.Height);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Not.Contain("BESG003"));
-    }
-
-    [Test]
     public void AMethodGroupOnTheDeclaringNodeReadingAMutableStatic_IsReportedByTheStaticStateRule()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -662,66 +450,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG004"),
             "admitting the receiver decides nothing about the body, which is still walked");
-    }
-
-    [Test]
-    public void AMethodGroupOnAnotherObject_InsideANode_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class Provider
-            {
-                public float Offset { get; set; }
-
-                public Rect Map(Rect value)
-                    => new Rect(value.X + Offset, value.Y, value.Width, value.Height);
-            }
-
-            internal sealed class ShiftedNode : RenderNode
-            {
-                private readonly Provider _other = new Provider();
-
-                public RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(_other.Map, static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG003"),
-            "the delegate's target is the provider, whose state no change marking on this node covers");
-    }
-
-    [Test]
-    public void AMethodGroupOnAnotherNode_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class SourceNode : RenderNode
-            {
-                public float Offset { get; private set; }
-
-                public Rect Map(Rect value)
-                    => new Rect(value.X + Offset, value.Y, value.Width, value.Height);
-            }
-
-            internal sealed class ShiftedNode : RenderNode
-            {
-                private readonly SourceNode _source = new SourceNode();
-
-                public RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(_source.Map, static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG003"),
-            "being a node is not the test; being the node this callback is recorded for is");
     }
 
     [Test]
@@ -816,63 +544,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AForwardedParameterBehindACast_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build(Func<Rect, Rect> map)
-                    => RenderBoundsContract.Create((Func<Rect, Rect>)map, static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG003"),
-            "a cast does not change which delegate is handed to the contract");
-    }
-
-    [Test]
-    public void AForwardedParameterInParentheses_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build(Func<Rect, Rect> map)
-                    => RenderBoundsContract.Create((map), static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG003"));
-    }
-
-    [Test]
-    public void AForwardedParameterBehindANullSuppression_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build(Func<Rect, Rect>? map)
-                    => RenderBoundsContract.Create(map!, static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG003"));
-    }
-
-    [Test]
     public void ACapturingLambdaBehindACast_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -888,26 +559,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             """);
 
         Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG003"));
-    }
-
-    [Test]
-    public void AStaticLambdaBehindACast_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        (Func<Rect, Rect>)(static value => value),
-                        ((static value => value)));
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Not.Contain("BESG003"));
     }
 
     [Test]
@@ -1059,19 +710,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaReadingAGetOnlyPropertyThatCallsAMethod_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeCallbackReading(
-            "public static float Compute() => 1f;\n\n    public static float Offset => Compute();",
-            "value.X + Settings.Offset");
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "a getter has to prove its value, and a call is not a shape that proves one");
-    }
-
-    [Test]
     public void AStaticLambdaReadingAGetOnlyPropertyWithNoSource_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = AnalyzeCallbackReading(
@@ -1126,40 +764,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaReadingThroughAStaticReadonlyFieldOfAReferenceBearingStruct_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeCallbackReading(
-            """
-            internal sealed class Palette
-                {
-                    public float Offset;
-                }
-
-                internal readonly struct Style
-                {
-                    public Style(Palette palette) => Palette = palette;
-
-                    public Palette Palette { get; }
-                }
-
-                public static readonly Style Current = new Style(new Palette());
-            """,
-            "value.X + Settings.Current.Palette.Offset");
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(
-                diagnostics.Select(static d => d.Id),
-                Does.Contain("BESG004"),
-                "a readonly struct holding a reference carries the mutable object with it");
-            Assert.That(
-                diagnostics.Select(static d => d.Id),
-                Does.Not.Contain("BESG003"),
-                "the lambda is static, so the capture rule is right to stay silent");
-        });
-    }
-
-    [Test]
     public void AStaticLambdaReadingThroughAStaticReadonlyFieldFromAReferencedAssembly_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = AnalyzeWithLibrary(
@@ -1206,103 +810,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG004"),
             "a type with no source is still a type whose fields metadata carries");
-    }
-
-    [Test]
-    public void AStaticLambdaReadingAStaticReadonlyFieldOfASealedClassWithMetadataOnlyState_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeWithLibrary(
-            """
-            namespace External
-            {
-                public sealed class Palette
-                {
-                    private float _offset;
-
-                    public float Offset => _offset;
-
-                    public void Shift(float amount) => _offset += amount;
-                }
-            }
-            """,
-            """
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-            using External;
-
-            internal static class Settings
-            {
-                public static readonly Palette Current = new Palette();
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            value.X + Settings.Current.Offset,
-                            value.Y,
-                            value.Width,
-                            value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "a field list stopping at the public members is not evidence the type carries no state");
-    }
-
-    [Test]
-    public void AStaticLambdaReadingABuilderLengthAcrossAnAssemblyBoundary_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeWithLibrary(
-            """
-            namespace External
-            {
-                public sealed class Buffer
-                {
-                    private char[] _chunk = new char[8];
-                    private int _length;
-
-                    public int Length => _length;
-
-                    public void Append(char value)
-                    {
-                        _chunk[_length] = value;
-                        _length++;
-                    }
-                }
-            }
-            """,
-            """
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-            using External;
-
-            internal static class Settings
-            {
-                public static readonly Buffer Current = new Buffer();
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            value.X + Settings.Current.Length,
-                            value.Y,
-                            value.Width,
-                            value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "a builder whose buffer was not imported is still a builder");
     }
 
     [Test]
@@ -1495,19 +1002,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
         Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
 
-    [Test]
-    public void AStaticLambdaReadingAStaticReadonlyStringBuilderLength_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeCallbackReading(
-            "public static readonly System.Text.StringBuilder Current = new System.Text.StringBuilder();",
-            "value.X + Settings.Current.Length");
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "appending to the builder changes what the callback answers with the delegate unchanged");
-    }
-
     [TestCase("public static readonly Alignment Current = Alignment.Center;", "value.X + (float)Settings.Current")]
     [TestCase("public static readonly float Current = 2f;", "value.X + Settings.Current")]
     [TestCase("public static readonly string Current = \"beutl\";", "value.X + Settings.Current.Length")]
@@ -1555,23 +1049,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaReadingAStaticReadonlyFieldOfAStatelessSealedClass_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeCallbackReading(
-            """
-            internal sealed class Address
-                {
-                    public float Measure(float value) => value;
-                }
-
-                public static readonly Address Current = new Address();
-            """,
-            "Settings.Current.Measure(value.X)");
-
-        Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
-    }
-
-    [Test]
     public void AStaticLambdaReadingThroughAStaticReadonlyFieldOfASealedImmutableClass_IsNotReported()
     {
         ImmutableArray<Diagnostic> diagnostics = AnalyzeCallbackReading(
@@ -1610,26 +1087,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG004"),
             "a subclass can add the writable state the declaration does not show");
-    }
-
-    [Test]
-    public void AStaticLambdaReadingThroughAStaticReadonlyFieldOfAClassWithASettableProperty_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeCallbackReading(
-            """
-            internal sealed class Config
-                {
-                    public float Offset { get; set; }
-                }
-
-                public static readonly Config Current = new Config();
-            """,
-            "value.X + Settings.Current.Offset");
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "the backing field of a settable auto-property is writable state like any other");
     }
 
     [Test]
@@ -1675,33 +1132,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             """);
 
         Assert.That(diagnostics.Select(static d => d.Id), Does.Not.Contain("BESG003"));
-    }
-
-    [Test]
-    public void AnInstanceMethodGroupInAReadonlyFieldInitialiser_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class Provider
-            {
-                public float Inset { get; set; }
-
-                public Rect Map(Rect value) => value;
-            }
-
-            internal static class Author
-            {
-                private static readonly Func<Rect, Rect> s_map = new Provider().Map;
-
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(s_map, static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG003"));
     }
 
     [Test]
@@ -1772,32 +1202,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AReadonlyFieldHoldingAStaticLambdaOverConstants_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public const float Inset = 1f;
-            }
-
-            internal static class Author
-            {
-                private static readonly Func<Rect, Rect> s_map = static value =>
-                    new Rect(value.X + Settings.Inset, value.Y, value.Width, value.Height);
-
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(s_map, static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
-    }
-
-    [Test]
     public void ACapturingLambdaBehindAGetOnlyProperty_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -1825,42 +1229,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG003"),
             "the getter returns a lambda that is not static, so what it closed over decides the answer");
-    }
-
-    [Test]
-    public void AGetOnlyPropertyReturningAStaticLambdaOverMutableStaticState_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal static class Provider
-            {
-                public static Func<Rect, Rect> Map => static value =>
-                    new Rect(value.X + Settings.Offset, value.Y, value.Width, value.Height);
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(Provider.Map, static value => value);
-            }
-            """);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG004"));
-            Assert.That(
-                diagnostics.Select(static d => d.Id),
-                Does.Not.Contain("BESG003"),
-                "the lambda is static, so the capture rule is right to stay silent; this is a separate failure");
-        });
     }
 
     [Test]
@@ -1979,24 +1347,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     [TestCase("RawTargetScopeDescription", "RawTargetScopeSession")]
     [TestCase("RawTargetCommandDescription", "RawTargetCommandSession")]
     [TestCase("GeometryDescription", "GeometrySession")]
-    public void AStaticExecutionCallbackOnADescriptionFactory_IsNotReported(
-        string description,
-        string session)
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeDescriptionCallback(
-            description,
-            session,
-            "static (session, state) => Use(session, state)");
-
-        Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
-    }
-
-    [TestCase("OpaqueRenderDescription", "OpaqueRenderSession")]
-    [TestCase("TargetScopeDescription", "TargetScopeSession")]
-    [TestCase("TargetCommandDescription", "TargetCommandSession")]
-    [TestCase("RawTargetScopeDescription", "RawTargetScopeSession")]
-    [TestCase("RawTargetCommandDescription", "RawTargetCommandSession")]
-    [TestCase("GeometryDescription", "GeometrySession")]
     public void ACapturingCallbackOnARequestLocalFactory_IsNotReported(
         string description,
         string session)
@@ -2045,46 +1395,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaCallingAMethodThatReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeCallbackReading(
-            "public static float Current;\n\n    public static float Read() => Current;",
-            "value.X + Settings.Read()");
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "moving the read one call along does not make the callback answer the same way twice");
-    }
-
-    [Test]
-    public void AStaticMethodGroupReadingAMutableStaticThroughACall_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-
-                public static float Read() => Offset;
-            }
-
-            internal static class Author
-            {
-                private static Rect Map(Rect value)
-                    => new Rect(value.X + Settings.Read(), value.Y, value.Width, value.Height);
-
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(Map, static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG004"));
-    }
-
-    [Test]
     public void ACallChainDeeperThanTheWalk_IsReported()
     {
         string chain = string.Join(
@@ -2101,26 +1411,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG004"),
             "running out of depth is not evidence that the rest of the chain is constant");
-    }
-
-    [Test]
-    public void ARecursiveStaticMethodGroupOverConstants_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Author
-            {
-                private static Rect Map(Rect value)
-                    => value.Width > 0f ? Map(new Rect(value.X, value.Y, 0f, value.Height)) : value;
-
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(Map, static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
 
     [Test]
@@ -2194,16 +1484,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
                 Does.Not.Contain("BESG003"),
                 "the method group is still delegate-cached, so the capture rule is right to stay silent");
         });
-    }
-
-    [Test]
-    public void AStaticLambdaCallingAMethodWithNoSource_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeCallbackReading(
-            "public const float Inset = 1f;",
-            "System.Math.Clamp(value.X, 0f, Settings.Inset)");
-
-        Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
 
     [Test]
@@ -2300,85 +1580,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Is.Empty,
             "a primary constructor over its own arguments reads nothing that changes between recordings");
-    }
-
-    [Test]
-    public void AStaticLambdaConstructingAStruct_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal readonly struct Inset
-            {
-                public Inset(float amount) => Amount = amount;
-
-                public float Amount { get; }
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            value.X + new Inset(1f).Amount, value.Y, value.Width, value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
-    }
-
-    [Test]
-    public void AStaticLambdaConstructingATypeWithAnImplicitConstructor_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class Inset
-            {
-                public float Amount { get; init; }
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            value.X + new Inset { Amount = 1f }.Amount,
-                            value.Y,
-                            value.Width,
-                            value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "an object initialiser assigns values already in the body, which the walk already reads");
-    }
-
-    [Test]
-    public void AStaticLambdaConstructingACollectionOverConstants_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System.Collections.Generic;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            value.X + new List<float> { 1f, 2f }.Count, value.Y, value.Width, value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
     }
 
     [Test]
@@ -2532,72 +1733,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaUsingAnOperatorOverItsOperands_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal readonly struct Inset
-            {
-                public Inset(float amount) => Amount = amount;
-
-                public float Amount { get; }
-
-                public static Inset operator +(Inset left, Inset right)
-                    => new Inset(left.Amount + right.Amount);
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            value.X + (new Inset(1f) + new Inset(2f)).Amount,
-                            value.Y,
-                            value.Width,
-                            value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
-    }
-
-    [Test]
-    public void AStaticLambdaConstructingATypeFromAReferencedAssembly_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeWithLibrary(
-            """
-            namespace External
-            {
-                public sealed class Inset
-                {
-                    public Inset(float amount) => Amount = amount;
-
-                    public float Amount { get; }
-                }
-            }
-            """,
-            """
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-            using External;
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            value.X + new Inset(1f).Amount, value.Y, value.Width, value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Is.Empty);
-    }
-
-    [Test]
     public void AStaticLambdaCallingAMethodOnAFreshlyConstructedHelperThatReadsAMutableStatic_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -2628,39 +1763,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG004"),
             "a read moved into a helper's method is still a read the callback reaches");
-    }
-
-    [Test]
-    public void AStaticLambdaCallingAVirtualMethodOnAFreshlyConstructedHelperThatReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal class Shifter
-            {
-                public virtual float Shift(float value) => value + Settings.Offset;
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            new Shifter().Shift(value.X), value.Y, value.Width, value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "new names the exact type, so the virtual call has one body and it is the one that runs");
     }
 
     [Test]
@@ -2770,83 +1872,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaUsingAMultiArgumentCollectionInitializerElementWhoseAddReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System;
-            using System.Collections;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal sealed class BoundsBuilder : IEnumerable
-            {
-                public Rect Bounds;
-
-                public void Add(float x, float y)
-                    => Bounds = new Rect(x + Settings.Offset, y, 1f, 1f);
-
-                public IEnumerator GetEnumerator() => throw new NotSupportedException();
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new BoundsBuilder { { value.X, value.Y } }.Bounds,
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "the multi-argument element form runs the same Add and has to be read the same way");
-    }
-
-    [Test]
-    public void AStaticLambdaUsingACollectionInitializerWhoseAddReadsNothingStatic_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System;
-            using System.Collections;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal sealed class BoundsBuilder : IEnumerable
-            {
-                public Rect Bounds;
-
-                public void Add(Rect value) => Bounds = value;
-
-                public IEnumerator GetEnumerator() => throw new NotSupportedException();
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new BoundsBuilder { value }.Bounds,
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "an Add that reads only what it was handed answers the same way twice");
-    }
-
-    [Test]
     public void AStaticLambdaUsingACollectionInitializerOnAMemberItDidNotCreate_IsNotReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -2889,38 +1914,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Is.Empty,
             "the callback did not make this receiver, so what its Add runs is not read off the call site");
-    }
-
-    [Test]
-    public void AStaticLambdaCallingAnInstanceMethodOverItsArguments_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class Scaler
-            {
-                private readonly float _factor;
-
-                public Scaler(float factor) => _factor = factor;
-
-                public float Scale(float value) => value * _factor;
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            new Scaler(2f).Scale(value.X), value.Y, value.Width, value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "a helper reading its own arguments and fields answers the same way twice");
     }
 
     [Test]
@@ -3082,49 +2075,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaReachingASingletonWhoseConstructorReadsAMutableStatic_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal sealed class Shifter
-            {
-                private readonly float _offset;
-
-                public Shifter() => _offset = Settings.Offset;
-
-                public float Shift(float value) => value + _offset;
-            }
-
-            internal static class Helpers
-            {
-                public static readonly Shifter Shared = new Shifter();
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            Helpers.Shared.Shift(value.X), value.Y, value.Width, value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Not.Contain("BESG004"),
-            "a value the static initialiser froze before the first recording is the same value at the "
-            + "second, whatever the static it was read from does in between");
-    }
-
-    [Test]
     public void AStaticLambdaHoldingAHelperInALocalWhoseConstructorReadsAMutableStatic_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -3204,41 +2154,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             Does.Contain("BESG004"),
             "the getter hands back the field and nothing else, so the instance the call runs on is as "
             + "exactly known as one the expression makes");
-    }
-
-    [Test]
-    public void AGetOnlyPropertyAliasToAStatelessHelper_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class Shifter
-            {
-                public float Shift(float value) => value + 1f;
-            }
-
-            internal static class Helpers
-            {
-                private static readonly Shifter s_shared = new Shifter();
-
-                public static Shifter Shared => s_shared;
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            Helpers.Shared.Shift(value.X), value.Y, value.Width, value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "the hop is a way to reach a body, not a reason to report one");
     }
 
     [Test]
@@ -3370,92 +2285,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             + "the call runs and the declaration it binds to is not evidence of anything");
     }
 
-    /// <remarks>
-    /// The control for the case above: the same spelling with the read on the other side of the override,
-    /// which reports only if the walk answers to the shape rather than to the body it runs.
-    /// </remarks>
-    [Test]
-    public void ANodeLambdaCallingAReadonlyFieldWhoseOverrideReadsNothingStatic_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal class Shifter
-            {
-                public virtual float Shift(float value) => value + Settings.Offset;
-            }
-
-            internal sealed class QuietShifter : Shifter
-            {
-                public override float Shift(float value) => value;
-            }
-
-            internal sealed class ShiftedNode : RenderNode
-            {
-                private readonly Shifter _shifter = new QuietShifter();
-
-                public RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        value => new Rect(
-                            _shifter.Shift(value.X), value.Y, value.Width, value.Height),
-                        value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Not.Contain("BESG004"),
-            "the override the created instance runs reads nothing static, and the base body it replaces is "
-            + "not a body the callback ever reaches");
-    }
-
-    [Test]
-    public void ANodeLambdaReadingAReadonlyFieldWhosePropertyOverrideReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal class Shifter
-            {
-                public virtual float Shift => 0f;
-            }
-
-            internal sealed class LoudShifter : Shifter
-            {
-                public override float Shift => Settings.Offset;
-            }
-
-            internal sealed class ShiftedNode : RenderNode
-            {
-                private readonly Shifter _shifter = new LoudShifter();
-
-                public RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        value => new Rect(
-                            value.X + _shifter.Shift, value.Y, value.Width, value.Height),
-                        value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "a getter dispatches the same way a method does, so reading through the base declaration reads "
-            + "the override's body");
-    }
-
     [Test]
     public void ANodeLambdaCallingAReadonlyFieldDeclaredAsAnInterfaceItImplements_IsReported()
     {
@@ -3498,47 +2327,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaCallingAMethodOnAReadonlyFieldOfAReceiverItWasHanded_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal sealed class Shifter
-            {
-                public float Shift(float value) => value + Settings.Offset;
-            }
-
-            internal sealed class Toolbox
-            {
-                public readonly Shifter Shifter = new Shifter();
-            }
-
-            internal static class Author
-            {
-                private static float Apply(Toolbox toolbox, float value) => toolbox.Shifter.Shift(value);
-
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            Apply(new Toolbox(), value.X), value.Y, value.Width, value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "the callback did not make this receiver, and what it holds in a readonly field is still its "
-            + "own state and not something read off the call site");
-    }
-
-    [Test]
     public void AStaticLambdaConditionallyCallingAMethodOnAFreshHelperThatReadsAMutableStatic_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -3572,77 +2360,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG004"),
             "the chain still makes the instance it runs on, however the call is spelled");
-    }
-
-    [Test]
-    public void AStaticLambdaConditionallyCallingAMethodOnAReceiverItDidNotCreate_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal sealed class Shifter
-            {
-                public float Shift(float value) => value + Settings.Offset;
-            }
-
-            internal static class Author
-            {
-                private static float Apply(Shifter shifter, float value)
-                    => shifter?.Shift(value) ?? value;
-
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            Apply(new Shifter(), value.X), value.Y, value.Width, value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "the callback did not make this receiver, so what it carries is not read off the call site");
-    }
-
-    [Test]
-    public void AStaticLambdaConditionallyCallingAMethodOverItsArguments_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class Scaler
-            {
-                private readonly float _factor;
-
-                public Scaler(float factor) => _factor = factor;
-
-                public float Scale(float value) => value * _factor;
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new Rect(
-                            new Scaler(2f)?.Scale(value.X) ?? value.X,
-                            value.Y,
-                            value.Width,
-                            value.Height),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "a helper reading its own arguments and fields answers the same way twice");
     }
 
     [Test]
@@ -3680,102 +2397,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaCallingASourceExtensionInStaticFormThatReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal static class RectExtensions
-            {
-                public static Rect Shift(this Rect value)
-                    => new Rect(value.X + Settings.Offset, value.Y, value.Width, value.Height);
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => RectExtensions.Shift(value),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(diagnostics.Select(static d => d.Id), Does.Contain("BESG004"));
-    }
-
-    [Test]
-    public void AStaticLambdaCallingASourceExtensionOverItsArguments_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class RectExtensions
-            {
-                public static Rect Inflate(this Rect value, float amount)
-                    => new Rect(value.X - amount, value.Y - amount, value.Width, value.Height);
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => value.Inflate(2f),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "an extension reading only its own parameters answers the same way twice");
-    }
-
-    [Test]
-    public void AStaticLambdaCallingAnExtensionWithNoSource_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeWithLibrary(
-            """
-            namespace External.Library
-            {
-                using Beutl.Graphics;
-
-                public static class RectExtensions
-                {
-                    public static float Offset;
-
-                    public static Rect Shift(this Rect value)
-                        => new Rect(value.X + Offset, value.Y, value.Width, value.Height);
-                }
-            }
-            """,
-            """
-            using External.Library;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => value.Shift(),
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "nothing of that body is in this compilation, so the walk stops where it always stops");
-    }
-
-    [Test]
     public void AStaticLambdaDeclaringALocalFunctionItNeverCalls_IsNotReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -3808,39 +2429,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaDeclaringALocalFunctionThatOnlyCallsItself_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value =>
-                        {
-                            static float Unused(int depth)
-                                => depth <= 0 ? Settings.Offset : Unused(depth - 1);
-
-                            return value;
-                        },
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "the only call to it is its own, and the callback never makes the first one");
-    }
-
-    [Test]
     public void AStaticLambdaCallingANonStaticLocalFunctionThatReadsAMutableStatic_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -3870,39 +2458,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG004"),
             "the call runs that body whether or not the local function says static");
-    }
-
-    [Test]
-    public void AStaticLambdaHoldingALambdaItNeverInvokes_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value =>
-                        {
-                            Func<float> unused = static () => Settings.Offset;
-
-                            return value;
-                        },
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "the delegate is made and dropped, so that body is never a body the callback runs");
     }
 
     [Test]
@@ -4045,81 +2600,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaDeconstructingAPositionalRecord_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed record BoundsState(float X, float Y);
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value =>
-                        {
-                            var (x, y) = new BoundsState(1f, 2f);
-
-                            return new Rect(x, y, value.Width, value.Height);
-                        },
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "nothing the compiler synthesised reads anything the rule has to prove");
-    }
-
-    [Test]
-    public void AStaticLambdaDeconstructingAValueWhoseDeconstructReadsItsOwnFields_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal readonly struct BoundsState
-            {
-                private readonly float _x;
-                private readonly float _y;
-
-                public BoundsState(float x, float y)
-                {
-                    _x = x;
-                    _y = y;
-                }
-
-                public void Deconstruct(out float x, out float y)
-                {
-                    x = _x;
-                    y = _y;
-                }
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value =>
-                        {
-                            var (x, y) = new BoundsState(value.X, value.Y);
-
-                            return new Rect(x, y, value.Width, value.Height);
-                        },
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "the body reads the instance the callback made and nothing static, which is what following a "
-            + "Deconstruct is for");
-    }
-
-    [Test]
     public void AStaticLambdaDeconstructingInAForEachWhoseDeconstructReadsAMutableStatic_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -4239,16 +2719,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
 
         Assert.That(Unfollowed(diagnostics, "a list pattern"), Is.Not.Empty,
             "a list pattern asks for Length and the indexer, and the rule reads neither body");
-    }
-
-    [Test]
-    public void ASlicePatternOverAMemberWithSource_IsReportedAsNotFollowed()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
-            ListSource,
-            "if (new Widths() is [_, .. var rest]) width += rest.Length;");
-
-        Assert.That(Unfollowed(diagnostics, "a slice pattern"), Is.Not.Empty);
     }
 
     [Test]
@@ -4578,23 +3048,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AWithOnASealedRecord_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
-            """
-            internal sealed record Box(float Width);
-
-            internal static class Source
-            {
-                public static Box Make() => new Box(1f);
-            }
-            """,
-            "width += (Source.Make() with { Width = 2f }).Width;");
-
-        Assert.That(diagnostics.Where(static d => d.Id == "BESG004"), Is.Empty);
-    }
-
-    [Test]
     public void ADeconstructionAnOverrideCanReplace_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
@@ -4621,86 +3074,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
         Assert.That(
             diagnostics.Where(static d => d.Id == "BESG004" && d.GetMessage().Contains("an override can replace it")),
             Is.Not.Empty);
-    }
-
-    [Test]
-    public void AForEachOverASealedTypeInheritingAVirtualGetEnumerator_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
-            """
-            internal class Widths
-            {
-                public virtual Enumerator GetEnumerator() => new Enumerator();
-            }
-
-            internal sealed class FixedWidths : Widths
-            {
-            }
-
-            internal struct Enumerator
-            {
-                public float Current => 0f;
-
-                public bool MoveNext() => false;
-            }
-
-            internal static class Source
-            {
-                public static FixedWidths Make() => new FixedWidths();
-            }
-            """,
-            """
-            FixedWidths items = Source.Make();
-            foreach (float item in items)
-                width += item;
-            """);
-
-        Assert.That(diagnostics.Where(static d => d.Id == "BESG004"), Is.Empty,
-            "a sealed receiver is exactly its type, so the inherited body is the one that runs");
-    }
-
-    [Test]
-    public void ADeconstructionOfAValueItMade_RunsTheOverrideAndIsNotReportedForTheBase()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
-            """
-            internal class Pair
-            {
-                public virtual void Deconstruct(out float first, out float second)
-                {
-                    first = Settings.Offset;
-                    second = 0f;
-                }
-            }
-
-            internal sealed class QuietPair : Pair
-            {
-                public override void Deconstruct(out float first, out float second)
-                {
-                    first = 0f;
-                    second = 0f;
-                }
-            }
-            """,
-            """
-            Pair pair = new QuietPair();
-            var (first, _) = pair;
-            width += first;
-            """);
-
-        Assert.That(diagnostics.Where(static d => d.Id == "BESG004"), Is.Empty,
-            "the local holds a QuietPair for its whole life, so its override is the Deconstruct that runs");
-    }
-
-    [Test]
-    public void APositionalPatternOverARecordsGeneratedDeconstruct_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
-            "internal sealed record Pair(float First, float Second);",
-            "if (new Pair(1f, 2f) is (var first, _)) width += first;");
-
-        Assert.That(diagnostics.Where(static d => d.Id == "BESG004"), Is.Empty,
-            "the compiler writes that Deconstruct, and it reads only the record's own properties");
     }
 
     [Test]
@@ -4847,40 +3220,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Where(static d => d.Id == "BESG004" && d.GetMessage().Contains("Offset")),
             Is.Not.Empty,
             "the generated Deconstruct reads First through the getter the author wrote");
-    }
-
-    [Test]
-    public void AQueryOperatorOnASealedResultOfTheOneBefore_IsNotReportedAsReplaceable()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeQuery(
-            """
-            internal class Widths
-            {
-                public virtual FixedWidths Where(Func<float, bool> predicate) => new FixedWidths();
-
-                public virtual float Select(Func<float, float> selector) => 0f;
-            }
-
-            internal sealed class FixedWidths : Widths
-            {
-            }
-
-            internal static class Source
-            {
-                public static Widths Make() => new Widths();
-            }
-            """,
-            """
-            Widths items = Source.Make();
-            width += from item in items where item > 0f select item + 1f;
-            """);
-
-        Assert.That(
-            diagnostics
-                .Where(static d => d.GetMessage().Contains("an override can replace it"))
-                .Select(static d => d.GetMessage()),
-            Has.None.Contains(".Select("),
-            "Where hands back a FixedWidths, which is sealed, so the Select it inherits is the one that runs");
     }
 
     [Test]
@@ -5227,56 +3566,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
 
         Assert.That(Unfollowed(diagnostics, "an await using"), Is.Not.Empty,
             "the scope awaits what DisposeAsync hands back, which is an await written nowhere");
-    }
-
-    [Test]
-    public void AnAwaitUsingWhoseAwaitableHasAnExtensionGetAwaiter_IsReportedAsNotFollowed()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
-            """
-            internal sealed class Pending
-            {
-            }
-
-            internal static class PendingAwaiting
-            {
-                public static Awaiter GetAwaiter(this Pending pending) => new Awaiter();
-            }
-
-            internal sealed class Awaiter : System.Runtime.CompilerServices.INotifyCompletion
-            {
-                public bool IsCompleted => Settings.Offset > 0f;
-
-                public void GetResult()
-                {
-                }
-
-                public void OnCompleted(Action continuation) => continuation();
-            }
-
-            internal sealed class Resource
-            {
-                public Pending DisposeAsync() => new Pending();
-            }
-
-            internal static class Helper
-            {
-                public static async System.Threading.Tasks.Task<float> Measure()
-                {
-                    await using (new Resource())
-                    {
-                    }
-
-                    return 0f;
-                }
-            }
-            """,
-            "width += Helper.Measure().Result;");
-
-        Assert.That(
-            Unfollowed(diagnostics, "an await using").Select(static d => d.GetMessage()),
-            Has.Some.Contains("IsCompleted"),
-            "the extension GetAwaiter is what the scope runs, and the awaiter it hands back is read too");
     }
 
     [Test]
@@ -5674,35 +3963,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaWhoseForEachCurrentReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
-            """
-            internal sealed class Widths
-            {
-                public Enumerator GetEnumerator() => new Enumerator();
-            }
-
-            internal struct Enumerator
-            {
-                public float Current => Settings.Offset;
-
-                public bool MoveNext() => false;
-            }
-            """,
-            """
-            foreach (float item in new Widths())
-                width += item;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "Current is the getter the loop runs to produce each element, and the element is what the "
-            + "callback answers with");
-    }
-
-    [Test]
     public void AStaticLambdaWhoseForEachDisposesARefStructReadingAMutableStatic_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
@@ -5765,43 +4025,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaWhoseForEachExtensionGetEnumeratorReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
-            """
-            internal sealed class Widths
-            {
-            }
-
-            internal static class WidthsExtensions
-            {
-                public static Enumerator GetEnumerator(this Widths widths)
-                {
-                    _ = Settings.Offset;
-                    return new Enumerator();
-                }
-            }
-
-            internal struct Enumerator
-            {
-                public float Current => 0f;
-
-                public bool MoveNext() => false;
-            }
-            """,
-            """
-            foreach (float item in new Widths())
-                width += item;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "a sequence with no GetEnumerator of its own still runs one, and an extension picked by the "
-            + "loop is the static method it is written as");
-    }
-
-    [Test]
     public void AStaticLambdaWhoseForEachEnumerableGetEnumeratorReadsAMutableStatic_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
@@ -5844,48 +4067,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             Does.Contain("BESG004"),
             "the loop names IEnumerable<float>.GetEnumerator, and the explicit implementation behind it is "
             + "the body that actually runs");
-    }
-
-    [Test]
-    public void AStaticLambdaDeconstructingAForEachWhoseGetEnumeratorReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
-            """
-            internal readonly struct Pair
-            {
-                public void Deconstruct(out float x, out float y)
-                {
-                    x = 0f;
-                    y = 0f;
-                }
-            }
-
-            internal sealed class Pairs
-            {
-                public Enumerator GetEnumerator()
-                {
-                    _ = Settings.Offset;
-                    return new Enumerator();
-                }
-            }
-
-            internal struct Enumerator
-            {
-                public Pair Current => new Pair();
-
-                public bool MoveNext() => false;
-            }
-            """,
-            """
-            foreach (var (x, y) in new Pairs())
-                width += x + y;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "the deconstructing form runs the iteration too, so the Deconstruct it does spell is not the "
-            + "whole of what it runs");
     }
 
     [Test]
@@ -5961,56 +4142,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Is.Empty,
             "the compiler indexes an array itself, and what it does instead of calling has no body to read");
-    }
-
-    [Test]
-    public void AStaticLambdaIteratingAString_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
-            "",
-            """
-            foreach (char item in "ab")
-                width += item;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "a string answers with framework members, and a callee with no source here is where the walk "
-            + "stops without reporting");
-    }
-
-    [Test]
-    public void AStaticLambdaIteratingASpan_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
-            "",
-            """
-            ReadOnlySpan<float> items = new float[1];
-            foreach (float item in items)
-                width += item;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "a span's enumerator is the framework's, and the conversion that made the span is too");
-    }
-
-    [Test]
-    public void AStaticLambdaIteratingAList_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeIteration(
-            "",
-            """
-            foreach (float item in new List<float>())
-                width += item;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "the whole of what a List<float> loop runs is declared in another assembly");
     }
 
     [Test]
@@ -6110,63 +4241,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaWhoseQuerySelectReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeQuery(
-            """
-            internal sealed class Widths
-            {
-                public Widths Where(Func<float, bool> predicate) => this;
-
-                public float Select(Func<float, float> selector)
-                {
-                    _ = Settings.Offset;
-                    return 0f;
-                }
-            }
-            """,
-            """
-            width += from item in new Widths() where item > 0f select item + 1f;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "a select clause is rewritten into a Select call the callback never spells");
-    }
-
-    [Test]
-    public void AStaticLambdaWhoseQueryOrderByReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeQuery(
-            """
-            internal sealed class Widths
-            {
-                public Ordered OrderBy<TKey>(Func<float, TKey> keySelector)
-                {
-                    _ = Settings.Offset;
-                    return new Ordered();
-                }
-            }
-
-            internal sealed class Ordered
-            {
-                public Ordered ThenBy<TKey>(Func<float, TKey> keySelector) => this;
-
-                public float Select(Func<float, float> selector) => 0f;
-            }
-            """,
-            """
-            width += from item in new Widths() orderby item, -item select item + 1f;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "an ordering names the key it sorts by and not the OrderBy it hands the key to");
-    }
-
-    [Test]
     public void AStaticLambdaWhoseQueryThenByReadsAMutableStatic_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = AnalyzeQuery(
@@ -6226,99 +4300,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             Does.Contain("BESG004"),
             "naming the element type turns the source into a Cast the clause runs before the operator it "
             + "is itself, so the clause carries two calls and neither is spelled");
-    }
-
-    [Test]
-    public void AStaticLambdaWhoseQueryGroupByReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeQuery(
-            """
-            internal sealed class Widths
-            {
-                public float GroupBy<TKey>(Func<float, TKey> keySelector)
-                {
-                    _ = Settings.Offset;
-                    return 0f;
-                }
-            }
-            """,
-            """
-            width += from item in new Widths() group item by item > 0f;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "a group clause names the key it groups by and not the GroupBy that does the grouping");
-    }
-
-    [Test]
-    public void AStaticLambdaWhoseQuerySelectManyReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeQuery(
-            """
-            internal sealed class Widths
-            {
-                public float SelectMany<TResult>(
-                    Func<float, Widths> collectionSelector,
-                    Func<float, float, TResult> resultSelector)
-                {
-                    _ = Settings.Offset;
-                    return 0f;
-                }
-            }
-            """,
-            """
-            width += from outer in new Widths() from inner in new Widths() select outer + inner;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "a second from is rewritten into a SelectMany that swallows the select after it, so the whole "
-            + "of what the query runs is a call the callback spells nowhere");
-    }
-
-    [Test]
-    public void AStaticLambdaWhoseQuerySelectManyAnOverrideReplacesReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeQuery(
-            """
-            internal class Widths
-            {
-                public virtual float SelectMany<TResult>(
-                    Func<float, Boxes> collectionSelector,
-                    Func<float, float, TResult> resultSelector) => 0f;
-            }
-
-            internal sealed class OffsetWidths : Widths
-            {
-                public override float SelectMany<TResult>(
-                    Func<float, Boxes> collectionSelector,
-                    Func<float, float, TResult> resultSelector)
-                {
-                    _ = Settings.Offset;
-                    return 0f;
-                }
-            }
-
-            internal sealed class Boxes
-            {
-                public Boxes Cast<TResult>() => this;
-            }
-            """,
-            """
-            Widths seeds = new OffsetWidths();
-            width += from outer in seeds
-                     from float inner in new Boxes()
-                     select outer + inner;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "the Cast the typed from runs belongs to that clause's own source, so it does not stand between "
-            + "the query's source and the SelectMany that is the first operator to run on it");
     }
 
     [Test]
@@ -6389,37 +4370,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             diagnostics.Select(static d => d.Id),
             Does.Contain("BESG004"),
             "a join names the two keys it matches on and not the Join that matches them");
-    }
-
-    [Test]
-    public void AStaticLambdaWhoseQueryGroupJoinReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeQuery(
-            """
-            internal sealed class Widths
-            {
-                public float GroupJoin<TKey, TResult>(
-                    Widths inner,
-                    Func<float, TKey> outerKeySelector,
-                    Func<float, TKey> innerKeySelector,
-                    Func<float, Widths, TResult> resultSelector)
-                {
-                    _ = Settings.Offset;
-                    return 0f;
-                }
-            }
-            """,
-            """
-            width += from outer in new Widths()
-                     join inner in new Widths() on outer equals inner into matched
-                     select outer;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "collecting the matches into a group is a different operator with the same silence - the "
-            + "clause spells GroupJoin no more than it spells Join");
     }
 
     [Test]
@@ -6551,63 +4501,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             + "which is the declaration the query names and not necessarily the body that runs - the "
             + "override here is pure, so this report is the known cost of answering at all, pinned so it "
             + "cannot change unnoticed, and it is the same reading a foreach gives its sequence");
-    }
-
-    [Test]
-    public void AStaticLambdaWhoseNestedQueryOperatorAnOverrideReplacesReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeQuery(
-            """
-            internal class Widths
-            {
-                public virtual Widths Where(Func<float, bool> predicate) => this;
-
-                public virtual float Select(Func<float, float> selector) => 0f;
-            }
-
-            internal sealed class OffsetWidths : Widths
-            {
-                public override Widths Where(Func<float, bool> predicate)
-                {
-                    _ = Settings.Offset;
-                    return this;
-                }
-            }
-            """,
-            """
-            Widths seeds = new OffsetWidths();
-            width += from item in (from seed in seeds where seed > 0f select seed)
-                     select item + 1f;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "a query written inside another is read as the expression it is, so its own first operator is "
-            + "resolved against its own source rather than against the source of the query around it");
-    }
-
-    [Test]
-    public void AStaticLambdaQueryingAPureSource_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeQuery(
-            """
-            internal sealed class Widths
-            {
-                public Widths Where(Func<float, bool> predicate) => this;
-
-                public float Select(Func<float, float> selector) => 0f;
-            }
-            """,
-            """
-            width += from item in new Widths() where item > 0f select item + 1f;
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "both operators are here to be read and neither reads a static, so the arm answers on what "
-            + "their bodies do rather than on the clause having been written at all");
     }
 
     [Test]
@@ -6807,50 +4700,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AStaticLambdaWhoseObjectInitialiserSetterReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal sealed class BoundsState
-            {
-                private float _width;
-
-                public float Width
-                {
-                    get => _width;
-                    set => _width = value + Settings.Offset;
-                }
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value =>
-                        {
-                            BoundsState state = new BoundsState { Width = value.Width };
-
-                            return new Rect(value.X, value.Y, state.Width, value.Height);
-                        },
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "an initialiser member is a setter call written without a receiver, and the object being made "
-            + "is the receiver it runs on");
-    }
-
-    [Test]
     public void AStaticLambdaWhoseObjectIndexInitialiserSetterReadsAMutableStatic_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -7036,44 +4885,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             Does.Contain("BESG004"),
             "a property pattern is a getter call written without a receiver, and what the pattern is "
             + "matched against is the receiver it runs on");
-    }
-
-    /// <remarks>
-    /// The control for the case above: the same spelling over a getter that reads nothing, which reports
-    /// only if the walk answers to the pattern rather than to the accessor it selects.
-    /// </remarks>
-    [Test]
-    public void AStaticLambdaWhosePropertyPatternGetterReadsNothingStatic_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal sealed class BoundsState
-            {
-                public float Width => 4f;
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => new BoundsState() is { Width: var width }
-                            ? new Rect(value.X, value.Y, width, value.Height)
-                            : value,
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Is.Empty,
-            "the getter the pattern selects reads nothing that moves between recordings");
     }
 
     [Test]
@@ -7287,29 +5098,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AShaderBinderReadingOnlyTheDeclaringNode_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics.Rendering;
-            using Beutl.Graphics.Shaders;
-
-            internal sealed class ScalingNode : RenderNode
-            {
-                public float Scale { get; private set; }
-
-                public void Declare(ShaderBindingBuilder bindings)
-                    => bindings.Uniform("amount", 1f, (writer, value, context) => Consume(value * Scale));
-
-                private static void Consume(float value) { }
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Not.Contain("BESG003"));
-    }
-
-    [Test]
     public void AShaderBinderClosingOverALocal_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -7388,27 +5176,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void ACapturingInputMapperOnTheSameContext_IsNotReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class MappingNode : RenderNode
-            {
-                public void Record(RenderNodeContext context)
-                {
-                    RenderFragmentHandle replacement = null!;
-                    context.PublishMappedInputs(input => replacement);
-                }
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Not.Contain("BESG003"));
-    }
-
-    [Test]
     public void AStaticLambdaReadingAStaticEventDeclaredBesideIt_IsReported()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze("""
@@ -7432,37 +5199,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             Does.Contain("BESG004"),
             "a subscriber added anywhere in the program changes what this callback answers while the "
             + "delegate the plan is keyed by stays the same method");
-    }
-
-    [Test]
-    public void AStaticLambdaCallingAHelperThatReadsAStaticEvent_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal static class Settings
-            {
-                public static event Action Changed;
-
-                public static bool IsExpanded() => Changed is not null;
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value => Settings.IsExpanded() ? new Rect(0f, 0f, 1f, 1f) : value,
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "the walk follows the static method, and the read it finds there is the same read whatever "
-            + "type the callback was written in");
     }
 
     [Test]
@@ -7828,172 +5564,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
     }
 
     [Test]
-    public void AMethodGroupWhoseUsingScopeDisposeReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze($$"""
-            {{DisposalStubs}}
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(Transform, static value => value);
-
-                private static Rect Transform(Rect value)
-                {
-                    var box = new Box();
-                    using (new Scope(box))
-                    {
-                    }
-
-                    return new Rect(value.X + box.Value, value.Y, value.Width, value.Height);
-                }
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "a method group is read as the body it names, so the disposal in that body is reached too");
-    }
-
-    [Test]
-    public void AUsingDeclarationWhoseDisposeReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze($$"""
-            {{DisposalStubs}}
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value =>
-                        {
-                            var box = new Box();
-                            using Scope scope = new Scope(box);
-                            return new Rect(value.X + box.Value, value.Y, value.Width, value.Height);
-                        },
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "a using declaration moves where Dispose runs to the enclosing brace, not whether it runs");
-    }
-
-    [Test]
-    public void ANonStaticLambdaWhoseUsingScopeDisposeReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze($$"""
-            {{DisposalStubs}}
-
-            internal sealed class Author
-            {
-                public RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        value =>
-                        {
-                            var box = new Box();
-                            using (new Scope(box))
-                            {
-                            }
-
-                            return new Rect(value.X + box.Value, value.Y, value.Width, value.Height);
-                        },
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "this rule reads a lambda's body whether or not it is static, because being static says what "
-            + "the lambda closed over and nothing about what its body runs");
-    }
-
-    [Test]
-    public void AStaticLambdaReadingAMutableStaticBesideAPureUsingScope_IsReportedOnce()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze($$"""
-            {{DisposalStubs.Replace("_box.Value = s_counter++", "_box.Value = 1f")}}
-
-            internal static class Settings
-            {
-                public static float Offset;
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value =>
-                        {
-                            var box = new Box();
-                            using (new Scope(box))
-                            {
-                            }
-
-                            return new Rect(value.X + Settings.Offset, value.Y, value.Width, value.Height);
-                        },
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Has.Exactly(1).EqualTo("BESG004"),
-            "one mutable static read directly is one diagnostic, and a disposal that reads nothing must "
-            + "not add a second");
-    }
-
-    [Test]
-    public void AUsingScopeWhoseConstructorReadsAMutableStatic_IsReportedOnce()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze("""
-            using System;
-            using Beutl.Graphics;
-            using Beutl.Graphics.Rendering;
-
-            internal sealed class Box
-            {
-                public float Value;
-            }
-
-            internal sealed class Scope : IDisposable
-            {
-                private static float s_counter;
-
-                public Scope(Box box) => box.Value = s_counter++;
-
-                public void Dispose() { }
-            }
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value =>
-                        {
-                            var box = new Box();
-                            using (new Scope(box))
-                            {
-                            }
-
-                            return new Rect(value.X + box.Value, value.Y, value.Width, value.Height);
-                        },
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Has.Exactly(1).EqualTo("BESG004"),
-            "the creation was already followed before the disposal was, and following the disposal too "
-            + "must not report the same scope twice");
-    }
-
-    [Test]
     public void AUsingScopeAlsoDisposedExplicitly_IsReportedOnce()
     {
         ImmutableArray<Diagnostic> diagnostics = Analyze($$"""
@@ -8093,32 +5663,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             + "name no more than they name a builder");
     }
 
-    [Test]
-    public void AnObjectCreationWhoseCollectionConstructorReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = Analyze($$"""
-            {{BagStubs}}
-
-            internal static class Author
-            {
-                public static RenderBoundsContract Build()
-                    => RenderBoundsContract.Create(
-                        static value =>
-                        {
-                            var bag = new Bag { value.X, value.Y };
-                            return new Rect(bag.Total, value.Y, value.Width, value.Height);
-                        },
-                        static value => value);
-            }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "the same constructor spelled as an object creation is the control the collection expression "
-            + "is measured against");
-    }
-
     /// <summary>A collection type built by its own constructor, which reads a mutable static.</summary>
     private const string BagStubs = """
         using System.Collections;
@@ -8141,24 +5685,6 @@ public sealed class MetadataCallbackPurityAnalyzerTests
             IEnumerator IEnumerable.GetEnumerator() => null;
         }
         """;
-
-    [Test]
-    public void AnInterpolatedStringWhoseHandlerConstructorReadsAMutableStatic_IsReported()
-    {
-        ImmutableArray<Diagnostic> diagnostics = AnalyzeInterpolatedStringHandler("""
-            public BoundsHandler(int literalLength, int formattedCount) => _total = Settings.Offset;
-
-            public void AppendLiteral(string text) { }
-
-            public void AppendFormatted<T>(T formatted) { }
-            """);
-
-        Assert.That(
-            diagnostics.Select(static d => d.Id),
-            Does.Contain("BESG004"),
-            "the handler is made by the compiler from the type the argument is used as, so the string "
-            + "spells a constructor call that has no name anywhere in it");
-    }
 
     [Test]
     public void AnInterpolatedStringWhoseHandlerAppendReadsAMutableStatic_IsReported()

@@ -225,6 +225,21 @@
   <data name="RevertTurn" xml:space="preserve">
     <value>元に戻す</value>
   </data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>再生</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>このターンで変わった所だけを再生します</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>終了</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>前の変更</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>次の変更</value>
+  </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>ターンを元に戻しました。</value>
   </data>

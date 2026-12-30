@@ -38,6 +38,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
 
     private EditorServiceRegistry CreateServices() => new EditorServiceRegistry()
         .Add<FileThumbnailService>(() => EditorService.AppServices.GetRequiredService<FileThumbnailService>())
+        .Add<ISoundFilePlayer>(() => EditorService.AppServices.GetService<ISoundFilePlayer>())
         .Add<DecoderRegistry>(() => EditorService.AppServices.GetRequiredService<DecoderRegistry>())
         .Add<RuntimeComponentManager>(() => EditorService.AppServices.GetService<RuntimeComponentManager>())
         .Add<RemoteControlService>(() => EditorService.AppServices.GetService<RemoteControlService>())
@@ -60,6 +61,9 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost>(() => EditorService.AgentWorkspaceHost)
         .AddOwned<Beutl.Editor.Components.AgentTab.AgentReviewSession>(() => new Beutl.Editor.Components.AgentTab.AgentReviewSession(this))
         .AddOwned<Beutl.Editor.Components.AgentTab.AgentEditMarks>(() => AgentHost.AgentEditObserver.CreateMarks(this))
+        .AddOwned<AgentHost.AgentTurnPlayback>(() => new AgentHost.AgentTurnPlayback(
+            this, id => (EditorService.AgentWorkspaceHost as AgentHost.BeutlAgentWorkspaceHost)?.FindTurnScene(HistoryManager, id)))
+        .Add<Beutl.Editor.Components.AgentTab.IAgentTurnPlayback>(() => this.GetRequiredService<AgentHost.AgentTurnPlayback>())
         .AddOwned<Beutl.Editor.Components.Helpers.MediaArrivals>(() => new Beutl.Editor.Components.Helpers.MediaArrivals(
             EditorService.ArrivingFiles, () => _mediaReferences.GetReferences(includeSharedReferences: true)))
         .Add<Scene>(() => Scene)

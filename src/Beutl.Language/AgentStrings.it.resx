@@ -223,6 +223,21 @@
   <data name="RevertTurn" xml:space="preserve">
     <value>Annulla</value>
   </data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>Riproduci</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>Riproduci solo ciò che questo turno ha modificato</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>Esci</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>Modifica precedente</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>Modifica successiva</value>
+  </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>Turno annullato.</value>
   </data>

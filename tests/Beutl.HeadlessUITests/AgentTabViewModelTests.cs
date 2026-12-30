@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -14,6 +15,7 @@ using Beutl.Language;
 using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Testing.Headless;
+using FluentIcons.Common;
 using Moq;
 using Reactive.Bindings;
 
@@ -453,6 +455,141 @@ public sealed class AgentTabViewModelTests
         Assert.That(stored.OfType<AgentUserQuestionResolved>().Single().Answered, Is.True);
     }
 
+    private static AgentQuestionItem QuestionCard()
+        => new(new AgentUserQuestionRequest("question", Guid.NewGuid(), Guid.NewGuid(),
+        [
+            new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")]),
+            new AgentQuestion("secret", "Secret?", IsSecret: true),
+        ]));
+
+    [Test]
+    public async Task A_second_answer_leaves_a_question_answered_here_as_it_was()
+    {
+        AgentQuestionItem card = QuestionCard();
+        Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
+        card.Questions[0].SelectedIndex = 1;
+        card.Advance();
+        card.Questions[1].Text = "hunter2";
+        card.Advance();
+        Assert.That(card.IsPending, Is.False);
+        var notifications = new List<string?>();
+        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        card.Complete(new Dictionary<string, string[]>
+        {
+            ["color"] = ["Blue"],
+            ["secret"] = ["another-secret"],
+        });
+
+        IReadOnlyDictionary<string, string[]> given = await answer;
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Is.Empty, "The second answer changed the card.");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.Answered} · Red"));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(card.Questions[1].Text, Is.Null);
+            Assert.That(given["color"], Is.EqualTo(new[] { "Red" }));
+            Assert.That(given["secret"], Is.EqualTo(new[] { "hunter2" }));
+        });
+    }
+
+    [Test]
+    public async Task A_null_answer_after_a_question_answered_here_leaves_its_summary()
+    {
+        AgentQuestionItem card = QuestionCard();
+        Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
+        card.Questions[0].SelectedIndex = 1;
+        card.Advance();
+        card.Questions[1].Text = "hunter2";
+        card.Advance();
+        var notifications = new List<string?>();
+        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        card.Complete(null);
+
+        IReadOnlyDictionary<string, string[]> given = await answer;
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Is.Empty, "The null answer changed the card.");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.Answered} · Red"));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(card.Questions[1].Text, Is.Null);
+            Assert.That(given["color"], Is.EqualTo(new[] { "Red" }));
+            Assert.That(given["secret"], Is.EqualTo(new[] { "hunter2" }));
+        });
+    }
+
+    [Test]
+    public void An_answer_after_a_question_answered_elsewhere_leaves_it_without_a_summary()
+    {
+        AgentQuestionItem card = QuestionCard();
+        card.Questions[1].Text = "hunter2";
+        Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
+        card.Complete(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo(AgentStrings.Answered));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(card.Questions[1].Text, Is.Null);
+            Assert.That(answer.IsCompleted, Is.False);
+        });
+        var notifications = new List<string?>();
+        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        card.Complete(new Dictionary<string, string[]> { ["color"] = ["Blue"] });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Is.Empty, "The late answer changed the card.");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo(AgentStrings.Answered));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(answer.IsCompleted, Is.False, "The late answer was sent back.");
+        });
+    }
+
+    [Test]
+    public async Task A_second_answer_while_the_first_is_applied_leaves_the_card_to_the_first()
+    {
+        AgentQuestionItem card = QuestionCard();
+        card.Questions[1].Text = "hunter2";
+        Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
+        var first = new Dictionary<string, string[]> { ["color"] = ["Red"], ["secret"] = ["first-secret"] };
+        var second = new Dictionary<string, string[]> { ["color"] = ["Blue"], ["secret"] = ["second-secret"] };
+        bool answering = false, answeredTwice = false;
+        var changes = new List<string?>();
+        card.PropertyChanged += (_, e) =>
+        {
+            if (answering) changes.Add(e.PropertyName);
+            if (answeredTwice) return;
+            answeredTwice = answering = true;
+            card.Complete(second);
+            answering = false;
+        };
+
+        card.Complete(first);
+
+        IReadOnlyDictionary<string, string[]> given = await answer;
+        Assert.Multiple(() =>
+        {
+            Assert.That(answeredTwice, Is.True);
+            Assert.That(changes, Is.Empty, "The second answer changed the card.");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.Answered} · Red"));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(card.Questions[1].Text, Is.Null);
+            Assert.That(given, Is.SameAs(first));
+        });
+    }
+
     [AvaloniaTest]
     public async Task SubagentTimelineScopesStreamsAndReparentsLateChildrenAfterReload()
     {
@@ -601,6 +738,65 @@ public sealed class AgentTabViewModelTests
         await restored.DeleteThreadAsync(restored.SelectedThread!);
         Assert.That(restored.Threads.Select(thread => thread.Title), Is.EqualTo(new[] { "Second conversation" }));
         Assert.That(restored.Timeline.OfType<AgentUserItem>().Single().Text, Is.EqualTo("Second conversation"));
+    }
+
+    // A layout saved while the files of a new-thread draft come back reopens that draft, not the thread the tab was opened
+    // on. Deleting the shown thread drops what the composer had loaded, which does not make it the first restore again.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task KeepsTheNewThreadDraftInALayoutSavedWhileItsFilesComeBack(bool deletesTheShownThread)
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        string notes = Path.Combine(workspace.Root, "notes.txt");
+        await File.WriteAllTextAsync(notes, "Notes");
+        var layout = new JsonObject();
+        Guid openedOn;
+        using (var viewModel = workspace.CreateWorkspace(workspace.Editor))
+        {
+            await viewModel.InitializeAsync();
+            viewModel.Prompt = "First conversation";
+            await viewModel.SendAsync();
+            openedOn = viewModel.SelectedThread!.Id;
+            viewModel.WriteToJson(layout);
+        }
+
+        var saved = new List<JsonObject>();
+        using (var viewModel = workspace.CreateWorkspace(workspace.Editor))
+        {
+            viewModel.ReadFromJson(layout);
+            await viewModel.InitializeAsync();
+            if (deletesTheShownThread)
+            {
+                // Archived, it is not shown again when the only other thread is deleted.
+                await viewModel.SetArchivedAsync(viewModel.SelectedThread!);
+                await viewModel.NewThreadAsync();
+                viewModel.Prompt = "Second conversation";
+                await viewModel.SendAsync();
+            }
+
+            AgentThreadMetadata shown = viewModel.SelectedThread!;
+            await viewModel.NewThreadAsync();
+            viewModel.Prompt = "Unsent";
+            await viewModel.AddFilesAsync([notes]);
+            await viewModel.SelectThreadAsync(shown);
+            ((INotifyCollectionChanged)viewModel.Attachments).CollectionChanged += (_, args) =>
+            {
+                if (args.Action != NotifyCollectionChangedAction.Add)
+                    return;
+                var state = new JsonObject();
+                viewModel.WriteToJson(state);
+                saved.Add(state);
+            };
+            await (deletesTheShownThread ? viewModel.DeleteThreadAsync(shown) : viewModel.NewThreadAsync());
+        }
+
+        JsonObject during = saved.Single();
+        Assert.That((string?)during["AgentThreadId"], Is.Not.EqualTo(openedOn.ToString("D")));
+        using var reopened = workspace.CreateWorkspace(workspace.Editor);
+        reopened.ReadFromJson(during);
+        await reopened.InitializeAsync();
+        Assert.That((reopened.SelectedThread?.Id, reopened.Prompt), Is.EqualTo(((Guid?)null, "Unsent")));
     }
 
     [AvaloniaTest]

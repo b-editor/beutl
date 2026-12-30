@@ -13,7 +13,11 @@ internal sealed class OperatedProject
     private readonly object _gate = new();
     private readonly List<(RemoteThreadSummary Summary, List<AgentTimelineEvent> Events)> _threads = [];
     private readonly HashSet<string> _subscribed = [];
+    private readonly Dictionary<string, AgentBackgroundWorkChanged> _background = [];
+    private readonly Dictionary<string, AgentNextMessagePredicted> _prediction = [];
     private RemoteMethods _methods = null!;
+    private int _subscribes;
+    private int _histories;
 
     public string Id { get; private set; } = "";
 
@@ -27,6 +31,12 @@ internal sealed class OperatedProject
     // Its Beutl is one that does not let others use a project yet. Takes effect when the computer is started.
     public bool IsOld { get; set; }
 
+    // Its Beutl offers threads.background to linked computers. Takes effect when the computer is started.
+    public bool HasBackground { get; set; } = true;
+
+    // What it answers to a request to stop a command in the background.
+    public RemoteBackgroundStopResult StopAnswer { get; set; } = RemoteBackgroundStopResult.Unavailable;
+
     // How often others have the project open.
     public int OpenCount;
 
@@ -34,6 +44,10 @@ internal sealed class OperatedProject
     public ConcurrentQueue<object> Asked { get; } = new();
 
     public PlayedProject Playback { get; } = new();
+
+    public int SubscribeCount { get { lock (_gate) return _subscribes; } }
+
+    public int HistoryCount { get { lock (_gate) return _histories; } }
 
     public void Set(RemoteProject project, Func<RemoteProject> describe, RemoteTimelineOverview timeline)
     {
@@ -78,16 +92,26 @@ internal sealed class OperatedProject
         });
         methods.Add<RemoteThreadHistoryParams, RemoteThreadHistory>(threads, RemoteThreadMethods.History, (_, parameters, _) =>
         {
-            lock (_gate) return Task.FromResult(new RemoteThreadHistory([.. Find(parameters.ThreadId).Events.Select(Write)], 0, HasMore: false));
+            lock (_gate)
+            {
+                _histories++;
+                return Task.FromResult(new RemoteThreadHistory([.. Find(parameters.ThreadId).Events.Select(Write)], 0, HasMore: false));
+            }
         });
         methods.Add<RemoteThreadParams, RemoteThreadSubscribed>(threads, RemoteThreadMethods.Subscribe, (_, parameters, _) =>
         {
             lock (_gate)
             {
                 (RemoteThreadSummary summary, List<AgentTimelineEvent> events) = Find(parameters.ThreadId);
+                _subscribes++;
                 Guid? last = events.LastOrDefault(entry => entry.TurnId is not null)?.TurnId;
                 Notify(summary.Id, [.. events.Where(entry => entry.TurnId is not null && entry.TurnId == last)], replace: true);
                 _subscribed.Add(summary.Id);
+                // The present state follows the stored part, as on a real host.
+                if (_background.TryGetValue(summary.Id, out AgentBackgroundWorkChanged? work) && work.HasWork)
+                    Notify(summary.Id, [work]);
+                if (_prediction.TryGetValue(summary.Id, out AgentNextMessagePredicted? predicted))
+                    Notify(summary.Id, [predicted]);
                 return Task.FromResult(new RemoteThreadSubscribed(summary.State != RemoteAgentState.Idle, last?.ToString("D")));
             }
         });
@@ -164,6 +188,15 @@ internal sealed class OperatedProject
             lock (_gate) _threads.RemoveAll(thread => thread.Summary.Id == parameters.ThreadId);
             return Task.FromResult<object?>(null);
         });
+        if (HasBackground)
+        {
+            methods.AddForComputers<RemoteThreadBackgroundStopParams, RemoteBackgroundStopResult>(
+                RemoteThreadWriteMethods.BackgroundCapability, RemoteThreadWriteMethods.StopBackgroundTask, (_, parameters, _) =>
+                {
+                    Asked.Enqueue(parameters);
+                    return Task.FromResult(StopAnswer);
+                });
+        }
     }
 
     private (RemoteThreadSummary Summary, List<AgentTimelineEvent> Events) Find(string id)
@@ -172,7 +205,13 @@ internal sealed class OperatedProject
     private static RemoteTimelineEntry Write(AgentTimelineEvent entry) => new(JsonSerializer.SerializeToElement(entry, AgentTimelineJson.Options));
 
     private void Notify(string thread, AgentTimelineEvent[] events, bool replace = false)
-        => _methods.Notify(RemoteThreadMethods.Capability, RemoteThreadMethods.Event, new RemoteThreadEvents(thread, [.. events.Select(Write)], replace));
+    {
+        // The two events of threads.background go only to a linked computer that negotiated it.
+        string capability = events.Length > 0 && events.All(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted)
+            ? RemoteThreadWriteMethods.BackgroundCapability
+            : RemoteThreadMethods.Capability;
+        _methods.Notify(capability, RemoteThreadMethods.Event, new RemoteThreadEvents(thread, [.. events.Select(Write)], replace));
+    }
 
     // ---- what happens over there
 
@@ -230,7 +269,19 @@ internal sealed class OperatedProject
         lock (_gate)
         {
             string id = entry.ThreadId.ToString("D");
-            Find(id).Events.Add(entry);
+            // Neither is stored, as on the computer that has the agents, but both are part of the present state.
+            if (entry is AgentBackgroundWorkChanged background)
+                _background[id] = background;
+            else if (entry is AgentNextMessagePredicted predicted)
+                _prediction[id] = predicted;
+            else
+            {
+                if (entry is AgentTurnStarted or AgentThreadProviderChanged or AgentContextCleared)
+                    _prediction.Remove(id);
+                if (entry is AgentThreadProviderChanged or AgentContextCleared)
+                    _background.Remove(id);
+                Find(id).Events.Add(entry);
+            }
             if (_subscribed.Contains(id)) Notify(id, [entry]);
         }
     }
@@ -257,16 +308,33 @@ internal sealed class OperatedProject
         return request;
     }
 
+    public AgentUserQuestionRequest AskQuestion(Guid thread, params AgentQuestion[] questions)
+    {
+        Guid turn = GetTurn(thread);
+        var request = new AgentUserQuestionRequest(Guid.NewGuid().ToString("N"), thread, turn, questions);
+        SetState(thread, RemoteAgentState.NeedsApproval);
+        Tell(new AgentUserQuestionRequested(thread, turn, DateTimeOffset.UtcNow, request));
+        return request;
+    }
+
     public void Rewind(Guid thread, Guid turn)
     {
+        Guid? through;
         lock (_gate)
         {
-            List<AgentTimelineEvent> events = Find(thread.ToString("D")).Events;
+            string id = thread.ToString("D");
+            List<AgentTimelineEvent> events = Find(id).Events;
             events.RemoveRange(events.FindIndex(entry => entry.TurnId == turn), events.Count - events.FindIndex(entry => entry.TurnId == turn));
+            through = events.LastOrDefault(entry => entry.TurnId is not null)?.TurnId;
+            _prediction.Remove(id);
+            _background.Remove(id);
         }
 
-        _methods.Notify(RemoteThreadMethods.Capability, RemoteThreadMethods.Rewound, new RemoteThreadRewound(thread.ToString("D"), turn.ToString("D")));
+        TellRewound(new RemoteThreadRewound(thread.ToString("D"), turn.ToString("D"), through?.ToString("D")));
     }
+
+    // Only the notification, also one that no Beutl can read. What it has in the thread stays.
+    public void TellRewound(RemoteThreadRewound? rewound) => _methods.Notify(RemoteThreadMethods.Capability, RemoteThreadMethods.Rewound, rewound);
 
     public void Show(RemoteTimelineOverview timeline)
     {

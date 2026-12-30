@@ -178,10 +178,18 @@ internal sealed class AgentQuestionItem : AgentInteractionItem
         Complete(answers);
     }
 
-    // Answers the card, from its own form or with the answers given elsewhere, such as on a phone.
-    internal void Complete(IReadOnlyDictionary<string, string[]> answers)
+    // Answers the card, from its own form or with the answers given elsewhere, such as on a phone. Null when only the fact
+    // that it was answered is known, such as from another computer: the card shows it without a summary.
+    internal void Complete(IReadOnlyDictionary<string, string[]>? answers)
     {
-        if (IsPending && _answer?.TrySetResult(answers) == true)
+        if (!IsPending)
+            return;
+        if (answers is null)
+        {
+            WasAnswered = true;
+            Resolve(AgentStrings.Answered, Icon.Checkmark);
+        }
+        else if (_answer?.TrySetResult(answers) == true)
         {
             if (answers.Count == 0)
             {
@@ -194,9 +202,13 @@ internal sealed class AgentQuestionItem : AgentInteractionItem
                     .SelectMany(question => answers[question.Id]).Select(answer => answer.Split(['\r', '\n'], 2)[0].Trim()));
                 Resolve(AgentStrings.Answered, Icon.Checkmark, summary);
             }
-            Notify(nameof(CanSkip), nameof(CanAdvance));
-            ClearSecrets();
         }
+        else
+        {
+            return;
+        }
+        Notify(nameof(CanSkip), nameof(CanAdvance));
+        ClearSecrets();
     }
 
     internal override void Close()

@@ -10,6 +10,7 @@ using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Services;
 using Beutl.ViewModels;
+using FluentAvalonia.Styling;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -42,7 +43,12 @@ public partial class ProjectListView : UserControl
         resizeGrip.PointerMoved += OnResizeGripPointerMoved;
         resizeGrip.PointerReleased += OnResizeGripPointerReleased;
         resizeGrip.PointerCaptureLost += (_, _) => EndResize();
+        OnActualThemeVariantChanged(null, EventArgs.Empty);
+        ActualThemeVariantChanged += OnActualThemeVariantChanged;
     }
+
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e) =>
+        Classes.Set("highContrast", ActualThemeVariant == FluentAvaloniaTheme.HighContrastTheme);
 
     // A project stays where it is, but a hosted repository goes before those updated earlier. An entry that moves is taken
     // out of the list and put back, so its row cannot move there: it fades in where it lands while the rows it passed move

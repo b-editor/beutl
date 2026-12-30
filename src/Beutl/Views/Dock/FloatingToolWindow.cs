@@ -228,7 +228,7 @@ internal sealed class FloatingToolWindow : HostWindow
             return;
 
         if (_editor.IsEnabled.Value)
-            _editor.Player.HandleEffectComparisonEscape(e);
+            _editor.Player.HandleEscape(e);
 
         if (e.Handled || AppHelper.GetContextCommandManager?.Invoke() is not { } commands)
             return;

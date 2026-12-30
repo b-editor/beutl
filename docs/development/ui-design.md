@@ -117,6 +117,7 @@ Each theme has a value for every token: `ColorTokens.axaml` holds those of the l
 | `SuccessBackgroundBrush`, `WarningBackgroundBrush`, `ErrorBackgroundBrush` | Behind a notice of that kind | #122B1C, #2D2910, #331719 | #E4F5EA, #FDF4D3, #FDE8EA |
 | `AnimatedBrush` | A keyframe, and a value that changes over time | #F2A93B | #C76A12 |
 | `ToolRazorBrush`, `ToolSlipBrush`, `ToolRollBrush`, `ToolSlideBrush` | The tools of the timeline | #FF7A59, #2BC4B6, #C58BFF, #5B9BFF | #C8431F, #0E7C73, #7C3AED, #2563EB |
+| `AgentBrush` | What a turn of an agent changed, while it is played | #B49CFF | #7350D6 |
 
 - Take the token by its meaning, also where two of them look alike now. A warning is not a keyframe, and a tool that cuts is not a failure.
 - `ItemSelectedPointerOverBrush`, `ItemSelectedPressedBrush`, `AccentPointerOverBrush`, and `AccentPressedBrush` are the states of their tokens. `AccentMarkBrush` is the accent color for thin parts on a surface, such as a slider.
@@ -201,7 +202,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 
 ## The preview
 
-- What one can see is edited where it is: a drag moves an object, a double click edits its text or its path, and a gradient whose window is open has its line and its colors over what it fills. Only one of these is there at a time. While a gradient or a text is edited, the handles and the bar of the object are away.
+- What one can see is edited where it is: a drag moves an object, a double click edits its text or its path or opens the scene that it shows, and a gradient whose window is open has its line and its colors over what it fills. Only one of these is there at a time. While a gradient or a text is edited, the handles and the bar of the object are away.
 - The bar beside what was selected in the preview (`PreviewSelectionBar`) has a few buttons for what is done most often. Nothing is only in it: the menu of the preview has the same actions with their names, and more. A selection made on the timeline does not bring it up, a drag and the playback take it away, and it can be switched off.
 - What the bar offers follows from the properties of the object, such as a fill or a source (`PreviewSelectionViewModel`), so an object of an extension has it too.
 - The bar is above the object, below it where the preview ends, or over its top where the object fills the preview.
@@ -210,6 +211,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - The path of a selected object that moves (`MotionPathOverlay`) is there without being asked for, and nothing shows for one that does not move. A hollow diamond is a keyframe of X or Y alone, and stays on its line until the pointer is clearly off it. What cannot be changed is pale.
 - While inputs are added to the scene, a click on an element opens a menu of its properties at the pointer (`SceneInputChoiceList`), and selects nothing. The menu stays open for the next choice, has what is changed most often first, and takes the element's fields from the property panel. The next click at the same place is for the element below, and one in a group comes before the group. The handles and the bar are away meanwhile, with every tool but the hand.
 - What an agent has just changed has a frame and a tag that says what it was (`AgentMarkOverlay`), and a ring on the timeline. It says what is done, since an edit is there at once. The tag goes on with the agent, and thin frames stay after its turn until the user does the next thing. The selection, the playhead, and what the user is doing stay as they are: what is selected keeps its handles and gets the tag alone, and a change at another time has a button at the bottom that goes there.
+- What a turn of an agent changed can be played on its own, as it is and as it was (`AgentTurnPlayback`). The preview shows copies of the scene then, so nothing in it can be picked. Its controls (`AgentTurnPlaybackBar`) are in the place of the seek bar and the footer, whose height stays the same (`Player.FooterCover`), and nothing but a frame and a tag for the first two seconds of each change lies on the picture. **Before** is left of **After**. What the user does next, such as an edit or a press on the timeline, ends it where it is (a paused change can still be stepped through by its frames), and **Exit** and Escape go back to where the playhead was.
 - What is dragged stops at the middle and the edges of the frame, and where its middle is in line with that of another object (`PlacementSnap`). A line shows which one it is, and nothing stops the object while the Ctrl or the Command key is held.
 - Lines, handles, and bars have the same size at any zoom. A line over the picture has a literal color, and one that has to be found, such as a caret, has a thin edge in white or black as well, since the picture can have any color.
 - What is typed, dragged, or chosen is in the picture at once. A drag is one step of the history, and so is the editing of a text, from the first letter until it is left. While it goes on, the undo keys take back what was typed, a word at a time.
@@ -221,6 +223,8 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - An element is filled with its color. Where it shows pictures or a waveform, it is dark with a tint of its color, and the name is on a tag in the color at its start (`ElementNameHost`). The tag is only as wide as the name and leaves most of the element to the media.
 - An element whose media are still on their way from another computer is dark as well, and how much of them is there stands after its name (`MediaArrivals`). The preview says it for what is at the present time, in its lower left corner.
 - The name stays at the left edge of the view while its element scrolls past it.
+- A click on the edge of an element chooses an edit point, which the keys then move, and no element is selected meanwhile. The middle of a cut takes both sides, and beside it a click takes one. A second click leaves what is linked with the element out, and the next one takes it again. A drag moves what a click there chooses, and leaves it chosen.
+- A chosen edit point has a bracket of 1 px in the color of text on the border of the element at each edge that moves (`ElementEdgeMarks`), and a faint one shows what a click would choose. The brackets and the second line of the readout turn to the error color where the point cannot go on, and the line says why.
 - A keyframe is a filled diamond, and the outline of one is where a loop repeats a keyframe. In a graph, what a loop makes is dashed.
 - While something is still worked out for an element, such as the removal of its background, a thin line at its bottom shows which part of it is done (`ElementAnalysisLine`). The marks of keyframes move up to stand above it, and there is no line once all of it is done.
 - A frame that has something of its own, such as the clicks that pick a subject, has a round dot on the element (`ElementPickMarks`), above the line of the analysis and above the marks of keyframes where there are any.
@@ -231,6 +235,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - The times and their ticks stand on the middle line of the ruler. Only while the scene has markers do they move up, above the tags of the markers, so that no half of the ruler is empty.
 - The values beside a graph follow the same rules (`ValueRulerTicks`): round at every zoom, with ticks that divide them into round steps, in the text and the tick color of the times. A line across the graph is where a tick is.
 - The handle of the start of the scene is the right half of the one at the present time, and that of the end is its left half (`TimelineScale`). The present time is drawn over both.
+- The horizontal scroll bar is a line that grows into a picture of the whole timeline while the pointer is on it (`TimelineOverview`). It lies over the lowest layer then and moves none. A drag of its frame scrolls, a drag of the frame's edges zooms, and a double click shows everything and then what was there before. It moves the view and never the playhead. It stays shut while an element is dragged over it, while one scrolls, and in a scene without elements.
 
 ## The library
 
@@ -251,6 +256,10 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - Where files are tiles, folders are rows above them, as many beside each other as fit (`FileTileLayout`). In a list, and where there is room for one, they are below each other.
 - On the page of this device a click selects a place and a double click opens it, as in a folder. In the column beside the files one click opens it, as the column is there to go from place to place.
 - A long name is cut in the middle (`FileNameText`), since names of footage differ at their end.
+- The picture of a sound is how loud it is along its length (`SoundBars`). It is an average of short pieces, as the highest values of a finished track are the same from its start to its end.
+- A sound is heard before it is used: with the button on its picture, with the space bar, or from its menu. One at a time plays, and not while the scene does. A line goes over its picture, and its button stays as long as it is heard, so that the sound can be stopped wherever the pointer is. It also stops once its file is not listed any more.
+- The pointer over the tile of a video goes through its pictures, from the left edge to the right one. In a list the pictures are too small for that.
+- What is heard or looked through is closed before its file is moved, renamed, or deleted (`FileBrowserTabViewModel.CloseFilesAsync`), as Windows allows none of that while the file is open.
 - The picture and the length of a file are read once it comes into view (`FileSystemItemViewModel.ShowDetails`), and only the last few hundred stay. A folder can hold thousands of videos.
 - A deleted file goes to the trash of the system without a question. Only where there is no trash does a dialog ask.
 - A file whose name is taken asks with a menu at the pointer: keep both, replace, or do not add. One answer can hold for all files. What is replaced goes to the trash, where there is one.
@@ -258,7 +267,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - The drives are those that the file manager of the system shows, without the ones that only have backups (`MacOSVolumes`).
 - What is dropped on a shared media folder or a location is copied there, and on the favorites becomes one of them. Dragging a place moves nothing.
 - What the project uses has a check mark, in every listing (`IProjectMediaUse`). Used media from outside the project's folder are listed with its own, and those that are gone with a warning in place of the picture and their name in the color of one. A double click on one of those opens the tab that finds it.
-- The other scenes of the project are a kind of media. They go to the playhead as files do, and what is for files only, such as renaming, is not in their menu.
+- The other scenes of the project are a kind of media. They go to the playhead as files do, or are dragged to where they are to be, and what is for files only, such as renaming, is not in their menu. The file of a scene can be dropped too, but only one of this project.
 - A shared media folder that is not on this computer stays listed, dimmed, with the button that downloads or finds it.
 
 ## Interaction

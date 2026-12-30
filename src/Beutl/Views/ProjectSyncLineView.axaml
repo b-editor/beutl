@@ -22,9 +22,18 @@
         <Style Selector="Grid.line.caution">
             <Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}" />
         </Style>
+        <!-- As ProjectListView, which sets the class, colors the other texts of such a row. -->
+        <Style Selector="views|ProjectListView.highContrast ListBoxItem:selected Grid.line, views|ProjectListView.highContrast ListBoxItem:pointerover Grid.line, views|ProjectListView.highContrast ListBoxItem:pressed Grid.line">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
+        </Style>
         <Style Selector="views|CutTextPanel > TextBlock">
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
             <Setter Property="TextWrapping" Value="NoWrap" />
+        </Style>
+        <!-- High contrast fills such a row of the sidebar and of the start screen with the color that the part that is done has
+             elsewhere. The tiles of the start screen have no fill. -->
+        <Style Selector="views|ProjectListView ListBoxItem:selected views|ProjectSyncLineView.highContrast ProgressBar, views|ProjectListView ListBoxItem:pointerover views|ProjectSyncLineView.highContrast ProgressBar, views|ProjectListView ListBoxItem:pressed views|ProjectSyncLineView.highContrast ProgressBar, ListBox#recentList:not(.grid) ListBoxItem:selected views|ProjectSyncLineView.highContrast ProgressBar, ListBox#recentList:not(.grid) ListBoxItem:pointerover views|ProjectSyncLineView.highContrast ProgressBar, ListBox#recentList:not(.grid) ListBoxItem:pressed views|ProjectSyncLineView.highContrast ProgressBar">
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
         </Style>
     </UserControl.Styles>
 

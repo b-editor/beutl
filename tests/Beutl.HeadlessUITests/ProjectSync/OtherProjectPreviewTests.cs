@@ -69,7 +69,8 @@ public sealed class OtherProjectPreviewTests
     {
         SyncedWindow.List.Open(SyncedWindow.GetItem("Summer trip", isElsewhere: true));
         await UntilAsync(() => TestShell.MainViewModel.OtherProject.Value is { State.Value: OtherProjectState.Open, Agents.Value: not null }, "The project does not open");
-        HeadlessTestHelpers.Render(3);
+        // The panes still slide to their places, and a click would go to where a button was a frame ago.
+        FrameClock.SkipMotion(_window.Window);
         if (!connects) return;
 
         await UntilShownAsync(1);
@@ -204,11 +205,12 @@ public sealed class OtherProjectPreviewTests
         _window.Window.MouseMove(At(5) + row);
         Assert.That(Shown.Timeline.Scene.Children.Single().Start.Value, Is.EqualTo(MediaTime.Zero));
         Assert.That(Shown.Timeline.SelectedElements, Is.Empty);
-        // Its scroll bar only scrolls.
-        HeadlessTestHelpers.Click(timeline.FindControl<ScrollViewer>("ContentScroll")!.GetVisualDescendants().OfType<ScrollBar>()
-            .Single(bar => bar.Orientation == Orientation.Horizontal));
+        // The line of its overview only scrolls.
+        var overview = timeline.FindControl<TimelineOverview>("Overview")!;
+        HeadlessTestHelpers.Click(_window.Window, overview.TranslatePoint(new Point(overview.Bounds.Width / 2, overview.Bounds.Height - 5), _window.Window)!.Value);
         HeadlessTestHelpers.Settle();
         Assert.That(TakeAsked(), Is.Empty);
+        Assert.That(Playback.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
 
         Assert.That(Playback.TryParseTimecode("150f", out MediaTime target, out _), Is.True);
         Assert.That(target, Is.EqualTo(MediaTime.FromSeconds(5)));

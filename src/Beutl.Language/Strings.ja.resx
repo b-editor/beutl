@@ -216,6 +216,9 @@
   <data name="Open" xml:space="preserve">
     <value>開く</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>シーンを開く</value>
+  </data>
   <data name="Scene" xml:space="preserve">
     <value>シーン</value>
   </data>
@@ -1004,6 +1007,9 @@
   </data>
   <data name="FileBrowser_GenerateProxy" xml:space="preserve">
     <value>プロキシを生成</value>
+  </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>試聴</value>
   </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>最初の {0} 件を表示しています。</value>
@@ -4472,6 +4478,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>要素を貼り付ける前にプロジェクトを保存してください。</value>
   </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>追加できるのは、このプロジェクトのシーンだけです。</value>
+  </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>下にあるレイヤーの内容を現在のレイヤーに取り込みます（レイヤー参照、グループ制御、フロー入力 / layer reference, flow input）。</value>
   </data>
@@ -4681,6 +4690,51 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>素材オフセット {0}</value>
+  </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>前の編集点</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>次の編集点</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>編集点の前後を再生</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>編集点の選択を解除</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>素材の先頭に達しました</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>素材の末尾に達しました</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>これ以上短くできません</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>隣の要素に接しています</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>シーンの先頭に達しました</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>リンクした要素がロックされています</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>隣の要素がロックされています</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>映像より {0} 先行</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>映像より {0} 遅れ</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>音より {0} 先行</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>音より {0} 遅れ</value>
   </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>プロジェクト</value>

@@ -182,6 +182,14 @@ public partial class FileBrowserTabView
                 Strings.Scene3DTabShowOnTimeline, () => viewModel.ShowUsers(item), Icon.Timeline, "ShowOnTimeline", tag: "ShowOnTimeline"));
         }
 
+        if (isSingle && viewModel.CanListen(item))
+        {
+            bool isHeard = viewModel.GetPlayback(item) != null;
+            menu.Items.Add(CreateItem(
+                isHeard ? Strings.Stop : Strings.FileBrowser_Listen, () => viewModel.ToggleListening(item), isHeard ? Icon.Stop : Icon.Play,
+                "Listen", new KeyGesture(Key.Space), "Listen"));
+        }
+
         if (targets.Any(viewModel.CanGenerateProxy))
         {
             menu.Items.Add(CreateItem(

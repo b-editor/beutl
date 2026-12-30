@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Open</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Open Scene</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Close</value>
   </data>
@@ -1009,6 +1012,9 @@
   </data>
   <data name="FileBrowser_GenerateProxy" xml:space="preserve">
     <value>Generate proxy</value>
+  </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>Listen</value>
   </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Showing the first {0} files.</value>
@@ -4477,6 +4483,9 @@ when history recording is enabled.</value>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Save the project before pasting elements.</value>
   </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>Only a scene of this project can be added.</value>
+  </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Feeds the contents of layers below into the current layer (layer reference, flow input).</value>
   </data>
@@ -4686,6 +4695,51 @@ when history recording is enabled.</value>
   </data>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Media offset {0}</value>
+  </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Previous Edit Point</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Next Edit Point</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Play Around Edit Point</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Deselect Edit Point</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Start of the media reached</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>End of the media reached</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Cannot get any shorter</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Stopped by the adjacent element</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Start of the scene reached</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>A linked element is locked</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>The adjacent element is locked</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>{0} ahead of the picture</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>{0} behind the picture</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>{0} ahead of the sound</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>{0} behind the sound</value>
   </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Projects</value>

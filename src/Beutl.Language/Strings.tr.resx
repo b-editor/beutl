@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Aç</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Sahneyi Aç</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Kapat</value>
   </data>
@@ -1009,6 +1012,9 @@
   </data>
   <data name="FileBrowser_GenerateProxy" xml:space="preserve">
     <value>Proxy oluştur</value>
+  </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>Dinle</value>
   </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>İlk {0} dosya gösteriliyor.</value>
@@ -4476,6 +4482,9 @@ indirilen medya burada görünür.</value>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Öğeleri yapıştırmadan önce projeyi kaydedin.</value>
   </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>Yalnızca bu projeye ait bir sahne eklenebilir.</value>
+  </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Alttaki katmanların içeriğini geçerli katmana aktarır (katman başvurusu, akış girdisi).</value>
   </data>
@@ -4685,6 +4694,51 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Medya kaydırması {0}</value>
+  </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Önceki Düzenleme Noktası</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Sonraki Düzenleme Noktası</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Düzenleme Noktasının Çevresini Oynat</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Düzenleme Noktasının Seçimini Kaldır</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Medyanın başına ulaşıldı</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Medyanın sonuna ulaşıldı</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Daha fazla kısaltılamaz</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Bitişik öğe sınırlıyor</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Sahnenin başına ulaşıldı</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Bağlı bir öğe kilitli</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>Bitişik öğe kilitli</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>Görüntüden {0} önce</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>Görüntüden {0} sonra</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>Sesten {0} önce</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>Sesten {0} sonra</value>
   </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Projeler</value>

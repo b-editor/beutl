@@ -22,7 +22,20 @@ namespace Beutl.HeadlessUITests;
 public class DetectCutsPreviewTests
 {
     [AvaloniaTest]
-    public async Task RendersCandidatesOnTheClip()
+    public Task SmartMagnify_resets_the_cut_range() => WithPreview(SmartMagnify.CheckAnalysisReset);
+
+    [AvaloniaTest]
+    public Task RendersCandidatesOnTheClip() => WithPreview((view, _) =>
+    {
+        Assert.That(view.FindControl<Button>("ApplyButton")!.IsEffectivelyEnabled, Is.True);
+        Assert.That(view.FindControl<ComboBox>("Mode")!.ItemCount, Is.EqualTo(2));
+        Assert.That(view.FindControl<NumericUpDown>("Threshold"), Is.Not.Null);
+        Assert.That(view.FindControl<NumericUpDown>("Minimum"), Is.Not.Null);
+        Assert.That(view.FindControl<CutPreviewControl>("Preview"), Is.Not.Null);
+        HeadlessCapture.SaveIfRequested(view, string.Empty, "detect-cuts");
+    });
+
+    private static async Task WithPreview(Action<CutDetectionTabView, CutDetectionViewModel> check)
     {
         var (_, scene, editor) = await TestShell.OpenNewSceneAsync("detect-cuts-preview");
         string path = Path.Combine(TestShell.ProjectRoot(editor), "shots.testcuts");
@@ -59,12 +72,7 @@ public class DetectCutsPreviewTests
             try
             {
                 HeadlessTestHelpers.Render(30);
-                Assert.That(view.FindControl<Button>("ApplyButton")!.IsEffectivelyEnabled, Is.True);
-                Assert.That(view.FindControl<ComboBox>("Mode")!.ItemCount, Is.EqualTo(2));
-                Assert.That(view.FindControl<NumericUpDown>("Threshold"), Is.Not.Null);
-                Assert.That(view.FindControl<NumericUpDown>("Minimum"), Is.Not.Null);
-                Assert.That(view.FindControl<CutPreviewControl>("Preview"), Is.Not.Null);
-                HeadlessCapture.SaveIfRequested(view, string.Empty, "detect-cuts");
+                check(view, model);
             }
             finally
             {

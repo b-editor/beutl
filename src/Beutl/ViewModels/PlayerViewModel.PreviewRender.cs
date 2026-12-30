@@ -94,7 +94,7 @@ public partial class PlayerViewModel
             return false;
 
         _editorClock.Seek(MediaTime.FromFrames(failure.Frame, rate));
-        EditViewModel.FrameCacheManager.Value.CurrentFrame = failure.Frame;
+        ShownFrameCache.CurrentFrame = failure.Frame;
         UpdatePreviewRenderStatus(MessageStrings.FrameDrawingException, default, isCurrent);
         IsPlaying.Value = false;
         return true;
@@ -298,8 +298,9 @@ public partial class PlayerViewModel
         int onionSampleCount = 0;
         try
         {
-            SceneRenderer renderer = EditViewModel.Renderer.Value;
-            FrameCacheManager cacheManager = EditViewModel.FrameCacheManager.Value;
+            SceneCopyPreview? copy = _sceneCopy;
+            SceneRenderer renderer = copy?.Renderer ?? EditViewModel.Renderer.Value;
+            FrameCacheManager cacheManager = copy?.FrameCache ?? EditViewModel.FrameCacheManager.Value;
             // Mid-swap the properties can briefly expose a disposed instance (the pair is
             // replaced as two swaps, renderer first). Bail out — the cache swap queues a fresh
             // render once both halves are in place.
@@ -325,6 +326,7 @@ public partial class PlayerViewModel
             // onion skin drawn there would show the effect over it. Leave onion skin out entirely.
             useOnionSkin = onionEnabled
                 && comparison is null
+                && copy is null
                 && !IsPlaying.Value
                 && (effectivePrevCount > 0 || effectiveNextCount > 0);
 
@@ -363,6 +365,7 @@ public partial class PlayerViewModel
             using Ref<Bitmap> bitmapRef = GetPreviewFrame(drawingRenderer, cacheManager, time, frame, disabledEffects, stage as FilterEffect,
                 useCache: !refreshNodes && _isOnScreen.Value && !useOnionSkin && disabledEffects is null && comparison is null,
                 out GraphEditingFrame? graphEditingFrame, out PreviewRenderDiagnostics diagnostics);
+            copy?.Measure(frame, time);
             Bitmap bitmap = bitmapRef.Value;
             using Ref<Bitmap>? cleanFrame = wholeChainClean is not null ? null
                 : useOnionSkin ? CopyCleanFrame(drawingRenderer, bitmap)

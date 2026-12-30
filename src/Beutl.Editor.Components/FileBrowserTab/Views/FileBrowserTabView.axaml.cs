@@ -111,6 +111,13 @@ public partial class FileBrowserTabView : UserControl
             .DisposeWith(_subscriptions);
         viewModel.UsedFilesChanged += ShowUse;
         Disposable.Create(() => viewModel.UsedFilesChanged -= ShowUse).DisposeWith(_subscriptions);
+        viewModel.ListeningChanged += ShowPlayback;
+        Disposable.Create(() =>
+        {
+            viewModel.ListeningChanged -= ShowPlayback;
+            // The button that stops it is gone.
+            viewModel.StopListening();
+        }).DisposeWith(_subscriptions);
         viewModel.ShowsUnusedOnly.Subscribe(_ => UpdateEmptyState(viewModel)).DisposeWith(_subscriptions);
         viewModel.TreeRootItems.CollectionChangedAsObservable()
             .Subscribe(_ => UpdateEmptyState(viewModel))
@@ -129,6 +136,12 @@ public partial class FileBrowserTabView : UserControl
     {
         foreach (FileEntryControl entry in this.GetVisualDescendants().OfType<FileEntryControl>())
             entry.ShowUse();
+    }
+
+    private void ShowPlayback()
+    {
+        foreach (FileEntryControl entry in this.GetVisualDescendants().OfType<FileEntryControl>())
+            entry.ShowPlayback();
     }
 
     private void ListPages(FileBrowserTabViewModel viewModel)

@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Otwórz</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Otwórz scenę</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Zamknij</value>
   </data>
@@ -1009,6 +1012,9 @@
   </data>
   <data name="FileBrowser_GenerateProxy" xml:space="preserve">
     <value>Generuj proxy</value>
+  </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>Odsłuchaj</value>
   </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Wyświetlane pliki (pierwsze): {0}.</value>
@@ -4476,6 +4482,9 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Zapisz projekt przed wklejaniem elementów.</value>
   </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>Można dodać tylko scenę z tego projektu.</value>
+  </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Przekazuje zawartość warstw poniżej do bieżącej warstwy (odwołanie do warstwy, wejście przepływu).</value>
   </data>
@@ -4685,6 +4694,51 @@ gdy zapisywanie historii jest włączone.</value>
   </data>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Przesunięcie multimediów {0}</value>
+  </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Poprzedni punkt montażu</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Następny punkt montażu</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Odtwórz wokół punktu montażu</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Usuń zaznaczenie punktu montażu</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Osiągnięto początek materiału</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Osiągnięto koniec materiału</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Nie można bardziej skrócić</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Ograniczone przez sąsiedni element</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Osiągnięto początek sceny</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Połączony element jest zablokowany</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>Sąsiedni element jest zablokowany</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>{0} przed obrazem</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>{0} za obrazem</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>{0} przed dźwiękiem</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>{0} za dźwiękiem</value>
   </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Projekty</value>

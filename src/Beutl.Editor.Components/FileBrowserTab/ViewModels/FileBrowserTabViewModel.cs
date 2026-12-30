@@ -97,6 +97,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
 
         ViewMode.Subscribe(OnViewModeChanged).AddTo(_disposables);
         FollowPages();
+        InitializePreviews();
     }
 
     private void OnFavoritesChanged()
@@ -359,6 +360,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
             if (SelectedItems[i].IsDisposed)
                 SelectedItems.RemoveAt(i);
         }
+
+        StopListeningToUnlisted();
     }
 
     private void RefreshItems()
@@ -562,6 +565,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         if (_disposed) return;
         _disposed = true;
         _transferCancellation.Cancel();
+        StopListening();
+        StopScrubbing();
         CloseProjectAssets();
         CloseStorageBrowser();
         _thumbnails.Decoders.DecodersChanged -= OnDecodersChanged;

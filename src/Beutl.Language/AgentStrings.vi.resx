@@ -223,6 +223,21 @@
   <data name="RevertTurn" xml:space="preserve">
     <value>Hoàn tác</value>
   </data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>Phát</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>Chỉ phát những gì lượt này đã thay đổi</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>Thoát</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>Thay đổi trước</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>Thay đổi tiếp theo</value>
+  </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>Đã hoàn tác lượt.</value>
   </data>

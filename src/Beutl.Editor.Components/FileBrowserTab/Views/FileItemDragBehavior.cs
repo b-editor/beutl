@@ -69,7 +69,7 @@ public class FileItemDragBehavior : Behavior<Control>
 
         if (e.GetCurrentPoint(AssociatedObject).Properties.IsLeftButtonPressed
             && sender is Control { DataContext: FileSystemItemViewModel item }
-            && (item.IsDirectory || item.IsFile))
+            && item.CanDrag)
         {
             _dragStartEvent = e;
             _dragStartPoint = e.GetPosition(AssociatedObject);
@@ -125,6 +125,12 @@ public class FileItemDragBehavior : Behavior<Control>
 
         foreach (FileSystemItemViewModel item in GetDraggedItems(GetViewModel(), dragItem))
         {
+            if (item.Entry.Scene != null)
+            {
+                data.Add(DataTransferItem.Create(BeutlDataFormats.Scene, item.FullPath));
+                continue;
+            }
+
             IStorageItem? storageItem = item.IsDirectory
                 ? await storageProvider.TryGetFolderFromPathAsync(item.FullPath) as IStorageItem
                 : await storageProvider.TryGetFileFromPathAsync(item.FullPath);
@@ -138,10 +144,10 @@ public class FileItemDragBehavior : Behavior<Control>
         return data;
     }
 
-    // All that is selected with the item, without the scenes and the files that are gone, which are no files to move or copy.
+    // All that is selected with the item, without the files that are gone.
     internal static FileSystemItemViewModel[] GetDraggedItems(FileBrowserTabViewModel? viewModel, FileSystemItemViewModel dragItem)
         => viewModel?.SelectedItems is { Count: > 1 } selected && selected.Contains(dragItem)
-            ? [.. selected.Where(item => item.IsDirectory || item.IsFile)]
+            ? [.. selected.Where(item => item.CanDrag)]
             : [dragItem];
 
     private FileBrowserTabViewModel? GetViewModel()

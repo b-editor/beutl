@@ -117,6 +117,21 @@
     <value>、</value>
   </data>
   <data name="RevertTurn" xml:space="preserve"><value>撤销</value></data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>播放</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>仅播放本轮更改的部分</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>退出</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>上一处更改</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>下一处更改</value>
+  </data>
   <data name="TurnReverted" xml:space="preserve"><value>已撤销本轮更改。</value></data>
   <data name="TurnPartlyReverted" xml:space="preserve">
     <value>{0} 的历史已更改，已撤销其余更改。</value>

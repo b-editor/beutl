@@ -27,6 +27,7 @@ public partial class FileBrowserTabView
 
     // In the page of the places.
     private FileEntryControl? _selectedPlace;
+    private bool _isSpaceDown;
 
     private static bool IsPlace(FileEntryControl entry) => entry.Classes.Contains("place");
 
@@ -147,6 +148,14 @@ public partial class FileBrowserTabView
                 else
                     await ActivateAsync(item, entry);
                 break;
+            // Of anything else, the space bar plays the scene.
+            case Key.Space when plain && entry?.Item is { } item && viewModel.CanListen(item):
+                e.Handled = true;
+                // A key that is held down comes again and again.
+                if (!_isSpaceDown)
+                    viewModel.ToggleListening(item);
+                _isSpaceDown = true;
+                break;
             case Key.F5 when plain:
             case Key.R when command:
                 e.Handled = true;
@@ -180,6 +189,19 @@ public partial class FileBrowserTabView
                 Files.SelectAll();
                 break;
         }
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        base.OnKeyUp(e);
+        if (e.Key == Key.Space)
+            _isSpaceDown = false;
+    }
+
+    protected override void OnLostFocus(FocusChangedEventArgs e)
+    {
+        base.OnLostFocus(e);
+        _isSpaceDown = false;
     }
 
     private static FileEntryControl? FindTreeEntry(object? source)

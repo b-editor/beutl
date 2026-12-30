@@ -64,6 +64,7 @@
                                SeekBarMargin="{CompiledBinding SeekBarMargin.Value}"
                                StartingBarBrush="{DynamicResource ErrorBrush}"
                                StartingBarMargin="{CompiledBinding StartingBarMargin.Value}"
+                               TurnBrush="{DynamicResource AgentBrush}"
                                TickBrush="{DynamicResource LineStrongBrush}"
                                TimeDisplayFormat="{CompiledBinding TimeDisplayFormat.Value}"
                                Offset="{Binding #ContentScroll.Offset, Mode=OneWay}">
@@ -235,7 +236,7 @@
                       Grid.Row="1"
                       Grid.Column="2"
                       BringIntoViewOnFocusChange="False"
-                      HorizontalScrollBarVisibility="Visible">
+                      HorizontalScrollBarVisibility="Hidden">
             <Panel x:Name="TimelinePanel"
                    Width="{CompiledBinding PanelWidth.Value}"
                    MinWidth="{Binding #ContentScroll.Bounds.Width}"
@@ -400,17 +401,30 @@
                                      ReadoutBackground="{DynamicResource SurfacePopupBrush}"
                                      ReadoutBorderBrush="{DynamicResource LineOutlineBrush}"
                                      ReadoutForeground="{DynamicResource TextPrimaryBrush}"
+                                     ReadoutStopBrush="{DynamicResource ErrorBrush}"
                                      SeekBarBrush="{DynamicResource BeutlSelectionIndicatorBrush}"
                                      SeekBarMargin="{CompiledBinding SeekBarMargin.Value}"
                                      SnapBarBrush="{DynamicResource AccentBrush}"
                                      SnapBarPosition="{CompiledBinding SnapBarPosition.Value}"
                                      StartingBarBrush="{DynamicResource ErrorBrush}"
                                      StartingBarMargin="{CompiledBinding StartingBarMargin.Value}"
+                                     TurnBrush="{DynamicResource AgentBrush}"
                                      Viewport="{Binding #ContentScroll.Viewport, Mode=OneWay}"
                                      ZIndex="6"
                                      Offset="{Binding #ContentScroll.Offset, Mode=OneWay}" />
             </Panel>
         </ScrollViewer>
+
+        <!-- In place of the horizontal scroll bar. -->
+        <local:TimelineOverview x:Name="Overview"
+                                Grid.Row="1"
+                                Grid.Column="2"
+                                VerticalAlignment="Bottom"
+                                Divider="{DynamicResource LineDividerBrush}"
+                                Frame="{DynamicResource TextPrimaryBrush}"
+                                Ground="{DynamicResource SurfacePanelBrush}"
+                                Line="{DynamicResource TextFaintBrush}"
+                                Playhead="{DynamicResource BeutlSelectionIndicatorBrush}" />
 
         <local:TimelineSelectionBar x:Name="selectionBar"
                                     Grid.Row="1"

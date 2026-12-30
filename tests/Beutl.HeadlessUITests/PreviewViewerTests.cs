@@ -69,15 +69,8 @@ public sealed class PreviewViewerTests
 
         private void OnViewerTold(PreviewTransportEventKind kind, string value, string mid)
         {
-            // Not on the thread of the library.
-            ThreadPool.QueueUserWorkItem(_ =>
-            {
-                lock (_host)
-                {
-                    if (kind == PreviewTransportEventKind.Answer) _host.Offer(Id, "1", value, hdr: false, [], relayOnly: false);
-                }
-            });
-            if (kind == PreviewTransportEventKind.Candidate) _candidates.Enqueue((value, mid));
+            // The viewer tells of them before its constructor returns, and the host may answer only once Viewer is set.
+            if (kind is PreviewTransportEventKind.Answer or PreviewTransportEventKind.Candidate) _found.Enqueue((kind, value, mid));
             if (kind == PreviewTransportEventKind.State && value == "connected") Interlocked.Increment(ref ConnectedEnds);
             if (kind == PreviewTransportEventKind.State && value == "failed") HasFailed = true;
         }
@@ -87,7 +80,8 @@ public sealed class PreviewViewerTests
         // The other computer is gone.
         public void Disconnect() => _host.Remove(Id);
 
-        private readonly ConcurrentQueue<(string Candidate, string Mid)> _candidates = new();
+        // The offer of the viewer (as Answer), and its candidates after it.
+        private readonly ConcurrentQueue<(PreviewTransportEventKind Kind, string Value, string Mid)> _found = new();
 
         private void OnHostTold(PreviewTransportEvent told)
         {
@@ -108,14 +102,15 @@ public sealed class PreviewViewerTests
             }
         }
 
-        // Hands over what this end has found meanwhile, once the host has the offer.
+        // Hands over what the viewer has found meanwhile, in its order: the host takes no candidate without the offer.
         public async Task ConnectAsync()
         {
             await UntilAsync(() =>
             {
-                lock (_host)
+                while (_found.TryDequeue(out (PreviewTransportEventKind Kind, string Value, string Mid) found))
                 {
-                    while (_candidates.TryDequeue(out (string Candidate, string Mid) found)) _host.AddCandidate(Id, "1", found.Candidate, found.Mid);
+                    if (found.Kind == PreviewTransportEventKind.Answer) _host.Offer(Id, "1", found.Value, hdr: false, [], relayOnly: false);
+                    else _host.AddCandidate(Id, "1", found.Value, found.Mid);
                 }
 
                 return Volatile.Read(ref ConnectedEnds) == 2;

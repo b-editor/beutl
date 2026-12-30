@@ -45,6 +45,12 @@ public partial class PathEditorTabView : PathEditorViewBase
         PointPropertyList.AddHandler(PropertyEditor.ValueChangedEvent, OnInspectorPropertyChanged, handledEventsToo: true);
         PointPropertyList.AddHandler(PropertyEditor.ValueConfirmedEvent, OnInspectorPropertyChanged, handledEventsToo: true);
         AddHandler(PointerTouchPadGestureMagnifyEvent, OnMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(this, (_, e) =>
+        {
+            if (!new Rect(canvas.Bounds.Size).Contains(e.GetPosition(canvas))) return;
+            if (!SkipUpdatePosition) Fit(false);
+            e.Handled = true;
+        });
 
         this.GetObservable(DataContextProperty)
             .Select(v => v as PathEditorTabViewModel)

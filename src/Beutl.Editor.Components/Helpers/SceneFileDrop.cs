@@ -1,4 +1,5 @@
 ﻿using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -20,7 +21,14 @@ internal static class SceneFileDrop
     public static string[] GetLocalPaths(IEnumerable<IStorageItem>? items)
         => items?.OfType<IStorageFile>().Select(file => file.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
 
-    public static async Task AddAsync(
+    // The files that data holds, and those of the scenes that are dragged from the file tab.
+    public static string[] GetLocalPaths(IDataTransfer data)
+        => [.. GetLocalPaths(data.TryGetFiles()), .. data.TryGetValues(BeutlDataFormats.Scene) ?? []];
+
+    public static bool CanHoldPaths(IDataTransfer data) => data.Contains(DataFormat.File) || data.Contains(BeutlDataFormats.Scene);
+
+    // Null when nothing was added, which has been reported then.
+    public static async Task<SceneFileImportResult?> AddAsync(
         IEditorContext editor,
         Scene scene,
         IReadOnlyList<string> files,
@@ -41,7 +49,7 @@ internal static class SceneFileDrop
             if (storage is not null && fileWrite is null)
             {
                 notifications.ShowWarning(Strings.CloudStorage, Strings.FileBrowser_WorkspaceBusy);
-                return;
+                return null;
             }
 
             using var import = storage is null ? null : await storage.ImportToSceneAsync(scene);
@@ -49,12 +57,12 @@ internal static class SceneFileDrop
             SceneFileImportResult? result = await importer.AddAsync(
                 scene, import?.Paths ?? files, start, layer, position,
                 templates => captionChooser.ChooseAsync(target, templates), place);
-            if (result is null) return;
+            if (result is null) return null;
 
             if (!result.AddResult.IsSuccess)
             {
                 ReportFailure(notifications, result.AddResult.Failure);
-                return;
+                return null;
             }
 
             if (import is not null)
@@ -77,6 +85,7 @@ internal static class SceneFileDrop
             Element scrollTarget = result.FirstCaption ?? result.AddResult.Items[0].PrimaryElement;
             timeline?.ScrollTo.Execute((scrollTarget.Range, scrollTarget.ZIndex.Value));
             importer.ReportSkippedCues(result.FilesWithSkippedCues);
+            return result;
         }
         catch (OperationCanceledException) { }
         catch (ObjectDisposedException) { }
@@ -88,6 +97,8 @@ internal static class SceneFileDrop
             else
                 notifications.ShowError(Strings.CloudStorage, Strings.CloudStorageActionFailed);
         }
+
+        return null;
     }
 
     internal static void ReportFailure(
@@ -105,6 +116,9 @@ internal static class SceneFileDrop
                 break;
             case ElementEditorSuspendedFailure:
                 notifications.ShowWarning(Strings.AddElement, Strings.Output_WorkspaceBusy);
+                break;
+            case SceneNotInProjectFailure:
+                notifications.ShowWarning(Strings.AddElement, Strings.AddElement_SceneNotInProject);
                 break;
             case UnsupportedElementSourceFailure unsupported:
                 (logger ?? s_logger).LogWarning("Skipped an unsupported element source: {FailureId}", unsupported.Id);

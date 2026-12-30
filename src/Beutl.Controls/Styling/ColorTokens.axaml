@@ -60,6 +60,8 @@
             <SolidColorBrush x:Key="ToolSlipBrush" Color="#0E7C73" />
             <SolidColorBrush x:Key="ToolRollBrush" Color="#7C3AED" />
             <SolidColorBrush x:Key="ToolSlideBrush" Color="#2563EB" />
+            <!--  What a turn of an agent changed, in the panels.  -->
+            <SolidColorBrush x:Key="AgentBrush" Color="#7350D6" />
 
             <!--  FluentAvalonia multiplies these by DataGridRowSelected*Opacity (0.6 and 0.8), which gives about the fill of a selected item.  -->
             <SolidColorBrush x:Key="DataGridRowSelectedUnfocusedBackgroundBrush" Color="#19000000" />
@@ -116,6 +118,8 @@
             <SolidColorBrush x:Key="ToolSlipBrush" Color="#2BC4B6" />
             <SolidColorBrush x:Key="ToolRollBrush" Color="#C58BFF" />
             <SolidColorBrush x:Key="ToolSlideBrush" Color="#5B9BFF" />
+            <!--  What a turn of an agent changed, in the panels.  -->
+            <SolidColorBrush x:Key="AgentBrush" Color="#B49CFF" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
@@ -165,6 +169,7 @@
             <SolidColorBrush x:Key="ToolSlipBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="ToolRollBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="ToolSlideBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="AgentBrush" Color="{DynamicResource SystemColorHighlightColor}" />
 
             <SolidColorBrush x:Key="MainWindowBackground" Color="{DynamicResource SystemColorWindowColor}" />
         </ResourceDictionary>

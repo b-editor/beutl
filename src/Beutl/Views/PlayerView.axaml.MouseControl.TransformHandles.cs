@@ -359,6 +359,13 @@ public partial class PlayerView
                 return;
             }
 
+            if (e.ClickCount == 2 && PlacedScene.CanOpen(EditViewModel, drawable))
+            {
+                ResetSession();
+                PlacedScene.Open(EditViewModel, drawable);
+                return;
+            }
+
             // Double-click on shape → path editor
             if (e.ClickCount == 2 && drawable is Graphics.Shapes.Shape shape)
             {

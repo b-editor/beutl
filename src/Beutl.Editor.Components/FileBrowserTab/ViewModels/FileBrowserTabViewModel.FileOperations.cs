@@ -114,7 +114,10 @@ public sealed partial class FileBrowserTabViewModel
         // What is in a folder that goes too goes with it.
         string[] folders = [.. items.Where(item => item.IsDirectory).Select(folder => Path.TrimEndingDirectorySeparator(folder.FullPath) + Path.DirectorySeparatorChar)];
         items = [.. items.Where(item => !folders.Any(folder => item.FullPath.StartsWith(folder, PathBoundary.Comparison)))];
-        if (items.Count == 0 || !CanMutateAll(items)) return;
+        if (items.Count == 0) return;
+        using IDisposable closed = await CloseFilesAsync([.. items.Select(item => item.FullPath)]);
+        // After the wait, during which the document can begin to use one of them.
+        if (!CanMutateAll(items)) return;
         if (!TryBeginProjectFileWrite(Strings.Delete, out IProjectFileWriteLease? trashWrite))
             return;
 
@@ -263,6 +266,8 @@ public sealed partial class FileBrowserTabViewModel
             return;
         }
 
+        using IDisposable closed = await CloseFilesAsync([item.FullPath]);
+        if (!CanMutateItem(item)) return;
         if (!TryBeginProjectFileWrite(Strings.Rename, out IProjectFileWriteLease? fileWrite))
             return;
 
@@ -499,11 +504,12 @@ public sealed partial class FileBrowserTabViewModel
             return;
 
         // The document can have begun to use one of the files while the menu was open.
-        (string, bool)[] atStake =
+        (string Path, bool IsDirectory)[] atStake =
         [
             .. move ? entries : [],
             .. destinations.Values.Where(file => file.Replaces).Select(file => (Path.Combine(plannedTargetDir, file.Name), false)),
         ];
+        using IDisposable? closed = atStake.Length > 0 ? await CloseFilesAsync([.. atStake.Select(file => file.Path)]) : null;
         if (atStake.Length > 0 && !CanMutateAll(atStake))
             return;
 

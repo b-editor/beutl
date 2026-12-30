@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Öffnen</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Szene öffnen</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Schließen</value>
   </data>
@@ -1009,6 +1012,9 @@
   </data>
   <data name="FileBrowser_GenerateProxy" xml:space="preserve">
     <value>Proxy erstellen</value>
+  </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>Anhören</value>
   </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Die ersten {0} Dateien werden angezeigt.</value>
@@ -4476,6 +4482,9 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Speichern Sie das Projekt, bevor Sie Elemente einfügen.</value>
   </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>Nur eine Szene dieses Projekts kann hinzugefügt werden.</value>
+  </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Leitet den Inhalt der darunterliegenden Ebenen in die aktuelle Ebene (Ebenenreferenz, Flusseingang / layer reference, flow input).</value>
   </data>
@@ -4685,6 +4694,51 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   </data>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Medienversatz {0}</value>
+  </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Vorheriger Schnittpunkt</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Nächster Schnittpunkt</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Um den Schnittpunkt herum abspielen</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Auswahl des Schnittpunkts aufheben</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Anfang des Mediums erreicht</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Ende des Mediums erreicht</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Kürzer geht es nicht</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Durch das benachbarte Element begrenzt</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Anfang der Szene erreicht</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Ein verknüpftes Element ist gesperrt</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>Das benachbarte Element ist gesperrt</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>{0} vor dem Bild</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>{0} nach dem Bild</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>{0} vor dem Ton</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>{0} nach dem Ton</value>
   </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Projekte</value>

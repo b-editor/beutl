@@ -223,6 +223,21 @@
   <data name="RevertTurn" xml:space="preserve">
     <value>Отменить</value>
   </data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>Воспроизвести</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>Воспроизвести только то, что изменил этот ход</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>Выход</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>Предыдущее изменение</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>Следующее изменение</value>
+  </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>Ход отменён.</value>
   </data>

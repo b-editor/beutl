@@ -223,6 +223,21 @@
   <data name="RevertTurn" xml:space="preserve">
     <value>Geri al</value>
   </data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>Oynat</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>Yalnızca bu turun değiştirdiklerini oynat</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>Çıkış</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>Önceki değişiklik</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>Sonraki değişiklik</value>
+  </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>Tur geri alındı.</value>
   </data>

@@ -128,6 +128,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
                 })
             .AddTo(_disposables);
         TrackSelectionBar();
+        TrackEditPoint();
 
         FitAll = new ReactiveCommandSlim().WithSubscribe(FitScene).DisposeWith(_disposables);
         FrameSelection.Skip(1).Subscribe(_ => RaiseCanExecuteChanged()).DisposeWith(_disposables);
@@ -752,6 +753,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     public void ClearSelected()
     {
         ClearSelectedElements();
+        ClearEditPoint();
         FrameSelection.Value = null;
     }
 
@@ -777,6 +779,13 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     internal void ZoomAroundPlayhead(float factor) => SetScaleAroundPlayhead(Options.Value.Scale * factor);
 
     internal void ResetZoom() => SetScaleAroundPlayhead(1);
+
+    // Where the scene ends, or the last element if that is later.
+    internal MediaTime GetContentEnd()
+    {
+        MediaTime end = Scene.Start.Value + Scene.Duration.Value;
+        return MaximumTime.Value > end ? MaximumTime.Value : end;
+    }
 
     private void FitScene() => RequestFit(new TimeRange(Scene.Start.Value, Scene.Duration.Value), null);
 

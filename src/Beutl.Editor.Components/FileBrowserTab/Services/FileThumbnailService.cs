@@ -20,6 +20,7 @@ public sealed class FileThumbnailService : IDisposable
 
     private const int MaxThumbnailCacheEntries = 1000;
     private const int MaxMediaInfoCacheEntries = 500;
+    private const int MaxPeaksCacheEntries = 2000;
     private static readonly TimeSpan s_pruneInterval = TimeSpan.FromSeconds(60);
 
     private readonly ConcurrentDictionary<(string Path, int Size), CachedThumbnail> _cache = new();
@@ -27,6 +28,7 @@ public sealed class FileThumbnailService : IDisposable
     private readonly ConcurrentDictionary<
         (string Path, MediaFileKind Kind),
         (MediaFileInfo Info, long LastAccessTicks, (long Length, DateTime LastWriteUtc) File)> _mediaInfoCache = new();
+    private readonly ConcurrentDictionary<string, (float[] Peaks, (long Length, DateTime LastWriteUtc) File)> _peaksCache = new();
     private readonly SemaphoreSlim _semaphore = new(4); // 同時生成数を制限
     private readonly ILogger _logger = Log.CreateLogger<FileThumbnailService>();
     // Held so the timer is not collected; the service lives for the whole session.
@@ -149,6 +151,37 @@ public sealed class FileThumbnailService : IDisposable
         catch (OperationCanceledException)
         {
             throw;
+        }
+        finally
+        {
+            _semaphore.Release();
+        }
+    }
+
+    // How loud a sound is along its length, or null for a file without one.
+    internal async Task<float[]?> GetSoundPeaksAsync(string filePath, CancellationToken cancellationToken)
+    {
+        (long Length, DateTime LastWriteUtc) file = GetFileStampOrDefault(filePath);
+        if (_peaksCache.TryGetValue(filePath, out var cached) && cached.File == file)
+            return cached.Peaks;
+
+        await _semaphore.WaitAsync(cancellationToken);
+        try
+        {
+            float[]? peaks = await Task.Run(() => SoundPeaks.Read(Decoders, filePath, cancellationToken), cancellationToken);
+            if (peaks != null)
+            {
+                if (_peaksCache.Count >= MaxPeaksCacheEntries)
+                    _peaksCache.Clear();
+                _peaksCache[filePath] = (peaks, file);
+            }
+
+            return peaks;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogDebug(ex, "Failed to read how loud {FilePath} is", filePath);
+            return null;
         }
         finally
         {
@@ -332,7 +365,7 @@ public sealed class FileThumbnailService : IDisposable
     // Every path funnels through here so nothing keeps a full-resolution bitmap alive: a directory
     // enumeration starts a load per file and each item holds its result strongly, so the size the
     // browser draws at is the size it retains.
-    private static Bitmap? ToThumbnail(SKBitmap source, int size, CancellationToken cancellationToken)
+    internal static Bitmap? ToThumbnail(SKBitmap source, int size, CancellationToken cancellationToken)
     {
         float scale = Math.Min((float)size / source.Width, (float)size / source.Height);
         int newWidth = Math.Max(1, (int)(source.Width * scale));
@@ -506,5 +539,6 @@ public sealed class FileThumbnailService : IDisposable
     {
         _cache.Clear();
         _mediaInfoCache.Clear();
+        _peaksCache.Clear();
     }
 }

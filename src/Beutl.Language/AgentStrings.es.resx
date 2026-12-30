@@ -117,6 +117,21 @@
     <value>, </value>
   </data>
   <data name="RevertTurn" xml:space="preserve"><value>Deshacer</value></data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>Reproducir</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>Reproducir solo lo que cambió este turno</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>Salir</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>Cambio anterior</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>Cambio siguiente</value>
+  </data>
   <data name="TurnReverted" xml:space="preserve"><value>Se deshicieron los cambios del turno.</value></data>
   <data name="TurnPartlyReverted" xml:space="preserve">
     <value>Se deshicieron los cambios del turno excepto en {0}, cuyo historial cambió.</value>

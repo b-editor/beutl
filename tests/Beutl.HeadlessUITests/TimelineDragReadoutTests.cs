@@ -168,7 +168,7 @@ public class TimelineDragReadoutTests
         host.Scene.Groups.Add([first.Id.Value, second.Id.Value]);
         HeadlessTestHelpers.Settle();
 
-        Point press = WindowPosition(host, Seconds(2)) - new Vector(2, 0);
+        Point press = WindowPosition(host, Seconds(2)) - new Vector(7, 0);
         host.Window.MouseMove(press);
         host.Window.MouseDown(press, MouseButton.Left);
         Point release = WindowPosition(host, Seconds(3));
@@ -230,7 +230,9 @@ public class TimelineDragReadoutTests
         double x = gesture switch
         {
             "left" => 2,
-            "right" or "roll" => border.Bounds.Width - 2,
+            // Nearer to a cut the drag moves both of its sides.
+            "right" => border.Bounds.Width - 7,
+            "roll" => border.Bounds.Width - 2,
             _ => border.Bounds.Width / 2
         };
         Point press = border.TranslatePoint(new Point(x, border.Bounds.Height / 2), host.Window)!.Value;

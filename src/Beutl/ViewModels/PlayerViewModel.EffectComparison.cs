@@ -86,10 +86,16 @@ public partial class PlayerViewModel : IEffectComparisonSelection
         SetEffectComparisonTarget(null);
     }
 
-    internal void HandleEffectComparisonEscape(KeyEventArgs e)
+    // Leaves what the preview shows in place of the scene.
+    internal void HandleEscape(KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || !IsEffectComparisonActive.Value) return;
-        EndEffectComparison();
+        if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None) return;
+        if (_review is { } review)
+            review.Exit();
+        else if (IsEffectComparisonActive.Value)
+            EndEffectComparison();
+        else
+            return;
         e.Handled = true;
     }
 
