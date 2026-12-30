@@ -121,6 +121,10 @@ internal sealed record AgentTurnChange(string Name, string? Detail, ImmutableArr
             // the first.
             MediaTime first = items.Min(item => item.Time!.Value);
             MediaTime last = items.Any(item => item.Count > 1) ? part.After.End : items.Max(item => item.Time!.Value);
+            // Of those behind the end of the element, the way there is in the picture.
+            if (first >= part.After.End) first = part.After.End - s_most + s_lead;
+            first = Clamp(first, part.After.Start, part.After.End);
+            last = Clamp(last, first, part.After.End);
             if (!stretch.Contains(first)) stretch = Around(first, last);
         }
 

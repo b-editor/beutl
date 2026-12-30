@@ -141,6 +141,7 @@ public sealed class AgentTurnPlaybackTests
         ProjectChange keyFrame = Change(ProjectChangeKind.KeyFrameValueChanged, "Size") with { Time = MediaTime.FromSeconds(30) };
         Check([("A", 29.5, 30.5)], Edited("A", 0, 60, keyFrame));
         Check([("A", 29.5, 34)], Edited("A", 0, 60, keyFrame with { Count = 4 }));
+        Check([("A", 16, 20.5)], Edited("A", 0, 20, keyFrame with { Count = 4 }));
         Check([("A", 19, 23)], Edited("A", 0, 20, Change(ProjectChangeKind.Trimmed, nameof(Element.Length), 30)));
         // Its name is not in the picture.
         Check([], Edited("A", 0, 5, Change(ProjectChangeKind.ElementSettingChanged, nameof(Element.Name))));
