@@ -50,7 +50,8 @@ internal sealed class Vp8Frames
         return new Vp8Frame([.. _frame], packet.Timestamp, isKey);
     }
 
-    private void Drop()
+    // Also when a picture is left out after this, on which the next ones build.
+    public void Drop()
     {
         _hasBegun = false;
         NeedsKeyFrame = true;

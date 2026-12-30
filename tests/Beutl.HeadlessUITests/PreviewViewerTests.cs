@@ -12,15 +12,16 @@ namespace Beutl.HeadlessUITests;
 [NonParallelizable]
 public sealed class PreviewViewerTests
 {
-    private sealed class Decoder(ConcurrentQueue<byte[]> decoded) : IPreviewDecoder
+    private sealed class Decoder(ConcurrentQueue<byte[]> decoded, Func<Task> hold) : IPreviewDecoder
     {
         public Task PrepareAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         // A picture as wide as its number, which is the second byte.
-        public Task<Bitmap?> DecodePictureAsync(byte[] packet, CancellationToken cancellationToken)
+        public async Task<Bitmap?> DecodePictureAsync(byte[] packet, CancellationToken cancellationToken)
         {
             decoded.Enqueue(packet);
-            return Task.FromResult<Bitmap?>(new Bitmap(packet[1] + 1, 1));
+            await hold();
+            return new Bitmap(packet[1] + 1, 1);
         }
 
         public Task<float[]> DecodeSoundAsync(byte[] packet, CancellationToken cancellationToken)
@@ -46,8 +47,11 @@ public sealed class PreviewViewerTests
                 [], relayOnly: false, OnViewerTold, picture =>
                 {
                     using (picture) Shown.Enqueue(picture.Width - 1);
-                }, Failures.Enqueue, () => throw new InvalidOperationException("There is no sound device."), isAudio => new Decoder(isAudio ? Sounds : Pictures), delay);
+                }, Failures.Enqueue, () => throw new InvalidOperationException("There is no sound device."), isAudio => new Decoder(isAudio ? Sounds : Pictures, () => Hold), delay);
         }
+
+        // The decoder goes on after this.
+        public Task Hold { get; set; } = Task.CompletedTask;
 
         public PreviewViewer Viewer { get; }
 
@@ -167,6 +171,50 @@ public sealed class PreviewViewerTests
         Assert.That(link.Sounds, Is.EqualTo(sounds));
         await UntilAsync(() => link.Shown.LastOrDefault() == 4, "The last picture does not show.");
         Assert.That(link.Failures, Is.Empty);
+    }
+
+    // Nothing else comes that could remind it, as after the last picture of a scene that is paused.
+    [Test]
+    public async Task A_picture_that_needs_no_other_is_asked_for_until_it_comes()
+    {
+        await using var link = new Link();
+        await link.ConnectAsync();
+        await UntilAsync(() =>
+        {
+            link.Send(CreatePicture(9, 500, isKey: false), 0, isVideo: true);
+            return Volatile.Read(ref link.KeyFrameRequests) > 0;
+        }, "Nobody asks.");
+        int asked = Volatile.Read(ref link.KeyFrameRequests);
+        await UntilAsync(() => Volatile.Read(ref link.KeyFrameRequests) > asked + 1, "Nobody asks again.");
+        link.Send(CreatePicture(1, 500, isKey: true), 3000, isVideo: true);
+        await UntilAsync(() => link.Shown.LastOrDefault() == 1, "The picture does not show.");
+    }
+
+    [Test]
+    public async Task A_computer_that_is_too_slow_leaves_pictures_out()
+    {
+        await using var link = new Link();
+        await link.ConnectAsync();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        link.Hold = release.Task;
+        await UntilAsync(() =>
+        {
+            link.Send(CreatePicture(0, 500, isKey: true), 0, isVideo: true);
+            return !link.Pictures.IsEmpty;
+        }, "Nothing is decoded.");
+        int number = 0;
+        await UntilAsync(() =>
+        {
+            link.Send(CreatePicture(1, 500, isKey: false), (uint)(3000 * ++number), isVideo: true);
+            return number > PreviewViewer.MaxPictures * 2 && Volatile.Read(ref link.KeyFrameRequests) > 0;
+        }, "Nobody asks for a picture that needs no other.");
+        release.SetResult();
+        await UntilAsync(() =>
+        {
+            link.Send(CreatePicture(2, 500, isKey: true), (uint)(3000 * ++number), isVideo: true);
+            return link.Shown.LastOrDefault() == 2;
+        }, "The new picture does not show.");
+        Assert.That(link.Pictures.Count(picture => picture[1] == 1), Is.LessThanOrEqualTo(PreviewViewer.MaxPictures));
     }
 
     // While something plays, each picture has its time, which nobody waits for after a pause.
