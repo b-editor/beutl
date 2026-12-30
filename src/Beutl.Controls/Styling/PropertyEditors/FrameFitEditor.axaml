@@ -108,7 +108,7 @@
                 </ControlTemplate>
             </Setter>
             <Style Selector="^:pointerover /template/ Border#FieldBorder">
-                <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
+                <Setter Property="Background" Value="{DynamicResource FillHoverBrush}" />
             </Style>
         </Style>
 

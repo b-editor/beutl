@@ -19,6 +19,8 @@ public static class RemoteProjectMethods
     public const string Open = "projects/open";
     // Request: RemoteProjectCloseParams; no result. The phone left the project.
     public const string Close = "projects/close";
+    // Notification from the host to a linked computer: RemoteProjectEnded.
+    public const string Ended = "projects/ended";
 }
 
 // Creating a project from a template on the phone (#50). These methods extend "projects" and need their own
@@ -121,7 +123,9 @@ public sealed record RemoteThreadSummary(
     [property: Description("What the thread's agent is doing.")] RemoteAgentState State,
     [property: Description("When the thread last changed.")] DateTimeOffset UpdatedAt,
     [property: Description("The model, when one was chosen.")] string? Model = null,
-    [property: Description("When the agent last finished a turn or asked the user something.")] DateTimeOffset? LastActivityAt = null);
+    [property: Description("When the agent last finished a turn or asked the user something.")] DateTimeOffset? LastActivityAt = null,
+    [property: Description("The reasoning effort, when one was chosen.")] string? ReasoningEffort = null,
+    [property: Description("What the agent may do without asking.")] RemotePermissionMode? PermissionMode = null);
 
 [Description("The parameters of projects/open.")]
 public sealed record RemoteProjectOpenParams(
@@ -135,6 +139,10 @@ public sealed record RemoteProjectOpened(
     [property: Description("The agent threads that are not archived, pinned first, then the most recently changed; at most 100.")] IReadOnlyList<RemoteThreadSummary> Threads,
     [property: Description("The path of the scene to preview: the one the project opens on.")] string? PreviewScene = null,
     [property: Description("More threads than these exist; the phone lists them on request.")] bool MoreThreads = false);
+
+[Description("The parameters of projects/ended: the host's user has ended what the client does with a project. The host has closed it for the client, which does not open it again by itself.")]
+public sealed record RemoteProjectEnded(
+    [property: Description("The project's ID.")] string Id);
 
 [Description("The parameters of projects/close.")]
 public sealed record RemoteProjectCloseParams(

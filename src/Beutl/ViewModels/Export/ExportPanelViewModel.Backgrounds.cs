@@ -36,7 +36,7 @@ internal sealed partial class ExportPanelViewModel
     {
         IReadOnlyList<BackgroundRemovalNeed> needs = [];
         BackgroundRemovalPending? pending = null;
-        if (_computer is null && draft.Controller.Value is { IsVideoEnabled: true } controller && Analyzer is not null)
+        if (IsExportedHere && draft.Controller.Value is { IsVideoEnabled: true } controller && Analyzer is not null)
         {
             needs = await BackgroundRemovalPreparation.CollectAsync(
                 Scene, range, controller.VideoSettings.FrameRate.Value,
@@ -151,7 +151,7 @@ internal sealed partial class ExportPanelViewModel
     private void ShowTime(OutputViewModel draft)
     {
         // Another computer says itself what it takes.
-        if (_computer is not null) return;
+        if (!IsExportedHere) return;
 
         TimeSpan? export = Estimate(draft);
         if (_pending?.Time is { } analysis)

@@ -19,14 +19,14 @@
         </Style>
         <Style Selector="Grid.rows > TextBlock.label">
             <Setter Property="MaxWidth" Value="148" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="TextBlock.status">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="TextBlock.warning">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
         </Style>
     </UserControl.Styles>
 
@@ -188,7 +188,7 @@
                                             <TextBlock Grid.Row="2"
                                                        Grid.ColumnSpan="2"
                                                        FontSize="12"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                        Text="{Binding Status.Value}"
                                                        TextWrapping="Wrap" />
                                         </Grid>
@@ -353,7 +353,7 @@
                                 <StackPanel Grid.Column="1" Spacing="2">
                                     <TextBlock Text="{Binding LiveMcpText.Value}" />
                                     <SelectableTextBlock FontSize="12"
-                                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                         Foreground="{DynamicResource TextSecondaryBrush}"
                                                          IsVisible="{Binding LiveMcpEndpoint.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                                                          Text="{Binding LiveMcpEndpoint.Value}"
                                                          TextWrapping="Wrap" />
@@ -370,8 +370,8 @@
                 </ScrollViewer>
             </Flyout>
         </Button.Flyout>
-        <views:TitleBarActivityIndicator Accent="{DynamicResource AccentFillColorDefaultBrush}"
-                                         AccentLine="{DynamicResource AccentTextFillColorPrimaryBrush}"
+        <views:TitleBarActivityIndicator Accent="{DynamicResource AccentBrush}"
+                                         AccentLine="{DynamicResource AccentTextBrush}"
                                          Activities="{Binding Activities.Value}"
                                          IsUpdateInstalling="{Binding IsUpdateInstalling.Value}"
                                          AnalysisProgress="{Binding BackgroundRemovalProgress.Value}"

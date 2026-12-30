@@ -679,6 +679,7 @@ internal sealed partial class GitCliVersionControlService
         string[] arguments,
         CancellationToken cancellationToken)
     {
+        await PutNamesOfHistoryAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         bool stashed = await StashProjectChangesAsync(repository, runner, cancellationToken)
             .ConfigureAwait(false);
         try

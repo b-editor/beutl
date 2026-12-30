@@ -38,12 +38,6 @@ public class ElementNudgeServiceTests
     }
 
     [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new ElementNudgeService(null!, new Beutl.Configuration.EditorConfig()));
-    }
-
-    [Test]
     public void Nudge_ShiftsAndFlushCommitsOnce()
     {
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));

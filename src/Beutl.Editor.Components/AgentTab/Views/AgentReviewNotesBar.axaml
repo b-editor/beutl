@@ -13,7 +13,7 @@
             <Grid ColumnDefinitions="*,Auto" Margin="4,0,0,0">
                 <TextBlock x:Name="NotesTitle" Text="{Binding NotesTitle}" Classes="agent-caption" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <Button x:Name="RemoveAllNotes" Grid.Column="1" Theme="{StaticResource TransparentButton}" Command="{Binding RemoveAllNotes}"
-                        Padding="6,2" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Padding="6,2" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"
                         Content="{x:Static lang:AgentStrings.RemoveAllReviewNotes}" />
             </Grid>
             <controls:SmoothHeight>

@@ -412,7 +412,7 @@ public sealed class LutLibraryFlyoutTests
         var window = new Window { Content = editor, Width = 760, Height = 520 };
         try
         {
-            (WriteableBitmap identityStill, WriteableBitmap invertedStill) = await OpenTilesAsync(window, editor);
+            (Bitmap identityStill, Bitmap invertedStill) = await OpenTilesAsync(window, editor);
             PixelPoint center = CenterOf(identityStill);
             (int R, int G, int B) identityColor = HeadlessTestHelpers.ReadPixel(identityStill, center);
             (int R, int G, int B) invertedColor = HeadlessTestHelpers.ReadPixel(invertedStill, center);
@@ -446,7 +446,7 @@ public sealed class LutLibraryFlyoutTests
         var window = new Window { Content = editor, Width = 760, Height = 520 };
         try
         {
-            (WriteableBitmap identityStill, WriteableBitmap invertedStill) = await OpenTilesAsync(window, editor);
+            (Bitmap identityStill, Bitmap invertedStill) = await OpenTilesAsync(window, editor);
             PixelPoint center = CenterOf(identityStill);
             (int R, int G, int B) sample = HeadlessTestHelpers.ReadPixel(identityStill, center);
             (int R, int G, int B) invertedColor = HeadlessTestHelpers.ReadPixel(invertedStill, center);
@@ -460,7 +460,7 @@ public sealed class LutLibraryFlyoutTests
     }
 
     // Opens the picker in tile view and waits for the stills of identity.cube and inverted.cube.
-    private static async Task<(WriteableBitmap Identity, WriteableBitmap Inverted)> OpenTilesAsync(
+    private static async Task<(Bitmap Identity, Bitmap Inverted)> OpenTilesAsync(
         Window window, CubeSourceEditor editor)
     {
         window.Show();
@@ -480,10 +480,10 @@ public sealed class LutLibraryFlyoutTests
             },
             TimeSpan.FromSeconds(60),
             "The LUT tiles did not draw.");
-        return ((WriteableBitmap)identity.Thumbnail!.Still!, (WriteableBitmap)inverted.Thumbnail!.Still!);
+        return ((Bitmap)identity.Thumbnail!.Still!, (Bitmap)inverted.Thumbnail!.Still!);
     }
 
-    private static PixelPoint CenterOf(WriteableBitmap bitmap)
+    private static PixelPoint CenterOf(Bitmap bitmap)
         => new(bitmap.PixelSize.Width / 2, bitmap.PixelSize.Height / 2);
 
     // The LUT runs on 8-bit sRGB values through linear half floats, so a few levels of rounding are allowed.
@@ -662,7 +662,7 @@ public sealed class LutLibraryFlyoutTests
         throw new InvalidOperationException("The picker is not open.");
     }
 
-    private static void WriteCube(
+    internal static void WriteCube(
         string path, bool invert = false, Func<double, double, double, (double R, double G, double B)>? lut = null)
     {
         var lines = new List<string> { "LUT_3D_SIZE 2" };

@@ -20,7 +20,7 @@ public sealed record AgentTurnCallbacks(
     public Action<AgentUserQuestionRequest, IReadOnlyDictionary<string, string[]>>? QuestionAnsweredElsewhere { get; init; }
 }
 
-public sealed partial class AgentRuntimeManager : IAsyncDisposable
+public sealed partial class AgentRuntimeManager : IAgentRuntime, IAsyncDisposable
 {
     // Each open session keeps a provider process, so only the most recently used idle ones stay open.
     private const int MaxIdleProviderSessions = 3;

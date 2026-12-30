@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>템플릿 "{0}"(으)로 저장했습니다.</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>이 파일을 삭제하시겠습니까?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>이 항목을 프로젝트에서 제외하시겠습니까?</value>
   </data>
@@ -435,6 +432,9 @@
   </data>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>장면 입력 "{0}"에 연결됨</value>
+  </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>이 배치에서만 변경된 값입니다</value>
   </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>연결할 속성을 클릭하여 입력을 추가합니다. 속성 메뉴의 "장면 입력에 연결"에서도 추가할 수 있습니다.</value>

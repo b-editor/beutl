@@ -41,7 +41,7 @@ internal sealed partial class WindowCommands : IDisposable
         MenuBar = new MenuBarViewModel(
             _projectService, _editorService, _versionControl, shownTab, show,
             scene is null ? null : token => _editorService.WorkspaceForFile(scene.ProjectFile).BeginProjectFileWriteAsync(token),
-            _sceneNotifications);
+            _sceneNotifications, scene is null ? main.OtherProjects : null);
 
         var paletteService = new CommandPaletteService(
             ContextCommandManager,

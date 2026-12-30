@@ -10,6 +10,7 @@ internal sealed partial class ProjectSynchronizer
 {
     // A message has room for these.
     private const int MaxStates = 100;
+    private const int MaxKnownThreads = 3000;
     // Contents that are asked for together: files that come after each other, so that small ones do not take a round trip each.
     private const int MaxTogether = 200;
     private const long MaxBytesTogether = 32_000_000;
@@ -21,16 +22,26 @@ internal sealed partial class ProjectSynchronizer
     private static readonly TimeSpan s_showInterval = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan s_placeInterval = TimeSpan.FromSeconds(2);
 
-    // What a linked computer may get of a project. Done is how much of the files it has got since then.
-    private sealed class Offer(IDisposable contents, string file, RemoteContent version, IReadOnlyDictionary<string, long> changes) : IDisposable
+    // What a linked computer may get of a project. first are the documents, and what comes with them: the other computer needs those before
+    // it can go on. Done is how much of the files it has got since then.
+    private sealed class Offer(IDisposable contents, IReadOnlyList<RemoteContentFile> first, IReadOnlyDictionary<string, long> changes) : IDisposable
     {
-        public RemoteContent Version => version;
+        private readonly HashSet<string> _left = [.. first.Where(file => file.Content.Size <= MaxBytesAtOnce).Select(file => file.Content.Sha256)];
 
         // Of the version.
         public IReadOnlyDictionary<string, long> Changes => changes;
 
         // The other computer has the documents. Files can go on the next time.
-        public bool IsVersionThere { get; set; }
+        public bool IsVersionThere => _left.Count == 0;
+
+        // False for contents that are a file of the project.
+        public bool TryServeFirst(string sha256, long there)
+        {
+            if (first.FirstOrDefault(file => file.Content.Sha256 == sha256) is not { } served) return false;
+
+            if (there == served.Content.Size) _left.Remove(sha256);
+            return true;
+        }
 
         public long Done { get; set; }
 
@@ -41,7 +52,7 @@ internal sealed partial class ProjectSynchronizer
         public void Dispose()
         {
             contents.Dispose();
-            Delete(file);
+            foreach (RemoteContentFile file in first) Delete(file.Path);
         }
     }
 
@@ -78,8 +89,8 @@ internal sealed partial class ProjectSynchronizer
                     throw new RemoteRpcException(RemoteErrorCodes.ProjectUnreadable, "The project cannot be read.");
                 }
             });
-        methods.AddForComputers<RemoteComputerProjectParams, RemoteComputerProjectOffer>(capability, RemoteComputerProjectMethods.Get,
-            (session, parameters, cancellationToken) => OfferAsync(session.Peer, parameters.Id).WaitAsync(cancellationToken));
+        methods.AddForComputers<RemoteComputerProjectGetParams, RemoteComputerProjectOffer>(capability, RemoteComputerProjectMethods.Get,
+            (session, parameters, cancellationToken) => OfferAsync(session.Peer, parameters).WaitAsync(cancellationToken));
         methods.AddForComputers<RemoteComputerProjectParams, object?>(capability, RemoteComputerProjectMethods.Leave,
             (session, parameters, _) =>
             {
@@ -122,7 +133,8 @@ internal sealed partial class ProjectSynchronizer
         lock (_gate)
         {
             SyncedProject info = project ?? entry.Info;
-            long missing = GetWanted(entry, computer).Sum(content => content.Size);
+            long missing = GetWanted(entry, computer).Sum(content => content.Size) + GetLaterParts(entry, computer).Sum(content => content.Size)
+                + (info.Partners.GetValueOrDefault(computer.Value)?.Media.Values.Sum(content => content.Size) ?? 0);
             return new RemoteComputerProjectState(info.Id, info.Name, info.Changes, info.ChangedAt, info.Contents, entry.IsShown, missing > 0 ? missing : null, entry.Problem switch
             {
                 ProjectSyncProblem.NoDirectConnection => RemoteComputerProjectProblem.NoDirectConnection,
@@ -130,7 +142,7 @@ internal sealed partial class ProjectSynchronizer
                 ProjectSyncProblem.Outdated => RemoteComputerProjectProblem.Outdated,
                 ProjectSyncProblem.Unreadable or ProjectSyncProblem.Failed => RemoteComputerProjectProblem.Failed,
                 _ => null,
-            });
+            }, info.Commit, _services.Threads is null ? null : ThreadMerge.GetHash(info.Threads));
         }
     }
 
@@ -139,7 +151,7 @@ internal sealed partial class ProjectSynchronizer
     {
         if (FindEntry(state.Id) is not { } entry) return false;
 
-        bool isKnown = false;
+        bool isKnown = false, isMerged = false;
         Change(entry, project =>
         {
             if (!project.Partners.TryGetValue(computer.Value, out SyncedPartner? partner)) return project;
@@ -148,6 +160,7 @@ internal sealed partial class ProjectSynchronizer
             // The copies are the same, however they have become that.
             Dictionary<string, long>? merged = state.Contents == project.Contents && project.Contents.Length > 0
                 && ProjectChanges.Compare(project.Changes, state.Changes) != ProjectOrder.Same ? ProjectChanges.Merge(project.Changes, state.Changes) : null;
+            isMerged = merged is not null;
             if (merged is null && partner.State is { } last && IsSame(last, state)) return project;
 
             return (merged is null ? project : project with { Changes = merged }).With(computer.Value, known => known with
@@ -157,6 +170,8 @@ internal sealed partial class ProjectSynchronizer
                     ? null : known.Arrived,
             });
         });
+        // The other one takes this copy for one that lacks something until it hears of that, and has nothing to ask for.
+        if (isMerged) Tell(entry);
         return isKnown;
     }
 
@@ -168,11 +183,14 @@ internal sealed partial class ProjectSynchronizer
     {
         lock (_gate)
         {
-            return entry.Info.Partners.GetValueOrDefault(computer.Value) is { State: { } state } partner && (partner.IsAutomatic || isAsked)
-                && ProjectChanges.Compare(entry.Info.Changes, state.Changes) is ProjectOrder.Older or ProjectOrder.Both
-                && (partner.Arrived is not { } arrived || ProjectChanges.Compare(arrived.Changes, state.Changes) != ProjectOrder.Same);
+            return entry.Info.Partners.GetValueOrDefault(computer.Value) is { State: not null } partner && (partner.IsAutomatic || isAsked)
+                && (LacksContents(entry.Info, partner) || LacksCommit(entry.Info, partner) || LacksThreads(entry.Info, partner));
         }
     }
+
+    private static bool LacksContents(SyncedProject project, SyncedPartner partner)
+        => partner.State is { } state && ProjectChanges.Compare(project.Changes, state.Changes) is ProjectOrder.Older or ProjectOrder.Both
+            && (partner.Arrived is not { } arrived || ProjectChanges.Compare(arrived.Changes, state.Changes) != ProjectOrder.Same);
 
     // Another computer sends a project. One that is here already is taken for its copy.
     private async Task AcceptAsync(RemotePublicKey computer, RemoteComputerProjectState state)
@@ -212,6 +230,7 @@ internal sealed partial class ProjectSynchronizer
         bool isNew = false;
         Change(entry, project =>
         {
+            entry.Shares++;
             isNew = !project.Partners.ContainsKey(computer.Value);
             return isNew ? AddPartner(project, computer) : project;
         });
@@ -294,8 +313,9 @@ internal sealed partial class ProjectSynchronizer
         }
     }
 
-    private async Task<RemoteComputerProjectOffer> OfferAsync(RemotePublicKey computer, Guid id)
+    private async Task<RemoteComputerProjectOffer> OfferAsync(RemotePublicKey computer, RemoteComputerProjectGetParams parameters)
     {
+        Guid id = parameters.Id;
         if (FindEntry(id) is not { } entry || !entry.Info.Partners.ContainsKey(computer.Value) || entry.Info.File is not { } file || !File.Exists(file))
             throw new RemoteRpcException(RemoteErrorCodes.ProjectNotFound, "The project is not kept the same with this computer.");
 
@@ -307,12 +327,24 @@ internal sealed partial class ProjectSynchronizer
 
             ProjectReading reading = await ReadCopyAsync(entry, _closing.Token).ConfigureAwait(false);
             SyncedProject info = entry.Info;
+            (RemoteComputerProjectHistory? history, RemoteContentFile? commits, IReadOnlyList<RemoteContentFile> media, bool hasFailed) =
+                await ExportHistoryAsync(id, file, parameters.Commits, _closing.Token).ConfigureAwait(false);
             string path = _files.GetOfferPath(id);
             RemoteContent version = await ProjectVersionFile.WriteAsync(
-                path, reading.Version with { Replaced = info.Replaced.Count > 0 ? info.Replaced : null }, _closing.Token).ConfigureAwait(false);
+                path, reading.Version with { Replaced = info.Replaced.Count > 0 ? info.Replaced : null, History = history }, _closing.Token).ConfigureAwait(false);
+            RemoteContentFile? transcripts = null;
+            IReadOnlyList<RemoteContentFile> sent = [];
+            if (await ExportThreadsAsync(info, parameters.Threads, _closing.Token).ConfigureAwait(false) is { } threads)
+            {
+                string threadsPath = _files.GetOfferPath(id);
+                transcripts = new RemoteContentFile(await ProjectVersionFile.WriteAsync(threadsPath, threads.Threads, _closing.Token).ConfigureAwait(false), threadsPath);
+                sent = threads.Files;
+            }
+
+            RemoteContentFile[] first = [new(version, path), .. new[] { commits, transcripts }.OfType<RemoteContentFile>()];
             Offer? offer = null;
             offer = new Offer(
-                _host.OfferContents(computer, [new RemoteContentFile(version, path), .. reading.Files], (sha256, there) => Serve(entry, offer, sha256, there)), path, version, info.Changes);
+                _host.OfferContents(computer, [.. first, .. reading.Files, .. media, .. sent], (sha256, there) => Serve(entry, offer, sha256, there)), first, info.Changes);
             Offer? before;
             lock (_gate)
             {
@@ -321,8 +353,9 @@ internal sealed partial class ProjectSynchronizer
             }
 
             before?.Dispose();
-            // The user can have chosen a version meanwhile, and what is replaced by that is not in the offered one.
-            return new RemoteComputerProjectOffer(Describe(entry, computer, info), version);
+            // The user can have chosen a version meanwhile, and what is replaced by that is not in the offered one. With a commit and without
+            // a history, it would say that there will never be one.
+            return new RemoteComputerProjectOffer(Describe(entry, computer, hasFailed ? info with { Commit = null } : info), version, commits?.Content, transcripts?.Content);
         }
         catch (ProjectNotSyncableException ex)
         {
@@ -344,11 +377,7 @@ internal sealed partial class ProjectSynchronizer
 
         lock (_gate)
         {
-            if (sha256 == offer.Version.Sha256)
-            {
-                offer.IsVersionThere |= there == offer.Version.Size;
-            }
-            else
+            if (!offer.TryServeFirst(sha256, there))
             {
                 long before = offer.Served.GetValueOrDefault(sha256);
                 if (there <= before) return;
@@ -419,8 +448,9 @@ internal sealed partial class ProjectSynchronizer
     {
         foreach (Entry entry in projects.Where(entry => entry.Here is null))
         {
-            IReadOnlyDictionary<string, long> before = entry.Info.Changes;
-            if (await RefreshAsync(entry, _closing.Token).ConfigureAwait(false) && entry.Info.Changes != before) Tell(entry);
+            SyncedProject before = entry.Info;
+            if (await RefreshAsync(entry, _closing.Token).ConfigureAwait(false)
+                && (entry.Info.Changes != before.Changes || entry.Info.Commit != before.Commit || entry.Info.Threads != before.Threads)) Tell(entry);
         }
     }
 
@@ -460,7 +490,7 @@ internal sealed partial class ProjectSynchronizer
         if (problem is null) return;
 
         foreach (Entry entry in projects)
-            SetProblem(entry, problem, () => GetWanted(entry, partner.Key).Count > 0 || IsBehind(entry, partner.Key));
+            SetProblem(entry, problem, () => IsLacking(entry, partner.Key) || IsBehind(entry, partner.Key));
     }
 
     // Tells how the projects are here, hears how they are there, and gets the documents of those that have something new. isAsked is set
@@ -473,6 +503,9 @@ internal sealed partial class ProjectSynchronizer
             using ComputerConnections.Lease lease = await _connections.OpenAsync(partner.Key, cancellationToken).ConfigureAwait(false);
             foreach (Entry[] some in projects.Chunk(MaxStates))
             {
+                int[] shares;
+                lock (_gate) shares = [.. some.Select(entry => entry.Shares)];
+                (_hasGit, _hasLfs) = await _services.FindGitAsync(cancellationToken).ConfigureAwait(false);
                 RemoteComputerProjectNews news = await lease.Connection.RequestAsync<RemoteComputerProjectNews, RemoteComputerProjectNews>(
                     RemoteComputerProjectMethods.Capability, RemoteComputerProjectMethods.Exchange,
                     new RemoteComputerProjectNews([.. some.Select(entry => Describe(entry, partner.Key))], IsAsked: isAsked), cancellationToken).ConfigureAwait(false);
@@ -487,7 +520,8 @@ internal sealed partial class ProjectSynchronizer
                 }
 
                 // Nobody waits for that: a window that is about to open the project does not let go of it before this is over.
-                foreach (Entry entry in some.Where(entry => news.Left?.Contains(entry.Id) == true)) Track(ForgetAsync(entry, partner.Key, isCalledBack: true));
+                foreach ((Entry entry, int before) in some.Zip(shares).Where(asked => news.Left?.Contains(asked.First.Id) == true))
+                    Track(ForgetAsync(entry, partner.Key, isCalledBack: true, before));
             }
 
             foreach (Entry entry in projects.Where(entry => IsBehind(entry, partner.Key, isAsked)))
@@ -511,12 +545,43 @@ internal sealed partial class ProjectSynchronizer
 
     private async Task GetVersionAsync(RemoteComputerConnection connection, Entry entry, RemotePublicKey computer, CancellationToken cancellationToken)
     {
-        RemoteComputerProjectOffer offer = await AskForOfferAsync(connection, entry, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string>? commits = await FindKnownCommitsAsync(entry, cancellationToken).ConfigureAwait(false);
+        RemoteComputerProjectOffer offer = await AskForOfferAsync(connection, entry, commits, FindKnownThreads(entry), cancellationToken).ConfigureAwait(false);
         Hear(computer, offer.State);
-        if (ProjectChanges.Compare(entry.Info.Changes, offer.State.Changes) is ProjectOrder.Same or ProjectOrder.Newer) return;
+        if (entry.Info.Partners.GetValueOrDefault(computer.Value) is not { } asked) return;
 
-        string path = _files.GetArrivedPath(entry.Id, computer), coming = $"{path}.tmp";
-        await connection.ReceiveAsync([new RemoteContentFile(offer.Version, coming)], null, cancellationToken).ConfigureAwait(false);
+        bool hasContents = LacksContents(entry.Info, asked), hasCommit = commits is not null && LacksCommit(entry.Info, asked), hasThreads = LacksThreads(entry.Info, asked);
+        if (!hasContents && !hasCommit && !hasThreads) return;
+
+        RemoteComputerProjectVersion version = await ReceiveVersionAsync(
+            connection, entry, computer, offer, hasCommit && offer.Commits is { Size: <= MaxBytesAtOnce }, hasThreads && offer.Threads is { Size: <= MaxBytesAtOnce },
+            hasGit: commits is not null, isLater: false, cancellationToken).ConfigureAwait(false);
+        if (hasContents) LookAhead(entry, computer, version);
+        if (entry.Problem is ProjectSyncProblem.NoDirectConnection or ProjectSyncProblem.Unsupported or ProjectSyncProblem.Outdated) SetProblem(entry, null);
+        GetPartner(computer).Files.Set();
+    }
+
+    // Gets the documents of a version, and what comes with them. It takes the place of the one that has come before. isLater is set for the
+    // one of two that gets what is too large for an exchange, as both can be on their way at the same time.
+    private async Task<RemoteComputerProjectVersion> ReceiveVersionAsync(
+        RemoteComputerConnection connection, Entry entry, RemotePublicKey computer, RemoteComputerProjectOffer offer, bool withCommits, bool withThreads,
+        bool hasGit, bool isLater, CancellationToken cancellationToken)
+    {
+        string type = isLater ? ".later.tmp" : ".tmp";
+        string path = _files.GetArrivedPath(entry.Id, computer), coming = path + type;
+        string commits = _files.GetCommitsPath(entry.Id, computer), comingCommits = commits + type;
+        string threads = _files.GetTranscriptsPath(entry.Id, computer), comingThreads = threads + type;
+        var files = new List<RemoteContentFile> { new(offer.Version, coming) };
+        if (withCommits) files.Add(new RemoteContentFile(offer.Commits!, comingCommits));
+        if (withThreads) files.Add(new RemoteContentFile(offer.Threads!, comingThreads));
+        if (isLater)
+        {
+            // What an earlier attempt has left can be something else, and comes again anyway.
+            foreach (RemoteContentFile file in files) Delete(file.Path);
+            EnsureRoom(path, files.Sum(GetMissing));
+        }
+
+        await connection.ReceiveAsync(files, null, cancellationToken).ConfigureAwait(false);
         // One that cannot be read is no version.
         RemoteComputerProjectVersion version = await ProjectVersionFile.ReadAsync(coming, cancellationToken).ConfigureAwait(false);
         // Whoever takes in the one before must not get what is known of that one, and the documents of this one.
@@ -524,21 +589,37 @@ internal sealed partial class ProjectSynchronizer
         try
         {
             File.Move(coming, path, overwrite: true);
-            Change(entry, project => project.With(computer.Value, partner => partner with { Arrived = offer.State }));
+            if (withCommits) File.Move(comingCommits, commits, overwrite: true);
+            else Delete(commits);
+            if (withThreads) File.Move(comingThreads, threads, overwrite: true);
+            else Delete(threads);
+            // By now the one before can have been taken in, and have had all of it.
+            Change(entry, project => project.With(computer.Value, partner =>
+            {
+                bool hasCommit = version.History is not null && offer.State.Commit is { } commit && commit != project.Commit && commit != partner.SeenCommit;
+                bool hasThreads = offer.State.Threads is { } told && told != ThreadMerge.GetHash(project.Threads) && told != partner.SeenThreads;
+                return partner with
+                {
+                    // A history that the other computer does not give is not asked for again.
+                    SeenCommit = hasGit && version.History is null && offer.State.Commit is { } own ? own : partner.SeenCommit,
+                    Arrived = ProjectChanges.Compare(project.Changes, offer.State.Changes) is ProjectOrder.Same or ProjectOrder.Newer ? null : offer.State,
+                    Parts = Without(new SyncedParts(
+                        hasCommit ? offer.State.Commit : null, hasCommit ? offer.Commits : null, hasThreads ? offer.State.Threads : null, hasThreads ? offer.Threads : null)),
+                };
+            }));
         }
         finally
         {
             entry.Files.Release();
         }
 
-        LookAhead(entry, computer, version);
-        if (entry.Problem is ProjectSyncProblem.NoDirectConnection or ProjectSyncProblem.Unsupported or ProjectSyncProblem.Outdated) SetProblem(entry, null);
-        GetPartner(computer).Files.Set();
+        return version;
     }
 
-    private static Task<RemoteComputerProjectOffer> AskForOfferAsync(RemoteComputerConnection connection, Entry entry, CancellationToken cancellationToken)
-        => connection.RequestAsync<RemoteComputerProjectParams, RemoteComputerProjectOffer>(
-            RemoteComputerProjectMethods.Capability, RemoteComputerProjectMethods.Get, new RemoteComputerProjectParams(entry.Id), cancellationToken);
+    private static Task<RemoteComputerProjectOffer> AskForOfferAsync(
+        RemoteComputerConnection connection, Entry entry, IReadOnlyList<string>? commits, IReadOnlyDictionary<Guid, string>? threads, CancellationToken cancellationToken)
+        => connection.RequestAsync<RemoteComputerProjectGetParams, RemoteComputerProjectOffer>(
+            RemoteComputerProjectMethods.Capability, RemoteComputerProjectMethods.Get, new RemoteComputerProjectGetParams(entry.Id, commits, threads), cancellationToken);
 
     // Lets the computers know that share a project of this one, unless the user does that by hand.
     private void Tell(Entry entry)
@@ -583,6 +664,24 @@ internal sealed partial class ProjectSynchronizer
             IReadOnlyList<RemoteContent> ahead = entry.Info.Partners.GetValueOrDefault(computer.Value) is { IsAutomatic: true, Arrived: not null }
                 ? entry.Ahead.GetValueOrDefault(computer, []) : [];
             return [.. entry.Info.Awaited.Values.Concat(ahead).DistinctBy(content => content.Sha256)];
+        }
+    }
+
+    // What came with a version and is too large to be got together with it.
+    private IReadOnlyList<RemoteContent> GetLaterParts(Entry entry, RemotePublicKey computer)
+    {
+        lock (_gate)
+        {
+            if (entry.Info.Partners.GetValueOrDefault(computer.Value)?.Parts is not { } parts) return [];
+
+            return
+            [
+                .. new[]
+                {
+                    IsPartHere(parts.Commits, _files.GetCommitsPath(entry.Id, computer)) ? null : parts.Commits,
+                    IsPartHere(parts.Transcripts, _files.GetTranscriptsPath(entry.Id, computer)) ? null : parts.Transcripts,
+                }.OfType<RemoteContent>(),
+            ];
         }
     }
 
@@ -670,7 +769,14 @@ internal sealed partial class ProjectSynchronizer
     }
 
     private Entry? FindLacking(RemotePublicKey computer, IReadOnlySet<Guid>? waiting = null)
-        => GetEntries(computer).FirstOrDefault(entry => waiting?.Contains(entry.Id) != true && entry.Info.File is not null && GetWanted(entry, computer).Count > 0);
+        => GetEntries(computer).FirstOrDefault(entry => waiting?.Contains(entry.Id) != true && entry.Info.File is not null && IsLacking(entry, computer));
+
+    // Something of the version that has come, or of its history and its threads, is not here yet.
+    private bool IsLacking(Entry entry, RemotePublicKey computer)
+        => GetWanted(entry, computer).Count > 0 || GetLaterParts(entry, computer).Count > 0 || GetMedia(entry, computer).Count > 0;
+
+    private static IReadOnlyDictionary<string, RemoteContent> GetMedia(Entry entry, RemotePublicKey computer)
+        => entry.Info.Partners.GetValueOrDefault(computer.Value)?.Media ?? new Dictionary<string, RemoteContent>();
 
     // Something is here that could not be put into its place. On Windows nobody can take the place of a file that is open.
     private static bool HasUnplaced(Entry entry)
@@ -683,16 +789,23 @@ internal sealed partial class ProjectSynchronizer
         string file = entry.Info.File!;
         // What is on this computer already does not have to come over the network.
         RemoteContent[] wanted = [.. GetWanted(entry, partner.Key).OrderBy(content => content.Size)];
-        ILookup<string, string> known = _services.Hashes.FindFiles(wanted.Select(content => content.Sha256).ToHashSet());
-        long total = wanted.Sum(content => content.Size), missing = wanted.Sum(content => GetMissing(file, content)), done = 0, placedAt = Stopwatch.GetTimestamp();
-        if (_services.GetFreeSpace(Path.GetDirectoryName(file)!) is { } space && missing > space - ReservedSpace)
-            throw new RemoteComputerException(RemoteComputerError.StorageFull) { Shortage = new RemoteStorageShortage(missing, Math.Max(0, space - ReservedSpace)) };
+        // The media of earlier versions come last: nobody waits for them.
+        KeyValuePair<string, RemoteContent>[] media = [.. GetMedia(entry, partner.Key).OrderBy(place => place.Value.Size)];
+        bool hasLaterParts = GetLaterParts(entry, partner.Key).Count > 0;
+        ILookup<string, string> known = _services.Hashes.FindFiles(wanted.Concat(media.Select(place => place.Value)).Select(content => content.Sha256).ToHashSet());
+        long total = wanted.Sum(content => content.Size) + media.Sum(place => place.Value.Size), done = 0, placedAt = Stopwatch.GetTimestamp();
+        EnsureRoom(file, wanted.Sum(content => GetMissing(file, content)));
 
+        bool isAny = false;
         try
         {
             Show(0, []);
             // It gives only what it has said to have, and that ends with it.
-            Hear(partner.Key, (await AskForOfferAsync(connection, entry, closing).ConfigureAwait(false)).State);
+            IReadOnlyList<string>? commits = hasLaterParts ? await FindKnownCommitsAsync(entry, closing).ConfigureAwait(false) : null;
+            // Only a thread that is not here comes with the files of its messages.
+            IReadOnlyDictionary<Guid, string>? threads = media.Any(place => IsSentFile(place.Key)) ? new Dictionary<Guid, string>() : hasLaterParts ? FindKnownThreads(entry) : null;
+            RemoteComputerProjectOffer offer = await AskForOfferAsync(connection, entry, commits, threads, closing).ConfigureAwait(false);
+            Hear(partner.Key, offer.State);
             foreach (RemoteContent[] some in Group(wanted))
             {
                 var coming = new List<RemoteContentFile>();
@@ -730,6 +843,22 @@ internal sealed partial class ProjectSynchronizer
                 placedAt = Stopwatch.GetTimestamp();
             }
 
+            if (hasLaterParts)
+            {
+                // By now it can be a later version. Its documents are what the commits belong to.
+                await ReceiveVersionAsync(connection, entry, partner.Key, offer, offer.Commits is not null, offer.Threads is not null, hasGit: commits is not null, isLater: true, closing).ConfigureAwait(false);
+                Track(TakeInAsync(entry));
+                isAny = true;
+            }
+
+            if (media.Length > 0)
+            {
+                // The project is complete without them.
+                EnsureRoom(file, media.Sum(place => GetMissing(new RemoteContentFile(place.Value, place.Key))));
+                await FetchMediaAsync(connection, entry, partner.Key, media, known, Show, size => done += size).ConfigureAwait(false);
+                isAny = true;
+            }
+
             if (entry.Problem is ProjectSyncProblem.NoDirectConnection or ProjectSyncProblem.StorageFull) SetProblem(entry, null);
         }
         finally
@@ -739,7 +868,7 @@ internal sealed partial class ProjectSynchronizer
             partner.News.Set();
         }
 
-        return wanted.Except(GetWanted(entry, partner.Key)).Any();
+        return isAny || wanted.Except(GetWanted(entry, partner.Key)).Any();
 
         void Show(long bytes, IReadOnlyList<RemoteContentFile> group)
         {
@@ -756,12 +885,51 @@ internal sealed partial class ProjectSynchronizer
         }
     }
 
-    // How many bytes of the contents are not on the drive yet. What has come in part goes on where it has ended.
-    private static long GetMissing(string file, RemoteContent content)
+
+    private void EnsureRoom(string file, long missing)
     {
-        var place = new RemoteContentFile(content, ProjectWriter.GetStorePath(file, content.Sha256));
-        return File.Exists(place.Path) ? 0 : new FileInfo(place.PartPath) is { Exists: true } part ? Math.Max(0, content.Size - part.Length) : content.Size;
+        if (_services.GetFreeSpace(Path.GetDirectoryName(file)!) is { } space && missing > space - ReservedSpace)
+            throw new RemoteComputerException(RemoteComputerError.StorageFull) { Shortage = new RemoteStorageShortage(missing, Math.Max(0, space - ReservedSpace)) };
     }
+
+    // Puts the media of earlier versions where Git LFS looks for them.
+    private async Task FetchMediaAsync(
+        RemoteComputerConnection connection, Entry entry, RemotePublicKey computer, KeyValuePair<string, RemoteContent>[] media, ILookup<string, string> known,
+        Action<long, IReadOnlyList<RemoteContentFile>> show, Action<long> finish)
+    {
+        foreach (RemoteContent[] some in Group(media.Select(place => place.Value)))
+        {
+            HashSet<string> hashes = [.. some.Select(content => content.Sha256)];
+            var coming = new List<RemoteContentFile>();
+            foreach ((string path, RemoteContent content) in media.Where(place => hashes.Contains(place.Value.Sha256)))
+            {
+                var place = new RemoteContentFile(content, path) { ExistingFolder = Path.GetDirectoryName(entry.Info.File) };
+                if (File.Exists(place.PartPath) || !await TryCopyAsync(known[content.Sha256], place, _closing.Token).ConfigureAwait(false)) coming.Add(place);
+            }
+
+            show(0, coming);
+            try
+            {
+                if (coming.Count > 0) await connection.ReceiveAsync(coming, new Progress(received => show(received.Done, coming)), _closing.Token).ConfigureAwait(false);
+            }
+            catch (RemoteComputerException ex) when (ex.Error == RemoteComputerError.ContentsChanged)
+            {
+                // It has them no longer either, as after its older versions were combined.
+                _logger.LogInformation(ex, "Another computer does not have all the media of the earlier versions of a project.");
+            }
+
+            finish(some.Sum(content => content.Size));
+        }
+
+        // Those that did not come now do not come later either: every version tells anew what is missing. Others can have been added meanwhile.
+        Change(entry, project => project.With(computer.Value, partner => partner with { Media = partner.Media.Except(media).ToDictionary(SyncedFiles.PathComparer) }));
+    }
+
+    // How many bytes of the contents are not on the drive yet. What has come in part goes on where it has ended.
+    private static long GetMissing(string file, RemoteContent content) => GetMissing(new RemoteContentFile(content, ProjectWriter.GetStorePath(file, content.Sha256)));
+
+    private static long GetMissing(RemoteContentFile place)
+        => File.Exists(place.Path) ? 0 : new FileInfo(place.PartPath) is { Exists: true } part ? Math.Max(0, place.Content.Size - part.Length) : place.Content.Size;
 
     private sealed class Progress(Action<RemoteContentProgress> report) : IProgress<RemoteContentProgress>
     {
@@ -839,7 +1007,8 @@ internal sealed partial class ProjectSynchronizer
             // They are there now, also when the project cannot be read this time.
             project = file;
             Change(entry, info => info with { Awaited = files.Awaited });
-            ProjectReading after = await ProjectReader.ReadAsync(file, files, _services, CancellationToken.None).ConfigureAwait(false);
+            await UpdateSharedFilesAsync(entry).ConfigureAwait(false);
+            ProjectReading after = await ReadProjectAsync(file, files, CancellationToken.None).ConfigureAwait(false);
             lock (_gate) entry.Here = after.Paths.Keys.ToHashSet(StringComparer.Ordinal);
             // The user can also have saved something in the meantime. That is still to be counted by the next one who reads the project.
             if (ProjectVersionFile.GetDocumentsHash(after.Version) == ProjectVersionFile.GetDocumentsHash(before.Version))

@@ -22,7 +22,7 @@
     <!--  A field that shows all of its few choices, with a fill behind the one that is taken, which slides to the next.  -->
     <ControlTheme x:Key="SegmentedTabStrip" TargetType="TabStrip">
         <Setter Property="ItemContainerTheme" Value="{DynamicResource SegmentedTabStripItem}" />
-        <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+        <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
@@ -58,7 +58,7 @@
     <ControlTheme x:Key="SegmentedTabStripItem" TargetType="TabStripItem">
         <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <!--  With the room and the border around it, ButtonPadding, so that the field is as high as a button beside it.  -->
         <Setter Property="Padding" Value="11,2,11,3" />
         <Setter Property="CornerRadius" Value="6" />
@@ -99,22 +99,22 @@
         </Setter>
 
         <Style Selector="^:selected">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
 
         <Style Selector="^:not(:selected)">
             <Style Selector="^:pointerover /template/ Border#PART_LayoutRoot">
-                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
             </Style>
 
             <Style Selector="^:pressed /template/ Border#PART_LayoutRoot">
-                <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
-                <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="Background" Value="{DynamicResource FillPressedBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             </Style>
         </Style>
 
         <Style Selector="^:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 </ResourceDictionary>

@@ -47,7 +47,7 @@
     </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="icons|FluentIcon.critical">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
         </Style>
     </UserControl.Styles>
     <Grid Margin="18" RowDefinitions="Auto,*">
@@ -155,6 +155,24 @@
                 </Border>
 
                 <TextBlock Margin="0,16,0,0"
+                           Text="{x:Static lang:Strings.FileBrowser}"
+                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
+
+                <Border Classes="options-group">
+                    <ctrls:OptionsGroupPanel>
+                        <!--  In the order of FileDoubleClickAction's values.  -->
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.FileDoubleClickAction_Description}" Header="{x:Static lang:SettingsStrings.FileDoubleClickAction}" local:SettingsSyncRow.Keys="Editor.FileDoubleClickAction">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding FileDoubleClickAction.Value}">
+                                    <ComboBoxItem Content="{x:Static lang:Strings.Library_AddAtPlayhead}" />
+                                    <ComboBoxItem Content="{x:Static lang:Strings.FileBrowser_OpenWithDefaultApp}" />
+                                </ComboBox>
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+                    </ctrls:OptionsGroupPanel>
+                </Border>
+
+                <TextBlock Margin="0,16,0,0"
                            Text="{x:Static lang:Strings.Project}"
                            Theme="{StaticResource BodyStrongTextBlockStyle}" />
 
@@ -162,7 +180,7 @@
                     <ctrls:OptionsGroupPanel>
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.DefaultProjectDirectory_Description}" Header="{x:Static lang:SettingsStrings.DefaultProjectDirectory}">
                             <ctrls:OptionsDisplayItem.DescriptionLine>
-                                <TextBlock Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                <TextBlock Foreground="{DynamicResource WarningBrush}"
                                            IsVisible="{CompiledBinding IsDefaultProjectDirectoryMissing.Value}"
                                            Text="{x:Static lang:SettingsStrings.DefaultProjectDirectory_NotFound}"
                                            TextWrapping="Wrap" />
@@ -214,7 +232,7 @@
                            local:SettingsSyncRow.ThisEnvironmentOnly="True" />
                 <SelectableTextBlock Margin="0,0,0,4"
                                      Text="{x:Static lang:SettingsStrings.SharedMediaFolders_Description}"
-                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                     Foreground="{DynamicResource TextSecondaryBrush}"
                                      TextWrapping="Wrap"
                                      local:SettingsSyncRow.ThisEnvironmentOnly="True" />
 
@@ -244,7 +262,7 @@
                                                 </Grid.ColumnDefinitions>
                                                 <Grid Grid.Column="0" VerticalAlignment="Center">
                                                     <TextBlock VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                               Foreground="{DynamicResource WarningBrush}"
                                                                IsVisible="{Binding ShowStateLabel}"
                                                                Text="{x:Static lang:SettingsStrings.SharedMediaFolder_NotOnThisComputer}" />
                                                     <ContentControl HorizontalContentAlignment="Stretch"
@@ -318,11 +336,11 @@
                         <ctrls:OptionsDisplayItem x:Name="HostedListLoadingRow"
                                                   IsVisible="{Binding IsHostedListLoadingRowVisible.Value}">
                             <ctrls:OptionsDisplayItem.Icon>
-                                <icons:FluentIcon Icon="Cloud" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                <icons:FluentIcon Icon="Cloud" Foreground="{DynamicResource TextFaintBrush}" />
                             </ctrls:OptionsDisplayItem.Icon>
                             <ctrls:OptionsDisplayItem.Header>
                                 <TextBlock Text="{x:Static lang:SettingsStrings.SharedMediaFolder_CheckingHostedGit}"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
                             </ctrls:OptionsDisplayItem.Header>
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ctrls:ProgressRing Width="20" Height="20" IsIndeterminate="True" />

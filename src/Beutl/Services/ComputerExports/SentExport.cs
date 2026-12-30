@@ -16,11 +16,17 @@ namespace Beutl.Services.ComputerExports;
 // Another computer of the account that an export can go to.
 internal sealed record ExportComputer(RemotePublicKey Key, string Name);
 
-// What another computer is to export. Scene is a copy, Fonts are those of its project, and Output is the entry of the queue that it
-// is for.
+// What another computer is to export. Output is the entry of the queue that it is for, and SceneId the scene that has the queue.
 internal sealed record SentExportRequest(
-    Guid Output, ExportComputer Computer, string Destination, SceneSnapshot.SceneCapture Scene, Guid SceneId, FontManager Fonts, TimeRange? Range,
-    ComputerExportSettings Settings, string MinAppVersion);
+    Guid Output, ExportComputer Computer, string Destination, Guid SceneId, SentExportSource Source, ComputerExportSettings Settings);
+
+internal abstract record SentExportSource;
+
+// A scene of this computer, which is sent. Scene is a copy, and Fonts are those of its project.
+internal sealed record SceneToSend(SceneSnapshot.SceneCapture Scene, TimeRange? Range, FontManager Fonts, string MinAppVersion) : SentExportSource;
+
+// One that the other computer has itself.
+internal sealed record SceneThere(RemoteComputerExportScene Scene) : SentExportSource;
 
 // Why another computer has not made an export, in the words of the user. Detail is what that computer says itself.
 internal sealed class SentExportException(string message, string? detail = null, Exception? innerException = null) : Exception(message, innerException)
@@ -32,8 +38,7 @@ internal sealed class SentExportException(string message, string? detail = null,
 // editor that asked for it, waits for a computer that is away, and once it is there, the next start of Beutl goes on with it.
 internal sealed class SentExport : IRunningOutput
 {
-    // How much of the whole is done once everything has been sent, and once it has been made.
-    private const double SentRatio = 0.18;
+    // How much of the whole is done once it has been made.
     private const double MadeRatio = 0.9;
     // How often a file may change while it is sent.
     private const int MaxChanges = 3;
@@ -50,6 +55,8 @@ internal sealed class SentExport : IRunningOutput
     private readonly SentExports _owner;
     private readonly SentExportRequest? _request;
     private readonly string _folder;
+    // The same however often the connection asks for it.
+    private readonly Guid _requestId = Guid.NewGuid();
     private readonly ReactivePropertySlim<OutputProgress> _progress = new(new OutputProgress(OutputStage.Running));
     private readonly TaskCompletionSource _sent = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource<(string File, long Bytes)> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -91,11 +98,11 @@ internal sealed class SentExport : IRunningOutput
         else _completion.TrySetException(new SentExportException(result.Error ?? ExportStrings.Failed, result.Detail));
     }
 
-    // What the next start of Beutl has to know of it. Media has the names of the media files by their places in the export, and
-    // Result is there once it has ended.
+    // What the next start of Beutl has to know of it. Media has the names of the media files by their places in the export, Result is
+    // there once it has ended, and IsSceneThere is set when nothing had to be sent.
     internal sealed record Record(
         Guid Id, Guid Output, Guid Scene, string Computer, string ComputerName, string Destination, DateTimeOffset StartedAt,
-        IReadOnlyDictionary<string, string>? Media = null, bool IsStopped = false, JsonObject? Result = null);
+        IReadOnlyDictionary<string, string>? Media = null, bool IsStopped = false, JsonObject? Result = null, bool IsSceneThere = false);
 
     public Record Info { get; private set; }
 
@@ -217,8 +224,29 @@ internal sealed class SentExport : IRunningOutput
         Directory.CreateDirectory(_folder);
         // One of an earlier attempt would stand for this one at the next start.
         Delete(Path.Combine(_folder, SentExports.RecordFile));
+        if (request.Source is SceneToSend scene) await SendAsync(scene, request.Settings).ConfigureAwait(false);
+        else await AskAsync((SceneThere)request.Source, request.Settings).ConfigureAwait(false);
+
+        if (Save()) _sent.TrySetResult();
+        foreach (string file in (ReadOnlySpan<string>)[ComputerExportPackage.ProjectPath, ComputerExportPackage.JobPath])
+            Delete(Path.Combine(_folder, file));
+        Show(OutputStep.Waiting, null);
+    }
+
+    // The other computer has everything, and takes the scene as it is when it hears of this.
+    private Task AskAsync(SceneThere scene, ComputerExportSettings settings) => UseAsync(async connection =>
+    {
+        _isThere = true;
+        return await WatchAsync(connection, connection.RequestAsync<RemoteComputerExportSceneParams, RemoteComputerExport>(
+            RemoteComputerExportMethods.SceneCapability, RemoteComputerExportMethods.StartScene, new RemoteComputerExportSceneParams(
+                Info.Id, _requestId, scene.Scene, settings.FileName, settings.Format, settings.WriteVideo(), settings.WriteAudio(), settings.FrameFit.ToString(),
+                settings.Supersampling, settings.SizeLimit), _token)).ConfigureAwait(false);
+    });
+
+    private async Task SendAsync(SceneToSend scene, ComputerExportSettings settings)
+    {
         ComputerExportPackage package = await Task.Run(() => ComputerExportPackage.Create(
-            request.Scene, request.Range, request.Settings.Format, request.Fonts, request.MinAppVersion)).WaitAsync(_token).ConfigureAwait(false);
+            scene.Scene, scene.Range, settings.Format, scene.Fonts, scene.MinAppVersion)).WaitAsync(_token).ConfigureAwait(false);
         Info = Info with
         {
             Media = package.Files.Where(file => file.Streams is not null).ToDictionary(file => file.Path, file => Path.GetFileName(file.Source)),
@@ -226,7 +254,7 @@ internal sealed class SentExport : IRunningOutput
         for (int changes = 0; ; changes++)
         {
             (RemoteContent job, IReadOnlyList<RemoteContentFile> files) = await package.PackAsync(
-                _folder, request.Settings, _owner.Services.Decoders, _owner.Hashes, _token).ConfigureAwait(false);
+                _folder, settings, _owner.Services.Decoders, _owner.Hashes, _token).ConfigureAwait(false);
             try
             {
                 await UseAsync(async connection =>
@@ -246,11 +274,6 @@ internal sealed class SentExport : IRunningOutput
                 foreach (RemoteContentFile file in files.Where(file => changed.Contains(file.Content.Sha256))) _owner.Hashes.Forget(file.Path);
             }
         }
-
-        if (Save()) _sent.TrySetResult();
-        foreach (string file in (ReadOnlySpan<string>)[ComputerExportPackage.ProjectPath, ComputerExportPackage.JobPath])
-            Delete(Path.Combine(_folder, file));
-        Show(OutputStep.Waiting, null);
     }
 
     private static IReadOnlyList<string>? FindChanged(Exception exception) => exception switch
@@ -547,12 +570,13 @@ internal sealed class SentExport : IRunningOutput
 
     private void Show(OutputStep step, double? ratio, TimeSpan? remaining = null, long done = 0, long total = 0)
     {
+        double sent = Info.IsSceneThere ? 0 : 0.18;
         double whole = step switch
         {
             OutputStep.Preparing => 0,
-            OutputStep.Sending => (ratio ?? 0) * SentRatio,
-            OutputStep.Waiting => SentRatio,
-            OutputStep.Exporting => SentRatio + ((ratio ?? 0) * (MadeRatio - SentRatio)),
+            OutputStep.Sending => (ratio ?? 0) * sent,
+            OutputStep.Waiting => sent,
+            OutputStep.Exporting => sent + ((ratio ?? 0) * (MadeRatio - sent)),
             _ => MadeRatio + ((ratio ?? 0) * (1 - MadeRatio)),
         };
         _progress.Value = new OutputProgress(OutputStage.Running, whole, remaining, new OutputStepProgress(step, ratio, done, total)

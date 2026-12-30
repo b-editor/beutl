@@ -12,13 +12,13 @@
                             Width="56"
                             Height="56"
                             HorizontalAlignment="Center"
-                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                            Background="{DynamicResource BlockFillBrush}"
                             CornerRadius="16"
                             IsVisible="{TemplateBinding Icon, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <!-- An icon keeps its own font size inside a presenter, so the box sizes it instead. -->
                         <Viewbox Width="24" Height="24">
                             <ContentPresenter Content="{TemplateBinding Icon}"
-                                              Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                              Foreground="{DynamicResource AccentTextBrush}" />
                         </Viewbox>
                     </Border>
                     <local:SafeLiveRegionTextBlock Name="PART_Title"
@@ -30,7 +30,7 @@
                                                    TextWrapping="Wrap" />
                     <TextBlock Name="PART_Description"
                                FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                IsVisible="{TemplateBinding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                Text="{TemplateBinding Description}"
                                TextAlignment="Center"

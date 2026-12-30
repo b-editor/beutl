@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Şablon olarak kaydedildi: "{0}".</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Bu dosyayı silmek istiyor musunuz?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Bu öğeyi projeden çıkarmak istiyor musunuz?</value>
   </data>
@@ -435,6 +432,9 @@ Uygulamayı yeniden başlatmak istiyor musunuz?</value>
   </data>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>"{0}" sahne girişine bağlı</value>
+  </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Yalnızca sahnenin bu yerleşiminde değiştirildi</value>
   </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>Bağlanacak özelliğe tıklayarak bir giriş ekleyin. Bir özelliğin menüsündeki "Sahne girişine bağla" seçeneğini de kullanabilirsiniz.</value>

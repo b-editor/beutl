@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
@@ -7,6 +8,7 @@ using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.ViewModels.Tools;
+using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.Export;
@@ -115,7 +117,10 @@ internal sealed partial class ExportPanelViewModel
     {
         string movies = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
         string folder = Preferences.Default.Get(FolderKey, movies);
-        SetFolder(Directory.Exists(folder) ? folder : Directory.Exists(movies) ? movies : Path.GetDirectoryName(Scene.Uri!.LocalPath)!);
+        SetFolder(Directory.Exists(folder) ? folder
+            : Directory.Exists(movies) ? movies
+            : Scene.Uri is { } uri ? Path.GetDirectoryName(uri.LocalPath)!
+            : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         UseSizeOfScene();
         SelectPurpose(Enum.TryParse(Preferences.Default.Get(PurposeKey, ""), out ExportPurpose last) && last < ExportPurpose.Preset ? last : ExportPurpose.Mp4);
     }
@@ -234,14 +239,23 @@ internal sealed partial class ExportPanelViewModel
                 .Select(_ => Unit.Default);
     }
 
+    // The project gives its name to its only scene.
+    private string SceneName
+    {
+        get
+        {
+            if (_elsewhere is not null) return _elsewhere.Name;
+
+            Project? project = Scene.FindHierarchicalParent<Project>();
+            Uri file = project?.Uri is { } uri && project.Items.OfType<ProjectSystem.Scene>().Count() == 1 ? uri : Scene.Uri!;
+            return Path.GetFileNameWithoutExtension(file.LocalPath);
+        }
+    }
+
     // One that the queue still has to write is not taken twice, nor that of media in the scene, which the export would replace.
     private string CreateName()
     {
-        string file = Path.GetFileNameWithoutExtension(Scene.Uri!.LocalPath);
-        Project? project = Scene.FindHierarchicalParent<Project>();
-        string name = project?.Uri is { } uri && project.Items.OfType<ProjectSystem.Scene>().Count() == 1
-            ? Path.GetFileNameWithoutExtension(uri.LocalPath)
-            : file;
+        string name = SceneName;
         name = Purpose.Value switch
         {
             ExportPurpose.YouTube => $"{name} YouTube",
@@ -346,7 +360,7 @@ internal sealed partial class ExportPanelViewModel
     private ControllableEncodingExtension? FindEncoder(string file)
     {
         bool needsFFmpeg = Purpose.Value is ExportPurpose.Editing or ExportPurpose.Gif;
-        return _editor.ExtensionProvider.GetExtensions<ControllableEncodingExtension>()
+        return _editor.GetRequiredService<ExtensionProvider>().GetExtensions<ControllableEncodingExtension>()
             .Where(encoder => encoder.IsSupported(file) && (!needsFFmpeg || encoder is FFmpegControlledEncodingExtension))
             .OrderBy(encoder => encoder is FFmpegControlledEncodingExtension)
             .FirstOrDefault();

@@ -87,8 +87,8 @@
         <!-- The same surface as the tool tabs, so the sidebar reads as one of the panels. -->
         <Border x:Name="pane"
                 HorizontalAlignment="Left"
-                Background="{DynamicResource DockSurfacePanelBrush}"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                Background="{DynamicResource SurfacePanelBrush}"
+                BorderBrush="{DynamicResource LineDividerBrush}"
                 BorderThickness="0,0,1,0"
                 ClipToBounds="True"
                 IsVisible="False">
@@ -164,9 +164,14 @@
                                         <ui:FAMenuFlyoutItem Click="DeleteFromDisk_Click"
                                                              Tag="deleteFromDisk"
                                                              Text="{x:Static lang:Strings.DeleteFromDiskMenu}" />
-                                        <ui:FAMenuFlyoutItem Click="DeleteHostedRepository_Click"
-                                                             IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                             Text="{x:Static lang:Strings.HostedGit_DeleteRepositoryMenu}" />
+                                        <ui:FAMenuFlyoutItem Click="DeleteHostedRepository_Click" Text="{x:Static lang:Strings.HostedGit_DeleteRepositoryMenu}">
+                                            <ui:FAMenuFlyoutItem.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                                    <Binding Path="IsInCloud" />
+                                                    <Binding Path="IsLocalCopy.Value" />
+                                                </MultiBinding>
+                                            </ui:FAMenuFlyoutItem.IsVisible>
+                                        </ui:FAMenuFlyoutItem>
                                     </ui:FAMenuFlyout>
                                 </Setter>
                             </Style>
@@ -187,19 +192,19 @@
                                     <Border Width="48"
                                             Height="27"
                                             VerticalAlignment="Center"
-                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                            Background="{DynamicResource BlockFillBrush}"
                                             ClipToBounds="True"
                                             CornerRadius="4">
                                         <Panel>
                                             <icons:FluentIcon FontSize="14"
-                                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                              Foreground="{DynamicResource TextFaintBrush}"
                                                               Icon="VideoClip"
                                                               IsVisible="{CompiledBinding HasNoThumbnail.Value}" />
-                                            <Border Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                            <Border Background="{DynamicResource AccentBrush}"
                                                     IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}"
                                                     Opacity="0.10" />
                                             <icons:FluentIcon FontSize="14"
-                                                              Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                              Foreground="{DynamicResource AccentTextBrush}"
                                                               Icon="CloudArrowDown"
                                                               IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}" />
                                             <Image RenderOptions.BitmapInterpolationMode="HighQuality"
@@ -211,20 +216,20 @@
                                         <TextBlock Text="{CompiledBinding Name}"
                                                    TextTrimming="CharacterEllipsis"
                                                    TextWrapping="NoWrap" />
-                                        <!-- Where the project comes from, as the start screen's list shows it. -->
+                                        <!-- That it is a copy of one in the cloud, as the start screen's list shows it. -->
                                         <DockPanel>
                                             <StackPanel Margin="0,0,8,0"
                                                         DockPanel.Dock="Left"
-                                                        IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                        IsVisible="{CompiledBinding IsLocalCopy.Value}"
                                                         Orientation="Horizontal"
                                                         Spacing="4">
                                                 <icons:FluentIcon VerticalAlignment="Center"
                                                                   FontSize="12"
-                                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                                  Icon="{CompiledBinding RepositoryIcon}" />
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                  Icon="HardDrive" />
                                                 <TextBlock VerticalAlignment="Center"
                                                            FontSize="12"
-                                                           Text="{CompiledBinding RepositoryLabel.Value}"
+                                                           Text="{x:Static lang:Strings.HostedGit_ClonedProject}"
                                                            Theme="{StaticResource LabelTextBlockStyle}" />
                                             </StackPanel>
                                             <!-- The folder, or what there is to say about other computers in its place. -->
@@ -252,9 +257,9 @@
                                 Spacing="8">
                         <icons:FluentIcon HorizontalAlignment="Left"
                                           FontSize="24"
-                                          Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                          Foreground="{DynamicResource TextFaintBrush}"
                                           Icon="VideoClip" />
-                        <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                    Text="{x:Static lang:Strings.ProjectList_Empty}"
                                    TextWrapping="Wrap" />
                     </StackPanel>

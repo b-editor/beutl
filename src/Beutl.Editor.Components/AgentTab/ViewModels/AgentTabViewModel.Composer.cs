@@ -21,9 +21,14 @@ internal sealed partial class AgentTabViewModel
         set
         {
             if (Set(ref field, value))
+            {
+                Notify(nameof(ShowsSceneContext));
                 MarkDraftChanged();
+            }
         }
     } = true;
+
+    public bool ShowsSceneContext => IsHere && IncludeSceneContext;
 
     public string? Prompt
     {
@@ -55,7 +60,7 @@ internal sealed partial class AgentTabViewModel
         && string.IsNullOrEmpty(Prompt) ? _controller?.PredictedMessage : null;
 
     public string? PredictedMessageHelp => PredictedMessage is { } message ? string.Format(AgentStrings.PredictedMessageHelp, message) : null;
-    public bool CanStop => _controller is { IsRunning: true, IsStopping: false };
+    public bool CanStop => IsReachable && _controller is { IsRunning: true, IsStopping: false };
     public AgentComposerSendKey ComposerSendKey => _host.ComposerSendKey;
     private bool HasPromptContent => !string.IsNullOrWhiteSpace(Prompt) || HasNotes || _attachments.Any(item => item.IsPastedText);
     private bool HasContextCommand => ContextCommand(Prompt) is not null;

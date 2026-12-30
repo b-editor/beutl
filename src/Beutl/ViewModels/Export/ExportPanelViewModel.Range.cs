@@ -112,6 +112,12 @@ internal sealed partial class ExportPanelViewModel
         Thumbnail.Show(time, output, draft.FrameFit.Value);
     }
 
+    private void RenewThumbnail()
+    {
+        _picture = default;
+        UpdateThumbnail();
+    }
+
     // What the picture shows, so that the settings that change nothing of it leave it alone.
     private (int, MediaTime, PixelSize, FrameFitMode) _picture;
 }

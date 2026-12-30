@@ -21,7 +21,8 @@ internal sealed partial class ExportPanelViewModel
     // Extensions can be turned on and off while Beutl runs.
     private void UpdateExtensionPurposes()
     {
-        OutputExtension[] extensions = [.. _service.Extensions.Where(extension => extension is not SceneOutputExtension)];
+        // They would get a scene with nothing in it.
+        OutputExtension[] extensions = _elsewhere is not null ? [] : [.. _service.Extensions.Where(extension => extension is not SceneOutputExtension)];
         ExportPurposeViewModel[] shown = [.. Purposes.Where(purpose => purpose.Extension is not null)];
         if (shown.Select(purpose => purpose.Extension).SequenceEqual(extensions)) return;
 

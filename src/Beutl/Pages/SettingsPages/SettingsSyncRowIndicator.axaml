@@ -22,7 +22,7 @@
                 IsVisible="{CompiledBinding IsBadgeVisible.Value}"
                 ToolTip.Tip="{CompiledBinding BadgeTip.Value}">
             <icons:FluentIcon FontSize="16"
-                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                              Foreground="{DynamicResource TextSecondaryBrush}"
                               Icon="Laptop" />
         </Border>
 
@@ -40,7 +40,7 @@
                 Theme="{StaticResource TransparentButton}"
                 ToolTip.Tip="{x:Static lang:SettingsStrings.SettingsScope_Differs}">
             <icons:FluentIcon FontSize="16"
-                              Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                              Foreground="{DynamicResource AccentTextBrush}"
                               Icon="Layer" />
             <Button.Flyout>
                 <Flyout FlyoutPresenterTheme="{StaticResource CompactFlyoutPresenterTheme}" Placement="BottomEdgeAlignedLeft">
@@ -58,7 +58,7 @@
                                     <!--  A row that edits several settings names each one.  -->
                                     <TextBlock Margin="16,4,16,0"
                                                FontSize="12"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                IsVisible="{CompiledBinding HasTitle}"
                                                Text="{CompiledBinding Title}"
                                                TextTrimming="CharacterEllipsis" />
@@ -79,12 +79,12 @@
                                                             <TextBlock Grid.Column="1"
                                                                        VerticalAlignment="Center"
                                                                        FontSize="12"
-                                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                                        Text="{CompiledBinding KindText}" />
                                                             <icons:FluentIcon Grid.Column="2"
                                                                               VerticalAlignment="Center"
                                                                               FontSize="12"
-                                                                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                              Foreground="{DynamicResource TextSecondaryBrush}"
                                                                               Icon="ChevronRight" />
                                                         </Grid>
                                                         <Button.Flyout>
@@ -106,7 +106,7 @@
                                                         <TextBlock Grid.Column="1"
                                                                    VerticalAlignment="Center"
                                                                    FontSize="12"
-                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                                    Text="{CompiledBinding KindText}" />
                                                     </Grid>
 
@@ -119,12 +119,12 @@
                                                                       ToolTip.Tip="{CompiledBinding OsName}">
                                                                     <icons:FluentIcon VerticalAlignment="Center"
                                                                                       FontSize="14"
-                                                                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                                      Foreground="{DynamicResource TextSecondaryBrush}"
                                                                                       Icon="{CompiledBinding Icon}" />
                                                                     <TextBlock Grid.Column="1"
                                                                                VerticalAlignment="Center"
                                                                                FontSize="12"
-                                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                                                Text="{CompiledBinding DisplayName}"
                                                                                TextTrimming="CharacterEllipsis" />
                                                                 </Grid>
@@ -137,7 +137,7 @@
                                     </ItemsControl>
 
                                     <Separator Height="1"
-                                               Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                               Background="{DynamicResource LineDividerBrush}"
                                                IsVisible="{CompiledBinding CanUseDefault}" />
 
                                     <Button Classes="use-default"

@@ -8,6 +8,7 @@ namespace Beutl.Services.ProjectSync;
 // about it. Used on the UI thread.
 internal sealed class ProjectSyncNotices : IDisposable
 {
+    private const string LfsPage = "https://git-lfs.com/";
     private readonly ILogger _logger = Log.CreateLogger<ProjectSyncNotices>();
     private readonly ProjectSynchronizer _synchronizer;
     private readonly ProjectSyncOverview _overview;
@@ -31,6 +32,8 @@ internal sealed class ProjectSyncNotices : IDisposable
         // The other computer has changed it, and this one has it open or does not take changes in by itself.
         New,
         OpenThere,
+        // The version history cannot come.
+        NoLfs,
     }
 
     // Version is what the other computer has. The user hears again when that is another one.
@@ -85,7 +88,11 @@ internal sealed class ProjectSyncNotices : IDisposable
         if (_file is not { } file) return;
 
         IReadOnlyList<SyncedStatus> statuses = _overview.GetStatuses(file, _canonicalFile);
-        Subject[] subjects = [.. statuses.Select(Find).OfType<Subject>()];
+        Subject[] subjects =
+        [
+            .. statuses.Select(Find).OfType<Subject>(),
+            .. statuses.Where(status => status is { NeedsLfs: true, State: not SyncedState.Both }).Select(status => new Subject(Kind.NoLfs, status.Computer, "")),
+        ];
         _isOpening = false;
         // That it is open there matters at the beginning, and until it is closed there.
         foreach (Subject subject in _shown.Keys.Where(subject => !subjects.Contains(subject)
@@ -124,6 +131,9 @@ internal sealed class ProjectSyncNotices : IDisposable
                     new NotificationAction(SyncStrings.TakeIn, () => Run(subject, () => _commands.SynchronizeAsync(file, subject.Computer))) { IsPrimary = true },
                     new NotificationAction(SyncStrings.NotNow, () => _read.Add(subject)),
                 ]),
+            Kind.NoLfs => new Notification(
+                string.Format(SyncStrings.NoLfs_Title, name), SyncStrings.NoLfs_Message, NotificationType.Warning,
+                Actions: [new NotificationAction(SyncStrings.DownloadLfs, () => AppUpdateController.OpenUrl(_notifications, LfsPage))]),
             _ => new Notification(
                 string.Format(SyncStrings.OpenThere_Title, name), SyncStrings.OpenThere_Message,
                 Actions: [new NotificationAction(SyncStrings.GoOnHere, () => _read.Add(subject))]),
@@ -149,8 +159,10 @@ internal sealed class ProjectSyncNotices : IDisposable
 
         var shown = new CancellationTokenSource();
         _undo[file] = (version, shown);
+        bool hasHistory = _synchronizer.GetStatuses(file).Any(status => status.Computer.Equals(computer) && status.HasHistory);
         _notifications.Show(new Notification(
-            string.Format(SyncStrings.TakenIn, _overview.GetName(computer)), SyncStrings.TakenIn_Message, Expiration: TimeSpan.FromSeconds(10),
+            string.Format(SyncStrings.TakenIn, _overview.GetName(computer)), hasHistory ? SyncStrings.TakenIn_History_Message : SyncStrings.TakenIn_Message,
+            Expiration: TimeSpan.FromSeconds(10),
             Actions: [new NotificationAction(Strings.Undo, () => Undo(file, computer, version))])
         {
             CancellationToken = shown.Token,

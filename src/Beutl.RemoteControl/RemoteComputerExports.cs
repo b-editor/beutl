@@ -5,8 +5,8 @@ using System.Text.Json.Serialization;
 namespace Beutl.RemoteControl;
 
 // Exports that a linked computer makes for the client. The client sends what an export is made from as contents
-// (RemoteContentMethods), with a RemoteComputerExportJob that says what each of them is. From the start on the host goes
-// on by itself, whether the client stays or not, and keeps what came of it for a day.
+// (RemoteContentMethods), with a RemoteComputerExportJob that says what each of them is, or names a scene of the host. From the
+// start on the host goes on by itself, whether the client stays or not, and keeps what came of it for a day.
 public static class RemoteComputerExportMethods
 {
     public const string Capability = "computers.exports";
@@ -26,6 +26,12 @@ public static class RemoteComputerExportMethods
     public const string Remove = "computers/exports/remove";
     // Notification from the host: RemoteComputerExport.
     public const string Changed = "computers/exports/changed";
+
+    // The host also exports the scenes that it has itself, and checks them: RemoteComputerExportNeeds.Scene.
+    public const string SceneCapability = "computers.exports.scenes";
+    // Request: RemoteComputerExportSceneParams; result: RemoteComputerExport. The same request again changes nothing. From then on it is an
+    // export like the others.
+    public const string StartScene = "computers/exports/startScene";
 }
 
 [Description("The parameters of computers/exports/check: what an export needs of the host. Nothing has been sent for it yet.")]
@@ -33,7 +39,19 @@ public sealed record RemoteComputerExportNeeds(
     [property: Description("The oldest version of Beutl that can read the project.")] string MinAppVersion,
     [property: Description("The types that the project file names, as it writes them.")] IReadOnlyList<string> Types,
     [property: Description("The endings of the media files, such as \".mov\".")] IReadOnlyList<string> MediaTypes,
-    [property: Description("What the export writes.")] RemoteComputerExportFormat Format);
+    [property: Description("What the export writes.")] RemoteComputerExportFormat Format,
+    [property: Description("The scene, when it is one of the host, which then looks for its media instead; absent for one that the client sends.")] RemoteComputerExportScene? Scene = null);
+
+[Description("A part of a scene.")]
+public sealed record RemoteComputerExportRange(
+    [property: Description("Where it starts, in seconds from the scene's start.")] double Start,
+    [property: Description("Its length in seconds.")] double Length);
+
+[Description("A scene that the host has itself.")]
+public sealed record RemoteComputerExportScene(
+    [property: Description("The project's ID from projects/list.")] string ProjectId,
+    [property: Description("The scene's path from projects/open.")] string Scene,
+    [property: Description("The part that is exported; absent for all of it.")] RemoteComputerExportRange? Range = null);
 
 [Description("The result of computers/exports/check.")]
 public sealed record RemoteComputerExportProblems(
@@ -50,7 +68,7 @@ public enum RemoteComputerExportProblemKind
     [JsonStringEnumMemberName("component")] Component,
     // The host cannot write the format.
     [JsonStringEnumMemberName("format")] Format,
-    // Names has the paths of the files that the host cannot open.
+    // Names has the paths of the files that the host cannot open, and only their names for a scene of its own.
     [JsonStringEnumMemberName("media")] Media,
     // The drive of the host is full.
     [JsonStringEnumMemberName("storage")] Storage,
@@ -156,6 +174,19 @@ public sealed record RemoteComputerExportJob(
 public sealed record RemoteComputerExportStartParams(
     [property: Description("The export's ID, which the client chooses.")] Guid Id,
     [property: Description("The contents of a RemoteComputerExportJob.")] RemoteContent Job);
+
+[Description("The parameters of computers/exports/startScene. The host exports the scene as it is when it gets them.")]
+public sealed record RemoteComputerExportSceneParams(
+    [property: Description("The export's ID, which the client chooses.")] Guid Id,
+    [property: Description("Another one each time that the user asks for the export. The same one again gets what has begun, also when the scene has changed since.")] Guid Request,
+    [property: Description("The scene that is exported.")] RemoteComputerExportScene Scene,
+    [property: Description("The name of the file that the export writes.")] string FileName,
+    [property: Description("What the export writes.")] RemoteComputerExportFormat Format,
+    [property: Description("The settings that the client's encoder has for the picture, as it writes them.")] JsonElement? VideoSettings = null,
+    [property: Description("The settings that the client's encoder has for the sound, as it writes them.")] JsonElement? AudioSettings = null,
+    [property: Description("How the frames of the scene fill a picture with another aspect ratio: \"Letterbox\", \"Crop\" or \"BlurredBackground\".")] string FrameFit = "Letterbox",
+    [property: Description("How many times larger the scene is rendered in each direction.")] int Supersampling = 1,
+    [property: Description("How many bytes the file may have; absent for any number.")] long? SizeLimit = null);
 
 [Description("The parameters of computers/exports/status and computers/exports/remove.")]
 public sealed record RemoteComputerExportParams(

@@ -12,7 +12,7 @@ internal readonly record struct PreviewPlaybackState(long Revision, string Json)
 internal sealed class PreviewTransport : IAsyncDisposable
 {
     private static readonly ConcurrentDictionary<long, Peer> Registrations = new();
-    private static readonly NativeCallback Callback = OnNativeEvent;
+    private static readonly PreviewNative.EventCallback Callback = OnNativeEvent;
     private static long s_nextToken;
     private readonly object _gate = new();
     private readonly Dictionary<string, Peer> _peers = [];
@@ -25,7 +25,7 @@ internal sealed class PreviewTransport : IAsyncDisposable
     internal PreviewTransport(Action<PreviewTransportEvent> message, Func<IntPtr, string, int>? sendPlayback = null)
     {
         _message = message;
-        _sendPlayback = sendPlayback ?? Playback;
+        _sendPlayback = sendPlayback ?? PreviewNative.Playback;
         _eventTask = ProcessEventsAsync();
     }
 
@@ -40,16 +40,11 @@ internal sealed class PreviewTransport : IAsyncDisposable
             var peer = new Peer(this, id, connectionId, hdr, Interlocked.Increment(ref s_nextToken));
             Registrations[peer.Token] = peer;
             _peers[id] = peer;
-            var ice = servers.SelectMany(server => server.Urls.Select(url => new NativeIceServer
-            {
-                Url = url,
-                Username = server.Username,
-                Password = server.Credential
-            })).ToArray();
-            peer.Handle = Create(sdp, hdr ? 1 : 0, relayOnly ? 1 : 0, ice, ice.Length, peer.Token, Callback);
+            PreviewNative.IceServer[] ice = PreviewNative.Describe(servers);
+            peer.Handle = PreviewNative.Create(sdp, hdr ? 1 : 0, relayOnly ? 1 : 0, ice, ice.Length, peer.Token, Callback);
             if (peer.Handle == IntPtr.Zero)
             {
-                error = Marshal.PtrToStringUTF8(Error()) == "hdr-unavailable" ? "hdr-unavailable" : "negotiation-failed";
+                error = PreviewNative.ReadError() == "hdr-unavailable" ? "hdr-unavailable" : "negotiation-failed";
                 Remove(id);
             }
         }
@@ -64,7 +59,7 @@ internal sealed class PreviewTransport : IAsyncDisposable
         lock (_gate)
         {
             if (!_peers.TryGetValue(id, out var peer) || peer.ConnectionId != connectionId || peer.Handle == IntPtr.Zero) return;
-            if (Candidate(peer.Handle, candidate, mid) != 0)
+            if (PreviewNative.Candidate(peer.Handle, candidate, mid) != 0)
                 _events.Writer.TryWrite((peer, PreviewTransportEventKind.State, "failed", ""));
         }
     }
@@ -75,7 +70,7 @@ internal sealed class PreviewTransport : IAsyncDisposable
         {
             foreach (var peer in _peers.Values)
                 if (peer.Handle != IntPtr.Zero && (!video || peer.Hdr == hdr) &&
-                    Send(peer.Handle, video ? 1 : 0, data, data.Length, timestamp) != 0)
+                    PreviewNative.Send(peer.Handle, video ? 1 : 0, data, data.Length, timestamp) != 0)
                     _events.Writer.TryWrite((peer, PreviewTransportEventKind.State, "failed", ""));
         }
     }
@@ -86,7 +81,7 @@ internal sealed class PreviewTransport : IAsyncDisposable
         {
             if (!_peers.Remove(id, out var peer)) return;
             Registrations.TryRemove(peer.Token, out _);
-            if (peer.Handle != IntPtr.Zero) { Delete(peer.Handle); peer.Handle = IntPtr.Zero; }
+            if (peer.Handle != IntPtr.Zero) { PreviewNative.Delete(peer.Handle); peer.Handle = IntPtr.Zero; }
         }
     }
 
@@ -97,7 +92,7 @@ internal sealed class PreviewTransport : IAsyncDisposable
         {
             if (!_peers.TryGetValue(id, out var peer) || peer.ConnectionId != connectionId || peer.Handle == IntPtr.Zero)
                 return false;
-            return Control(peer.Handle, frame) == 0;
+            return PreviewNative.Control(peer.Handle, frame) == 0;
         }
     }
 
@@ -146,31 +141,4 @@ internal sealed class PreviewTransport : IAsyncDisposable
         internal IntPtr Handle;
         internal long PlaybackRevision;
     }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativeIceServer
-    {
-        [MarshalAs(UnmanagedType.LPUTF8Str)] internal string Url;
-        [MarshalAs(UnmanagedType.LPUTF8Str)] internal string? Username;
-        [MarshalAs(UnmanagedType.LPUTF8Str)] internal string? Password;
-    }
-
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void NativeCallback(long token, int kind, IntPtr value, IntPtr mid);
-    private const string Library = "BeutlDataChannel";
-    [DllImport(Library, EntryPoint = "beutl_rtc_create", CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr Create([MarshalAs(UnmanagedType.LPUTF8Str)] string sdp, int hdr, int relayOnly,
-        [In] NativeIceServer[] servers, int count, long token, NativeCallback callback);
-    [DllImport(Library, EntryPoint = "beutl_rtc_candidate", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int Candidate(IntPtr peer, [MarshalAs(UnmanagedType.LPUTF8Str)] string candidate, [MarshalAs(UnmanagedType.LPUTF8Str)] string mid);
-    [DllImport(Library, EntryPoint = "beutl_rtc_send", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int Send(IntPtr peer, int video, [In] byte[] data, int size, uint timestamp);
-    [DllImport(Library, EntryPoint = "beutl_rtc_delete", CallingConvention = CallingConvention.Cdecl)]
-    private static extern void Delete(IntPtr peer);
-    [DllImport(Library, EntryPoint = "beutl_rtc_control", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int Control(IntPtr peer, [MarshalAs(UnmanagedType.LPUTF8Str)] string frame);
-    [DllImport(Library, EntryPoint = "beutl_rtc_playback", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int Playback(IntPtr peer, [MarshalAs(UnmanagedType.LPUTF8Str)] string state);
-    [DllImport(Library, EntryPoint = "beutl_rtc_error", CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr Error();
 }

@@ -4,7 +4,7 @@ namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
 internal sealed partial class AgentTabViewModel
 {
-    public bool CanManageContext => CanManageSelected && _controller?.CanConfigure == true;
+    public bool CanManageContext => IsHere && CanManageSelected && _controller?.CanConfigure == true;
     // A new thread shows it for the limits of the provider's plan, once they are known.
     public bool ShowContextMeter => Transcript.ContextUsage is not null || HasUsageLimits;
     public bool ShowContextMeterLabel => Transcript.ContextUsage is not null || ShowEmptyState;

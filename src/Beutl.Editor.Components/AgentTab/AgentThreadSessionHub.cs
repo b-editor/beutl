@@ -138,7 +138,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     private readonly Dictionary<Guid, AgentThreadController> _controllers = [];
     // The threads that ran here, whose provider sessions may still be open: each has a process that works in the project's
     // folder.
-    private readonly Dictionary<Guid, AgentRuntimeManager> _sessions = [];
+    private readonly Dictionary<Guid, IAgentRuntime> _sessions = [];
     private readonly Dictionary<Guid, int> _viewers = [];
     // The tabs that show each controller. An idle controller that no tab shows is released, so its transcript can go.
     private readonly Dictionary<Guid, int> _shown = [];
@@ -174,11 +174,28 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
 
     public bool HasSessions => _sessions.Count > 0;
     public bool HasScheduledMessages => _controllers.Values.Any(controller => controller.HasScheduledMessages);
+    public bool HasQueuedMessages => _controllers.Values.Any(controller => controller.QueuedMessages.Count > 0);
+
+    // Takes the place of other sessions of the project. The messages that wait in their threads go on waiting in these ones, but for those
+    // of a thread that is gone. threads are the ones that there are.
+    public async Task TakeOverAsync(
+        IAgentWorkspaceHost host, AgentProjectThreadSessions before, IReadOnlyList<AgentThreadMetadata> threads, CancellationToken cancellationToken)
+    {
+        // Each has to know first of the turn that runs in its thread.
+        foreach (var thread in threads.Where(thread => before.Find(thread.Id) is { QueuedMessages.Count: > 0 }))
+            await GetOrCreate(host, thread.Id).LoadAsync(thread, cancellationToken);
+        // Nothing is waited for from here on, so that no message is sent by both.
+        foreach (var thread in threads)
+        {
+            if (before.Find(thread.Id) is { QueuedMessages.Count: > 0 } controller)
+                GetOrCreate(host, thread.Id).TakeOver(controller);
+        }
+    }
 
     // Whether the project's sessions are closing, so no agent should go on in it by itself.
     public bool IsLeaving { get; private set; }
 
-    public void TrackSession(AgentRuntimeManager runtime, Guid threadId) => _sessions[threadId] = runtime;
+    public void TrackSession(IAgentRuntime runtime, Guid threadId) => _sessions[threadId] = runtime;
 
     public void Leave(string reason)
     {
@@ -207,7 +224,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // Each closes once its running turn has ended.
     private Task CloseSessionsAsync()
     {
-        KeyValuePair<Guid, AgentRuntimeManager>[] sessions = [.. _sessions];
+        KeyValuePair<Guid, IAgentRuntime>[] sessions = [.. _sessions];
         _sessions.Clear();
         return Task.WhenAll(sessions.Select(session => session.Value.CloseSessionAsync(path, session.Key)));
     }
@@ -265,7 +282,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // Whether the thread is being given a new title.
     public bool IsNaming(Guid threadId) => _naming.Contains(threadId);
 
-    public async Task RegenerateTitleAsync(AgentRuntimeManager runtime, Guid threadId, AgentProviderDescriptor provider)
+    public async Task RegenerateTitleAsync(IAgentRuntime runtime, Guid threadId, AgentProviderDescriptor provider)
     {
         if (!_naming.Add(threadId))
             return;
@@ -372,7 +389,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     }
 
     public Task MarkReadAsync(
-        AgentRuntimeManager runtime, Guid threadId, CancellationToken cancellationToken, DateTimeOffset? observedThrough = null)
+        IAgentRuntime runtime, Guid threadId, CancellationToken cancellationToken, DateTimeOffset? observedThrough = null)
     {
         Task work = MarkReadCoreAsync(runtime, threadId, cancellationToken, observedThrough);
         TrackMetadataWork(work);
@@ -401,7 +418,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     }
 
     private async Task MarkReadCoreAsync(
-        AgentRuntimeManager runtime, Guid threadId, CancellationToken cancellationToken, DateTimeOffset? observedThrough)
+        IAgentRuntime runtime, Guid threadId, CancellationToken cancellationToken, DateTimeOffset? observedThrough)
     {
         try
         {

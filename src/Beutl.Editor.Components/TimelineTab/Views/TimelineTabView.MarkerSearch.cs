@@ -43,7 +43,7 @@ public sealed partial class TimelineTabView
         {
             Text = Strings.MarkerSearch_Empty,
             Margin = new Thickness(4),
-            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorSecondaryBrush"),
+            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextSecondaryBrush"),
         };
         var panel = new StackPanel { Width = 280, Spacing = 8, Children = { search, results, empty } };
         var flyout = new Flyout { Content = panel, Placement = PlacementMode.BottomEdgeAlignedLeft };
@@ -140,7 +140,7 @@ public sealed partial class TimelineTabView
                     Text = $"{time} · {source}",
                     FontSize = 12,
                     TextTrimming = TextTrimming.CharacterEllipsis,
-                    [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorSecondaryBrush"),
+                    [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextSecondaryBrush"),
                 },
             },
         };

@@ -39,13 +39,13 @@
         <StackPanel XYFocus.NavigationModes="Keyboard">
             <TextBlock Margin="8,8,8,4"
                        FontSize="12"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
                        Text="{Binding Name}"
                        TextTrimming="CharacterEllipsis" />
             <ItemsControl ItemTemplate="{StaticResource ChoiceTemplate}" ItemsSource="{Binding Frequent}" />
             <Border Height="1"
                     Margin="8,4"
-                    Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+                    Background="{DynamicResource LineDividerBrush}"
                     IsVisible="{Binding HasOthers}" />
             <ItemsControl ItemTemplate="{StaticResource ChoiceTemplate}" ItemsSource="{Binding Others}" />
         </StackPanel>

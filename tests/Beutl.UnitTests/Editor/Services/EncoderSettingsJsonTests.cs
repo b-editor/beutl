@@ -116,8 +116,10 @@ public class EncoderSettingsJsonTests
         });
     }
 
-    [Test]
-    public void PopulateAudioPreset_ThatAppliesSampleRate_AppliesIt()
+    [TestCase(2, true, 48000, 192_000)]
+    [TestCase(6, false, 44100, 576_000)]
+    public void PopulateAudioPreset_AppliesTheSampleRateOnlyWhenAsked(
+        int channels, bool appliesSampleRate, int sampleRate, int bitrate)
     {
         var preset = new AudioEncoderSettings
         {
@@ -128,17 +130,17 @@ public class EncoderSettingsJsonTests
         var target = new AudioEncoderSettings
         {
             SampleRate = { Value = 44100 },
-            Channels = { Value = 2 },
+            Channels = { Value = channels },
             Bitrate = { Value = 128_000 }
         };
 
-        EncoderSettingsJson.PopulateAudioPreset(target, EncoderSettingsJson.Serialize(preset)!, appliesSampleRate: true);
+        EncoderSettingsJson.PopulateAudioPreset(target, EncoderSettingsJson.Serialize(preset)!, appliesSampleRate);
 
         Assert.Multiple(() =>
         {
-            Assert.That(target.SampleRate.Value, Is.EqualTo(48000));
-            Assert.That(target.Channels.Value, Is.EqualTo(2));
-            Assert.That(target.Bitrate.Value, Is.EqualTo(192_000));
+            Assert.That(target.SampleRate.Value, Is.EqualTo(sampleRate));
+            Assert.That(target.Channels.Value, Is.EqualTo(channels));
+            Assert.That(target.Bitrate.Value, Is.EqualTo(bitrate));
         });
     }
 
@@ -186,33 +188,6 @@ public class EncoderSettingsJsonTests
 
         Assert.That(target.SampleRate.Value, Is.EqualTo(44100));
         Assert.That(target.Channels.Value, Is.EqualTo(2));
-    }
-
-    [Test]
-    public void PopulateAudioPreset_PreservesSampleRateAndChannels()
-    {
-        var preset = new AudioEncoderSettings
-        {
-            SampleRate = { Value = 48000 },
-            Channels = { Value = 1 },
-            Bitrate = { Value = 96_000 }
-        };
-        var target = new AudioEncoderSettings
-        {
-            SampleRate = { Value = 44100 },
-            Channels = { Value = 6 },
-            Bitrate = { Value = 128_000 }
-        };
-
-        EncoderSettingsJson.PopulateAudioPreset(
-            target, EncoderSettingsJson.Serialize(preset)!, appliesSampleRate: false);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(target.SampleRate.Value, Is.EqualTo(44100));
-            Assert.That(target.Channels.Value, Is.EqualTo(6));
-            Assert.That(target.Bitrate.Value, Is.EqualTo(576_000));
-        });
     }
 
     [Test]

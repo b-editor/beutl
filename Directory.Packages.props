@@ -30,7 +30,7 @@
     <PackageVersion Include="Silk.NET.Shaderc.Native" Version="2.23.0" />
     <PackageVersion Include="Silk.NET.Assimp" Version="2.23.0" />
     <PackageVersion Include="Ultz.Native.Assimp" Version="6.0.2" />
-    <!-- The version Avalonia.FreeDesktop depends on. -->
+    <!-- Not older than the version Avalonia.FreeDesktop depends on. 0.95.2 has every member that 12.2.2 calls. -->
     <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <PackageVersion Include="Svg.Controls.Skia.Avalonia" Version="12.2.0.2" />
     <PackageVersion Include="Svg.Skia" Version="6.0.0" />
@@ -95,7 +95,7 @@
     <PackageVersion Include="Dock.Avalonia.Themes.Fluent" Version="12.2.0" />
     <PackageVersion Include="Refit" Version="18.2.1" />
     <PackageVersion Include="Refit.Reflection" Version="18.2.1" />
-    <PackageVersion Include="Roslynator.Analyzers" Version="5.1.0" />
+    <PackageVersion Include="Roslynator.Analyzers" Version="5.1.1" />
     <PackageVersion Include="Serilog.Extensions.Logging" Version="11.0.1" />
     <PackageVersion Include="Serilog.Sinks.Async" Version="2.2.0" />
     <PackageVersion Include="Serilog.Sinks.Debug" Version="3.0.1" />

@@ -198,6 +198,7 @@ public sealed partial class TimelineTabView : UserControl
     private void OnDataContextAttached(TimelineTabViewModel vm)
     {
         ViewModel = vm;
+        if (vm.EditorContext is Beutl.Editor.Services.IReadOnlyEditorContext) MakeReadOnly(vm);
         vm.ViewportView = new(this);
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
         SubscribeNoteRanges(vm);
@@ -445,7 +446,7 @@ public sealed partial class TimelineTabView : UserControl
             : GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), commandId);
         var descriptionBlock = new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap };
         descriptionBlock.Bind(TextBlock.ForegroundProperty,
-            descriptionBlock.GetResourceObservable("TextFillColorSecondaryBrush"));
+            descriptionBlock.GetResourceObservable("TextSecondaryBrush"));
         return new StackPanel
         {
             MaxWidth = 300,

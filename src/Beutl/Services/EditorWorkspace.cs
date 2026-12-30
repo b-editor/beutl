@@ -48,6 +48,7 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider, I
 
     private readonly ReactivePropertySlim<Project?> _project = new();
     private ProjectAssetCoordinator? _projectAssets;
+    private ProjectMediaUse? _mediaUse;
 
     // The loaded model of the project file, or null while none is loaded. A version-control operation that closes
     // and reopens the project changes it to the reopened model.
@@ -65,6 +66,9 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider, I
     // The project's assets, for the file browsers of its editors.
     internal ProjectAssetCoordinator? ProjectAssets
         => ProjectFile is null ? null : _projectAssets ??= Owner.ProjectAssetsFactory?.Invoke(this);
+
+    // The media that the scenes of the project use, for the file browsers of its editors.
+    internal ProjectMediaUse? MediaUse => ProjectFile is null ? null : _mediaUse ??= new ProjectMediaUse(this);
 
     // The tabs of the project while another one is active, or null while it is active or has none put aside.
     internal EditorService.InactiveTabSet? InactiveTabs { get; set; }

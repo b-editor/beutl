@@ -63,7 +63,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Stretch">
                     <icons:FluentIcon Icon="{Binding Icon}" FontSize="15" Width="16" Height="16"
                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                      Foreground="{DynamicResource TextSecondaryBrush}" />
                     <TextBlock Classes="agent-permission-label" Text="{Binding Label}" TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center" />
                 </StackPanel>

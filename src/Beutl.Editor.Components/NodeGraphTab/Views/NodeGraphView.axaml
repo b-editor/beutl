@@ -19,7 +19,7 @@
         <Panel>
             <local:NodeGraphBackground HorizontalAlignment="Stretch"
                                       VerticalAlignment="Stretch"
-                                      BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                      BorderBrush="{DynamicResource LineOutlineBrush}"
                                       IsHitTestVisible="False"
                                       ZoomBorder="{Binding #zoomBorder}" />
 

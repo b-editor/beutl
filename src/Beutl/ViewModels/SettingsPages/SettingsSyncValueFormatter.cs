@@ -50,6 +50,12 @@ internal static class SettingsSyncValueFormatter
             TimeDisplayFormat.Frames => SettingsStrings.TimeDisplayFormat_Frames,
             _ => null,
         }),
+        ["Editor.FileDoubleClickAction"] = EnumName<FileDoubleClickAction>(action => action switch
+        {
+            FileDoubleClickAction.AddAtPlayhead => Strings.Library_AddAtPlayhead,
+            FileDoubleClickAction.OpenWithDefaultApp => Strings.FileBrowser_OpenWithDefaultApp,
+            _ => null,
+        }),
         ["Editor.ToneMappingMode"] = EnumName<UIToneMappingOperator>(mode => mode switch
         {
             UIToneMappingOperator.Auto => SettingsStrings.ToneMappingMode_Auto,

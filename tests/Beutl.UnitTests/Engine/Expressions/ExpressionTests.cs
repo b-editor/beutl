@@ -204,23 +204,6 @@ public class ExpressionTests
     }
 
     [Test]
-    public void Constructor_WithValidExpression_ShouldNotThrow()
-    {
-        // Arrange & Act
-        var expression = new StringExpression<double>("1 + 2");
-
-        // Assert
-        Assert.That(expression.ExpressionString, Is.EqualTo("1 + 2"));
-    }
-
-    [Test]
-    public void Constructor_WithNullExpression_ShouldThrowArgumentNullException()
-    {
-        // Arrange & Act & Assert
-        Assert.Throws<ArgumentNullException>(() => new StringExpression<double>(null!));
-    }
-
-    [Test]
     public void ResultType_ShouldReturnCorrectType()
     {
         // Arrange

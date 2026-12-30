@@ -205,6 +205,9 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
         Scene.Start.ValueChanged += OnSceneTimeChanged;
         Scene.Duration.ValueChanged += OnSceneTimeChanged;
         Scene.FrameRate.ValueChanged += OnFrameRateChanged;
+        Scene.FrameSize.ValueChanged += OnFrameSizeChanged;
+        Scene.SampleRate.ValueChanged += OnSampleRateChanged;
+        Scene.ChannelLayout.ValueChanged += OnSpeakersChanged;
         // Names and colors are the editor's alone, so changing them raises no Edited.
         Scene.Children.Attached += OnElementAttached;
         Scene.Children.Detached += OnElementDetached;
@@ -225,6 +228,9 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
         Scene.Start.ValueChanged -= OnSceneTimeChanged;
         Scene.Duration.ValueChanged -= OnSceneTimeChanged;
         Scene.FrameRate.ValueChanged -= OnFrameRateChanged;
+        Scene.FrameSize.ValueChanged -= OnFrameSizeChanged;
+        Scene.SampleRate.ValueChanged -= OnSampleRateChanged;
+        Scene.ChannelLayout.ValueChanged -= OnSpeakersChanged;
         Scene.Children.Attached -= OnElementAttached;
         Scene.Children.Detached -= OnElementDetached;
         foreach (Element element in Scene.Children) Unwatch(element);
@@ -274,6 +280,12 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
     private void OnSceneTimeChanged(object? sender, PropertyValueChangedEventArgs<MediaTime> e) => Signal();
 
     private void OnFrameRateChanged(object? sender, PropertyValueChangedEventArgs<Rational> e) => Signal();
+
+    private void OnFrameSizeChanged(object? sender, PropertyValueChangedEventArgs<PixelSize> e) => Signal();
+
+    private void OnSampleRateChanged(object? sender, PropertyValueChangedEventArgs<int> e) => Signal();
+
+    private void OnSpeakersChanged(object? sender, PropertyValueChangedEventArgs<SpeakerLayout> e) => Signal();
 
     private void OnNameChanged(object? sender, PropertyValueChangedEventArgs<string> e) => Signal();
 
@@ -341,7 +353,7 @@ internal sealed class RemoteTimelineWatch : IAsyncDisposable
 
         Rational rate = scene.FrameRate;
         var header = new RemoteTimelineOverview(projectId, scene.Path, scene.Duration.ToSeconds(),
-            RemoteProjectCatalog.RateText(rate), [], order.Length, IsTruncated: true);
+            RemoteProjectCatalog.RateText(rate), [], order.Length, IsTruncated: true, scene.Format);
         int used = Size(header);
         var tracks = new SortedDictionary<int, List<RemoteTimelineElement>>();
         bool truncated = false;
@@ -426,7 +438,7 @@ internal readonly record struct RemoteTimelineElementSnapshot(
 // What the overview needs of a scene, read on the UI thread in one pass over its elements.
 internal sealed record RemoteTimelineSnapshot(
     string Path, MediaTime Start, MediaTime Duration, Rational FrameRate, IReadOnlyList<RemoteTimelineElementSnapshot> Elements,
-    IReadOnlyDictionary<int, string> LayerNames)
+    IReadOnlyDictionary<int, string> LayerNames, RemoteSceneFormat? Format = null)
 {
     public string LayerName(int track) => LayerNames.GetValueOrDefault(track, "");
 
@@ -446,7 +458,9 @@ internal sealed record RemoteTimelineSnapshot(
             if (!string.IsNullOrEmpty(layer.Name.Value))
                 names[layer.ZIndex.Value] = Shorten(layer.Name.Value);
         }
-        return new RemoteTimelineSnapshot(path, scene.Start.Value, scene.Duration.Value, scene.FrameRate.Value, elements, names);
+        PixelSize size = scene.FrameSize.Value;
+        return new RemoteTimelineSnapshot(path, scene.Start.Value, scene.Duration.Value, scene.FrameRate.Value, elements, names,
+            new RemoteSceneFormat(size.Width, size.Height, scene.GetSampleRate(), scene.ChannelLayout.Value.ToString()));
     }
 
     private static string Shorten(string name)

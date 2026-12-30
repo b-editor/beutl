@@ -30,17 +30,17 @@
                 <Setter Property="Width" Value="8" />
                 <Setter Property="Height" Value="8" />
                 <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="Fill" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                <Setter Property="Fill" Value="{DynamicResource TextFaintBrush}" />
             </Style>
         </Style>
         <Style Selector="StackPanel.row-state.good > Ellipse">
-            <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
         </Style>
         <Style Selector="StackPanel.row-state.attention > Ellipse">
-            <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
         </Style>
         <Style Selector="StackPanel.row-state.failed > Ellipse">
-            <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource ErrorBrush}" />
         </Style>
 
         <Style Selector="Grid.row-actions.busy">
@@ -49,7 +49,7 @@
 
         <Style Selector="TextBlock.row-detail">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
 
         <!--  Text to paste elsewhere, a command for a terminal or an entry for a file, with its copy button inside it.  -->
@@ -58,7 +58,7 @@
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="Padding" Value="0,1,1,1" />
             <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+            <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Style Selector="^ SelectableTextBlock">
@@ -130,7 +130,7 @@
                              Text="{Binding Arguments.Value}"
                              PlaceholderText="{x:Static lang:SettingsStrings.AiAgents_RuntimeArgumentsPlaceholder}" />
                 </Grid>
-                <TextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                <TextBlock Foreground="{DynamicResource ErrorBrush}"
                            IsVisible="{Binding Error.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Text="{Binding Error.Value}" TextWrapping="Wrap" />
             </StackPanel>
@@ -376,7 +376,7 @@
                         <TextBlock Text="{x:Static lang:SettingsStrings.AiAgents_RuntimeProviders_Description}"
                                    TextWrapping="Wrap"
                                    Theme="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
                 </DockPanel>
                 <Border Classes="options-group" local:SettingsSyncRow.ThisEnvironmentOnly="True">
@@ -426,7 +426,7 @@
                         </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>
                 </Border>
-                <TextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                <TextBlock Foreground="{DynamicResource ErrorBrush}"
                            local:SettingsSyncRow.ThisEnvironmentOnly="True"
                            IsVisible="{Binding RuntimeSettings.CustomProvidersError.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Text="{Binding RuntimeSettings.CustomProvidersError.Value}" TextWrapping="Wrap" />
@@ -453,13 +453,13 @@
                                                                  IsVisible="{Binding !IsProviderAutomatic}" />
                                         <icons:FluentIcon Icon="Sparkle" FontSize="15"
                                                           VerticalAlignment="Center"
-                                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                          Foreground="{DynamicResource TextSecondaryBrush}"
                                                           IsVisible="{Binding IsProviderAutomatic}" />
                                         <TextBlock Grid.Column="1" Text="{Binding Label}" TextTrimming="CharacterEllipsis"
                                                    VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2" Text="{Binding ReasoningEffortLabel}"
                                                    IsVisible="{Binding !!ReasoningEffortLabel}"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                    VerticalAlignment="Center" />
                                     </Grid>
                                     <DropDownButton.Flyout>
@@ -484,7 +484,7 @@
                                         <DataTemplate x:DataType="avm:AgentPermissionChoiceItem">
                                             <StackPanel Orientation="Horizontal" Spacing="6">
                                                 <icons:FluentIcon Icon="{Binding Icon}" FontSize="15" VerticalAlignment="Center"
-                                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}" />
                                                 <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </DataTemplate>
@@ -494,7 +494,7 @@
                                         <DataTemplate x:DataType="avm:AgentPermissionChoiceItem">
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" MaxWidth="320">
                                                 <icons:FluentIcon Icon="{Binding Icon}" FontSize="15" Margin="0,2,0,0" VerticalAlignment="Top"
-                                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}" />
                                                 <StackPanel Grid.Column="1">
                                                     <TextBlock Text="{Binding Label}" />
                                                     <TextBlock Classes="row-detail" Text="{Binding Description}" TextWrapping="Wrap" />
@@ -628,7 +628,7 @@
                         <TextBlock Text="{x:Static lang:SettingsStrings.AiAgents_ExternalAgents_Description}"
                                    TextWrapping="Wrap"
                                    Theme="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
                 </DockPanel>
                 <Border Classes="options-group" local:SettingsSyncRow.ThisEnvironmentOnly="True">

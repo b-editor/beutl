@@ -13,12 +13,12 @@
                         ClipToBounds="True"
                         CornerRadius="{DynamicResource ControlCornerRadius}">
                     <local:LoopGraph x:Name="graph"
-                                     Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-                                     BandBrush="{DynamicResource ControlFillColorDefaultBrush}"
+                                     Background="{DynamicResource SurfaceSunkenBrush}"
+                                     BandBrush="{DynamicResource BlockFillBrush}"
                                      Curve="{Binding Curve.Value}"
-                                     LineBrush="{DynamicResource SystemFillColorCautionBrush}"
+                                     LineBrush="{DynamicResource AnimatedBrush}"
                                      Playhead="{Binding Playhead.Value}"
-                                     PlayheadBrush="{DynamicResource AccentFillColorDefaultBrush}" />
+                                     PlayheadBrush="{DynamicResource AccentBrush}" />
                 </Border>
 
                 <UniformGrid x:Name="kinds"
@@ -31,7 +31,7 @@
                       IsVisible="{Binding Loop.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <TextBlock Margin="0,0,8,0"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource PropertyFieldNameForeground}"
+                               Foreground="{DynamicResource TextFieldNameBrush}"
                                Text="{x:Static lang:Strings.Loop_Range}"
                                TextTrimming="CharacterEllipsis" />
                     <TabStrip x:Name="sides"
@@ -55,7 +55,7 @@
             <StackPanel IsVisible="{Binding OtherExpression.Value, Converter={x:Static ObjectConverters.IsNotNull}}" Spacing="8">
                 <Border MinHeight="{StaticResource PropertyFieldHeight}"
                         Padding="11,6"
-                        Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                        Background="{DynamicResource SurfaceSunkenBrush}"
                         CornerRadius="{DynamicResource ControlCornerRadius}">
                     <TextBlock x:Name="expression"
                                FontFamily="Consolas, Menlo, monospace"
@@ -68,7 +68,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Margin="3,0,8,0"
                                VerticalAlignment="Center"
-                               Foreground="{DynamicResource PropertyFieldNameForeground}"
+                               Foreground="{DynamicResource TextFieldNameBrush}"
                                Text="{x:Static lang:MessageStrings.ExpressionIsSet}"
                                TextWrapping="Wrap" />
                     <Button x:Name="replaceButton"

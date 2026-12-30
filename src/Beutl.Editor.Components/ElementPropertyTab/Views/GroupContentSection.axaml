@@ -19,17 +19,17 @@
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <Style Selector="TextBlock.off">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
         </Style>
         <Style Selector="TextBlock.note">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
     </UserControl.Styles>
     <!--  The line below stands for the one that the next section, being the first of an object, does without.  -->
     <Border Padding="8,5,8,8"
-            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+            BorderBrush="{DynamicResource LineDividerBrush}"
             BorderThickness="0,0,0,1">
         <StackPanel>
             <Grid>

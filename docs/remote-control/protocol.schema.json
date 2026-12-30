@@ -1046,6 +1046,39 @@
         "timestamp"
       ]
     },
+    "AgentThreadMoved": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "threadMoved"
+        },
+        "computer": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "turnId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "type",
+        "computer",
+        "threadId",
+        "timestamp"
+      ]
+    },
     "AgentThreadProviderChanged": {
       "type": "object",
       "properties": {
@@ -1165,6 +1198,9 @@
         },
         {
           "$ref": "#/$defs/AgentThreadProviderChanged"
+        },
+        {
+          "$ref": "#/$defs/AgentThreadMoved"
         },
         {
           "$ref": "#/$defs/AgentTurnCompleted"
@@ -2863,6 +2899,14 @@
           "description": "The provider uses this model when none is chosen.",
           "type": "boolean",
           "default": false
+        },
+        "shortName": {
+          "description": "A shorter name, such as \"Opus\" for \"Claude Opus\"; absent when there is none.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2920,6 +2964,14 @@
                 "description": "The provider uses this model when none is chosen.",
                 "type": "boolean",
                 "default": false
+              },
+              "shortName": {
+                "description": "A shorter name, such as \"Opus\" for \"Claude Opus\"; absent when there is none.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
               }
             },
             "required": [
@@ -2928,6 +2980,22 @@
               "reasoningEfforts"
             ]
           }
+        },
+        "brand": {
+          "description": "Whose mark stands for it, such as \"ClaudeCode\" or \"Codex\"; absent when nobody's does.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "version": {
+          "description": "The version of its CLI, when that is known.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2992,6 +3060,14 @@
                       "description": "The provider uses this model when none is chosen.",
                       "type": "boolean",
                       "default": false
+                    },
+                    "shortName": {
+                      "description": "A shorter name, such as \"Opus\" for \"Claude Opus\"; absent when there is none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
                     }
                   },
                   "required": [
@@ -3000,6 +3076,22 @@
                     "reasoningEfforts"
                   ]
                 }
+              },
+              "brand": {
+                "description": "Whose mark stands for it, such as \"ClaudeCode\" or \"Codex\"; absent when nobody's does.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "version": {
+                "description": "The version of its CLI, when that is known.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
               }
             },
             "required": [
@@ -3455,6 +3547,10 @@
         "format": {
           "description": "What the export writes.",
           "$ref": "#/$defs/RemoteComputerExportFormat"
+        },
+        "scene": {
+          "description": "The scene, when it is one of the host, which then looks for its media instead; absent for one that the client sends.",
+          "$ref": "#/$defs/RemoteComputerExportScene"
         }
       },
       "required": [
@@ -3565,6 +3661,24 @@
         "problems"
       ]
     },
+    "RemoteComputerExportRange": {
+      "description": "A part of a scene.",
+      "type": "object",
+      "properties": {
+        "start": {
+          "description": "Where it starts, in seconds from the scene's start.",
+          "type": "number"
+        },
+        "length": {
+          "description": "Its length in seconds.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "length"
+      ]
+    },
     "RemoteComputerExportResults": {
       "description": "What came of an export.",
       "type": "object",
@@ -3601,6 +3715,87 @@
       },
       "required": [
         "files"
+      ]
+    },
+    "RemoteComputerExportScene": {
+      "description": "A scene that the host has itself.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "scene": {
+          "description": "The scene's path from projects/open.",
+          "type": "string"
+        },
+        "range": {
+          "description": "The part that is exported; absent for all of it.",
+          "$ref": "#/$defs/RemoteComputerExportRange"
+        }
+      },
+      "required": [
+        "projectId",
+        "scene"
+      ]
+    },
+    "RemoteComputerExportSceneParams": {
+      "description": "The parameters of computers/exports/startScene. The host exports the scene as it is when it gets them.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The export's ID, which the client chooses.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "request": {
+          "description": "Another one each time that the user asks for the export. The same one again gets what has begun, also when the scene has changed since.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "scene": {
+          "description": "The scene that is exported.",
+          "$ref": "#/$defs/RemoteComputerExportScene"
+        },
+        "fileName": {
+          "description": "The name of the file that the export writes.",
+          "type": "string"
+        },
+        "format": {
+          "description": "What the export writes.",
+          "$ref": "#/$defs/RemoteComputerExportFormat"
+        },
+        "videoSettings": {
+          "default": null
+        },
+        "audioSettings": {
+          "default": null
+        },
+        "frameFit": {
+          "description": "How the frames of the scene fill a picture with another aspect ratio: \"Letterbox\", \"Crop\" or \"BlurredBackground\".",
+          "type": "string",
+          "default": "Letterbox"
+        },
+        "supersampling": {
+          "description": "How many times larger the scene is rendered in each direction.",
+          "type": "integer",
+          "default": 1
+        },
+        "sizeLimit": {
+          "description": "How many bytes the file may have; absent for any number.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "request",
+        "scene",
+        "fileName",
+        "format"
       ]
     },
     "RemoteComputerExportStartParams": {
@@ -3766,6 +3961,99 @@
         "content"
       ]
     },
+    "RemoteComputerProjectGetParams": {
+      "description": "The parameters of computers/projects/get.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The project's ID.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "commits": {
+          "description": "The commits that the client has: those that its branches end with. The host gives those that came after them. Absent when the client cannot have a history, as without Git.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "threads": {
+          "description": "What the client has of each thread, by the thread's ID: the Hash of a RemoteComputerProjectThread. The host gives the transcripts of the others.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": null
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "RemoteComputerProjectHistory": {
+      "description": "The version history of a project. It is the same Git history on every computer, and the commits come as a bundle.",
+      "type": "object",
+      "properties": {
+        "commit": {
+          "description": "The commit that the project is based on.",
+          "type": "string"
+        },
+        "branch": {
+          "description": "The branch that ends with it.",
+          "type": "string"
+        },
+        "branches": {
+          "description": "All branches, with the commits that they end with.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "usesLfs": {
+          "description": "Whether the media are in Git LFS. Their contents have their SHA-256 for a name there, and the client gets them like any others.",
+          "type": "boolean"
+        },
+        "hasLfs": {
+          "description": "Whether the computer has Git LFS. No other one begins to use it for the project when one of them does not.",
+          "type": "boolean"
+        },
+        "deleted": {
+          "description": "The files of the commit that are not in the folder of the project any more.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "computer": {
+          "description": "The name of the computer that gives the history.",
+          "type": "string"
+        },
+        "computers": {
+          "description": "The names of the computers that made the commits, for those in the bundle that another one made.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "commit",
+        "branch",
+        "branches",
+        "usesLfs",
+        "hasLfs",
+        "deleted",
+        "computer",
+        "computers"
+      ]
+    },
     "RemoteComputerProjectJoinParams": {
       "description": "The parameters of computers/projects/join.",
       "type": "object",
@@ -3837,6 +4125,22 @@
                   null
                 ],
                 "default": null
+              },
+              "commit": {
+                "description": "The Git commit that the version history of the copy ends with; absent when it has no history.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "threads": {
+                "description": "Stands for all threads of the project and what is in them. Two copies with the same one have the same threads.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
               }
             },
             "required": [
@@ -3881,6 +4185,14 @@
         "version": {
           "description": "The contents of a RemoteComputerProjectVersion, compressed with gzip. The client gets them on the direct connection, and those of the files with them.",
           "$ref": "#/$defs/RemoteContent"
+        },
+        "commits": {
+          "description": "The contents of a Git bundle with the commits that the client lacks; absent when it lacks none.",
+          "$ref": "#/$defs/RemoteContent"
+        },
+        "threads": {
+          "description": "The contents of a RemoteComputerProjectThreads, compressed with gzip; absent when the project has never had a thread.",
+          "$ref": "#/$defs/RemoteContent"
         }
       },
       "required": [
@@ -3889,7 +4201,7 @@
       ]
     },
     "RemoteComputerProjectParams": {
-      "description": "The parameters of computers/projects/get and computers/projects/leave.",
+      "description": "The parameters of computers/projects/leave.",
       "type": "object",
       "properties": {
         "id": {
@@ -3930,6 +4242,14 @@
               "content"
             ]
           }
+        },
+        "reference": {
+          "description": "How the documents in the version history name the file, seen from the folder of the project. It is the name that the first computer had for it.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -3989,6 +4309,22 @@
             null
           ],
           "default": null
+        },
+        "commit": {
+          "description": "The Git commit that the version history of the copy ends with; absent when it has no history.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "threads": {
+          "description": "Stands for all threads of the project and what is in them. Two copies with the same one have the same threads.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -3997,6 +4333,178 @@
         "changes",
         "changedAt",
         "contents"
+      ]
+    },
+    "RemoteComputerProjectThread": {
+      "description": "A thread of a project.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Its ID.",
+          "type": "string",
+          "format": "uuid"
+        },
+        "changes": {
+          "description": "What the thread contains, as in RemoteComputerProjectState: the ID of each copy of the project whose changes are in it, with a number that is higher after each change.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "hash": {
+          "description": "Stands for what is in the thread; empty for one that has been deleted.",
+          "type": "string"
+        },
+        "origin": {
+          "description": "The copy of the project that the thread was begun in.",
+          "type": "string"
+        },
+        "owner": {
+          "description": "The copy that has changed the thread last. Changes has what other copies know besides, so it does not tell.",
+          "type": "string"
+        },
+        "details": {
+          "default": null
+        },
+        "transcript": {
+          "description": "The transcript: a line of JSON for each event. A file that was sent with a message is named by \"beutl-sync:\", the SHA-256 of its contents and its extension, and one in the folder of the project by \"beutl-sync:project/\" and its path. Absent when the client has the same.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "files": {
+          "description": "The contents of the files that were sent with messages.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "sha256": {
+                "description": "The SHA-256 of the contents in lowercase hex.",
+                "type": "string"
+              },
+              "size": {
+                "description": "Their size in bytes.",
+                "type": "integer"
+              },
+              "isValid": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "sha256",
+              "size"
+            ]
+          },
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "changes",
+        "hash",
+        "origin",
+        "owner"
+      ]
+    },
+    "RemoteComputerProjectThreads": {
+      "description": "The threads that a project has on a computer: the conversations of its user with agents.",
+      "type": "object",
+      "properties": {
+        "threads": {
+          "description": "The threads, and those that have been deleted.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "description": "Its ID.",
+                "type": "string",
+                "format": "uuid"
+              },
+              "changes": {
+                "description": "What the thread contains, as in RemoteComputerProjectState: the ID of each copy of the project whose changes are in it, with a number that is higher after each change.",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              },
+              "hash": {
+                "description": "Stands for what is in the thread; empty for one that has been deleted.",
+                "type": "string"
+              },
+              "origin": {
+                "description": "The copy of the project that the thread was begun in.",
+                "type": "string"
+              },
+              "owner": {
+                "description": "The copy that has changed the thread last. Changes has what other copies know besides, so it does not tell.",
+                "type": "string"
+              },
+              "details": {
+                "default": null
+              },
+              "transcript": {
+                "description": "The transcript: a line of JSON for each event. A file that was sent with a message is named by \"beutl-sync:\", the SHA-256 of its contents and its extension, and one in the folder of the project by \"beutl-sync:project/\" and its path. Absent when the client has the same.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "files": {
+                "description": "The contents of the files that were sent with messages.",
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "sha256": {
+                      "description": "The SHA-256 of the contents in lowercase hex.",
+                      "type": "string"
+                    },
+                    "size": {
+                      "description": "Their size in bytes.",
+                      "type": "integer"
+                    },
+                    "isValid": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "sha256",
+                    "size"
+                  ]
+                },
+                "default": null
+              }
+            },
+            "required": [
+              "id",
+              "changes",
+              "hash",
+              "origin",
+              "owner"
+            ]
+          }
+        },
+        "computers": {
+          "description": "The names of the computers that the copies of the project are on, by the IDs of the copies, as far as they are known.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "threads",
+        "computers"
       ]
     },
     "RemoteComputerProjectVersion": {
@@ -4083,6 +4591,14 @@
                     "content"
                   ]
                 }
+              },
+              "reference": {
+                "description": "How the documents in the version history name the file, seen from the folder of the project. It is the name that the first computer had for it.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
               }
             },
             "required": [
@@ -4163,7 +4679,7 @@
           }
         },
         "replaced": {
-          "description": "The Contents of the copies that this one took the place of when both had changed something and a user chose this one. A computer that has one of them keeps it as another project before it takes this one in.",
+          "description": "The Contents of the copies that this one took the place of when both had changed something and a user chose this one. A computer that has one of them keeps it, in the version history or as another project, before it takes this one in.",
           "type": [
             "array",
             "null"
@@ -4172,6 +4688,10 @@
             "type": "string"
           },
           "default": null
+        },
+        "history": {
+          "description": "The version history of the project; absent when it has none.",
+          "$ref": "#/$defs/RemoteComputerProjectHistory"
         }
       },
       "required": [
@@ -4207,11 +4727,11 @@
       ]
     },
     "RemoteContentConnectParams": {
-      "description": "The parameters of contents/connect. One computer listens and the other one connects to it.",
+      "description": "The parameters of contents/connect. One computer listens and the other one connects to it, or both try at the same time.",
       "type": "object",
       "properties": {
         "addresses": {
-          "description": "The IP addresses at which the client listens; absent when the host is to listen.",
+          "description": "The IP addresses at which the client listens; absent when the host is to listen, or with an offer.",
           "type": [
             "array",
             "null"
@@ -4225,6 +4745,14 @@
           "description": "The TCP port at which the client listens.",
           "type": "integer",
           "default": 0
+        },
+        "offer": {
+          "description": "For a WebRTC data channel in place of a TCP connection: the client's offer as SDP, with all of its candidates.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       }
     },
@@ -4241,7 +4769,7 @@
           "type": "string"
         },
         "addresses": {
-          "description": "The IP addresses at which the host listens; absent when the client does.",
+          "description": "The IP addresses at which the host listens; absent when the client does, or with an answer.",
           "type": [
             "array",
             "null"
@@ -4255,6 +4783,14 @@
           "description": "The TCP port at which the host listens.",
           "type": "integer",
           "default": 0
+        },
+        "answer": {
+          "description": "The host's answer to an offer as SDP, with all of its candidates.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -5553,6 +6089,14 @@
             "null"
           ],
           "default": null
+        },
+        "component": {
+          "description": "The software that the host lacks to encode, \"ffmpeg\", for error; absent when that is not the reason.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -5682,6 +6226,19 @@
       },
       "required": [
         "project"
+      ]
+    },
+    "RemoteProjectEnded": {
+      "description": "The parameters of projects/ended: the host's user has ended what the client does with a project. The host has closed it for the client, which does not open it again by itself.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The project's ID.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
       ]
     },
     "RemoteProjectList": {
@@ -5886,6 +6443,25 @@
                 ],
                 "format": "date-time",
                 "default": null
+              },
+              "reasoningEffort": {
+                "description": "The reasoning effort, when one was chosen.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "permissionMode": {
+                "description": "What the agent may do without asking.",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RemotePermissionMode"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -6222,6 +6798,34 @@
         "message"
       ]
     },
+    "RemoteSceneFormat": {
+      "description": "What the picture and the sound of a scene are like.",
+      "type": "object",
+      "properties": {
+        "width": {
+          "description": "Width in pixels.",
+          "type": "integer"
+        },
+        "height": {
+          "description": "Height in pixels.",
+          "type": "integer"
+        },
+        "sampleRate": {
+          "description": "Samples per second.",
+          "type": "integer"
+        },
+        "speakers": {
+          "description": "The speakers that the sound is for: \"Mono\", \"Stereo\", \"Surround51\" or \"Surround71\".",
+          "type": "string"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "sampleRate",
+        "speakers"
+      ]
+    },
     "RemoteSceneInfo": {
       "description": "A scene of a project the phone opened.",
       "type": "object",
@@ -6475,6 +7079,92 @@
         "threadId"
       ]
     },
+    "RemoteThreadEditParams": {
+      "description": "The parameters of threads/edit. What is absent stays as it is.",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "description": "The project's ID from projects/list.",
+          "type": "string"
+        },
+        "threadId": {
+          "description": "The thread's ID.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The thread's title.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "isPinned": {
+          "description": "Whether the thread is pinned to the top of the list.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "isArchived": {
+          "description": "Whether the thread is archived.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "model": {
+          "description": "The agent and the model. ThreadBusy while a turn runs.",
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "providerId": {
+              "description": "The provider's ID from agents/providers.",
+              "type": "string"
+            },
+            "model": {
+              "description": "The model's ID; the provider's default when absent.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "reasoningEffort": {
+              "description": "The reasoning effort; the model's default when absent.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "providerId"
+          ],
+          "default": null
+        },
+        "permissionMode": {
+          "description": "What the agent may do without asking. ThreadBusy while a turn runs.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemotePermissionMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "projectId",
+        "threadId"
+      ]
+    },
     "RemoteThreadEvents": {
       "description": "The parameters of threads/event: events of a subscribed thread, oldest first. Text deltas arriving close together are joined into one.",
       "type": "object",
@@ -6700,6 +7390,25 @@
                 ],
                 "format": "date-time",
                 "default": null
+              },
+              "reasoningEffort": {
+                "description": "The reasoning effort, when one was chosen.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "permissionMode": {
+                "description": "What the agent may do without asking.",
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/RemotePermissionMode"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -6849,6 +7558,14 @@
             ]
           },
           "default": null
+        },
+        "turnId": {
+          "description": "The ID that the turn of the message gets, a GUID that the thread does not have yet. The host chooses one when it is absent.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -6950,6 +7667,25 @@
           ],
           "format": "date-time",
           "default": null
+        },
+        "reasoningEffort": {
+          "description": "The reasoning effort, when one was chosen.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "permissionMode": {
+          "description": "What the agent may do without asking.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RemotePermissionMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -7188,6 +7924,10 @@
         "isTruncated": {
           "description": "Elements were left out to fit one message: tracks carry the elements that start first.",
           "type": "boolean"
+        },
+        "format": {
+          "description": "The scene's picture and sound; absent from a host of an earlier version.",
+          "$ref": "#/$defs/RemoteSceneFormat"
         }
       },
       "required": [

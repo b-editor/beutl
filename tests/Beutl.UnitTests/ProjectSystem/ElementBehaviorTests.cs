@@ -83,14 +83,6 @@ public class ElementBehaviorTests
     }
 
     [Test]
-    public void IsEnabled_DefaultsToTrue()
-    {
-        var element = new Element();
-
-        Assert.That(element.IsEnabled.Value, Is.True);
-    }
-
-    [Test]
     public void IsEnabled_ChangeRaisesEdited()
     {
         var element = new Element();

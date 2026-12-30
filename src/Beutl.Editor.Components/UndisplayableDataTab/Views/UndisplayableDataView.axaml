@@ -10,14 +10,14 @@
     <UserControl.Styles>
         <Style Selector="TextBlock.detailLabel">
             <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="Border.issueItem">
             <Setter Property="Padding" Value="12" />
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="Border.issueItem:pointerover">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
     </UserControl.Styles>
 
@@ -27,7 +27,7 @@
                 <TextBlock Text="{x:Static lang:UndisplayableDataStrings.Title}"
                            Theme="{StaticResource ToolTabBarTitleTextBlockTheme}" />
                 <Border Grid.Column="1" Padding="7,2" CornerRadius="4" VerticalAlignment="Center"
-                        Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                        Background="{DynamicResource BlockFillBrush}">
                     <TextBlock FontSize="11" Text="{Binding Rows.Value.Count}" />
                 </Border>
                 <Button Name="RefreshButton" Grid.Column="2" Click="RefreshClick"
@@ -48,9 +48,9 @@
 
         <Border Grid.Row="2" Margin="8,4" Padding="8" CornerRadius="6"
                 IsVisible="{Binding ScanFailed.Value}"
-                Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}">
+                Background="{DynamicResource ErrorBackgroundBrush}">
             <TextBlock Text="{x:Static lang:UndisplayableDataStrings.ScanFailed}" TextWrapping="Wrap"
-                       Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                       Foreground="{DynamicResource ErrorBrush}" />
         </Border>
 
         <ScrollViewer Grid.Row="3" Margin="8,6" HorizontalScrollBarVisibility="Disabled"

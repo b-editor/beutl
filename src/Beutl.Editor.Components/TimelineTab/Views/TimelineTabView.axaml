@@ -28,7 +28,7 @@
                       Grid.Column="1" />
 
         <Border Grid.ColumnSpan="3"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                BorderBrush="{DynamicResource LineDividerBrush}"
                 BorderThickness="{DynamicResource ToolTabBarBorderThickness}"
                 IsHitTestVisible="False" />
 
@@ -43,28 +43,28 @@
             <ecv:TimelineScale x:Name="Scale"
                                HorizontalAlignment="Stretch"
                                VerticalAlignment="Stretch"
-                               BufferBrush="{DynamicResource TextFillColorSecondaryBrush}"
+                               BufferBrush="{DynamicResource TextSecondaryBrush}"
                                BufferEnd="{Binding BufferStatus.End.Value}"
                                BufferStart="{Binding BufferStatus.Start.Value}"
-                               CacheBlockBrush="{DynamicResource SystemFillColorSuccessBrush}"
+                               CacheBlockBrush="{DynamicResource SuccessBrush}"
                                CacheBlocks="{Binding BufferStatus.CacheBlocks.Value}"
                                ContextRequested="Scale_ContextRequested"
-                               EndingBarBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                               EndingBarBrush="{DynamicResource ErrorBrush}"
                                EndingBarMargin="{CompiledBinding EndingBarMargin.Value}"
                                FrameRate="{CompiledBinding FrameRate.Value}"
                                HoveredCacheBlock="{Binding HoveredCacheBlock.Value}"
-                               LockedCacheBlockBrush="{DynamicResource AccentFillColorTertiaryBrush}"
-                               MarkerLabelBackground="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                               MarkerLabelForeground="{DynamicResource TextFillColorPrimaryBrush}"
+                               LockedCacheBlockBrush="{DynamicResource AccentPressedBrush}"
+                               MarkerLabelBackground="{DynamicResource SurfacePanelBrush}"
+                               MarkerLabelForeground="{DynamicResource TextPrimaryBrush}"
                                Markers="{Binding Markers}"
-                               PartScaleBrush="{DynamicResource TextFillColorSecondaryBrush}"
+                               PartScaleBrush="{DynamicResource TextSecondaryBrush}"
                                Scale="{Binding Options.Value.Scale}"
-                               ScaleBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                               ScaleBrush="{DynamicResource TextPrimaryBrush}"
                                SeekBarBrush="{DynamicResource BeutlSelectionIndicatorBrush}"
                                SeekBarMargin="{CompiledBinding SeekBarMargin.Value}"
-                               StartingBarBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                               StartingBarBrush="{DynamicResource ErrorBrush}"
                                StartingBarMargin="{CompiledBinding StartingBarMargin.Value}"
-                               TickBrush="{DynamicResource TextFillColorDisabledBrush}"
+                               TickBrush="{DynamicResource LineStrongBrush}"
                                TimeDisplayFormat="{CompiledBinding TimeDisplayFormat.Value}"
                                Offset="{Binding #ContentScroll.Offset, Mode=OneWay}">
                 <ecv:TimelineScale.ContextFlyout>
@@ -102,6 +102,11 @@
                           HorizontalAlignment="Stretch"
                           VerticalAlignment="Stretch"
                           ItemsSource="{CompiledBinding LayerHeaders}">
+                <ItemsControl.Styles>
+                    <Style Selector="ItemsControl#LeftPanel.read-only Border#border">
+                        <Setter Property="IsVisible" Value="False" />
+                    </Style>
+                </ItemsControl.Styles>
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <VirtualizingStackPanel />
@@ -198,7 +203,7 @@
         <Border Grid.Row="0"
                 Grid.RowSpan="2"
                 Grid.Column="2"
-                BorderBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                BorderBrush="{DynamicResource ToolRazorBrush}"
                 controls:RevealMotion.Mode="Fade"
                 IsVisible="{CompiledBinding IsRazorMode.Value}"
                 Theme="{StaticResource TimelineToolModeFrameTheme}" />
@@ -206,7 +211,7 @@
         <Border Grid.Row="0"
                 Grid.RowSpan="2"
                 Grid.Column="2"
-                BorderBrush="{DynamicResource SystemFillColorSuccessBrush}"
+                BorderBrush="{DynamicResource ToolSlipBrush}"
                 controls:RevealMotion.Mode="Fade"
                 IsVisible="{CompiledBinding IsSlipMode.Value}"
                 Theme="{StaticResource TimelineToolModeFrameTheme}" />
@@ -214,7 +219,7 @@
         <Border Grid.Row="0"
                 Grid.RowSpan="2"
                 Grid.Column="2"
-                BorderBrush="{DynamicResource SystemFillColorCautionBrush}"
+                BorderBrush="{DynamicResource ToolRollBrush}"
                 controls:RevealMotion.Mode="Fade"
                 IsVisible="{CompiledBinding IsRollMode.Value}"
                 Theme="{StaticResource TimelineToolModeFrameTheme}" />
@@ -222,7 +227,7 @@
         <Border Grid.Row="0"
                 Grid.RowSpan="2"
                 Grid.Column="2"
-                BorderBrush="{DynamicResource SystemFillColorAttentionBrush}"
+                BorderBrush="{DynamicResource ToolSlideBrush}"
                 controls:RevealMotion.Mode="Fade"
                 IsVisible="{CompiledBinding IsSlideMode.Value}"
                 Theme="{StaticResource TimelineToolModeFrameTheme}" />
@@ -375,14 +380,14 @@
                     </ui:FAMenuFlyout>
                 </Panel.ContextFlyout>
 
-                <local:TimelineBackground BorderBrush="{DynamicResource TextFillColorTertiaryBrush}" ItemHeight="{CompiledBinding LayerRowHeight.Value}" />
+                <local:TimelineBackground BorderBrush="{DynamicResource TextFaintBrush}" ItemHeight="{CompiledBinding LayerRowHeight.Value}" />
 
                 <ecv:BpmGridOverlay x:Name="BpmGrid"
                                     VerticalAlignment="Stretch"
-                                    BeatBrush="{DynamicResource TextFillColorSecondaryBrush}"
+                                    BeatBrush="{DynamicResource TextSecondaryBrush}"
                                     BpmOptions="{CompiledBinding Options.Value.BpmGrid}"
                                     Scale="{CompiledBinding Options.Value.Scale}"
-                                    SubdivisionBrush="{DynamicResource TextFillColorTertiaryBrush}"
+                                    SubdivisionBrush="{DynamicResource TextFaintBrush}"
                                     Viewport="{Binding #ContentScroll.Viewport, Mode=OneWay}"
                                     ZIndex="1"
                                     Offset="{Binding #ContentScroll.Offset, Mode=OneWay}" />
@@ -390,16 +395,16 @@
                 <ecv:TimelineOverlay x:Name="overlay"
                                      VerticalAlignment="Stretch"
                                      IsHitTestVisible="False"
-                                     EndingBarBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                                     EndingBarBrush="{DynamicResource ErrorBrush}"
                                      EndingBarMargin="{CompiledBinding EndingBarMargin.Value}"
-                                     ReadoutBackground="{DynamicResource SolidBackgroundFillColorTertiaryBrush}"
-                                     ReadoutBorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                     ReadoutForeground="{DynamicResource TextFillColorPrimaryBrush}"
+                                     ReadoutBackground="{DynamicResource SurfacePopupBrush}"
+                                     ReadoutBorderBrush="{DynamicResource LineOutlineBrush}"
+                                     ReadoutForeground="{DynamicResource TextPrimaryBrush}"
                                      SeekBarBrush="{DynamicResource BeutlSelectionIndicatorBrush}"
                                      SeekBarMargin="{CompiledBinding SeekBarMargin.Value}"
-                                     SnapBarBrush="{DynamicResource SystemFillColorAttentionBrush}"
+                                     SnapBarBrush="{DynamicResource AccentBrush}"
                                      SnapBarPosition="{CompiledBinding SnapBarPosition.Value}"
-                                     StartingBarBrush="{DynamicResource SystemFillColorCriticalBrush}"
+                                     StartingBarBrush="{DynamicResource ErrorBrush}"
                                      StartingBarMargin="{CompiledBinding StartingBarMargin.Value}"
                                      Viewport="{Binding #ContentScroll.Viewport, Mode=OneWay}"
                                      ZIndex="6"

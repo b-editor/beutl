@@ -227,9 +227,11 @@ public sealed partial class ElementViewModel : IDisposable
         Name.Skip(1)
             .Subscribe(v =>
             {
+                if (v == Model.Name.Value) return;
+
                 if (IsEditable.Value)
                     Timeline.EditorContext.GetRequiredService<IElementAttributeService>().SetName(Model, v);
-                else if (v != Model.Name.Value) Name.Value = Model.Name.Value;
+                else Name.Value = Model.Name.Value;
             })
             .AddTo(_disposables);
 
@@ -456,7 +458,7 @@ public sealed partial class ElementViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<string> ProxyIndicatorTooltip { get; }
 
-    internal event Action<IReadOnlyList<(int Index, WriteableBitmap? Thumbnail)>>? ThumbnailBatchReady;
+    internal event Action<IReadOnlyList<(int Index, Avalonia.Media.Imaging.Bitmap? Thumbnail)>>? ThumbnailBatchReady;
 
     public event Action? ThumbnailsClear;
 

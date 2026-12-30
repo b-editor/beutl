@@ -23,7 +23,7 @@
                     <icons:FluentIcon Icon="Dismiss" FontSize="12" />
                 </Button>
             </Grid>
-            <WrapPanel ItemSpacing="5" LineSpacing="5" IsVisible="{Binding ShowSettings}">
+            <WrapPanel ItemSpacing="5" LineSpacing="5" IsVisible="{Binding ShowActions}">
                 <Button x:Name="CopyDiagnosticCommand" IsVisible="{Binding HasCommand}" Click="OnCopyCommand"
                         Padding="7,3" AutomationProperties.Name="{x:Static lang:AgentStrings.DiagnosticCopyCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
@@ -31,7 +31,7 @@
                         <TextBlock Text="{x:Static lang:AgentStrings.DiagnosticCopyCommand}" FontSize="11" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="OpenDiagnosticSettings" Click="OnOpenSettings" Padding="7,3"
+                <Button x:Name="OpenDiagnosticSettings" IsVisible="{Binding CanOpenSettings}" Click="OnOpenSettings" Padding="7,3"
                         Content="{x:Static lang:AgentStrings.DiagnosticOpenSettings}" FontSize="11"
                         ToolTip.Tip="{x:Static lang:AgentStrings.DiagnosticOpenAiAgentSettings}"
                         AutomationProperties.Name="{x:Static lang:AgentStrings.DiagnosticOpenAiAgentSettings}" />
@@ -51,7 +51,7 @@
                     </StackPanel>
                 </ToggleButton>
                 <Border IsVisible="{Binding IsDetailExpanded}" CornerRadius="{DynamicResource ControlCornerRadius}"
-                        Background="{DynamicResource ControlAltFillColorSecondaryBrush}" Padding="7,5">
+                        Background="{DynamicResource BlockFillBrush}" Padding="7,5">
                     <ScrollViewer MaxHeight="96" HorizontalScrollBarVisibility="Disabled">
                         <SelectableTextBlock x:Name="DiagnosticRawDetail" Text="{Binding Issue.RawMessage}"
                                              Classes="agent-secondary" TextWrapping="Wrap" />

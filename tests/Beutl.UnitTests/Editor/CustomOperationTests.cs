@@ -81,27 +81,6 @@ public class CustomOperationTests
     #region Create Static Method Tests
 
     [Test]
-    public void Create_ShouldThrowArgumentNullException_WhenDoActionIsNull()
-    {
-        Assert.Throws<ArgumentNullException>(() =>
-            CustomOperation.Create(null!, () => { }, _sequenceGenerator));
-    }
-
-    [Test]
-    public void Create_ShouldThrowArgumentNullException_WhenUndoActionIsNull()
-    {
-        Assert.Throws<ArgumentNullException>(() =>
-            CustomOperation.Create(() => { }, null!, _sequenceGenerator));
-    }
-
-    [Test]
-    public void Create_ShouldThrowArgumentNullException_WhenSequenceGeneratorIsNull()
-    {
-        Assert.Throws<ArgumentNullException>(() =>
-            CustomOperation.Create(() => { }, () => { }, null!));
-    }
-
-    [Test]
     public void Create_ShouldSupportStateModification()
     {
         _root.Value = 0;

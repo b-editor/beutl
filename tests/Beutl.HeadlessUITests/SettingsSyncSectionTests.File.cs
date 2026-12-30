@@ -96,7 +96,7 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(environment.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
             Assert.That(FileLine(host).Text, Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_Done, FileName)));
             Assert.That(FileLine(host).IsEffectivelyVisible, Is.True);
-            AssertFileLineColor(host, "TextFillColorSecondaryBrush");
+            AssertFileLineColor(host, "TextSecondaryBrush");
             Assert.That(host.Sync.IsConfirmingImport.Value, Is.False);
             Assert.That(host.Named("ConfirmImportButton").IsEffectivelyVisible, Is.False);
             // The confirmation was all there was to unfold.
@@ -233,7 +233,7 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(
                 FileLine(host).Text, Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_NotSettingsFile, "notes.json")));
             Assert.That(FileLine(host).IsEffectivelyVisible, Is.True);
-            AssertFileLineColor(host, "SystemFillColorCautionBrush");
+            AssertFileLineColor(host, "WarningBrush");
             Assert.That(host.Sync.IsConfirmingImport.Value, Is.False);
             Assert.That(host.Item.IsExpanded, Is.False);
             // The status line still says what sync is.
@@ -266,7 +266,7 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(pickers.SaveOptions.FileTypeChoices!.Single().Patterns, Is.EqualTo(new[] { "*.json" }));
             Assert.That(pickers.SaveOptions.FileTypeChoices!.Single().Name, Is.EqualTo(SettingsStrings.SettingsSync_FileType));
             Assert.That(FileLine(host).Text, Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Export_Done, FileName)));
-            AssertFileLineColor(host, "TextFillColorSecondaryBrush");
+            AssertFileLineColor(host, "TextSecondaryBrush");
             Assert.That(host.Item.IsExpanded, Is.False);
         }
 

@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>プロジェクトの外にある素材 {0} 個（{1}）も一緒に送ります。</value></data>
   <data name="Sent" xml:space="preserve"><value>{0} に送信しました</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>どちらの PC からも続けられます。</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>履歴とスレッドも届きました。どちらの PC からも続けられます。</value></data>
   <data name="CannotSend" xml:space="preserve"><value>{0} に送れません</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>{0} からコピーできません</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>{0} と同期できません</value></data>
   <data name="TakenIn" xml:space="preserve"><value>{0} の変更を取り込みました</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>編集が最新になりました。</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>編集、履歴、スレッドが最新になりました。</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>{0} の履歴を受け取れません</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>この PC に Git LFS がありません。入れると、次の同期で履歴も届きます。</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Git LFS をダウンロード</value></data>
   <data name="New_Title" xml:space="preserve"><value>{0} に新しい変更があります</value></data>
   <data name="New_Message" xml:space="preserve"><value>取り込むと、プロジェクトを開き直します。</value></data>
   <data name="TakeIn" xml:space="preserve"><value>取り込む</value></data>
@@ -52,4 +57,55 @@
   <data name="File_Copy" xml:space="preserve"><value>このプロジェクトの別のコピーが、すでに同期されています。</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>「{0}」を読み込めません。</value></data>
   <data name="Arriving" xml:space="preserve"><value>{0} を受信中 {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>タイムラインは表示のみです。</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>この PC で編集</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>{0} に再接続しています…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} はオフラインです。最後の内容を表示しています。</value>
+  </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>{0} の映像に接続しています…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>再生には、この PC に FFmpeg が必要です。</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>{0} の映像を受け取れません。</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} で切断されました。</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>もう一度開く</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>プロジェクトが {0} にありません。</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>{0} を開いています</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>承認待ち</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>エージェントが作業中</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} が接続しています</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>{0} を開いています。</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>切断</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>プロジェクトを開くには、{0} の Beutl を {1} に更新してください。</value>
+  </data>
 </root>

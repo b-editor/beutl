@@ -101,6 +101,7 @@ public sealed class FileBrowserWriteAdmissionTests
     {
         EditViewModel editor = (await TestShell.OpenNewSceneAsync("filebrowser-admission-delete", 320, 180)).Editor;
         using var browser = new FileBrowserTabViewModel(editor);
+        browser.MoveToTrashAsync = static _ => Task.FromResult(FileTrashResult.Unavailable);
         Fixture fixture = Fixture.Create(TestShell.ProjectRoot(editor));
         using var item = new FileSystemItemViewModel(TestShell.Thumbnails, fixture.CopySource, isDirectory: false);
         using var notifications = new NotificationCapture(TestShell.Notifications);
@@ -135,6 +136,7 @@ public sealed class FileBrowserWriteAdmissionTests
     {
         EditViewModel editor = (await TestShell.OpenNewSceneAsync("filebrowser-admission-multi-delete", 320, 180)).Editor;
         using var browser = new FileBrowserTabViewModel(editor);
+        browser.MoveToTrashAsync = static _ => Task.FromResult(FileTrashResult.Unavailable);
         Fixture fixture = Fixture.Create(TestShell.ProjectRoot(editor));
         using var first = new FileSystemItemViewModel(TestShell.Thumbnails, fixture.CopySource, isDirectory: false);
         using var second = new FileSystemItemViewModel(TestShell.Thumbnails, fixture.MoveSource, isDirectory: false);
@@ -382,6 +384,7 @@ public sealed class FileBrowserWriteAdmissionTests
             browser.Refresh();
             listed = browser.Items.Single(item => item.FullPath == copied);
             browser.SelectedItems.Add(listed);
+            listed.ShowDetails();
             Assert.That(listed.MediaInfoText.Value, Does.StartWith(MediaFileInfo.FormatFileSize(1)));
         }
         finally

@@ -12,21 +12,21 @@
                 </Transitions>
             </StackPanel.Transitions>
             <local:DelayChartControl x:Name="bars"
-                                     BarBrush="{DynamicResource SystemFillColorCautionBrush}"
-                                     NameBrush="{DynamicResource TextFillColorSecondaryBrush}"
-                                     PlayheadBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                     BarBrush="{DynamicResource AnimatedBrush}"
+                                     NameBrush="{DynamicResource TextSecondaryBrush}"
+                                     PlayheadBrush="{DynamicResource AccentBrush}"
                                      ToolTip.Tip="{x:Static lang:GraphicsStrings.DelayAnimationEffect_Chart_ToolTip}"
-                                     TrackBrush="{DynamicResource PropertyFieldBackground}" />
+                                     TrackBrush="{DynamicResource FillRestBrush}" />
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock x:Name="count"
                            Margin="0,0,8,0"
                            FontSize="12"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            TextTrimming="CharacterEllipsis" />
                 <TextBlock x:Name="lastStart"
                            Grid.Column="1"
                            FontSize="12"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
             </Grid>
         </StackPanel>
 

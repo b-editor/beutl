@@ -236,7 +236,7 @@
         </Style>
 
         <Style Selector="^:settings">
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
             <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThemeThickness}" />
             <Setter Property="Padding" Value="12" />
             <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
@@ -285,7 +285,7 @@
                                     <icons:FluentIcon Margin="0,0,9,0"
                                                       DockPanel.Dock="Right"
                                                       FontSize="16"
-                                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
                                                       Icon="FolderOpen" />
                                     <local:PropertyFieldPanel Margin="0,0,8,0">
                                         <TextBlock Name="PART_HeaderTextBlock"
@@ -309,14 +309,28 @@
                 </ControlTemplate>
             </Setter>
 
+            <!--  One that a person has named has the name first, in place of what is in the file.  -->
+            <Style Selector="^.named">
+                <Style Selector="^ /template/ local|PropertyFieldPanel#NameRow">
+                    <Setter Property="IsVisible" Value="True" />
+                </Style>
+                <Style Selector="^ /template/ TextBlock#PreviewFileName">
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                </Style>
+                <Style Selector="^ /template/ TextBlock#Details">
+                    <Setter Property="IsVisible" Value="False" />
+                </Style>
+            </Style>
+
             <!--  The file is gone.  -->
             <Style Selector="^:error">
                 <Style Selector="^ /template/ TextBlock#FileName">
-                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
                 </Style>
                 <Style Selector="^ /template/ TextBlock#Details">
                     <Setter Property="IsVisible" Value="True" />
-                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
                     <Setter Property="Text" Value="{x:Static lang:MessageStrings.FileDoesNotExist}" />
                 </Style>
             </Style>
@@ -329,7 +343,7 @@
                               ColumnDefinitions="Auto,*,Auto,Auto"
                               ToolTip.Tip="{TemplateBinding HeaderTooltip}">
                             <Border Width="85"
-                                    Background="{DynamicResource PropertyFieldBackground}"
+                                    Background="{DynamicResource FillRestBrush}"
                                     ClipToBounds="True"
                                     CornerRadius="{DynamicResource ControlCornerRadius}">
                                 <ContentPresenter Content="{TemplateBinding Preview}" />
@@ -339,10 +353,19 @@
                                         Margin="8,0"
                                         VerticalAlignment="Center"
                                         Spacing="2">
-                                <TextBlock Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" />
+                                <local:PropertyFieldPanel Name="NameRow" IsVisible="False">
+                                    <TextBlock Name="PART_HeaderTextBlock"
+                                               Margin="0,0,8,0"
+                                               Foreground="{DynamicResource PropertyFieldNameForeground}"
+                                               Text="{TemplateBinding Header}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </local:PropertyFieldPanel>
+                                <TextBlock Name="PreviewFileName"
+                                           Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}}"
+                                           TextTrimming="CharacterEllipsis" />
                                 <TextBlock Name="Details"
                                            FontSize="12"
-                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                            IsVisible="{TemplateBinding Details,
                                                                        Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                            Text="{TemplateBinding Details}"
@@ -380,10 +403,19 @@
                             <Grid ColumnDefinitions="*,Auto,Auto">
                                 <StackPanel VerticalAlignment="Center"
                                             Spacing="2">
-                                    <TextBlock Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" />
+                                    <local:PropertyFieldPanel Name="NameRow" IsVisible="False">
+                                        <TextBlock Name="PART_HeaderTextBlock"
+                                                   Margin="0,0,8,0"
+                                                   Foreground="{DynamicResource PropertyFieldNameForeground}"
+                                                   Text="{TemplateBinding Header}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </local:PropertyFieldPanel>
+                                    <TextBlock Name="PreviewFileName"
+                                               Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}}"
+                                               TextTrimming="CharacterEllipsis" />
                                     <TextBlock Name="Details"
                                                FontSize="12"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                IsVisible="{TemplateBinding Details,
                                                                            Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                Text="{TemplateBinding Details}"

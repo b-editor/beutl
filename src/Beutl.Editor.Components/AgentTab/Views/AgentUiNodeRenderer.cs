@@ -158,9 +158,9 @@ internal static class AgentUiNodeRenderer
     {
         (Icon icon, string? backgroundKey) = callout.Severity switch
         {
-            AgentUiSeverity.Success => (Icon.CheckmarkCircle, "SystemFillColorSuccessBackgroundBrush"),
-            AgentUiSeverity.Warning => (Icon.Warning, "SystemFillColorCautionBackgroundBrush"),
-            AgentUiSeverity.Error => (Icon.ErrorCircle, "SystemFillColorCriticalBackgroundBrush"),
+            AgentUiSeverity.Success => (Icon.CheckmarkCircle, "SuccessBackgroundBrush"),
+            AgentUiSeverity.Warning => (Icon.Warning, "WarningBackgroundBrush"),
+            AgentUiSeverity.Error => (Icon.ErrorCircle, "ErrorBackgroundBrush"),
             _ => (Icon.Info, null)
         };
 
@@ -248,7 +248,7 @@ internal static class AgentUiNodeRenderer
                         MaxWidth = 96
                     }
                 };
-                badge.Bind(Border.BackgroundProperty, badge.GetResourceObservable("SubtleFillColorSecondaryBrush"));
+                badge.Bind(Border.BackgroundProperty, badge.GetResourceObservable("BlockFillBrush"));
                 ToolTip.SetTip(badge, item.Badge);
                 Grid.SetColumn(badge, 1);
                 grid.Children.Add(badge);

@@ -50,7 +50,7 @@
             </Style>
             <!--  Not on a selected item, whose fill in high contrast needs the color of the item's own text.  -->
             <Style Selector="ListBoxItem:not(:selected) TextBlock.found-setting-section">
-                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             </Style>
         </ui:FANavigationView.Styles>
         <ui:FANavigationView.PaneHeader>
@@ -67,7 +67,7 @@
                 <AutoCompleteBox.InnerLeftContent>
                     <icons:FluentIcon Margin="10,0,7,0"
                                       FontSize="16"
-                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                      Foreground="{DynamicResource TextSecondaryBrush}"
                                       Icon="Search" />
                 </AutoCompleteBox.InnerLeftContent>
                 <AutoCompleteBox.InnerRightContent>

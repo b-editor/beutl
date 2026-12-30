@@ -36,9 +36,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>テンプレート「{0}」として保存しました。</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>このファイルを削除しますか？</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>プロジェクトからこのアイテムを除外しますか？</value>
   </data>
@@ -430,6 +427,9 @@
   </data>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>シーンの入力「{0}」にリンクしています</value>
+  </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>この配置だけで変えた値です</value>
   </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>リンクするプロパティをクリックして、入力を追加します。プロパティのメニューの「シーンの入力にリンク」からも追加できます。</value>

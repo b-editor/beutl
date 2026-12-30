@@ -1,4 +1,5 @@
-﻿using Beutl.Services;
+﻿using Avalonia.Threading;
+using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -9,6 +10,9 @@ public sealed partial class FileBrowserTabViewModel
 {
     public IReadOnlyList<IFileBrowserStorageProvider> StorageProviders { get; private set; } = [];
     public bool HasStorageProviders => StorageProviders.Count > 0;
+    // Without those that the user has to sign in for first.
+    internal ReactivePropertySlim<IReadOnlyList<IFileBrowserStorageProvider>> AvailableStorages { get; } = new([]);
+    private volatile IReadOnlyList<IFileBrowserStorageProvider> _latestStorages = [];
     public ReactivePropertySlim<IFileBrowserStorageProvider?> ActiveStorageProvider { get; } = new();
     public ReactivePropertySlim<IFileBrowserStorageBrowser?> StorageBrowser { get; } = new();
     public ReadOnlyReactivePropertySlim<bool> IsStorageView { get; private set; } = null!;
@@ -23,12 +27,34 @@ public sealed partial class FileBrowserTabViewModel
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         StorageNavigation = StorageBrowser.Select(browser => browser as IFileBrowserStorageNavigation)
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        StorageProviders
+            .Select(provider => provider.IsAvailable.DistinctUntilChanged().Select(isAvailable => (Provider: provider, IsAvailable: isAvailable)))
+            .CombineLatest()
+            .Subscribe(storages =>
+            {
+                _latestStorages = [.. storages.Where(storage => storage.IsAvailable).Select(storage => storage.Provider)];
+                // A sign-in can end on another thread.
+                if (Dispatcher.UIThread.CheckAccess())
+                    ListAvailableStorages();
+                else
+                    Dispatcher.UIThread.Post(ListAvailableStorages);
+            }).DisposeWith(_disposables);
+    }
+
+    private void ListAvailableStorages()
+    {
+        if (_disposed) return;
+
+        IReadOnlyList<IFileBrowserStorageProvider> storages = _latestStorages;
+        if (ActiveStorageProvider.Value is { } active && !storages.Contains(active))
+            ShowLocalFiles();
+        AvailableStorages.Value = storages;
     }
 
     public void OpenStorage(IFileBrowserStorageProvider provider)
     {
         if (_disposed
-            || !StorageProviders.Any(item => ReferenceEquals(item, provider)))
+            || !AvailableStorages.Value.Any(item => ReferenceEquals(item, provider)))
             return;
 
         CloseProjectAssets();

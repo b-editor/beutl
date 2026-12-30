@@ -26,10 +26,12 @@ public sealed record RemoteContent(
     [property: Description("Their size in bytes.")] long Size)
 {
     internal const int HashLength = 32;
+    // No drive has room for more, and the sizes of all the files of a project can still be added up.
+    private const long MaxSize = 1L << 44;
     private static readonly SearchValues<char> s_hex = SearchValues.Create("0123456789abcdef");
 
     // Checked for whatever comes from another computer: the hash becomes a file name.
-    public bool IsValid => Size >= 0 && Sha256.Length == HashLength * 2 && !Sha256.AsSpan().ContainsAnyExcept(s_hex);
+    public bool IsValid => Size is >= 0 and <= MaxSize && Sha256.Length == HashLength * 2 && !Sha256.AsSpan().ContainsAnyExcept(s_hex);
 }
 
 [Description("The parameters of contents/check: what the client is about to send.")]
@@ -45,17 +47,23 @@ public sealed record RemoteContentNeeds(
     [property: Description("For each of the contents, in order: null when the host has them, or else how many of their bytes it does not have yet.")] IReadOnlyList<long?> Missing,
     [property: Description("How many bytes the host has room for.")] long FreeSpace);
 
-[Description("The parameters of contents/connect. One computer listens and the other one connects to it.")]
+[Description("The parameters of contents/connect. One computer listens and the other one connects to it, or both try at the same time.")]
 public sealed record RemoteContentConnectParams(
-    [property: Description("The IP addresses at which the client listens; absent when the host is to listen.")] IReadOnlyList<string>? Addresses = null,
-    [property: Description("The TCP port at which the client listens.")] int Port = 0);
+    [property: Description("The IP addresses at which the client listens; absent when the host is to listen, or with an offer.")] IReadOnlyList<string>? Addresses = null,
+    [property: Description("The TCP port at which the client listens.")] int Port = 0,
+    [property: Description("For a WebRTC data channel in place of a TCP connection: the client's offer as SDP, with all of its candidates.")] string? Offer = null)
+{
+    // One with a dozen candidates has about 2000 characters.
+    internal const int MaxOfferLength = 16 * 1024;
+}
 
 [Description("The result of contents/connect. A new connection takes the place of an earlier one of the same session.")]
 public sealed record RemoteContentConnectResult(
     [property: Description("Names the connection: 16 random bytes in base64url.")] string Id,
     [property: Description("What both computers derive the keys of the connection from: 32 random bytes in base64url.")] string Secret,
-    [property: Description("The IP addresses at which the host listens; absent when the client does.")] IReadOnlyList<string>? Addresses = null,
-    [property: Description("The TCP port at which the host listens.")] int Port = 0);
+    [property: Description("The IP addresses at which the host listens; absent when the client does, or with an answer.")] IReadOnlyList<string>? Addresses = null,
+    [property: Description("The TCP port at which the host listens.")] int Port = 0,
+    [property: Description("The host's answer to an offer as SDP, with all of its candidates.")] string? Answer = null);
 
 [Description("The parameters of contents/receive.")]
 public sealed record RemoteContentReceiveParams(

@@ -20,7 +20,7 @@
   <data name="Destination" xml:space="preserve"><value>目标位置 {0}</value></data>
   <data name="Selection" xml:space="preserve"><value>已选择 {0}/{1} 项 · {2}</value></data>
   <data name="BundleSize" xml:space="preserve"><value>{0} 个文件 · {1}</value></data>
-  <data name="NoAssets" xml:space="preserve"><value>没有可显示的文件。</value></data>
+  <data name="NoAssets" xml:space="preserve"><value>没有可显示的文件</value></data>
   <data name="Scanning" xml:space="preserve"><value>正在检查项目引用…</value></data>
   <data name="Working" xml:space="preserve"><value>正在应用更改…</value></data>
   <data name="Finished" xml:space="preserve"><value>操作完成。</value></data>

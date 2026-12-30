@@ -721,6 +721,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Контекст очищен</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>Продолжение на «{0}»</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>Продолжено с результатом фоновой работы</value>
   </data>
@@ -1151,5 +1154,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>Эта карточка создана более новой или недоступной версией Beutl.</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Устраните проблему на «{0}» и повторите попытку.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{1} на «{0}»</value>
   </data>
 </root>

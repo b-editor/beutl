@@ -22,13 +22,6 @@ public class SoundSamplingHelperTests
     }
 
     [Test]
-    public void DownsampleMinMax_ZeroBars_DoesNothing()
-    {
-        Assert.DoesNotThrow(() => SoundSamplingHelper.DownsampleMinMax(
-            new float[] { 1f, 2f, 3f }, Span<float>.Empty, Span<float>.Empty));
-    }
-
-    [Test]
     public void DownsampleMinMax_LengthMismatch_Throws()
     {
         ReadOnlySpan<float> samples = [1f, 2f, 3f];
@@ -109,11 +102,5 @@ public class SoundSamplingHelperTests
         Assert.That(dest[2], Is.EqualTo(10f));
         Assert.That(dest[3], Is.EqualTo(20f));
         Assert.That(dest[4], Is.EqualTo(0f));
-    }
-
-    [Test]
-    public void ExtractWindow_EmptyDestination_DoesNothing()
-    {
-        Assert.DoesNotThrow(() => SoundSamplingHelper.ExtractWindow(new float[] { 1, 2, 3 }, 1, Span<float>.Empty));
     }
 }

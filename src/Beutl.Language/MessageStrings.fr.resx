@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Enregistré comme modèle "{0}".</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Voulez-vous supprimer ce fichier ?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Voulez-vous exclure cet élément du projet ?</value>
   </data>
@@ -435,6 +432,9 @@ Voulez-vous redémarrer l'application ?</value>
   </data>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Lié à l'entrée de la scène « {0} »</value>
+  </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Modifié seulement dans ce placement de la scène</value>
   </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>Ajoutez une entrée en cliquant sur la propriété à lui lier. « Lier à une entrée de la scène », dans le menu d'une propriété, en ajoute une aussi.</value>

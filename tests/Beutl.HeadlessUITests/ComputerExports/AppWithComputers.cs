@@ -2,6 +2,7 @@
 using System.Reactive.Disposables;
 using Avalonia;
 using Avalonia.Threading;
+using Beutl.Agents;
 using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.OutputTab;
@@ -9,6 +10,7 @@ using Beutl.Extensibility;
 using Beutl.RemoteControl;
 using Beutl.Services;
 using Beutl.Services.ComputerExports;
+using Beutl.Services.ProjectSync;
 using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests.ComputerExports;
@@ -42,15 +44,20 @@ internal sealed class AppWithComputers : IAsyncDisposable
     // How it reaches the others.
     public RemoteContentRoute? Route { get; private init; }
 
+    public IRemotePeers? Peers { get; private init; }
+
+    // It also lists the projects of the others.
+    public bool HasOtherProjects { get; private init; }
+
     // The package that the first one was installed from.
     public string KaraokePackage => Path.Combine(Others.Directory, "karaoke.nupkg");
 
     // What it keeps of the exports that other computers make for it.
     public string SentDirectory => Path.Combine(Others.Directory, "app", "sent-exports");
 
-    public static async Task<AppWithComputers> StartAsync(RemoteContentRoute? route = null)
+    public static async Task<AppWithComputers> StartAsync(RemoteContentRoute? route = null, bool hasOtherProjects = false, IRemotePeers? peers = null)
     {
-        var app = new AppWithComputers { Route = route };
+        var app = new AppWithComputers { Route = route, HasOtherProjects = hasOtherProjects, Peers = peers };
         await app.StartServiceAsync();
         return app;
     }
@@ -59,6 +66,9 @@ internal sealed class AppWithComputers : IAsyncDisposable
     public async Task StartServiceAsync(bool waitsUntilOnline = true)
     {
         Service = new RemoteControlService(Api, TestShell.Notifications, Path.Combine(Others.Directory, "app"),
+            projects: HasOtherProjects ? new NoProjects() : null,
+            projectSync: !HasOtherProjects ? null : hashes => new AppProjectSyncServices(
+                LoadedProjects.Of(BeutlApplication.Current), TestShell.Configuration, sharedMediaFolders: null, TestShell.FontManager, hashes),
             exports: new ComputerExportServices(TestShell.Extensions, TestShell.FontManager, TestShell.Decoders, components: null, Show)
             {
                 FindExtension = type => type.Split(']')[0] switch
@@ -73,6 +83,7 @@ internal sealed class AppWithComputers : IAsyncDisposable
             configureHost: options =>
             {
                 options.ContentRoute = Route ?? LinkedComputers.CreateRoute();
+                options.Peers = Peers;
                 (options.MinRetryDelay, options.MaxRetryDelay) = (TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(100));
             });
         ((TestApp)Application.Current!).RemoteControl = Service;
@@ -87,9 +98,10 @@ internal sealed class AppWithComputers : IAsyncDisposable
     }
 
     public async Task<LinkedComputer> AddAsync(
-        string name, ControllableEncodingExtension encoder, bool isLinked = true, RemoteContentRoute? route = null, string platform = "Test OS")
+        string name, ControllableEncodingExtension encoder, bool isLinked = true, RemoteContentRoute? route = null, string platform = "Test OS",
+        Action<RemoteMethods>? register = null, IRemotePeers? peers = null)
     {
-        LinkedComputer computer = await Others.StartAsync(name, route, [encoder], platform);
+        LinkedComputer computer = await Others.StartAsync(name, route, [encoder], platform, register, peers);
         if (isLinked) Link(computer);
         await WaitUntilSeenAsync(computer);
         return computer;
@@ -120,6 +132,23 @@ internal sealed class AppWithComputers : IAsyncDisposable
         _server.Dispose();
         await Others.DisposeAsync();
         HeadlessTestHelpers.Settle();
+    }
+
+    // It has none that others could use.
+    private sealed class NoProjects : IRemoteProjectSources
+    {
+        public event Action<string?>? Changed { add { } remove { } }
+
+        public Task<IReadOnlyList<string>> GetRecentProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([]);
+
+        public Task<IReadOnlyList<string>> GetOpenProjectsAsync() => Task.FromResult<IReadOnlyList<string>>([]);
+
+        public IReadOnlyList<AgentThreadActivity> GetActiveThreads() => [];
+
+        public Task<IReadOnlyList<AgentThreadMetadata>> ListThreadsAsync(string projectFile, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<AgentThreadMetadata>>([]);
+
+        public string GetThumbnailPath(string projectFile) => "";
     }
 
     // The names of the computers are those that they give themselves.

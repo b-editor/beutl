@@ -149,19 +149,44 @@ internal static class ElementAnimations
                 if (PropertyPair.Find(property) is { } pair)
                 {
                     if (ReferenceEquals(property, pair.Properties[0]))
-                        AppendPair(path, pair);
+                        AppendPair(path, pair, pair.DisplayName);
                     continue;
                 }
 
-                AppendProperty(AppendPath(path, Property.GetLocalizedName(property)),
-                    HasKeys(property.GetKeyFrameAnimation())
-                        ? PropertyAdapterFactory.CreateAdapter(property, obj) as IAnimatablePropertyAdapter
-                        : null,
-                    property, property.Value);
+                AppendProperty(obj, path, property, Property.GetLocalizedName(property));
+            }
+
+            if (obj is SceneDrawable placement)
+            {
+                foreach ((SceneInputValue value, string name) in placement.GetNamedInputValues())
+                    AppendInputValue(value, path, name);
             }
 
             AppendCoreChildren(obj, path);
         }
+
+        // What a placement gives to an input of its scene goes by the name of the input.
+        private void AppendInputValue(SceneInputValue value, string path, string name)
+        {
+            if (value.Holder.Value is not { } holder) return;
+
+            IReadOnlyList<IProperty> properties = value.GetValueProperties();
+            if (properties.Count > 1 && PropertyPair.Find(properties[0]) is { } pair && pair.Properties.SequenceEqual(properties))
+            {
+                AppendPair(path, pair, name);
+                return;
+            }
+
+            foreach (IProperty property in properties)
+                AppendProperty(holder, path, property, name);
+        }
+
+        private void AppendProperty(EngineObject owner, string path, IProperty property, string name)
+            => AppendProperty(AppendPath(path, name),
+                HasKeys(property.GetKeyFrameAnimation())
+                    ? PropertyAdapterFactory.CreateAdapter(property, owner) as IAnimatablePropertyAdapter
+                    : null,
+                property, property.Value);
 
         private void AppendCoreChildren(CoreObject obj, string path)
         {
@@ -211,9 +236,9 @@ internal static class ElementAnimations
             }
         }
 
-        private void AppendPair(string parentPath, PropertyPair pair)
+        private void AppendPair(string parentPath, PropertyPair pair, string name)
         {
-            string path = AppendPath(parentPath, pair.DisplayName);
+            string path = AppendPath(parentPath, name);
             if (!pair.IsSeparated.Value)
             {
                 if (HasKeys(pair.Animation)) AddItem(path, pair);

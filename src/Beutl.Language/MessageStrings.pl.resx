@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Zapisano jako szablon „{0}”.</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Czy chcesz usunąć ten plik?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Czy chcesz wykluczyć ten element z projektu?</value>
   </data>
@@ -435,6 +432,9 @@ Czy chcesz uruchomić aplikację ponownie?</value>
   </data>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Połączono z wejściem sceny „{0}”</value>
+  </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Zmieniono tylko w tym umieszczeniu sceny</value>
   </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>Dodaj wejście, klikając właściwość, która ma być z nim połączona. Można też użyć polecenia „Połącz z wejściem sceny” w menu właściwości.</value>

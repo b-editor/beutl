@@ -580,6 +580,13 @@ public sealed class ApplyEditHistoryScopeTests
             scene.Inputs.Add(input);
         }
 
+        var placement = new SceneDrawable();
+        AddObjectElement(scene, placement);
+        foreach (SceneInputValue value in instances.OfType<SceneInputValue>())
+        {
+            placement.InputValues.Add(value);
+        }
+
         return scene;
     }
 

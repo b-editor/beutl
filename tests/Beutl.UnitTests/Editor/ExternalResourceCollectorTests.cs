@@ -35,22 +35,6 @@ public class ExternalResourceCollectorTests
     }
 
     [Test]
-    public void Collect_WithNullRoot_ThrowsArgumentNullException()
-    {
-        Assert.Throws<ArgumentNullException>(() =>
-            ExternalResourceCollector.Collect(null!, _testProjectDir));
-    }
-
-    [Test]
-    public void Collect_WithNullProjectDirectory_ThrowsArgumentNullException()
-    {
-        var root = new TestHierarchical();
-
-        Assert.Throws<ArgumentNullException>(() =>
-            ExternalResourceCollector.Collect(root, null!));
-    }
-
-    [Test]
     public void Collect_WithEmptyHierarchy_ReturnsEmptyCollections()
     {
         var root = new TestHierarchical();

@@ -47,6 +47,29 @@ public sealed class SentExportsTests
         Assert.That(File.ReadAllText(Path.Combine(Destination, names[2])), Is.EqualTo("0002.parts"));
     }
 
+    // As when this one is away from home: neither has an address for the other one, and they find each other with WebRTC.
+    [AvaloniaTest]
+    public async Task A_computer_in_another_network_makes_the_export()
+    {
+        static RemoteContentRoute CreateRoute() => new()
+        {
+            OnlyAddress = IPAddress.Loopback,
+            CanDial = false,
+            ListenTimeout = TimeSpan.FromMilliseconds(50),
+            PeerTimeout = TestLimits.Hang,
+        };
+        var peers = new WebRtcPeers { Servers = [] };
+        await using AppWithComputers app = await AppWithComputers.StartAsync(CreateRoute(), peers: peers);
+        var encoder = new FrameEncoder();
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder, route: CreateRoute(), peers: peers);
+
+        SentExport export = app.Exports.Start(await CreateRequestAsync(studio, encoder, "song.samples", seconds: 5));
+        (string file, long bytes) = await export.Completion.WaitAsync(TestLimits.Hang);
+
+        Assert.That(bytes, Is.Positive.And.EqualTo(new FileInfo(file).Length));
+        Assert.That(studio.Contents.Contains(await ContentHashes.ComputeAsync(Media, CancellationToken.None)), Is.True);
+    }
+
     // As with an export on this computer, nothing is left half new.
     [AvaloniaTest]
     public async Task A_sequence_that_cannot_be_put_in_place_changes_nothing()
@@ -367,8 +390,9 @@ public sealed class SentExportsTests
         var encoder = new FrameEncoder();
         LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
         SentExportRequest request = await CreateRequestAsync(studio, encoder, "song.samples");
+        var scene = (SceneToSend)request.Source;
         ComputerExportPackage package = await Task.Run(() => ComputerExportPackage.Create(
-            request.Scene, null, request.Settings.Format, request.Fonts, request.MinAppVersion));
+            scene.Scene, null, request.Settings.Format, scene.Fonts, scene.MinAppVersion));
 
         // A small file says nothing of the speed.
         app.Exports.LearnSpeed(studio.Key, 1000, TimeSpan.FromSeconds(1));
@@ -418,9 +442,9 @@ public sealed class SentExportsTests
         controller.VideoSettings.FrameRate.Value = scene.GetFrameRate();
         controller.AudioSettings.SampleRate.Value = scene.GetSampleRate();
         return new SentExportRequest(
-            Guid.NewGuid(), new ExportComputer(computer.Key, computer.Name), Path.Combine(Destination, file), SceneSnapshot.Capture(scene), scene.Id.Value,
-            TestShell.FontManager, null,
-            new ComputerExportSettings(file, ComputerExportFormats.Describe(encoder, controller), null, null, FrameFitMode.Letterbox, 1, null), FileFormat.Floor);
+            Guid.NewGuid(), new ExportComputer(computer.Key, computer.Name), Path.Combine(Destination, file), scene.Id.Value,
+            new SceneToSend(SceneSnapshot.Capture(scene), null, TestShell.FontManager, FileFormat.Floor),
+            new ComputerExportSettings(file, ComputerExportFormats.Describe(encoder, controller), null, null, FrameFitMode.Letterbox, 1, null));
     }
 
     // Holds back what is written after the first bytes, which are those of a file.

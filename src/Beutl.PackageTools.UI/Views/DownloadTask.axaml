@@ -44,7 +44,7 @@
                            Text="{x:Static res:Strings.Skipped_downloading_to_use_local_source}"
                            TextWrapping="WrapWithOverflow" />
 
-                <TextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                <TextBlock Foreground="{DynamicResource ErrorBrush}"
                            IsVisible="{Binding ErrorMessage.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Text="{Binding ErrorMessage.Value}"
                            TextWrapping="WrapWithOverflow" />

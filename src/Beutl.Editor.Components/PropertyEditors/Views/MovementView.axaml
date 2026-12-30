@@ -31,7 +31,7 @@
                 </Button>
                 <TextBlock VerticalAlignment="Center"
                            FontSize="12"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Text="{Binding Position.Value}" />
                 <Button x:Name="nextButton"
                         Padding="0"
@@ -75,9 +75,9 @@
                                                 Width="20"
                                                 Height="14"
                                                 IsVisible="{Binding !HasOtherExpression.Value}"
-                                                Stroke="{DynamicResource SystemFillColorCautionBrush}" />
+                                                Stroke="{DynamicResource AnimatedBrush}" />
                             <icons:FluentIcon FontSize="16"
-                                              Foreground="{DynamicResource SystemFillColorSuccessBrush}"
+                                              Foreground="{DynamicResource SuccessBrush}"
                                               Icon="MathFormula"
                                               IsVisible="{Binding HasOtherExpression.Value}" />
                         </Panel>
@@ -102,7 +102,7 @@
                        Margin="8,0"
                        VerticalAlignment="Center"
                        FontSize="12"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
                        Text="{Binding Length.Value}" />
             <Button x:Name="removeButton"
                     Grid.Column="3"

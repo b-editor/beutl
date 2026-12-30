@@ -11,9 +11,11 @@ internal sealed partial class EditorWorkspace : IOutputRunHost
 
     // The output among those of either kind in every window that writes destination, or null. A profile and an
     // export an agent runs both name their file, so one keeps the other off it.
-    internal IRunningOutput? FindRunningOutputWriting(string destination)
+    internal IRunningOutput? FindRunningOutputWriting(string destination) => FindRunningOutputWriting(Owner, destination);
+
+    internal static IRunningOutput? FindRunningOutputWriting(EditorService editors, string destination)
     {
-        foreach (EditorService editor in Owner.EditorsOfEveryWindow)
+        foreach (EditorService editor in editors.EditorsOfEveryWindow)
         {
             foreach (IRunningOutput output in editor.RunningOutputs.Value)
             {

@@ -317,6 +317,12 @@
     <value>Page scroll</value>
     <comment/>
   </data>
+  <data name="FileDoubleClickAction" xml:space="preserve">
+    <value>Double-clicking a file</value>
+  </data>
+  <data name="FileDoubleClickAction_Description" xml:space="preserve">
+    <value>What a double click or Enter does with a file in the file tab.</value>
+  </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>Time display format</value>
     <comment/>

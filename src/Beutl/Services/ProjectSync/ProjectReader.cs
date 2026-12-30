@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Editor;
+using Beutl.Editor.VersionControl;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
 using Beutl.Serialization;
@@ -11,9 +12,10 @@ namespace Beutl.Services.ProjectSync;
 
 // What is in a project. Contents is the hash by which versions are the same, Paths tells where the contents are on this computer, Used has
 // the files that the documents name, by full path, and Sources those elsewhere, also the ones that the project has begun to name.
+// Foreign are the names of files that only documents of another computer have, those that were known before among them.
 internal sealed record ProjectReading(
     RemoteComputerProjectVersion Version, string Contents, IReadOnlyDictionary<string, string> Paths, IReadOnlySet<string> Used,
-    IReadOnlyDictionary<string, SyncedSource> Sources)
+    IReadOnlyDictionary<string, SyncedSource> Sources, IReadOnlyCollection<string> Foreign)
 {
     public IEnumerable<RemoteContentFile> Files => Version.Files.Concat(Version.Extras).Concat(Version.Shared)
         .Concat(Version.Sources.SelectMany(source => source.Files)).Select(file => file.Content)
@@ -40,6 +42,10 @@ internal sealed class ProjectReader
     private readonly Dictionary<string, string> _sourceIds;
     private readonly Dictionary<string, RemoteContent> _awaited;
     private readonly HashSet<string> _foreign;
+    // The sources by the names that they have in the version history. Git can have just written a document from there.
+    private readonly Dictionary<string, string> _references = new(StringComparer.Ordinal);
+    // The files elsewhere that nobody knew of yet, with the documents that name them.
+    private readonly List<(string Document, OutsideFile File)> _adopted = [];
     private readonly HashSet<string> _remoteFolders = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, bool> _exists = new(SyncedFiles.PathComparer);
     // Guards what follows, as the documents are gone through on several threads.
@@ -61,20 +67,33 @@ internal sealed class ProjectReader
         _fonts = new NamedFonts(services.Fonts);
         _sources = new Dictionary<string, SyncedSource>(known.Sources, StringComparer.Ordinal);
         _sourceIds = new Dictionary<string, string>(SyncedFiles.PathComparer);
-        foreach ((string id, SyncedSource source) in known.Sources) _sourceIds.TryAdd(source.Path, id);
+        foreach ((string id, SyncedSource source) in known.Sources)
+        {
+            _sourceIds.TryAdd(source.Path, id);
+            if (source.Reference is { } reference) _references.TryAdd(reference, id);
+        }
+
         _awaited = new Dictionary<string, RemoteContent>(known.Awaited, SyncedFiles.PathComparer);
         _foreign = new HashSet<string>(known.Foreign, SyncedFiles.PathComparer);
     }
 
     // Reading the files of a project for the first time takes as long as copying them. Throws a ProjectNotSyncableException when the
-    // project cannot be on another computer as it is.
+    // project cannot be on another computer as it is. findDocumentsOfOthers gives the documents that Git has written and that another
+    // computer has made, by their paths. It is only asked when there is something new in the project.
     public static Task<ProjectReading> ReadAsync(
-        string projectFile, SyncedFiles known, ProjectSyncServices services, CancellationToken cancellationToken)
+        string projectFile, SyncedFiles known, ProjectSyncServices services, CancellationToken cancellationToken,
+        Func<Task<IReadOnlySet<string>>>? findDocumentsOfOthers = null)
         => Task.Run(async () =>
         {
             try
             {
-                return await new ProjectReader(projectFile, known, services).ReadAsync(cancellationToken).ConfigureAwait(false);
+                var reader = new ProjectReader(projectFile, known, services);
+                ProjectReading reading = await reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+                if (reader._adopted.Count == 0 || findDocumentsOfOthers is null || await findDocumentsOfOthers().ConfigureAwait(false) is not { Count: > 0 } others) return reading;
+
+                string[] foreign = [.. reader._adopted.Where(adopted => others.Contains(adopted.Document)).SelectMany(adopted => adopted.File.Names)];
+                return foreign.Length == 0 ? reading
+                    : await new ProjectReader(projectFile, known with { Foreign = [.. known.Foreign.Union(foreign)] }, services).ReadAsync(cancellationToken).ConfigureAwait(false);
             }
             // Of those that are read at the same time.
             catch (AggregateException ex) when (ex.Flatten().InnerExceptions.OfType<ProjectNotSyncableException>().FirstOrDefault() is { } first)
@@ -125,10 +144,11 @@ internal sealed class ProjectReader
         {
             Document document = documents[i];
             Uri uri = UriHelper.CreateFromPath(document.File);
+            string[] folders = document.Path.Split('/')[..^1];
             try
             {
                 texts[i] = new RemoteComputerProjectDocument(
-                    document.Path, Encoding.UTF8.GetString(JsonStrings.Replace(document.Text, text => Translate(text, uri))));
+                    document.Path, Encoding.UTF8.GetString(JsonStrings.Replace(document.Text, text => Translate(text, uri, document.Path, folders))));
             }
             catch (JsonException ex)
             {
@@ -157,7 +177,7 @@ internal sealed class ProjectReader
             GetFiles(_files),
             [
                 .. _usedSources.Keys.Order(StringComparer.Ordinal).Select(id => new RemoteComputerProjectSource(
-                    id, [.. GetFiles(_usedSources[id]).OrderBy(file => file.Path != _sources[id].Name)]))
+                    id, [.. GetFiles(_usedSources[id]).OrderBy(file => file.Path != _sources[id].Name)], _sources[id].Reference))
                     // Without the one that the documents name, the others are of no use.
                     .Where(source => source.Files.Count > 0 && source.Files[0].Path == _sources[source.Id].Name),
             ],
@@ -172,7 +192,7 @@ internal sealed class ProjectReader
             if (!_awaited.ContainsKey(path)) places.TryAdd(content.Sha256, path);
         }
 
-        return new ProjectReading(version, ProjectVersionFile.GetHash(version), places, used, _sources);
+        return new ProjectReading(version, ProjectVersionFile.GetHash(version), places, used, _sources, _foreign);
 
         RemoteComputerProjectFile[] GetFiles(Dictionary<string, string> files) =>
         [
@@ -297,12 +317,12 @@ internal sealed class ProjectReader
 
     // ---- the files that they name
 
-    // The form that a text has on every computer when it names a file, or null when it stays as it is.
-    private string? Translate(string text, Uri document)
+    // The form that a text has on every computer when it names a file, or null when it stays as it is. folders lead to the document.
+    private string? Translate(string text, Uri document, string path, string[] folders)
     {
         if (SharedMediaFolders.IsReference(text))
         {
-            AddShared(text, document);
+            AddShared(text, document, path);
             return null;
         }
 
@@ -317,7 +337,10 @@ internal sealed class ProjectReader
 
         lock (_gate)
         {
-            if (!_sourceIds.TryGetValue(file, out string? id))
+            string? reference = ProjectReference.SeenFromProject(text, folders);
+            if (!_sourceIds.TryGetValue(file, out string? id) && reference is not null && _references.TryGetValue(reference, out string? named) && !Exists(file))
+                id = named;
+            if (id is null)
             {
                 // Nobody even looks whether it is there: it can be on another computer of the network.
                 bool isInFolder = SharedMediaFolders.IsBelow(_folder, file);
@@ -333,7 +356,13 @@ internal sealed class ProjectReader
                 id = Guid.NewGuid().ToString("N")[..16];
                 _sources[id] = new SyncedSource(file, GetName(file));
                 _sourceIds[file] = id;
+                if (!isInFolder) _adopted.Add((path, OutsideFile.Of(file, document.LocalPath, _services.SharedMediaFolders, folder: null)));
             }
+
+            // Another file can have the name in the history already, seen from another computer.
+            if (_sources[id].Reference is null && reference is not null
+                && (_references.TryAdd(reference, id) || _references.TryAdd(reference = UriHelper.CreateFromPath(file).AbsoluteUri, id)))
+                _sources[id] = _sources[id] with { Reference = reference };
 
             if (!_usedSources.ContainsKey(id)) _usedSources[id] = FindParts(_sources[id]);
             return $"{RemoteComputerProjectVersion.Scheme}:{id}/{string.Join('/', _sources[id].Name.Split('/').Select(UriHelper.EscapePathComponent))}";
@@ -439,7 +468,7 @@ internal sealed class ProjectReader
             || Path.GetFileName(file) == MediaFingerprintFile.FileName
             || file.EndsWith(ProjectColorPaletteFile.Suffix, StringComparison.OrdinalIgnoreCase);
 
-    private void AddShared(string reference, Uri document)
+    private void AddShared(string reference, Uri document, string path)
     {
         if (!_services.SharedMediaFolders.TryResolve(reference, out Uri? uri, out string? name) || _remoteFolders.Contains(name)) return;
 
@@ -450,13 +479,16 @@ internal sealed class ProjectReader
         {
             if (!Exists(file) || !_shared.TryAdd($"{name}/{GetRelativePath(folder, file)}", file)) return;
 
+            // Nobody keeps what was known of these, so they are new each time.
+            _adopted.Add((path, OutsideFile.Of(file, document.LocalPath, _services.SharedMediaFolders, name)));
+
             foreach (string part in FindNeighbours(file).Where(part => SharedMediaFolders.IsBelow(folder, part)))
                 _shared.TryAdd($"{name}/{GetRelativePath(folder, part)}", part);
         }
     }
 
     // The files that a page or a 3D model needs around it.
-    private static IEnumerable<string> FindNeighbours(string file)
+    internal static IEnumerable<string> FindNeighbours(string file)
     {
         try
         {

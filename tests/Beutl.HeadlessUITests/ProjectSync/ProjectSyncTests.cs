@@ -301,6 +301,24 @@ public sealed class ProjectSyncTests
         Assert.That(Laptop.Drive.Services.Projects.Concat(Studio.Drive.Services.Projects).Count(), Is.EqualTo(2));
     }
 
+    // The studio finds out that both have the same when it is told of the change, and the laptop when it gets the answer. Each has to
+    // hear that the other one has found out.
+    [AvaloniaTest]
+    public async Task The_same_change_on_both_computers_is_none_when_only_one_of_them_tells_of_it()
+    {
+        (string here, string there) = await ShareAsync();
+        SyncedFolder.SetText(here, "Two");
+        SyncedFolder.SetText(there, "Two");
+        await Laptop.Sync.LookAsync(here);
+        await Studio.Sync.LookAsync(there);
+
+        Laptop.Close(here);
+
+        await SyncedComputer.UntilAsync(() => Laptop.Sync.Find(here)!.Changes.Count == 2, () => "The computers have not heard of each other.");
+        await Laptop.UntilAsync(here, SyncedState.Same);
+        await Studio.UntilAsync(there, SyncedState.Same);
+    }
+
     [AvaloniaTest]
     public async Task What_was_taken_in_can_be_taken_back()
     {
@@ -373,6 +391,31 @@ public sealed class ProjectSyncTests
         await SyncedComputer.UntilAsync(() => SyncedFolder.ReadText(there) == "Two", () => "The change did not arrive.");
         await Laptop.UntilAsync(here, SyncedState.Same);
         Assert.That(Studio.Drive.Services.Projects, Has.Count.EqualTo(1));
+    }
+
+    // An answer of the laptop from the time in between arrives after that.
+    [AvaloniaTest]
+    public async Task What_a_computer_says_before_it_sends_a_project_again_does_not_end_that()
+    {
+        (string here, string there) = await ShareAsync();
+        TaskCompletionSource answered = new(TaskCreationOptions.RunContinuationsAsynchronously), held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Studio.Hold = method => method == RemoteComputerProjectMethods.Leave ? throw new RemoteRpcException(RemoteErrorCodes.InternalError, "Not now.") : Task.CompletedTask;
+        await Laptop.Sync.LeaveAsync(Laptop.Sync.Find(here)!.Id, Studio.Key);
+        Laptop.HoldAnswer = method =>
+        {
+            if (method != RemoteComputerProjectMethods.Exchange) return Task.CompletedTask;
+
+            answered.TrySetResult();
+            return held.Task;
+        };
+        Studio.Close(there);
+        await answered.Task.WaitAsync(TestLimits.Hang);
+
+        await Laptop.Sync.SendAsync(here, Studio.Key, CancellationToken.None);
+        held.SetResult();
+
+        await Laptop.EditAsync(here, "Two");
+        await SyncedComputer.UntilAsync(() => SyncedFolder.ReadText(there) == "Two", () => "The two do not share it any more.");
     }
 
     [AvaloniaTest]
@@ -944,7 +987,7 @@ public sealed class ProjectSyncTests
         await Laptop.Sync.SendAsync(second, Studio.Key, CancellationToken.None);
 
         await SyncedComputer.UntilAsync(() => Studio.HasProjects(2), () => "They did not arrive.");
-        Assert.That(Studio.Drive.Services.Projects, Is.EquivalentTo(new[] { Studio.Drive.Get("projects/trip/trip.bep"), Studio.Drive.Get("projects/trip 2/trip 2.bep") }));
+        Assert.That(Studio.Drive.Services.Projects, Is.EquivalentTo(new[] { Studio.Drive.Get("projects/trip/trip.bep"), Studio.Drive.Get("projects/trip 2/trip.bep") }));
         Assert.That(Studio.Drive.Services.Projects.Select(SyncedFolder.ReadText), Is.EquivalentTo(new[] { "One", "Two" }));
     }
 

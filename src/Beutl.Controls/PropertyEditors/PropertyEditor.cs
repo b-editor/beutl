@@ -99,6 +99,10 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     [GeneratedStyledProperty]
     public partial object? NameContent { get; set; }
 
+    // What the dot right behind the name of the field style stands for, which the tooltip tells. Without it there is no dot.
+    [GeneratedStyledProperty]
+    public partial string? NameMark { get; set; }
+
     [GeneratedStyledProperty(AddOwnerFrom = typeof(TextBox))]
     public partial bool IsReadOnly { get; set; }
 
@@ -156,10 +160,6 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     // The room that the field style needs beside its name to share a row of a panel with another field: that of a value of
     // the usual length and what follows it. Null for an editor that needs the whole row, as a line of text does.
     internal virtual double? SharedValueWidth => null;
-
-    // The words that the value can be, whose length changes with the language: the longest needs its room on top of
-    // SharedValueWidth.
-    internal virtual IReadOnlyList<string> SharedValueWords => [];
 
     // The name that the field style shows, or null for one whose value says enough.
     internal virtual string? FieldName => Header;
@@ -355,7 +355,7 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         {
             UpdateKeyFrameProperty();
         }
-        else if (change.Property == DescriptionProperty || change.Property == HoverInfoProperty
+        else if (change.Property == DescriptionProperty || change.Property == HoverInfoProperty || change.Property == NameMarkProperty
             || change.Property == HeaderProperty && IsNameCut)
         {
             UpdateHeaderTooltip();
@@ -396,7 +396,7 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
 
     private protected void UpdateHeaderTooltip()
     {
-        string[] lines = [.. new[] { IsNameCut ? Header : null, HoverInfo ?? Description, ValueTooltip }.OfType<string>().Where(line => line.Length > 0)];
+        string[] lines = [.. new[] { IsNameCut ? Header : null, HoverInfo ?? Description, ValueTooltip, NameMark }.OfType<string>().Where(line => line.Length > 0)];
         SetAndRaise(HeaderTooltipProperty, ref _headerTooltip, lines.Length > 0 ? string.Join('\n', lines) : null);
     }
 

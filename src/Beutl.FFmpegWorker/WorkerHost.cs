@@ -11,6 +11,7 @@ internal sealed class WorkerHost(IpcConnection connection) : IDisposable
     private readonly EncodingHandler _encodingHandler = new();
     private readonly CodecQueryHandler _codecQueryHandler = new();
     private readonly PreviewEncodingHandler _previewEncoder = new();
+    private readonly PreviewDecodingHandler _previewDecoder = new();
 
     public async Task RunAsync(CancellationToken ct)
     {
@@ -86,6 +87,8 @@ internal sealed class WorkerHost(IpcConnection connection) : IDisposable
                 MessageType.CancelEncode => _encodingHandler.HandleCancel(message),
                 MessageType.StartPreviewEncoder => _previewEncoder.Start(message),
                 MessageType.EncodePreviewFrame => _previewEncoder.Encode(message),
+                MessageType.StartPreviewDecoder => _previewDecoder.Start(message),
+                MessageType.DecodePreviewPacket => _previewDecoder.Decode(message),
                 MessageType.Shutdown => HandleShutdown(message),
                 _ => IpcMessage.CreateError(message.Id, $"Unknown message type: {message.Type}"),
             };

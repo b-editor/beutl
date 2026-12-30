@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>已另存为模板“{0}”。</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>是否要删除此文件？</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>是否要将此项目从项目中排除？</value>
   </data>
@@ -435,6 +432,9 @@
   </data>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>已链接到场景输入“{0}”</value>
+  </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>仅在此处放置的场景中更改</value>
   </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>单击要链接的属性即可添加输入。也可以在属性菜单中选择“链接到场景输入”。</value>

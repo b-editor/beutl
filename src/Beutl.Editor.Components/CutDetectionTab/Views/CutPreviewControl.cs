@@ -103,7 +103,7 @@ public sealed class CutPreviewControl : Control
         }
 
         double thresholdY = height - Math.Clamp(_threshold, 0, 1) * height;
-        IBrush thresholdBrush = this.TryFindResource("TextFillColorSecondaryBrush", ActualThemeVariant, out object? value)
+        IBrush thresholdBrush = this.TryFindResource("TextSecondaryBrush", ActualThemeVariant, out object? value)
             && value is ISolidColorBrush secondary
                 ? new ImmutableSolidColorBrush(secondary.Color, 0.5)
                 : new ImmutableSolidColorBrush(Colors.Gray, 0.5);

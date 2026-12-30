@@ -721,6 +721,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Contexte effacé</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>Suite sur {0}</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>A continué avec le résultat du travail en arrière-plan</value>
   </data>
@@ -1151,5 +1154,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>Cette carte a été créée par une version plus récente ou indisponible de Beutl.</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Corrigez le problème sur {0}, puis réessayez.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{1} sur {0}</value>
   </data>
 </root>

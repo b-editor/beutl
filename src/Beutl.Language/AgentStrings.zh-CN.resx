@@ -501,6 +501,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>已清除上下文</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>在 {0} 上继续</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>已根据后台工作的结果继续</value>
   </data>
@@ -931,5 +934,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>此卡片由更新版本或不可用版本的 Beutl 创建。</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>请在 {0} 上解决此问题后重试。</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{0} 上的 {1}</value>
   </data>
 </root>

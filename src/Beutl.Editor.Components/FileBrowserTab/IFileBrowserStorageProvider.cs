@@ -14,6 +14,12 @@ public interface IFileBrowserStorageProvider
 
     string DisplayName { get; }
 
+    /// <summary>
+    /// Whether the service is listed now. One that needs an account can be left out until the user has signed in.
+    /// The first value must come at once.
+    /// </summary>
+    IObservable<bool> IsAvailable => Observable.Return(true);
+
     /// <summary>Creates an independent browser only when the user opens this service.</summary>
     IFileBrowserStorageBrowser CreateBrowser();
 }

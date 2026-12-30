@@ -20,14 +20,16 @@ namespace Beutl.ViewModels.Export;
 // A computer in the menu of the field. Detail says that it is not there.
 internal sealed record ExportComputerOption(string Name, string? Detail, bool IsSelected, Action Select);
 
-// The computer that exports: this one, or another one of the account. The other one is asked before an export what it lacks for
-// it, and how much it has to be sent.
+// The computer that exports: this one, or another one of the account, which a scene of another computer leaves no choice of. The other
+// one is asked before an export what it lacks for it, and how much it has to be sent.
 internal sealed partial class ExportPanelViewModel
 {
     private const string ComputerPreference = "Export.Computer";
 
     // Mostly the other computer answers sooner. What it said last stays until then.
     private static readonly TimeSpan s_answerDelay = TimeSpan.FromMilliseconds(300);
+    // How often a computer is asked whether something still stands in the way there.
+    private static readonly TimeSpan s_helpInterval = TimeSpan.FromSeconds(3);
 
     private readonly RemoteControlService? _remote;
     private readonly SerialDisposable _computerChanges;
@@ -41,6 +43,8 @@ internal sealed partial class ExportPanelViewModel
 
     private SentExports? SentExports => _remote?.SentExports;
 
+    private bool IsExportedHere => _computer is null && _elsewhere is null;
+
     private ExportComputer? ExportsOn => _computer is { } computer ? new ExportComputer(computer.Key, computer.Name) : null;
 
     // The field is of no use while there is no other computer.
@@ -48,18 +52,24 @@ internal sealed partial class ExportPanelViewModel
 
     public ReactivePropertySlim<string> ComputerName { get; } = new(ExportStrings.ThisComputer);
 
+    public string ComputersTip
+        => _elsewhere is null ? ExportStrings.ExportOn_Tip : string.Format(ExportStrings.ExportThere_Tip, _elsewhere.Computer.Name);
+
     private IReadOnlyList<RemoteComputer> ListComputers() => _remote is { IsSignedIn: true, SentExports: not null } ? _remote.Computers.GetComputers() : [];
 
     private RemoteComputer? FindComputer(RemotePublicKey key) => ListComputers().FirstOrDefault(computer => computer.Key.Equals(key));
 
     // For the menu of the field.
-    public IReadOnlyList<ExportComputerOption> GetComputers() =>
-    [
-        new(ExportStrings.ThisComputer, null, _computer is null, () => SelectComputer(null)),
-        .. ListComputers().Select(computer => new ExportComputerOption(
+    public IReadOnlyList<ExportComputerOption> GetComputers()
+    {
+        if (_elsewhere is not null) return _computer is { } there ? [Describe(there)] : [];
+
+        return [new(ExportStrings.ThisComputer, null, _computer is null, () => SelectComputer(null)), .. ListComputers().Select(Describe)];
+
+        ExportComputerOption Describe(RemoteComputer computer) => new(
             computer.Name, computer.State == RemoteComputerState.Offline ? SettingsStrings.OtherComputers_Offline : null,
-            computer.Key.Equals(_computer?.Key), () => SelectComputer(computer))),
-    ];
+            computer.Key.Equals(_computer?.Key), () => SelectComputer(computer));
+    }
 
     public Task ManageComputersAsync(Window owner)
         => _editor.EditorService.CreateSettings is { } create
@@ -76,7 +86,7 @@ internal sealed partial class ExportPanelViewModel
         _computerChanges.Disposable = Disposable.Create(() => _remote.Computers.Changed -= changed);
         _ = _remote.Computers.RefreshAsync();
         IReadOnlyList<RemoteComputer> computers = ListComputers();
-        HasComputers.Value = computers.Count > 0;
+        HasComputers.Value = _elsewhere is not null || computers.Count > 0;
         string last = Preferences.Default.Get(ComputerPreference, "");
         UseComputer(computers.FirstOrDefault(computer => computer is { IsLinked: true, State: RemoteComputerState.Online } && computer.Key.Value == last));
     }
@@ -91,7 +101,7 @@ internal sealed partial class ExportPanelViewModel
 
     private void SelectComputer(RemoteComputer? computer)
     {
-        Preferences.Default.Set(ComputerPreference, computer?.Key.Value ?? "");
+        if (_elsewhere is null) Preferences.Default.Set(ComputerPreference, computer?.Key.Value ?? "");
         // Its user allows the link once.
         if (computer is { IsLinked: false, State: RemoteComputerState.Online or RemoteComputerState.Denied or RemoteComputerState.Unreachable })
             _remote!.Computers.Connect(computer);
@@ -104,8 +114,9 @@ internal sealed partial class ExportPanelViewModel
     private void UseComputer(RemoteComputer? computer)
     {
         AskAgain();
+        if (_elsewhere is not null) computer = FindComputer(_elsewhere.Computer.Key);
         _computer = computer;
-        ComputerName.Value = computer?.Name ?? ExportStrings.ThisComputer;
+        ComputerName.Value = computer?.Name ?? _elsewhere?.Computer.Name ?? ExportStrings.ThisComputer;
         Draft.Value?.Computer = ExportsOn;
     }
 
@@ -121,15 +132,16 @@ internal sealed partial class ExportPanelViewModel
     {
         if (_isDisposed || !IsOpen.Value) return;
 
-        HasComputers.Value = ListComputers().Count > 0;
-        if (_computer is not { } before) return;
+        HasComputers.Value = _elsewhere is not null || ListComputers().Count > 0;
+        RemoteComputer? before = _computer;
+        if ((_elsewhere?.Computer.Key ?? before?.Key) is not { } key) return;
 
-        RemoteComputer? now = FindComputer(before.Key);
+        RemoteComputer? now = FindComputer(key);
         // It has left the account, or the question for the link was taken back.
-        bool isGivenUp = now is null || (now is { IsLinked: false, State: RemoteComputerState.Online } && before.State
+        bool isGivenUp = now is null || (now is { IsLinked: false, State: RemoteComputerState.Online } && before?.State
             is RemoteComputerState.Waiting or RemoteComputerState.Confirming or RemoteComputerState.Allowed or RemoteComputerState.Asking);
         if (isGivenUp) UseComputer(null);
-        else if ((now!.State, now.IsLinked, now.Name, now.Code) != (before.State, before.IsLinked, before.Name, before.Code)) UseComputer(now);
+        else if ((now!.State, now.IsLinked, now.Name, now.Code) != (before?.State, before?.IsLinked, before?.Name, before?.Code)) UseComputer(now);
         else return;
 
         Describe();
@@ -145,10 +157,19 @@ internal sealed partial class ExportPanelViewModel
         try
         {
             RemoteComputerExportFormat format = ComputerExportFormats.Describe(draft.SelectedEncoder.Value!, controller);
+            double? bytes = EstimateBytes(controller);
+            if (_elsewhere is { } there)
+            {
+                var scene = (SceneVersion.Value, _range, format);
+                if (_forecast is not { } asked || !asked.Key.Equals(scene))
+                    _forecast = asked = (scene, SentExports!.ForecastAsync(computer.Key, there.Describe(_range), format, CancellationToken.None));
+                return Describe(computer, await asked.Forecast, FileFormat.Floor, bytes);
+            }
+
             Task<ComputerExportPackage> packing = PackAsync(format);
             if (_forecast is not { } known || !known.Key.Equals((packing, format)))
                 _forecast = known = ((packing, format), ForecastAsync(computer.Key, packing, format));
-            return Describe(computer, await known.Forecast, (await packing).MinAppVersion, EstimateBytes(controller));
+            return Describe(computer, await known.Forecast, (await packing).MinAppVersion, bytes);
         }
         catch (RemoteComputerException ex)
         {
@@ -161,6 +182,28 @@ internal sealed partial class ExportPanelViewModel
             _logger.LogWarning(ex, "Another computer did not answer about an export.");
             return new ComputerAnswer([], true, "");
         }
+    }
+
+    // What stands in the way of an export of a scene over there is put right over there, and nothing tells of it.
+    private async Task WaitForHelpAsync(int version, RemoteComputer computer, OutputViewModel draft, EncodingController controller, ComputerAnswer known)
+    {
+        ComputerAnswer now;
+        do
+        {
+            await Task.Delay(s_helpInterval);
+            if (IsOutdated()) return;
+
+            _forecast = null;
+            now = await AskComputerAsync(computer, draft, controller);
+            if (IsOutdated()) return;
+        }
+        while (now.CanExport == known.CanExport && now.Notices.Select(Read).SequenceEqual(known.Notices.Select(Read)));
+
+        Check(atOnce: true);
+
+        bool IsOutdated() => version != _checkVersion || _isDisposed || !IsOpen.Value;
+
+        static (string, string?) Read(ExportNoticeViewModel notice) => (notice.Text, notice.Detail);
     }
 
     // What the export needs of the scene. The settings that change nothing of it leave it alone.
@@ -194,13 +237,20 @@ internal sealed partial class ExportPanelViewModel
             });
         }
 
-        string size = ExportFormat.Size(forecast.ToSend);
-        string text = !forecast.HasFiles ? ""
+        string text = _elsewhere is not null ? bytes is { } video ? DescribeWay(video, ExportStrings.ToReceive, ExportStrings.ToReceiveWithTime, isAbout: true) : ""
+            : !forecast.HasFiles ? ""
             : forecast.ToSend == 0 ? ExportStrings.NothingToSend
-            : forecast.Speed is > 0 and var speed
-                ? string.Format(ExportStrings.ToSendWithTime, size, ExportFormat.About(ExportFormat.Time(TimeSpan.FromSeconds(forecast.ToSend / speed))))
-            : string.Format(ExportStrings.ToSend, size);
+            : DescribeWay(forecast.ToSend, ExportStrings.ToSend, ExportStrings.ToSendWithTime, isAbout: false);
         return new ComputerAnswer(notices, notices.Count == 0, text);
+
+        // How much goes from one computer to the other, and how long that takes where the speed is known.
+        string DescribeWay(double size, string alone, string withTime, bool isAbout)
+        {
+            string amount = isAbout ? ExportFormat.About(ExportFormat.Size(size)) : ExportFormat.Size(size);
+            return forecast.Speed is > 0 and var speed
+                ? string.Format(withTime, amount, ExportFormat.About(ExportFormat.Time(TimeSpan.FromSeconds(size / speed))))
+                : string.Format(alone, amount);
+        }
     }
 
     private ExportNoticeViewModel DescribeProblem(RemoteComputer computer, RemoteComputerExportProblem problem, string minAppVersion)

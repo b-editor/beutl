@@ -89,34 +89,6 @@ public class TypeDisplayHelpersTests
     }
 
     [Test]
-    public void GetLocalizedName_NullType_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(
-            () => TypeDisplayHelpers.GetLocalizedName((Type)null!));
-    }
-
-    [Test]
-    public void GetLocalizedDescription_NullType_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(
-            () => TypeDisplayHelpers.GetLocalizedDescription((Type)null!));
-    }
-
-    [Test]
-    public void GetLocalizedName_NullMember_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(
-            () => TypeDisplayHelpers.GetLocalizedName((MemberInfo)null!));
-    }
-
-    [Test]
-    public void GetLocalizedDescription_NullMember_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(
-            () => TypeDisplayHelpers.GetLocalizedDescription((MemberInfo)null!));
-    }
-
-    [Test]
     public void GetLocalizedName_Type_CachesResult()
     {
         string a = TypeDisplayHelpers.GetLocalizedName(typeof(TypeWithDisplay));

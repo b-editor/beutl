@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.ProxiesTab.ViewModels;
@@ -133,6 +134,8 @@ public sealed class WorkOfSeveralWindowsTests
                 using (var browser = new FileBrowserTabViewModel(editor))
                 using (var file = new FileSystemItemViewModel(TestShell.Thumbnails, image, isDirectory: false))
                 {
+                    // Only a file that the system has no trash for is asked about.
+                    browser.MoveToTrashAsync = static _ => Task.FromResult(FileTrashResult.Unavailable);
                     await asks;
                     await browser.DeleteItemAsync(file);
                 }

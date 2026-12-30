@@ -376,12 +376,41 @@ public class ThemeServiceTests
         });
     }
 
+    [AvaloniaTest]
+    public void The_light_theme_has_the_design_accent_also_when_it_follows_the_system()
+    {
+        using var scope = new ThemeScope();
+        scope.Config.Theme.Value = BuiltinThemeIds.Light;
+        scope.Service.Start();
+        Dispatcher.UIThread.RunJobs();
+        Assert.That(scope.Theme.CustomAccentColor, Is.EqualTo(AccentResolution.DesignAccent));
+
+        scope.Config.Theme.Value = BuiltinThemeIds.System;
+        Dispatcher.UIThread.RunJobs();
+        ThemeVariant? followed = Application.Current!.RequestedThemeVariant;
+        try
+        {
+            // The test platform reports no change of the system's theme, so the variant stands in for it.
+            Application.Current.RequestedThemeVariant = ThemeVariant.Dark;
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(scope.Theme.CustomAccentColor, Is.Null, "Dark (Classic) takes the accent color of the system.");
+
+            Application.Current.RequestedThemeVariant = ThemeVariant.Light;
+            Dispatcher.UIThread.RunJobs();
+            Assert.That(scope.Theme.CustomAccentColor, Is.EqualTo(AccentResolution.DesignAccent));
+        }
+        finally
+        {
+            Application.Current.RequestedThemeVariant = followed;
+        }
+    }
+
     // Once Beutl stops resolving the accent, the theme's own tokens are the only defined answer again.
     [AvaloniaTest]
     public void TextOnAccent_ReturnsToTheThemesValue_WhenTheCustomAccentIsDisabled()
     {
         using var scope = new ThemeScope();
-        scope.Config.Theme.Value = BuiltinThemeIds.Light;
+        scope.Config.Theme.Value = BuiltinThemeIds.Dark; // Has no accent color of its own.
         scope.Service.Start();
         scope.Config.UseCustomAccentColor.Value = true;
         scope.Config.CustomAccentColor.Value = Color.FromRgb(0xFF, 0xB9, 0x00).ToString();

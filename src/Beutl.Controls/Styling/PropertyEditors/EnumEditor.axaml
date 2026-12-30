@@ -168,7 +168,7 @@
         </Style>
 
         <Style Selector="^:settings">
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
             <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThemeThickness}" />
             <Setter Property="Padding" Value="12" />
             <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />

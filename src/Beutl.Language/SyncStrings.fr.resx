@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>Les fichiers multimédias situés en dehors du projet sont aussi envoyés : {0} ({1}).</value></data>
   <data name="Sent" xml:space="preserve"><value>Envoyé à {0}</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>Vous pouvez continuer sur l'un ou l'autre des ordinateurs.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>L'historique des versions et les fils y sont aussi. Vous pouvez continuer sur l'un ou l'autre des ordinateurs.</value></data>
   <data name="CannotSend" xml:space="preserve"><value>Impossible d'envoyer à {0}</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>Impossible de copier depuis {0}</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>Impossible de synchroniser avec {0}</value></data>
   <data name="TakenIn" xml:space="preserve"><value>Modifications de {0} intégrées</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>Le projet est à jour.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>Le projet, l'historique des versions et les fils sont à jour.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>Impossible de recevoir l'historique des versions de {0}</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>Git LFS n'est pas sur cet ordinateur. Une fois installé, l'historique arrivera à la prochaine synchronisation.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Télécharger Git LFS</value></data>
   <data name="New_Title" xml:space="preserve"><value>{0} a de nouvelles modifications</value></data>
   <data name="New_Message" xml:space="preserve"><value>Le projet est rouvert lorsque vous les intégrez.</value></data>
   <data name="TakeIn" xml:space="preserve"><value>Intégrer</value></data>
@@ -52,4 +57,55 @@
   <data name="File_Copy" xml:space="preserve"><value>Une autre copie de ce projet est déjà synchronisée.</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>« {0} » ne peut pas être lu.</value></data>
   <data name="Arriving" xml:space="preserve"><value>Réception de {0} : {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>La timeline est en lecture seule.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>Modifier sur cet ordinateur</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Reconnexion à {0}…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} est hors ligne. Voici le dernier état connu.</value>
+  </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Connexion à l'aperçu de {0}…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>La lecture nécessite FFmpeg sur cet ordinateur.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>Impossible de recevoir l'aperçu de {0}.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} a mis fin à la connexion.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>Rouvrir</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>Le projet n'est plus sur {0}.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>Ouverture de {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>En attente d'approbation</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>L'agent travaille</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} est connecté</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>Projet ouvert : {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>Déconnecter</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>Pour ouvrir les projets de {0}, mettez-y Beutl à jour vers {1}.</value>
+  </data>
 </root>

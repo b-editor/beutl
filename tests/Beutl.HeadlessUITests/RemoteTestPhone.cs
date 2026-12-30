@@ -17,9 +17,11 @@ internal static class RemoteTestPhone
 
     // Trusts phone and starts the host by hand: signed out, the service keeps it stopped, and a change to the store
     // stops it again, so it starts once the service has settled.
-    public static async Task StartAsync(RemoteControlService service, RemoteIdentity phone)
+    // With isComputer, phone is another computer that is linked with this one.
+    public static async Task StartAsync(RemoteControlService service, RemoteIdentity phone, bool isComputer = false)
     {
-        service.Store.Trust(new RemoteTrustedDevice(phone.PublicKey.Value, "iPhone", "iOS 26.2", DateTimeOffset.UtcNow));
+        if (isComputer) service.Store.Link(new RemoteTrustedDevice(phone.PublicKey.Value, "MacBook Air", "macOS 26.2", DateTimeOffset.UtcNow));
+        else service.Store.Trust(new RemoteTrustedDevice(phone.PublicKey.Value, "iPhone", "iOS 26.2", DateTimeOffset.UtcNow));
         await service.UpdateCompletion;
         service.Host.Start();
     }

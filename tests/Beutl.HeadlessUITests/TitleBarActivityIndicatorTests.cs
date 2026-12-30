@@ -320,8 +320,8 @@ public sealed class TitleBarActivityIndicatorTests
             UpdateProgress = progress,
             InstallProgress = progress,
         };
-        indicator.Bind(TitleBarActivityIndicator.AccentProperty, indicator.GetResourceObservable("AccentFillColorDefaultBrush"));
-        indicator.Bind(TitleBarActivityIndicator.AccentLineProperty, indicator.GetResourceObservable("AccentTextFillColorPrimaryBrush"));
+        indicator.Bind(TitleBarActivityIndicator.AccentProperty, indicator.GetResourceObservable("AccentBrush"));
+        indicator.Bind(TitleBarActivityIndicator.AccentLineProperty, indicator.GetResourceObservable("AccentTextBrush"));
         return indicator;
     }
 

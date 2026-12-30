@@ -26,7 +26,7 @@
 
     <Grid RowDefinitions="Auto,*,Auto,Auto">
         <TextBlock Text="{x:Static lang:AgentStrings.ProjectInstructionsDescription}" TextWrapping="Wrap" Margin="0,0,0,12"
-                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                   Foreground="{DynamicResource TextSecondaryBrush}" />
         <views:AgentComposerPromptBox Grid.Row="1" x:Name="Editor" Text="{Binding Text, Mode=TwoWay}"
                                       PlaceholderText="{x:Static lang:AgentStrings.ProjectInstructionsExample}"
                                       AutomationProperties.Name="{x:Static lang:AgentStrings.ProjectInstructions}"

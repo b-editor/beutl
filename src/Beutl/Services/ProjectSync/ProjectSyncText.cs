@@ -10,6 +10,14 @@ internal static class ProjectSyncText
 {
     public static ProjectSyncLine Preparing { get; } = new(ExportStrings.Preparing);
 
+    // The line below the name of a project on another computer whose agents do something there.
+    public static ProjectSyncLine? Describe(RemoteAgentState state) => state switch
+    {
+        RemoteAgentState.NeedsApproval => new ProjectSyncLine(SyncStrings.Agent_Waiting, Icon.Warning, IsCaution: true),
+        RemoteAgentState.Working => new ProjectSyncLine(SyncStrings.Agent_Working, Icon.Bot),
+        _ => null,
+    };
+
     // The line below the name of a project, about the computer for which there is most to say. Null for one that nobody shares.
     public static ProjectSyncLine? Describe(IReadOnlyList<SyncedStatus> statuses, Func<RemotePublicKey, string> getName)
     {

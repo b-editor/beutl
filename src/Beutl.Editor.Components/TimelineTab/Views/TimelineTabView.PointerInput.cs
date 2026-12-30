@@ -26,6 +26,12 @@ public sealed partial class TimelineTabView
     {
         if (ViewModel == null) return;
         TimelineTabViewModel viewModel = ViewModel;
+        if (_isReadOnly)
+        {
+            if (_mouseFlag == MouseFlags.SeekBarPressed) SeekReadOnly(viewModel, e);
+            return;
+        }
+
         PointerPoint pointerPt = e.GetCurrentPoint(TimelinePanel);
         Rational rate = viewModel.Scene.GetFrameRate();
         _pointerFrame = pointerPt.Position.X.PixelToTime(viewModel.Options.Value.Scale).RoundToFrame(rate, MidpointRounding.AwayFromZero);
@@ -117,6 +123,11 @@ public sealed partial class TimelineTabView
     {
         if (ViewModel == null) return;
         PointerPoint pointerPt = e.GetCurrentPoint(TimelinePanel);
+        if (_isReadOnly)
+        {
+            if (pointerPt.Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonReleased) _mouseFlag = MouseFlags.Free;
+            return;
+        }
 
         if (pointerPt.Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonReleased)
         {
@@ -256,6 +267,12 @@ public sealed partial class TimelineTabView
     {
         if (ViewModel == null || TimelineHelper.IsTouchOrPen(e)) return;
         TimelineTabViewModel viewModel = ViewModel;
+        if (_isReadOnly)
+        {
+            PressReadOnly(viewModel, e);
+            return;
+        }
+
         PointerPoint pointerPt = e.GetCurrentPoint(TimelinePanel);
         SetClickedPosition(viewModel, pointerPt.Position);
 

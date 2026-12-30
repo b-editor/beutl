@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>También se envían los archivos multimedia que están fuera del proyecto: {0} ({1}).</value></data>
   <data name="Sent" xml:space="preserve"><value>Enviado a {0}</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>Puedes continuar en cualquiera de los dos equipos.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>El historial de versiones y las conversaciones también están allí. Puedes continuar en cualquiera de los dos equipos.</value></data>
   <data name="CannotSend" xml:space="preserve"><value>No se puede enviar a {0}</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>No se puede copiar desde {0}</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>No se puede sincronizar con {0}</value></data>
   <data name="TakenIn" xml:space="preserve"><value>Se han incorporado los cambios de {0}</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>El proyecto está actualizado.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>El proyecto, su historial de versiones y sus conversaciones están actualizados.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>No se puede recibir el historial de versiones de {0}</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>Git LFS no está en este equipo. Cuando lo instales, el historial llegará con la próxima sincronización.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Descargar Git LFS</value></data>
   <data name="New_Title" xml:space="preserve"><value>Hay cambios nuevos en {0}</value></data>
   <data name="New_Message" xml:space="preserve"><value>Al incorporarlos, el proyecto se vuelve a abrir.</value></data>
   <data name="TakeIn" xml:space="preserve"><value>Incorporar</value></data>
@@ -52,4 +57,55 @@
   <data name="File_Copy" xml:space="preserve"><value>Ya se sincroniza otra copia de este proyecto.</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>No se puede leer «{0}».</value></data>
   <data name="Arriving" xml:space="preserve"><value>Recibiendo {0}: {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>La línea de tiempo es de solo lectura.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>Editar en este equipo</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Reconectando con {0}…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} no tiene conexión. Se muestra el último estado conocido.</value>
+  </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Conectando con la vista previa de {0}…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>La reproducción requiere FFmpeg en este equipo.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>No se puede recibir la vista previa de {0}.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} cerró la conexión.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>Abrir de nuevo</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>El proyecto ya no está en {0}.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>Abriendo {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>Esperando aprobación</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>El agente está trabajando</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} está conectado</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>Proyecto abierto: {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>Desconectar</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>Para abrir proyectos de {0}, actualiza Beutl en ese equipo a {1}.</value>
+  </data>
 </root>

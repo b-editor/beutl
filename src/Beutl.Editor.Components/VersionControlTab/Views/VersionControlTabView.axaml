@@ -23,23 +23,23 @@
         <Style Selector="TextBlock.sectionHeader">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="Normal" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
         <Style Selector="TextBlock.secondary">
             <Setter Property="FontSize" Value="11" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
         <Style Selector="Border.kindBadge">
             <Setter Property="Padding" Value="6,2" />
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource BlockFillBrush}" />
             <Setter Property="CornerRadius" Value="8" />
         </Style>
         <Style Selector="Border.kindBadge.restore">
-            <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SuccessBackgroundBrush}" />
         </Style>
         <Style Selector="Border.kindBadge.safety">
-            <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
+            <Setter Property="Background" Value="{DynamicResource WarningBackgroundBrush}" />
         </Style>
         <Style Selector="TextBlock.diffLine">
             <Setter Property="FontFamily" Value="Consolas, Menlo, monospace" />
@@ -47,13 +47,13 @@
             <Setter Property="TextWrapping" Value="NoWrap" />
         </Style>
         <Style Selector="TextBlock.diffLine.added">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
         </Style>
         <Style Selector="TextBlock.diffLine.removed">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
         </Style>
         <Style Selector="TextBlock.diffLine.header">
-            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
         <Style Selector="SplitButton.primaryDisabled /template/ Button#PART_PrimaryButton">
             <Setter Property="IsEnabled" Value="False" />
@@ -70,7 +70,7 @@
                 <StackPanel MaxWidth="360" Spacing="16">
                     <icons:FluentIcon HorizontalAlignment="Center"
                                       FontSize="30"
-                                      Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                      Foreground="{DynamicResource AccentTextBrush}"
                                       Icon="BranchFork" />
                     <TextBlock x:Name="RepositoryAdoptionMessage"
                                FontWeight="Normal"
@@ -78,7 +78,7 @@
                                TextWrapping="Wrap" />
                     <SelectableTextBlock x:Name="RepositoryAdoptionPath"
                                          FontSize="12"
-                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                         Foreground="{DynamicResource TextSecondaryBrush}"
                                          Text="{Binding PendingRepositoryAdoption.Value.Repository.RepoRoot}"
                                          TextAlignment="Center"
                                          TextWrapping="Wrap" />
@@ -156,7 +156,7 @@
                 <StackPanel Grid.Row="1">
                     <Border Margin="8"
                             Padding="10"
-                            Background="{DynamicResource SystemFillColorCautionBackgroundBrush}"
+                            Background="{DynamicResource WarningBackgroundBrush}"
                             CornerRadius="4"
                             IsVisible="{Binding HasRecoverableLock.Value}">
                         <TextBlock Text="{Binding StaleLockGuidance.Value}" TextWrapping="Wrap" />
@@ -200,7 +200,7 @@
                                 </Button>
                                 <controls:SafeLiveRegionTextBlock AutomationProperties.LiveSetting="Polite"
                                                                   FontSize="12"
-                                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}"
                                                                   IsVisible="{Binding IsEnablingVersionControl.Value}"
                                                                   Text="{x:Static lang:Strings.VersionControl_EnablingHint}"
                                                                   TextAlignment="Center"
@@ -289,7 +289,7 @@
 
                         <GridSplitter Grid.Column="1"
                                       Grid.RowSpan="2"
-                                      Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                      Background="{DynamicResource LineDividerBrush}"
                                       IsVisible="{Binding !#Root.IsNarrowLayout}"
                                       ResizeDirection="Columns" />
                         <views:VersionControlChangesView x:Name="WideChangesView"

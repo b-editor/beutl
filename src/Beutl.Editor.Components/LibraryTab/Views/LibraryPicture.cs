@@ -97,9 +97,9 @@ internal sealed partial class LibraryPicture : Decorator
         {
             Easing = easing,
             [!LibraryEasingCurve.IsPlayingProperty] = this[!IsPlayingProperty],
-            [!LibraryEasingCurve.StrokeProperty] = this.GetResourceObservable("TextFillColorPrimaryBrush").ToBinding(),
-            [!LibraryEasingCurve.GuideStrokeProperty] = this.GetResourceObservable("TextFillColorTertiaryBrush").ToBinding(),
-            [!LibraryEasingCurve.DotFillProperty] = this.GetResourceObservable("AccentFillColorDefaultBrush").ToBinding(),
+            [!LibraryEasingCurve.StrokeProperty] = this.GetResourceObservable("TextPrimaryBrush").ToBinding(),
+            [!LibraryEasingCurve.GuideStrokeProperty] = this.GetResourceObservable("TextFaintBrush").ToBinding(),
+            [!LibraryEasingCurve.DotFillProperty] = this.GetResourceObservable("AccentBrush").ToBinding(),
         };
 
     private Control CreateDrawing(LibraryDrawing drawing)
@@ -117,12 +117,12 @@ internal sealed partial class LibraryPicture : Decorator
         var canvas = new Canvas { Width = LibraryDrawing.Width, Height = LibraryDrawing.Height };
         if (drawing.CreateGuides() is { } guides)
         {
-            Avalonia.Controls.Shapes.Path path = CreatePath(guides, "TextFillColorTertiaryBrush", 1.2);
+            Avalonia.Controls.Shapes.Path path = CreatePath(guides, "TextFaintBrush", 1.2);
             path.StrokeDashArray = [2, 3];
             canvas.Children.Add(path);
         }
 
-        canvas.Children.Add(CreatePath(drawing.CreateLines(), "TextFillColorPrimaryBrush", 1.6));
+        canvas.Children.Add(CreatePath(drawing.CreateLines(), "TextPrimaryBrush", 1.6));
         // The drawing takes 62 % of the width, as the icons take the middle.
         return new Grid
         {

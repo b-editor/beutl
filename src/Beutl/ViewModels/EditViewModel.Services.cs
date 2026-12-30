@@ -56,6 +56,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<Beutl.Editor.Components.WebBrowserTab.IBrowserSettingsHost>(() => EditorService.BrowserSettingsHost)
         .Add<Beutl.Editor.Components.FileBrowserTab.FileBrowserStorageProviderRegistry>(() => EditorService.StorageProviders)
         .Add<Beutl.Editor.Components.FileBrowserTab.IProjectAssetHost>(() => Workspace.ProjectAssets)
+        .Add<Beutl.Editor.Components.FileBrowserTab.IProjectMediaUse>(() => Workspace.MediaUse)
         .Add<Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost>(() => EditorService.AgentWorkspaceHost)
         .AddOwned<Beutl.Editor.Components.AgentTab.AgentReviewSession>(() => new Beutl.Editor.Components.AgentTab.AgentReviewSession(this))
         .AddOwned<Beutl.Editor.Components.AgentTab.AgentEditMarks>(() => AgentHost.AgentEditObserver.CreateMarks(this))

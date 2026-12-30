@@ -1,7 +1,7 @@
 ﻿using System.Buffers;
 using System.Text.Json;
 
-namespace Beutl.Services.ProjectSync;
+namespace Beutl.Editor;
 
 // Replaces texts in JSON and leaves everything else byte by byte as it was, so that a document that is the same on two computers
 // is also the same file.

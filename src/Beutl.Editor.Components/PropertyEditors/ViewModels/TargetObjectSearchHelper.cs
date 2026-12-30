@@ -27,7 +27,7 @@ internal static class TargetObjectSearchHelper
     {
         for (IHierarchical? current = obj as IHierarchical; current is not null; current = current.HierarchicalParent)
         {
-            if (current is SceneInput) return true;
+            if (current is SceneInputContent) return true;
         }
 
         return false;

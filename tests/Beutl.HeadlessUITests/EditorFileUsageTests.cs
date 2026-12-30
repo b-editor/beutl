@@ -80,13 +80,35 @@ public sealed class EditorFileUsageTests
         });
     }
 
-    // Each of the two checks of a delete, before and after the dialog, stands for all the files.
+    [AvaloniaTest]
+    public async Task A_file_that_comes_into_use_while_the_menu_is_open_is_not_replaced()
+    {
+        string file = Touch("a.txt");
+        string existing = Path.Combine(Directory.CreateDirectory(Path.Combine(_directory, "target")).FullName, "a.txt");
+        File.WriteAllText(existing, "old");
+        var usage = new RecordingUsage(false, true);
+        using var context = new Context(usage, TestShell.Templates);
+        using var browser = new FileBrowserTabViewModel(context);
+        browser.ChooseConflictAsync = _ => Task.FromResult<FileConflictChoice?>(new FileConflictChoice(FileConflictAnswer.Replace));
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+
+        await browser.TransferFilesToDirectoryAsync([(file, false)], Path.GetDirectoryName(existing)!, move: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(usage.Asked, Has.Count.EqualTo(2));
+            Assert.That(notifications.Single().Message, Is.EqualTo(MessageStrings.FileInUse));
+            Assert.That(File.ReadAllText(existing), Is.EqualTo("old"));
+        });
+    }
+
+    // The files that the system has no trash for are checked again after the dialog, all of them together.
     [AvaloniaTest]
     public async Task A_delete_of_several_files_keeps_them_all_if_one_comes_into_use_during_the_dialog()
     {
         string first = Touch("a.txt");
         string second = Touch("b.txt");
-        var usage = new RecordingUsage(false, true);
+        var usage = new RecordingUsage(true);
         using var context = new Context(usage, TestShell.Templates);
         using var browser = new FileBrowserTabViewModel(context);
         browser.ConfirmAsync = _ => Task.FromResult(FAContentDialogResult.Primary);
@@ -94,11 +116,11 @@ public sealed class EditorFileUsageTests
         using var secondItem = new FileSystemItemViewModel(TestShell.Thumbnails, second, isDirectory: false);
         using var notifications = new NotificationCapture(TestShell.Notifications);
 
-        await browser.DeleteItemsAsync([firstItem, secondItem]);
+        await browser.DeletePermanentlyAsync([firstItem, secondItem]);
 
         Assert.Multiple(() =>
         {
-            Assert.That(usage.Asked, Has.Count.EqualTo(2));
+            Assert.That(usage.Asked, Has.Count.EqualTo(1));
             Assert.That(usage.Asked, Is.All.EqualTo(new[] { (first, false), (second, false) }));
             Assert.That(File.Exists(first), Is.True);
             Assert.That(File.Exists(second), Is.True);

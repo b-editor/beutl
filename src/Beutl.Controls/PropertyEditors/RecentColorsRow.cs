@@ -111,9 +111,9 @@ internal sealed partial class RecentColorsRow : Panel
             CornerRadius = new CornerRadius(6),
             BorderThickness = new Thickness(1),
             BorderThicknessPointerOver = new Thickness(1),
-            [!ColorPaletteItem.BorderBrushProperty] = new DynamicResourceExtension("ControlStrokeColorDefaultBrush"),
-            [!ColorPaletteItem.BorderBrushPointerOverProperty] = new DynamicResourceExtension("ControlStrongStrokeColorDefaultBrush"),
-            [!ColorPaletteItem.SelectionBrushProperty] = new DynamicResourceExtension("TextFillColorPrimaryBrush"),
+            [!ColorPaletteItem.BorderBrushProperty] = new DynamicResourceExtension("LineOutlineBrush"),
+            [!ColorPaletteItem.BorderBrushPointerOverProperty] = new DynamicResourceExtension("LineStrongBrush"),
+            [!ColorPaletteItem.SelectionBrushProperty] = new DynamicResourceExtension("TextPrimaryBrush"),
             [ToolTip.TipProperty] = ((Color2)color).ToHexString(color.A < 255).ToUpperInvariant(),
         }));
         UpdateVisibility();

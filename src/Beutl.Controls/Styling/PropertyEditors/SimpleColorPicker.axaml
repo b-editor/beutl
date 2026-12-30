@@ -150,7 +150,7 @@
         </Style>
         <!--  A color with keyframes, which the field shows as it is at the playhead.  -->
         <Style Selector="^:color-has-keyframes /template/ TextBox#HexBox">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AnimatedBrush}" />
         </Style>
 
         <Style Selector="^:details">

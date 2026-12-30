@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Salvato come modello "{0}".</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Eliminare questo file?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Escludere questo elemento dal progetto?</value>
   </data>
@@ -435,6 +432,9 @@ Riavviare l'applicazione?</value>
   </data>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Collegato all'input della scena "{0}"</value>
+  </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Modificato solo in questo posizionamento della scena</value>
   </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>Aggiungi un input facendo clic sulla proprietà da collegare. Puoi usare anche "Collega all'input della scena" nel menu di una proprietà.</value>

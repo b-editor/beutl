@@ -431,7 +431,7 @@ internal sealed class ToolTabsPanel : StackPanel
         // Whether the tab was dropped here and slides over the others.
         public bool IsOnTop { get; set; }
 
-        public RenderTargetBitmap? Picture { get; set; }
+        public Bitmap? Picture { get; set; }
 
         public double DrawnAt => At + Pulled + Shift.Value;
 

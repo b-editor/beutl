@@ -158,10 +158,10 @@
                                                                     Margin="0,2,2,0"
                                                                     HorizontalAlignment="Right"
                                                                     VerticalAlignment="Top"
-                                                                    Background="{DynamicResource AccentFillColorDefaultBrush}">
+                                                                    Background="{DynamicResource AccentBrush}">
                                                                 <!--  The marker takes an accent button's fill and text colors, which every theme pairs.  -->
                                                                 <icons:FluentIcon FontSize="18"
-                                                                                  Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                                                                                  Foreground="{DynamicResource OnAccentBrush}"
                                                                                   Icon="Checkmark" />
                                                             </Border>
                                                         </Panel>
@@ -172,11 +172,11 @@
                                                     <Setter Property="IsVisible" Value="False" />
                                                 </Style>
                                                 <Style Selector="^:pointerover /template/ Border#Root">
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource FocusStrokeColorOuterBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentMarkBrush}" />
                                                 </Style>
 
                                                 <Style Selector="^:selected /template/ Border#Root">
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource FocusStrokeColorOuterBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentMarkBrush}" />
                                                 </Style>
                                                 <Style Selector="^:selected /template/ Border#Check">
                                                     <Setter Property="IsVisible" Value="True" />

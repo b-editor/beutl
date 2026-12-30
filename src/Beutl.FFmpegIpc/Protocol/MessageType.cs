@@ -44,6 +44,10 @@ public enum MessageType
     StartPreviewEncoderResult = 51,
     EncodePreviewFrame = 52,
     EncodePreviewFrameResult = 53,
+    StartPreviewDecoder = 54,
+    StartPreviewDecoderResult = 55,
+    DecodePreviewPacket = 56,
+    DecodePreviewPacketResult = 57,
 
     // HTML ページの描画 (Beutl.CefWorker)
     OpenHtmlPage = 60,

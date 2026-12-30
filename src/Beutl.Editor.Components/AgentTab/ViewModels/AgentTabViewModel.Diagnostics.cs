@@ -28,7 +28,7 @@ internal sealed partial class AgentTabViewModel
             || (Transcript.LimitedTurnId is not null && ReferenceEquals(issue, _controller?.Diagnostic)))
             issue = null;
         if (!ReferenceEquals(issue, Diagnostic?.Issue))
-            Diagnostic = issue is null ? null : new AgentDiagnosticItem(issue, ReferenceEquals(issue, _localDiagnostic) ? _localTitle : null);
+            Diagnostic = issue is null ? null : new AgentDiagnosticItem(issue, ReferenceEquals(issue, _localDiagnostic) ? _localTitle : null, _host.ComputerName);
     }
 
     public void DismissDiagnostic()
@@ -72,7 +72,8 @@ internal sealed partial class AgentTabViewModel
     }
 }
 
-internal sealed class AgentDiagnosticItem(AgentDiagnostic issue, string? title = null) : AgentBindable
+// computer is the one that the agent runs on, and null for this one.
+internal sealed class AgentDiagnosticItem(AgentDiagnostic issue, string? title = null, string? computer = null) : AgentBindable
 {
     public AgentDiagnostic Issue { get; } = issue;
     public string Title => Issue.Kind switch
@@ -87,6 +88,7 @@ internal sealed class AgentDiagnosticItem(AgentDiagnostic issue, string? title =
     };
     public string Description => Issue.Kind switch
     {
+        _ when NeedsSetup && computer is not null => string.Format(AgentStrings.DiagnosticElsewhere, computer),
         AgentDiagnosticKind.CliMissing when HasCommand => string.Format(AgentStrings.DiagnosticInstall, ProviderName),
         AgentDiagnosticKind.CliMissing => string.Format(AgentStrings.DiagnosticExecutablePath, ProviderName),
         AgentDiagnosticKind.AuthRequired => string.Format(
@@ -109,10 +111,13 @@ internal sealed class AgentDiagnosticItem(AgentDiagnostic issue, string? title =
     };
     public bool HasCommand => Issue.Command is { Length: > 0 };
     public bool HasDetails => !string.IsNullOrWhiteSpace(Issue.RawMessage);
-    public bool ShowSettings => Issue.Kind is AgentDiagnosticKind.CliMissing or AgentDiagnosticKind.AuthRequired
+    private bool NeedsSetup => Issue.Kind is AgentDiagnosticKind.CliMissing or AgentDiagnosticKind.AuthRequired
         or AgentDiagnosticKind.OutdatedCli or AgentDiagnosticKind.McpUnavailable;
+    public bool ShowActions => NeedsSetup && (CanOpenSettings || HasCommand || CanRecheck);
+    public bool CanOpenSettings => computer is null;
+    // Whether somebody is signed in on another computer shows with the next message.
     public bool CanRecheck => Issue.Kind is AgentDiagnosticKind.CliMissing or AgentDiagnosticKind.OutdatedCli
-        || Issue.Kind == AgentDiagnosticKind.AuthRequired && HasCommand;
+        || Issue.Kind == AgentDiagnosticKind.AuthRequired && HasCommand && computer is null;
     public bool IsDetailExpanded { get; set => Set(ref field, value); }
     public Icon CopyIcon { get; set => Set(ref field, value); } = Icon.Copy;
 }

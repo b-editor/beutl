@@ -44,7 +44,7 @@
                 PointerReleased="Border_PointerReleased">
             <Border.Styles>
                 <Style Selector="Border#border:pointerover">
-                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
                 </Style>
             </Border.Styles>
             <Border.ContextFlyout>

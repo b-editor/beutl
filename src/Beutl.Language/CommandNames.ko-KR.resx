@@ -236,6 +236,9 @@
   <data name="DeleteSceneInput" xml:space="preserve">
     <value>장면 입력 삭제</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>장면 값으로 되돌리기</value>
+  </data>
   <data name="MoveSceneInput" xml:space="preserve">
     <value>장면 입력 이동</value>
   </data>

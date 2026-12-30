@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Salvo como o modelo "{0}".</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Deseja excluir este arquivo?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Deseja excluir este item do projeto?</value>
   </data>
@@ -435,6 +432,9 @@ Deseja reiniciar o aplicativo?</value>
   </data>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Vinculado à entrada da cena "{0}"</value>
+  </data>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Alterado somente neste posicionamento da cena</value>
   </data>
   <data name="SceneInputs_Add" xml:space="preserve">
     <value>Adicione uma entrada clicando na propriedade a ser vinculada. Também é possível usar "Vincular à entrada da cena" no menu de uma propriedade.</value>

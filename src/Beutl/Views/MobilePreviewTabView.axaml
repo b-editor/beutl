@@ -10,7 +10,7 @@
     <UserControl.Styles>
         <Style Selector="TextBlock.secondary">
             <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector="Button.icon">
@@ -43,7 +43,7 @@
                     </Button>
                     <controls:SafeLiveRegionTextBlock Text="{Binding Status.Value}" TextAlignment="Center" TextWrapping="Wrap"
                                                       AutomationProperties.LiveSetting="Polite"
-                                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
                                                       IsVisible="{Binding Status.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
             </controls:EmptyState>
@@ -106,11 +106,11 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:MobilePreviewDevice">
                                 <Border Margin="0,0,0,8" Padding="10" CornerRadius="10" BorderThickness="1"
-                                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                        BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                                        Background="Transparent"
+                                        BorderBrush="{DynamicResource LineDividerBrush}">
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                                         <icons:FluentIcon Icon="Phone" FontSize="22" VerticalAlignment="Center"
-                                                          Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                          Foreground="{DynamicResource AccentTextBrush}" />
                                         <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Name}" Theme="{StaticResource BodyStrongTextBlockStyle}"
                                                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />

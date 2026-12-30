@@ -270,8 +270,11 @@ public sealed partial class ElementPanelTests
                 HeadlessTestHelpers.Render(2);
                 double shown = Luminance(name.Foreground);
                 double secondary = Luminance(Text("Secondary"));
+                double primary = Luminance(Text("Primary"));
                 if (theme == ThemeVariant.Dark)
-                    Assert.That(shown, Is.GreaterThan(secondary + 10).And.LessThan(Luminance(Text("Primary")) - 10), "Values stay the strongest.");
+                    Assert.That(shown, Is.GreaterThan(secondary + 10).And.LessThan(primary - 10), "Values stay the strongest.");
+                else if (theme == ThemeVariant.Light)
+                    Assert.That(shown, Is.LessThan(secondary - 10).And.GreaterThan(primary + 10), "Values stay the strongest.");
                 else
                     Assert.That(shown, Is.EqualTo(secondary), $"{theme}");
 
@@ -393,7 +396,7 @@ public sealed partial class ElementPanelTests
                 if (!IsAt(first, from, 0, Inset, 27, 28, 43) && !IsAt(last, ends, -12.5, -34.5, -62.5))
                     off.Add($"{(control as Avalonia.Controls.TextBlock)?.Text ?? ((TextPresenter)control).Text} {first:0.#}..{last:0.#}");
             }
-            else if (control is FluentIcon or OriginGlyph or Border { Name: "Swatch" or "swatch" })
+            else if (control is FluentIcon or OriginGlyph or Border { Name: "Swatch" or "swatch" or "Box" })
             {
                 double middle = X(control, control.Bounds.Width / 2);
                 // A grip or an arrow, the first of a row of icons, and the arrow after a grip; and the icons and colors that end a

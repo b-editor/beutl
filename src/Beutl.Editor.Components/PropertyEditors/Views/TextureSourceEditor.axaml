@@ -53,7 +53,7 @@
         <TreeLineDecorator x:Name="content"
                            Grid.Row="1"
                            IsVisible="False"
-                           LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                           LineBrush="{DynamicResource LineDividerBrush}">
             <Panel>
                 <TextBlock Classes="unset"
                            IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}"

@@ -28,7 +28,7 @@
                 CornerRadius="{DynamicResource ControlCornerRadius}">
             <Border.Styles>
                 <Style Selector="Border#border:pointerover">
-                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
                     <Setter Property="Cursor" Value="SizeNorthSouth" />
                 </Style>
             </Border.Styles>

@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>Vengono inviati anche i file multimediali esterni al progetto: {0} ({1}).</value></data>
   <data name="Sent" xml:space="preserve"><value>Inviato a {0}</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>Puoi continuare su entrambi i computer.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>Ci sono anche la cronologia versioni e i thread. Puoi continuare su entrambi i computer.</value></data>
   <data name="CannotSend" xml:space="preserve"><value>Impossibile inviare a {0}</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>Impossibile copiare da {0}</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>Impossibile sincronizzare con {0}</value></data>
   <data name="TakenIn" xml:space="preserve"><value>Modifiche da {0} acquisite</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>Il progetto è aggiornato.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>Il progetto, la cronologia versioni e i thread sono aggiornati.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>Impossibile ricevere la cronologia versioni di {0}</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>Git LFS non è su questo computer. Dopo averlo installato, la cronologia arriverà con la prossima sincronizzazione.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Scarica Git LFS</value></data>
   <data name="New_Title" xml:space="preserve"><value>Ci sono nuove modifiche su {0}</value></data>
   <data name="New_Message" xml:space="preserve"><value>Quando le acquisisci, il progetto viene riaperto.</value></data>
   <data name="TakeIn" xml:space="preserve"><value>Acquisisci</value></data>
@@ -52,4 +57,55 @@
   <data name="File_Copy" xml:space="preserve"><value>Un'altra copia di questo progetto è già sincronizzata.</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>Impossibile leggere “{0}”.</value></data>
   <data name="Arriving" xml:space="preserve"><value>Ricezione di {0}: {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>La timeline è di sola lettura.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>Modifica su questo computer</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Riconnessione a {0}…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} è offline. Questo è l'ultimo stato noto.</value>
+  </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Connessione all'anteprima di {0}…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>Per la riproduzione è necessario FFmpeg su questo computer.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>Impossibile ricevere l'anteprima di {0}.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} ha chiuso la connessione.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>Riapri</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>Il progetto non è più su {0}.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>Apertura di {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>In attesa di approvazione</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>L'agente è al lavoro</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} è connesso</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>Progetto aperto: {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>Disconnetti</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>Per aprire i progetti su {0}, aggiorna Beutl su quel computer a {1}.</value>
+  </data>
 </root>

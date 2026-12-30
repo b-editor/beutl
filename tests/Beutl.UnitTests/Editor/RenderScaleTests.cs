@@ -34,11 +34,12 @@ public class RenderScaleTests
         Assert.That(s, Is.EqualTo(1f).Within(1e-6));
     }
 
-    [Test]
-    public void ResolveOutputScale_FitToPreviewer_TinyPreviewer_FloorsAtMinScaleNotZero()
+    [TestCase(6400)]
+    [TestCase(100000)]
+    public void ResolveOutputScale_FitToPreviewer_TinyPreviewer_FloorsAtMinScaleNotZero(int frameSize)
     {
-        // 1px previewer onto a huge frame would fit at ~1/6400; the [MinScale, 1] clamp must keep it > 0.
-        float s = RenderScale.FitToPreviewer.ResolveOutputScale(new PixelSize(6400, 6400), new Size(1, 1));
+        // 1px previewer onto a huge frame would fit at almost 0; the [MinScale, 1] clamp must keep it > 0.
+        float s = RenderScale.FitToPreviewer.ResolveOutputScale(new PixelSize(frameSize, frameSize), new Size(1, 1));
         Assert.That(s, Is.GreaterThan(0f), "s_out must never be 0 (would crash the renderer)");
         Assert.That(s, Is.EqualTo(1f / 64f).Within(1e-6));
     }
@@ -57,15 +58,5 @@ public class RenderScaleTests
         // raw fit = 700/1920 = 0.364583… -> snapped to the nearest 0.05 step = 0.35.
         float s = RenderScale.FitToPreviewer.ResolveOutputScale(Frame, new Size(700, 700));
         Assert.That(s, Is.EqualTo(0.35f).Within(1e-4));
-    }
-
-    [Test]
-    public void ResolveOutputScale_FitToPreviewer_SnapNeverReachesZero()
-    {
-        // A raw fit below half a step (< 0.025) rounds toward 0; the re-floor keeps it at MinScale, not 0,
-        // so the renderer is never built with a 0×0 surface.
-        float s = RenderScale.FitToPreviewer.ResolveOutputScale(new PixelSize(100000, 100000), new Size(1, 1));
-        Assert.That(s, Is.GreaterThan(0f), "snapped s_out must never be 0 (would crash the renderer)");
-        Assert.That(s, Is.EqualTo(1f / 64f).Within(1e-6));
     }
 }

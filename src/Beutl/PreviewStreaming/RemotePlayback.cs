@@ -323,7 +323,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     Candidate: candidate.TryGetProperty("candidate", out var line) ? line.GetString() : null,
                     SdpMid: candidate.TryGetProperty("sdpMid", out var mid) ? mid.GetString() : null),
             "state" => new(ProjectId, RemotePreviewSignalType.State, Read("connectionId"), State: Read("state")),
-            "error" => new(ProjectId, RemotePreviewSignalType.Error, Read("connectionId"), Message: Read("message")),
+            "error" => new(ProjectId, RemotePreviewSignalType.Error, Read("connectionId"), Message: Read("message"), Component: Read("component")),
             // The browser viewer's own messages, such as control results, do not concern the phone.
             _ => null
         };
@@ -506,11 +506,10 @@ internal sealed class RemotePlayback : IAsyncDisposable
             {
                 MobilePreviewServer? server;
                 RemotePlaybackScene scene;
-                MediaTime time;
+                MediaTime time, next;
                 bool playing, ended = false;
                 long playbackId;
                 float scale;
-                TimeSpan interval;
                 lock (_gate)
                 {
                     server = _server;
@@ -528,18 +527,21 @@ internal sealed class RemotePlayback : IAsyncDisposable
                         position = _anchor;
                         server?.ClearAudio();
                     }
-                    time = playing ? position.RoundToFrame(scene.Scene.GetFrameRate(), MidpointRounding.ToZero) : position;
+                    Rational rate = scene.Scene.GetFrameRate();
+                    // One that is only just to come is better than the one before it, as it takes a while to render.
+                    time = playing ? (position + EarlyBy(rate)).RoundToFrame(rate, MidpointRounding.ToZero) : position;
+                    if (time > last) time = last;
                     playbackId = _playbackId;
                     scale = Scale(_resolution);
-                    double sceneRate = scene.Scene.GetFrameRate().ToDouble();
+                    // As many frames further as the stream needs, so that the steps are even.
+                    double sceneRate = rate.ToDouble();
                     double streamRate = server?.Settings.FrameRate ?? sceneRate;
-                    interval = TimeSpan.FromSeconds(1 / Math.Max(1, Math.Min(sceneRate, streamRate)));
+                    next = time + MediaTime.FromFrames((long)Math.Max(1, Math.Ceiling(sceneRate / streamRate - 0.01)), rate) - EarlyBy(rate);
                 }
                 if (ended)
                 {
                     Changed();
                 }
-                var started = _clock.Elapsed;
                 if (server is not null)
                 {
                     try
@@ -552,15 +554,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
                         _logger.LogWarning(ex, "Could not render a frame for a phone.");
                     }
                 }
-                if (playing)
-                {
-                    var wait = interval - (_clock.Elapsed - started);
-                    if (wait > TimeSpan.Zero) await _wake.WaitAsync(wait, token).ConfigureAwait(false);
-                }
-                else
-                {
-                    await _wake.WaitAsync(token).ConfigureAwait(false);
-                }
+                if (playing) await WaitUntilPlayedAsync(next, playbackId, token).ConfigureAwait(false);
+                else await _wake.WaitAsync(token).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -568,6 +563,20 @@ internal sealed class RemotePlayback : IAsyncDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "A phone's playback stopped.");
+        }
+    }
+
+    // How long before its time a frame may be rendered. Timers are not exact.
+    private static MediaTime EarlyBy(Rational rate) => MediaTime.FromSeconds(Math.Min(0.01, 0.25 / rate.ToDouble()));
+
+    // Returns early when something changes.
+    private async Task WaitUntilPlayedAsync(MediaTime time, long playbackId, CancellationToken token)
+    {
+        while (true)
+        {
+            TimeSpan rest;
+            lock (_gate) rest = _playing && _playbackId == playbackId ? (time - PlayedLocked()).ToTimeSpan() : TimeSpan.Zero;
+            if (rest <= TimeSpan.Zero || await _wake.WaitAsync((int)Math.Ceiling(rest.TotalMilliseconds), token).ConfigureAwait(false)) return;
         }
     }
 

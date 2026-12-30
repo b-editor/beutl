@@ -152,4 +152,5 @@ public sealed record RemotePreviewSignal(
     [property: Description("The candidate line, for candidate.")] string? Candidate = null,
     [property: Description("The candidate's media stream ID, for candidate.")] string? SdpMid = null,
     [property: Description("The peer connection's new state, such as \"connected\" or \"failed\", for state.")] string? State = null,
-    [property: Description("Why, for error: \"negotiation-failed\", \"hdr-unavailable\" or \"encoding-failed\".")] string? Message = null);
+    [property: Description("Why, for error: \"negotiation-failed\", \"hdr-unavailable\" or \"encoding-failed\".")] string? Message = null,
+    [property: Description("The software that the host lacks to encode, \"ffmpeg\", for error; absent when that is not the reason.")] string? Component = null);

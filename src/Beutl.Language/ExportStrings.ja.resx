@@ -271,6 +271,12 @@
   <data name="NothingToSend" xml:space="preserve">
     <value>送信　なし（送信済み）</value>
   </data>
+  <data name="ToReceive" xml:space="preserve">
+    <value>受信　{0}</value>
+  </data>
+  <data name="ToReceiveWithTime" xml:space="preserve">
+    <value>受信　{0}（{1}）</value>
+  </data>
   <data name="CheckingComputer" xml:space="preserve">
     <value>{0} を確認しています…</value>
   </data>
@@ -384,5 +390,8 @@
   </data>
   <data name="ExportOn_Tip" xml:space="preserve">
     <value>他の PC を選ぶと、プロジェクトと素材、フォントを送って書き出し、できたファイルをこの PC の保存先に受け取ります。</value>
+  </data>
+  <data name="ExportThere_Tip" xml:space="preserve">
+    <value>{0} が書き出し、できたファイルをこの PC の保存先に受け取ります。</value>
   </data>
 </root>

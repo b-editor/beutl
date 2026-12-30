@@ -62,7 +62,7 @@
         <DataTemplate x:Key="HeadingValueTemplate" x:DataType="vm:BrushEditorViewModel">
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <TextBlock VerticalAlignment="Center"
-                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
                            IsVisible="{Binding FieldText.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                            Text="{Binding FieldText.Value}" />
                 <Button x:Name="swatchButton"
@@ -168,6 +168,6 @@
         <controls:TreeLineDecorator x:Name="content"
                                     Grid.Row="1"
                                     IsVisible="False"
-                                    LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                                    LineBrush="{DynamicResource LineDividerBrush}" />
     </Grid>
 </UserControl>

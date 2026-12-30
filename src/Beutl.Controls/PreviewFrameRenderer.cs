@@ -110,7 +110,7 @@ internal static class PreviewFrameRenderer
     }
 
     internal static void Draw(SKCanvas canvas, SKImage? image, SKRect sourceRect, SKRect destRect,
-        BitmapInterpolationMode interpolationMode, UIToneMappingOperator tmOperator, float tmExposure)
+        BitmapInterpolationMode interpolationMode, UIToneMappingOperator tmOperator, float tmExposure, float opacity = 1)
     {
         if (image == null)
             return;
@@ -164,13 +164,13 @@ internal static class PreviewFrameRenderer
             children["src"] = imageShader;
 
             using var finalShader = s_toneMappingEffect!.MakeShader(uniforms, children);
-            using var paint = BitmapView.CreatePreviewPaint(null);
+            using var paint = BitmapView.CreatePreviewPaint(null, opacity);
             paint.Shader = finalShader;
             canvas.DrawRect(destRect, paint);
         }
         else
         {
-            using var paint = BitmapView.CreatePreviewPaint(isLinear ? s_linearToSrgb : null);
+            using var paint = BitmapView.CreatePreviewPaint(isLinear ? s_linearToSrgb : null, opacity);
             canvas.DrawImage(drawn, sourceRect, destRect, sampling, paint);
         }
     }

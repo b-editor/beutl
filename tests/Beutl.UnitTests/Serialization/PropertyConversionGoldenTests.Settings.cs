@@ -58,6 +58,7 @@ public partial class PropertyConversionGoldenTests
                 FrameCacheScale = { Value = FrameCacheConfigScale.Original },
                 TimelineLayerSize = { Value = TimelineLayerSize.Large },
                 TimelineAutoScrollMode = { Value = TimelineAutoScrollMode.AlwaysFollow },
+                FileDoubleClickAction = { Value = FileDoubleClickAction.OpenWithDefaultApp },
                 ToneMappingMode = { Value = UIToneMappingOperator.ACES },
                 ToneMappingExposure = { Value = 0.5f },
                 OnionSkinPrevCount = { Value = 2 },

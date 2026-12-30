@@ -25,7 +25,7 @@ public sealed class ControlFillTests
         {
             foreach ((string key, string brush) in ControlFillResources.Brushes)
             {
-                Assert.That(Fluent.TryGetResource(key, theme, out _), Is.True, $"FluentAvalonia has no {key}.");
+                Assert.That(Fluent.Resources.TryGetResource(key, theme, out _), Is.True, $"FluentAvalonia has no {key}.");
                 Assert.That(app.TryGetResource(brush, theme, out object? expected), Is.True, brush);
                 Assert.That(app.TryGetResource(key, theme, out object? actual), Is.True, key);
                 Assert.That(actual, Is.SameAs(expected), key);

@@ -1,9 +1,11 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Beutl.Api;
 using Beutl.Logging;
 using Beutl.RemoteControl;
 using Beutl.Services.ComputerExports;
+using Beutl.Services.OtherComputers;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services.ProjectSync;
@@ -50,10 +52,13 @@ internal sealed class OtherProjects : IAsyncDisposable
         public Task Following { get; set; } = Task.CompletedTask;
     }
 
-    // connections has the capability "projects", and Hear gets what they tell. getComputers knows the names of the computers.
+    // connections has the capability "projects", and Hear gets what they tell. getComputers knows the names of the computers, and
+    // getRelayServers the servers for two of them that do not reach each other.
     public OtherProjects(
-        RemoteDesktopHost host, RemoteDeviceStore store, ComputerConnections connections, Func<IReadOnlyList<RemoteComputer>> getComputers, string directory)
+        RemoteDesktopHost host, RemoteDeviceStore store, ComputerConnections connections, Func<IReadOnlyList<RemoteComputer>> getComputers, string directory,
+        Func<CancellationToken, Task<PreviewIceServer[]>>? getRelayServers = null)
     {
+        CreateStream = session => new OtherProjectStream(session, getRelayServers);
         _host = host;
         _store = store;
         _connections = connections;
@@ -80,6 +85,18 @@ internal sealed class OtherProjects : IAsyncDisposable
         }
     }
 
+    // A project of a linked computer, to be used from here.
+    public OtherProjectSession CreateSession(OtherComputer computer, RemoteProject project) => new(_host, computer.Key, computer.Name, project);
+
+    // What shows and plays it here.
+    public OtherProjectPlayer CreatePlayer(OtherProjectSession session) => new(session, CreateStream(session));
+
+    // A test sets one that needs neither a decoder nor the network.
+    internal Func<OtherProjectSession, OtherProjectStream> CreateStream { get; set; }
+
+    // Where this computer keeps what it knows of another one. It goes with the link.
+    public string GetFolder(RemotePublicKey key) => Path.Combine(_directory, key.Fingerprint[..16]);
+
     private void OnLinksChanged(object? sender, EventArgs e) => FollowLinks();
 
     private void FollowLinks()
@@ -93,7 +110,7 @@ internal sealed class OtherProjects : IAsyncDisposable
             {
                 if (!RemotePublicKey.TryParse(device.Key, out RemotePublicKey? key) || _computers.ContainsKey(key)) continue;
 
-                string folder = Path.Combine(_directory, key.Fingerprint[..16]);
+                string folder = GetFolder(key);
                 var computer = new Computer(key, folder, Read(folder));
                 _computers[key] = computer;
                 computer.Ask.Set();

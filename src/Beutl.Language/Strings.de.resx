@@ -926,6 +926,93 @@
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>„{0}“ wurde nicht verschoben, weil hier bereits ein Ordner mit diesem Namen existiert.</value>
   </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>Keine Medien</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>Dateien zum Hinzufügen hier ablegen.</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>Dieser Ordner ist leer</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>Sortieren nach</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>Hinzugefügt am</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>Orte</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>Ordner auswählen…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>Desktop</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>Downloads</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>Videos</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>Bilder</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>Musik</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>In den Papierkorb verschieben</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>„{0}“ wurde in den Papierkorb verschoben.</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>{0} Elemente wurden in den Papierkorb verschoben.</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>„{0}“ kann nicht in den Papierkorb verschoben werden. Endgültig löschen?</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>{0} Elemente können nicht in den Papierkorb verschoben werden. Endgültig löschen?</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>„{0}“ ist bereits vorhanden</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>Für alle {0} Dateien</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>Beide behalten</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>Ersetzen</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>Nicht hinzufügen</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>Mit Standard-App öffnen</value>
+  </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>Verwendet</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>Nur nicht verwendete</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>Keine nicht verwendeten Medien</value>
+  </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>Medium des ausgewählten Elements ersetzen</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>Proxy erstellen</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>Die ersten {0} Dateien werden angezeigt.</value>
+  </data>
   <data name="GridView" xml:space="preserve">
     <value>Rasteransicht</value>
   </data>
@@ -989,9 +1076,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Aus Favoriten entfernen</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>Keine Favoriten</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>LUT-Bibliothek</value>
   </data>
@@ -1006,9 +1090,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>Diese Datei konnte nicht als LUT gelesen werden.</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>{0} Elemente löschen?</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>Gruppe</value>
@@ -1177,6 +1258,9 @@
   </data>
   <data name="SceneInputs" xml:space="preserve">
     <value>Szeneneingaben</value>
+  </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Auf Szenenwert zurücksetzen</value>
   </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>Verbundene Eigenschaften…</value>
@@ -2116,17 +2200,8 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Home" xml:space="preserve">
     <value>Start</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>Projektverzeichnis</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>Mediendateien</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>Mediendateien werden gesucht...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>Keine Mediendateien gefunden</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>Tutorials</value>
@@ -2691,6 +2766,15 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="VersionControl_SnapshotRestore" xml:space="preserve">
     <value>Wiederhergestellt</value>
+  </data>
+  <data name="VersionControl_SnapshotSync" xml:space="preserve">
+    <value>Synchronisiert</value>
+  </data>
+  <data name="VersionControl_UsedVersion" xml:space="preserve">
+    <value>Version auf {0} verwendet</value>
+  </data>
+  <data name="VersionControl_UsedVersionHere" xml:space="preserve">
+    <value>Version auf diesem Computer verwendet</value>
   </data>
   <data name="VersionControl_SnapshotRecovery" xml:space="preserve">
     <value>Wiederhergestellt (Recovery)</value>
@@ -3511,7 +3595,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>{0} / {1} · {2:N0} / {3:N0} Dateien · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>Keine Dateien oder Ordner anzuzeigen.</value>
+    <value>Keine Dateien</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>Der Beutl-Speicher konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und versuchen Sie „Aktualisieren“.</value>

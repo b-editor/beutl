@@ -178,24 +178,13 @@ public class DuplicateHelperTests
         Assert.That(result, Is.True);
     }
 
-    [Test]
-    public void WouldOverlapSources_ReturnsFalse_WhenAnchorIsExactlyAtSourceEnd()
+    [TestCase(5, 0)] // Right after the source
+    [TestCase(0, 1)] // On another layer
+    public void WouldOverlapSources_ReturnsFalse_WhenTheCopyOnlyTouchesTheSource(int anchorSeconds, int anchorZIndex)
     {
-        // [0,5) and [5,10) on layer 0 are adjacent but not intersecting.
         Element a = CreateElement(MediaTime.FromSeconds(0), MediaTime.FromSeconds(5), zIndex: 0);
 
-        bool result = DuplicateHelper.WouldOverlapSources([a], MediaTime.FromSeconds(5), anchorZIndex: 0);
-
-        Assert.That(result, Is.False);
-    }
-
-    [Test]
-    public void WouldOverlapSources_ReturnsFalse_WhenLayerDiffers()
-    {
-        // Same time range but different ZIndex — no overlap.
-        Element a = CreateElement(MediaTime.FromSeconds(0), MediaTime.FromSeconds(5), zIndex: 0);
-
-        bool result = DuplicateHelper.WouldOverlapSources([a], MediaTime.FromSeconds(0), anchorZIndex: 1);
+        bool result = DuplicateHelper.WouldOverlapSources([a], MediaTime.FromSeconds(anchorSeconds), anchorZIndex);
 
         Assert.That(result, Is.False);
     }

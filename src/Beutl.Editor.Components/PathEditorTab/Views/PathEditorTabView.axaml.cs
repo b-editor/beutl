@@ -68,10 +68,10 @@ public partial class PathEditorTabView : PathEditorViewBase
         this.GetObservable(BoundsProperty).Subscribe(_ => UpdateResponsiveLayout());
 
         StrokeToggleButton.GetObservable(ToggleButton.IsCheckedProperty)
-            .Subscribe(v => BindToggledBrush(v, ref _strokeBindingRevoker, Shape.StrokeProperty, "AccentFillColorDefaultBrush"));
+            .Subscribe(v => BindToggledBrush(v, ref _strokeBindingRevoker, Shape.StrokeProperty, "AccentBrush"));
 
         FillToggleButton.GetObservable(ToggleButton.IsCheckedProperty)
-            .Subscribe(v => BindToggledBrush(v, ref _fillBindingRevoker, Shape.FillProperty, "ControlFillColorDefaultBrush"));
+            .Subscribe(v => BindToggledBrush(v, ref _fillBindingRevoker, Shape.FillProperty, "FillRestBrush"));
     }
 
     private void BindToggledBrush(bool? isChecked, ref IDisposable? revoker, StyledProperty<Avalonia.Media.IBrush?> property, string resourceKey)

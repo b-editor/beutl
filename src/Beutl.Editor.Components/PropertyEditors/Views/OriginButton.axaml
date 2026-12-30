@@ -31,8 +31,8 @@
         </Button.Flyout>
         <local:OriginGlyph Width="16"
                            Height="16"
-                           Accent="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Accent="{DynamicResource AccentTextBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Origin="{Binding EditValue^}" />
     </Button>
 </UserControl>

@@ -30,7 +30,7 @@
                                     <Button Margin="0,2,0,0"
                                             Click="ShowLicenseDetailsClick"
                                             Content="{x:Static res:Strings.ShowDetails}"
-                                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                            Foreground="{DynamicResource AccentTextBrush}"
                                             Theme="{StaticResource LiteButtonStyle}">
                                         <Button.IsVisible>
                                             <MultiBinding Converter="{x:Static BoolConverters.And}">

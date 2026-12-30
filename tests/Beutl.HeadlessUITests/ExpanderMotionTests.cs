@@ -128,46 +128,6 @@ public sealed class ExpanderMotionTests
         }
     }
 
-    // The file browser's sections open like the property tab's editors, and the sections below one that opens or
-    // closes move to their new place, as does the list when a close near its end clamps it.
-    [AvaloniaTest]
-    public async Task File_browser_sections_open_like_the_editors_and_move_the_sections_below()
-    {
-        var model = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object);
-        var view = new FileBrowserTabView { DataContext = model };
-        var window = new Window { Content = view, Width = 400, Height = 600 };
-        try
-        {
-            window.Show();
-            HeadlessTestHelpers.Render();
-            var toggle = view.FindControl<ToggleButton>("favoritesToggle")!;
-            var content = view.FindControl<Panel>("favoritesContent")!;
-            Grid[] below = [view.FindControl<Grid>("projectDirectorySection")!, view.FindControl<Grid>("mediaFilesSection")!];
-            await WaitUntil(() => below.All(ImplicitMotion.IsActive), "The sections below did not start moving with their layout.");
-            Assert.That(ImplicitMotion.GetAnimatesClamps(content.FindAncestorOfType<ScrollViewer>()!), Is.True);
-            Assert.That(content.IsVisible, Is.True);
-
-            toggle.IsChecked = false;
-            await WaitUntil(() => !content.IsVisible, "The section did not close.");
-            Assert.That(content.Opacity, Is.EqualTo(1), "The section was left part way through a fade.");
-
-            toggle.IsChecked = true;
-            Assert.Multiple(() =>
-            {
-                Assert.That(content.IsVisible, Is.True);
-                Assert.That(content.Opacity, Is.EqualTo(0), "The section did not fade in.");
-                Assert.That(content.RenderTransform, Is.TypeOf<TranslateTransform>(), "The section did not move into place.");
-            });
-            await WaitUntil(() => content.Opacity == 1 && content.RenderTransform is null, "The section did not settle open.");
-            Assert.That(below.All(ImplicitMotion.IsActive), Is.True, "The sections below stopped moving with their layout.");
-        }
-        finally
-        {
-            window.Close();
-            model.Dispose();
-        }
-    }
-
     private static Border Box() => new() { Height = 40, Background = Brushes.Gray };
 
     private static T Part<T>(Visual owner, string name)

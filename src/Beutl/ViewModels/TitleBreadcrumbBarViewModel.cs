@@ -43,6 +43,8 @@ public class TitleBreadcrumbBarViewModel
 
     public IReadOnlyReactiveProperty<bool> IsProjectOpened => _viewModel.IsProjectOpened;
 
+    internal IReadOnlyReactiveProperty<OtherProjectViewModel?> OtherProject => _viewModel.OtherProject;
+
     public ReadOnlyReactivePropertySlim<string?> ProjectName => _viewModel.NameOfOpenProject;
 
     public ReadOnlyReactivePropertySlim<string?> FileName { get; }

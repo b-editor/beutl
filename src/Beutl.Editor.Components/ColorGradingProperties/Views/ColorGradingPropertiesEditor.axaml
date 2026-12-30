@@ -31,7 +31,7 @@
                 <DockPanel Margin="0,0,9,0">
                     <icons:FluentIcon DockPanel.Dock="Right"
                                       FontSize="16"
-                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                      Foreground="{DynamicResource TextSecondaryBrush}"
                                       Icon="Open" />
                     <pe:PropertyFieldPanel>
                         <TextBlock Margin="{StaticResource PropertyFieldNameMargin}"

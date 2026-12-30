@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>Mediendateien außerhalb des Projekts werden ebenfalls gesendet: {0} ({1}).</value></data>
   <data name="Sent" xml:space="preserve"><value>An {0} gesendet</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>Sie können auf beiden Computern weiterarbeiten.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>Versionsverlauf und Threads sind ebenfalls dort. Sie können auf beiden Computern weiterarbeiten.</value></data>
   <data name="CannotSend" xml:space="preserve"><value>Senden an {0} nicht möglich</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>Kopieren von {0} nicht möglich</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>Synchronisieren mit {0} nicht möglich</value></data>
   <data name="TakenIn" xml:space="preserve"><value>Änderungen von {0} übernommen</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>Das Projekt ist auf dem neuesten Stand.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>Projekt, Versionsverlauf und Threads sind auf dem neuesten Stand.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>Versionsverlauf von {0} kann nicht empfangen werden</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>Git LFS ist auf diesem Computer nicht installiert. Nach der Installation kommt der Verlauf mit der nächsten Synchronisierung.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Git LFS herunterladen</value></data>
   <data name="New_Title" xml:space="preserve"><value>{0} hat neue Änderungen</value></data>
   <data name="New_Message" xml:space="preserve"><value>Beim Übernehmen wird das Projekt neu geöffnet.</value></data>
   <data name="TakeIn" xml:space="preserve"><value>Übernehmen</value></data>
@@ -52,4 +57,55 @@
   <data name="File_Copy" xml:space="preserve"><value>Eine andere Kopie dieses Projekts wird bereits synchronisiert.</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>„{0}“ kann nicht gelesen werden.</value></data>
   <data name="Arriving" xml:space="preserve"><value>{0} wird empfangen: {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>Die Zeitleiste kann nur angesehen werden.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>Auf diesem Computer bearbeiten</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Verbindung mit {0} wird wiederhergestellt …</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} ist offline. Angezeigt wird der letzte bekannte Stand.</value>
+  </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Verbindung mit der Vorschau auf {0} wird hergestellt …</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>Für die Wiedergabe ist FFmpeg auf diesem Computer erforderlich.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>Die Vorschau von {0} kann nicht empfangen werden.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} hat die Verbindung getrennt.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>Erneut öffnen</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>Das Projekt ist auf {0} nicht mehr vorhanden.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>{0} wird geöffnet</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>Wartet auf Genehmigung</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>Agent arbeitet</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} ist verbunden</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>Geöffnetes Projekt: {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>Trennen</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>Um Projekte auf {0} zu öffnen, aktualisieren Sie Beutl dort auf {1}.</value>
+  </data>
 </root>

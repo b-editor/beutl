@@ -719,6 +719,167 @@ public sealed class ComputerExportHostTests
         => connection.RequestAsync<RemoteComputerExportInstallParams, RemoteComputerExportInstallResult>(
             Capability, RemoteComputerExportMethods.Install, wanted).WaitAsync(TestLimits.Hang);
 
+    // ---- a scene that the computer has itself
+
+    [AvaloniaTest]
+    public async Task A_scene_of_its_own_comes_out_as_when_it_is_exported_there()
+    {
+        TestGpu.RequireAnyDevice();
+        var encoder = new FrameEncoder();
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
+        await using LinkedComputers computers = all;
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("own-frames", 96, 54, duration: MediaTime.FromSeconds(0.2));
+        ProjectFontChangeTests.WriteFont(Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "resources", "fonts"));
+        FontManager fonts = TestShell.FontManager.Fork();
+        await AddAsync(editor, new SourceImage { Source = { Value = ImageSource.Open(WritePicture("lime.png", Colors.Lime)) } }, 0);
+        await AddAsync(editor, new TextBlock { Text = { Value = "II" }, FontFamily = { Value = ProjectFontChangeTests.Family }, Size = { Value = 40 } }, 1);
+        scene.Duration.Value = MediaTime.FromSeconds(0.2);
+        byte[] withoutFont = await ExportHereAsync(scene, encoder, fonts);
+        fonts.LoadProjectFonts(project);
+        byte[] here = await ExportHereAsync(scene, encoder, fonts);
+        Assert.That(here, Is.Not.EqualTo(withoutFont), "the text is drawn in the font of the project");
+
+        await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
+        RemoteComputerExportSceneParams start = Describe(studio.Scenes.Add(scene), scene, encoder);
+        await StartAsync(connection, start);
+        RemoteComputerExport export = await WaitUntilEndedAsync(connection, start.Id);
+
+        Assert.That(export.State, Is.EqualTo(RemoteComputerExportState.Completed), Describe(export));
+        Assert.That((await ReceiveAsync(connection, export)).AsSpan().SequenceEqual(here), Is.True);
+    }
+
+    // The one that asks counts from the start of the scene.
+    [AvaloniaTest]
+    public async Task Only_the_range_of_a_scene_of_its_own_is_exported()
+    {
+        var encoder = new FrameEncoder();
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
+        await using LinkedComputers computers = all;
+        Scene scene = await OpenSoundSceneAsync("own-range");
+        Rational rate = scene.GetFrameRate();
+        (scene.Start.Value, scene.Duration.Value) = (MediaTime.FromFrames(9, rate), MediaTime.FromFrames(6, rate));
+        byte[] here = await ExportHereAsync(scene, encoder, TestShell.FontManager, ".samples");
+        (scene.Start.Value, scene.Duration.Value) = (MediaTime.FromFrames(3, rate), MediaTime.FromFrames(20, rate));
+
+        await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
+        var range = new RemoteComputerExportRange(MediaTime.FromFrames(6, rate).ToSeconds(), MediaTime.FromFrames(6, rate).ToSeconds());
+        RemoteComputerExportSceneParams start = Describe(studio.Scenes.Add(scene, range), scene, encoder, ".samples");
+        await StartAsync(connection, start);
+        RemoteComputerExport export = await WaitUntilEndedAsync(connection, start.Id);
+
+        Assert.That(export.State, Is.EqualTo(RemoteComputerExportState.Completed), Describe(export));
+        Assert.That((await ReceiveAsync(connection, export)).AsSpan().SequenceEqual(here), Is.True);
+        Assert.That(scene.Duration.Value, Is.EqualTo(MediaTime.FromFrames(20, rate)), "the scene itself stays as it is");
+    }
+
+    // Its user, or an agent, goes on with it meanwhile.
+    [AvaloniaTest]
+    public async Task A_scene_of_its_own_is_exported_as_it_was_when_that_was_asked_for()
+    {
+        var release = new TaskCompletionSource();
+        var encoder = new FrameEncoder { Release = release.Task };
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
+        await using LinkedComputers computers = all;
+        Scene scene = await OpenSoundSceneAsync("own-edited");
+        await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
+        RemoteComputerExportSceneParams first = Describe(studio.Scenes.Add(scene), scene, encoder, ".samples"), second = first with { Id = Guid.NewGuid() };
+        await StartAsync(connection, first);
+        await UntilAsync(() => encoder.Started == 1);
+        // This one waits.
+        await StartAsync(connection, second);
+
+        scene.Children.Clear();
+        release.SetResult();
+        RemoteComputerExport export = await WaitUntilEndedAsync(connection, second.Id);
+        byte[] before = await ReceiveAsync(connection, export);
+        Assert.That(before.Any(value => value != 0), Is.True);
+
+        // The answer can have been lost, and the scene be gone by now.
+        studio.Scenes.Remove(scene);
+        await StartAsync(connection, second);
+        Assert.That(encoder.Started, Is.EqualTo(2));
+        studio.Scenes.Add(scene);
+        // Asked for anew, the export is made only when the scene has changed.
+        second = second with { Request = Guid.NewGuid() };
+        await StartAsync(connection, second);
+        export = await WaitUntilEndedAsync(connection, second.Id);
+        Assert.That((await ReceiveAsync(connection, export)).All(value => value == 0), Is.True);
+        Assert.That(encoder.Started, Is.EqualTo(3));
+        await StartAsync(connection, second with { Request = Guid.NewGuid() });
+        Assert.That(encoder.Started, Is.EqualTo(3));
+    }
+
+    // As when an agent makes the voice anew. The scene names the same file.
+    [AvaloniaTest]
+    public async Task A_scene_of_its_own_is_exported_anew_when_one_of_its_files_has_changed()
+    {
+        var encoder = new FrameEncoder();
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
+        await using LinkedComputers computers = all;
+        Scene scene = await OpenSoundSceneAsync("own-file");
+        await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
+        RemoteComputerExportSceneParams start = Describe(studio.Scenes.Add(scene), scene, encoder, ".samples");
+        await ExportAsync();
+        await ExportAsync();
+        Assert.That(encoder.Started, Is.EqualTo(1));
+
+        WriteSound(Path.Combine(_folder, "sound.wav"), seconds: 2);
+        await ExportAsync();
+        Assert.That(encoder.Started, Is.EqualTo(2));
+
+        async Task ExportAsync()
+        {
+            await StartAsync(connection, start with { Request = Guid.NewGuid() });
+            RemoteComputerExport export = await WaitUntilEndedAsync(connection, start.Id);
+            Assert.That(export.State, Is.EqualTo(RemoteComputerExportState.Completed), Describe(export));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task What_a_scene_of_its_own_lacks_is_named()
+    {
+        var encoder = new FrameEncoder();
+        var (all, laptop, studio) = await LinkedComputers.StartTwoAsync(encoder);
+        await using LinkedComputers computers = all;
+        Scene scene = await OpenSoundSceneAsync("own-missing");
+        await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
+        RemoteComputerExportSceneParams start = Describe(studio.Scenes.Add(scene), scene, encoder, ".samples");
+        Assert.That(await CheckAsync(), Is.Empty);
+
+        File.Delete(Path.Combine(_folder, "sound.wav"));
+
+        RemoteComputerExportProblem problem = (await CheckAsync()).Single();
+        Assert.That((problem.Kind, problem.Names!.Single()), Is.EqualTo((RemoteComputerExportProblemKind.Media, "sound.wav")));
+        await StartAsync(connection, start);
+        RemoteComputerExport export = await WaitUntilEndedAsync(connection, start.Id);
+        Assert.That((export.Problem?.Kind, export.Problem?.Names?.Single()), Is.EqualTo((RemoteComputerExportProblemKind.Media, "sound.wav")), Describe(export));
+        Assert.That(encoder.Started, Is.Zero);
+
+        // One that is there and that no decoder opens would be silent.
+        File.WriteAllText(Path.Combine(_folder, "sound.wav"), "No sound.");
+        start = start with { Id = Guid.NewGuid() };
+        await StartAsync(connection, start);
+        export = await WaitUntilEndedAsync(connection, start.Id);
+        Assert.That((export.Problem?.Kind, export.Problem?.Names?.Single()), Is.EqualTo((RemoteComputerExportProblemKind.Media, "sound.wav")), Describe(export));
+        Assert.That(encoder.Started, Is.Zero);
+
+        RemoteRpcException? error = await Assert.ThrowsAsync<RemoteRpcException>(
+            () => StartAsync(connection, start with { Id = Guid.NewGuid(), Scene = start.Scene with { Scene = "/another.scene" } }));
+        Assert.That(error!.Code, Is.EqualTo(RemoteErrorCodes.ProjectNotFound));
+
+        async Task<IReadOnlyList<RemoteComputerExportProblem>> CheckAsync()
+            => (await connection.RequestAsync<RemoteComputerExportNeeds, RemoteComputerExportProblems>(
+                RemoteComputerExportMethods.SceneCapability, RemoteComputerExportMethods.Check,
+                new RemoteComputerExportNeeds(FileFormat.Floor, [], [], start.Format, start.Scene)).WaitAsync(TestLimits.Hang)).Problems;
+    }
+
+    private static RemoteComputerExportSceneParams Describe(RemoteComputerExportScene named, Scene scene, FrameEncoder encoder, string type = ".frames")
+        => new(Guid.NewGuid(), Guid.NewGuid(), named, "video" + type, ComputerExportFormats.Describe(encoder, CreateController(scene, encoder, "export" + type)));
+
+    private static Task<RemoteComputerExport> StartAsync(RemoteComputerConnection connection, RemoteComputerExportSceneParams start)
+        => connection.RequestAsync<RemoteComputerExportSceneParams, RemoteComputerExport>(
+            RemoteComputerExportMethods.SceneCapability, RemoteComputerExportMethods.StartScene, start).WaitAsync(TestLimits.Hang);
+
     // A phone that controls the desktop does not get to these methods.
     [Test]
     public void Only_a_linked_computer_may_ask()

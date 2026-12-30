@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>项目文件夹之外的 {0} 个素材（{1}）也会一并发送。</value></data>
   <data name="Sent" xml:space="preserve"><value>已发送到 {0}</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>你可以在任意一台电脑上继续编辑。</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>版本历史记录和对话也已送达。你可以在任意一台电脑上继续编辑。</value></data>
   <data name="CannotSend" xml:space="preserve"><value>无法发送到 {0}</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>无法从 {0} 复制</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>无法与 {0} 同步</value></data>
   <data name="TakenIn" xml:space="preserve"><value>已获取 {0} 的更改</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>项目已是最新。</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>项目、版本历史记录和对话均已是最新。</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>无法接收 {0} 的版本历史记录</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>此电脑上没有 Git LFS。安装后，历史记录会在下次同步时送达。</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>下载 Git LFS</value></data>
   <data name="New_Title" xml:space="preserve"><value>{0} 上有新更改</value></data>
   <data name="New_Message" xml:space="preserve"><value>获取后，项目会重新打开。</value></data>
   <data name="TakeIn" xml:space="preserve"><value>获取更改</value></data>
@@ -52,4 +57,55 @@
   <data name="File_Copy" xml:space="preserve"><value>此项目的另一个副本已在同步。</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>无法读取“{0}”。</value></data>
   <data name="Arriving" xml:space="preserve"><value>正在接收 {0}：{1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>时间轴仅供查看。</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>在此电脑上编辑</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>正在重新连接 {0}…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} 处于离线状态。显示的是最后的内容。</value>
+  </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>正在连接 {0} 的预览…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>在此电脑上播放需要 FFmpeg。</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>无法接收 {0} 的预览。</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} 已断开连接。</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>重新打开</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>项目已不在 {0} 上。</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>正在打开 {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>等待批准</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>代理正在工作</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} 已连接</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>打开的项目：{0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>断开连接</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>要打开 {0} 上的项目，请将该电脑上的 Beutl 更新到 {1}。</value>
+  </data>
 </root>

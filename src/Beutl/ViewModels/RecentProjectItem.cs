@@ -7,7 +7,6 @@ using Beutl.Language;
 using Beutl.RemoteControl;
 using Beutl.Services;
 using Beutl.Services.ProjectSync;
-using FluentIcons.Common;
 using Reactive.Bindings;
 using SkiaSharp;
 
@@ -52,7 +51,7 @@ public sealed class RecentProjectItem : IDisposable
         Name = name;
         UnclonedRepositoryId = repositoryId;
         ThumbnailUpdatedAt = thumbnailUpdatedAt;
-        RepositoryLabel.Value = Strings.HostedGit_CloudProject;
+        PlaceText.Value = ExportFormat.Day(updatedAt);
         Status.Value = RelativeTimeText.Format(updatedAt, DateTimeOffset.Now);
         ShowRemotePlaceholder.Value = !thumbnailUpdatedAt.HasValue;
     }
@@ -77,7 +76,7 @@ public sealed class RecentProjectItem : IDisposable
 
     public string? DirectoryName { get; }
 
-    // What stands below the name where there is room for one thing: the folder, or when a project of another computer was edited.
+    // What stands below the name where there is room for one thing: the folder, or when a project that is not here was edited.
     internal ReactivePropertySlim<string?> PlaceText { get; } = new();
 
     internal Guid? UnclonedRepositoryId { get; }
@@ -97,11 +96,13 @@ public sealed class RecentProjectItem : IDisposable
 
     internal string ToolTipText => Project?.Path ?? (IsRemoteOnly ? Name : FullName);
 
-    internal Icon RepositoryIcon => UnclonedRepositoryId.HasValue ? Icon.Cloud : Icon.HardDrive;
+    // Whether the project is only in the cloud, which the heading above it says.
+    internal bool IsInCloud => UnclonedRepositoryId.HasValue;
 
     internal string OpenLabel => UnclonedRepositoryId.HasValue ? Strings.HostedGit_CloneMenu : Strings.Open;
 
-    internal ReactivePropertySlim<string?> RepositoryLabel { get; } = new();
+    // Whether the project here is a copy of one in the cloud.
+    internal ReactivePropertySlim<bool> IsLocalCopy { get; } = new();
 
     public ReactivePropertySlim<Bitmap?> Thumbnail { get; } = new();
 

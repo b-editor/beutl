@@ -206,6 +206,8 @@ internal sealed class AgentTurnStatsItem(Guid? turnId, DateTimeOffset startedAt,
 
     public int Segment { get; } = segment;
     public bool IsRunning => _elapsedMs is null;
+    // Neither stopped nor failed.
+    public bool HasCompleted => _completed is not null;
     public string WorkTime => Duration is { } duration
         ? string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnWorkedFor, duration)
         : string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnWorkingFor,

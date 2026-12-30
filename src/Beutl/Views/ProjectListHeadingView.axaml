@@ -8,7 +8,7 @@
              xmlns:vm="using:Beutl.ViewModels"
              Height="30"
              TextElement.FontSize="12"
-             TextElement.Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+             TextElement.Foreground="{DynamicResource TextSecondaryBrush}"
              d:DesignWidth="256"
              x:CompileBindings="True"
              x:DataType="vm:ProjectListHeading"
@@ -18,8 +18,8 @@
                           VerticalAlignment="Center"
                           DockPanel.Dock="Left"
                           FontSize="14"
-                          Icon="Desktop" />
-        <!-- Where there is no room for everything, the name of the computer counts more than the rest, and the dot stays. -->
+                          Icon="{Binding Icon}" />
+        <!-- Where there is no room for everything, the name counts more than the rest, and the dot stays. -->
         <Grid DockPanel.Dock="Left" ColumnDefinitions="*,Auto">
             <controls:TrimmedTextBlock VerticalAlignment="Center" Text="{Binding Name}" />
             <Ellipse Grid.Column="1"
@@ -27,13 +27,13 @@
                      Height="6"
                      Margin="7,0,0,0"
                      VerticalAlignment="Center"
-                     Fill="{DynamicResource SystemFillColorSuccessBrush}"
+                     Fill="{DynamicResource SuccessBrush}"
                      IsVisible="{Binding IsOnline}" />
         </Grid>
         <TextBlock Margin="12,0,0,0"
                    HorizontalAlignment="Right"
                    VerticalAlignment="Center"
-                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                   Foreground="{DynamicResource TextFaintBrush}"
                    Text="{Binding Detail}"
                    TextTrimming="CharacterEllipsis"
                    TextWrapping="NoWrap" />

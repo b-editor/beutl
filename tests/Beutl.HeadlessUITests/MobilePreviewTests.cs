@@ -497,6 +497,41 @@ public sealed class MobilePreviewTests
     }
 
     [Test]
+    public void A_frame_that_plays_is_stamped_with_its_place_in_the_scene_and_a_still_one_with_the_time_now()
+    {
+        // The playhead was at 1 s when the media clock was at 10 s.
+        (double, double) playback = (1, 10);
+        using var frame = new MobilePreviewServer.PendingFrame(SolidFrame(0, 0, 0), UIToneMappingOperator.None, 0, true, 1.5, 7, 10.56);
+        Assert.That(MobilePreviewServer.GetTimestamp(frame, playback, 10.6, 0), Is.EqualTo(10.5 * 90000));
+        Assert.That(MobilePreviewServer.GetTimestamp(frame with { Playing = false }, playback, 10.6, 0), Is.EqualTo(10.6 * 90000));
+        Assert.That(MobilePreviewServer.GetTimestamp(frame, null, 10.6, 0), Is.EqualTo(10.6 * 90000), "Nobody knows where its playhead was.");
+        Assert.That(MobilePreviewServer.GetTimestamp(frame, playback, 10.6, 945000), Is.EqualTo(945001), "It is another picture.");
+    }
+
+    [Test]
+    public void The_sound_of_a_playback_begins_with_its_first_sample_and_catches_up()
+    {
+        // Each sample is as loud as its time in seconds.
+        float[] ramp = [.. Enumerable.Range(0, 48000).Select(i => i / 48000f)];
+        var blocks = new[] { new AudioFrameSnapshot(ramp, 48000, 1, MediaTime.Zero) { PlaybackId = 7 } };
+        using var frame = new MobilePreviewServer.PendingFrame(SolidFrame(0, 0, 0), UIToneMappingOperator.None, 0, true, 0, 7, 10.03);
+        long nextSample = 0;
+        // The playback began when the media clock was at 10 s, and the first block took 45 ms.
+        Assert.That(new[] { Next(10.045), Next(10.045), Next(10.045), Next(10.045) }, Is.EqualTo(new double?[] { 0, 0.02, 0.04, null }));
+        Assert.That(new[] { Next(10.065), Next(10.066), Next(10.085) }, Is.EqualTo(new double?[] { 0.06, null, 0.08 }), "A tick more than usual sends nothing.");
+        Assert.That(Next(10.5), Is.EqualTo(0.3), "What is later than that is left out.");
+
+        double? Next(double clock)
+        {
+            var packet = new float[960 * 2];
+            if (!MobilePreviewServer.SampleCurrentAudio(blocks, frame, clock, ref nextSample, packet, playbackClock: (0, 10))) return null;
+
+            nextSample += 960;
+            return Math.Round(packet[0], 3);
+        }
+    }
+
+    [Test]
     public void Playback_clock_keeps_audio_on_the_playhead_when_a_frame_renders_late()
     {
         var blocks = new[] {
@@ -516,7 +551,7 @@ public sealed class MobilePreviewTests
         Assert.That(sample, Is.All.EqualTo(0.25f), "without a playback clock the frame's publish time defines the sample");
 
         // Consecutive packets advance by 960 samples even when timer ticks are 25 ms apart.
-        nextSample = 0;
+        nextSample = (long)(0.976 * 48000);
         Assert.That(MobilePreviewServer.SampleCurrentAudio(blocks, frame with { Clock = 0 }, 0.976, ref nextSample, sample, playbackClock: (0, 0)), Is.True);
         Assert.That(sample, Is.All.EqualTo(0.25f));
         nextSample += 960;

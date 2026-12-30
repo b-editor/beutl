@@ -721,6 +721,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Contesto cancellato</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>Continua su {0}</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>Ha continuato con il risultato del lavoro in background</value>
   </data>
@@ -1151,5 +1154,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>Questa scheda è stata creata da una versione di Beutl più recente o non disponibile.</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Risolvere il problema su {0}, quindi riprovare.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{1} su {0}</value>
   </data>
 </root>

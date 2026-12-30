@@ -501,6 +501,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>컨텍스트를 지웠습니다</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>{0}에서 계속</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>백그라운드 작업 결과를 받아 계속했습니다</value>
   </data>
@@ -931,5 +934,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>이 카드는 더 새로운 버전 또는 사용할 수 없는 버전의 Beutl에서 만들어졌습니다.</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>{0}에서 해결한 후 다시 시도하세요.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{0}의 {1}</value>
   </data>
 </root>

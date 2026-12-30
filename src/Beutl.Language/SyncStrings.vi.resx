@@ -21,11 +21,16 @@
   <data name="Sending_Elsewhere" xml:space="preserve"><value>Các tệp phương tiện nằm ngoài dự án cũng được gửi: {0} ({1}).</value></data>
   <data name="Sent" xml:space="preserve"><value>Đã gửi đến {0}</value></data>
   <data name="Sent_Message" xml:space="preserve"><value>Bạn có thể tiếp tục trên cả hai máy tính.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>Lịch sử phiên bản và các cuộc trò chuyện cũng đã ở đó. Bạn có thể tiếp tục trên cả hai máy tính.</value></data>
   <data name="CannotSend" xml:space="preserve"><value>Không thể gửi đến {0}</value></data>
   <data name="CannotReceive" xml:space="preserve"><value>Không thể sao chép từ {0}</value></data>
   <data name="CannotSynchronize" xml:space="preserve"><value>Không thể đồng bộ với {0}</value></data>
   <data name="TakenIn" xml:space="preserve"><value>Đã nhận các thay đổi từ {0}</value></data>
   <data name="TakenIn_Message" xml:space="preserve"><value>Dự án đã được cập nhật.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>Dự án, lịch sử phiên bản và các cuộc trò chuyện đã được cập nhật.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>Không thể nhận lịch sử phiên bản từ {0}</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>Máy tính này không có Git LFS. Sau khi cài đặt, lịch sử sẽ đến trong lần đồng bộ tiếp theo.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Tải Git LFS</value></data>
   <data name="New_Title" xml:space="preserve"><value>{0} có thay đổi mới</value></data>
   <data name="New_Message" xml:space="preserve"><value>Khi nhận, dự án sẽ được mở lại.</value></data>
   <data name="TakeIn" xml:space="preserve"><value>Nhận thay đổi</value></data>
@@ -52,4 +57,55 @@
   <data name="File_Copy" xml:space="preserve"><value>Một bản sao khác của dự án này đã được đồng bộ.</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>Không thể đọc “{0}”.</value></data>
   <data name="Arriving" xml:space="preserve"><value>Đang nhận {0}: {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>Timeline chỉ để xem.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>Chỉnh sửa trên máy tính này</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Đang kết nối lại với {0}…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} đang ngoại tuyến. Đây là trạng thái gần nhất.</value>
+  </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Đang kết nối với bản xem trước trên {0}…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>Cần có FFmpeg trên máy tính này để phát.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>Không nhận được bản xem trước từ {0}.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} đã ngắt kết nối.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>Mở lại</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>Dự án không còn trên {0}.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>Đang mở {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>Đang chờ phê duyệt</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>Tác nhân đang làm việc</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} đã kết nối</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>Dự án đang mở: {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>Ngắt kết nối</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>Để mở dự án trên {0}, hãy cập nhật Beutl trên đó lên {1}.</value>
+  </data>
 </root>

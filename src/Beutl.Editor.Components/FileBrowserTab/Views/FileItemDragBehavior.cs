@@ -20,6 +20,9 @@ public class FileItemDragBehavior : Behavior<Control>
     // Static so drags between file-browser tabs are also treated as moves.
     public static bool IsInternalDragInProgress { get; private set; }
 
+    // A place is only a way to its folder, which a drag of the place must not move.
+    internal static bool IsPlaceDragInProgress { get; private set; }
+
     protected override void OnAttached()
     {
         base.OnAttached();
@@ -65,7 +68,8 @@ public class FileItemDragBehavior : Behavior<Control>
             return;
 
         if (e.GetCurrentPoint(AssociatedObject).Properties.IsLeftButtonPressed
-            && sender is Control { DataContext: FileSystemItemViewModel item })
+            && sender is Control { DataContext: FileSystemItemViewModel item }
+            && (item.IsDirectory || item.IsFile))
         {
             _dragStartEvent = e;
             _dragStartPoint = e.GetPosition(AssociatedObject);
@@ -97,6 +101,7 @@ public class FileItemDragBehavior : Behavior<Control>
         PointerPressedEventArgs dragStartEvent = _dragStartEvent;
         _isDragStarting = true;
         IsInternalDragInProgress = true;
+        IsPlaceDragInProgress = AssociatedObject.Classes.Contains("place");
         try
         {
             DataTransfer data = await CreateDragDataAsync(storageProvider, _dragItem);
@@ -110,6 +115,7 @@ public class FileItemDragBehavior : Behavior<Control>
             ResetDragState();
             _isDragStarting = false;
             IsInternalDragInProgress = false;
+            IsPlaceDragInProgress = false;
         }
     }
 
@@ -117,13 +123,7 @@ public class FileItemDragBehavior : Behavior<Control>
     {
         var data = new DataTransfer();
 
-        var vm = GetViewModel();
-        var items = vm?.SelectedItems is { Count: > 1 } selectedItems
-                    && selectedItems.Contains(dragItem)
-            ? selectedItems.ToList()
-            : new List<FileSystemItemViewModel> { dragItem };
-
-        foreach (FileSystemItemViewModel item in items)
+        foreach (FileSystemItemViewModel item in GetDraggedItems(GetViewModel(), dragItem))
         {
             IStorageItem? storageItem = item.IsDirectory
                 ? await storageProvider.TryGetFolderFromPathAsync(item.FullPath) as IStorageItem
@@ -137,6 +137,12 @@ public class FileItemDragBehavior : Behavior<Control>
 
         return data;
     }
+
+    // All that is selected with the item, without the scenes and the files that are gone, which are no files to move or copy.
+    internal static FileSystemItemViewModel[] GetDraggedItems(FileBrowserTabViewModel? viewModel, FileSystemItemViewModel dragItem)
+        => viewModel?.SelectedItems is { Count: > 1 } selected && selected.Contains(dragItem)
+            ? [.. selected.Where(item => item.IsDirectory || item.IsFile)]
+            : [dragItem];
 
     private FileBrowserTabViewModel? GetViewModel()
     {

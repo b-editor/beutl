@@ -14,8 +14,8 @@ using Beutl.Media.Source;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings.Extensions;
+using AvaBitmap = Avalonia.Media.Imaging.Bitmap;
 using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
-using WriteableBitmap = Avalonia.Media.Imaging.WriteableBitmap;
 
 namespace Beutl.Editor.Components.TimelineTab.ViewModels;
 
@@ -936,11 +936,11 @@ public sealed partial class ElementViewModel
         if (ThumbnailBatchReady == null)
             return;
 
-        var images = new (int Index, WriteableBitmap? Thumbnail)[batch.Count];
+        var images = new (int Index, AvaBitmap? Thumbnail)[batch.Count];
         try
         {
             for (int i = 0; i < batch.Count; i++)
-                images[i] = (batch[i].Index, batch[i].Thumbnail?.Value.ToAvaWriteableBitmap());
+                images[i] = (batch[i].Index, batch[i].Thumbnail?.Value.ToAvaBitmap());
         }
         catch
         {

@@ -154,7 +154,7 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
         var infoBar = new FAInfoBar
         {
             [!TemplatedControl.BackgroundProperty] =
-                new DynamicResourceExtension("SolidBackgroundFillColorTertiaryBrush"),
+                new DynamicResourceExtension("SurfacePopupBrush"),
             DataContext = notification,
             Title = notification.Title,
             Message = notification.Message,

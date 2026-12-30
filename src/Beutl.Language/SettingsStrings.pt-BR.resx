@@ -251,6 +251,12 @@
   <data name="TimelineAutoScrollMode_PageScroll" xml:space="preserve">
     <value>Rolagem por página</value>
   </data>
+  <data name="FileDoubleClickAction" xml:space="preserve">
+    <value>Clique duplo em um arquivo</value>
+  </data>
+  <data name="FileDoubleClickAction_Description" xml:space="preserve">
+    <value>O que um clique duplo ou Enter faz com um arquivo na guia de arquivos.</value>
+  </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>Formato de exibição do tempo</value>
   </data>

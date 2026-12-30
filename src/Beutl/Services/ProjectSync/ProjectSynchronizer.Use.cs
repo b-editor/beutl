@@ -1,4 +1,5 @@
 ﻿using System.Text;
+using Beutl.Editor.VersionControl;
 using Beutl.RemoteControl;
 using Beutl.Services.ComputerExports;
 using Microsoft.Extensions.Logging;
@@ -25,11 +26,12 @@ internal enum SyncedState
 // What there is to say about a project and one of the computers that share it. Done and Total are bytes, while files are on their way.
 // Problem is why this computer does not get what the other one has, and ProblemThere why the other one does not get what is here.
 // Version stands for what the other computer has in its copy, and is empty until something is there. HasArrived is set when what is new
-// there is on this computer already. ListedId is what the other computer lists the project by.
+// there is on this computer already. ListedId is what the other computer lists the project by. HasHistory is set when they share the
+// version history, and NeedsLfs when that of the other one is of no use here without Git LFS.
 internal sealed record SyncedStatus(
     string ListedId, RemotePublicKey Computer, SyncedState State, bool IsOnline, bool IsAutomatic, bool IsOpenThere,
     long Done = 0, long Total = 0, ProjectSyncProblem? Problem = null, ProjectSyncProblem? ProblemThere = null, string Version = "",
-    bool HasArrived = false);
+    bool HasArrived = false, bool HasHistory = false, bool NeedsLfs = false);
 
 // What the user and the windows do with the projects.
 internal sealed partial class ProjectSynchronizer
@@ -109,6 +111,9 @@ internal sealed partial class ProjectSynchronizer
         {
             Version = there.Contents,
             HasArrived = partner.Arrived is not null,
+            // A version that was just made here is not there yet.
+            HasHistory = there.Commit is { } commit && entry.Info.Commit is not null && (commit == entry.Info.Commit || commit == partner.SeenCommit),
+            NeedsLfs = partner.NeedsLfs,
             Problem = entry.Problem,
             ProblemThere = !isOnline ? null : there.Problem switch
             {
@@ -285,7 +290,7 @@ internal sealed partial class ProjectSynchronizer
     public async Task<bool> TakeInNowAsync(Guid id) => FindEntry(id) is { } entry && await TakeInNowAsync(entry).ConfigureAwait(false);
 
     private async Task<bool> TakeInNowAsync(Entry entry)
-        => FindNew(entry, isAsked: true) is not { } from || await ReplaceAsync(entry, () => WriteAsync(entry, from, isChosen: false)).ConfigureAwait(false);
+        => (FindNew(entry, isAsked: true) ?? FindParts(entry)) is not { } from || await ReplaceAsync(entry, () => WriteAsync(entry, from, isChosen: false)).ConfigureAwait(false);
 
     // For a project that both computers have changed. Either one takes the version of the other one, or stays with its own, which the
     // other one takes. The version that nobody uses stays in the history of its project, or as a project of its own. False when it cannot
@@ -303,15 +308,41 @@ internal sealed partial class ProjectSynchronizer
 
         if (!await RefreshAsync(entry, _closing.Token).ConfigureAwait(false)) return false;
 
-        Change(entry, project => project.Partners.GetValueOrDefault(computer.Value)?.State is { } state
-            ? (project with
-            {
-                Changes = ProjectChanges.Add(ProjectChanges.Merge(project.Changes, state.Changes), project.Copy),
-                Replaced = [.. project.Replaced.Append(state.Contents).Distinct()],
-            }).With(computer.Value, partner => partner with { Arrived = null })
-            : project);
+        await StayAsync(entry, computer).ConfigureAwait(false);
         GetPartner(computer).News.Set();
         return true;
+    }
+
+    // The version of the other computer stays in the history when it is here. Otherwise the other one sees to it when it hears of the choice.
+    private async Task StayAsync(Entry entry, RemotePublicKey computer)
+    {
+        await entry.Files.WaitAsync(_closing.Token).ConfigureAwait(false);
+        try
+        {
+            Change(entry, project => project.Partners.GetValueOrDefault(computer.Value)?.State is { } state
+                ? (project with
+                {
+                    Changes = ProjectChanges.Add(ProjectChanges.Merge(project.Changes, state.Changes), project.Copy),
+                    Replaced = [.. project.Replaced.Append(state.Contents).Distinct()],
+                }).With(computer.Value, partner => partner with { Arrived = null })
+                : project);
+            if (entry.Info is not { File: { } file } || entry.Info.Partners.GetValueOrDefault(computer.Value)?.Parts?.Commit is null) return;
+
+            RemoteComputerProjectVersion version = await ProjectVersionFile.ReadAsync(_files.GetArrivedPath(entry.Id, computer), _closing.Token).ConfigureAwait(false);
+            await RecordAsync(file, SafetyMessage, SnapshotKind.Safety).ConfigureAwait(false);
+            ProjectReading own = await ReadCopyAsync(entry, _closing.Token).ConfigureAwait(false);
+            if (await JoinHistoryAsync(entry, file, computer, version, isTaken: false, isChosen: true, FindOwnFiles(own.Version), await FindChangedAsync(file).ConfigureAwait(false))
+                    .ConfigureAwait(false) is { } joined)
+                Change(entry, project => (project with { Commit = joined.Commit }).With(computer.Value, partner => partner.WithMedia(joined.Media)));
+        }
+        catch (Exception ex) when (IsNotWritable(ex))
+        {
+            _logger.LogWarning(ex, "The version of another computer is not in the history of a project yet. It comes from there.");
+        }
+        finally
+        {
+            entry.Files.Release();
+        }
     }
 
     // Puts back what was in the project before a version of another computer took its place. The other computers get that, too. False
@@ -328,7 +359,11 @@ internal sealed partial class ProjectSynchronizer
         try
         {
             bool isWritten = false;
-            await _services.ReplaceAsync(file, async () => isWritten = await write().ConfigureAwait(false)).ConfigureAwait(false);
+            await _services.ReplaceAsync(file, async () =>
+            {
+                isWritten = await write().ConfigureAwait(false);
+                return entry.Info.File ?? file;
+            }).ConfigureAwait(false);
             return isWritten;
         }
         finally
@@ -358,8 +393,7 @@ internal sealed partial class ProjectSynchronizer
             writer.Write();
             MoveAside(writer.Files, before);
             SyncedFiles files = PlaceStored(file, writer.Files);
-            (string read, IReadOnlyDictionary<string, SyncedSource> sources) = await ReadWrittenAsync(
-                entry, file, files, ProjectVersionFile.GetHash(version)).ConfigureAwait(false);
+            (string read, files) = await ReadWrittenAsync(entry, file, files, ProjectVersionFile.GetHash(version)).ConfigureAwait(false);
             Change(entry, project =>
             {
                 entry.Problem = null;
@@ -369,13 +403,18 @@ internal sealed partial class ProjectSynchronizer
                     ChangedAt = DateTimeOffset.UtcNow,
                     Contents = read,
                     Read = read,
-                    Sources = sources,
+                    Sources = files.Sources,
                     Awaited = files.Awaited,
                     Foreign = files.Foreign,
                     Previous = null,
                     Unseen = null,
                 };
             });
+            await UpdateSharedFilesAsync(entry).ConfigureAwait(false);
+            // It is a version like any other that was brought back.
+            if (previous.Commit is { } commit) await RecordAsync(file, $"beutl: restore project state from {commit[..Math.Min(7, commit.Length)]}", SnapshotKind.Restore).ConfigureAwait(false);
+            string? tip = await ReadCommitAsync(file, CancellationToken.None).ConfigureAwait(false);
+            Change(entry, project => project with { Commit = tip });
             Tell(entry);
             return true;
         }
@@ -395,13 +434,14 @@ internal sealed partial class ProjectSynchronizer
 
     // A window is about to show the project of a file, and reads it afterwards. Asks the computers that share it, for a short while, and
     // takes in what they have. close has the window let go of the project when it is loaded without being shown, and tells whether it did.
-    public async Task BringUpToDateAsync(string file, Func<Task<bool>> close)
+    // Returns the project file, which can have another name then.
+    public async Task<string> BringUpToDateAsync(string file, Func<Task<bool>> close)
     {
-        if (FindEntry(file) is not { } entry) return;
+        if (FindEntry(file) is not { } entry) return file;
 
         lock (_gate)
         {
-            if (entry.IsBeingReplaced || entry.IsShown) return;
+            if (entry.IsBeingReplaced || entry.IsShown) return file;
         }
 
         using (var limit = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token))
@@ -413,7 +453,31 @@ internal sealed partial class ProjectSynchronizer
                     ? ExchangeAsync(GetPartner(computer), [entry], isAsked: false, limit.Token) : Task.CompletedTask)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         }
 
-        if (FindNew(entry) is { } from && File.Exists(entry.Info.File) && await close()) await WriteAsync(entry, from, isChosen: false);
+        if ((FindNew(entry) ?? FindParts(entry)) is { } from && File.Exists(entry.Info.File) && await close())
+        {
+            await WriteAsync(entry, from, isChosen: false);
+            return entry.Info.File;
+        }
+
+        // Git can have written documents of the project while no window had it. Once the user has changed them, nobody can tell any more
+        // whose names are in them.
+        await entry.Files.WaitAsync();
+        try
+        {
+            await PutOwnNamesAsync(entry, CancellationToken.None);
+            if (entry.Info is { File: { } own, Partners.Count: > 0, Writing: null } && File.Exists(own) && await ReadCommitAsync(own, CancellationToken.None) != entry.Info.Commit)
+                await ReadCopyAsync(entry, CancellationToken.None);
+        }
+        catch (ProjectNotSyncableException ex)
+        {
+            _logger.LogWarning(ex, "A project cannot be kept the same with another computer. File: {File}", ex.File);
+        }
+        finally
+        {
+            entry.Files.Release();
+        }
+
+        return file;
     }
 
     // A window shows the project now. Returns the computer whose version the user sees for the first time, or null.
@@ -574,14 +638,16 @@ internal sealed partial class ProjectSynchronizer
 
     // ---- the end of it
 
-    // isCalledBack is set when the one who sent the project does not want that any more, or the one who was getting it.
-    private async Task ForgetAsync(Entry entry, RemotePublicKey computer, bool isCalledBack)
+    // isCalledBack is set when the one who sent the project does not want that any more, or the one who was getting it. shares is what
+    // entry.Shares was when the computer was asked.
+    private async Task ForgetAsync(Entry entry, RemotePublicKey computer, bool isCalledBack, int? shares = null)
     {
         bool wasPartner = false;
         Change(entry, project =>
         {
-            // While the project is being sent to the computer again, what comes from there is still about the time before.
-            wasPartner = project.Partners.ContainsKey(computer.Value) && !(isCalledBack && entry.SendingTo.Contains(computer));
+            // The two can share the project again by now, or this computer is just sending it there: that is not what the end is about.
+            bool isAboutBefore = isCalledBack && (entry.SendingTo.Contains(computer) || (shares is { } then && then != entry.Shares));
+            wasPartner = project.Partners.ContainsKey(computer.Value) && !isAboutBefore;
             return wasPartner ? project with { Partners = project.Partners.Where(partner => partner.Key != computer.Value).ToDictionary() } : project;
         });
         // A computer that does not share the project has no say in it.
@@ -594,7 +660,14 @@ internal sealed partial class ProjectSynchronizer
         // project again. What has come from there since then stays.
         await entry.Files.WaitAsync().ConfigureAwait(false);
         SyncedProject info = entry.Info;
-        if (!info.Partners.ContainsKey(computer.Value)) Delete(_files.GetArrivedPath(entry.Id, computer));
+        if (IsKept(entry) && !info.Partners.ContainsKey(computer.Value))
+        {
+            Delete(_files.GetArrivedPath(entry.Id, computer));
+            Delete(_files.GetCommitsPath(entry.Id, computer));
+            Delete(_files.GetTranscriptsPath(entry.Id, computer));
+        }
+
+        await UpdateSharedFilesAsync(entry).ConfigureAwait(false);
         if (info is { File: null, Partners.Count: 0 }) Remove(entry);
         entry.Files.Release();
         if (info.Partners.Count > 0) return;

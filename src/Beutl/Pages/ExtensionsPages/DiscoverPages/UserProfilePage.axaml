@@ -22,11 +22,11 @@
             <StackPanel Margin="24,12,24,24" Spacing="16">
                 <Grid ColumnDefinitions="Auto,16,*">
                     <Panel Width="64" Height="64">
-                        <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                        <Border Background="{DynamicResource BlockFillBrush}"
                                 CornerRadius="32"
                                 IsVisible="{Binding Profile.AvatarUrl.Value, Converter={x:Static StringConverters.IsNullOrEmpty}}">
                             <icons:FluentIcon FontSize="28"
-                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                              Foreground="{DynamicResource TextFaintBrush}"
                                               Icon="Person" />
                         </Border>
                         <asyncImageLoader:AdvancedImage ImageClipping.CornerRadius="32" Source="{Binding Profile.AvatarUrl.Value}" />
@@ -43,7 +43,7 @@
                                    Text="{Binding Profile.Name}"
                                    TextTrimming="CharacterEllipsis"
                                    Theme="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                    IsVisible="{Binding Profile.DisplayName.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                    Text="{Binding Profile.Name}"
                                    TextTrimming="CharacterEllipsis" />

@@ -126,12 +126,12 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center
         };
-        if (IsField) name[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PropertyFieldNameForeground");
+        if (IsField) name[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFieldNameBrush");
         header.Children.Add(name);
         Panel components = IsField ? new PropertyFieldsPanel() : new StackPanel();
         var tree = new TreeLineDecorator
         {
-            [!TreeLineDecorator.LineBrushProperty] = new DynamicResourceExtension("DividerStrokeColorDefaultBrush"),
+            [!TreeLineDecorator.LineBrushProperty] = new DynamicResourceExtension("LineDividerBrush"),
             Child = components
         };
         Children.Add(header);

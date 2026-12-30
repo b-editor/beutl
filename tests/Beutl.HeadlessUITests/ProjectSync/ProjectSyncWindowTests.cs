@@ -10,6 +10,9 @@ using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.VersionControlTab;
+using Beutl.Editor.Components.VersionControlTab.ViewModels;
+using Beutl.Editor.VersionControl;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
@@ -141,6 +144,14 @@ public sealed class ProjectSyncWindowTests
         Studio.Listed.Add((Listed("game"), []));
         Studio.Tell();
         await UntilRowsAsync($"# {ExportStrings.ThisComputer}", "trip", $"# {StudioName} *", "game");
+
+        // The cloud comes before the other computers, which can be away.
+        SyncedWindow.List.Feed.ShowHostedRepositories(
+            [new(Guid.NewGuid().ToString("D"), "backup", "https://example.invalid/backup", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow)],
+            new Dictionary<string, Guid>(StringComparer.Ordinal));
+        await UntilRowsAsync($"# {ExportStrings.ThisComputer}", "trip", $"# {Strings.HostedGit_CloudProject}", "backup", $"# {StudioName} *", "game");
+        SyncedWindow.List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
+
         Studio.Listed.Clear();
         Studio.Tell("id-game");
         await UntilRowsAsync("trip");
@@ -400,17 +411,18 @@ public sealed class ProjectSyncWindowTests
         await OpenAsync(Laptop.Drive.Get("projects/trip/trip.bep"));
 
         FAMenuFlyout menu = (await _window.OpenMenuAsync(SyncedWindow.GetItem("game", isElsewhere: true)))!;
-        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { SyncStrings.CopyHere }));
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Open, SyncStrings.CopyHere }));
         Choose(menu, SyncStrings.CopyHere);
         await UntilRowsAsync($"# {ExportStrings.ThisComputer}", "trip", $"# {StudioName} *", $"game: {ExportStrings.Preparing}");
         held.SetResult();
 
         await SyncedWindow.UntilAsync(() => TestShell.Project.CurrentProject.Value?.Uri?.LocalPath == Laptop.Drive.Get("projects/game/game.bep"), "The project did not open.");
         await UntilRowsAsync($"# {ExportStrings.ThisComputer}", $"game: {s_same}", "trip", $"# {StudioName} *", "game");
-        // It is here now, so it opens like any other.
-        Assert.That(ReadMenu((await _window.OpenMenuAsync(SyncedWindow.GetItem("game", isElsewhere: true)))!), Is.EqualTo(new[] { Strings.Open }));
+        // It is here now, so nothing is copied.
         await OpenAsync(Laptop.Drive.Get("projects/trip/trip.bep"));
-        SyncedWindow.List.SelectedItem.Value = SyncedWindow.GetItem("game", isElsewhere: true);
+        menu = (await _window.OpenMenuAsync(SyncedWindow.GetItem("game", isElsewhere: true)))!;
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Open, SyncStrings.EditHere }));
+        Choose(menu, SyncStrings.EditHere);
         await SyncedWindow.UntilAsync(() => TestShell.Project.CurrentProject.Value?.Uri?.LocalPath == Laptop.Drive.Get("projects/game/game.bep"), "The copy did not open.");
         await SyncedWindow.UntilAsync(() => SyncedWindow.List.SelectedItem.Value == SyncedWindow.GetItem("game"), "The copy is what is shown.");
     }
@@ -463,7 +475,7 @@ public sealed class ProjectSyncWindowTests
     [AvaloniaTest]
     [TestCase(true)]
     [TestCase(false)]
-    public async Task A_click_on_a_project_of_another_computer_opens_its_menu(bool isStartScreen)
+    public async Task A_click_on_a_project_of_another_computer_copies_nothing(bool isStartScreen)
     {
         _window = await SyncedWindow.OpenAsync();
         string trip = _window.CreateProject("trip", SyncedFolder.CreateText("One"));
@@ -479,16 +491,14 @@ public sealed class ProjectSyncWindowTests
         HeadlessTestHelpers.Render(5);
         ListBoxItem row = list.GetRealizedContainers().OfType<ListBoxItem>().Single(IsGame);
 
+        var menu = (FAMenuFlyout)row.ContextFlyout!;
         HeadlessTestHelpers.Click(row, move: true);
         HeadlessTestHelpers.Render();
 
-        var menu = (FAMenuFlyout)row.ContextFlyout!;
-        Assert.That(menu.IsOpen, Is.True);
-        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { SyncStrings.CopyHere }));
+        await SyncedWindow.UntilAsync(() => TestShell.MainViewModel.OtherProject.Value is not null, "It does not open.");
+        Assert.That(menu.IsOpen, Is.False);
         Assert.That(Studio.Answered, Does.Not.Contain(RemoteComputerProjectMethods.Join));
-        if (!isStartScreen) Assert.That(SyncedWindow.List.SelectedItem.Value, Is.SameAs(SyncedWindow.GetItem("trip")), "This is still what is shown.");
-        Choose(menu, SyncStrings.CopyHere);
-        await SyncedWindow.UntilAsync(() => TestShell.Project.CurrentProject.Value?.Uri?.LocalPath == Laptop.Drive.Get("projects/game/game.bep"), "The project did not open.");
+        Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
 
         static bool IsGame(ListBoxItem row) => row.DataContext is RecentProjectItem { Name: "game", Computer: not null };
     }
@@ -579,6 +589,79 @@ public sealed class ProjectSyncWindowTests
         // The other version is a project of its own on the computer that had it.
         if (isOther) Assert.That(TestShell.Configuration.ViewConfig.RecentProjects.Count(file => file != here), Is.EqualTo(1));
         else await SyncedWindow.UntilAsync(() => Studio.HasProjects(2), "The version of the other computer is gone.");
+    }
+
+    // With a history, the version that was not chosen is in there, and no project of its own.
+    [AvaloniaTest]
+    public async Task The_history_has_the_versions_of_both_computers()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnSave: false, autoCommitOnClose: true, useLfsWhenAvailable: false);
+        _window = await SyncedWindow.OpenAsync();
+        Studio.Drive.Services.HasGit = true;
+        Studio.Drive.Services.Name = StudioName;
+        string here = _window.CreateProject("trip", SyncedFolder.CreateText("One"));
+        await OpenAsync(here);
+        Assert.That(await GitTestSupport.InitializeCurrentProjectAsync(TestShell.Project.CurrentProject.Value!, _ => Task.FromResult<GitIdentity?>(new GitIdentity("User", "user@localhost"))), Is.True);
+        await SyncedWindow.Commands.SendAsync(here, Studio.Key);
+        await UntilSameHistoryAsync(here);
+        FAInfoBar sent = await UntilToldAsync(string.Format(SyncStrings.Sent, StudioName));
+        string there = Studio.Drive.Services.Projects[0];
+        await Studio.OpenAsync(there);
+        await SetTextAsync("Laptop");
+        SyncedFolder.SetText(there, "Studio");
+        await TestGit.CommitAsync(Studio, there, "In the studio");
+        await TestGit.CloseAsync(Studio, there);
+
+        FAInfoBar both = await UntilToldAsync(SyncStrings.Both_Title);
+        string question = both.Message;
+        Press(both, string.Format(SyncStrings.UseOther, StudioName));
+        await SyncedWindow.UntilAsync(() => ShownText == "Studio", "The version is not chosen.");
+        FAInfoBar taken = await UntilToldAsync(string.Format(SyncStrings.TakenIn, StudioName));
+        await UntilSameHistoryAsync(here);
+        using var tab = new VersionControlTabViewModel(VersionControlTabExtension.Instance, ShownEditor);
+        await UntilAsync(() => tab.Commits.Count >= 4, () => $"The versions are: {string.Join(" / ", tab.Commits.Select(commit => commit.DisplayMessage))}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(sent.Message, Is.EqualTo(SyncStrings.Sent_History_Message));
+            Assert.That(question, Does.EndWith(SyncStrings.Both_History));
+            Assert.That(taken.Message, Is.EqualTo(SyncStrings.TakenIn_History_Message));
+            Assert.That(tab.Commits[0].DisplayMessage, Is.EqualTo(string.Format(Strings.VersionControl_UsedVersion, StudioName)));
+            Assert.That(tab.Commits[0].KindText, Is.EqualTo(Strings.VersionControl_SnapshotSync));
+            Assert.That(tab.Commits.Select(commit => (commit.DisplayMessage, commit.Commit.Computer)), Does.Contain(("In the studio", StudioName)));
+            Assert.That(tab.Commits.Count(commit => commit.Commit.Computer is null), Is.EqualTo(3), "Those of this computer: the choice, what it replaced, and the first one.");
+            Assert.That(TestShell.Configuration.ViewConfig.RecentProjects, Is.EqualTo(new[] { here }));
+            Assert.That(Studio.HasProjects(1), Is.True);
+        });
+    }
+
+    private Task UntilSameHistoryAsync(string here) => UntilAsync(
+        () => Studio.Drive.Services.Projects is [var there] && Laptop.Sync.Find(here) is { Commit: { } commit } laptop && Studio.Sync.Find(there) is { } studio
+            && studio.Commit == commit && studio.Contents == laptop.Contents && laptop.Partners.Values.Concat(studio.Partners.Values).All(partner => partner.Parts is null),
+        () => $"{Laptop.Sync.Find(here)}\n{(Studio.Drive.Services.Projects is [var there] ? Studio.Sync.Find(there) : null)}");
+
+    // The files of the project come, and the user hears why its versions do not.
+    [AvaloniaTest]
+    public async Task Without_Git_LFS_the_user_hears_that_the_history_does_not_come()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnSave: false, autoCommitOnClose: true, useLfsWhenAvailable: false);
+        _window = await SyncedWindow.OpenAsync(hasLfs: false);
+        Studio.Drive.Services.HasGit = Studio.Drive.Services.HasGitLfs = true;
+        Studio.Drive.Services.Name = StudioName;
+        string there = await Studio.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
+        await TestGit.InitializeAsync(Studio, there);
+        await File.WriteAllTextAsync(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(there)!, ".gitattributes"), "*.mp4 filter=lfs\n");
+        await TestGit.CommitAsync(Studio, there, "Git LFS");
+        string here = await Laptop.Sync.CopyHereAsync(Studio.Key, ProjectReader.ReadId(there)!.Value.ToString(), CancellationToken.None);
+        await SyncedWindow.UntilAsync(() => Laptop.GetStatus(here) is { NeedsLfs: true, State: SyncedState.Same }, "The project does not say what it lacks.");
+
+        await OpenAsync(here);
+
+        FAInfoBar told = await UntilToldAsync(string.Format(SyncStrings.NoLfs_Title, StudioName));
+        Assert.That(told.Message, Is.EqualTo(SyncStrings.NoLfs_Message));
+        Assert.That(GetButtons(told), Is.EqualTo(new[] { SyncStrings.DownloadLfs }));
+        Assert.That(ShownText, Is.EqualTo("One"));
+        Assert.That(Told.Count(bar => bar.Title == told.Title), Is.EqualTo(1));
     }
 
     [AvaloniaTest]
@@ -726,18 +809,18 @@ public sealed class ProjectSyncWindowTests
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         RecentProjectItem item = await ListSlowProjectAsync(held.Task);
         FAMenuFlyout menu = (await _window!.OpenMenuAsync(item))!;
-        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { SyncStrings.CopyHere }));
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Open, SyncStrings.CopyHere }));
         Choose(menu, SyncStrings.CopyHere);
         await SyncedWindow.UntilAsync(() => item.Sync.Value == ProjectSyncText.Preparing, "Nobody gets it ready.");
 
         menu = (await _window.OpenMenuAsync(item))!;
-        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Cancel }));
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Open, Strings.Cancel }));
         Choose(menu, Strings.Cancel);
 
         await SyncedWindow.UntilAsync(() => item.Sync.Value is null, "It goes on.");
         held.SetResult();
         menu = (await _window.OpenMenuAsync(item))!;
-        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { SyncStrings.CopyHere }));
+        Assert.That(ReadMenu(menu), Is.EqualTo(new[] { Strings.Open, SyncStrings.CopyHere }));
         Assert.That(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath, Does.EndWith("trip.bep"));
     }
 

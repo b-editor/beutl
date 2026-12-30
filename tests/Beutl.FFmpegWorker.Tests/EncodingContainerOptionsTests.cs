@@ -169,22 +169,23 @@ public sealed class EncodingContainerOptionsTests
         }
     }
 
-    [Test]
-    public async Task Unknown_video_option_fails_when_strict()
+    [TestCase("unknown-video.mp4", "no_such_option", "1",
+        "The libx264 encoder does not know the option(s): no_such_option.")]
+    [TestCase("invalid-video.mp4", "g", "abc", "The libx264 encoder cannot use 'abc' for 'g'.")]
+    public async Task Unusable_video_option_fails_when_strict(
+        string fileName, string option, string value, string message)
     {
         if (MediaCodec.FindEncoder("libx264") == null) Assert.Ignore("This FFmpeg build has no libx264 encoder.");
-        string outputPath = Path.Combine(_workDir, "unknown-video.mp4");
+        string outputPath = Path.Combine(_workDir, fileName);
         RequireDefaultEncoders(outputPath);
         var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: true);
         controller.VideoSettings.Codec.Value = new CodecRecord("libx264", "H.264");
-        controller.VideoSettings.Options.Value.Add(new AdditionalOption("no_such_option", "1"));
-        controller.ExplicitVideoOptions = ["no_such_option"];
+        controller.VideoSettings.Options.Value.Add(new AdditionalOption(option, value));
+        controller.ExplicitVideoOptions = [option];
 
         InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () => await EncodeAsync(controller));
 
-        Assert.That(
-            exception!.Message,
-            Is.EqualTo("The libx264 encoder does not know the option(s): no_such_option."));
+        Assert.That(exception!.Message, Is.EqualTo(message));
     }
 
     [Test]
@@ -204,24 +205,6 @@ public sealed class EncodingContainerOptionsTests
             Assert.That(File.Exists(outputPath), Is.True);
             Assert.That(controller.Warnings, Is.Empty);
         });
-    }
-
-    [Test]
-    public async Task Unparsable_video_option_fails_when_strict()
-    {
-        if (MediaCodec.FindEncoder("libx264") == null) Assert.Ignore("This FFmpeg build has no libx264 encoder.");
-        string outputPath = Path.Combine(_workDir, "invalid-video.mp4");
-        RequireDefaultEncoders(outputPath);
-        var controller = CreateMp4Controller(outputPath, rejectUnknownOptions: true);
-        controller.VideoSettings.Codec.Value = new CodecRecord("libx264", "H.264");
-        controller.VideoSettings.Options.Value.Add(new AdditionalOption("g", "abc"));
-        controller.ExplicitVideoOptions = ["g"];
-
-        InvalidOperationException? exception = await Assert.ThrowsAsync<InvalidOperationException>(async () => await EncodeAsync(controller));
-
-        Assert.That(
-            exception!.Message,
-            Is.EqualTo("The libx264 encoder cannot use 'abc' for 'g'."));
     }
 
     // The defaults suit libx264; an encoder without crf, such as prores_ks, leaves the default out instead of failing.

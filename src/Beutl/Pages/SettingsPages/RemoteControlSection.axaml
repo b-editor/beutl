@@ -15,7 +15,7 @@
     <UserControl.Styles>
         <Style Selector="TextBlock.remote-secondary">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
     </UserControl.Styles>
@@ -33,7 +33,7 @@
                                                AutomationProperties.LiveSetting="Polite"
                                                AutomationProperties.Name="{Binding StatusText.Value}"
                                                FontSize="12"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                Text="{Binding StatusText.Value}"
                                                TextWrapping="Wrap" />
             </StackPanel>

@@ -331,6 +331,37 @@ public sealed class RegionAnalyzerTests
     }
 
     [Test]
+    public void Analyze_RequiresOnlyReadBackInputsOfAnEmptyTargetCommandInFull()
+    {
+        var graph = new FragmentGraph();
+        RenderFragmentReference readBack = graph.Source(new Rect(0, 0, 30, 20));
+        RenderFragmentReference untouched = graph.Source(new Rect(40, 0, 30, 20));
+        RenderFragmentReference command = graph.EmptyCommand(
+            [readBack, untouched],
+            [RenderInputReadback.Values([0]), RenderInputReadback.None]);
+
+        RegionAnalysis result = new RegionAnalyzer().Analyze(Options(), [command]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.GetFragmentRequirement(readBack), Is.EqualTo(RequiredRegion.Full));
+            Assert.That(result.GetFragmentRequirement(untouched), Is.EqualTo(RequiredRegion.Empty));
+        });
+    }
+
+    [Test]
+    public void Analyze_LeavesInputsOfAnEmptyTargetCommandWithoutReadBackEmpty()
+    {
+        var graph = new FragmentGraph();
+        RenderFragmentReference input = graph.Source(new Rect(0, 0, 30, 20));
+        RenderFragmentReference command = graph.EmptyCommand([input], [RenderInputReadback.None]);
+
+        RegionAnalysis result = new RegionAnalyzer().Analyze(Options(), [command]);
+
+        Assert.That(result.GetFragmentRequirement(input), Is.EqualTo(RequiredRegion.Empty));
+    }
+
+    [Test]
     public void Analyze_KeepsOutputQueryTargetRequestedAndCommitDomainsIndependent()
     {
         var graph = new FragmentGraph();
@@ -597,6 +628,30 @@ public sealed class RegionAnalyzerTests
                 inputs: [],
                 new TargetCaptureRenderFragmentPayload(description),
                 hitTest: RenderFragmentHitTest.None));
+        }
+
+        public RenderFragmentReference EmptyCommand(
+            IReadOnlyList<RenderFragmentReference> inputs,
+            IReadOnlyList<RenderInputReadback> readbacks)
+        {
+            TargetCommandDescription description = TargetCommandDescription.CreateRequestLocal(
+                static _ => { },
+                TargetRegion.Empty,
+                Rect.Empty,
+                RenderHitTestContract.None,
+                inputReadbacks: readbacks);
+            return Stamp(new RenderFragmentReference(
+                RenderFragmentKind.TargetCommand,
+                Rect.Empty,
+                EffectiveScale.Unbounded,
+                RenderValueCardinality.None,
+                contributesValuesToTarget: false,
+                canBeUsedAsValueInput: false,
+                hasTargetEffects: true,
+                hasOpaqueExternalWork: false,
+                inputs: [.. inputs],
+                new TargetCommandRenderFragmentPayload(description, readbacks),
+                RenderFragmentHitTest.None));
         }
 
         public RenderFragmentReference Command(TargetRegion affectedRegion, Rect queryBounds)

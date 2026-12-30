@@ -34,7 +34,7 @@ public partial class MenuBarViewModel
         CloseFileCore = new ReactiveCommandSlim<EditorTabItem>()
             .WithSubscribe(OnCloseFileCore);
 
-        CloseProject = new AsyncReactiveCommand(IsProjectOpened)
+        CloseProject = new AsyncReactiveCommand(_other is null ? IsProjectOpened : Follow(IsProjectOpened.CombineLatest(_other.Current, static (own, other) => own || other is not null)))
             .WithSubscribe(CloseProjectCore);
 
         RenameProject = new AsyncReactiveCommand(IsProjectOpened);
@@ -144,7 +144,8 @@ public partial class MenuBarViewModel
     {
         try
         {
-            await _projectService.CloseProjectAsync();
+            if (_other?.Current.Value is not null) await _other.CloseAsync();
+            else await _projectService.CloseProjectAsync();
         }
         catch (ProjectCloseAbortedException)
         {

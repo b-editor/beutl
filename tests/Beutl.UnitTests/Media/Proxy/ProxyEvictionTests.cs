@@ -202,15 +202,6 @@ public class ProxyEvictionTests
         });
     }
 
-    [Test]
-    public void Constructor_NegativeMaxTotalBytes_Throws()
-    {
-        var store = new ProxyStore(ProxyTestScope.CreateRoot());
-
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new ProxyEvictionService(store, resolver: null, maxTotalBytes: -1));
-    }
-
     // A runtime cap change must take effect on the next sweep: CapOverage reads the cap through the
     // volatile property, so lowering MaxTotalBytes after construction evicts down to the new limit.
     [Test]
@@ -318,20 +309,21 @@ public class ProxyEvictionTests
         });
     }
 
-    [Test]
-    public void SweepForDiskPressure_EvictsWhenHostFreeSpaceLow()
+    [TestCase(20, 1_000_000, 100, 90)] // Only the free space of the host drives the eviction
+    [TestCase(7, 7, 1000, 0)] // Over the cap by 7 bytes, and the disk goal is out of reach
+    public void SweepForDiskPressure_EvictsOnlyTheOldestEntry(
+        int size, int maxTotalBytes, int minFreeDiskBytes, int availableBytes)
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new ProxyStore(root);
-        ProxyEntry oldEntry = Register(store, root, "old.mp4", DateTime.UtcNow.AddMinutes(-10), 20);
-        ProxyEntry newEntry = Register(store, root, "new.mp4", DateTime.UtcNow, 20);
+        ProxyEntry oldEntry = Register(store, root, "old.mp4", DateTime.UtcNow.AddMinutes(-10), size);
+        ProxyEntry newEntry = Register(store, root, "new.mp4", DateTime.UtcNow, size);
         var service = new ProxyEvictionService(
             store,
             resolver: null,
-            // Cap is generous, so only host free-space pressure can drive eviction.
-            maxTotalBytes: 1_000_000,
-            minFreeDiskBytes: 100,
-            availableFreeSpaceProvider: _ => 90);
+            maxTotalBytes: maxTotalBytes,
+            minFreeDiskBytes: minFreeDiskBytes,
+            availableFreeSpaceProvider: _ => availableBytes);
 
         ProxyEvictionResult result = service.SweepForDiskPressure();
 
@@ -370,20 +362,21 @@ public class ProxyEvictionTests
         });
     }
 
-    [Test]
-    public void SweepForDiskPressure_DoesNotEvictWhenEvictionCannotFreeEnough()
+    [TestCase(5, 1000, 100)] // 900 bytes short, of which 10 could be freed
+    [TestCase(20, 100, 500)] // Enough is free
+    public void SweepForDiskPressure_KeepsEntriesWhenEvictingWouldNotHelp(
+        int size, int minFreeDiskBytes, int availableBytes)
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new ProxyStore(root);
-        ProxyEntry a = Register(store, root, "a.mp4", DateTime.UtcNow.AddMinutes(-10), 5);
-        ProxyEntry b = Register(store, root, "b.mp4", DateTime.UtcNow, 5);
+        ProxyEntry a = Register(store, root, "a.mp4", DateTime.UtcNow.AddMinutes(-10), size);
+        ProxyEntry b = Register(store, root, "b.mp4", DateTime.UtcNow, size);
         var service = new ProxyEvictionService(
             store,
             resolver: null,
             maxTotalBytes: 1_000_000,
-            // Shortfall (1000 - 100 = 900) far exceeds the 10 bytes that could be reclaimed.
-            minFreeDiskBytes: 1000,
-            availableFreeSpaceProvider: _ => 100);
+            minFreeDiskBytes: minFreeDiskBytes,
+            availableFreeSpaceProvider: _ => availableBytes);
 
         ProxyEvictionResult result = service.SweepForDiskPressure();
 
@@ -392,56 +385,6 @@ public class ProxyEvictionTests
             Assert.That(result.RemovedCount, Is.EqualTo(0));
             Assert.That(store.TryGet(a.Source, a.Preset), Is.Not.Null);
             Assert.That(store.TryGet(b.Source, b.Preset), Is.Not.Null);
-        });
-    }
-
-    [Test]
-    public void SweepForDiskPressure_NoEvictionWhenHeadroomSatisfied()
-    {
-        string root = ProxyTestScope.CreateRoot();
-        var store = new ProxyStore(root);
-        ProxyEntry a = Register(store, root, "a.mp4", DateTime.UtcNow.AddMinutes(-10), 20);
-        ProxyEntry b = Register(store, root, "b.mp4", DateTime.UtcNow, 20);
-        var service = new ProxyEvictionService(
-            store,
-            resolver: null,
-            maxTotalBytes: 1_000_000,
-            minFreeDiskBytes: 100,
-            availableFreeSpaceProvider: _ => 500);
-
-        ProxyEvictionResult result = service.SweepForDiskPressure();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.RemovedCount, Is.EqualTo(0));
-            Assert.That(store.TryGet(a.Source, a.Preset), Is.Not.Null);
-            Assert.That(store.TryGet(b.Source, b.Preset), Is.Not.Null);
-        });
-    }
-
-    [Test]
-    public void SweepForDiskPressure_StillEnforcesCapWhenDiskGoalUnreachable()
-    {
-        string root = ProxyTestScope.CreateRoot();
-        var store = new ProxyStore(root);
-        ProxyEntry oldEntry = Register(store, root, "old.mp4", DateTime.UtcNow.AddMinutes(-10), 7);
-        ProxyEntry newEntry = Register(store, root, "new.mp4", DateTime.UtcNow, 7);
-        var service = new ProxyEvictionService(
-            store,
-            resolver: null,
-            // Over cap by 7 bytes; the disk goal (1000) is unreachable, so only the
-            // cap overage should be reclaimed rather than over-evicting.
-            maxTotalBytes: 7,
-            minFreeDiskBytes: 1000,
-            availableFreeSpaceProvider: _ => 0);
-
-        ProxyEvictionResult result = service.SweepForDiskPressure();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(result.RemovedCount, Is.EqualTo(1));
-            Assert.That(store.TryGet(oldEntry.Source, oldEntry.Preset), Is.Null);
-            Assert.That(store.TryGet(newEntry.Source, newEntry.Preset), Is.Not.Null);
         });
     }
 

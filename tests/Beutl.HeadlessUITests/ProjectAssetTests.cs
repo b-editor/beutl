@@ -694,10 +694,10 @@ public sealed class ProjectAssetTests
             Assert.That(files.IsProjectAssetsView.Value, Is.False);
             Assert.That(files.ShowLocalBrowser.Value, Is.True);
 
-            var button = browser.FindControl<Button>("StorageLocationsButton")!;
+            var button = browser.FindControl<Button>("MenuButton")!;
             Assert.That(button.IsEffectivelyVisible, Is.True);
             HeadlessTestHelpers.Click(button, move: true);
-            var menu = (FAMenuFlyout)button.Flyout!;
+            FAMenuFlyout menu = browser.OpenedMenu!;
             Assert.That(menu.IsOpen, Is.True);
             HeadlessTestHelpers.Click(menu.Items.OfType<FAMenuFlyoutItem>()
                 .Single(item => item.Text == ProjectAssetsStrings.MenuLabel), move: true);
