@@ -53,7 +53,7 @@ public partial class PlayerView
         bool containsTra = e.DataTransfer.Contains(BeutlDataFormats.Transform);
         if (containsFe || containsTra)
         {
-            await DropEffectOntoHitDrawableAsync(e, scene, editViewModel, frame, scaledPosition, containsFe, containsTra);
+            await DropEffectOntoHitDrawableAsync(e, scene, editViewModel, scaledPosition, containsFe, containsTra);
         }
         else
         {
@@ -65,25 +65,13 @@ public partial class PlayerView
         DragEventArgs e,
         Scene scene,
         EditViewModel editViewModel,
-        MediaTime frame,
         Point scaledPosition,
         bool containsFe,
         bool containsTra)
     {
-        Drawable? drawable = await RenderThread.Dispatcher.InvokeAsync(() =>
-        {
-            var compositor = editViewModel.Renderer.Value.Compositor;
-            var compositionFrame = compositor.EvaluateGraphics(frame);
-            return editViewModel.Renderer.Value.HitTest(compositionFrame, new((float)scaledPosition.X, (float)scaledPosition.Y));
-        });
-
+        var (drawable, element) = await HitTestEffectDropAsync(editViewModel, scene, scaledPosition);
         if (drawable != null)
         {
-            // TODO: DrawableGroup以下のDrawableを拾った場合の対応
-            int zindex = drawable.ZIndex.Value;
-
-            Element? element = FindEnabledElementAt(scene, zindex, frame);
-
             if (element != null)
             {
                 var editorSelection = editViewModel.GetService<IEditorSelection>();
@@ -109,6 +97,20 @@ public partial class PlayerView
 
             e.Handled = true;
         }
+    }
+
+    internal static async Task<(Drawable? Drawable, Element? Element)> HitTestEffectDropAsync(
+        EditViewModel editor, Scene scene, Point position)
+    {
+        MediaTime frame = editor.Player.DisplayedTime;
+        Drawable? drawable = await RenderThread.Dispatcher.InvokeAsync(() =>
+        {
+            var renderer = editor.Renderer.Value;
+            return renderer.HitTest(renderer.Compositor.EvaluateGraphics(frame), position);
+        });
+
+        // TODO: DrawableGroup以下のDrawableを拾った場合の対応
+        return (drawable, drawable == null ? null : FindEnabledElementAt(scene, drawable.ZIndex.Value, frame));
     }
 
     private async Task DropNewElementAsync(

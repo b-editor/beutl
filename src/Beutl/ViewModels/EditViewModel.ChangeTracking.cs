@@ -226,17 +226,15 @@ public partial class EditViewModel
 
         DeleteCachedFrames(cache, affectedRanges);
 
-        // While paused, the shown bitmap is cloned into PlayerViewModel and does not observe the
-        // deletion above, so re-render when the playhead sits in a changed range.
-        MediaTime playhead = Player.CurrentFrame.Value;
-        foreach (TimeRange range in affectedRanges)
-        {
-            if (range.Start <= playhead && playhead < range.End)
-            {
-                Player.QueuePreviewRender();
-                break;
-            }
-        }
+        // The paused bitmap is a clone, so cache eviction alone cannot refresh it.
+        if (ProxyChangeAffectsPreview(affectedRanges))
+            Player.QueuePreviewRender();
+    }
+
+    internal bool ProxyChangeAffectsPreview(IReadOnlyList<TimeRange> affectedRanges)
+    {
+        MediaTime time = Player.DisplayedTime;
+        return affectedRanges.Any(range => range.Contains(time));
     }
 
     private static bool ElementUsesAnySource(Element element, IReadOnlySet<string> changedSources)

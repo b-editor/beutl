@@ -406,7 +406,7 @@ public partial class PlayerViewModel
             return;
         }
 
-        var context = new CompositionContext(CurrentFrame.Value);
+        var context = new CompositionContext(DisplayedTime);
         if (light is not null)
         {
             Vector3 value = light switch
@@ -518,7 +518,7 @@ public partial class PlayerViewModel
                 return false;
             }
 
-            return PreviewSingleValue(property, input, new CompositionContext(CurrentFrame.Value));
+            return PreviewSingleValue(property, input, new CompositionContext(DisplayedTime));
         }
 
         if (_selected3DObjects.Count == 0)
@@ -527,7 +527,7 @@ public partial class PlayerViewModel
         if (refusesEdit?.Invoke(scene) == true || !IsScene3DEditable(scene))
             return false;
 
-        var context = new CompositionContext(CurrentFrame.Value);
+        var context = new CompositionContext(DisplayedTime);
         if (_selected3DObjects.Count == 1)
         {
             Object3D obj = _selected3DObjects[0];
@@ -724,7 +724,7 @@ public partial class PlayerViewModel
         if (!isOverride && (refusesEdit?.Invoke(scene) == true || !IsScene3DEditable(scene)))
             return false;
 
-        var context = new CompositionContext(CurrentFrame.Value);
+        var context = new CompositionContext(DisplayedTime);
         float renderWidth = MathF.Max(scene.RenderWidth.Evaluate(context), 1f);
         float renderHeight = MathF.Max(scene.RenderHeight.Evaluate(context), 1f);
         float aspect = renderWidth / renderHeight;
@@ -836,7 +836,7 @@ public partial class PlayerViewModel
         if (baseCamera is null)
             return false;
 
-        var context = new CompositionContext(CurrentFrame.Value);
+        var context = new CompositionContext(DisplayedTime);
         Vector3 pos = baseCamera.Position.Evaluate(context);
         Vector3 target = baseCamera.Target.Evaluate(context);
         Vector3 up = baseCamera.Up.Evaluate(context);
@@ -883,7 +883,7 @@ public partial class PlayerViewModel
         if (baseCamera is null)
             return false;
 
-        var context = new CompositionContext(CurrentFrame.Value);
+        var context = new CompositionContext(DisplayedTime);
         float renderWidth = MathF.Max(scene.RenderWidth.Evaluate(context), 1f);
         float renderHeight = MathF.Max(scene.RenderHeight.Evaluate(context), 1f);
         float aspect = renderWidth / renderHeight;
@@ -963,7 +963,7 @@ public partial class PlayerViewModel
                 return onSelected;
         }
 
-        MediaTime now = CurrentFrame.Value;
+        MediaTime now = DisplayedTime;
         foreach (Element element in Scene.Children)
         {
             if (!element.IsEnabled.Value || now < element.Start.Value || now >= element.Start.Value + element.Length.Value)
