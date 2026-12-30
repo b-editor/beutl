@@ -150,9 +150,11 @@ public sealed partial class FileBrowserTabViewModel
             _editorContext.GetRequiredService<IEditorSelection>().SelectedElements.Replace(here);
             locator.Locate(new SceneLocation { Scene = scene!, Element = here.MinBy(element => element.Start.Value) }, SceneLocateOptions.None);
         }
-        else if (users.FirstOrDefault(user => user.Element != null) is { Element: { } element } user)
+        else if (users.Length > 0)
         {
-            locator.Locate(new SceneLocation { Scene = user.Scene, Element = element }, SceneLocateOptions.None);
+            // An input of a scene has no element, and leads to the scene.
+            MediaUse user = users.FirstOrDefault(user => user.Element != null, users[0]);
+            locator.Locate(new SceneLocation { Scene = user.Scene, Element = user.Element }, SceneLocateOptions.None);
         }
     }
 
