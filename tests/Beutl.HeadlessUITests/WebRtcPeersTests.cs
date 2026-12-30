@@ -8,10 +8,13 @@ namespace Beutl.HeadlessUITests;
 public sealed class WebRtcPeersTests
 {
     private readonly WebRtcPeers _peers = new() { Servers = [] };
-    private readonly CancellationTokenSource _hang = new(TestLimits.Hang);
+    private CancellationTokenSource _hang = null!;
 
-    [OneTimeTearDown]
-    public void OneTimeTearDown() => _hang.Dispose();
+    [SetUp]
+    public void SetUp() => _hang = new CancellationTokenSource(TestLimits.Hang);
+
+    [TearDown]
+    public void TearDown() => _hang.Dispose();
 
     private async Task<(Stream First, Stream Second)> ConnectAsync()
     {
