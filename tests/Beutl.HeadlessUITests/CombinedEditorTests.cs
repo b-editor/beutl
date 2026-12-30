@@ -511,6 +511,84 @@ public sealed class CombinedEditorTests
         static IEnumerable<IKeyFrame> Keys(IProperty<float> property) => property.GetKeyFrameAnimation()!.KeyFrames;
     }
 
+    // #6485: X and Y share the easing of each keyframe, so it is fitted to what both of them rise by. Frame 22 of 60 is
+    // where the spline passes its end.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public void An_edit_next_to_where_the_spline_passes_its_end_keeps_one_row_without_the_swing(bool endsAtStart)
+    {
+        static KeyFrameAnimation<float> Overshooting() => new()
+        {
+            KeyFrames =
+            {
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero } },
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(2) },
+                    Value = { Value = 100 },
+                    Easing = { Value = new SplineEasing(0.34f, 1.56f, 0.64f, 1f) },
+                },
+            },
+        };
+        var transform = new TranslateTransform();
+        transform.X.SetKeyFrameAnimation(Overshooting());
+        transform.Y.SetKeyFrameAnimation(Overshooting());
+        Easing[] easings = [.. Keys(transform.X).Concat(Keys(transform.Y)).Select(key => key.Easing.Value)];
+        using var scope = new AnimatedScope(transform);
+        using var combined = CreateCombined(transform);
+        combined.Accept(Services(scope.History.History, scope.Time));
+        scope.Time.Value = MediaTime.FromFrames(22, new Rational(30, 1));
+        (float X, float Y) shown = default;
+        using IDisposable subscription = combined.EditValue.Subscribe(value => shown = value);
+        (float x, float y) = shown;
+        Assert.That(x, Is.EqualTo(99.7f).Within(0.05f));
+
+        var request = new ValueEditRequest { EditedComponents = 0b01 };
+        combined.PreviewEdit((x + 30, y), request);
+        combined.PreviewEdit((x - 5, y), request);
+        (float, float) end = endsAtStart ? (x, y) : (x + 10, y);
+        combined.PreviewEdit(end, request);
+        combined.ConfirmEdit((x, y), end);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Values(transform.X), Is.EqualTo(endsAtStart ? [0f, 100] : new[] { 0f, x + 10, 100 }));
+            Assert.That(Values(transform.Y), Is.EqualTo(endsAtStart ? [0f, 100] : new[] { 0f, y, 100 }));
+            // The first keyframe eases nothing, and has the one default easing.
+            foreach ((IKeyFrame first, IKeyFrame second) in Keys(transform.X).Zip(Keys(transform.Y)).Skip(1))
+            {
+                Assert.That(second.Easing.Value.ValuesEqual(first.Easing.Value), Is.True, "One row shares its easings.");
+                Assert.That(second.Easing.Value, Is.Not.SameAs(first.Easing.Value), "Each keyframe has its own.");
+            }
+
+            Assert.That(Sample(transform.X).Min(), Is.GreaterThanOrEqualTo(-0.5f));
+            Assert.That(Sample(transform.X).Max(), Is.LessThanOrEqualTo(120));
+            Assert.That(Sample(transform.Y).Min(), Is.GreaterThanOrEqualTo(-0.5f));
+            Assert.That(Sample(transform.Y).Max(), Is.LessThanOrEqualTo(110.5f));
+            Assert.That(scope.History.History.UndoCount, Is.EqualTo(endsAtStart ? 0 : 1));
+            Assert.That(scope.History.History.HasPendingOperations, Is.False);
+            Assert.That(IsSeparated(combined), Is.False);
+        });
+
+        if (!endsAtStart) scope.History.History.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Keys(transform.X).Concat(Keys(transform.Y)).Select(key => key.Easing.Value), Is.EqualTo(easings));
+            Assert.That(IsSeparated(combined), Is.False);
+        });
+
+        static IEnumerable<IKeyFrame> Keys(IProperty<float> property) => property.GetKeyFrameAnimation()!.KeyFrames;
+
+        static float[] Values(IProperty<float> property) => [.. Keys(property).Select(key => ((KeyFrame<float>)key).Value.Value)];
+
+        static float[] Sample(IProperty<float> property)
+        {
+            var animation = (KeyFrameAnimation<float>)property.GetKeyFrameAnimation()!;
+            return [.. Enumerable.Range(0, 601).Select(i => animation.Interpolate(MediaTime.FromSeconds(i / 300.0)))];
+        }
+    }
+
     [AvaloniaTest]
     public void Removing_the_only_keyframe_of_the_row_ends_the_animation_of_each_property()
     {

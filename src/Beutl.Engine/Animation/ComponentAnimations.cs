@@ -16,6 +16,7 @@ public static class ComponentAnimations
     private static readonly Dictionary<Type, object> s_maskedReplacements = [];
     private static readonly Dictionary<Type, Func<object, int, object?>> s_componentValues = [];
     private static readonly Dictionary<Type, Func<object, object, int>> s_differences = [];
+    private static readonly Dictionary<Type, Func<object, object, double[]?>> s_rises = [];
 
     static ComponentAnimations()
     {
@@ -81,6 +82,12 @@ public static class ComponentAnimations
             new("G", v => v.G, (v, n) => Media.Color.FromArgb(v.A, v.R, n, v.B)),
             new("B", v => v.B, (v, n) => Media.Color.FromArgb(v.A, v.R, v.G, n)),
             new("A", v => v.A, (v, n) => Media.Color.FromArgb(n, v.R, v.G, v.B), Wiggles: false));
+        // Its animator blends in linear light, with the alpha as it is.
+        s_rises[typeof(Media.Color)] = (from, to) =>
+        {
+            Vector4 start = ((Media.Color)from).ToLinear(), end = ((Media.Color)to).ToLinear();
+            return [end.X - start.X, end.Y - start.Y, end.Z - start.Z, end.W - start.W];
+        };
         Register<Media.GradingColor, float>(
             new("R", v => v.R, (v, n) => new(n, v.G, v.B)),
             new("G", v => v.G, (v, n) => new(v.R, n, v.B)),
@@ -108,6 +115,9 @@ public static class ComponentAnimations
         where TComponent : INumber<TComponent>
     {
         s_definitions[typeof(T)] = new ComponentSet<T, TComponent>(components, unitChanged);
+        s_rises[typeof(T)] = (from, to) => unitChanged?.Invoke((T)from, (T)to) == true
+            ? null
+            : [.. components.Select(component => double.CreateChecked(component.Get((T)to)) - double.CreateChecked(component.Get((T)from)))];
         s_differences[typeof(T)] = (x, y) =>
         {
             if (unitChanged?.Invoke((T)x, (T)y) == true) return AllComponents;
@@ -299,6 +309,19 @@ public static class ComponentAnimations
         => x is not null && y is not null && x.GetType() == y.GetType() && s_differences.TryGetValue(x.GetType(), out var find)
             ? find(x, y)
             : Equals(x, y) ? 0 : AllComponents;
+
+    // How far the second value lies from the first, number by number, in the space that the type is interpolated in: a
+    // number itself, or each component of a value that has them. Null between two units, and for any other type.
+    internal static double[]? FindRise(object from, object to)
+    {
+        Type type = from.GetType();
+        if (to.GetType() != type) return null;
+        if (s_rises.TryGetValue(type, out Func<object, object, double[]?>? rise)) return rise(from, to);
+
+        return from is IConvertible number && IsNumber(type)
+            ? [((IConvertible)to).ToDouble(null) - number.ToDouble(null)]
+            : null;
+    }
 
     // The value component takes from a whole value of the property it is a separated component of, as separating the
     // property splits its value; null when it is no such component.

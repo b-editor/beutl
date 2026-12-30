@@ -129,11 +129,14 @@ internal static class AnimationOperations
         if (animation is IComponentKeyFrames<T> components)
         {
             components.SetValue(value, shown, Pick);
+            // The tracks of components hold numbers alone, so only the whole value tells of a change of its unit.
+            if (ComponentAnimations.FindRise(shown!, value!) is not null) added.FitEasings();
         }
         else if (!EqualityComparer<T>.Default.Equals(value, shown)
                  && Pick((IKeyFrameAnimation)animation) is KeyFrame<T> keyFrame)
         {
             keyFrame.Value.Value = value;
+            added.FitEasings();
         }
 
         IKeyFrame? Pick(IKeyFrameAnimation keyFrames)
