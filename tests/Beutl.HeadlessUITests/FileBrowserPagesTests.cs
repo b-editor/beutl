@@ -172,11 +172,11 @@ public sealed class FileBrowserPagesTests
         scope.Browser.Refresh();
         await HeadlessTestHelpers.WaitUntilAsync(() => !scope.Browser.IsLoadingMediaFiles.Value);
         HeadlessTestHelpers.Render(3);
-        Assert.Multiple(() =>
-        {
-            Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Project));
-            Assert.That(scope.EmptyTitle, Is.EqualTo(Strings.FileBrowser_NoMedia));
-        });
+        Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Project));
+        // The media are searched again once the watcher has started, and the empty state is hidden until that ends.
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => scope.EmptyTitle == Strings.FileBrowser_NoMedia,
+            message: $"The empty state was expected to say \"{Strings.FileBrowser_NoMedia}\".");
 
         // Also while the media are still looked for.
         using var early = new FileBrowserTabViewModel(CreateContext().Object);
@@ -407,11 +407,11 @@ public sealed class FileBrowserPagesTests
         using Scope scope = await OpenAsync();
         scope.Browser.ShowProject(null);
         HeadlessTestHelpers.Render(3);
-        Assert.Multiple(() =>
-        {
-            Assert.That(scope.EmptyTitle, Is.EqualTo(Strings.FileBrowser_NoMedia));
-            Assert.That(scope.View.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "ImportButton"), Is.True);
-        });
+        // The media are searched again once the watcher has started, and the empty state is hidden until that ends.
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => scope.EmptyTitle == Strings.FileBrowser_NoMedia,
+            message: $"The empty state was expected to say \"{Strings.FileBrowser_NoMedia}\".");
+        Assert.That(scope.View.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "ImportButton"), Is.True);
 
         foreach (FileBrowserViewMode mode in Enum.GetValues<FileBrowserViewMode>())
         {

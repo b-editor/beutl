@@ -57,10 +57,15 @@ public sealed class FileBrowserUseTests
         // An edit changes the marks, and what is left out with them.
         await AddAsync(editor, unused, layer: 1);
         await tab.WaitForUseAsync(unused, true);
-        Assert.That(tab.EmptyTitle, Is.EqualTo(Strings.FileBrowser_NoUnusedMedia));
+        // What the edit writes into the project folder starts another search, and the empty state is hidden until it ends.
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => tab.EmptyTitle == Strings.FileBrowser_NoUnusedMedia,
+            message: $"The empty state was expected to say \"{Strings.FileBrowser_NoUnusedMedia}\".");
         editor.HistoryManager.Undo();
         await tab.WaitForUseAsync(unused, false);
-        Assert.That(tab.Listed, Is.EqualTo(new[] { unused }));
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => tab.Listed.SequenceEqual([unused]),
+            message: "Only the file that is no longer used was expected to be listed.");
     }
 
     [AvaloniaTest]
