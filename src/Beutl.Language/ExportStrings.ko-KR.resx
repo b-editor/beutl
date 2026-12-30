@@ -75,6 +75,8 @@
   <data name="Minutes" xml:space="preserve"><value>{0}분</value></data>
   <data name="MinutesAndSeconds" xml:space="preserve"><value>{0}분 {1}초</value></data>
   <data name="MissingMedia" xml:space="preserve"><value>내보내기를 시작할 수 없습니다. 누락된 미디어: {0}</value></data>
+  <data name="UnopenableMedia" xml:space="preserve"><value>“{0}”을(를) 열 수 없습니다. 내보내기를 시작할 수 없습니다.</value></data>
+  <data name="UnopenableMediaMore" xml:space="preserve"><value>그 밖에 {0}개 파일을 열 수 없습니다. 내보내기를 시작할 수 없습니다.</value></data>
   <data name="Relink" xml:space="preserve"><value>다시 연결</value></data>
   <data name="EmptyEnd" xml:space="preserve"><value>마지막 {0} 구간에 아무것도 없습니다.</value></data>
   <data name="ExcludeFromRange" xml:space="preserve"><value>범위에서 제외</value></data>

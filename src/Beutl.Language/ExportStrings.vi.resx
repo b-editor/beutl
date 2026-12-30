@@ -75,6 +75,8 @@
   <data name="Minutes" xml:space="preserve"><value>{0} phút</value></data>
   <data name="MinutesAndSeconds" xml:space="preserve"><value>{0} phút {1} giây</value></data>
   <data name="MissingMedia" xml:space="preserve"><value>Không thể bắt đầu xuất. Số phương tiện bị thiếu: {0}</value></data>
+  <data name="UnopenableMedia" xml:space="preserve"><value>Không thể mở “{0}”. Không thể bắt đầu xuất.</value></data>
+  <data name="UnopenableMediaMore" xml:space="preserve"><value>Và {0} tệp khác không thể mở. Không thể bắt đầu xuất.</value></data>
   <data name="Relink" xml:space="preserve"><value>Liên kết lại</value></data>
   <data name="EmptyEnd" xml:space="preserve"><value>Không có gì trong {0} cuối cùng.</value></data>
   <data name="ExcludeFromRange" xml:space="preserve"><value>Loại khỏi phạm vi</value></data>

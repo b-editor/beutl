@@ -75,6 +75,8 @@
   <data name="Minutes" xml:space="preserve"><value>{0} dk</value></data>
   <data name="MinutesAndSeconds" xml:space="preserve"><value>{0} dk {1} sn</value></data>
   <data name="MissingMedia" xml:space="preserve"><value>Dışa aktarma başlatılamıyor. Eksik medya: {0}.</value></data>
+  <data name="UnopenableMedia" xml:space="preserve"><value>“{0}” açılamıyor. Dışa aktarma başlatılamıyor.</value></data>
+  <data name="UnopenableMediaMore" xml:space="preserve"><value>Ve {0} dosya daha açılamıyor. Dışa aktarma başlatılamıyor.</value></data>
   <data name="Relink" xml:space="preserve"><value>Yeniden bağla</value></data>
   <data name="EmptyEnd" xml:space="preserve"><value>Aralığın son {0} bölümü boş.</value></data>
   <data name="ExcludeFromRange" xml:space="preserve"><value>Aralıktan çıkar</value></data>

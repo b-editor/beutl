@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
+using Beutl.Audio;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
@@ -12,6 +13,8 @@ using Beutl.Graphics.Shapes;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Encoding;
+using Beutl.Media.Source;
+using Beutl.Media.Wave;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -668,6 +671,131 @@ public class ExportTests
             started.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
+    }
+
+    [AvaloniaTest]
+    public async Task Output_with_a_source_that_becomes_unopenable_names_it_and_keeps_the_destination()
+    {
+        TestShell.EnsureDecoder<WaveDecoderInfo>();
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("export-unopenable", seconds: 2, filled: 0);
+        string sound = harness.PathOf("sound.wav");
+        WriteWave(sound, seconds: 1);
+        int version = harness.Panel.SceneVersion.Value;
+        await TestShell.AddElementAsync(harness.Editor, () => SoundElement(sound),
+            MediaTime.Zero, MediaTime.FromSeconds(2));
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.SceneVersion.Value > version, TestLimits.Hang);
+        await harness.SettleAsync();
+        Assert.That((harness.Panel.CanExport.Value, harness.Panel.Notices.Count), Is.EqualTo((true, 0)),
+            "The panel was satisfied before the file became bad.");
+
+        string destination = harness.PathOf("existing.wav");
+        File.WriteAllText(destination, "old");
+        using var output = new OutputViewModel(harness.Editor);
+        output.DestinationFile.Value = destination;
+        output.SelectedEncoder.Value = harness.Encoder;
+        HeadlessTestHelpers.Settle();
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+
+        File.WriteAllText(sound, "not a sound");
+        Exception? failure = null;
+        try
+        {
+            await output.RunAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            failure = ex;
+        }
+
+        string expected = string.Format(CultureInfo.CurrentCulture, ExportStrings.UnopenableMedia, "sound.wav");
+        Assert.Multiple(() =>
+        {
+            Assert.That(failure, Is.TypeOf<InvalidOperationException>());
+            Assert.That(failure!.Message, Is.EqualTo(expected));
+            Assert.That(OutputFailureReporting.WasFailureReported(failure), Is.True);
+            Assert.That(notifications.All.Any(notification =>
+                notification.Type == NotificationType.Error
+                && notification.Title == ExportStrings.FailedTitle
+                && notification.Message == expected), Is.True);
+            Assert.That(File.ReadAllText(destination), Is.EqualTo("old"));
+            Assert.That(harness.Encoder.Started, Is.Zero);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task An_element_longer_than_its_sound_still_exports_with_its_samples()
+    {
+        TestShell.EnsureDecoder<WaveDecoderInfo>();
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("export-long-sound", seconds: 5, filled: 0);
+        string sound = harness.PathOf("tone.wav");
+        WriteWave(sound, seconds: 1);
+        int version = harness.Panel.SceneVersion.Value;
+        await TestShell.AddElementAsync(harness.Editor, () => SoundElement(sound),
+            MediaTime.Zero, MediaTime.FromSeconds(5));
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.SceneVersion.Value > version, TestLimits.Hang);
+        await harness.SettleAsync();
+
+        double peak = 0;
+        long samplesRead = 0;
+        harness.Encoder.Encoding = async (_, samples) =>
+        {
+            double highest = 0;
+            long read = 0;
+            while (read < samples.SampleCount)
+            {
+                int count = (int)Math.Min(4096, samples.SampleCount - read);
+                using AudioBuffer? buffer = await samples.ReadNextSamples(count);
+                if (buffer is null) break;
+                foreach (float sample in buffer.GetChannelData(0))
+                    highest = Math.Max(highest, Math.Abs(sample));
+                read += buffer.SampleCount;
+                if (buffer.SampleCount == 0) break;
+            }
+
+            peak = highest;
+            samplesRead = read;
+        };
+        using var output = new OutputViewModel(harness.Editor);
+        output.DestinationFile.Value = harness.PathOf("out.wav");
+        output.SelectedEncoder.Value = harness.Encoder;
+        HeadlessTestHelpers.Settle();
+
+        await output.RunAsync(CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(((IOutputRunReport)output).Written, Is.Not.Null);
+            Assert.That(samplesRead, Is.EqualTo(5L * 48000));
+            Assert.That(peak, Is.GreaterThan(0.0));
+            Assert.That(File.Exists(output.DestinationFile.Value), Is.True);
+        });
+    }
+
+    private static SourceSound SoundElement(string path)
+    {
+        var source = new SoundSource();
+        source.ReadFrom(new Uri(path));
+        return new SourceSound { Source = { Value = source } };
+    }
+
+    private static void WriteWave(string path, int seconds)
+    {
+        const int rate = 44100;
+        int length = rate * seconds;
+        using var writer = new BinaryWriter(File.Create(path));
+        writer.Write("RIFF"u8);
+        writer.Write(36 + length * 2);
+        writer.Write("WAVEfmt "u8);
+        writer.Write(16);
+        writer.Write((short)1);
+        writer.Write((short)1);
+        writer.Write(rate);
+        writer.Write(rate * 2);
+        writer.Write((short)2);
+        writer.Write((short)16);
+        writer.Write("data"u8);
+        writer.Write(length * 2);
+        for (int i = 0; i < length; i++) writer.Write((short)(Math.Sin(i * 2 * Math.PI * 440 / rate) * 10000));
     }
 
     private static IEnumerable<string> Messages(NotificationCapture notifications, NotificationType type)

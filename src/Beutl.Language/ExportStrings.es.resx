@@ -75,6 +75,8 @@
   <data name="Minutes" xml:space="preserve"><value>{0} min</value></data>
   <data name="MinutesAndSeconds" xml:space="preserve"><value>{0} min {1} s</value></data>
   <data name="MissingMedia" xml:space="preserve"><value>Medios faltantes: {0}. No se puede iniciar la exportación.</value></data>
+  <data name="UnopenableMedia" xml:space="preserve"><value>No se puede abrir «{0}». No se puede iniciar la exportación.</value></data>
+  <data name="UnopenableMediaMore" xml:space="preserve"><value>Y {0} archivos más no se pueden abrir. No se puede iniciar la exportación.</value></data>
   <data name="Relink" xml:space="preserve"><value>Volver a vincular</value></data>
   <data name="EmptyEnd" xml:space="preserve"><value>El final del intervalo está vacío ({0}).</value></data>
   <data name="ExcludeFromRange" xml:space="preserve"><value>Excluir</value></data>

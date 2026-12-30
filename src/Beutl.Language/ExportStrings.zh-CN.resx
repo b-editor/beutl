@@ -75,6 +75,8 @@
   <data name="Minutes" xml:space="preserve"><value>{0} 分钟</value></data>
   <data name="MinutesAndSeconds" xml:space="preserve"><value>{0} 分 {1} 秒</value></data>
   <data name="MissingMedia" xml:space="preserve"><value>无法开始导出。缺失媒体数：{0}</value></data>
+  <data name="UnopenableMedia" xml:space="preserve"><value>无法打开“{0}”。无法开始导出。</value></data>
+  <data name="UnopenableMediaMore" xml:space="preserve"><value>还有 {0} 个文件无法打开。无法开始导出。</value></data>
   <data name="Relink" xml:space="preserve"><value>重新链接</value></data>
   <data name="EmptyEnd" xml:space="preserve"><value>最后 {0} 内没有任何内容。</value></data>
   <data name="ExcludeFromRange" xml:space="preserve"><value>从范围中排除</value></data>

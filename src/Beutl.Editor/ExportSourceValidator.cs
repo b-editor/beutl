@@ -1,6 +1,8 @@
-﻿using Beutl.Composition;
+﻿using System.Collections.Concurrent;
+using Beutl.Composition;
 using Beutl.IO;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 
@@ -14,6 +16,9 @@ namespace Beutl.Editor;
 /// </summary>
 public static class ExportSourceValidator
 {
+    internal readonly record struct ExportSourceFile(string Path, MediaMode? Streams);
+
+    internal sealed record ExportSourceCheck(IReadOnlyList<string> Missing, IReadOnlyList<string> Unopenable);
     /// <summary>
     /// Collects the sources of the graphics pass for the single frame at <paramref name="time"/>.
     /// </summary>
@@ -83,5 +88,81 @@ public static class ExportSourceValidator
             .Where(static path => !File.Exists(path))
             .OrderBy(static path => path, StringComparer.Ordinal)
             .ToArray();
+    }
+
+    /// <summary>
+    /// Collects the files the selected passes read and the streams that they need of each, walking the scene once.
+    /// Files that no pass reads as media have no streams, but are collected for the search for missing files.
+    /// </summary>
+    internal static IReadOnlyList<ExportSourceFile> CollectFileSources(
+        Scene scene, TimeRange range, bool includeVideo, bool includeAudio, Rational? frameRate = null)
+    {
+        var streams = new Dictionary<string, MediaMode?>(StringComparer.Ordinal);
+        foreach (IFileSource source in EnumerateFileSources(scene, range, includeVideo, includeAudio, frameRate))
+        {
+            string path = source.Uri.LocalPath;
+            MediaMode? added = MediaCheck.StreamsOf(source);
+            if (!streams.TryGetValue(path, out MediaMode? current))
+            {
+                streams[path] = added;
+            }
+            else if (added is { } mode)
+            {
+                streams[path] = (current ?? 0) | mode;
+            }
+        }
+
+        return
+        [
+            .. streams
+                .OrderBy(static pair => pair.Key, StringComparer.Ordinal)
+                .Select(static pair => new ExportSourceFile(pair.Key, pair.Value)),
+        ];
+    }
+
+    /// <summary>
+    /// Finds the missing files and the files that cannot be opened for the export, off the thread that owns the scene.
+    /// A missing file is reported as missing only. Opening stops when <paramref name="cancellationToken"/> is cancelled,
+    /// and what was already found stays remembered by <see cref="MediaCheck"/>. Files that are not media are not opened
+    /// when <paramref name="decoders"/> is null.
+    /// </summary>
+    internal static async Task<ExportSourceCheck> CheckSourcesAsync(
+        IReadOnlyList<ExportSourceFile> files, DecoderRegistry? decoders, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+
+        return await Task.Run(async () =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var missing = new List<string>();
+            var present = new List<ExportSourceFile>();
+            foreach (ExportSourceFile file in files)
+            {
+                if (!File.Exists(file.Path))
+                    missing.Add(file.Path);
+                else if (decoders is not null && file.Streams is not null)
+                    present.Add(file);
+            }
+
+            var unopenable = new ConcurrentBag<string>();
+            if (present.Count > 0)
+            {
+                await Parallel.ForEachAsync(
+                    present,
+                    new ParallelOptions { MaxDegreeOfParallelism = MediaCheck.MaxDecoders, CancellationToken = cancellationToken },
+                    (file, token) =>
+                    {
+                        token.ThrowIfCancellationRequested();
+                        if (!MediaCheck.IsOpenableForExport(decoders!, file.Path, file.Streams!.Value))
+                            unopenable.Add(file.Path);
+                        return ValueTask.CompletedTask;
+                    }).ConfigureAwait(false);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            return new ExportSourceCheck(
+                [.. missing.OrderBy(static path => path, StringComparer.Ordinal)],
+                [.. unopenable.OrderBy(static path => path, StringComparer.Ordinal)]);
+        }, cancellationToken).ConfigureAwait(false);
     }
 }
