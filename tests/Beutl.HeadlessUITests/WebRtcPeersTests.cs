@@ -89,7 +89,7 @@ public sealed class WebRtcPeersTests
             else
             {
                 await second.DisposeAsync();
-                Assert.ThrowsAsync<IOException>(() => writing);
+                await Assert.ThrowsAsync<IOException>(() => writing);
             }
         }
     }
@@ -97,9 +97,9 @@ public sealed class WebRtcPeersTests
     [Test]
     public async Task What_is_no_description_is_refused()
     {
-        Assert.ThrowsAsync<IOException>(() => _peers.AnswerAsync("nonsense", _hang.Token));
+        await Assert.ThrowsAsync<IOException>(() => _peers.AnswerAsync("nonsense", _hang.Token));
         await using IRemotePeer first = await _peers.OfferAsync(_hang.Token);
-        Assert.ThrowsAsync<IOException>(() => first.ConnectAsync("nonsense", _hang.Token));
+        await Assert.ThrowsAsync<IOException>(() => first.ConnectAsync("nonsense", _hang.Token));
     }
 
     [Test]
@@ -107,6 +107,6 @@ public sealed class WebRtcPeersTests
     {
         await using IRemotePeer first = await _peers.OfferAsync(_hang.Token), second = await _peers.OfferAsync(_hang.Token);
         using var ending = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
-        Assert.CatchAsync<OperationCanceledException>(() => first.ConnectAsync(null, ending.Token));
+        await Assert.CatchAsync<OperationCanceledException>(() => first.ConnectAsync(null, ending.Token));
     }
 }

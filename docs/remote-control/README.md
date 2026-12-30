@@ -767,7 +767,8 @@ For a data channel the client names no addresses but an `offer`, and the host an
 candidates of the computer in it, so that nothing follows them. Each computer asks a STUN server how it looks from outside, and
 waits for the answer for at most 2 seconds. There is one channel, reliable and ordered, which both create with the ID 0
 (`negotiated`). The two are given 8 seconds to find each other. The client is the dialer below. It remembers which way worked, and
-tries that one first until one of the two computers is in another network.
+tries that one first until one of the two computers is in another network, or for ten minutes with a data channel, which is
+slower than TCP.
 
 ```text
 dialer   -> "beutl-contents/1" (16 bytes), id (16), nonce (16 random bytes)

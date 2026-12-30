@@ -87,7 +87,7 @@ public sealed class RemoteComputerContentTests
     }
 
     private async Task<Computer> StartAsync(string name, bool canDial = true, TimeSpan? listenTimeout = null, bool takesContents = true,
-        Action<RemoteSession>? sessionInitialized = null, TimeSpan? handshakeTimeout = null, IRemotePeers? peers = null, params string[] capabilities)
+        Action<RemoteSession>? sessionInitialized = null, TimeSpan? handshakeTimeout = null, IRemotePeers? peers = null, TimeSpan? peersMemory = null, params string[] capabilities)
     {
         Computer computer = null!;
         var store = new RemoteDeviceStore(Path.Combine(_directory, name));
@@ -112,6 +112,7 @@ public sealed class RemoteComputerContentTests
                     DialTimeout = TestLimits.Hang,
                     ListenTimeout = listenTimeout ?? TestLimits.Hang,
                     PeerTimeout = TestLimits.Hang,
+                    PeersMemory = peersMemory ?? TimeSpan.FromMinutes(10),
                     Wrap = stream =>
                     {
                         Interlocked.Increment(ref computer.Connections);
@@ -279,10 +280,12 @@ public sealed class RemoteComputerContentTests
         Assert.That(studio.Host.HasDirectConnections, Is.False);
     }
 
-    private async Task<(Computer Laptop, Computer Studio)> StartTwoWithoutAddressesAsync(IRemotePeers? laptopPeers, IRemotePeers? studioPeers)
+    private async Task<(Computer Laptop, Computer Studio)> StartTwoWithoutAddressesAsync(
+        IRemotePeers? laptopPeers, IRemotePeers? studioPeers, TimeSpan? peersMemory = null)
     {
         // short wait: nobody comes
-        Computer laptop = await StartAsync("MacBook Air", canDial: false, listenTimeout: TimeSpan.FromMilliseconds(100), peers: laptopPeers);
+        Computer laptop = await StartAsync(
+            "MacBook Air", canDial: false, listenTimeout: TimeSpan.FromMilliseconds(100), peers: laptopPeers, peersMemory: peersMemory);
         Computer studio = await StartAsync("Studio PC", canDial: false, peers: studioPeers);
         await LinkAsync(laptop, studio);
         return (laptop, studio);
@@ -326,6 +329,18 @@ public sealed class RemoteComputerContentTests
         // It can come back in another network.
         await studio.Host.StopAsync();
         await WaitUntilAsync(() => laptop.Host.RecallWay(studio.Key) is null);
+    }
+
+    // They may work by then, as once the user has allowed Beutl in the firewall.
+    [Test]
+    public async Task TheFasterWaysAreTriedAgainAfterAWhile()
+    {
+        var (laptop, studio) = await StartTwoWithoutAddressesAsync(new Peers(), new Peers(), peersMemory: TimeSpan.Zero);
+        await using RemoteComputerConnection connection = await ConnectAsync(laptop, studio);
+
+        await connection.ReachAsync().WaitAsync(TestLimits.Hang);
+
+        Assert.That(laptop.Host.RecallWay(studio.Key), Is.Null);
     }
 
     [TestCase(true, false)]

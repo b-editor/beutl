@@ -38,6 +38,9 @@ internal sealed class RemoteContentRoute
     // For two computers without an address for each other. Most find each other within a second.
     internal TimeSpan PeerTimeout { get; init; } = TimeSpan.FromSeconds(8);
 
+    // For how long nothing else is tried first between two that have found each other without an address.
+    internal TimeSpan PeersMemory { get; init; } = TimeSpan.FromMinutes(10);
+
     // Windows asks its user before anyone may connect to a program, and macOS before a program connects to another computer
     // in the network. So Windows connects and a Mac listens. Between two of them the question comes up on the client, which
     // is the computer that the user is at.
