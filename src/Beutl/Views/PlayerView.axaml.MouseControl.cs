@@ -31,7 +31,8 @@ public partial class PlayerView
         IProperty<T> property, IEditorClock clock, Scene scene)
     {
         Rational rate = scene.GetFrameRate();
-        MediaTime globalKeyTime = clock.CurrentTime.Value;
+        // Every caller evaluates the value at the displayed frame; pick its keyframes at that same time.
+        MediaTime globalKeyTime = clock.CurrentTime.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero);
 
         if (property.GetPropertyAnimation() is IComponentAnimation<T> components)
             return new(null, null) { Components = components, Time = globalKeyTime };

@@ -1111,7 +1111,7 @@ public partial class PlayerViewModel
     private void WriteDelta<T>(IProperty<T> edited, Func<T, T> add, T newValue)
     {
         Rational rate = Scene!.GetFrameRate();
-        MediaTime globalKeyTime = CurrentFrame.Value;
+        MediaTime globalKeyTime = DisplayedTime;
 
         if (edited.GetPropertyAnimation() is IComponentAnimation<T> components)
         {

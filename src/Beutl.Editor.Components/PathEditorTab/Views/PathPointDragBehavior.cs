@@ -468,17 +468,16 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         IExpressionProperty<BtlPoint> property)
     {
         var scene = viewModel.EditorContext.GetRequiredService<Scene>();
-        var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
         Rational rate = scene.GetFrameRate();
-        MediaTime globalkeyTime = clock.CurrentTime.Value;
+        MediaTime viewTime = viewModel.GetViewTime();
 
         if (property.GetKeyFrameAnimation() is KeyFrameAnimation<BtlPoint> animation)
         {
             (KeyFrame<BtlPoint>? previous, KeyFrame<BtlPoint>? next) =
-                AnimationOperations.FindKeyFramePair(animation, globalkeyTime, rate);
+                AnimationOperations.FindKeyFramePair(animation, viewTime, rate);
             return new(property, segment, previous, next);
         }
 
-        return new(property, segment, null, null, globalkeyTime);
+        return new(property, segment, null, null, viewTime);
     }
 }

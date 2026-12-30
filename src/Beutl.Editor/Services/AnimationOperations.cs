@@ -164,12 +164,13 @@ internal static class AnimationOperations
             .Select(edited => ObserveChanges(edited ?? property))
             .Switch();
 
-    // What a drag on the preview edits: the keyframe on the playhead's frame, else the two around it, which it moves by
-    // the same amount.
+    // What a drag at a shown time edits: the keyframe whose value is shown there, else the two around it, which it
+    // moves by the same amount. The time is already the displayed frame, so rounding it in the animation's local clock
+    // would pick a keyframe that does not make the shown value when the element starts off the frame grid.
     internal static (KeyFrame<T>? Previous, KeyFrame<T>? Next) FindKeyFramePair<T>(
         KeyFrameAnimation<T> animation, MediaTime time, Rational rate)
     {
-        MediaTime keyTime = animation.ToLocal(time).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+        MediaTime keyTime = animation.ToLocal(time);
         if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, rate) is KeyFrame<T> atFrame)
             return (atFrame, null);
 
