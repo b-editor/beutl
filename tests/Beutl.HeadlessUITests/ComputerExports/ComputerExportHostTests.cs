@@ -819,7 +819,10 @@ public sealed class ComputerExportHostTests
         Scene scene = await OpenSoundSceneAsync("own-file");
         await using RemoteComputerConnection connection = await laptop.ConnectAsync(studio);
         RemoteComputerExportSceneParams start = Describe(studio.Scenes.Add(scene), scene, encoder, ".samples");
+        // The fingerprints of the media are made in the background, and say nothing new of the scene.
+        await UntilAsync(() => scene.MediaFingerprints.Count > 0);
         await ExportAsync();
+        scene.SetMediaFingerprints([]);
         await ExportAsync();
         Assert.That(encoder.Started, Is.EqualTo(1));
 
