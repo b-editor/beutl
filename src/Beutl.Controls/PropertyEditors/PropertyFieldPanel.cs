@@ -65,8 +65,9 @@ public sealed partial class PropertyFieldPanel : Panel
 
     private bool ShowsMixedText => GetMixedText(this) is { Length: > 0 } && !IsKeyboardFocusWithin && Children.Count > 1;
 
-    // What the dot takes behind the name, or nothing without one.
-    private double MarkRoom => _mark is { IsVisible: true } ? MarkWidth : 0;
+    // What the dot takes behind the name, or nothing without one. It needs no room behind it where nothing follows.
+    private double MarkRoom
+        => _mark is not { IsVisible: true } ? 0 : Children.Count == 1 ? MarkSize - MarkOverlap : MarkWidth;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
