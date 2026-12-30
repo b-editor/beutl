@@ -301,14 +301,58 @@ public sealed class OtherProjectWindowTests
             Operated.Tell(new AgentPermissionResolved(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow, request.RequestId, AgentPermissionDecision.RejectOnce, WasPresented: true));
         }
 
-        await SyncedWindow.UntilAsync(() => !Agents.HasActivePermission, "The question stays.");
-        AgentPermissionItem permission = Agents.Timeline.OfType<AgentPermissionItem>().Single();
+        await SyncedWindow.UntilAsync(
+            () => !Agents.HasActivePermission && Agents.Timeline.OfType<AgentPermissionItem>().Any(item => item.RequestId == request.RequestId),
+            "The question stays.");
+        AgentPermissionItem permission = Agents.Timeline.OfType<AgentPermissionItem>().Single(item => item.RequestId == request.RequestId);
         Assert.That(permission.ResolutionText, Is.EqualTo(isAnsweredHere
             ? $"{AgentStrings.AllowOnce} · {request.ToolName}"
             : $"{AgentStrings.RejectOnce} · {request.ToolName}"));
         Operated.Finish(thread, "Done.");
         await sending;
         Assert.That(Operated.Asked.OfType<RemotePermissionResponseParams>().Count(), Is.EqualTo(isAnsweredHere ? 1 : 0));
+    }
+
+    // The callback ignores the token and completes when PermissionAnsweredElsewhere is told, so the answer would be sent
+    // before the token ends the wait unless the request is already settled over there.
+    [AvaloniaTest]
+    public async Task An_answer_that_comes_while_it_is_told_is_not_sent_back()
+    {
+        await OpenAsync();
+        await using var session = new OtherProjectSession(_window.Laptop.Host, Studio.Key, StudioName, Studio.Listed.Single().Project);
+        session.Open();
+        using var runtime = new OtherProjectAgentRuntime(session, "probe.bep");
+        await runtime.LoadProvidersAsync(CancellationToken.None);
+        // Without RunContinuationsAsynchronously, the runtime's wait resumes before PermissionAnsweredElsewhere returns.
+        var permission = new TaskCompletionSource<AgentPermissionDecision>();
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var told = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbacks = new AgentTurnCallbacks(
+            _ => { },
+            (_, _) => { asked.TrySetResult(); return permission.Task; },
+            (request, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]> { [request.Questions[0].Id] = ["Blue"] }))
+        {
+            PermissionAnsweredElsewhere = (_, decision) =>
+            {
+                permission.TrySetResult(decision);
+                told.TrySetResult();
+            }
+        };
+        AgentThreadMetadata thread = await runtime.CreateThreadAsync("probe.bep", runtime.GetProviders()[0], "Probe");
+        await runtime.LoadTimelineAsync("probe.bep", thread.Id);
+        Task<AgentTurnSummary> turn = runtime.RunTurnAsync(new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Ask"), callbacks, CancellationToken.None);
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        AgentPermissionRequest request = Operated.AskPermission(thread.Id, "Bash", "ls");
+        await asked.Task.WaitAsync(TestLimits.Hang);
+        Operated.Tell(new AgentPermissionResolved(thread.Id, Operated.GetTurn(thread.Id), DateTimeOffset.UtcNow, request.RequestId, AgentPermissionDecision.RejectOnce, WasPresented: true));
+        await told.Task.WaitAsync(TestLimits.Hang);
+
+        // The question's answer is processed after any permission answer that the runtime sent when told.
+        Operated.AskQuestion(thread.Id, new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")]));
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteQuestionAnswerParams>().Any(), "The answer does not arrive.");
+        Operated.Finish(thread.Id, "Done.");
+        await turn.WaitAsync(TestLimits.Hang);
+        Assert.That(Operated.Asked.OfType<RemotePermissionResponseParams>(), Is.Empty);
     }
 
     // Answered on the computer that has the project, while the card shows here.
@@ -327,8 +371,9 @@ public sealed class OtherProjectWindowTests
         Operated.Tell(new AgentUserQuestionResolved(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow, request.RequestId, Answered: true));
 
         await SyncedWindow.UntilAsync(
-            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Any(), "The question stays.");
-        AgentQuestionItem card = Agents.Timeline.OfType<AgentQuestionItem>().Single();
+            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Any(item => item.RequestId == request.RequestId),
+            "The question stays.");
+        AgentQuestionItem card = Agents.Timeline.OfType<AgentQuestionItem>().Single(item => item.RequestId == request.RequestId);
         Assert.Multiple(() =>
         {
             Assert.That(card.IsPending, Is.False);
@@ -362,8 +407,9 @@ public sealed class OtherProjectWindowTests
         Operated.Tell(new AgentUserQuestionResolved(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow, request.RequestId, Answered: false));
 
         await SyncedWindow.UntilAsync(
-            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Any(), "The question stays.");
-        AgentQuestionItem card = Agents.Timeline.OfType<AgentQuestionItem>().Single();
+            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Any(item => item.RequestId == request.RequestId),
+            "The question stays.");
+        AgentQuestionItem card = Agents.Timeline.OfType<AgentQuestionItem>().Single(item => item.RequestId == request.RequestId);
         Assert.Multiple(() =>
         {
             Assert.That(card.IsPending, Is.False);
@@ -408,8 +454,10 @@ public sealed class OtherProjectWindowTests
         Operated.SetState(thread, RemoteAgentState.Working);
         Operated.Tell(new AgentUserQuestionResolved(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow, first.RequestId, Answered: true));
         await SyncedWindow.UntilAsync(
-            () => Agents.ActiveQuestion?.RequestId == second.RequestId && Agents.Timeline.OfType<AgentQuestionItem>().Any(), "The first question stays.");
-        AgentQuestionItem firstCard = Agents.Timeline.OfType<AgentQuestionItem>().Single();
+            () => Agents.ActiveQuestion?.RequestId == second.RequestId
+                && Agents.Timeline.OfType<AgentQuestionItem>().Any(item => item.RequestId == first.RequestId),
+            "The first question stays.");
+        AgentQuestionItem firstCard = Agents.Timeline.OfType<AgentQuestionItem>().Single(item => item.RequestId == first.RequestId);
         AgentQuestionItem secondCard = Agents.ActiveQuestion!;
         Assert.Multiple(() =>
         {
@@ -468,8 +516,9 @@ public sealed class OtherProjectWindowTests
         Operated.Tell(new AgentUserQuestionResolved(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow, request.RequestId, Answered: true));
 
         await SyncedWindow.UntilAsync(
-            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Any(), "The question stays.");
-        AgentQuestionItem card = Agents.Timeline.OfType<AgentQuestionItem>().Single();
+            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Any(item => item.RequestId == request.RequestId),
+            "The question stays.");
+        AgentQuestionItem card = Agents.Timeline.OfType<AgentQuestionItem>().Single(item => item.RequestId == request.RequestId);
         Assert.Multiple(() =>
         {
             Assert.That(card.IsPending, Is.False);
@@ -499,7 +548,8 @@ public sealed class OtherProjectWindowTests
 
         await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteQuestionAnswerParams>().Any(), "The answer does not arrive.");
         await SyncedWindow.UntilAsync(
-            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Any(), "The question stays.");
+            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Any(item => item.RequestId == request.RequestId),
+            "The question stays.");
         RemoteQuestionAnswerParams sent = Operated.Asked.OfType<RemoteQuestionAnswerParams>().Single();
         Assert.Multiple(() =>
         {

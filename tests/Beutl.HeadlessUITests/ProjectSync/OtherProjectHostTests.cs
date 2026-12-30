@@ -164,7 +164,8 @@ public sealed class OtherProjectHostTests
         string answered = Language.AgentStrings.Answered;
         Assert.Multiple(() =>
         {
-            Assert.That(Read(Here), Is.EqualTo(new[] { "> Make the title red", $"({answered})", "Done." }));
+            // The card is added once its cancelled wait returns, which can be after the text that follows it.
+            Assert.That(Read(Here), Is.EquivalentTo(new[] { "> Make the title red", $"({answered})", "Done." }));
             Assert.That(Read(There), Is.EqualTo(new[] { "> Make the title red", $"({answered} · Red)", "Done." }));
             Assert.That(Here.Timeline.OfType<AgentQuestionItem>().Single().WasAnswered, Is.True);
             Assert.That(There.Timeline.OfType<AgentQuestionItem>().Single().WasAnswered, Is.True);
