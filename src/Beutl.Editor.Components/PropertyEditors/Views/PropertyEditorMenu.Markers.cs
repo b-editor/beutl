@@ -31,6 +31,8 @@ public sealed partial class PropertyEditorMenu
     private readonly List<object> _markerItems = [];
     private IDisposable? _markerSubscription;
     private IDisposable? _placedSubscription;
+    private PropertyEditorViewModel? _placedModel;
+    private PropertyEditorViewModel? _placedOwner;
     private ElementMarker[] _markers = [];
 
     // The element whose markers the menu shows. None where the editor edits no element, or edits the copy that stands for
@@ -52,14 +54,27 @@ public sealed partial class PropertyEditorMenu
     {
         _markerSubscription?.Dispose();
         _markerSubscription = null;
-        _placedSubscription?.Dispose();
-        _placedSubscription = null;
         PropertyEditorViewModel? model = dataContextModel is not null ? RowEditor(dataContextModel) : null;
         if (model is { IsDisposed: false } && model.GetService<IPlacedSceneInputCommands>() is { } placed)
         {
-            // The same editor stays when the value becomes the placement's, which a marker can be on.
-            _placedSubscription = placed.IsChanged.Skip(1).Subscribe(_ => SubscribeMarkers(dataContextModel));
-            dataContextModel!.Own(_placedSubscription);
+            // The same editor stays when the value becomes the placement's, which a marker can be on. Its markers come and
+            // go with that change, which comes from this subscription: subscribing again within it would run it once more.
+            if (!ReferenceEquals(_placedModel, model) || !ReferenceEquals(_placedOwner, dataContextModel)
+                || _placedSubscription is null)
+            {
+                _placedSubscription?.Dispose();
+                _placedModel = model;
+                _placedOwner = dataContextModel;
+                _placedSubscription = placed.IsChanged.Skip(1).Subscribe(_ => SubscribeMarkers(dataContextModel));
+                dataContextModel!.Own(_placedSubscription);
+            }
+        }
+        else
+        {
+            _placedSubscription?.Dispose();
+            _placedSubscription = null;
+            _placedModel = null;
+            _placedOwner = null;
         }
 
         if (model is null || MarkedElement(model) is not { } element

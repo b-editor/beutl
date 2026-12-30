@@ -44,7 +44,7 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
 
     public void Keep()
     {
-        if (_input.IsChanged) return;
+        if (_input.Value.DraftFor is null) return;
 
         _input.Keep();
         _services.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);

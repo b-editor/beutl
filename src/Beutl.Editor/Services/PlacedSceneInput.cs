@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Collections.Specialized;
+using System.Text.Json.Nodes;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -12,6 +13,9 @@ internal sealed class PlacedSceneInput : IDisposable
     private readonly SceneDrawable _placement;
     private readonly Scene _scene;
     private readonly Func<MediaTime> _getTime;
+    private SceneInputValue? _covered;
+    private (SceneInputValue Value, int Index)[]? _replaced;
+    private SceneInputValue? _replacedCovered;
     private bool _takesSceneValue;
     private bool _isKeeping;
     private bool _isDisposed;
@@ -22,8 +26,24 @@ internal sealed class PlacedSceneInput : IDisposable
         _scene = scene;
         Input = input;
         _getTime = getTime;
-        Value = Find() ?? CreateCopy();
+        Value = null!;
+        SceneInputValue? own = FindOwnValue();
+        if (own is not null && IsExactFit(own, Input))
+        {
+            Value = own;
+        }
+        else if (own is not null && Covers(own, Input))
+        {
+            Value = CreateCopy(own);
+            SetCovered(own);
+        }
+        else
+        {
+            Value = CreateCopy(null);
+        }
+
         input.Edited += OnInputEdited;
+        input.PropertyNames.CollectionChanged += OnInputPropertyNamesChanged;
         placement.TimeRange.Edited += OnTimeRangeEdited;
     }
 
@@ -37,8 +57,8 @@ internal sealed class PlacedSceneInput : IDisposable
 
     public SceneInputValue Value { get; private set; }
 
-    // Whether the placement has a value of its own.
-    public bool IsChanged => Value.DraftFor is null;
+    // Whether the placement has a value of its own that the field shows.
+    public bool IsChanged => _covered is not null || Value.DraftFor is null;
 
     // Whether what the scene's value shows here depends on more than its own keyframes: on the time and on other inputs, or on a
     // place in the scene that moves.
@@ -50,7 +70,12 @@ internal sealed class PlacedSceneInput : IDisposable
     public void Keep() => Keep(Value);
 
     // Lets the placement show the scene's value again.
-    public void Revert() => RemoveValues();
+    public void Revert()
+    {
+        ClearRestore();
+        RemoveValues();
+        Update();
+    }
 
     // An edit that ends where it began, such as a picker's that is dismissed, leaves the scene's value to the placement.
     public void ReleaseUnchanged()
@@ -58,60 +83,160 @@ internal sealed class PlacedSceneInput : IDisposable
         if (!IsChanged) return;
 
         SceneInputValue value = Value;
-        if (!JsonNode.DeepEquals(Describe(value), Describe(CreateCopy()))) return;
+        SceneInputValue? covered = _replacedCovered;
+        SceneInputValue expected = CreateContents(covered);
+        if (!JsonNode.DeepEquals(Describe(value), Describe(expected)))
+        {
+            ClearRestore();
+            return;
+        }
 
-        value.DraftFor = _placement;
-        _placement.InputValues.Remove(value);
-        CopyRoot.Hold(value, _placement);
+        (SceneInputValue Value, int Index)[] replaced = _replaced ?? [];
+        _isKeeping = true;
+        try
+        {
+            value.DraftFor = _placement;
+            _placement.InputValues.Remove(value);
+            if (covered is not null)
+            {
+                foreach ((SceneInputValue item, int index) in replaced.OrderBy(entry => entry.Index))
+                    _placement.InputValues.Insert(Math.Min(index, _placement.InputValues.Count), item);
+            }
+
+            CopyRoot.Hold(value, _placement);
+            SetCovered(covered);
+            ClearRestore();
+        }
+        finally
+        {
+            _isKeeping = false;
+        }
+
         IsChangedChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // Follows what the placement has now, as after an undo.
-    public void Update()
-    {
-        SceneInputValue? own = Find();
-        if (_isDisposed || _isKeeping || ReferenceEquals(own, IsChanged ? Value : null)) return;
-
-        Value = own ?? CreateCopy();
-        Replaced?.Invoke(this, EventArgs.Empty);
-    }
+    public void Update() => Synchronize(inputEdited: false);
 
     // Shows the scene's value again after something moved it in time.
     public void Refresh()
     {
-        if (!IsChanged) TakeSceneValue(Value);
+        if (_isDisposed) return;
+
+        if (!IsChanged)
+            TakeValue(Value, null, copyPlacement: false);
+        else if (_covered is not null)
+            TakeValue(Value, _covered, copyPlacement: false);
     }
 
     // Shows it again after the time or another value of the placement changed, where it depends on these.
     public void RefreshDerived()
     {
-        if (!IsChanged && IsDerived) TakeSceneValue(Value);
+        if (_isDisposed || _isKeeping) return;
+
+        if (!IsChanged)
+        {
+            if (IsDerived)
+                TakeValue(Value, null, copyPlacement: false);
+        }
+        else if (_covered is not null && IsDerived)
+        {
+            TakeValue(Value, _covered, copyPlacement: false);
+        }
     }
 
     public void Dispose()
     {
         _isDisposed = true;
         Input.Edited -= OnInputEdited;
+        Input.PropertyNames.CollectionChanged -= OnInputPropertyNamesChanged;
         _placement.TimeRange.Edited -= OnTimeRangeEdited;
+        SetCovered(null);
     }
 
-    // The placement's value, unless it is one for what the input was before.
-    private SceneInputValue? Find()
-        => _placement.InputValues.FirstOrDefault(value => value.InputId.Value == Input.Id.Value) is { } own && Fits(own) ? own : null;
+    // The placement's value for this input, whether or not what it shows already covers it.
+    private SceneInputValue? FindOwnValue()
+        => _placement.InputValues.FirstOrDefault(value => value.InputId.Value == Input.Id.Value);
 
-    private bool Fits(SceneInputValue value)
+    private static bool IsExactFit(SceneInputValue value, SceneInput input)
         => value.GetValueProperties().Select(property => (property.Name, property.ValueType))
-            .SequenceEqual(Input.GetValueProperties().Select(property => (property.Name, property.ValueType)));
+            .SequenceEqual(input.GetValueProperties().Select(property => (property.Name, property.ValueType)));
 
-    private SceneInputValue CreateCopy()
+    // Whether value gives at least one property of input, each with its name and its type.
+    private static bool Covers(SceneInputValue value, SceneInput input)
     {
-        var copy = new SceneInputValue { InputId = { Value = Input.Id.Value }, DraftFor = _placement };
-        copy.PropertyNames.AddRange(Input.PropertyNames);
-        if (Input.GetValueProperties() is [var first, ..])
-            copy.Holder.Value = (EngineObject)Activator.CreateInstance(first.GetOwnerObject()!.GetType())!;
+        IReadOnlyList<IProperty> valueProperties = value.GetValueProperties();
+        if (valueProperties.Count == 0) return false;
+
+        IReadOnlyList<IProperty> inputProperties = input.GetValueProperties();
+        foreach (IProperty property in valueProperties)
+        {
+            if (!inputProperties.Any(candidate => candidate.Name == property.Name && candidate.ValueType == property.ValueType))
+                return false;
+        }
+
+        return true;
+    }
+
+    private bool FitsInput(SceneInputValue value) => IsExactFit(value, Input);
+
+    // Decides again which value the field shows, after the placement or the input changed.
+    private void Synchronize(bool inputEdited)
+    {
+        if (_isDisposed || _isKeeping) return;
+
+        SceneInputValue? own = FindOwnValue();
+        if (own is not null && IsExactFit(own, Input))
+        {
+            if (Value.DraftFor is null && ReferenceEquals(Value, own))
+            {
+                if (_covered is not null) SetCovered(null);
+                return;
+            }
+
+            ClearRestore();
+            SetCovered(null);
+            Value = own;
+            Replaced?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        if (own is not null && Covers(own, Input))
+        {
+            if (_covered is not null && ReferenceEquals(_covered, own)
+                && Value.DraftFor is not null && FitsInput(Value))
+            {
+                if (inputEdited)
+                    TakeValue(Value, own, copyPlacement: false);
+                return;
+            }
+
+            SceneInputValue draft = CreateCopy(own);
+            ClearRestore();
+            SetCovered(own);
+            Value = draft;
+            Replaced?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        if (_covered is null && Value.DraftFor is not null && FitsInput(Value))
+        {
+            if (inputEdited)
+                TakeValue(Value, null, copyPlacement: false);
+            return;
+        }
+
+        SceneInputValue copy = CreateCopy(null);
+        ClearRestore();
+        SetCovered(null);
+        Value = copy;
+        Replaced?.Invoke(this, EventArgs.Empty);
+    }
+
+    private SceneInputValue CreateCopy(SceneInputValue? covered)
+    {
+        SceneInputValue copy = CreateContents(covered);
         CopyRoot.Hold(copy, _placement);
-        TakeSceneValue(copy);
-        // An edit can still come after the row is gone, as when a property to link to is picked elsewhere.
         copy.Edited += (_, _) =>
         {
             if (!_takesSceneValue) Keep(copy);
@@ -119,14 +244,44 @@ internal sealed class PlacedSceneInput : IDisposable
         return copy;
     }
 
+    private SceneInputValue CreateContents(SceneInputValue? covered)
+    {
+        var copy = new SceneInputValue { InputId = { Value = Input.Id.Value }, DraftFor = _placement };
+        copy.PropertyNames.AddRange(Input.PropertyNames);
+        if (Input.GetValueProperties() is [var first, ..])
+            copy.Holder.Value = (EngineObject)Activator.CreateInstance(first.GetOwnerObject()!.GetType())!;
+        TakeValue(copy, covered, copyPlacement: covered is not null);
+        return copy;
+    }
+
     private void Keep(SceneInputValue copy)
     {
         if (copy.DraftFor is null) return;
+
+        SceneInputValue? covered = ReferenceEquals(copy, Value) ? _covered : null;
+        (SceneInputValue Value, int Index)[]? removed = null;
+        if (covered is not null)
+        {
+            removed = [.. _placement.InputValues
+                .Select((value, index) => (value, index))
+                .Where(item => item.value.InputId.Value == Input.Id.Value)];
+        }
 
         copy.DraftFor = null;
         _isKeeping = true;
         try
         {
+            if (covered is not null)
+            {
+                _replaced = removed;
+                _replacedCovered = covered;
+            }
+            else
+            {
+                ClearRestore();
+            }
+
+            SetCovered(null);
             RemoveValues();
             CopyRoot.Release(copy);
             _placement.InputValues.Add(copy);
@@ -145,16 +300,20 @@ internal sealed class PlacedSceneInput : IDisposable
             _placement.InputValues.Remove(value);
     }
 
-    private void TakeSceneValue(SceneInputValue copy)
+    private void TakeValue(SceneInputValue copy, SceneInputValue? covered, bool copyPlacement)
     {
         if (copy.Holder.Value is not { } holder) return;
 
         _takesSceneValue = true;
         try
         {
-            // The clock that the copy's keyframes go by, which it gets from the placement once it is there.
             holder.TimeRange.Value = _placement.TimeRange.Value;
-            SceneInputOperations.TakeSceneValue(_placement, _scene, Input, copy, _getTime());
+            IReadOnlySet<string>? coveredNames = covered is null
+                ? null
+                : covered.GetValueProperties().Select(property => property.Name).ToHashSet();
+            SceneInputOperations.TakeSceneValue(_placement, _scene, Input, copy, _getTime(), coveredNames);
+            if (covered is not null && copyPlacement)
+                SceneInputOperations.TakePlacementValue(covered, copy);
         }
         finally
         {
@@ -162,22 +321,59 @@ internal sealed class PlacedSceneInput : IDisposable
         }
     }
 
-    private void OnInputEdited(object? sender, EventArgs e)
+    private void SyncCovered(SceneInputValue copy, SceneInputValue covered)
     {
-        if (IsChanged) return;
+        if (copy.Holder.Value is not { } holder) return;
 
-        if (Fits(Value))
+        _takesSceneValue = true;
+        try
         {
-            TakeSceneValue(Value);
+            holder.TimeRange.Value = _placement.TimeRange.Value;
+            SceneInputOperations.TakePlacementValue(covered, copy);
+        }
+        finally
+        {
+            _takesSceneValue = false;
+        }
+    }
+
+    private void OnCoveredEdited(object? sender, EventArgs e)
+    {
+        if (_isDisposed || _isKeeping || _covered is not { } covered) return;
+
+        SceneInputValue? own = FindOwnValue();
+        if (!ReferenceEquals(own, covered) || IsExactFit(covered, Input) || !Covers(covered, Input)
+            || Value.DraftFor is null || !FitsInput(Value))
+        {
+            Synchronize(inputEdited: false);
             return;
         }
 
-        // The input holds another kind of value now.
-        Value = CreateCopy();
-        Replaced?.Invoke(this, EventArgs.Empty);
+        SyncCovered(Value, covered);
     }
 
+    private void OnInputEdited(object? sender, EventArgs e) => Synchronize(inputEdited: true);
+
+    private void OnInputPropertyNamesChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        => Synchronize(inputEdited: true);
+
     private void OnTimeRangeEdited(object? sender, EventArgs e) => Refresh();
+
+    private void SetCovered(SceneInputValue? covered)
+    {
+        if (ReferenceEquals(_covered, covered)) return;
+        if (_covered is not null)
+            _covered.Edited -= OnCoveredEdited;
+        _covered = covered;
+        if (covered is not null && !_isDisposed)
+            covered.Edited += OnCoveredEdited;
+    }
+
+    private void ClearRestore()
+    {
+        _replaced = null;
+        _replacedCovered = null;
+    }
 
     // The root of a copy, without which its keyframes would not go by the clock of the object that holds them. What an expression
     // of the copy refers to is in the hierarchy of the placement.

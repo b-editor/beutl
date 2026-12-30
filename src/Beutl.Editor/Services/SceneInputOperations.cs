@@ -305,7 +305,9 @@ internal static class SceneInputOperations
     }
 
     // Gives value what input shows in the placement at time, and the input's keyframes at the times at which they show there.
-    public static void TakeSceneValue(SceneDrawable placement, Scene scene, SceneInput input, SceneInputValue value, MediaTime time)
+    // The properties in exceptProperties are left as value has them.
+    public static void TakeSceneValue(SceneDrawable placement, Scene scene, SceneInput input, SceneInputValue value, MediaTime time,
+        IReadOnlySet<string>? exceptProperties = null)
     {
         ArgumentNullException.ThrowIfNull(placement);
         ArgumentNullException.ThrowIfNull(scene);
@@ -316,7 +318,55 @@ internal static class SceneInputOperations
         // The keyframes of the scene count from its beginning, those of the placement from the start of its element.
         MediaTime delta = time - placement.Start - context.Time;
         foreach ((IProperty from, IProperty to) in input.GetValueProperties().Zip(value.GetValueProperties()))
+        {
+            if (exceptProperties?.Contains(from.Name) == true) continue;
             TakeValue(from, to, context, delta, usesOwnClock: true);
+        }
+    }
+
+    // Gives value the properties that source gives for the same input, as the placement holds them, without moving their times.
+    public static void TakePlacementValue(SceneInputValue source, SceneInputValue value)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(value);
+
+        IReadOnlyList<IProperty> targets = value.GetValueProperties();
+        foreach (IProperty from in source.GetValueProperties())
+        {
+            foreach (IProperty to in targets)
+            {
+                if (to.Name != from.Name || to.ValueType != from.ValueType) continue;
+                TakeOwnedValue(from, to);
+                break;
+            }
+        }
+    }
+
+    private static void TakeOwnedValue(IProperty from, IProperty to)
+    {
+        if (to is IExpressionProperty toExpression)
+        {
+            if (from is IExpressionProperty fromExpression && fromExpression.HasExpression
+                && fromExpression.SerializeExpression() is { } node)
+            {
+                toExpression.Expression = null;
+                toExpression.DeserializeExpression(node);
+            }
+            else
+            {
+                toExpression.Expression = null;
+            }
+
+            if (toExpression.IsAnimatable)
+            {
+                IPropertyAnimation? animationCopy = from.GetPropertyAnimation() is { } animation
+                    ? (IPropertyAnimation?)ObjectRegeneration.CopyOwnedValue(animation)
+                    : null;
+                to.SetPropertyAnimation(animationCopy);
+            }
+        }
+
+        to.Value = ObjectRegeneration.CopyOwnedValue(from.Value);
     }
 
     private static void TakeValue(IProperty from, IProperty to, MediaTime time)
