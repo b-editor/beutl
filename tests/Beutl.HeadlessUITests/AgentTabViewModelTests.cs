@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -561,62 +560,33 @@ public sealed class AgentTabViewModelTests
         AgentQuestionItem card = QuestionCard();
         card.Questions[1].Text = "hunter2";
         Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
-        var notifications = new List<string?>();
-        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
-        bool secondLeftCardUntouched = false;
         var first = new Dictionary<string, string[]> { ["color"] = ["Red"], ["secret"] = ["first-secret"] };
         var second = new Dictionary<string, string[]> { ["color"] = ["Blue"], ["secret"] = ["second-secret"] };
-        var answers = new AnswersThatCallBack(first, () =>
+        bool answering = false, answeredTwice = false;
+        var changes = new List<string?>();
+        card.PropertyChanged += (_, e) =>
         {
-            notifications.Clear();
+            if (answering) changes.Add(e.PropertyName);
+            if (answeredTwice) return;
+            answeredTwice = answering = true;
             card.Complete(second);
-            secondLeftCardUntouched = card.IsPending
-                && !card.WasAnswered
-                && card.ResolutionText is null
-                && card.Questions[1].Text == "hunter2"
-                && notifications.Count == 0;
-        });
+            answering = false;
+        };
 
-        card.Complete(answers);
+        card.Complete(first);
 
         IReadOnlyDictionary<string, string[]> given = await answer;
         Assert.Multiple(() =>
         {
-            Assert.That(secondLeftCardUntouched, Is.True, "The second answer changed the pending card.");
+            Assert.That(answeredTwice, Is.True);
+            Assert.That(changes, Is.Empty, "The second answer changed the card.");
             Assert.That(card.IsPending, Is.False);
             Assert.That(card.WasAnswered, Is.True);
             Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.Answered} · Red"));
             Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
             Assert.That(card.Questions[1].Text, Is.Null);
-            Assert.That(given["color"], Is.EqualTo(new[] { "Red" }));
-            Assert.That(given["secret"], Is.EqualTo(new[] { "first-secret" }));
+            Assert.That(given, Is.SameAs(first));
         });
-    }
-
-    private sealed class AnswersThatCallBack(IReadOnlyDictionary<string, string[]> answers, Action onCount) : IReadOnlyDictionary<string, string[]>
-    {
-        private bool _called;
-
-        public int Count
-        {
-            get
-            {
-                if (!_called)
-                {
-                    _called = true;
-                    onCount();
-                }
-                return answers.Count;
-            }
-        }
-
-        public string[] this[string key] => answers[key];
-        public IEnumerable<string> Keys => answers.Keys;
-        public IEnumerable<string[]> Values => answers.Values;
-        public bool ContainsKey(string key) => answers.ContainsKey(key);
-        public bool TryGetValue(string key, out string[] value) => answers.TryGetValue(key, out value!);
-        public IEnumerator<KeyValuePair<string, string[]>> GetEnumerator() => answers.GetEnumerator();
-        IEnumerator IEnumerable.GetEnumerator() => answers.GetEnumerator();
     }
 
     [AvaloniaTest]
