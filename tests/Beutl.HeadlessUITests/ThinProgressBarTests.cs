@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Reactive.Disposables;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -57,13 +58,13 @@ public sealed class ThinProgressBarTests
         using ThemeVariantScope scope = ThemeVariantScope.Use(ThemeVariant.Light);
         var view = new ProjectListView { DataContext = list };
         var window = new Window { Content = view, Width = 300, Height = 600 };
+        List<IDisposable> lines = [];
         try
         {
             foreach (string name in (string[])["progress-other", "progress-selected"])
                 await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100, name, TestShell.NewWorkspace(name));
             HeadlessTestHelpers.Settle();
-            foreach (RecentProjectItem item in list.Items)
-                item.Sync.Value = new ProjectSyncLine("Receiving", Progress: 0.5);
+            lines.AddRange(list.Items.Select(KeepProgress));
             window.Show();
             HeadlessTestHelpers.Render(2);
             ListBoxItem[] rows = [.. view.GetVisualDescendants().OfType<ListBoxItem>().Where(row => row.DataContext is RecentProjectItem)];
@@ -85,8 +86,8 @@ public sealed class ThinProgressBarTests
         }
         finally
         {
-            foreach (RecentProjectItem item in list.Items)
-                item.Sync.Value = null;
+            foreach (IDisposable line in lines)
+                line.Dispose();
             window.Close();
             view.DataContext = null;
             await TestReset.ResetShellAsync();
@@ -114,13 +115,14 @@ public sealed class ThinProgressBarTests
         using ThemeVariantScope scope = ThemeVariantScope.Use(FluentAvaloniaTheme.HighContrastTheme);
         var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
         var window = new Window { Content = view, Width = 1200, Height = 800 };
+        IDisposable? line = null;
         try
         {
             window.Show();
             ListBox list = view.FindControl<ListBox>("recentList")!;
             await HeadlessTestHelpers.WaitUntilAsync(() => list.GetRealizedContainers().Any(), TestLimits.Hang);
             ListBoxItem row = list.GetRealizedContainers().OfType<ListBoxItem>().Single();
-            ((RecentProjectItem)row.DataContext!).Sync.Value = new ProjectSyncLine("Receiving", Progress: 0.5);
+            line = KeepProgress((RecentProjectItem)row.DataContext!);
             window.MouseMove(new Point(1, 1));
             HeadlessTestHelpers.Render(2);
             ProgressBar bar = row.GetVisualDescendants().OfType<ProgressBar>().Single();
@@ -133,6 +135,7 @@ public sealed class ThinProgressBarTests
         }
         finally
         {
+            line?.Dispose();
             window.Close();
             view.DataContext = null;
             await TestReset.ResetShellAsync();
@@ -143,6 +146,18 @@ public sealed class ThinProgressBarTests
 
         Color ColorOf(object? brush) =>
             ((ISolidColorBrush)(brush is string key ? window.FindResource(FluentAvaloniaTheme.HighContrastTheme, key) : brush)!).Color;
+    }
+
+    // ProjectSyncOverview reads in the background how the projects are, and the list then puts what it says in place of this line.
+    private static IDisposable KeepProgress(RecentProjectItem item)
+    {
+        var line = new ProjectSyncLine("Receiving", Progress: 0.5);
+        IDisposable kept = item.Sync.Subscribe(_ => item.Sync.Value = line);
+        return Disposable.Create(() =>
+        {
+            kept.Dispose();
+            item.Sync.Value = null;
+        });
     }
 
     // The bar is half done.
