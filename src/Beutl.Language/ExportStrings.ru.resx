@@ -76,7 +76,7 @@
   <data name="MinutesAndSeconds" xml:space="preserve"><value>{0} мин {1} с</value></data>
   <data name="MissingMedia" xml:space="preserve"><value>Экспорт невозможно начать. Отсутствующих медиа: {0}.</value></data>
   <data name="UnopenableMedia" xml:space="preserve"><value>Не удалось открыть «{0}». Экспорт невозможно начать.</value></data>
-  <data name="UnopenableMediaMore" xml:space="preserve"><value>И ещё {0} файлов не удаётся открыть. Экспорт невозможно начать.</value></data>
+  <data name="UnopenableMediaMore" xml:space="preserve"><value>Других файлов, которые не удаётся открыть: {0}. Экспорт невозможно начать.</value></data>
   <data name="Relink" xml:space="preserve"><value>Восстановить связь</value></data>
   <data name="EmptyEnd" xml:space="preserve"><value>В конце диапазона пусто: {0}.</value></data>
   <data name="ExcludeFromRange" xml:space="preserve"><value>Исключить</value></data>

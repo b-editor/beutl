@@ -1,9 +1,11 @@
-﻿using Avalonia.Headless.NUnit;
+﻿using System.Diagnostics.CodeAnalysis;
+using Avalonia.Headless.NUnit;
 using Beutl.Audio;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.Media.Wave;
 using Beutl.ProjectSystem;
@@ -527,6 +529,122 @@ public sealed class ExportPanelNoticesTests
             Assert.That(harness.Panel.CanExport.Value, Is.True);
             Assert.That(harness.Notices.Contains(notice), Is.False);
             Assert.That(harness.Notices, Is.Empty);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_newer_check_stops_the_check_it_replaced_from_opening_files()
+    {
+        var gate = new CancelGate();
+        try
+        {
+            using ExportPanelHarness harness = await OpenBlockedCheckAsync("notice-cancel-replaced", gate);
+            Task old = harness.Panel.Checking;
+            harness.Panel.RangeEnd.Value = 0.4;
+            gate.Release();
+            await old.WaitAsync(TestLimits.Hang);
+            await harness.SettleAsync();
+
+            Assert.That(gate.OpenCount, Is.EqualTo(4), "The replaced check kept opening files.");
+        }
+        finally
+        {
+            gate.Release();
+            TestShell.Decoders.Unregister(gate);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Closing_the_panel_stops_its_check_from_opening_files()
+    {
+        var gate = new CancelGate();
+        try
+        {
+            using ExportPanelHarness harness = await OpenBlockedCheckAsync("notice-cancel-closed", gate);
+            Task old = harness.Panel.Checking;
+            harness.Panel.Close();
+            gate.Release();
+            await old.WaitAsync(TestLimits.Hang);
+
+            Assert.That(gate.OpenCount, Is.EqualTo(4), "The check of the closed panel kept opening files.");
+        }
+        finally
+        {
+            gate.Release();
+            TestShell.Decoders.Unregister(gate);
+        }
+    }
+
+    private static async Task<ExportPanelHarness> OpenBlockedCheckAsync(string name, CancelGate gate)
+    {
+        ExportPanelHarness harness = await ExportPanelHarness.OpenAsync(name, seconds: 10, filled: 0);
+        harness.Panel.Close();
+        for (int i = 0; i < 10; i++)
+        {
+            string file = harness.PathOf($"g{i}.auditgate");
+            File.WriteAllText(file, "good");
+            string path = file;
+            await TestShell.AddElementAsync(harness.Editor, () => MissingSound(path),
+                MediaTime.FromSeconds(5), MediaTime.FromSeconds(2), layer: i);
+        }
+
+        // The missing-media scan probes every new source after the edits settle; let it finish before the gate decoder opens files.
+        await harness.Editor.WaitForMissingMediaAsync();
+        TestShell.Decoders.Register(gate);
+        harness.Panel.Toggle();
+        await gate.FourStarted.Task.WaitAsync(TestLimits.Hang);
+        return harness;
+    }
+
+    private sealed class CancelGate : IDecoderInfo
+    {
+        private readonly ManualResetEventSlim _gate = new(false);
+        private int _opens;
+
+        public TaskCompletionSource FourStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int OpenCount => Volatile.Read(ref _opens);
+
+        public string Name => nameof(CancelGate);
+
+        public IEnumerable<string> VideoExtensions() => [];
+
+        public IEnumerable<string> AudioExtensions() => [".auditgate"];
+
+        public void Release() => _gate.Set();
+
+        public MediaReader? Open(string file, MediaOptions options)
+        {
+            // File thumbnails probe in the background, as files enter the scene; only the panel's check is held here.
+            if (options.IsBackground) return null;
+
+            int count = Interlocked.Increment(ref _opens);
+            if (count == 4) FourStarted.TrySetResult();
+            if (!_gate.Wait(TestLimits.Hang)) throw new TimeoutException("The cancel gate was not released.");
+            return new CancelGateReader();
+        }
+    }
+
+    private sealed class CancelGateReader : MediaReader
+    {
+        public override VideoStreamInfo VideoInfo => throw new NotSupportedException();
+
+        public override AudioStreamInfo AudioInfo => new("gate", Rational.Zero, 48000, 2);
+
+        public override bool HasVideo => false;
+
+        public override bool HasAudio => true;
+
+        public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
+        {
+            image = null;
+            return false;
+        }
+
+        public override bool ReadAudio(int start, int length, [NotNullWhen(true)] out AudioBuffer? sound)
+        {
+            sound = null;
+            return false;
         }
     }
 

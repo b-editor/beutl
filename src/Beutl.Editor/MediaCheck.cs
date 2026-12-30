@@ -22,7 +22,7 @@ internal static class MediaCheck
     private static readonly Dictionary<OpenKey, Remembered> s_remembered = [];
     private static readonly LinkedList<OpenKey> s_order = [];
 
-    internal readonly record struct Opened(bool IsOpen, bool HasVideo, bool HasAudio)
+    internal readonly record struct Opened(bool IsOpen, bool HasVideo, bool HasAudio, bool HasAudioStream)
     {
         public bool Has(MediaMode streams)
             => (!streams.HasFlag(MediaMode.Video) || HasVideo)
@@ -38,59 +38,98 @@ internal static class MediaCheck
             _ => null,
         };
 
-    // Whether a decoder of this computer reads all of the streams.
+    // Whether a decoder of this computer reads all of the streams. Remember a failure no more than an opened file that
+    // does not yet have the stream, since a decoder can be short of memory or of the graphics card for a moment.
     public static bool CanOpen(DecoderRegistry decoders, string file, MediaMode streams)
     {
-        Opened opened = Open(decoders, file, streams, fallback: false);
-        return opened.IsOpen && opened.Has(streams);
-    }
-
-    // Whether the file can be read for an export. A sound file can open without a sound stream, since ordinary use makes a
-    // sound element for a file that has none; a video file still needs a video stream. Whether the file opened at all tells
-    // this apart from a file that no decoder opens.
-    internal static bool IsOpenableForExport(DecoderRegistry decoders, string file, MediaMode streams)
-    {
-        Opened opened = Open(decoders, file, streams, fallback: true);
-        if (!opened.IsOpen) return false;
-        return !streams.HasFlag(MediaMode.Video) || opened.HasVideo;
-    }
-
-    private static Opened Open(DecoderRegistry decoders, string file, MediaMode streams, bool fallback)
-    {
-        bool usedFallback = false;
         string path = FullPath(file);
-        (long Length, long LastWriteTicks)? stamp = Stamp(path);
+        (long Length, long LastWriteTicks)? stamp = MissingMediaService.ReadFileStamp(path);
         (long Id, long Version) decoderStamp = (decoders.CacheId, decoders.Version);
         OpenKey key = stamp is { } known
             ? new OpenKey(path, known.Length, known.LastWriteTicks, streams, decoderStamp.Id, decoderStamp.Version)
             : default;
-        if (stamp is not null && Lookup(key) is { } remembered) return remembered;
+        if (stamp is not null && Lookup(key) is { } remembered && remembered.IsOpen && remembered.Has(streams))
+            return true;
 
         Exception? failure = null;
         Opened opened = TryOpen(decoders, file, streams, ref failure);
-        if (!opened.IsOpen && fallback && streams != MediaMode.AudioVideo)
+        if (opened.IsOpen && opened.Has(streams))
         {
-            usedFallback = true;
-            opened = TryOpen(decoders, file, MediaMode.AudioVideo, ref failure);
+            RememberIfStable(key, path, stamp, decoderStamp, decoders, opened);
+            return true;
         }
 
-        if (!opened.IsOpen)
+        LogFailure(failure);
+        return false;
+    }
+
+    // Whether the file can be read for an export. Each requested stream is checked by itself, as the elements read
+    // them, since another decoder may read each stream. A video needs its picture. A sound needs its sound stream when
+    // the file has one; a file without any sound stream still opens its picture and goes on exporting.
+    internal static bool IsOpenableForExport(DecoderRegistry decoders, string file, MediaMode streams)
+    {
+        if (streams.HasFlag(MediaMode.Video) && !CanOpen(decoders, file, MediaMode.Video)) return false;
+        if (streams.HasFlag(MediaMode.Audio) && !CanReadAudioForExport(decoders, file)) return false;
+        return true;
+    }
+
+    private static bool CanReadAudioForExport(DecoderRegistry decoders, string file)
+    {
+        string path = FullPath(file);
+        (long Length, long LastWriteTicks)? stamp = MissingMediaService.ReadFileStamp(path);
+        (long Id, long Version) decoderStamp = (decoders.CacheId, decoders.Version);
+        OpenKey key = stamp is { } known
+            ? new OpenKey(path, known.Length, known.LastWriteTicks, MediaMode.Audio, decoderStamp.Id, decoderStamp.Version)
+            : default;
+        // Only passed files are remembered under Audio: either a decoder read the sound, or the file has none and opens.
+        if (stamp is not null && Lookup(key) is not null) return true;
+
+        Exception? failure = null;
+        Opened audio = TryOpen(decoders, file, MediaMode.Audio, ref failure);
+        if (audio.IsOpen)
         {
-            if (failure is not null) s_logger.LogWarning(failure, "A media file of an export could not be opened.");
-            return opened;
+            if (audio.HasAudio || !audio.HasAudioStream)
+            {
+                RememberIfStable(key, path, stamp, decoderStamp, decoders, audio);
+                return true;
+            }
+
+            // A sound stream is in the file, but no decoder reads it.
+            LogFailure(failure);
+            return false;
         }
 
-        // Do not remember what a file opened as while the file or the decoders changed, or what only another stream request
-        // opened, as that would answer the request differently than opening it does.
-        if (stamp is { } before
-            && Stamp(path) == before
-            && (decoders.CacheId, decoders.Version) == decoderStamp
-            && (!usedFallback || !opened.Has(streams)))
+        // A decoder that refuses the file for a sound it cannot read fails the whole file; ask for both streams to tell
+        // a file with a sound stream from one without any sound stream.
+        Opened both = TryOpen(decoders, file, MediaMode.AudioVideo, ref failure);
+        if (both.IsOpen)
         {
-            Remember(key, opened);
+            if (both.HasAudio || both.HasAudioStream)
+            {
+                LogFailure(failure);
+                return false;
+            }
+
+            RememberIfStable(key, path, stamp, decoderStamp, decoders, both);
+            return true;
         }
 
-        return opened;
+        LogFailure(failure);
+        return false;
+    }
+
+    private static void RememberIfStable(
+        OpenKey key, string path, (long Length, long LastWriteTicks)? stamp,
+        (long Id, long Version) decoderStamp, DecoderRegistry decoders, Opened opened)
+    {
+        if (stamp is not { } before
+            || MissingMediaService.ReadFileStamp(path) != before
+            || (decoders.CacheId, decoders.Version) != decoderStamp)
+        {
+            return;
+        }
+
+        Remember(key, opened);
     }
 
     private static Opened TryOpen(DecoderRegistry decoders, string file, MediaMode streams, ref Exception? failure)
@@ -98,13 +137,18 @@ internal static class MediaCheck
         try
         {
             using MediaReader? reader = decoders.OpenMediaFile(file, new MediaOptions(streams));
-            return reader is null ? default : new Opened(true, reader.HasVideo, reader.HasAudio);
+            return reader is null ? default : new Opened(true, reader.HasVideo, reader.HasAudio, reader.HasAudioStream);
         }
         catch (Exception ex)
         {
             failure = ex;
             return default;
         }
+    }
+
+    private static void LogFailure(Exception? failure)
+    {
+        if (failure is not null) s_logger.LogWarning(failure, "A media file of an export could not be opened.");
     }
 
     private static string FullPath(string file)
@@ -116,20 +160,6 @@ internal static class MediaCheck
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
             return file;
-        }
-    }
-
-    // Size and date, as the file is on the drive now. Null when the file is not there or cannot be asked.
-    private static (long Length, long LastWriteTicks)? Stamp(string path)
-    {
-        try
-        {
-            var info = new FileInfo(path);
-            return info.Exists ? (info.Length, info.LastWriteTimeUtc.Ticks) : null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return null;
         }
     }
 

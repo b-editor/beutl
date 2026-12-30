@@ -19,6 +19,7 @@ public static class ExportSourceValidator
     internal readonly record struct ExportSourceFile(string Path, MediaMode? Streams);
 
     internal sealed record ExportSourceCheck(IReadOnlyList<string> Missing, IReadOnlyList<string> Unopenable);
+
     /// <summary>
     /// Collects the sources of the graphics pass for the single frame at <paramref name="time"/>.
     /// </summary>

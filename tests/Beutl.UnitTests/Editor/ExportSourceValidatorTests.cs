@@ -2339,6 +2339,149 @@ public sealed class ExportSourceValidatorTests
         Assert.That(videoOnly.Unopenable, Is.Empty);
     }
 
+    [Test]
+    public async Task CheckSourcesAsync_MatchesWhatVideoAndSoundSourcesRead()
+    {
+        string root = Path.Combine(_root, "matrix");
+        Directory.CreateDirectory(root);
+        IDecoderInfo[][] sets =
+        [
+            [new MatrixDecoder('a', drops: true)],
+            [new MatrixDecoder('a', drops: false)],
+            [new MatrixDecoder('a', drops: true), new MatrixDecoder('b', drops: true)],
+            [new MatrixDecoder('a', drops: true), new MatrixDecoder('b', drops: false)],
+            [new MatrixDecoder('a', drops: false), new MatrixDecoder('b', drops: true)],
+            [new MatrixDecoder('a', drops: false), new MatrixDecoder('b', drops: false)],
+        ];
+        int total = 0;
+        try
+        {
+            foreach (IDecoderInfo[] set in sets)
+            {
+                foreach (char video in "-abx")
+                {
+                    foreach (char audio in "-abx")
+                    {
+                        foreach (string use in (string[])["V", "A", "VA"])
+                        {
+                            var decoders = new DecoderRegistry(new());
+                            foreach (IDecoderInfo decoder in set) decoders.Register(decoder);
+                            string file = Path.Combine(root, $"{total++}.matrix");
+                            File.WriteAllText(file, $"{video}{audio}");
+                            bool videoReads;
+                            var videoSource = new VideoSource();
+                            videoSource.ReadFrom(new Uri(file));
+                            using VideoSource.Resource videoResource = videoSource.ToResource(
+                                new CompositionContext(MediaTime.Zero) { Decoders = decoders, DisableResourceShare = true });
+                            videoReads = !videoResource.IsOffline;
+
+                            bool soundReads;
+                            var soundSource = new SoundSource();
+                            soundSource.ReadFrom(new Uri(file));
+                            using SoundSource.Resource soundResource = soundSource.ToResource(
+                                new CompositionContext(MediaTime.Zero) { Decoders = decoders, DisableResourceShare = true });
+                            soundReads = soundResource.MediaReader is { HasAudio: true };
+
+                            var scene = new Scene(64, 64, "matrix") { Duration = { Value = MediaTime.FromSeconds(1) } };
+                            int z = 0;
+                            if (use.Contains('V'))
+                            {
+                                Element element = ElementWith(root, VideoDrawable(file));
+                                element.ZIndex.Value = z++;
+                                scene.Children.Add(element);
+                            }
+
+                            if (use.Contains('A'))
+                            {
+                                Element element = ElementWith(root, SoundDrawable(file));
+                                element.ZIndex.Value = z;
+                                scene.Children.Add(element);
+                            }
+                            IReadOnlyList<ExportSourceValidator.ExportSourceFile> files = ExportSourceValidator.CollectFileSources(
+                                scene, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), true, true);
+
+                            bool refused = (await ExportSourceValidator.CheckSourcesAsync(files, decoders, CancellationToken.None))
+                                .Unopenable.Count > 0;
+                            bool hasVideo = video != '-';
+                            bool hasAudio = audio != '-';
+                            bool expectedRefused = (use.Contains('V') && !videoReads)
+                                || (use.Contains('A') && !soundReads && (hasAudio || !videoReads));
+                            string state = $"decoders=[{string.Join(", ", set.Select(d => d.Name))}] file(video={video}, audio={audio}) use={use}"
+                                + $" VideoSource reads={videoReads} SoundSource reads={soundReads} streams={files.Single().Streams}";
+                            Assert.That(refused, Is.EqualTo(expectedRefused), state);
+                        }
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+
+        Assert.That(total, Is.EqualTo(288));
+    }
+
+    [Test]
+    [TestCase(MediaMode.Video)]
+    [TestCase(MediaMode.AudioVideo)]
+    public async Task CheckSourcesAsync_DoesNotRememberAFailureThatPassed(MediaMode streams)
+    {
+        string file = Path.Combine(_root, "momentary.moody");
+        File.WriteAllBytes(file, [1, 2, 3]);
+        var decoder = new MoodyDecoder { VideoFails = true };
+        var decoders = new DecoderRegistry(new());
+        decoders.Register(decoder);
+        ExportSourceValidator.ExportSourceFile[] sources = [new(file, streams)];
+
+        Assert.That((await ExportSourceValidator.CheckSourcesAsync(sources, decoders, CancellationToken.None)).Unopenable,
+            Is.EqualTo(new[] { file }));
+        Assert.That(MediaCheck.CanOpen(decoders, file, streams), Is.False);
+
+        decoder.VideoFails = false;
+        Assert.That(decoders.OpenMediaFile(file, new MediaOptions(MediaMode.Video)) is { HasVideo: true }, Is.True);
+        Assert.That((await ExportSourceValidator.CheckSourcesAsync(sources, decoders, CancellationToken.None)).Unopenable,
+            Is.Empty);
+        Assert.That(MediaCheck.CanOpen(decoders, file, streams), Is.True);
+    }
+
+    [Test]
+    public async Task CheckSourcesAsync_FollowsTheTargetOfALinkWhenReadingItsStamp()
+    {
+        string root = Path.Combine(_root, "link");
+        Directory.CreateDirectory(root);
+        string target = Path.Combine(root, "target.link");
+        string link = Path.Combine(root, "link.link");
+        File.WriteAllText(target, "good");
+        try
+        {
+            File.CreateSymbolicLink(link, target);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Ignore($"A symbolic link cannot be made here: {ex.Message}");
+        }
+
+        try
+        {
+            var decoders = new DecoderRegistry(new());
+            decoders.Register(new ContentLinkDecoder());
+            ExportSourceValidator.ExportSourceFile[] sources = [new(link, MediaMode.Audio)];
+
+            Assert.That((await ExportSourceValidator.CheckSourcesAsync(sources, decoders, CancellationToken.None)).Unopenable,
+                Is.Empty);
+
+            File.WriteAllText(target, "bad, and longer than the good file was");
+            File.SetLastWriteTimeUtc(target, DateTime.UtcNow.AddMinutes(5));
+            Assert.That((await ExportSourceValidator.CheckSourcesAsync(sources, decoders, CancellationToken.None)).Unopenable,
+                Is.EqualTo(new[] { link }));
+        }
+        finally
+        {
+            if (File.Exists(link)) File.Delete(link);
+        }
+    }
+
     private static SourceSound SoundDrawable(string sourcePath)
     {
         var source = new SoundSource();
@@ -2389,6 +2532,74 @@ public sealed class ExportSourceValidatorTests
         };
         element.AddObject(obj);
         return element;
+    }
+
+    // codec: '-' no stream, 'a' decoder A knows it, 'b' decoder B knows it, 'x' nobody knows it
+    private sealed class MatrixDecoder(char knows, bool drops) : IDecoderInfo
+    {
+        public string Name => $"{knows}{(drops ? "-drops" : "-refuses")}";
+
+        public IEnumerable<string> VideoExtensions() => [".matrix"];
+
+        public IEnumerable<string> AudioExtensions() => [".matrix"];
+
+        public MediaReader? Open(string file, MediaOptions options)
+        {
+            string text = File.ReadAllText(file);
+            char video = text[0], audio = text[1];
+            bool wantsVideo = options.StreamsToLoad.HasFlag(MediaMode.Video);
+            bool wantsAudio = options.StreamsToLoad.HasFlag(MediaMode.Audio);
+            bool hasVideo = false, hasAudio = false;
+            if (wantsVideo && video != '-')
+            {
+                if (video == knows) hasVideo = true;
+                else if (!drops) return null;
+            }
+
+            if (wantsAudio && audio != '-')
+            {
+                if (audio == knows) hasAudio = true;
+                else if (!drops) return null;
+            }
+
+            // Like FFmpegDecoderInfo, a reader is only returned for the streams that could be read; the fact that an
+            // audio stream exists without a decoder is kept on the reader when another requested stream opened it.
+            return hasVideo || hasAudio
+                ? new TestReader(hasVideo, hasAudio, hasAudio || drops && wantsAudio && audio != '-')
+                : null;
+        }
+    }
+
+    // The picture of the file cannot be decoded for a moment, as FFmpegReader reports when its video decoder is not created.
+    private sealed class MoodyDecoder : IDecoderInfo
+    {
+        public bool VideoFails { get; set; } = true;
+
+        public string Name => "moody";
+
+        public IEnumerable<string> VideoExtensions() => [".moody"];
+
+        public IEnumerable<string> AudioExtensions() => [".moody"];
+
+        public MediaReader? Open(string file, MediaOptions options)
+        {
+            bool video = options.StreamsToLoad.HasFlag(MediaMode.Video) && !VideoFails;
+            bool audio = options.StreamsToLoad.HasFlag(MediaMode.Audio);
+            // Like FFmpegReader, a video whose decoder cannot be created still answers with a reader, without the picture.
+            return new TestReader(video, audio, audio);
+        }
+    }
+
+    private sealed class ContentLinkDecoder : IDecoderInfo
+    {
+        public string Name => nameof(ContentLinkDecoder);
+
+        public IEnumerable<string> VideoExtensions() => [".link"];
+
+        public IEnumerable<string> AudioExtensions() => [".link"];
+
+        public MediaReader? Open(string file, MediaOptions options)
+            => File.ReadAllText(file).StartsWith("good", StringComparison.Ordinal) ? new TestReader(true, true) : null;
     }
 
     private sealed class CountingDecoder : IDecoderInfo
@@ -2471,15 +2682,19 @@ public sealed class ExportSourceValidatorTests
         }
     }
 
-    private sealed class TestReader(bool hasVideo, bool hasAudio) : MediaReader
+    private sealed class TestReader(bool hasVideo, bool hasAudio, bool? hasAudioStream = null) : MediaReader
     {
-        public override VideoStreamInfo VideoInfo => null!;
+        public override VideoStreamInfo VideoInfo { get; } =
+            new("test", 1, new PixelSize(8, 8), new Rational(30, 1)) { Duration = new Rational(1, 1) };
 
-        public override AudioStreamInfo AudioInfo => null!;
+        public override AudioStreamInfo AudioInfo { get; } =
+            new("test", new Rational(1, 1), 44100, 2) { ChannelLayout = AudioChannelLayout.Stereo };
 
         public override bool HasVideo { get; } = hasVideo;
 
         public override bool HasAudio { get; } = hasAudio;
+
+        internal override bool HasAudioStream => hasAudioStream ?? HasAudio;
 
         public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
         {
