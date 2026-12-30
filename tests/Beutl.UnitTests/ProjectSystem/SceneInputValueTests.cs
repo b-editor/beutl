@@ -483,6 +483,11 @@ public class SceneInputValueTests
     }
 
     [Test]
+    public void The_values_are_no_property_that_a_panel_lists()
+        => Assert.That(new SceneDrawable().GetDisplayProperties().Select(property => property.Name),
+            Has.None.EqualTo(nameof(SceneDrawable.InputValues)).And.Some.EqualTo(nameof(SceneDrawable.OffsetPosition)));
+
+    [Test]
     public void Duplicating_an_element_copies_values_with_new_ids_and_the_same_input()
     {
         Scene scene = NewScene("scene");

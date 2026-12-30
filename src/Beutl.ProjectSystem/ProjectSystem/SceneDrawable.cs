@@ -18,6 +18,8 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
     {
         ScanProperties<SceneDrawable>();
         MovePropertyBefore(FrameFit, Transform);
+        // They belong in the fields of the scene's inputs, not in a list of their own.
+        HideProperty(InputValues);
     }
 
     [Display(Name = nameof(GraphicsStrings.SceneDrawable_ReferencedScene), ResourceType = typeof(GraphicsStrings))]
