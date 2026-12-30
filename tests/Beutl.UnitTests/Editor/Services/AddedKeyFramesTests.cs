@@ -5,6 +5,8 @@ using Beutl.Editor.Services;
 using Beutl.Media;
 using Microsoft.Extensions.Logging.Abstractions;
 using Point = Beutl.Graphics.Point;
+using RelativePoint = Beutl.Graphics.RelativePoint;
+using RelativeUnit = Beutl.Graphics.RelativeUnit;
 
 namespace Beutl.UnitTests.Editor.Services;
 
@@ -265,6 +267,31 @@ public class AddedKeyFramesTests
         static double Length(Color from, Color to) => (to.ToLinear() - from.ToLinear()).Length();
 
         static double Excess(float share) => Math.Abs(share - Math.Clamp(share, 0, 1));
+    }
+
+    // Rises in two units cannot be compared, whether the keyframes hold the whole value or, as those of separated
+    // components, the numbers alone.
+    [Test]
+    public void AValueInAnotherUnit_LeavesTheSplitAsItIs([Values] bool separated)
+    {
+        var from = new RelativePoint(0, 0, RelativeUnit.Relative);
+        var to = new RelativePoint(1, 0.5f, RelativeUnit.Relative);
+        var brush = new LinearGradientBrush();
+        brush.StartPoint.SetKeyFrameAnimation(CreateAnimation(from, to, EaseOutBack()));
+        IPropertyAnimation animation = separated
+            ? ComponentAnimations.Separate(brush.StartPoint)
+            : (KeyFrameAnimation<RelativePoint>)brush.StartPoint.GetKeyFrameAnimation()!;
+        IKeyFrameAnimation[] tracks = animation is IComponentAnimation components
+            ? [.. components.Components.Select(component => (IKeyFrameAnimation)component.GetKeyFrameAnimation()!)]
+            : [(IKeyFrameAnimation)animation];
+        var added = new AddedKeyFrames();
+        foreach (IKeyFrameAnimation track in tracks) added.Add(track, Frame(22), NullLogger.Instance, scene: null);
+        Easing[] split = [.. tracks.SelectMany(track => track.KeyFrames).Select(keyFrame => keyFrame.Easing.Value)];
+
+        AnimationOperations.SetEditingValue(
+            animation, new RelativePoint(50, 10, RelativeUnit.Absolute), Frame(22), added, NullLogger.Instance, scene: null);
+
+        Assert.That(tracks.SelectMany(track => track.KeyFrames).Select(keyFrame => keyFrame.Easing.Value), Is.EqualTo(split));
     }
 
     [Test]
