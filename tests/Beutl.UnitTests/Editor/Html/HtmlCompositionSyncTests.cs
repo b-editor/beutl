@@ -2051,6 +2051,23 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void A_picture_laid_out_again_for_another_file_takes_nothing_with_it_when_it_leaves()
+    {
+        AddPhoto();
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+        Assert.That(Photo, Is.EqualTo(LargePhoto));
+
+        HtmlCompositionChanges changes = RemovePhoto("b.png");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scene.Children.Select(e => e.Name.Value), Does.Not.Contain("photo"));
+            Assert.That(changes.LostAdditions, Is.Empty);
+        }
+    }
+
+    [Test]
     public void A_picture_with_no_transform_is_named_when_it_leaves()
     {
         AddPhoto();
