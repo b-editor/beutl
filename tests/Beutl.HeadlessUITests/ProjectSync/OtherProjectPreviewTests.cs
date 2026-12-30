@@ -205,9 +205,9 @@ public sealed class OtherProjectPreviewTests
         _window.Window.MouseMove(At(5) + row);
         Assert.That(Shown.Timeline.Scene.Children.Single().Start.Value, Is.EqualTo(MediaTime.Zero));
         Assert.That(Shown.Timeline.SelectedElements, Is.Empty);
-        // Its scroll bar only scrolls.
-        HeadlessTestHelpers.Click(timeline.FindControl<ScrollViewer>("ContentScroll")!.GetVisualDescendants().OfType<ScrollBar>()
-            .Single(bar => bar.Orientation == Orientation.Horizontal));
+        // The line of its overview only scrolls.
+        var overview = timeline.FindControl<TimelineOverview>("Overview")!;
+        HeadlessTestHelpers.Click(_window.Window, overview.TranslatePoint(new Point(overview.Bounds.Width / 2, overview.Bounds.Height - 5), _window.Window)!.Value);
         HeadlessTestHelpers.Settle();
         Assert.That(TakeAsked(), Is.Empty);
 

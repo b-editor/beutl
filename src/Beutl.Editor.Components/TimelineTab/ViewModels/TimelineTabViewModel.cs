@@ -778,6 +778,13 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
     internal void ResetZoom() => SetScaleAroundPlayhead(1);
 
+    // Where the scene ends, or the last element if that is later.
+    internal MediaTime GetContentEnd()
+    {
+        MediaTime end = Scene.Start.Value + Scene.Duration.Value;
+        return MaximumTime.Value > end ? MaximumTime.Value : end;
+    }
+
     private void FitScene() => RequestFit(new TimeRange(Scene.Start.Value, Scene.Duration.Value), null);
 
     // From the first selected element's start to the last one's end, and the topmost one's layer.
