@@ -3,6 +3,7 @@
 #include <cctype>
 #include <cstring>
 #include <mutex>
+#include <random>
 #include <regex>
 
 #ifdef _WIN32
@@ -68,6 +69,9 @@ API Peer *beutl_rtc_create(const char *sdp, int hdr, int relayOnly, const IceSer
     try {
         auto peer = connect(relayOnly, servers, count, token, callback);
         rtc::Description offer(sdp, "offer");
+        // The clocks of both tracks begin at the same second, so that the receiver can tell which picture belongs to a sound. At random,
+        // as RFC 3550 asks, and with some hours left before the one of the video starts again from zero.
+        const uint32_t start = std::random_device{}() % 36000;
         for (int i = 0; i < offer.mediaCount(); ++i) {
             auto offered = offer.media(i);
             const auto entry = std::get_if<rtc::Description::Media *>(&offered);
@@ -92,6 +96,7 @@ API Peer *beutl_rtc_create(const char *sdp, int hdr, int relayOnly, const IceSer
             const auto ssrc = nextSsrc();
             media.addSSRC(ssrc, "beutl-preview", "beutl-preview", video ? "video" : "audio");
             auto rtp = std::make_shared<rtc::RtpPacketizationConfig>(ssrc, "beutl-preview", uint8_t(payload), video ? 90000 : 48000);
+            rtp->startTimestamp = rtp->timestamp = start * rtp->clockRate;
             // Advertise only extensions whose values we actually send.
             for (int id : media.extIds()) {
                 const auto uri = media.extMap(id)->uri;
