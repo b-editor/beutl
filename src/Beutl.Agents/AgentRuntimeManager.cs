@@ -16,8 +16,9 @@ public sealed record AgentTurnCallbacks(
     // the token given to Permission is cancelled, so the prompt can show that answer. Called on the answering thread.
     public Action<AgentPermissionRequest, AgentPermissionDecision>? PermissionAnsweredElsewhere { get; init; }
 
-    // Told when another party answered a question first (AnswerQuestion), as PermissionAnsweredElsewhere.
-    public Action<AgentUserQuestionRequest, IReadOnlyDictionary<string, string[]>>? QuestionAnsweredElsewhere { get; init; }
+    // Told when another party answered a question first (AnswerQuestion), as PermissionAnsweredElsewhere. The answers are
+    // null when the question was answered and nobody here knows with what.
+    public Action<AgentUserQuestionRequest, IReadOnlyDictionary<string, string[]>?>? QuestionAnsweredElsewhere { get; init; }
 }
 
 public sealed partial class AgentRuntimeManager : IAgentRuntime, IAsyncDisposable

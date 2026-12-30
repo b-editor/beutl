@@ -599,7 +599,11 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
                         new RemotePermissionResponseParams(owner.ProjectId, ThreadId.ToString("D"), permission.RequestId, ToRemote(decision))));
                     break;
                 case AgentPermissionResolved resolved:
-                    if (Settle(resolved.RequestId) is AgentPermissionRequest asked) callbacks.PermissionAnsweredElsewhere?.Invoke(asked, resolved.Decision);
+                    Settle(resolved.RequestId, asked =>
+                    {
+                        if (asked is AgentPermissionRequest permission)
+                            callbacks.PermissionAnsweredElsewhere?.Invoke(permission, resolved.Decision);
+                    });
                     break;
                 case AgentUserQuestionRequested { Request: { } question }:
                     _ = AskAsync(question.RequestId, question, token => callbacks.Question(question, token), answers => (
@@ -607,7 +611,13 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
                         new RemoteQuestionAnswerParams(owner.ProjectId, ThreadId.ToString("D"), question.RequestId, answers)));
                     break;
                 case AgentUserQuestionResolved resolved:
-                    Settle(resolved.RequestId);
+                    Settle(resolved.RequestId, resolved.Answered
+                        ? asked =>
+                        {
+                            if (asked is AgentUserQuestionRequest question)
+                                callbacks.QuestionAnsweredElsewhere?.Invoke(question, null);
+                        }
+                    : null);
                     break;
                 case AgentTurnCompleted:
                     Completion.TrySetResult(new AgentTurnSummary(Id, AgentTurnStatus.Completed));
@@ -630,8 +640,11 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
             try
             {
                 TAnswer given = await Task.Run(() => ask(settled.Token)).ConfigureAwait(false);
-                // It shows as answered already.
-                lock (owner._gate) _open.Remove(requestId);
+                // It shows as answered already. When it was settled over there meanwhile, nothing goes back.
+                lock (owner._gate)
+                {
+                    if (!_open.Remove(requestId)) return;
+                }
                 (string method, TParams parameters) = answer(given);
                 await owner.TellAsync(RemoteThreadWriteMethods.Capability, method, parameters, owner._leaving.Token).ConfigureAwait(false);
             }
@@ -644,13 +657,20 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
             }
         }
 
-        private object? Settle(string requestId)
+        // Under _gate. Tells first, so the card shows what was answered before the cancelled token closes it.
+        private void Settle(string requestId, Action<object>? told = null)
         {
-            if (!_open.Remove(requestId, out (CancellationTokenSource Settled, object Request) open)) return null;
+            if (!_open.Remove(requestId, out (CancellationTokenSource Settled, object Request) open)) return;
 
-            // Whoever waits for the token goes on with other things right away.
-            _ = open.Settled.CancelAsync();
-            return open.Request;
+            try
+            {
+                told?.Invoke(open.Request);
+            }
+            finally
+            {
+                // Whoever waits for the token goes on with other things right away.
+                _ = open.Settled.CancelAsync();
+            }
         }
 
         public void Dispose()

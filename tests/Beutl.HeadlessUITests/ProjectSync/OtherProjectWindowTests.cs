@@ -302,9 +302,222 @@ public sealed class OtherProjectWindowTests
         }
 
         await SyncedWindow.UntilAsync(() => !Agents.HasActivePermission, "The question stays.");
+        AgentPermissionItem permission = Agents.Timeline.OfType<AgentPermissionItem>().Single();
+        Assert.That(permission.ResolutionText, Is.EqualTo(isAnsweredHere
+            ? $"{AgentStrings.AllowOnce} · {request.ToolName}"
+            : $"{AgentStrings.RejectOnce} · {request.ToolName}"));
         Operated.Finish(thread, "Done.");
         await sending;
         Assert.That(Operated.Asked.OfType<RemotePermissionResponseParams>().Count(), Is.EqualTo(isAnsweredHere ? 1 : 0));
+    }
+
+    // Answered on the computer that has the project, while the card shows here.
+    [AvaloniaTest]
+    public async Task A_question_answered_over_there_shows_answered_here()
+    {
+        await OpenAsync();
+        Agents.Prompt = "Prepare a title";
+        Task sending = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        Guid thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId);
+        AgentUserQuestionRequest request = Operated.AskQuestion(thread, new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")]));
+        await SyncedWindow.UntilAsync(() => Agents.HasActiveQuestion, "Nobody is asked.");
+
+        Operated.SetState(thread, RemoteAgentState.Working);
+        Operated.Tell(new AgentUserQuestionResolved(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow, request.RequestId, Answered: true));
+
+        await SyncedWindow.UntilAsync(
+            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Any(), "The question stays.");
+        AgentQuestionItem card = Agents.Timeline.OfType<AgentQuestionItem>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.ResolutionText, Is.EqualTo(AgentStrings.Answered));
+            Assert.That(card.WasAnswered, Is.True);
+        });
+
+        Operated.Finish(thread, "Done.");
+        await sending;
+        Assert.That(Operated.Asked.OfType<RemoteQuestionAnswerParams>(), Is.Empty);
+
+        await Agents.NewThreadAsync();
+        await Agents.SelectThreadAsync(Agents.Threads.Single(known => known.Id == thread));
+        await SyncedWindow.UntilAsync(() => Agents.Timeline.OfType<AgentQuestionItem>().Any(), "The question does not show again.");
+        Assert.That(Agents.Timeline.OfType<AgentQuestionItem>().Single().ResolutionText, Is.EqualTo(AgentStrings.Answered));
+    }
+
+    // Skipped over there, or the turn ended before it was answered.
+    [AvaloniaTest]
+    public async Task A_question_resolved_over_there_without_an_answer_shows_closed()
+    {
+        await OpenAsync();
+        Agents.Prompt = "Prepare a title";
+        Task sending = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        Guid thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId);
+        AgentUserQuestionRequest request = Operated.AskQuestion(thread, new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")]));
+        await SyncedWindow.UntilAsync(() => Agents.HasActiveQuestion, "Nobody is asked.");
+
+        Operated.SetState(thread, RemoteAgentState.Working);
+        Operated.Tell(new AgentUserQuestionResolved(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow, request.RequestId, Answered: false));
+
+        await SyncedWindow.UntilAsync(
+            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Any(), "The question stays.");
+        AgentQuestionItem card = Agents.Timeline.OfType<AgentQuestionItem>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.ResolutionText, Is.EqualTo(AgentStrings.RequestClosed));
+            Assert.That(card.WasAnswered, Is.False);
+        });
+
+        Operated.Finish(thread, "Done.");
+        await sending;
+        Assert.That(Operated.Asked.OfType<RemoteQuestionAnswerParams>(), Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public async Task A_question_answered_over_there_leaves_another_one_open_here()
+    {
+        await OpenAsync();
+        Agents.Prompt = "Prepare a title";
+        Task sending = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        Guid thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId);
+        AgentUserQuestionRequest first = Operated.AskQuestion(thread, new AgentQuestion("first", "First?", [new("One"), new("Two")]));
+        await SyncedWindow.UntilAsync(() => Agents.HasActiveQuestion, "Nobody is asked.");
+        int activeQuestionChanges = 0;
+        void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(AgentTabViewModel.ActiveQuestion))
+                Interlocked.Increment(ref activeQuestionChanges);
+        }
+
+        Agents.PropertyChanged += OnChanged;
+        AgentUserQuestionRequest second;
+        try
+        {
+            second = Operated.AskQuestion(thread, new AgentQuestion("second", "Second?", [new("Blue"), new("Red")]));
+            await SyncedWindow.UntilAsync(() => Volatile.Read(ref activeQuestionChanges) > 0, "The second question does not show.");
+        }
+        finally
+        {
+            Agents.PropertyChanged -= OnChanged;
+        }
+
+        Operated.SetState(thread, RemoteAgentState.Working);
+        Operated.Tell(new AgentUserQuestionResolved(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow, first.RequestId, Answered: true));
+        await SyncedWindow.UntilAsync(
+            () => Agents.ActiveQuestion?.RequestId == second.RequestId && Agents.Timeline.OfType<AgentQuestionItem>().Any(), "The first question stays.");
+        AgentQuestionItem firstCard = Agents.Timeline.OfType<AgentQuestionItem>().Single();
+        AgentQuestionItem secondCard = Agents.ActiveQuestion!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstCard.RequestId, Is.EqualTo(first.RequestId));
+            Assert.That(firstCard.ResolutionText, Is.EqualTo(AgentStrings.Answered));
+            Assert.That(secondCard.RequestId, Is.EqualTo(second.RequestId));
+            Assert.That(secondCard.IsPending, Is.True);
+        });
+
+        secondCard.Questions[0].SelectedIndex = 0;
+        secondCard.Advance();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteQuestionAnswerParams>().Any(), "The answer does not arrive.");
+        RemoteQuestionAnswerParams sent = Operated.Asked.OfType<RemoteQuestionAnswerParams>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(sent.RequestId, Is.EqualTo(second.RequestId));
+            Assert.That(sent.Answers["second"], Is.EqualTo(new[] { "Blue" }));
+        });
+
+        Operated.Finish(thread, "Done.");
+        await sending;
+        await SyncedWindow.UntilAsync(
+            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Count() == 2, "The second question stays.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Operated.Asked.OfType<RemoteQuestionAnswerParams>().Count(), Is.EqualTo(1));
+            Assert.That(Agents.Timeline.OfType<AgentQuestionItem>().Single(item => item.RequestId == first.RequestId).ResolutionText,
+                Is.EqualTo(AgentStrings.Answered));
+            Assert.That(Agents.Timeline.OfType<AgentQuestionItem>().Single(item => item.RequestId == second.RequestId).ResolutionText,
+                Is.EqualTo($"{AgentStrings.Answered} · Blue"));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_question_half_filled_here_is_cleared_of_its_secret_when_answered_over_there()
+    {
+        await OpenAsync();
+        Agents.Prompt = "Prepare a title";
+        Task sending = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        Guid thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId);
+        AgentUserQuestionRequest request = Operated.AskQuestion(thread,
+            new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")]),
+            new AgentQuestion("label", "Name?"),
+            new AgentQuestion("secret", "Secret?", IsSecret: true));
+        await SyncedWindow.UntilAsync(() => Agents.HasActiveQuestion, "Nobody is asked.");
+        AgentQuestionItem question = Agents.ActiveQuestion!;
+        question.Questions[0].SelectedIndex = 1;
+        question.Advance();
+        question.Questions[1].Text = "Opening";
+        question.Advance();
+        question.Questions[2].Text = "hunter2";
+        Assert.That((question.IsPending, question.Questions[2].Text), Is.EqualTo((true, "hunter2")));
+
+        Operated.SetState(thread, RemoteAgentState.Working);
+        Operated.Tell(new AgentUserQuestionResolved(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow, request.RequestId, Answered: true));
+
+        await SyncedWindow.UntilAsync(
+            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Any(), "The question stays.");
+        AgentQuestionItem card = Agents.Timeline.OfType<AgentQuestionItem>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.ResolutionText, Is.EqualTo(AgentStrings.Answered));
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.Questions[2].Text, Is.Null);
+        });
+
+        Operated.Finish(thread, "Done.");
+        await sending;
+        Assert.That(Operated.Asked.OfType<RemoteQuestionAnswerParams>(), Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public async Task A_question_answered_here_shows_the_summary_and_is_sent_once()
+    {
+        await OpenAsync();
+        Agents.Prompt = "Prepare a title";
+        Task sending = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteThreadSendParams>().Any(), "Nothing was sent.");
+        Guid thread = Guid.Parse(Operated.Asked.OfType<RemoteThreadSendParams>().Single().ThreadId);
+        AgentUserQuestionRequest request = Operated.AskQuestion(thread, new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")]));
+        await SyncedWindow.UntilAsync(() => Agents.HasActiveQuestion, "Nobody is asked.");
+        AgentQuestionItem question = Agents.ActiveQuestion!;
+        question.Questions[0].SelectedIndex = 1;
+        question.Advance();
+
+        await SyncedWindow.UntilAsync(() => Operated.Asked.OfType<RemoteQuestionAnswerParams>().Any(), "The answer does not arrive.");
+        await SyncedWindow.UntilAsync(
+            () => !Agents.HasActiveQuestion && Agents.Timeline.OfType<AgentQuestionItem>().Any(), "The question stays.");
+        RemoteQuestionAnswerParams sent = Operated.Asked.OfType<RemoteQuestionAnswerParams>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(sent.RequestId, Is.EqualTo(request.RequestId));
+            Assert.That(sent.Answers["color"], Is.EqualTo(new[] { "Red" }));
+        });
+
+        Operated.Finish(thread, "Done.");
+        await sending;
+        AgentQuestionItem card = Agents.Timeline.OfType<AgentQuestionItem>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(card, Is.SameAs(question));
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.Answered} · Red"));
+            Assert.That(Operated.Asked.OfType<RemoteQuestionAnswerParams>().Count(), Is.EqualTo(1));
+        });
     }
 
     [AvaloniaTest]
