@@ -192,6 +192,8 @@ public partial class DelayAnimationEffect : FilterEffect
         private MediaTime _globalTime;
         private bool _disableResourceShare;
         private CompositionConditions _conditions = CompositionConditions.Default;
+        private MediaTime _childGlobalTime;
+        private CompositionConditions _childConditions = CompositionConditions.Default;
         private long _fontRevision;
         private readonly List<FilterEffect.Resource> _delayedResources = [];
 
@@ -222,7 +224,8 @@ public partial class DelayAnimationEffect : FilterEffect
             ResourceReconciler.ReconcileValue(this, context, typed.Unit, ref _unit, ref versionBumped);
             ResourceReconciler.ReconcileValue(this, context, typed.Order, ref _order, ref versionBumped);
             ResourceReconciler.ReconcileValue(this, context, typed.RandomSeed, ref _randomSeed, ref versionBumped);
-            ResourceReconciler.ReconcileChild(this, context, typed.Effect, ref _effect, ref versionBumped);
+            ResourceReconciler.ReconcileChildWithClock(this, context, typed.Effect, ref _effect, ref versionBumped,
+                out StandInClock? effectClock);
             if (_delayedResources.Count > 0 && _delayedResources[0].GetOriginal() != Effect?.GetOriginal())
             {
                 foreach (var r in _delayedResources)
@@ -232,10 +235,16 @@ public partial class DelayAnimationEffect : FilterEffect
 
             MediaTime oldTime = _globalTime;
             CompositionConditions oldConditions = _conditions;
+            MediaTime oldChildTime = _childGlobalTime;
+            CompositionConditions oldChildConditions = _childConditions;
             long oldFontRevision = _fontRevision;
             _globalTime = context.Time;
             _disableResourceShare = context.DisableResourceShare;
             _conditions = context.Conditions;
+            _childGlobalTime = effectClock?.Time ?? context.Time;
+            _childConditions = effectClock is { } clock
+                ? context.Conditions with { Substitution = clock.Substitution }
+                : context.Conditions;
             _fontRevision = context.Fonts?.Revision ?? 0;
 
             // Catalog and proxy changes must invalidate the cached delayed targets.
@@ -243,8 +252,9 @@ public partial class DelayAnimationEffect : FilterEffect
                 || oldConditions.PreferredProxyPreset != _conditions.PreferredProxyPreset
                 || !ReferenceEquals(oldConditions.Fonts, _conditions.Fonts)
                 || !ReferenceEquals(oldConditions.Decoders, _conditions.Decoders)
+                || !ReferenceEquals(oldChildConditions.Substitution, _childConditions.Substitution)
                 || oldFontRevision != _fontRevision;
-            if (!versionBumped && (oldTime != _globalTime || selectionChanged))
+            if (!versionBumped && (oldTime != _globalTime || oldChildTime != _childGlobalTime || selectionChanged))
             {
                 Version++;
             }
@@ -273,10 +283,10 @@ public partial class DelayAnimationEffect : FilterEffect
             FilterEffect childEffect = Effect.RequireOriginal();
 
             context.CustomEffect(
-                (owner: (DelayAnimationEffect)RequireOriginal(), delay: Delay, delayMode: DelayMode, unit: Unit, order: Order, randomSeed: RandomSeed, globalTime: GlobalTime,
+                (owner: (DelayAnimationEffect)RequireOriginal(), delay: Delay, delayMode: DelayMode, unit: Unit, order: Order, randomSeed: RandomSeed, globalTime: _childGlobalTime,
                  childEffect, cache: DelayedResources,
                  disableResourceShare: DisableResourceShare,
-                 conditions: _conditions),
+                 conditions: _childConditions),
                 ApplyDelayed,
                 CustomFilterEffectOptions.AcceptsMaterializedTargets);
         }

@@ -79,6 +79,7 @@ public partial class SceneNode : GraphNode
             {
                 DisableResourceShare = context.DisableResourceShare,
                 Conditions = context.Conditions,
+                StandInTimeOffset = context.StandInTimeOffset,
             };
 
             // A scene that contains this graph draws one copy of itself here, as the scene element does.

@@ -25,6 +25,7 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
             owner as IHierarchical);
 
         ExpressionContext expressionContext;
+        bool created = false;
         if (context is ExpressionContext ec)
         {
             if (ec.IsEvaluating(property))
@@ -42,16 +43,19 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
                 PreviewTimeRange = context.PreviewTimeRange,
                 Substitution = context.Substitution
             };
+            created = true;
         }
 
         IProperty previousProperty = expressionContext.CurrentProperty;
         expressionContext.CurrentProperty = property;
         expressionContext.BeginEvaluation(property);
+        bool evaluated = false;
         try
         {
             T result = RequireFinite(Expression.Evaluate(expressionContext));
             ClearError();
             value = coerce(property, result);
+            evaluated = true;
             return true;
         }
         catch (ExpressionException ex)
@@ -64,6 +68,10 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
         {
             expressionContext.EndEvaluation(property);
             expressionContext.CurrentProperty = previousProperty;
+            if (!evaluated)
+                expressionContext.StandInClock = null;
+            if (created)
+                context.StandInClock = expressionContext.StandInClock;
         }
     }
 

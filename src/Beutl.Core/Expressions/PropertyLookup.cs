@@ -88,8 +88,19 @@ public class PropertyLookup(ICoreObject root)
     {
         if (context.Substitution is { } substitution && substitution.FindStandIn(id, propertyName) is { } property)
         {
-            var standInContext = new EvaluationContext(context.Time + substitution.TimeOffset) { Substitution = substitution.Outer };
-            return TryReadValue(property, standInContext, out value);
+            var standInContext = new EvaluationContext(context.Time + substitution.TimeOffset)
+            {
+                Substitution = substitution.Outer,
+            };
+            if (!TryReadValue(property, standInContext, out value))
+                return false;
+
+            if (value is not null && value is not string && !value.GetType().IsValueType)
+            {
+                context.StandInClock = standInContext.StandInClock
+                    ?? new StandInClock(standInContext.Time, standInContext.Substitution);
+            }
+            return true;
         }
 
         value = default;

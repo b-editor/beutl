@@ -611,9 +611,12 @@ public sealed partial class FilterEffectContext : IDisposable
         FilterEffect.Resource? evaluated = null;
         try
         {
-            if (execution.Instance?.Time is { } time
-                && source.EvaluationContext is { } evaluation && time != evaluation.Time)
-                evaluated = source.RequireOriginal().ToResource(evaluation.WithTime(time));
+            if (execution.Instance?.Time is { } time && source.EvaluationContext is { } evaluation)
+            {
+                MediaTime sampleTime = time + (evaluation.StandInTimeOffset ?? MediaTime.Zero);
+                if (sampleTime != evaluation.Time)
+                    evaluated = source.RequireOriginal().ToResource(evaluation.WithTime(sampleTime));
+            }
             execution.Continuation!.ApplyTo(execution.Targets, execution.Instance, evaluated ?? source);
         }
         finally { evaluated?.Dispose(); }

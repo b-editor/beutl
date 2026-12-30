@@ -40,6 +40,7 @@ internal class NodeGraphFilterEffectRenderNode(NodeGraphFilterEffect.Resource re
             _compositionContext.Time = graphResource.LastTime;
             _compositionContext.DisplayTime = graphResource.EvaluationContext?.DisplayTime;
             _compositionContext.DisableResourceShare = graphResource.DisableResourceShare;
+            _compositionContext.StandInTimeOffset = graphResource.EvaluationContext?.StandInTimeOffset;
             _compositionContext.Conditions = (graphResource.EvaluationContext?.Conditions ?? CompositionConditions.Default) with
             {
                 PreferProxy = graphResource.PreferProxy,

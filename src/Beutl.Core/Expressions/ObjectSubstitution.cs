@@ -15,3 +15,6 @@ internal sealed class ObjectSubstitution(
 
     internal ObjectSubstitution? Outer => outer;
 }
+
+// Where a value that a stand-in gave was finally found: the clock of the scene it belongs to and the substitution active there.
+internal readonly record struct StandInClock(MediaTime Time, ObjectSubstitution? Substitution);

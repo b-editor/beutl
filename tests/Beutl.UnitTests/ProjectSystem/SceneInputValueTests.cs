@@ -9,8 +9,11 @@ using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Rendering.Requests;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
 using Beutl.Language;
+using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.NodeGraph;
@@ -20,6 +23,7 @@ using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.UnitTests.Engine.Graphics.Rendering;
 using Beutl.UnitTests.TestInfrastructure;
+using SkiaSharp;
 
 namespace Beutl.UnitTests.ProjectSystem;
 
@@ -96,6 +100,547 @@ public class SceneInputValueTests
             DrawableResource(compositor.EvaluateGraphics(MediaTime.Zero), drawable).Frame!.Value, follower);
 
         Assert.That((shown.Width, shown.Height), Is.EqualTo((111f, 20f)));
+    }
+
+    [Test]
+    public void A_brush_from_a_placement_runs_its_keyframes_on_the_placement_clock()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
+        SceneInput input = AddInput(inner, "Fill", sceneHolder, nameof(RectShape.Fill));
+        var follower = new RectShape
+        {
+            Fill = { Expression = new ReferenceExpression<Brush?>(sceneHolder.Id.Value, nameof(RectShape.Fill)) }
+        };
+        AddElement(inner, follower, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var brush = new SolidColorBrush();
+        brush.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        var placementHolder = new RectShape { Fill = { Value = brush } };
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Fill))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(5));
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+        Brush.Resource fill = ShapeResource(innerFrame, follower).Fill!;
+
+        Assert.That(fill.Opacity, Is.EqualTo(30).Within(0.01),
+            "Placement at 2 s, frame at 5 s, opacity 0 to 100 over 10 s is 30.");
+    }
+
+    [Test]
+    public void Keyframes_on_an_object_nested_in_a_brush_from_a_placement_run_on_the_placement_clock()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
+        SceneInput input = AddInput(inner, "Fill", sceneHolder, nameof(RectShape.Fill));
+        var follower = new RectShape
+        {
+            Fill = { Expression = new ReferenceExpression<Brush?>(sceneHolder.Id.Value, nameof(RectShape.Fill)) }
+        };
+        AddElement(inner, follower, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var brush = new LinearGradientBrush();
+        brush.GradientStops.Add(new GradientStop(Colors.Red, 0));
+        brush.GradientStops.Add(new GradientStop(Colors.Blue, 1));
+        var transform = new TranslateTransform();
+        transform.X.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        brush.Transform.Value = transform;
+        var placementHolder = new RectShape { Fill = { Value = brush } };
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Fill))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(5));
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+        var fill = (LinearGradientBrush.Resource)ShapeResource(innerFrame, follower).Fill!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fill.Transform!.Matrix.M31, Is.EqualTo(30f).Within(0.01f),
+                "The brush transform counts from the placed element's start 2 s.");
+        });
+    }
+
+    [Test]
+    public void Two_placements_with_different_starts_keep_their_own_clocks_when_evaluated_twice()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
+        SceneInput input = AddInput(inner, "Fill", sceneHolder, nameof(RectShape.Fill));
+        var follower = new RectShape
+        {
+            Fill = { Expression = new ReferenceExpression<Brush?>(sceneHolder.Id.Value, nameof(RectShape.Fill)) }
+        };
+        AddElement(inner, follower, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        Brush BrushAt(float first)
+        {
+            var brush = new SolidColorBrush();
+            brush.Opacity.SetKeyFrameAnimation(CreateAnimation(first, first + 100, 10));
+            return brush;
+        }
+
+        var firstHolder = new RectShape { Fill = { Value = BrushAt(0) } };
+        var secondHolder = new RectShape { Fill = { Value = BrushAt(0) } };
+        var (_, firstDrawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10), zIndex: 0,
+            values: [CreateValue(input.Id.Value, firstHolder, nameof(RectShape.Fill))]);
+        var (_, secondDrawable) = AddPlacement(outer, inner, Seconds(4), Seconds(10), zIndex: 1,
+            values: [CreateValue(input.Id.Value, secondHolder, nameof(RectShape.Fill))]);
+
+        using var compositor = CreateCompositor(outer);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            CompositionFrame frame = compositor.EvaluateGraphics(Seconds(5));
+            CompositionFrame firstFrame = DrawableResource(frame, firstDrawable).Frame!.Value;
+            CompositionFrame secondFrame = DrawableResource(frame, secondDrawable).Frame!.Value;
+            Assert.Multiple(() =>
+            {
+                Assert.That(ShapeResource(firstFrame, follower).Fill!.Opacity, Is.EqualTo(30).Within(0.01),
+                    $"Pass {pass}: the placement at 2 s is 3 s into its brush.");
+                Assert.That(ShapeResource(secondFrame, follower).Fill!.Opacity, Is.EqualTo(10).Within(0.01),
+                    $"Pass {pass}: the placement at 4 s is 1 s into its brush.");
+            });
+        }
+    }
+
+    [Test]
+    public void A_scene_animated_brush_stays_on_the_scene_clock_beside_a_placement_brush()
+    {
+        Scene inner = NewScene("inner", start: Seconds(5));
+        var placedHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
+        SceneInput placedInput = AddInput(inner, "Placed", placedHolder, nameof(RectShape.Fill));
+        var sceneHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
+        var sceneBrush = (SolidColorBrush)sceneHolder.Fill.Value!;
+        sceneBrush.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        AddInput(inner, "Scene", sceneHolder, nameof(RectShape.Fill));
+        var placedFollower = new RectShape
+        {
+            Fill = { Expression = new ReferenceExpression<Brush?>(placedHolder.Id.Value, nameof(RectShape.Fill)) }
+        };
+        var sceneFollower = new RectShape
+        {
+            Fill = { Expression = new ReferenceExpression<Brush?>(sceneHolder.Id.Value, nameof(RectShape.Fill)) }
+        };
+        AddElement(inner, placedFollower, Seconds(5), Seconds(10));
+        AddElement(inner, sceneFollower, Seconds(5), Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementBrush = new SolidColorBrush();
+        placementBrush.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        var placementHolder = new RectShape { Fill = { Value = placementBrush } };
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10), offset: Seconds(1),
+            values: [CreateValue(placedInput.Id.Value, placementHolder, nameof(RectShape.Fill))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(5));
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(ShapeResource(innerFrame, placedFollower).Fill!.Opacity, Is.EqualTo(30).Within(0.01),
+                "The placement brush counts from the placed element's start 2 s.");
+            Assert.That(ShapeResource(innerFrame, sceneFollower).Fill!.Opacity, Is.EqualTo(90).Within(0.01),
+                "The scene input's brush counts from the scene start 5 s at inner time 9 s.");
+        });
+    }
+
+    [Test]
+    public void An_inner_object_reached_through_inner_references_keeps_the_inner_clock_beside_a_substitution()
+    {
+        Scene inner = NewScene("inner", start: Seconds(5));
+        var placedHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
+        SceneInput placedInput = AddInput(inner, "Placed", placedHolder, nameof(RectShape.Fill));
+        var ownShape = new RectShape();
+        var ownBrush = new SolidColorBrush();
+        ownBrush.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        ownShape.Fill.Value = ownBrush;
+        AddElement(inner, ownShape, Seconds(5), Seconds(10));
+        var innerLink = new RectShape
+        {
+            Fill = { Expression = new ReferenceExpression<Brush?>(ownShape.Id.Value, nameof(RectShape.Fill)) }
+        };
+        var directFollower = new RectShape
+        {
+            Fill = { Expression = new ReferenceExpression<Brush?>(ownShape.Id.Value, nameof(RectShape.Fill)) }
+        };
+        var chainedFollower = new RectShape
+        {
+            Fill = { Expression = new ReferenceExpression<Brush?>(innerLink.Id.Value, nameof(RectShape.Fill)) }
+        };
+        AddElement(inner, innerLink, Seconds(5), Seconds(10));
+        AddElement(inner, directFollower, Seconds(5), Seconds(10));
+        AddElement(inner, chainedFollower, Seconds(5), Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementBrush = new SolidColorBrush();
+        placementBrush.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        var placementHolder = new RectShape { Fill = { Value = placementBrush } };
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10), offset: Seconds(1),
+            values: [CreateValue(placedInput.Id.Value, placementHolder, nameof(RectShape.Fill))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(5));
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(ShapeResource(innerFrame, directFollower).Fill!.Opacity, Is.EqualTo(40).Within(0.01),
+                "The inner scene's own brush counts from its element start 5 s at inner time 9 s.");
+            Assert.That(ShapeResource(innerFrame, chainedFollower).Fill!.Opacity, Is.EqualTo(40).Within(0.01),
+                "A reference chain through an inner object keeps the inner clock too.");
+        });
+    }
+
+    [Test]
+    public void A_property_after_a_stand_in_object_is_evaluated_with_the_inner_clock_again()
+    {
+        Scene inner = NewScene("inner", start: Seconds(5));
+        var fillHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
+        SceneInput fillInput = AddInput(inner, "Fill", fillHolder, nameof(RectShape.Fill));
+        var widthHolder = new RectShape { Width = { Value = 0 } };
+        widthHolder.Width.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        AddInput(inner, "Width", widthHolder, nameof(RectShape.Width));
+        var follower = new RectShape
+        {
+            Fill = { Expression = new ReferenceExpression<Brush?>(fillHolder.Id.Value, nameof(RectShape.Fill)) },
+            Width = { Expression = new ReferenceExpression<float>(widthHolder.Id.Value, nameof(RectShape.Width)) }
+        };
+        AddElement(inner, follower, Seconds(5), Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementBrush = new SolidColorBrush();
+        placementBrush.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        var placementHolder = new RectShape { Fill = { Value = placementBrush } };
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10),
+            [CreateValue(fillInput.Id.Value, placementHolder, nameof(RectShape.Fill))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(5));
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+        RectShape.Resource shown = ShapeResource(innerFrame, follower);
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown.Fill!.Opacity, Is.EqualTo(30).Within(0.01),
+                "The placement brush counts from the placed element's start 2 s.");
+            Assert.That(shown.Width, Is.EqualTo(80).Within(0.01),
+                "The width after it still counts from the scene start 5 s at inner time 8 s.");
+        });
+    }
+
+    [Test]
+    public void An_object_from_a_placement_looks_as_it_does_directly_in_the_outer_scene()
+    {
+        MediaTime[] elementStarts = [MediaTime.Zero, Seconds(2), Seconds(2.01)];
+        MediaTime[] innerStarts = [MediaTime.Zero, Seconds(5)];
+        MediaTime[] offsets = [MediaTime.Zero, Seconds(1)];
+        double[] localTimes = [0, 0.5, 1, 2, 3, 4, 6];
+
+        foreach (MediaTime elementStart in elementStarts)
+            foreach (MediaTime innerStart in innerStarts)
+                foreach (MediaTime offset in offsets)
+                    foreach (bool nested in new[] { false, true })
+                    {
+                        Scene inner = NewScene("inner", start: innerStart);
+                        var sceneHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
+                        SceneInput innerInput = AddInput(inner, "Fill", sceneHolder, nameof(RectShape.Fill));
+                        var follower = new RectShape
+                        {
+                            Fill = { Expression = new ReferenceExpression<Brush?>(sceneHolder.Id.Value, nameof(RectShape.Fill)) }
+                        };
+                        AddElement(inner, follower, innerStart, Seconds(20));
+
+                        Scene outer = NewScene("outer");
+                        var offsetHolder = new RectShape();
+                        offsetHolder.Width.SetKeyFrameAnimation(CreateKeys((1, 0.1f), (3, 0.5f), (5, 0.9f)));
+                        AddElement(outer, offsetHolder, elementStart, Seconds(20), zIndex: 2);
+                        SceneDrawable placementDrawable;
+                        SceneDrawable? middleInnerDrawable = null;
+                        if (nested)
+                        {
+                            Scene middle = NewScene("middle");
+                            AddProject(outer, middle, inner);
+                            var middleHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
+                            SceneInput middleInput = AddInput(middle, "Fill", middleHolder, nameof(RectShape.Fill));
+                            var middleValueHolder = new RectShape
+                            {
+                                Fill = { Expression = new ReferenceExpression<Brush?>(middleHolder.Id.Value, nameof(RectShape.Fill)) }
+                            };
+                            (_, middleInnerDrawable) = AddPlacement(middle, inner, MediaTime.Zero, Seconds(20),
+                                [CreateValue(innerInput.Id.Value, middleValueHolder, nameof(RectShape.Fill))]);
+                            var outerHolder = new RectShape { Fill = { Value = CreateRuleBrush(offsetHolder.Id.Value) } };
+                            (_, placementDrawable) = AddPlacement(outer, middle, elementStart, Seconds(20), offset: offset,
+                                values: [CreateValue(middleInput.Id.Value, outerHolder, nameof(RectShape.Fill))]);
+                        }
+                        else
+                        {
+                            AddProject(outer, inner);
+                            var placementHolder = new RectShape { Fill = { Value = CreateRuleBrush(offsetHolder.Id.Value) } };
+                            (_, placementDrawable) = AddPlacement(outer, inner, elementStart, Seconds(20), offset: offset,
+                                values: [CreateValue(innerInput.Id.Value, placementHolder, nameof(RectShape.Fill))]);
+                        }
+
+                        var directShape = new RectShape { Fill = { Value = CreateRuleBrush(offsetHolder.Id.Value) } };
+                        AddElement(outer, directShape, elementStart, Seconds(20), zIndex: 1);
+
+                        using var compositor = CreateCompositor(outer);
+                        foreach (double localTime in localTimes)
+                        {
+                            MediaTime frameTime = elementStart + Seconds(localTime);
+                            string combination =
+                                $"start={elementStart.ToSeconds():0.###}s innerStart={innerStart.ToSeconds():0}s "
+                                + $"offset={offset.ToSeconds():0}s nested={nested} local={localTime}s";
+                            CompositionFrame frame;
+                            try
+                            {
+                                frame = compositor.EvaluateGraphics(frameTime);
+                            }
+                            catch (Exception ex)
+                            {
+                                throw new AssertionException($"{combination}: evaluating the frame failed: {ex.Message}", ex);
+                            }
+                            CompositionFrame innerFrame;
+                            if (nested)
+                            {
+                                CompositionFrame middleFrame = DrawableResource(frame, placementDrawable).Frame!.Value;
+                                innerFrame = DrawableResource(middleFrame, middleInnerDrawable!).Frame!.Value;
+                            }
+                            else
+                            {
+                                innerFrame = DrawableResource(frame, placementDrawable).Frame!.Value;
+                            }
+                            var placed = (LinearGradientBrush.Resource)ShapeResource(innerFrame, follower).Fill!;
+                            RectShape.Resource directResource = frame.Objects.OfType<RectShape.Resource>()
+                                .SingleOrDefault(resource => ReferenceEquals(resource.RequireOriginal(), directShape))
+                                ?? throw new AssertionException(
+                                    $"{combination}: no direct shape in the outer frame of {frame.Objects.Length} objects.");
+                            var direct = (LinearGradientBrush.Resource)directResource.Fill!;
+                            Assert.Multiple(() =>
+                            {
+                                Assert.That(placed.Opacity, Is.EqualTo(direct.Opacity).Within(0.01),
+                                    $"{combination}: opacity");
+                                Assert.That(placed.Transform!.Matrix.M31, Is.EqualTo(direct.Transform!.Matrix.M31).Within(0.01),
+                                    $"{combination}: transform");
+                                Assert.That(placed.GradientStops[0].Offset, Is.EqualTo(direct.GradientStops[0].Offset).Within(0.001f),
+                                    $"{combination}: gradient stop");
+                            });
+                        }
+                    }
+    }
+
+    [Test]
+    public void A_delayed_effect_of_a_placement_object_runs_its_copies_on_the_placement_clock()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { FilterEffect = { Value = new OpacityEffect() } };
+        SceneInput input = AddInput(inner, "Effect", sceneHolder, nameof(RectShape.FilterEffect));
+        var delay = new DelayAnimationEffect
+        {
+            Delay = { Value = 500 },
+            Effect =
+            {
+                Expression = new ReferenceExpression<FilterEffect?>(
+                    sceneHolder.Id.Value, nameof(RectShape.FilterEffect))
+            }
+        };
+        var shape = new RectShape { FilterEffect = { Value = delay } };
+        AddElement(inner, shape, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var outerOpacity = new OpacityEffect();
+        outerOpacity.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 4));
+        var placementHolder = new RectShape { FilterEffect = { Value = outerOpacity } };
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(1), Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.FilterEffect))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(3));
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+        var delayResource = (DelayAnimationEffect.Resource)ShapeResource(innerFrame, shape).FilterEffect!;
+        using (var targets = new EffectTargets { new EffectTarget(), new EffectTarget() })
+        using (var effectContext = new FilterEffectContext(new Rect(0, 0, 100, 100)))
+        {
+            effectContext.ApplyTransactional(delayResource);
+            ((IFEItem_Custom)effectContext.GetOrderedItems().Single()).Accepts(new CustomFilterEffectContext(
+                targets, new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary)));
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(delayResource.DelayedResources.Cast<OpacityEffect.Resource>().Select(resource => resource.Opacity),
+                Is.EqualTo(new[] { 50f, 37.5f }),
+                "At outer 3 s the placement brush is 2 s in; the delayed copy is half a second behind.");
+        });
+    }
+
+    [Test]
+    public void A_continuation_of_a_placement_suffix_runs_at_the_sample_time_on_the_placement_clock()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { FilterEffect = { Value = new StandInProbeEffect() } };
+        SceneInput input = AddInput(inner, "Effect", sceneHolder, nameof(RectShape.FilterEffect));
+        var prefix = new ContinuationSamplePrefixEffect { SampleTime = Seconds(2) };
+        var presenter = new FilterEffectPresenter
+        {
+            Target = { Expression = new ReferenceExpression<FilterEffect?>(sceneHolder.Id.Value, nameof(RectShape.FilterEffect)) }
+        };
+        var group = new FilterEffectGroup();
+        group.Children.Add(prefix);
+        group.Children.Add(presenter);
+        var shape = new RectShape { FilterEffect = { Value = group } };
+        AddElement(inner, shape, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var probe = new StandInProbeEffect();
+        probe.Amount.SetKeyFrameAnimation(CreateAnimation(0, 100, 4));
+        var placementHolder = new RectShape { FilterEffect = { Value = probe } };
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.FilterEffect))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(5));
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+        FilterEffect.Resource groupResource = ShapeResource(innerFrame, shape).FilterEffect!;
+        var bounds = new Rect(0, 0, 8, 8);
+        using var program = new FilterEffectContext(bounds);
+        program.Apply(groupResource);
+        using var target = new CpuRenderTarget(new PixelSize(8, 8));
+        target.Value.Canvas.Clear(SKColors.Red);
+        using var targets = new EffectTargets { new(target, bounds) };
+        using var builder = new SKImageFilterBuilder();
+        using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Delivery,
+            RenderRequestPurpose.Frame, null, targetDomain: bounds);
+        executor.Apply(program);
+        executor.Flush();
+
+        Assert.That(probe.Seen, Is.Not.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(probe.Seen.Last().Time, Is.EqualTo(Seconds(4)),
+                "Inner sample time 2 s is outer time 4 s with the placement at 2 s and the frame at 5 s.");
+            Assert.That(probe.Seen.Last().Amount, Is.EqualTo(50).Within(0.01),
+                "The outer effect's keyframes count from the placed element's start 2 s.");
+        });
+    }
+
+    [Test]
+    public void A_time_controller_target_from_a_placement_runs_on_the_placement_clock()
+    {
+        Scene inner = NewScene("inner", start: Seconds(5));
+        var sceneHolder = new DrawableBrush { Drawable = { Value = new RectShape() } };
+        SceneInput input = AddInput(inner, "Target", sceneHolder, nameof(DrawableBrush.Drawable));
+        var controller = new DrawableTimeController
+        {
+            Target =
+            {
+                Expression = new ReferenceExpression<Drawable?>(
+                    sceneHolder.Id.Value, nameof(DrawableBrush.Drawable))
+            },
+            TimeRange = { Value = new TimeRange(Seconds(5), Seconds(10)) }
+        };
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var outerShape = new RectShape();
+        outerShape.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        var outerBrush = new DrawableBrush { Drawable = { Value = outerShape } };
+        var (_, placement) = AddPlacement(outer, inner, Seconds(2), Seconds(10), offset: Seconds(1),
+            values: [CreateValue(input.Id.Value, outerBrush, nameof(DrawableBrush.Drawable))]);
+
+        MediaTime innerTime = Seconds(9);
+        ObjectSubstitution substitution = placement.CreateSubstitution(inner, Seconds(5) - innerTime, null)!;
+        var context = new CompositionContext(innerTime) { Substitution = substitution };
+        using var shown = (DrawableTimeController.Resource)controller.ToResource(context);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown.Target, Is.Not.Null);
+            Assert.That(shown.Target!.RequireOriginal(), Is.SameAs(outerShape));
+            Assert.That(((RectShape.Resource)shown.Target).Opacity, Is.EqualTo(30).Within(0.01),
+                "The target counts from the placed element's start 2 s at the outer frame 5 s.");
+        });
+    }
+
+    [Test]
+    public void A_node_graph_property_from_a_placement_runs_on_the_placement_clock()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
+        SceneInput input = AddInput(inner, "Fill", sceneHolder, nameof(RectShape.Fill));
+        var probeNode = new FilterEffectNode<StandInBrushProbeEffect>();
+        probeNode.Object.Value!.Brush.Expression =
+            new ReferenceExpression<Brush?>(sceneHolder.Id.Value, nameof(RectShape.Fill));
+        var graph = new NodeGraphFilterEffect();
+        var graphInput = new FilterEffectInputNode();
+        var graphOutput = new OutputNode();
+        graph.Model.Value!.Nodes.AddRange([graphInput, probeNode, graphOutput]);
+        graph.Model.Value.Connect(graphOutput.InputPort, graphInput.Output);
+        var shape = new RectShape { FilterEffect = { Value = graph } };
+        AddElement(inner, shape, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var placementBrush = new SolidColorBrush();
+        placementBrush.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
+        var placementHolder = new RectShape { Fill = { Value = placementBrush } };
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Fill))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(5));
+        CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
+        FilterEffect.Resource graphResource = ShapeResource(innerFrame, shape).FilterEffect!;
+        _ = ScaleRecordingTestHelper.MeasureThrough(graphResource.CreateRenderNode(), EffectiveScale.At(1));
+
+        StandInBrushProbeEffect probe = probeNode.Object.Value!;
+        Assert.That(probe.Seen, Is.Not.Empty);
+        Assert.That(probe.Seen.Last().Opacity, Is.EqualTo(30).Within(0.01),
+            "The brush in the node's property counts from the placed element's start 2 s.");
+    }
+
+    [Test]
+    public void A_sampled_source_with_a_placement_effect_runs_its_prefix_on_the_placement_clock()
+    {
+        Scene inner = NewScene("inner");
+        var sceneHolder = new RectShape { FilterEffect = { Value = new MotionBlur() } };
+        SceneInput input = AddInput(inner, "Effect", sceneHolder, nameof(RectShape.FilterEffect));
+        var follower = new RectShape
+        {
+            FilterEffect =
+            {
+                Expression = new ReferenceExpression<FilterEffect?>(
+                    sceneHolder.Id.Value, nameof(RectShape.FilterEffect))
+            }
+        };
+        AddElement(inner, follower, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+
+        var probe = new ClockProbeEffect();
+        var group = new FilterEffectGroup();
+        group.Children.Add(probe);
+        group.Children.Add(new MotionBlur { ShutterAngle = { Value = 360 }, Samples = { Value = 4 } });
+        var placementHolder = new RectShape { FilterEffect = { Value = group } };
+        var (_, drawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10),
+            [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.FilterEffect))]);
+
+        using var compositor = CreateCompositor(outer);
+        _ = compositor.EvaluateGraphics(Seconds(5));
+
+        Assert.That(probe.Seen, Is.Not.Empty);
+        Assert.That(probe.Seen.All(time => Math.Abs((time - Seconds(5)).ToSeconds()) < 0.05), Is.True,
+            "The sampled prefix counts from the placed element's start 2 s: "
+            + string.Join(", ", probe.Seen.Select(time => time.ToSeconds())));
     }
 
     [Test]
@@ -830,6 +1375,36 @@ public class SceneInputValueTests
         return animation;
     }
 
+    private static KeyFrameAnimation<float> CreateKeys(params (double Seconds, float Value)[] keys)
+    {
+        var animation = new KeyFrameAnimation<float>();
+        foreach ((double seconds, float value) in keys)
+        {
+            animation.KeyFrames.Add(new KeyFrame<float>
+            {
+                KeyTime = { Value = Seconds(seconds) },
+                Value = { Value = value },
+            });
+        }
+        return animation;
+    }
+
+    private static LinearGradientBrush CreateRuleBrush(Guid offsetHolderId)
+    {
+        var brush = new LinearGradientBrush();
+        brush.Opacity.SetKeyFrameAnimation(CreateKeys((1, 10), (3, 50), (5, 90)));
+        var stop = new GradientStop(Colors.Red, 0)
+        {
+            Offset = { Expression = new ReferenceExpression<float>(offsetHolderId, nameof(RectShape.Width)) }
+        };
+        brush.GradientStops.Add(stop);
+        brush.GradientStops.Add(new GradientStop(Colors.Blue, 1));
+        var transform = new TranslateTransform();
+        transform.X.SetKeyFrameAnimation(CreateKeys((1, 10), (3, 50), (5, 90)));
+        brush.Transform.Value = transform;
+        return brush;
+    }
+
     private static MediaTime[] KeyTimes(RectShape holder)
         => [.. holder.Width.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value)];
 
@@ -867,6 +1442,147 @@ internal sealed partial class PropertyProbeNode : GraphNode
         {
             PropertyProbeNode node = RequireOriginal();
             node.Values.Add(node.Probed!.Evaluate(context));
+        }
+    }
+}
+
+[SuppressResourceClassGeneration]
+internal sealed class StandInProbeEffect : FilterEffect
+{
+    public StandInProbeEffect()
+    {
+        ScanProperties<StandInProbeEffect>();
+    }
+
+    public IExpressionProperty<float> Amount { get; } = Property.CreateAnimatable(0f);
+
+    public List<(MediaTime? Time, float Amount)> Seen { get; } = [];
+
+    public override Resource ToResource(CompositionContext context)
+    {
+        var resource = new Resource();
+        bool versionBumped = true;
+        resource.Reconcile(this, context, ref versionBumped);
+        return resource;
+    }
+
+    public new sealed class Resource : FilterEffect.Resource
+    {
+        private float _amount;
+
+        public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
+        {
+            base.Reconcile(obj, context, ref versionBumped);
+            ResourceReconciler.ReconcileValue(this, context, ((StandInProbeEffect)obj).Amount,
+                ref _amount, ref versionBumped);
+        }
+
+        protected override void ApplyTo(FilterEffectContext context)
+        {
+            ((StandInProbeEffect)RequireOriginal()).Seen.Add((EvaluationContext?.Time, _amount));
+        }
+    }
+}
+
+[SuppressResourceClassGeneration]
+internal sealed class ClockProbeEffect : FilterEffect
+{
+    public List<MediaTime> Seen { get; } = [];
+
+    public override Resource ToResource(CompositionContext context)
+    {
+        var resource = new Resource();
+        bool versionBumped = true;
+        resource.Reconcile(this, context, ref versionBumped);
+        return resource;
+    }
+
+    public new sealed class Resource : FilterEffect.Resource
+    {
+        public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
+        {
+            base.Reconcile(obj, context, ref versionBumped);
+            ((ClockProbeEffect)obj).Seen.Add(context.Time);
+        }
+
+        protected override void ApplyTo(FilterEffectContext context)
+        {
+        }
+    }
+}
+
+[SuppressResourceClassGeneration]
+internal sealed class StandInBrushProbeEffect : FilterEffect
+{
+    public StandInBrushProbeEffect()
+    {
+        ScanProperties<StandInBrushProbeEffect>();
+    }
+
+    public IExpressionProperty<Brush?> Brush { get; } = Property.CreateExpression<Brush?>();
+
+    public List<(MediaTime? Time, float Opacity)> Seen { get; } = [];
+
+    public override Resource ToResource(CompositionContext context)
+    {
+        var resource = new Resource();
+        bool versionBumped = true;
+        resource.Reconcile(this, context, ref versionBumped);
+        return resource;
+    }
+
+    public new sealed class Resource : FilterEffect.Resource
+    {
+        private Brush.Resource? _brush;
+
+        public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
+        {
+            base.Reconcile(obj, context, ref versionBumped);
+            var probe = (StandInBrushProbeEffect)obj;
+            ResourceReconciler.ReconcileChild(this, context, probe.Brush, ref _brush, ref versionBumped);
+            probe.Seen.Add((EvaluationContext?.Time, _brush?.Opacity ?? -1));
+        }
+
+        protected override void ApplyTo(FilterEffectContext context)
+        {
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _brush?.Dispose();
+                _brush = null;
+            }
+
+            base.Dispose(disposing);
+        }
+    }
+}
+
+[SuppressResourceClassGeneration]
+internal sealed class ContinuationSamplePrefixEffect : FilterEffect
+{
+    public MediaTime SampleTime { get; set; }
+
+    public override Resource ToResource(CompositionContext context)
+    {
+        var resource = new Resource();
+        bool versionBumped = true;
+        resource.Reconcile(this, context, ref versionBumped);
+        return resource;
+    }
+
+    public new sealed class Resource : FilterEffect.Resource
+    {
+        public override bool ControlsContinuation => true;
+
+        protected override void ApplyTo(FilterEffectContext context)
+        {
+            MediaTime sampleTime = ((ContinuationSamplePrefixEffect)RequireOriginal()).SampleTime;
+            context.ContinuationEffect(sampleTime, static (time, execution, continuation) =>
+                continuation.ApplyTo(execution.Targets,
+                    new FilterEffectInstance(0, 1, time, time)));
         }
     }
 }
