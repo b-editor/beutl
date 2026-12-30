@@ -653,6 +653,34 @@ public sealed class PlayerViewControlsTests
     }
 
     [AvaloniaTest]
+    public async Task SmartMagnify_toggles_actual_pixels_at_the_pointer_and_fits_a_panned_frame()
+    {
+        PlayerViewModel player = (await OpenEditor()).Player;
+        var view = new PlayerView { DataContext = player };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            await Prepare(view, window);
+            Point anchor = new(143, 117);
+            Point before = view.framePanel.TranslatePoint(anchor, window)!.Value;
+            SmartMagnify.Raise(view.framePanel, anchor);
+            Assert.That(view.ScreenZoom, Is.EqualTo(1).Within(1e-6));
+            Point after = view.framePanel.TranslatePoint(anchor, window)!.Value;
+            Assert.That(((Vector)(after - before)).Length, Is.LessThan(0.001));
+
+            SmartMagnify.Raise(view.framePanel, anchor);
+            Assert.That(player.FrameMatrix.Value, Is.EqualTo(BtlMatrix.Identity));
+            player.FrameMatrix.Value = BtlMatrix.CreateTranslation(30, -20);
+            SmartMagnify.Raise(view.framePanel, anchor);
+            Assert.That(player.FrameMatrix.Value, Is.EqualTo(BtlMatrix.Identity));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_zoom_commands_step_through_the_levels_about_the_center()
     {
         EditViewModel editor = await OpenEditor();

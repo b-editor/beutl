@@ -19,6 +19,31 @@ namespace Beutl.HeadlessUITests;
 public class GraphEditorInteractionTests
 {
     [AvaloniaTest]
+    [TestCase("RulerBar")]
+    [TestCase("graphPanel")]
+    [TestCase("verticalScale")]
+    public async Task SmartMagnify_fits_both_axes(string surface)
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        graph.View.Focus();
+        graph.FitAll();
+        HeadlessTestHelpers.Render();
+        var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
+        var model = graph.Model;
+        var fitted = (model.Options.Value.Scale, model.ScaleY.Value, scroll.Offset);
+        model.Options.Value = model.Options.Value with { Scale = fitted.Scale * 2 };
+        model.ScaleY.Value *= 2;
+        HeadlessTestHelpers.Render();
+        for (int i = 0; i < 2; i++)
+        {
+            SmartMagnify.Raise(graph.View.FindControl<Control>(surface)!);
+            if (surface == "graphPanel" && i == 0)
+                HeadlessCapture.SaveIfRequested(graph.View, nameof(GraphEditorInteractionTests), "smart-magnify");
+            Assert.That((model.Options.Value.Scale, model.ScaleY.Value, scroll.Offset), Is.EqualTo(fitted));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Fit_selection_shows_a_key_at_the_end_at_the_left_margin_on_a_wide_view()
     {
         using var graph = await GraphScope.CreateAsync(elementStart: MediaTime.FromSeconds(20));

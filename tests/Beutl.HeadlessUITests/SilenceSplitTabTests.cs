@@ -825,6 +825,13 @@ public class SilenceSplitTabTests
     }
 
     [AvaloniaTest]
+    public async Task SmartMagnify_resets_the_waveform_range()
+    {
+        using var session = await PreviewSession.CreateAsync(1200);
+        SmartMagnify.CheckAnalysisReset(session.View, session.Model);
+    }
+
+    [AvaloniaTest]
     public async Task Preview_PinchZoomsAroundThePointerAndIgnoresInvalidMagnification()
     {
         using var session = await PreviewSession.CreateAsync(1200);

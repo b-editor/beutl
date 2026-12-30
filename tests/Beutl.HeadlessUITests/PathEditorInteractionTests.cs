@@ -374,6 +374,24 @@ public class PathEditorInteractionTests
     }
 
     [AvaloniaTest]
+    public async Task SmartMagnify_fits_the_whole_path()
+    {
+        using var editor = await Fixture.Create();
+        editor.Key(Key.D1, RawInputModifiers.Shift);
+        Matrix fitted = editor.View.Matrix;
+        Assert.That(fitted, Is.Not.EqualTo(Matrix.Identity));
+        editor.View.Matrix = Matrix.CreateScale(2, 2) * Matrix.CreateTranslation(30, 20);
+        HeadlessTestHelpers.Render();
+        for (int i = 0; i < 2; i++)
+        {
+            SmartMagnify.Raise(editor.View);
+            Assert.That(editor.View.Matrix.M11, Is.EqualTo(fitted.M11).Within(1e-9));
+            Assert.That(editor.View.Matrix.M31, Is.EqualTo(fitted.M31).Within(1e-9));
+            Assert.That(editor.View.Matrix.M32, Is.EqualTo(fitted.M32).Within(1e-9));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Pinch_zooms_around_the_pointer_and_ignores_invalid_magnification()
     {
         using var editor = await Fixture.Create();
