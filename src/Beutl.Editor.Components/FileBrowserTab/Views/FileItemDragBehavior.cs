@@ -20,6 +20,9 @@ public class FileItemDragBehavior : Behavior<Control>
     // Static so drags between file-browser tabs are also treated as moves.
     public static bool IsInternalDragInProgress { get; private set; }
 
+    // A place is only a way to its folder, which a drag of the place must not move.
+    internal static bool IsPlaceDragInProgress { get; private set; }
+
     protected override void OnAttached()
     {
         base.OnAttached();
@@ -97,6 +100,7 @@ public class FileItemDragBehavior : Behavior<Control>
         PointerPressedEventArgs dragStartEvent = _dragStartEvent;
         _isDragStarting = true;
         IsInternalDragInProgress = true;
+        IsPlaceDragInProgress = AssociatedObject.Classes.Contains("place");
         try
         {
             DataTransfer data = await CreateDragDataAsync(storageProvider, _dragItem);
@@ -110,6 +114,7 @@ public class FileItemDragBehavior : Behavior<Control>
             ResetDragState();
             _isDragStarting = false;
             IsInternalDragInProgress = false;
+            IsPlaceDragInProgress = false;
         }
     }
 

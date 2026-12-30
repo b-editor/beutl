@@ -251,6 +251,12 @@
   <data name="TimelineAutoScrollMode_PageScroll" xml:space="preserve">
     <value>Cuộn theo trang</value>
   </data>
+  <data name="FileDoubleClickAction" xml:space="preserve">
+    <value>Nhấp đúp vào tệp</value>
+  </data>
+  <data name="FileDoubleClickAction_Description" xml:space="preserve">
+    <value>Hành động khi nhấp đúp vào tệp hoặc nhấn Enter trong thẻ Tệp.</value>
+  </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>Định dạng hiển thị thời gian</value>
   </data>

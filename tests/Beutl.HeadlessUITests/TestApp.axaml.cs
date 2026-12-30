@@ -72,6 +72,7 @@ public sealed class TestApp : Application
 
     public override void Initialize()
     {
+        Beutl.Controls.RepeaterAutomation.Install();
         Beutl.Testing.Headless.ControlHost.ConfigureWindow = window =>
         {
             if (Beutl.Controls.ControlNotifications.GetNotifications(window) is null)

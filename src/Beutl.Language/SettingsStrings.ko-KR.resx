@@ -317,6 +317,12 @@
     <value>페이지 스크롤</value>
     <comment />
   </data>
+  <data name="FileDoubleClickAction" xml:space="preserve">
+    <value>파일 더블 클릭</value>
+  </data>
+  <data name="FileDoubleClickAction_Description" xml:space="preserve">
+    <value>파일 탭에서 파일을 더블 클릭하거나 Enter 키를 눌렀을 때의 동작입니다.</value>
+  </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>시간 표시 형식</value>
     <comment />

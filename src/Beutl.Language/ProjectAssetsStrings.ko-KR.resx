@@ -20,7 +20,7 @@
   <data name="Destination" xml:space="preserve"><value>대상 위치 {0}</value></data>
   <data name="Selection" xml:space="preserve"><value>{1}개 중 {0}개 선택 · {2}</value></data>
   <data name="BundleSize" xml:space="preserve"><value>파일 {0}개 · {1}</value></data>
-  <data name="NoAssets" xml:space="preserve"><value>표시할 파일이 없습니다.</value></data>
+  <data name="NoAssets" xml:space="preserve"><value>표시할 파일이 없습니다</value></data>
   <data name="Scanning" xml:space="preserve"><value>프로젝트 참조를 확인하는 중…</value></data>
   <data name="Working" xml:space="preserve"><value>변경 사항을 적용하는 중…</value></data>
   <data name="Finished" xml:space="preserve"><value>작업을 완료했습니다.</value></data>

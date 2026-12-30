@@ -36,9 +36,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>テンプレート「{0}」として保存しました。</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>このファイルを削除しますか？</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>プロジェクトからこのアイテムを除外しますか？</value>
   </data>

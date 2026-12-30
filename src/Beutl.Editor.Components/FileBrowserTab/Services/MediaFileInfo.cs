@@ -11,6 +11,11 @@ public sealed record MediaFileInfo(
     int? NumChannels,
     long FileSize)
 {
+    // How long it plays, such as 1:35.
+    internal string? DurationText => Duration is { } duration
+        ? duration.ToString(duration.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture)
+        : null;
+
     public string ToDisplayString()
     {
         var parts = new List<string>();
@@ -49,11 +54,9 @@ public sealed record MediaFileInfo(
             });
         }
 
-        if (Duration.HasValue)
+        if (DurationText is { } duration)
         {
-            parts.Add(Duration.Value.TotalHours >= 1
-                ? Duration.Value.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
-                : Duration.Value.ToString(@"m\:ss", CultureInfo.InvariantCulture));
+            parts.Add(duration);
         }
 
         parts.Add(FormatFileSize(FileSize));

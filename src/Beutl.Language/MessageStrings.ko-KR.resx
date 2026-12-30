@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>템플릿 "{0}"(으)로 저장했습니다.</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>이 파일을 삭제하시겠습니까?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>이 항목을 프로젝트에서 제외하시겠습니까?</value>
   </data>

@@ -921,6 +921,78 @@
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>同じ名前のフォルダーがすでにあるため、「{0}」は移動されませんでした。</value>
   </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>素材がありません</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>ファイルをドロップして追加できます。</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>このフォルダーは空です</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>並べ替え</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>追加日</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>場所</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>フォルダーを選択…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>デスクトップ</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>ダウンロード</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>ビデオ</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>ピクチャ</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>ミュージック</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>ゴミ箱に移動</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>「{0}」をゴミ箱に移動しました。</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>{0} 件をゴミ箱に移動しました。</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>「{0}」はゴミ箱に移動できません。完全に削除しますか？</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>{0} 件はゴミ箱に移動できません。完全に削除しますか？</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>「{0}」は既にあります</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>{0} 件すべてに適用</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>両方残す</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>置き換える</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>追加しない</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>既定のアプリで開く</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>最初の {0} 件を表示しています。</value>
+  </data>
   <data name="GridView" xml:space="preserve">
     <value>グリッド表示</value>
   </data>
@@ -984,9 +1056,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>お気に入りから削除</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>お気に入りはありません</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>LUTライブラリ</value>
   </data>
@@ -1001,9 +1070,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>このファイルはLUTとして読み込めませんでした。</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>{0}個のアイテムを削除しますか？</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>グループ</value>
@@ -2111,17 +2177,8 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="Home" xml:space="preserve">
     <value>ホーム</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>プロジェクトディレクトリ</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>メディアファイル</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>メディアファイルを検索中...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>メディアファイルが見つかりません</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>チュートリアル</value>
@@ -3516,7 +3573,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>{0} / {1} · {2:N0} / {3:N0} ファイル · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>表示するファイルやフォルダーはありません。</value>
+    <value>ファイルがありません</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>Beutlストレージを読み込めませんでした。接続を確認して再読み込みしてください。</value>

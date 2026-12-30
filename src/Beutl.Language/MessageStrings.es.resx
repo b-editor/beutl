@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Se guardó como la plantilla «{0}».</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>¿Quieres eliminar este archivo?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>¿Quieres excluir este elemento del proyecto?</value>
   </data>

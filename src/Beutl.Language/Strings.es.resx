@@ -935,9 +935,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Quitar de favoritos</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>Sin favoritos</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>Biblioteca de LUT</value>
   </data>
@@ -952,9 +949,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>No se pudo leer este archivo como LUT.</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>¿Eliminar {0} elementos?</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>Grupo</value>
@@ -2009,17 +2003,8 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Home" xml:space="preserve">
     <value>Inicio</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>Directorio del proyecto</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>Archivos multimedia</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>Buscando archivos multimedia...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>No se encontraron archivos multimedia</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>Tutoriales</value>
@@ -2698,6 +2683,78 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>«{0}» no se movió porque ya existe aquí una carpeta con ese nombre.</value>
+  </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>No hay medios</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>Suelta archivos aquí para añadirlos.</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>Esta carpeta está vacía</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>Ordenar por</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>Fecha de adición</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>Ubicaciones</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>Elegir carpeta…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>Escritorio</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>Descargas</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>Vídeos</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>Imágenes</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>Música</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>Mover a la papelera</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>Se movió «{0}» a la papelera.</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>Se movieron {0} elementos a la papelera.</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>No se puede mover «{0}» a la papelera. ¿Eliminarlo de forma permanente?</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>No se pueden mover {0} elementos a la papelera. ¿Eliminarlos de forma permanente?</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>«{0}» ya existe</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>Para los {0} archivos</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>Conservar ambos</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>Reemplazar</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>No añadir</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>Abrir con la aplicación predeterminada</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>Se muestran los primeros {0} archivos.</value>
   </data>
   <data name="PathEditor_ShowStroke" xml:space="preserve">
     <value>Mostrar contorno</value>
@@ -3494,7 +3551,7 @@ cuando el registro del historial está activado.</value>
     <value>{0} / {1} · {2:N0} / {3:N0} archivos · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>No hay archivos ni carpetas que mostrar.</value>
+    <value>No hay archivos</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>No se pudo cargar el almacenamiento de Beutl. Comprueba la conexión e intenta actualizar.</value>

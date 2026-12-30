@@ -53,7 +53,7 @@
     <value>{0} file · {1}</value>
   </data>
   <data name="NoAssets" xml:space="preserve">
-    <value>Nessun file da mostrare.</value>
+    <value>Nessun file da mostrare</value>
   </data>
   <data name="Scanning" xml:space="preserve">
     <value>Controllo dei riferimenti del progetto…</value>

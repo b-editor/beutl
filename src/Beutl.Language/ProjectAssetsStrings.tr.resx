@@ -53,7 +53,7 @@
     <value>{0} dosya · {1}</value>
   </data>
   <data name="NoAssets" xml:space="preserve">
-    <value>Gösterilecek dosya yok.</value>
+    <value>Gösterilecek dosya yok</value>
   </data>
   <data name="Scanning" xml:space="preserve">
     <value>Proje başvuruları denetleniyor…</value>

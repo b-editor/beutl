@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Zapisano jako szablon „{0}”.</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Czy chcesz usunąć ten plik?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Czy chcesz wykluczyć ten element z projektu?</value>
   </data>

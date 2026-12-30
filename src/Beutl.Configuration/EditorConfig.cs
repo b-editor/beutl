@@ -180,6 +180,10 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<TimelineAutoScrollMode> TimelineAutoScrollMode { get; } = Property.CreateValue(Configuration.TimelineAutoScrollMode.PageScroll);
 
+    // A file that cannot go on the timeline is opened in its app either way.
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<FileDoubleClickAction> FileDoubleClickAction { get; } = Property.CreateValue(Configuration.FileDoubleClickAction.AddAtPlayhead);
+
     // How the preview and the timeline write times. Timecode tells the frame, which an editor works in.
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<TimeDisplayFormat> TimeDisplayFormat { get; } = Property.CreateValue(Configuration.TimeDisplayFormat.Timecode);

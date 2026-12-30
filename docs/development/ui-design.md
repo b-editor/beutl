@@ -232,6 +232,22 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - What the buttons of an entry do is in its menu too, which the menu key and Shift+F10 open. The buttons take no focus, since Tab goes to the entries as a whole.
 - An element that takes what is dragged over it, such as an effect, has a line in the accent color around it.
 
+## The file tab
+
+- A tab stands for where files are: in the project, on this device, or in a storage. From 600 px on, a column beside the files has these places and the kinds of media in place of the tabs (`FileBrowserTabView`). A storage that needs an account is there only while the user is signed in (`IFileBrowserStorageProvider.IsAvailable`).
+- The project lists its media by kind, whatever folder they are in. Folders are only on the page of this device. While the project has no media, the tab opens on that page, where the first ones come from. It stays on the page that is open when media come or go. In an open folder, a click on the tab of this device goes back to its places.
+- A file is a picture with its name, as an entry of the library is, and goes to the playhead in the same ways: its button, a double click, Enter, or its menu. Opening it in another app is in the menu, and a setting gives it the double click and Enter (`EditorConfig.FileDoubleClickAction`).
+- Where files are tiles, folders are rows above them, as many beside each other as fit (`FileTileLayout`). In a list, and where there is room for one, they are below each other.
+- On the page of this device a click selects a place and a double click opens it, as in a folder. In the column beside the files one click opens it, as the column is there to go from place to place.
+- A long name is cut in the middle (`FileNameText`), since names of footage differ at their end.
+- The picture and the length of a file are read once it comes into view (`FileSystemItemViewModel.ShowDetails`), and only the last few hundred stay. A folder can hold thousands of videos.
+- A deleted file goes to the trash of the system without a question. Only where there is no trash does a dialog ask.
+- A file whose name is taken asks with a menu at the pointer: keep both, replace, or do not add. One answer can hold for all files. What is replaced goes to the trash, where there is one.
+- The folders for materials and templates in the Beutl home, and those of a package, are shown with a name for people in place of the one on the disk (`FolderNames`).
+- The drives are those that the file manager of the system shows, without the ones that only have backups (`MacOSVolumes`).
+- What is dropped on a shared media folder or a location is copied there, and on the favorites becomes one of them. Dragging a place moves nothing.
+- A shared media folder that is not on this computer stays listed, dimmed, with the button that downloads or finds it.
+
 ## Interaction
 
 - Count the clicks. A small choice in the middle of an edit is a menu at the pointer, where one click chooses and acts. With only one option, act without asking. A dialog is for several inputs at once, or for an action that cannot be undone.

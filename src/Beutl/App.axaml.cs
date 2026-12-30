@@ -218,6 +218,7 @@ public sealed class App : Application
         base.RegisterServices();
 
         UiExceptionBoundary.Install(Dispatcher.UIThread, _notifications);
+        RepeaterAutomation.Install();
         RegisterProcessServices(_libraryService, GetContextCommandManager, () =>
         {
             try

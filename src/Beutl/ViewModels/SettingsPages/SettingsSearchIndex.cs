@@ -105,6 +105,11 @@ internal static class SettingsSearchIndex
                 }),
             .. Section(SettingsStrings.PropertyEditor,
                 new SettingsSearchRow(SettingsStrings.EnablePointerLockInProperty, SettingsStrings.EnablePointerLockInProperty_Description)),
+            .. Section(Strings.FileBrowser,
+                new SettingsSearchRow(SettingsStrings.FileDoubleClickAction, SettingsStrings.FileDoubleClickAction_Description)
+                {
+                    Choices = [Strings.Library_AddAtPlayhead, Strings.FileBrowser_OpenWithDefaultApp],
+                }),
             .. Section(Strings.Project,
                 new(SettingsStrings.DefaultProjectDirectory, SettingsStrings.DefaultProjectDirectory_Description) { ThisEnvironmentOnly = true },
                 new(SettingsStrings.AutoUnloadIdleProject, SettingsStrings.AutoUnloadIdleProject_Description),

@@ -57,20 +57,24 @@ internal sealed class FavoritesManager : IDisposable
         }.Where(folder => EnsureFixedFolder(folder.Path)).ToArray();
 
         FileSystemEnumerator.RefreshCollection(_thumbnails, FavoriteItems,
-            fixedFolders.Select(folder => (folder.Path, true)).Concat(EnumerateFavorites()));
+            fixedFolders.Select(folder => FileEntry.Place(folder.Path)).Concat(EnumerateFavorites()), includeChildren: false);
 
+        FixedCount = fixedFolders.Length;
         for (int i = 0; i < fixedFolders.Length; i++)
             FavoriteItems[i].Name.Value = fixedFolders[i].Name;
     }
 
-    private IEnumerable<(string Path, bool IsDirectory)> EnumerateFavorites()
+    // Where the user's own favorites begin, after the fixed folders, which cannot be taken off the list.
+    internal int FixedCount { get; private set; }
+
+    private IEnumerable<FileEntry> EnumerateFavorites()
     {
         foreach (string path in Favorites)
         {
             if (Directory.Exists(path))
-                yield return (path, true);
+                yield return FileEntry.Place(path);
             else if (File.Exists(path))
-                yield return (path, false);
+                yield return new FileEntry(path, false);
         }
     }
 

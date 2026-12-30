@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Đã lưu làm mẫu "{0}".</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Bạn có muốn xóa tệp này không?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Bạn có muốn loại mục này khỏi dự án không?</value>
   </data>

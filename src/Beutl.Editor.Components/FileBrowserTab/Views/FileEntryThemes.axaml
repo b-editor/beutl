@@ -1,0 +1,196 @@
+﻿<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:Beutl.Controls"
+                    xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+                    xmlns:lang="using:Beutl.Language"
+                    xmlns:local="using:Beutl.Editor.Components.FileBrowserTab.Views"
+                    xmlns:vm="using:Beutl.Editor.Components.FileBrowserTab.ViewModels"
+                    x:CompileBindings="True">
+    <!--  The button on a picture, which has any color, brings a ground of its own, as in the library.  -->
+    <ControlTheme x:Key="FilePictureButtonTheme"
+                  BasedOn="{StaticResource TransparentButton}"
+                  TargetType="Button">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="6" />
+        <!--  Hidden once the focus is elsewhere, so it takes none; Enter adds the file.  -->
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+        <Style Selector="^:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="FileRowButtonTheme"
+                  BasedOn="{StaticResource TransparentButton}"
+                  TargetType="Button">
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Focusable" Value="False" />
+    </ControlTheme>
+
+    <!--  A picture with the name below it.  -->
+    <ControlTheme x:Key="FileTileTheme"
+                  x:DataType="vm:FileSystemItemViewModel"
+                  TargetType="local:FileEntryControl">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="ToolTip.Placement" Value="Top" />
+        <Setter Property="ToolTip.VerticalOffset" Value="-4" />
+        <Setter Property="Template">
+            <ControlTemplate x:DataType="vm:FileSystemItemViewModel">
+                <Border Background="{TemplateBinding Background}">
+                    <DockPanel>
+                        <local:FileNameText Height="16"
+                                            Margin="0,4,0,0"
+                                            DockPanel.Dock="Bottom"
+                                            Text="{Binding Title}" />
+                        <Panel Name="PART_Frame">
+                            <local:FilePicture>
+                                <Border Background="{DynamicResource PropertyFieldBackground}"
+                                        ClipToBounds="True"
+                                        CornerRadius="{DynamicResource ControlCornerRadius}">
+                                    <Panel>
+                                        <icons:FluentIcon FontSize="24"
+                                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                          Icon="{Binding IconSymbol.Value}"
+                                                          IsVisible="{Binding !HasThumbnail.Value}" />
+                                        <Image Source="{Binding Thumbnail.Value}" Stretch="Uniform" />
+                                    </Panel>
+                                </Border>
+                            </local:FilePicture>
+                            <!--  Over a picture of any color.  -->
+                            <Border Margin="4"
+                                    Padding="4,0"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Bottom"
+                                    Background="#CC0E0E0F"
+                                    CornerRadius="4"
+                                    IsVisible="{Binding DurationText.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock FontSize="10"
+                                           Foreground="#EAEBED"
+                                           LineHeight="14"
+                                           Text="{Binding DurationText.Value}" />
+                            </Border>
+                            <Border Name="PART_Ring"
+                                    BorderBrush="{DynamicResource AccentFillColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource ControlCornerRadius}"
+                                    IsHitTestVisible="False"
+                                    IsVisible="False" />
+                            <Button Name="PART_AddButton"
+                                    Margin="4"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom"
+                                    AutomationProperties.Name="{x:Static lang:Strings.Library_AddAtPlayhead}"
+                                    IsVisible="False"
+                                    Theme="{StaticResource FilePictureButtonTheme}"
+                                    ToolTip.Tip="{x:Static lang:Strings.Library_AddAtPlayhead}">
+                                <icons:FluentIcon FontSize="16" Icon="Add" />
+                            </Button>
+                        </Panel>
+                    </DockPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^:pointerover /template/ Border#PART_Ring, ^:selected /template/ Border#PART_Ring">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:selected /template/ Border#PART_Ring">
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="^:addable:pointerover /template/ Button#PART_AddButton, ^:addable:focus-visible /template/ Button#PART_AddButton">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="FileRowTheme"
+                  x:DataType="vm:FileSystemItemViewModel"
+                  TargetType="local:FileEntryControl">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Setter Property="ToolTip.Placement" Value="Top" />
+        <Setter Property="ToolTip.VerticalOffset" Value="-4" />
+        <Setter Property="Template">
+            <ControlTemplate x:DataType="vm:FileSystemItemViewModel">
+                <Border Name="PART_Root"
+                        Padding="{TemplateBinding Padding}"
+                        Background="{TemplateBinding Background}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <Grid ColumnDefinitions="Auto,*,Auto,22">
+                        <Border Name="PART_Picture"
+                                Width="40"
+                                Height="22.5"
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource PropertyFieldBackground}"
+                                ClipToBounds="True"
+                                CornerRadius="4"
+                                IsVisible="{Binding !IsDirectory}">
+                            <Panel>
+                                <icons:FluentIcon FontSize="14"
+                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                  Icon="{Binding IconSymbol.Value}"
+                                                  IsVisible="{Binding !HasThumbnail.Value}" />
+                                <Image Source="{Binding Thumbnail.Value}" Stretch="Uniform" />
+                            </Panel>
+                        </Border>
+                        <!--  As wide as a picture, so that the names begin on one line.  -->
+                        <Border Width="{TemplateBinding IconWidth}"
+                                ClipToBounds="True"
+                                IsVisible="{Binding IsDirectory}">
+                            <icons:FluentIcon FontSize="18" Icon="{Binding IconSymbol.Value}" />
+                        </Border>
+                        <controls:TrimmedTextBlock Grid.Column="1"
+                                                   Margin="8,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   Text="{Binding Name.Value}" />
+                        <TextBlock Grid.Column="2"
+                                   MinWidth="34"
+                                   Margin="8,0,4,0"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   IsVisible="{Binding !IsDirectory}"
+                                   Text="{Binding DurationText.Value}"
+                                   TextAlignment="Right" />
+                        <Button Name="PART_AddButton"
+                                Grid.Column="3"
+                                AutomationProperties.Name="{x:Static lang:Strings.Library_AddAtPlayhead}"
+                                IsVisible="False"
+                                Theme="{StaticResource FileRowButtonTheme}"
+                                ToolTip.Tip="{x:Static lang:Strings.Library_AddAtPlayhead}">
+                            <icons:FluentIcon FontSize="16" Icon="Add" />
+                        </Button>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="IconWidth" Value="40" />
+
+        <!--  Without pictures in the rows around it, the icon needs no more than its own room.  -->
+        <Style Selector="^.place, ^.column">
+            <Setter Property="IconWidth" Value="24" />
+        </Style>
+        <!--  In the column beside the files a place is below This Device, without an icon of its own.  -->
+        <Style Selector="^.compact">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="24,0,4,0" />
+            <Setter Property="IconWidth" Value="0" />
+        </Style>
+        <Style Selector="^:pointerover /template/ Border#PART_Root, ^:focus-visible /template/ Border#PART_Root">
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+        </Style>
+        <Style Selector="^:selected /template/ Border#PART_Root, ^.current /template/ Border#PART_Root">
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="^:addable:pointerover /template/ Button#PART_AddButton, ^:addable:focus-visible /template/ Button#PART_AddButton">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

@@ -135,16 +135,7 @@ public sealed class FileBrowserFileManagerTests
             foreach (string path in new[] { file, directory })
             {
                 FileSystemItemViewModel item = vm.Items.Single(x => x.FullPath == path);
-                Border border = view.GetVisualDescendants().OfType<Border>()
-                    .Single(x => x.Classes.Contains("file-item") && ReferenceEquals(x.DataContext, item));
-                Point point = border.TranslatePoint(new Point(8, border.Bounds.Height / 2), window)!.Value;
-                window.MouseMove(point);
-                window.MouseDown(point, MouseButton.Right);
-                window.MouseUp(point, MouseButton.Right);
-                HeadlessTestHelpers.Render();
-
-                FAMenuFlyout menu = (FAMenuFlyout)border.ContextFlyout!;
-                Assert.That(menu.IsOpen, Is.True);
+                FAMenuFlyout menu = view.OpenMenu(view.FindEntry(item));
                 FAMenuFlyoutItem action = menu.Items.OfType<FAMenuFlyoutItem>()
                     .Single(x => Equals(x.Tag, "OpenInFileManager"));
                 Assert.Multiple(() =>
