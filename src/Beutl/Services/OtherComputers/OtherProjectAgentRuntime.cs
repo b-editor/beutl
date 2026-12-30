@@ -671,10 +671,12 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
         };
     }
 
+    public void StopHearing() => _session.Told -= Hear;
+
     // Before the thread sessions of the project end, which would stop the turns.
     public void Dispose()
     {
-        _session.Told -= Hear;
+        StopHearing();
         _leaving.Cancel();
     }
 }
