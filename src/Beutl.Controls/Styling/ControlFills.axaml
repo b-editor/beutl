@@ -16,10 +16,10 @@
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="Transparent" />
             <!--  Behind one of several numbers in a field, under the pointer and while its text is edited.  -->
-            <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#16000000" />
+            <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#11000000" />
             <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="#FFFFFFFF" />
-            <SolidColorBrush x:Key="SwitchOffBackgroundPointerOver" Color="#26000000" />
-            <SolidColorBrush x:Key="SwitchOffBackgroundDisabled" Color="#0F000000" />
+            <SolidColorBrush x:Key="SwitchOffBackgroundPointerOver" Color="#21000000" />
+            <SolidColorBrush x:Key="SwitchOffBackgroundDisabled" Color="#0D000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="Transparent" />
