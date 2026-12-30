@@ -1,0 +1,165 @@
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.NUnit;
+using Avalonia.Markup.Xaml;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Beutl.Controls.Styling;
+using Beutl.Controls.Styling.Themes;
+using Beutl.Services;
+using FluentAvalonia.Styling;
+
+namespace Beutl.HeadlessUITests;
+
+// The colors of Beutl by what they are for, and the keys of FluentAvalonia and Dock that take them. Dark is the border theme in this app;
+// the classic one is read from the file.
+[TestFixture]
+public sealed class ColorTokenTests
+{
+    private static readonly Uri s_tokens = new("avares://Beutl.Controls/Styling/ColorTokens.axaml");
+
+    private static Application App => Application.Current!;
+
+    private static FluentAvaloniaTheme Fluent => App.Styles.OfType<FluentAvaloniaTheme>().Single();
+
+    private static ResourceDictionary LoadTokens() => (ResourceDictionary)AvaloniaXamlLoader.Load(s_tokens, null)!;
+
+    private static string[] TokensOf(ThemeVariant theme) => [.. ((ResourceDictionary)LoadTokens().ThemeDictionaries[theme]).Keys
+        .OfType<string>().Where(key => !key.StartsWith("DataGrid") && key != "MainWindowBackground").Order()];
+
+    [AvaloniaTest]
+    public void Every_theme_has_every_token()
+    {
+        string[] light = TokensOf(ThemeVariant.Default);
+        var border = (ResourceDictionary)AvaloniaXamlLoader.Load(BeutlDarkBorderTheme.ResourceUri, null)!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(light, Is.Not.Empty);
+            Assert.That(TokensOf(ThemeVariant.Dark), Is.EqualTo(light), "Dark (Classic)");
+            Assert.That(TokensOf(FluentAvaloniaTheme.HighContrastTheme), Is.EqualTo(light), "High contrast");
+            Assert.That(light.Except(border.Keys.OfType<string>()), Is.Empty, "Dark");
+        });
+    }
+
+    [AvaloniaTest]
+    public void A_key_of_FluentAvalonia_or_Dock_takes_the_brush_of_its_token([Values] bool light)
+    {
+        ThemeVariant theme = light ? ThemeVariant.Light : ThemeVariant.Dark;
+        Assert.Multiple(() =>
+        {
+            foreach ((string key, string token) in FluentColorResources.Brushes)
+            {
+                // The border theme has lines between the panels, in place of the gap that this key is for.
+                if (!light && key == "DockSurfaceWorkbenchBrush") continue;
+                // The file of the graph editor has colors of its own for the light theme.
+                if (light && key.StartsWith("GraphEditor")) continue;
+
+                Assert.That(Find(key, theme), Is.Not.Null.And.SameAs(Find(token, theme)), key);
+            }
+
+            foreach ((string key, string token) in FluentColorResources.Colors)
+                Assert.That(Find(key, theme), Is.EqualTo(Solid(token, theme).Color), key);
+        });
+    }
+
+    // A key that nothing has would read as a decision and change no pixel.
+    [AvaloniaTest]
+    public void Every_mapped_key_is_one_that_FluentAvalonia_or_Beutl_has()
+    {
+        Assert.That(FluentColorResources.Brushes.Keys.Concat(FluentColorResources.Colors.Keys)
+            .Where(key => !key.StartsWith("Dock") && !key.StartsWith("GraphEditor") && key != "MainWindowBackground")
+            // The theme itself also answers with what the app has.
+            .Where(key => !Fluent.Resources.TryGetResource(key, ThemeVariant.Dark, out _)), Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public void Dark_classic_and_high_contrast_keep_the_brushes_of_FluentAvalonia()
+    {
+        ResourceDictionary tokens = LoadTokens();
+        Assert.Multiple(() =>
+        {
+            foreach (string key in FluentColorResources.Brushes.Keys.Concat(FluentColorResources.Colors.Keys).Except(["MainWindowBackground"]))
+            {
+                Assert.That(tokens.TryGetResource(key, ThemeVariant.Dark, out _), Is.False, key);
+                Assert.That(tokens.TryGetResource(key, FluentAvaloniaTheme.HighContrastTheme, out _), Is.False, key);
+            }
+        });
+    }
+
+    // Themes of extensions named the keys of FluentAvalonia before the tokens were there.
+    [AvaloniaTest]
+    public void A_theme_that_names_only_FluentAvalonias_keys_gives_the_views_its_colors()
+    {
+        var text = new SolidColorBrush(Colors.Red);
+        var panel = new SolidColorBrush(Colors.Green);
+        var error = new SolidColorBrush(Colors.Blue);
+        var own = new SolidColorBrush(Colors.Magenta);
+        var theme = new ResourceDictionary
+        {
+            ["TextFillColorSecondaryBrush"] = text,
+            ["SolidBackgroundFillColorBaseBrush"] = panel,
+            ["SystemFillColorCriticalBrush"] = error,
+            ["ErrorBrush"] = own,
+        };
+
+        IResourceProvider completed = ThemeColorTokens.Complete(theme, ThemeVariant.Dark);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Of("TextSecondaryBrush"), Is.SameAs(text));
+            Assert.That(Of("SurfaceWindowBrush"), Is.SameAs(panel));
+            Assert.That(Of("SurfacePanelBrush"), Is.SameAs(panel));
+            Assert.That(Of("ErrorBrush"), Is.SameAs(own), "A token of the theme wins.");
+            Assert.That(Of("TextFillColorSecondaryBrush"), Is.SameAs(text));
+            Assert.That(Of("TextPrimaryBrush"), Is.Null, "What the theme leaves out comes from the theme that it is based on.");
+        });
+
+        object? Of(string key) => completed.TryGetResource(key, ThemeVariant.Dark, out object? value) ? value : null;
+    }
+
+    [AvaloniaTest]
+    public void A_theme_with_every_token_is_taken_as_it_is()
+    {
+        var border = (ResourceDictionary)AvaloniaXamlLoader.Load(BeutlDarkBorderTheme.ResourceUri, null)!;
+        Assert.That(ThemeColorTokens.Complete(border, ThemeVariant.Dark), Is.SameAs(border));
+    }
+
+    // 4.5 to 1 is what WCAG asks of a text, and 3 to 1 of a mark. Disabled texts have no limit.
+    [AvaloniaTest]
+    public void Texts_and_marks_stand_out_from_their_surfaces([Values] bool light)
+    {
+        ThemeVariant theme = light ? ThemeVariant.Light : ThemeVariant.Dark;
+        Color? accent = Fluent.CustomAccentColor;
+        Fluent.CustomAccentColor = AccentResolution.DesignAccent;
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                foreach (string surface in new[] { "SurfacePanelBrush", "SurfacePopupBrush" })
+                {
+                    Color ground = Solid(surface, theme).Color;
+                    foreach (string text in new[] { "TextPrimary", "TextFieldName", "TextSecondary", "AccentText", "Success", "Warning", "Error" })
+                        AssertContrast(text, ground, 4.5);
+                    foreach (string mark in new[] { "TextFaint", "Animated", "ToolRazor", "ToolSlip", "ToolRoll", "ToolSlide" })
+                        AssertContrast(mark, ground, 3);
+                }
+            });
+        }
+        finally
+        {
+            Fluent.CustomAccentColor = accent;
+        }
+
+        void AssertContrast(string token, Color ground, double minimum)
+        {
+            double a = AccentResolution.RelativeLuminance(Solid($"{token}Brush", theme).Color);
+            double b = AccentResolution.RelativeLuminance(ground);
+            Assert.That((Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05), Is.GreaterThanOrEqualTo(minimum),
+                $"{token} {Solid($"{token}Brush", theme).Color} on {ground}");
+        }
+    }
+
+    private static object? Find(string key, ThemeVariant theme) => App.TryGetResource(key, theme, out object? value) ? value : null;
+
+    private static ISolidColorBrush Solid(string key, ThemeVariant theme) => (ISolidColorBrush)Find(key, theme)!;
+}

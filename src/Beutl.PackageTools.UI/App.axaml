@@ -41,6 +41,7 @@
                 <ResourceInclude Source="avares://Beutl.Controls/Styling/ButtonStyles.axaml" />
                 <ResourceInclude Source="avares://Beutl.Controls/Styling/ProgressRing.axaml" />
                 <ResourceInclude Source="avares://Beutl.Controls/Styling/ControlFills.axaml" />
+                <ResourceInclude Source="avares://Beutl.Controls/Styling/ColorTokens.axaml" />
                 <ResourceInclude Source="avares://Beutl.Controls/Styling/CornerRadius.axaml" />
             </ResourceDictionary.MergedDictionaries>
 

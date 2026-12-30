@@ -149,7 +149,7 @@ public class DockTabUnderlineTests
         ToolTabStripItem selected = strip.GetVisualDescendants().OfType<ToolTabStripItem>().Single(item => item.IsSelected);
         Border line = strip.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("toolTabUnderline"));
         Color accent = ((ISolidColorBrush)line.Background!).Color;
-        Assert.That(control.TryFindResource("DockSeparatorBrush", control.ActualThemeVariant, out object? separatorBrush), Is.True);
+        Assert.That(control.TryFindResource("DockBorderSubtleBrush", control.ActualThemeVariant, out object? separatorBrush), Is.True);
         Color separator = ((ISolidColorBrush)separatorBrush!).Color;
 
         double scale = window.RenderScaling;

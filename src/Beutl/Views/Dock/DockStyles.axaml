@@ -139,7 +139,7 @@
                             leaves them covering part of the underline.
                         -->
                         <Border Name="PART_Baseline"
-                                BorderBrush="{DynamicResource DockSeparatorBrush}"
+                                BorderBrush="{DynamicResource DockBorderSubtleBrush}"
                                 BorderThickness="0,0,0,1"
                                 IsHitTestVisible="False" />
                         <Border Name="PART_Border"

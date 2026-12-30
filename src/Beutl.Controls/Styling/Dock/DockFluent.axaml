@@ -52,7 +52,7 @@
             <SolidColorBrush x:Key="DockChromeButtonPressedBackgroundBrush" Color="#2D2D2D" />
         </ResourceDictionary>
 
-        <!--  Light: keep the Fluent defaults (DynamicResource hooks).  -->
+        <!--  Light takes the surfaces from its color tokens instead (FluentColorResources), without lines between the panels.  -->
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="DockThemeBackgroundBrush" Color="{DynamicResource LayerFillColorDefault}" />
             <SolidColorBrush x:Key="DockThemeControlBackgroundBrush" Color="{DynamicResource ControlFillColorDefault}" />
@@ -65,7 +65,7 @@
             <SolidColorBrush x:Key="DockSurfaceHeaderBrush" Color="{DynamicResource SubtleFillColorSecondary}" />
             <SolidColorBrush x:Key="DockSurfaceHeaderActiveBrush" Color="{DynamicResource SubtleFillColorTertiary}" />
 
-            <SolidColorBrush x:Key="DockBorderSubtleBrush" Color="{DynamicResource ControlStrokeColorDefault}" />
+            <SolidColorBrush x:Key="DockBorderSubtleBrush" Color="Transparent" />
             <SolidColorBrush x:Key="DockBorderStrongBrush" Color="{DynamicResource ControlStrongStrokeColorDefault}" />
             <SolidColorBrush x:Key="DockSeparatorBrush" Color="{DynamicResource ControlStrokeColorDefault}" />
 

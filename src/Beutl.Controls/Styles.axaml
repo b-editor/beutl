@@ -76,6 +76,8 @@
                 <!--  Dock also defines WindowDrawnDecorations; keep FluentAvalonia's caption buttons.  -->
                 <ResourceInclude Source="avares://FluentAvalonia/Styling/ControlThemes/BasicControls/WindowDecorations.axaml" />
                 <ResourceInclude Source="/Styling/ControlFills.axaml" />
+                <!--  After the dock's colors, which the light theme takes from its tokens.  -->
+                <ResourceInclude Source="/Styling/ColorTokens.axaml" />
                 <!--  Last, so the theme-resource overrides win the reverse merged-dictionary lookup.  -->
                 <ResourceInclude Source="/Styling/CornerRadius.axaml" />
             </ResourceDictionary.MergedDictionaries>
@@ -84,8 +86,7 @@
                     <ResourceDictionary.MergedDictionaries>
                         <ResourceInclude Source="/Styling/TextOnAccentColors.axaml" />
                     </ResourceDictionary.MergedDictionaries>
-                    <StaticResource x:Key="MainWindowBackground" ResourceKey="ApplicationPageBackgroundThemeBrush" />
-                    <!--  The border theme matches this to its dock splitter.  -->
+                    <!--  The title bar and the tabs lie on the same gray. The border theme matches this to its dock splitter.  -->
                     <SolidColorBrush x:Key="TitleBarBottomBorderBrush" Color="{DynamicResource ControlStrokeColorDefault}" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
