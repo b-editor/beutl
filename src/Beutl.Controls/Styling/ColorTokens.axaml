@@ -15,24 +15,24 @@
             </ResourceDictionary.MergedDictionaries>
 
             <!--  Surfaces: the window and what shows between panels, panels and dialogs, what lies behind a list, and menus with popups.  -->
-            <SolidColorBrush x:Key="SurfaceWindowBrush" Color="#EEEEF0" />
+            <SolidColorBrush x:Key="SurfaceWindowBrush" Color="#F4F4F6" />
             <SolidColorBrush x:Key="SurfacePanelBrush" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="SurfaceSunkenBrush" Color="#F3F3F4" />
+            <SolidColorBrush x:Key="SurfaceSunkenBrush" Color="#F8F8F9" />
             <SolidColorBrush x:Key="SurfacePopupBrush" Color="#FFFFFF" />
             <!--  Fills of fields, buttons and headings that open: at rest, under the pointer, pressed or disabled, and what can be on while it is off.  -->
-            <SolidColorBrush x:Key="FillRestBrush" Color="#0D000000" />
-            <SolidColorBrush x:Key="FillHoverBrush" Color="#14000000" />
-            <SolidColorBrush x:Key="FillPressedBrush" Color="#08000000" />
-            <SolidColorBrush x:Key="FillOffBrush" Color="#1F000000" />
+            <SolidColorBrush x:Key="FillRestBrush" Color="#09000000" />
+            <SolidColorBrush x:Key="FillHoverBrush" Color="#0F000000" />
+            <SolidColorBrush x:Key="FillPressedBrush" Color="#05000000" />
+            <SolidColorBrush x:Key="FillOffBrush" Color="#1A000000" />
             <!--  Items of a list or a menu, and the block around code or a note.  -->
-            <SolidColorBrush x:Key="ItemHoverBrush" Color="#0A000000" />
-            <SolidColorBrush x:Key="ItemSelectedBrush" Color="#14000000" />
-            <SolidColorBrush x:Key="ItemSelectedPointerOverBrush" Color="#1C000000" />
-            <SolidColorBrush x:Key="ItemSelectedPressedBrush" Color="#0F000000" />
-            <SolidColorBrush x:Key="BlockFillBrush" Color="#0A000000" />
+            <SolidColorBrush x:Key="ItemHoverBrush" Color="#08000000" />
+            <SolidColorBrush x:Key="ItemSelectedBrush" Color="#0F000000" />
+            <SolidColorBrush x:Key="ItemSelectedPointerOverBrush" Color="#14000000" />
+            <SolidColorBrush x:Key="ItemSelectedPressedBrush" Color="#0B000000" />
+            <SolidColorBrush x:Key="BlockFillBrush" Color="#08000000" />
             <!--  Lines: between sections, around a popup or a group, and marks such as those of a ruler.  -->
-            <SolidColorBrush x:Key="LineDividerBrush" Color="#E7E7EA" />
-            <SolidColorBrush x:Key="LineOutlineBrush" Color="#D2D2D7" />
+            <SolidColorBrush x:Key="LineDividerBrush" Color="#ECECEF" />
+            <SolidColorBrush x:Key="LineOutlineBrush" Color="#DADADF" />
             <SolidColorBrush x:Key="LineStrongBrush" Color="#9C9DA3" />
             <!--  Texts: values and headings, names in fields, descriptions, marks that one can do without, and what is disabled.  -->
             <SolidColorBrush x:Key="TextPrimaryBrush" Color="#18181B" />
@@ -62,10 +62,10 @@
             <SolidColorBrush x:Key="ToolSlideBrush" Color="#2563EB" />
 
             <!--  FluentAvalonia multiplies these by DataGridRowSelected*Opacity (0.6 and 0.8), which gives about the fill of a selected item.  -->
-            <SolidColorBrush x:Key="DataGridRowSelectedUnfocusedBackgroundBrush" Color="#21000000" />
-            <SolidColorBrush x:Key="DataGridRowSelectedHoveredUnfocusedBackgroundBrush" Color="#21000000" />
-            <SolidColorBrush x:Key="DataGridRowSelectedBackgroundBrush" Color="#21000000" />
-            <SolidColorBrush x:Key="DataGridRowSelectedHoveredBackgroundBrush" Color="#21000000" />
+            <SolidColorBrush x:Key="DataGridRowSelectedUnfocusedBackgroundBrush" Color="#19000000" />
+            <SolidColorBrush x:Key="DataGridRowSelectedHoveredUnfocusedBackgroundBrush" Color="#19000000" />
+            <SolidColorBrush x:Key="DataGridRowSelectedBackgroundBrush" Color="#19000000" />
+            <SolidColorBrush x:Key="DataGridRowSelectedHoveredBackgroundBrush" Color="#19000000" />
         </ResourceDictionary>
 
         <!--  Dark (Classic): the look of FluentAvalonia, whose keys keep their own values in BeutlDarkColors.axaml.  -->

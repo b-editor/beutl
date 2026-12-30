@@ -14,8 +14,8 @@
         <ResourceDictionary x:Key="Default">
             <!--  What the box under the pointer has more than at rest.  -->
             <SolidColorBrush x:Key="ValueSliderFieldPointerOver" Color="#06000000" />
-            <SolidColorBrush x:Key="ValueSliderFieldTint" Color="#12000000" />
-            <SolidColorBrush x:Key="ValueSliderFieldStrongTint" Color="#1F000000" />
+            <SolidColorBrush x:Key="ValueSliderFieldTint" Color="#0E000000" />
+            <SolidColorBrush x:Key="ValueSliderFieldStrongTint" Color="#1A000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="ValueSliderFieldPointerOver" Color="#07FFFFFF" />

@@ -91,19 +91,19 @@ Each theme has a value for every token: `ColorTokens.axaml` holds those of the l
 
 | Token | For | Dark | Light |
 | --- | --- | --- | --- |
-| `SurfaceWindowBrush` | The window, and what shows between the panels | #0E0E0E | #EEEEF0 |
+| `SurfaceWindowBrush` | The window, and what shows between the panels | #0E0E0E | #F4F4F6 |
 | `SurfacePanelBrush` | Panels and dialogs | #0E0E0E | #FFFFFF |
-| `SurfaceSunkenBrush` | What lies behind a list or the preview | #080808 | #F3F3F4 |
+| `SurfaceSunkenBrush` | What lies behind a list or the preview | #080808 | #F8F8F9 |
 | `SurfacePopupBrush` | Menus and popups | #1C1C1C | #FFFFFF |
-| `FillRestBrush` | A field, a button, and the heading of a row that opens | 5% white | 5% black |
-| `FillHoverBrush` | The same under the pointer | 8% white | 8% black |
-| `FillPressedBrush` | The same while it is pressed or disabled | 3% white | 3% black |
-| `FillOffBrush` | A switch that is off, and the track of a slider | 10% white | 12% black |
-| `ItemHoverBrush` | An item of a list or a menu, or an icon button, under the pointer | 5% white | 4% black |
-| `ItemSelectedBrush` | An item that is selected | 8% white | 8% black |
-| `BlockFillBrush` | The block around code, a note, or a badge | 5% white | 4% black |
-| `LineDividerBrush` | Between sections | #2C2C2C | #E7E7EA |
-| `LineOutlineBrush` | Around a popup or a group of settings | #444444 | #D2D2D7 |
+| `FillRestBrush` | A field, a button, and the heading of a row that opens | 5% white | 3.5% black |
+| `FillHoverBrush` | The same under the pointer | 8% white | 6% black |
+| `FillPressedBrush` | The same while it is pressed or disabled | 3% white | 2% black |
+| `FillOffBrush` | A switch that is off, and the track of a slider | 10% white | 10% black |
+| `ItemHoverBrush` | An item of a list or a menu, or an icon button, under the pointer | 5% white | 3% black |
+| `ItemSelectedBrush` | An item that is selected | 8% white | 6% black |
+| `BlockFillBrush` | The block around code, a note, or a badge | 5% white | 3% black |
+| `LineDividerBrush` | Between sections | #2C2C2C | #ECECEF |
+| `LineOutlineBrush` | Around a popup or a group of settings | #444444 | #DADADF |
 | `LineStrongBrush` | Marks such as those of a ruler | #6A6A6A | #9C9DA3 |
 | `TextPrimaryBrush` | Values and headings | #F2F2F2 | #18181B |
 | `TextFieldNameBrush` | Names in fields | #DADADA | #37383C |
