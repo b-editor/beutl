@@ -2707,7 +2707,7 @@ public class ProjectListTests
             ThemeCaptureTests.Capture(window, $"project-list-hosted-{theme}.png");
 
             ListBoxItem hostedRow = pane.FindControl<ListBox>("projectList")!.GetRealizedContainers().OfType<ListBoxItem>()
-                .First(item => ((RecentProjectItem)item.DataContext!).IsRemoteOnly);
+                .First(item => item.DataContext is RecentProjectItem { IsRemoteOnly: true });
             menu.ShowAt(hostedRow);
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-hosted-context-menu-{theme}.png");
