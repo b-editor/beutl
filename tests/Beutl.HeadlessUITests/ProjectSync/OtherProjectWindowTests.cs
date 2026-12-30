@@ -533,15 +533,15 @@ public sealed class OtherProjectWindowTests
         RecentProjectItem item = await ListAsync();
         var cases = new List<(string Ending, bool WhileReading, bool Fresh, Guid Thread, Guid Turn, string OldText, string Marker)>();
         foreach (string ending in new[] { "rewind", "turn", "provider", "context" })
-        foreach (bool whileReading in new[] { false, true })
-        foreach (bool fresh in new[] { false, true })
-        {
-            string combination = $"ending={ending}, whileReading={whileReading}, fresh={fresh}";
-            Guid turn = Guid.NewGuid();
-            string oldText = $"Old turn ({combination})";
-            (Guid thread, Guid _) = AddTurn(oldText, turn);
-            cases.Add((ending, whileReading, fresh, thread, turn, oldText, $"Settled ({combination})"));
-        }
+            foreach (bool whileReading in new[] { false, true })
+                foreach (bool fresh in new[] { false, true })
+                {
+                    string combination = $"ending={ending}, whileReading={whileReading}, fresh={fresh}";
+                    Guid turn = Guid.NewGuid();
+                    string oldText = $"Old turn ({combination})";
+                    (Guid thread, Guid _) = AddTurn(oldText, turn);
+                    cases.Add((ending, whileReading, fresh, thread, turn, oldText, $"Settled ({combination})"));
+                }
         Guid scratch = Operated.AddThread("Scratch");
         SyncedWindow.List.Open(item);
         await UntilOpenAsync();

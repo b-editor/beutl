@@ -192,7 +192,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         var thread = _restoreNewThread ? null
             : threads.FirstOrDefault(thread => thread.Id == _restoredThreadId) ?? threads.FirstOrDefault(thread => !thread.IsArchived);
         ReplaceThreads(threads);
-        await LoadThreadAsync(thread, ct);
+        await LoadThreadAsync(thread, ct, firstRestore: true);
     });
 
     private void ReplaceThreads(IReadOnlyList<AgentThreadMetadata> threads)
@@ -241,7 +241,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     internal Task SelectThreadAsync(AgentThreadMetadata thread)
         => ManageAsync(ct => LoadThreadAsync(_threads.FirstOrDefault(item => item.Id == thread.Id) ?? thread, ct, markRead: true));
 
-    private async Task LoadThreadAsync(AgentThreadMetadata? thread, CancellationToken ct, bool sendingDraft = false, bool markRead = false)
+    private async Task LoadThreadAsync(AgentThreadMetadata? thread, CancellationToken ct, bool sendingDraft = false, bool markRead = false,
+        bool firstRestore = false)
     {
         if (_draftLoaded && thread?.Id == _selectedThread?.Id)
         {
@@ -256,7 +257,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         bool loading = _threadLoading;
         Guid? loadingId = _threadLoadingId;
         _threadLoading = true;
-        _threadLoadingId = thread?.Id ?? _restoredThreadId;
+        // Only the first restore still stands for the thread the tab was opened on. Later, no thread means a new one.
+        _threadLoadingId = thread?.Id ?? (firstRestore ? _restoredThreadId : null);
         try
         {
             if (thread is null)
