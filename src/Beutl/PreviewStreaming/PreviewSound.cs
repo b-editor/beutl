@@ -72,6 +72,7 @@ internal sealed class PreviewSound(RtpClock clock, Func<TimeSpan> now, Func<Prev
             using PreviewSoundDevice device = _open();
             IAudioSink sink = device.Sink;
             long queued = 0, next = -1;
+            bool hasStarted = false;
             try
             {
                 for (int fresh = sink.BufferCount; !token.IsCancellationRequested;)
@@ -89,7 +90,9 @@ internal sealed class PreviewSound(RtpClock clock, Func<TimeSpan> now, Func<Prev
                         queued += BufferSamples;
                     }
 
-                    if (!sink.IsPlaying) sink.Play();
+                    // The one of Windows says that it plays as soon as it has something to.
+                    if (!hasStarted || !sink.IsPlaying) sink.Play();
+                    hasStarted = true;
                     if (IsOver(playing)) break;
 
                     await Task.Delay(s_interval, token).ConfigureAwait(false);

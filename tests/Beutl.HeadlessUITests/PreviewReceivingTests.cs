@@ -283,8 +283,9 @@ public sealed class PreviewReceivingTests
 
     // ---- the sound
 
-    // A device that plays what it has when the test lets time pass.
-    private sealed class FakeSink : IAudioSink
+    // A device that plays what it has when the test lets time pass. Those of Windows say that they play as soon as they have something to, and
+    // the others only once they do.
+    private sealed class FakeSink(bool isOfWindows) : IAudioSink
     {
         private readonly Queue<(long End, float[] Samples)> _queued = new();
         private long _end;
@@ -297,7 +298,7 @@ public sealed class PreviewReceivingTests
 
         public int ProcessedBufferCount { get { lock (_queued) return _queued.Count(buffer => buffer.End <= PlayedSamples); } }
 
-        public bool IsPlaying { get { lock (_queued) return HasStarted && _queued.Any(buffer => buffer.End > PlayedSamples); } }
+        public bool IsPlaying { get { lock (_queued) return (HasStarted || isOfWindows) && _queued.Any(buffer => buffer.End > PlayedSamples); } }
 
         public bool HasStarted { get; private set; }
 
@@ -338,12 +339,12 @@ public sealed class PreviewReceivingTests
     }
 
     [Test]
-    public async Task Sound_is_heard_when_it_is_due()
+    public async Task Sound_is_heard_when_it_is_due([Values] bool isOnWindows)
     {
         const int rate = 48000, packet = 960;
         long now = 0;
         var clock = new RtpClock(rate, new StreamClock());
-        var sink = new FakeSink();
+        var sink = new FakeSink(isOnWindows);
         int opened = 0;
         await using var sound = new PreviewSound(clock, () => TimeSpan.FromMilliseconds(Interlocked.Read(ref now)), () =>
         {

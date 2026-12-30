@@ -21,6 +21,7 @@ internal interface IPreviewDecoder : IDisposable
 // shows at once.
 internal sealed class PreviewViewer : IAsyncDisposable
 {
+    internal const int MaxPictures = 60;
     // How long before it is due a picture is decoded.
     private static readonly TimeSpan s_lead = TimeSpan.FromMilliseconds(60);
     // How often those that are missing are looked for while nothing comes.
@@ -29,9 +30,11 @@ internal sealed class PreviewViewer : IAsyncDisposable
     private static readonly TimeSpan s_keyFrameInterval = TimeSpan.FromSeconds(1);
 
     private readonly CancellationTokenSource _closing = new();
-    private readonly Channel<(bool IsVideo, byte[] Packet, TimeSpan At)> _packets = CreateChannel<(bool, byte[], TimeSpan)>();
-    private readonly Channel<(byte[] Data, long Time)> _pictures = CreateChannel<(byte[], long)>();
-    private readonly Channel<(byte[] Data, long Time)> _sounds = CreateChannel<(byte[], long)>();
+    // What this computer does not get to in time is left out: two seconds of the pictures and the sound, and some more of the packets. Far
+    // less than that waits as long as it keeps up.
+    private readonly Channel<(bool IsVideo, byte[] Packet, TimeSpan At)> _packets = CreateChannel<(bool, byte[], TimeSpan)>(4096);
+    private readonly Channel<(byte[] Data, long Time)> _pictures = CreateChannel<(byte[], long)>(MaxPictures);
+    private readonly Channel<(byte[] Data, long Time)> _sounds = CreateChannel<(byte[], long)>(100);
     private readonly RtpClock _pictureClock;
     private readonly RtpClock _soundClock;
     private readonly PreviewConnection _connection;
@@ -103,7 +106,7 @@ internal sealed class PreviewViewer : IAsyncDisposable
 
     public bool AddCandidate(string candidate, string mid) => _connection.AddCandidate(candidate, mid);
 
-    private static Channel<T> CreateChannel<T>() => Channel.CreateUnbounded<T>(new UnboundedChannelOptions { SingleReader = true });
+    private static Channel<T> CreateChannel<T>(int capacity) => Channel.CreateBounded<T>(new BoundedChannelOptions(capacity) { SingleReader = true });
 
     private async Task Run(Func<CancellationToken, Task> loop)
     {
@@ -133,7 +136,7 @@ internal sealed class PreviewViewer : IAsyncDisposable
         while (true)
         {
             news ??= _packets.Reader.WaitToReadAsync(token).AsTask();
-            if (pictures.IsMissing || sounds.IsMissing) await Task.WhenAny(news, Task.Delay(s_checkInterval, token)).ConfigureAwait(false);
+            if (pictures.IsMissing || sounds.IsMissing || frames.NeedsKeyFrame) await Task.WhenAny(news, Task.Delay(s_checkInterval, token)).ConfigureAwait(false);
             else await news.ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             if (news.IsCompleted) news = null;
@@ -167,7 +170,7 @@ internal sealed class PreviewViewer : IAsyncDisposable
                 {
                     long time = _pictureClock.Add(frame.Timestamp, at);
                     Volatile.Write(ref _received, time);
-                    _pictures.Writer.TryWrite((frame.Data, time));
+                    if (!_pictures.Writer.TryWrite((frame.Data, time))) frames.Drop();
                 }
             }
 
