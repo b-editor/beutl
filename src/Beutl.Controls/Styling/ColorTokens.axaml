@@ -161,10 +161,10 @@
             <SolidColorBrush x:Key="ErrorBackgroundBrush" Color="{DynamicResource SystemColorWindowColor}" />
             <!--  Editing: a value that changes over time, and the tools of the timeline.  -->
             <SolidColorBrush x:Key="AnimatedBrush" Color="{DynamicResource SystemColorHighlightColor}" />
-            <SolidColorBrush x:Key="ToolRazorBrush" Color="{DynamicResource SystemColorHighlightColor}" />
-            <SolidColorBrush x:Key="ToolSlipBrush" Color="{DynamicResource SystemColorHighlightColor}" />
-            <SolidColorBrush x:Key="ToolRollBrush" Color="{DynamicResource SystemColorHighlightColor}" />
-            <SolidColorBrush x:Key="ToolSlideBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="ToolRazorBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="ToolSlipBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="ToolRollBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="ToolSlideBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
 
             <SolidColorBrush x:Key="MainWindowBackground" Color="{DynamicResource SystemColorWindowColor}" />
         </ResourceDictionary>
