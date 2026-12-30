@@ -69,6 +69,15 @@
   <data name="Offline_Last" xml:space="preserve">
     <value>{0} ist offline. Angezeigt wird der letzte bekannte Stand.</value>
   </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Verbindung mit der Vorschau auf {0} wird hergestellt …</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>Für die Wiedergabe ist FFmpeg auf diesem Computer erforderlich.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>Die Vorschau von {0} kann nicht empfangen werden.</value>
+  </data>
   <data name="Ended" xml:space="preserve">
     <value>{0} hat die Verbindung getrennt.</value>
   </data>

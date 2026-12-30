@@ -69,6 +69,15 @@
   <data name="Offline_Last" xml:space="preserve">
     <value>{0} est hors ligne. Voici le dernier état connu.</value>
   </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Connexion à l'aperçu de {0}…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>La lecture nécessite FFmpeg sur cet ordinateur.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>Impossible de recevoir l'aperçu de {0}.</value>
+  </data>
   <data name="Ended" xml:space="preserve">
     <value>{0} a mis fin à la connexion.</value>
   </data>

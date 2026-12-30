@@ -248,7 +248,7 @@ internal sealed class OtherProjectPlayer : IAsyncDisposable
             _waitsForStream = false;
             _ = AskToPlayAsync();
         }
-        else if (state is OtherProjectStreamState.Failed or OtherProjectStreamState.FailedThere or OtherProjectStreamState.NeedsFFmpeg)
+        else if (state is not (OtherProjectStreamState.None or OtherProjectStreamState.Connecting or OtherProjectStreamState.Connected))
         {
             // Nobody sees or hears it.
             _ = PauseAsync();

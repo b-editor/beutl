@@ -115,6 +115,7 @@ internal sealed class OtherProjectStage : IAsyncDisposable
 
     private void Bind()
     {
+        App.Service.OtherProjects!.CreateStream = Operated.Playback.CreateStream;
         TestShell.MainViewModel.BindProjectSync(App.Service.Synchronizer, App.Service.ProjectOverview);
         SyncedWindow.List.Feed.Bind(ViewConfig, TestShell.MainViewModel);
     }
@@ -173,6 +174,7 @@ internal sealed class OtherProjectStage : IAsyncDisposable
         await TestReset.ResetShellAsync();
         TestShell.MainViewModel.BindProjectSync(null, null);
         SyncedWindow.List.Feed.Bind(ViewConfig, TestShell.MainViewModel);
+        await Operated.Playback.StopAsync();
         await App.DisposeAsync();
         StudioDrive.Dispose();
         ViewConfig.RecentProjects.Replace(_recentProjects);

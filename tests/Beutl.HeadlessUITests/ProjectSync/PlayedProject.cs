@@ -1,7 +1,9 @@
 ﻿using System.Collections.Concurrent;
+using Beutl.Media;
 using Beutl.PreviewStreaming;
 using Beutl.RemoteControl;
 using Beutl.Services;
+using Beutl.Services.OtherComputers;
 
 namespace Beutl.HeadlessUITests.ProjectSync;
 
@@ -39,6 +41,35 @@ internal sealed class PlayedProject
     public bool IsSlow { get; set; }
 
     public bool IsConnected { get; private set; }
+
+    // What the picture of a number looks like to whoever receives it.
+    public Func<byte, Bitmap> Draw { get; set; } = static number => new Bitmap(number, 1);
+
+    // Nothing is decoded before that, and nothing at all when it fails.
+    public Task DecoderReady { get; set; } = Task.CompletedTask;
+
+    // The end of the computer that uses the project, which has neither a decoder nor a sound device.
+    public OtherProjectStream CreateStream(OtherProjectSession session) => new(session)
+    {
+        DirectServers = [],
+        CreateDecoder = _ => new Decoder(this),
+        OpenSound = static () => throw new InvalidOperationException("There is no sound device."),
+        Delay = TimeSpan.FromMilliseconds(20),
+        Patience = (TestLimits.Hang, TestLimits.Hang),
+    };
+
+    private sealed class Decoder(PlayedProject project) : IPreviewDecoder
+    {
+        public Task PrepareAsync(CancellationToken cancellationToken) => project.DecoderReady.WaitAsync(cancellationToken);
+
+        public Task<Bitmap?> DecodePictureAsync(byte[] packet, CancellationToken cancellationToken) => Task.FromResult<Bitmap?>(project.Draw(packet[1]));
+
+        public Task<float[]> DecodeSoundAsync(byte[] packet, CancellationToken cancellationToken) => Task.FromResult<float[]>([]);
+
+        public void Dispose()
+        {
+        }
+    }
 
     private RemotePlaybackState State => new(_getProject(), "Main.scene", IsPlaying, Position, Duration, "30", Resolution, [], RemotePreviewQuality.Full, true);
 
@@ -145,8 +176,9 @@ internal sealed class PlayedProject
     // The connection is lost, as when a cable is pulled out.
     public void Disconnect() => _transport?.Remove(Viewer);
 
-    // Its encoder has stopped, for example.
-    public void Fail(string message) => Tell(new RemotePreviewSignal(_getProject(), RemotePreviewSignalType.Error, Message: message));
+    // Its encoder has stopped, for example. component is what it lacks for that.
+    public void Fail(string message, string? component = null)
+        => Tell(new RemotePreviewSignal(_getProject(), RemotePreviewSignalType.Error, Message: message, Component: component));
 
     // One that needs no other, a thirtieth of a second after the one before it. Whoever decodes it finds the number in its second byte.
     public void SendPicture(byte number)

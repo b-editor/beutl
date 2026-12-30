@@ -5,6 +5,7 @@ using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Models;
 using Beutl.Editor.Services;
 using Beutl.Media;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
 using Beutl.Services.ComputerExports;
@@ -23,8 +24,10 @@ internal sealed class OtherProjectEditor : IExportEditor, IReadOnlyEditorContext
     private readonly ReactivePropertySlim<string?> _picture = new();
     private readonly TimelineOptionsProviderImpl _options;
     private readonly EditorClockImpl _clock;
+    private readonly PlayerClock _playerClock;
     private readonly EditorSelectionImpl _selection = new();
     private readonly NoFrames _frames = new();
+    private readonly FollowedPlayer _player = new();
 
     // editors and services are those of the window.
     public OtherProjectEditor(EditorService editors, IServiceProvider services)
@@ -35,7 +38,11 @@ internal sealed class OtherProjectEditor : IExportEditor, IReadOnlyEditorContext
         Scene = new Scene(1920, 1080, "");
         _options = new TimelineOptionsProviderImpl(Scene);
         _clock = new EditorClockImpl(Scene);
+        _playerClock = new PlayerClock(this);
     }
+
+    // Somebody wants the playhead there, as on the timeline or in a conversation. ShowPlayhead tells where it is then.
+    public event Action<MediaTime>? Sought;
 
     public Scene Scene { get; }
 
@@ -55,7 +62,8 @@ internal sealed class OtherProjectEditor : IExportEditor, IReadOnlyEditorContext
     {
         if (serviceType == typeof(Scene)) return Scene;
         if (serviceType == typeof(ITimelineOptionsProvider)) return _options;
-        if (serviceType == typeof(IEditorClock)) return _clock;
+        if (serviceType == typeof(IEditorClock)) return _playerClock;
+        if (serviceType == typeof(IPreviewPlayer)) return _player;
         if (serviceType == typeof(IEditorSelection)) return _selection;
         if (serviceType == typeof(IBufferStatus)) return _frames;
         if (serviceType == typeof(ExtensionProvider)) return EditorService.ExtensionProvider;
@@ -90,6 +98,11 @@ internal sealed class OtherProjectEditor : IExportEditor, IReadOnlyEditorContext
     }
 
     private static byte[] Hash(string text) => SHA256.HashData(Encoding.UTF8.GetBytes(text));
+
+    public void ShowPlayhead(MediaTime time) => _clock.Seek(time);
+
+    // The timeline follows the playhead then.
+    public void ShowPlaying(bool isPlaying) => _player.IsPlaying.Value = isPlaying;
 
     // The file with a frame of the scene.
     public void ShowPicture(string file) => _picture.Value = file;
@@ -180,6 +193,27 @@ internal sealed class OtherProjectEditor : IExportEditor, IReadOnlyEditorContext
         public IDisposable TrackRunningOutput(OutputProfileItem item) => Disposable.Empty;
 
         public IRunningOutput? FindRunningOutputWriting(string destination) => EditorWorkspace.FindRunningOutputWriting(editors, destination);
+    }
+
+    // The playhead is kept on the other computer.
+    private sealed class PlayerClock(OtherProjectEditor editor) : IEditorClock
+    {
+        public IReadOnlyReactiveProperty<MediaTime> CurrentTime => editor._clock.CurrentTime;
+
+        public IReadOnlyReactiveProperty<MediaTime> MaximumTime => editor._clock.MaximumTime;
+
+        public void Seek(MediaTime time) => editor.Sought?.Invoke(time);
+    }
+
+    private sealed class FollowedPlayer : IPreviewPlayer
+    {
+        public ReactivePropertySlim<bool> IsPlaying { get; } = new();
+
+        IReadOnlyReactiveProperty<bool> IPreviewPlayer.IsPlaying => IsPlaying;
+
+        public IReadOnlyReactiveProperty<Ref<Bitmap>?> PreviewImage { get; } = new ReactivePropertySlim<Ref<Bitmap>?>();
+
+        public IObservable<Unit> AfterRendered => Observable.Empty<Unit>();
     }
 
     // No frame is rendered here.

@@ -264,14 +264,20 @@ public partial class PlayerView
 
     private void OnPlayerTemplateApplied(object? sender, TemplateAppliedEventArgs e)
     {
-        ShowShortcutInToolTip(e.NameScope.Find<Control>("PART_StartButton"), "editor.seekStart");
-        ShowShortcutInToolTip(e.NameScope.Find<Control>("PART_PreviousButton"), "editor.previous");
-        ShowShortcutInToolTip(e.NameScope.Find<Control>("PART_PlayButton"), "editor.playPause");
-        ShowShortcutInToolTip(e.NameScope.Find<Control>("PART_NextButton"), "editor.next");
-        ShowShortcutInToolTip(e.NameScope.Find<Control>("PART_EndButton"), "editor.seekEnd");
-        ShowShortcutInToolTip(e.NameScope.Find<Control>("PART_LoopButton"), "editor.toggleLoop");
-        ShowShortcutInToolTip(e.NameScope.Find<Control>("PART_CurrentTimeTextBlock"), "editor.gotoTimecode");
-        ConfigureTimeDisplayFormatMenu(e.NameScope.Find<Control>("PART_TimePanel"));
+        ShowShortcutsInToolTips(e.NameScope);
+        TimeDisplayFormatMenu.Attach(e.NameScope.Find<Control>("PART_TimePanel"), () => (DataContext as PlayerViewModel)?.TimeDisplayFormat);
+    }
+
+    // Of the parts of a player.
+    internal static void ShowShortcutsInToolTips(INameScope player)
+    {
+        ShowShortcutInToolTip(player.Find<Control>("PART_StartButton"), "editor.seekStart");
+        ShowShortcutInToolTip(player.Find<Control>("PART_PreviousButton"), "editor.previous");
+        ShowShortcutInToolTip(player.Find<Control>("PART_PlayButton"), "editor.playPause");
+        ShowShortcutInToolTip(player.Find<Control>("PART_NextButton"), "editor.next");
+        ShowShortcutInToolTip(player.Find<Control>("PART_EndButton"), "editor.seekEnd");
+        ShowShortcutInToolTip(player.Find<Control>("PART_LoopButton"), "editor.toggleLoop");
+        ShowShortcutInToolTip(player.Find<Control>("PART_CurrentTimeTextBlock"), "editor.gotoTimecode");
     }
 
     // Written as the tip opens, because a shortcut can change in the key map while the view lives.
@@ -283,6 +289,6 @@ public partial class PlayerView
         ToolTip.AddToolTipOpeningHandler(control, (_, _) => ToolTip.SetTip(control, FormatToolTip(name, commandId)));
     }
 
-    private static string FormatToolTip(string name, string commandId)
+    internal static string FormatToolTip(string name, string commandId)
         => GetPreviewCommandGesture(commandId) is { } gesture ? $"{name} ({gesture.ToString("p", null)})" : name;
 }

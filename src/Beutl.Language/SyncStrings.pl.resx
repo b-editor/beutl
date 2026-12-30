@@ -69,6 +69,15 @@
   <data name="Offline_Last" xml:space="preserve">
     <value>Komputer {0} jest offline. Wyświetlany jest ostatni znany stan.</value>
   </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Łączenie z podglądem na komputerze {0}…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>Odtwarzanie wymaga FFmpeg na tym komputerze.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>Nie można odebrać podglądu z komputera {0}.</value>
+  </data>
   <data name="Ended" xml:space="preserve">
     <value>Komputer {0} zakończył połączenie.</value>
   </data>

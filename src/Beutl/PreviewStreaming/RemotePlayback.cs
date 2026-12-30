@@ -323,7 +323,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     Candidate: candidate.TryGetProperty("candidate", out var line) ? line.GetString() : null,
                     SdpMid: candidate.TryGetProperty("sdpMid", out var mid) ? mid.GetString() : null),
             "state" => new(ProjectId, RemotePreviewSignalType.State, Read("connectionId"), State: Read("state")),
-            "error" => new(ProjectId, RemotePreviewSignalType.Error, Read("connectionId"), Message: Read("message")),
+            "error" => new(ProjectId, RemotePreviewSignalType.Error, Read("connectionId"), Message: Read("message"), Component: Read("component")),
             // The browser viewer's own messages, such as control results, do not concern the phone.
             _ => null
         };

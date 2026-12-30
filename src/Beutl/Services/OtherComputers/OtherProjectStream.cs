@@ -6,6 +6,7 @@ using Beutl.Logging;
 using Beutl.Media;
 using Beutl.PreviewStreaming;
 using Beutl.RemoteControl;
+using Beutl.Services.ComputerExports;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 
@@ -22,8 +23,9 @@ internal enum OtherProjectStreamState
     Failed,
     // This computer has no FFmpeg, which decodes it.
     NeedsFFmpeg,
-    // The other computer cannot make it.
+    // The other computer cannot make it, and without FFmpeg it would not either.
     FailedThere,
+    NeedsFFmpegThere,
 }
 
 // The pictures and the sound of a project on another computer, from the playback over there. The other computer tells what the two need to find
@@ -271,7 +273,7 @@ internal sealed class OtherProjectStream : IAsyncDisposable
                 break;
             case RemotePreviewSignalType.Error:
                 _logger.LogWarning("Another computer makes no preview stream: {Reason}", signal.Message);
-                GiveUp(OtherProjectStreamState.FailedThere);
+                GiveUp(signal.Component == ComputerExportServices.FFmpegId ? OtherProjectStreamState.NeedsFFmpegThere : OtherProjectStreamState.FailedThere);
                 break;
         }
     }

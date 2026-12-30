@@ -69,6 +69,15 @@
   <data name="Offline_Last" xml:space="preserve">
     <value>{0} 오프라인. 마지막 내용을 표시하고 있습니다.</value>
   </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>{0}의 미리 보기에 연결하는 중…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>재생하려면 이 컴퓨터에 FFmpeg가 필요합니다.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>{0}의 미리 보기를 받을 수 없습니다.</value>
+  </data>
   <data name="Ended" xml:space="preserve">
     <value>{0}에서 연결을 끊었습니다.</value>
   </data>

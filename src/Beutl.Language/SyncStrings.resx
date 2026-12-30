@@ -69,6 +69,15 @@
   <data name="Offline_Last" xml:space="preserve">
     <value>{0} is offline. This is the last known state.</value>
   </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Connecting to the preview on {0}…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>Playback needs FFmpeg on this computer.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>Can't receive the preview from {0}.</value>
+  </data>
   <data name="Ended" xml:space="preserve">
     <value>{0} ended the connection.</value>
   </data>

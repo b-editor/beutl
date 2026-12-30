@@ -10,6 +10,7 @@ using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Logging;
 using Beutl.RemoteControl;
+using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Services.ComputerExports;
 using Beutl.Services.OtherComputers;
@@ -70,6 +71,10 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         Timeline = new TimelineTabViewModel(_editor);
         FileName = new ReactivePropertySlim<string>(GetFileName(project)).DisposeWith(_disposables);
         State = new ReactivePropertySlim<OtherProjectState>().DisposeWith(_disposables);
+        Playback = new OtherProjectPlayback(
+            _editor, _projects.CreatePlayer(_session), ComputerName, State.Select(static state => state == OtherProjectState.Open),
+            services.GetRequiredService<GlobalConfiguration>().EditorConfig, services.GetService<RuntimeComponentManager>(),
+            services.GetService<RemoteControlService>()?.SentExports is null ? null : InstallFFmpegThereAsync);
         Notice = new ReactivePropertySlim<OtherProjectNotice?>().DisposeWith(_disposables);
         Picture = new ReactivePropertySlim<Bitmap?>().DisposeWith(_disposables);
         Agents = new ReactivePropertySlim<AgentTabViewModel?>().DisposeWith(_disposables);
@@ -86,6 +91,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         _session.TimelineChanged += OnTimelineChanged;
         _session.Reopened += OnReopened;
         _commands.Overview.Changed += ShowState;
+        Playback.Notice.Subscribe(_ => ShowState()).DisposeWith(_disposables);
         _changes.Throttle(s_refreshDelay).ObserveOnUIDispatcher().Subscribe(async _ => await RefreshAsync()).DisposeWith(_disposables);
         ShowState();
         _ = LoadPictureAsync();
@@ -116,7 +122,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
 
     public ReactivePropertySlim<OtherProjectNotice?> Notice { get; }
 
-    // The one that the lists show. The picture at another time comes from the other computer only once it plays there.
+    // The one that the lists show, for as long as there is no frame of the scene (Playback).
     public ReactivePropertySlim<Bitmap?> Picture { get; }
 
     // Null until the other computer has told of its agents.
@@ -126,6 +132,8 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
     public ReactivePropertySlim<ExportPanelViewModel?> ExportPanel { get; }
 
     public TimelineTabViewModel Timeline { get; }
+
+    public OtherProjectPlayback Playback { get; }
 
     public Dock.OtherProjectDock Dock { get; }
 
@@ -150,7 +158,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         {
             OtherProjectState.Open when _commands.Overview.IsPreparing(Key) => new OtherProjectNotice(
                 ProjectSyncText.Preparing.Text, ActionText: Strings.Cancel, Action: () => _commands.Overview.CancelPreparing(Key)),
-            OtherProjectState.Open => new OtherProjectNotice(
+            OtherProjectState.Open => Playback.Notice.Value ?? new OtherProjectNotice(
                 SyncStrings.ViewOnly, ActionText: SyncStrings.EditHere, Action: () => _ = _commands.OpenAsync(Computer, _session.Project)),
             OtherProjectState.Opening or OtherProjectState.Reconnecting => new OtherProjectNotice(
                 string.Format(SyncStrings.Reconnecting, ComputerName), FluentIcons.Common.Icon.ArrowSync, IsCaution: true),
@@ -256,6 +264,11 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         _beginning = BeginAgentsAsync(_beginning);
     });
 
+    // As for an export there.
+    private async Task<bool> InstallFFmpegThereAsync()
+        => _services.GetService<RemoteControlService>()?.SentExports is { } exports
+           && (await exports.InstallAsync(Computer, package: null, _closing.Token)).State == RemoteComputerExportInstallState.Installed;
+
     private void CloseExportPanel()
     {
         ExportPanelViewModel? panel = ExportPanel.Value;
@@ -342,6 +355,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         agents?.Dispose();
         if (_agentHost is not null) await _agentHost.DisposeAsync();
         CloseExportPanel();
+        await Playback.DisposeAsync();
         Timeline.Dispose();
         await _editor.DisposeAsync();
         Bitmap? picture = Picture.Value;

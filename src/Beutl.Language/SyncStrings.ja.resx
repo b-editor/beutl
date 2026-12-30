@@ -69,6 +69,15 @@
   <data name="Offline_Last" xml:space="preserve">
     <value>{0} はオフラインです。最後の内容を表示しています。</value>
   </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>{0} の映像に接続しています…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>再生には、この PC に FFmpeg が必要です。</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>{0} の映像を受け取れません。</value>
+  </data>
   <data name="Ended" xml:space="preserve">
     <value>{0} で切断されました。</value>
   </data>

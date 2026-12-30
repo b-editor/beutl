@@ -69,6 +69,15 @@
   <data name="Offline_Last" xml:space="preserve">
     <value>{0} 处于离线状态。显示的是最后的内容。</value>
   </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>正在连接 {0} 的预览…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>在此电脑上播放需要 FFmpeg。</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>无法接收 {0} 的预览。</value>
+  </data>
   <data name="Ended" xml:space="preserve">
     <value>{0} 已断开连接。</value>
   </data>

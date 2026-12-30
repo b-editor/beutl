@@ -130,7 +130,7 @@ internal sealed partial class MobilePreviewServer
         {
             lock (_gate) _audioEncoderNeedsRestart = true;
             Log.CreateLogger<MobilePreviewServer>().LogError(ex, "Could not encode preview audio.");
-            OnEncodingFailed();
+            OnEncodingFailed(ex);
         }
         finally { encoder?.Dispose(); }
     }
