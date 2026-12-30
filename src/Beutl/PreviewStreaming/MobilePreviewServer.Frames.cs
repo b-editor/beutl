@@ -100,6 +100,13 @@ internal sealed partial class MobilePreviewServer
         }
     }
 
+    // How long before its turn a frame may be encoded. A playback with a clock of its own renders its frames at the rate of the stream, but as
+    // evenly as timers are, which would drop some of them here.
+    private TimeSpan EarlyBy()
+    {
+        lock (_gate) return _latest is { Playing: true } && PlaybackClockOf(_latest) is not null ? TimeSpan.FromSeconds(0.5 / CurrentSettings().FrameRate) : TimeSpan.Zero;
+    }
+
     private async Task EncodeFramesAsync()
     {
         var encoders = new Dictionary<bool, (FrameConverter Converter, PreviewEncoder Encoder)>();
@@ -112,7 +119,7 @@ internal sealed partial class MobilePreviewServer
         {
             while (await _updates.Reader.WaitToReadAsync(_stop.Token))
             {
-                var remaining = next - _mediaClock.Elapsed;
+                var remaining = next - _mediaClock.Elapsed - EarlyBy();
                 if (remaining > TimeSpan.Zero) await Task.Delay(remaining, _stop.Token);
                 PendingFrame? frame;
                 (double Time, double Clock)? playback;
