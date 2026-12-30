@@ -507,7 +507,7 @@
                                     <Button x:Name="computers"
                                             Click="ShowComputersClick"
                                             Theme="{StaticResource PropertyFieldButton}"
-                                            ToolTip.Tip="{x:Static lang:ExportStrings.ExportOn_Tip}">
+                                            ToolTip.Tip="{Binding ComputersTip}">
                                         <DockPanel>
                                             <icons:FluentIcon Margin="0,0,11,0"
                                                               DockPanel.Dock="Right"

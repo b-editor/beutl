@@ -1,8 +1,9 @@
-﻿using Beutl.ViewModels.Export;
+﻿using Beutl.Services.OtherComputers;
+using Beutl.ViewModels.Export;
 
 namespace Beutl.ViewModels;
 
-public partial class EditViewModel
+public partial class EditViewModel : IExportEditor
 {
     private ExportPanelViewModel? _exportPanel;
 

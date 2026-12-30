@@ -2,6 +2,7 @@
 using Beutl.RemoteControl;
 using Beutl.Services;
 using Beutl.Services.ProjectSync;
+using Beutl.ViewModels.Export;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 
@@ -14,19 +15,26 @@ internal sealed class OtherProjectSlot : IAsyncDisposable
     private readonly ILogger _logger = Log.CreateLogger<OtherProjectSlot>();
     private readonly ReactivePropertySlim<OtherProjectViewModel?> _current = new();
     private readonly ProjectService _projects;
+    private readonly EditorService _editors;
     private readonly IServiceProvider _services;
     private readonly IDisposable _activation;
     // Those that do not show any more.
     private Task _leaving = Task.CompletedTask;
 
-    public OtherProjectSlot(ProjectService projects, IServiceProvider services)
+    public OtherProjectSlot(ProjectService projects, EditorService editors, IServiceProvider services)
     {
         _projects = projects;
+        _editors = editors;
         _services = services;
+        ExportPanel = _current.Select(static project => project?.ExportPanel ?? Observable.Return<ExportPanelViewModel?>(null)).Switch()
+            .ToReadOnlyReactivePropertySlim();
         _activation = projects.Sessions.ActiveSession.Where(static session => session is not null).Subscribe(_ => Replace(null));
     }
 
     public IReadOnlyReactiveProperty<OtherProjectViewModel?> Current => _current;
+
+    // Of the one that shows.
+    public IReadOnlyReactiveProperty<ExportPanelViewModel?> ExportPanel { get; }
 
     public async Task ShowAsync(RemotePublicKey computer, RemoteProject project, ProjectSyncCommands commands)
     {
@@ -36,7 +44,7 @@ internal sealed class OtherProjectSlot : IAsyncDisposable
         await _projects.PutAsideAsync(() =>
         {
             if (_current.Value is { } shown && shown.IsProject(computer, project.Id)) shown.Open();
-            else Replace(new OtherProjectViewModel(known, project, commands, _services));
+            else Replace(new OtherProjectViewModel(known, project, commands, _editors, _services));
         });
     }
 

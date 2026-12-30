@@ -299,7 +299,7 @@ with `-32800`, or with its result if it had already finished.
 | -32010 | The project ID is not in the host's list. |
 | -32011 | The project has no thumbnail. |
 | -32012 | The project file no longer exists. |
-| -32013 | Another window on the host has the project, or is opening it. |
+| -32013 | Another window on the host is just opening the project. |
 | -32014 | The host could not read the project; its window shows why. |
 | -32015 | The host has no window to load the project in. |
 | -32016 | The thread, or the tool call, is not in the project. |
@@ -678,7 +678,8 @@ playhead is not part of it; `playback/changed` carries the phone's own.
 - **Content:** the scene's length and frame rate, how many elements it has, and the tracks that have elements, by index
   (0 is the desktop's top row), each with its name and its elements by start time. An element has its ID, name, start and
   length in seconds from the scene's start, kind (`video`, `audio`, `image`, `text`, `shape`, `group`, `scene` or
-  `other`), color and whether it is enabled.
+  `other`), color and whether it is enabled. `format` has the size of the scene's picture, and the sample rate and the
+  speakers of its sound. An earlier Beutl leaves it out.
 - **Size:** an overview fits in one message. On a scene too large for that, the host keeps the elements that start first,
   and sets `isTruncated`; `elementCount` still counts them all. Names are cut at 200 characters.
 - **Changes:** after `timeline/subscribe`, `timeline/changed` carries the whole overview whenever it changes, by the
@@ -692,6 +693,8 @@ playhead is not part of it; `playback/changed` carries the phone's own.
 Beutl on another computer shows a project of the host with the methods above, as the phone does: `projects/open` loads
 it, `projects/list` makes the host tell of changes, `timeline/subscribe` shows the timeline, and `threads/*` the agents.
 The paths in an event name files of the host. A client opens none of them, as the same path can be something else there.
+The host exports a scene of the project itself ([`computers.exports.scenes`](#a-scene-of-the-host-computersexportsscenes)),
+and the client receives the file.
 
 ### Linking computers (`computers`, `computers.link`)
 
@@ -823,6 +826,28 @@ A linked computer has the host export a scene for it. It sends the project and e
   reach directly any more is tried again. Several files are written only under the name that the job asks for with a number, as
   `clip_0001.png`, since they replace what is there.
 - **Staying awake:** neither computer goes to sleep by itself while the export runs or a direct connection is open.
+
+#### A scene of the host (`computers.exports.scenes`)
+
+The host also exports a scene of a project that it has itself, and nothing is sent to it first.
+
+| Method | Direction | Parameters | Result |
+|---|---|---|---|
+| `computers/exports/startScene` | client → host | `RemoteComputerExportSceneParams` | `RemoteComputerExport` |
+
+- **Checking:** `computers/exports/check` with a `scene` looks for the media of that scene on the host, and for whether they need
+  FFmpeg. The client leaves the types and the endings of the files empty. A file that is not there is told by its name alone.
+- **The scene:** `scene` names a project of `projects/list`, a scene of `projects/open` and, unless all of it is exported, a part
+  in seconds from the scene's start. The project need not be open, neither for the client nor on the host.
+- **Which edits are in it:** the host takes the scene as it is when the request comes, with what its user has not saved. Edits that
+  come later do not reach the export, however long it waits for its turn. The media are read where they are, and the export fails
+  when one of them is missing, or when no decoder opens a video or a sound.
+- **Starting again:** the same `request` again changes nothing, also when the scene has changed since, so the client can repeat it when
+  the answer was lost. With another `request` for the same `id`, as when the user asks once more after the video did not arrive, the
+  host gives what it has as long as the scene, the files that it reads and the settings are the same. Otherwise, and after an export
+  that has failed or was stopped, it exports the scene as it is by then.
+- **Everything else** is as for a project that the client has sent: the queue, the encoder, the state that is told, and how the
+  client gets the files.
 
 ### Projects on several computers (`computers.projects`)
 

@@ -271,6 +271,12 @@
   <data name="NothingToSend" xml:space="preserve">
     <value>Nothing to send</value>
   </data>
+  <data name="ToReceive" xml:space="preserve">
+    <value>To receive  {0}</value>
+  </data>
+  <data name="ToReceiveWithTime" xml:space="preserve">
+    <value>To receive  {0} ({1})</value>
+  </data>
   <data name="CheckingComputer" xml:space="preserve">
     <value>Checking {0}…</value>
   </data>
@@ -384,5 +390,8 @@
   </data>
   <data name="ExportOn_Tip" xml:space="preserve">
     <value>Another computer gets the project with its media and fonts, exports it, and sends the file to the folder chosen here.</value>
+  </data>
+  <data name="ExportThere_Tip" xml:space="preserve">
+    <value>{0} exports the project, and the file arrives in the folder chosen here.</value>
   </data>
 </root>

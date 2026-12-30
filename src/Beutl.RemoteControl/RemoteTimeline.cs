@@ -59,6 +59,13 @@ public sealed record RemoteTimelineTrack(
     [property: Description("The layer's name; empty when the user gave it none.")] string Name,
     [property: Description("The layer's elements, by start time.")] IReadOnlyList<RemoteTimelineElement> Elements);
 
+[Description("What the picture and the sound of a scene are like.")]
+public sealed record RemoteSceneFormat(
+    [property: Description("Width in pixels.")] int Width,
+    [property: Description("Height in pixels.")] int Height,
+    [property: Description("Samples per second.")] int SampleRate,
+    [property: Description("The speakers that the sound is for: \"Mono\", \"Stereo\", \"Surround51\" or \"Surround71\".")] string Speakers);
+
 [Description("A scene's timeline: the result of timeline/subscribe, and the timeline/changed notification.")]
 public sealed record RemoteTimelineOverview(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
@@ -67,4 +74,5 @@ public sealed record RemoteTimelineOverview(
     [property: Description("Frames per second, as a fraction such as \"30000/1001\".")] string FrameRate,
     [property: Description("The tracks that have elements, by index.")] IReadOnlyList<RemoteTimelineTrack> Tracks,
     [property: Description("How many elements the scene has, including any left out.")] int ElementCount,
-    [property: Description("Elements were left out to fit one message: tracks carry the elements that start first.")] bool IsTruncated);
+    [property: Description("Elements were left out to fit one message: tracks carry the elements that start first.")] bool IsTruncated,
+    [property: Description("The scene's picture and sound; absent from a host of an earlier version.")] RemoteSceneFormat? Format = null);

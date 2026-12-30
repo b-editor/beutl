@@ -271,6 +271,12 @@
   <data name="NothingToSend" xml:space="preserve">
     <value>Gönderilecek bir şey yok</value>
   </data>
+  <data name="ToReceive" xml:space="preserve">
+    <value>Alınacak  {0}</value>
+  </data>
+  <data name="ToReceiveWithTime" xml:space="preserve">
+    <value>Alınacak  {0} ({1})</value>
+  </data>
   <data name="CheckingComputer" xml:space="preserve">
     <value>Denetleniyor: {0}…</value>
   </data>
@@ -384,5 +390,8 @@
   </data>
   <data name="ExportOn_Tip" xml:space="preserve">
     <value>Başka bir bilgisayar projeyi medyası ve yazı tipleriyle birlikte alır, dışa aktarır ve dosyayı burada seçilen klasöre gönderir.</value>
+  </data>
+  <data name="ExportThere_Tip" xml:space="preserve">
+    <value>Projeyi şu bilgisayar dışa aktarır ve dosya burada seçilen klasöre gelir: {0}.</value>
   </data>
 </root>

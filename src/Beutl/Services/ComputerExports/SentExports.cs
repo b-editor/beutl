@@ -2,6 +2,7 @@
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Logging;
 using Beutl.RemoteControl;
+using Beutl.Serialization;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services.ComputerExports;
@@ -47,7 +48,8 @@ internal sealed class SentExports : IAsyncDisposable
         _notifications = notifications;
         Hashes = hashes;
         Services = services;
-        Connections = new ComputerConnections(host, [RemoteContentMethods.Capability, RemoteComputerExportMethods.Capability], Hear);
+        Connections = new ComputerConnections(
+            host, [RemoteContentMethods.Capability, RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.SceneCapability], Hear);
         ReadFolders();
     }
 
@@ -148,7 +150,8 @@ internal sealed class SentExports : IAsyncDisposable
             // same is asked for under the same ID.
             Guid id = _exports.GetValueOrDefault(request.Output) is { WasStopped: false } last ? last.Info.Id : Guid.NewGuid();
             var record = new SentExport.Record(
-                id, request.Output, request.SceneId, request.Computer.Key.Value, request.Computer.Name, request.Destination, DateTimeOffset.Now);
+                id, request.Output, request.SceneId, request.Computer.Key.Value, request.Computer.Name, request.Destination, DateTimeOffset.Now,
+                IsSceneThere: request.Source is SceneThere);
             export = new SentExport(this, Path.Combine(_directory, id.ToString("N")), record, request.Computer.Key, request);
             _exports[request.Output] = export;
         }
@@ -197,18 +200,30 @@ internal sealed class SentExports : IAsyncDisposable
         RemotePublicKey computer, ComputerExportPackage package, RemoteComputerExportFormat format, CancellationToken cancellationToken)
     {
         (RemoteContent[] known, long unknown) = await Task.Run(() => FindContents(package.Files), cancellationToken).ConfigureAwait(false);
+        string[] media = [.. package.Files.Where(file => file.Streams is not null).Select(file => Path.GetExtension(file.Path)).Distinct()];
+        SentExportForecast forecast = await ForecastAsync(
+            computer, RemoteComputerExportMethods.Capability, new RemoteComputerExportNeeds(package.MinAppVersion, package.Types, media, format), known, cancellationToken)
+            .ConfigureAwait(false);
+        return forecast with { HasFiles = package.Files.Count > 0, ToSend = unknown + forecast.ToSend };
+    }
+
+    // The same for a scene that the other computer has itself.
+    public Task<SentExportForecast> ForecastAsync(
+        RemotePublicKey computer, RemoteComputerExportScene scene, RemoteComputerExportFormat format, CancellationToken cancellationToken)
+        => ForecastAsync(computer, RemoteComputerExportMethods.SceneCapability, new RemoteComputerExportNeeds(FileFormat.Floor, [], [], format, scene), [], cancellationToken);
+
+    private async Task<SentExportForecast> ForecastAsync(
+        RemotePublicKey computer, string capability, RemoteComputerExportNeeds needs, IReadOnlyList<RemoteContent> known, CancellationToken cancellationToken)
+    {
         using ComputerConnections.Lease lease = await Connections.OpenAsync(computer, cancellationToken).ConfigureAwait(false);
         RemoteComputerConnection connection = lease.Connection;
-        string[] media = [.. package.Files.Where(file => file.Streams is not null).Select(file => Path.GetExtension(file.Path)).Distinct()];
         RemoteComputerExportProblems problems = await connection.RequestAsync<RemoteComputerExportNeeds, RemoteComputerExportProblems>(
-            RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.Check,
-            new RemoteComputerExportNeeds(package.MinAppVersion, package.Types, media, format), cancellationToken).ConfigureAwait(false);
-        RemoteContentNeeds needs = await connection.CheckAsync(known, cancellationToken).ConfigureAwait(false);
+            capability, RemoteComputerExportMethods.Check, needs, cancellationToken).ConfigureAwait(false);
+        RemoteContentNeeds missing = await connection.CheckAsync(known, cancellationToken).ConfigureAwait(false);
         long? network = await connection.ReachAsync(cancellationToken).ConfigureAwait(false);
         double? speed;
         lock (_speeds) speed = _speeds.TryGetValue(computer, out double measured) ? measured : network / 8d * NetworkShare;
-        return new SentExportForecast(
-            problems.Problems, package.Files.Count > 0, unknown + needs.Missing.Sum(missing => missing ?? 0), needs.FreeSpace, speed);
+        return new SentExportForecast(problems.Problems, HasFiles: false, missing.Missing.Sum(content => content ?? 0), missing.FreeSpace, speed);
     }
 
     // Has the other computer install the extension of a package, which it gets from here, or FFmpeg when there is none. Throws a

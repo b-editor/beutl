@@ -1,11 +1,15 @@
-﻿using Avalonia.Headless.NUnit;
+﻿using System.Reactive.Disposables;
+using Avalonia.Headless.NUnit;
 using Beutl.Agents;
+using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.HeadlessUITests.ComputerExports;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
 using Beutl.RemoteControl.Tests;
 using Beutl.Services;
+using Beutl.Services.ComputerExports;
 using Beutl.Services.OtherComputers;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -236,6 +240,43 @@ public sealed class OtherProjectHostTests
         await UntilAsync(() => _computers.Session.Timeline is { Tracks: [{ Index: 3, Elements: [{ Name: "Title", Start: 1, Length: 2 }] }] }, "The element does not show.");
     }
 
+    // With edits that are not saved yet, and also while nobody over there has the project open.
+    [AvaloniaTest]
+    public async Task The_scene_is_exported_over_there([Values] bool isOpen)
+    {
+        TestShell.EnsureDecoder<Beutl.Media.Wave.WaveDecoderInfo>();
+        string sound = ComputerExportHostTests.WriteSound(Path.Combine(_directory, "sound.wav"));
+        await TestShell.AddElementAsync(
+            _computers.Editor, () => new Audio.SourceSound { Source = { Value = ComputerExportHostTests.OpenSound(sound) } }, MediaTime.Zero, MediaTime.FromSeconds(1));
+        string scene = _computers.Editor.Scene.Uri!.LocalPath;
+        if (!isOpen)
+        {
+            await TestShell.WaitForAutoSavesAsync(_computers.Editor);
+            await _computers.Session.DisposeAsync();
+            await TestShell.Project.CloseProjectAsync();
+            Assert.That(BeutlApplication.Current.Projects, Is.Empty);
+        }
+
+        await using RemoteComputerConnection connection = await _computers.ConnectAsync(
+            RemoteContentMethods.Capability, RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.SceneCapability);
+        FrameEncoder encoder = _computers.Encoder;
+        var start = new RemoteComputerExportSceneParams(
+            Guid.NewGuid(), Guid.NewGuid(), new RemoteComputerExportScene(_computers.Session.Project.Id, scene, new RemoteComputerExportRange(0, 0.5)), "trip.samples",
+            ComputerExportFormats.Describe(encoder, encoder.CreateController("trip.samples")));
+        await connection.RequestAsync<RemoteComputerExportSceneParams, RemoteComputerExport>(
+            RemoteComputerExportMethods.SceneCapability, RemoteComputerExportMethods.StartScene, start).WaitAsync(TestLimits.Hang);
+        RemoteComputerExport? export = null;
+        await TestLimits.UntilAsync(async () =>
+        {
+            export = await connection.RequestAsync<RemoteComputerExportParams, RemoteComputerExport>(
+                RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.Status, new RemoteComputerExportParams(start.Id)).WaitAsync(TestLimits.Hang);
+            return export.State is not (RemoteComputerExportState.Waiting or RemoteComputerExportState.Running);
+        });
+
+        Assert.That(export!.State, Is.EqualTo(RemoteComputerExportState.Completed), export.Problem?.ToString());
+        Assert.That(encoder.Started, Is.EqualTo(1));
+    }
+
     [AvaloniaTest]
     public async Task Disconnect_over_there_ends_it()
     {
@@ -262,6 +303,9 @@ public sealed class OtherProjectHostTests
         private OtherProjectAgentHost _host = null!;
 
         public AgentTabTestBridge Bridge => _agents.Bridge;
+
+        // Of the studio.
+        public FrameEncoder Encoder { get; } = new();
 
         // The scene that the window of the studio shows.
         public EditViewModel Editor { get; private set; } = null!;
@@ -297,8 +341,11 @@ public sealed class OtherProjectHostTests
             var sources = new AppRemoteProjectSources(
                 BeutlApplication.Current, view, all._agents.Host.Runtime, TestShell.Project.Sessions.Ledger, TestShell.CreateRenderServices(),
                 TestShell.Configuration.EditorConfig, api, TestShell.Configuration);
+            var encoders = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
+            encoders.AddExtensions(1, [all.Encoder]);
             all._studio = new RemoteControlService(
                 api, TestShell.Notifications, Path.Combine(directory, "studio"), sources,
+                exports: new ComputerExportServices(encoders, TestShell.FontManager, TestShell.Decoders, components: null, _ => Disposable.Empty),
                 connectRelay: (key, _) => all._relay.ConnectAsync(RemoteRelayPeer.HostRole, key, "Studio PC", "Test OS"));
             all._ending.Add(async () => await all._studio.DisposeAsync());
             var store = new RemoteDeviceStore(Path.Combine(directory, "laptop"));
@@ -325,6 +372,9 @@ public sealed class OtherProjectHostTests
             await all.OpenAsync();
             return all;
         }
+
+        public Task<RemoteComputerConnection> ConnectAsync(params string[] capabilities)
+            => _laptop.ConnectAsync(_studio.Host.PublicKey!, capabilities, null).WaitAsync(TestLimits.Hang);
 
         // Also after its session has ended.
         public async Task OpenAsync()

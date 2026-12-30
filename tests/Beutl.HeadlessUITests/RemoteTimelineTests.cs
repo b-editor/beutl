@@ -77,6 +77,12 @@ public sealed class RemoteTimelineTests
             scene.Layers.Single(layer => layer.ZIndex.Value == 2).Name.Value = "Boxes";
             await harness.WaitForChangeAsync(change => change.Tracks.Any(track => track.Name == "Boxes"));
 
+            Assert.That(overview.Format, Is.EqualTo(new RemoteSceneFormat(160, 90, 44100, "Stereo")));
+            scene.FrameSize.Value = new PixelSize(90, 160);
+            await harness.WaitForChangeAsync(change => change.Format == new RemoteSceneFormat(90, 160, 44100, "Stereo"));
+            (scene.SampleRate.Value, scene.ChannelLayout.Value) = (48000, SpeakerLayout.Surround51);
+            await harness.WaitForChangeAsync(change => change.Format == new RemoteSceneFormat(90, 160, 48000, "Surround51"));
+
             scene.Children.Remove(title);
             var removed = await harness.WaitForChangeAsync(change => change.ElementCount == 2);
             Assert.That(removed.Tracks.Select(track => track.Index), Is.EqualTo(new[] { 2 }));

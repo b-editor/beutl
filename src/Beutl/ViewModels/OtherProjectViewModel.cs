@@ -11,8 +11,10 @@ using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Logging;
 using Beutl.RemoteControl;
 using Beutl.Services;
+using Beutl.Services.ComputerExports;
 using Beutl.Services.OtherComputers;
 using Beutl.Services.ProjectSync;
+using Beutl.ViewModels.Export;
 using FluentIcons.Common;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -55,21 +57,23 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
     private AgentTabViewModel? _nextTab;
     private string? _pictureVersion;
 
-    // services are those of the window.
-    public OtherProjectViewModel(OtherComputer computer, RemoteProject project, ProjectSyncCommands commands, IServiceProvider services)
+    // editors and services are those of the window.
+    public OtherProjectViewModel(
+        OtherComputer computer, RemoteProject project, ProjectSyncCommands commands, EditorService editors, IServiceProvider services)
     {
         _projects = commands.Overview.Others;
         _session = _projects.CreateSession(computer, project);
         _commands = commands;
         _services = services;
         _home = _projects.GetFolder(computer.Key);
-        _editor = new OtherProjectEditor(services);
+        _editor = new OtherProjectEditor(editors, services);
         Timeline = new TimelineTabViewModel(_editor);
         FileName = new ReactivePropertySlim<string>(GetFileName(project)).DisposeWith(_disposables);
         State = new ReactivePropertySlim<OtherProjectState>().DisposeWith(_disposables);
         Notice = new ReactivePropertySlim<OtherProjectNotice?>().DisposeWith(_disposables);
         Picture = new ReactivePropertySlim<Bitmap?>().DisposeWith(_disposables);
         Agents = new ReactivePropertySlim<AgentTabViewModel?>().DisposeWith(_disposables);
+        ExportPanel = new ReactivePropertySlim<ExportPanelViewModel?>().DisposeWith(_disposables);
         IsOpened = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         IsOpening = IsOpened.CombineLatest(State, static (opened, state) => !opened && state is OtherProjectState.Opening or OtherProjectState.Open)
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
@@ -117,6 +121,9 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
 
     // Null until the other computer has told of its agents.
     public ReactivePropertySlim<AgentTabViewModel?> Agents { get; }
+
+    // What the export button of the title bar opens. Null until the project has been open.
+    public ReactivePropertySlim<ExportPanelViewModel?> ExportPanel { get; }
 
     public TimelineTabViewModel Timeline { get; }
 
@@ -170,7 +177,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
     private string DescribeFailure() => _session.Failure switch
     {
         RemoteComputerException { Error: RemoteComputerError.Unsupported } => string.Format(SyncStrings.There_TooOldToOpen, ComputerName, BeutlApplication.Version),
-        RemoteComputerException error => Services.ComputerExports.ComputerExportText.Describe(error, ComputerName),
+        RemoteComputerException error => ComputerExportText.Describe(error, ComputerName),
         RemoteRpcException { Code: RemoteErrorCodes.ProjectNotFound } => string.Format(SyncStrings.There_Gone, ComputerName),
         _ => string.Format(SyncStrings.There_Unreadable, ComputerName),
     };
@@ -217,6 +224,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
             Bitmap? before = Picture.Value;
             Picture.Value = picture;
             before?.Dispose();
+            _editor.ShowPicture(file);
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
@@ -231,8 +239,13 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
     {
         if (_session.Opened is { } opened)
         {
-            if ((opened.Scenes.FirstOrDefault(scene => scene.Path == opened.PreviewScene) ?? opened.Scenes.FirstOrDefault()) is { } scene) _editor.Show(scene);
+            RemoteSceneInfo? scene = opened.Scenes.FirstOrDefault(scene => scene.Path == opened.PreviewScene) ?? opened.Scenes.FirstOrDefault();
+            bool isAnother = scene is not null && scene.Path != _editor.Elsewhere?.Path;
+            // It keeps its queue as that of the scene that shows.
+            if (isAnother) CloseExportPanel();
+            if (scene is not null) _editor.Show(new ExportComputer(Computer, ComputerName), opened, scene, _home);
             if (_session.Timeline is { } timeline) _editor.Show(timeline);
+            if (isAnother && _services.GetService<RemoteControlService>()?.SentExports is not null) ExportPanel.Value = new ExportPanelViewModel(_editor);
         }
 
         IsOpened.Value = true;
@@ -242,6 +255,13 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         _ = LoadPictureAsync();
         _beginning = BeginAgentsAsync(_beginning);
     });
+
+    private void CloseExportPanel()
+    {
+        ExportPanelViewModel? panel = ExportPanel.Value;
+        ExportPanel.Value = null;
+        panel?.Dispose();
+    }
 
     // What a conversation has come to meanwhile is not told on another connection, so everything is read again.
     private async Task BeginAgentsAsync(Task last)
@@ -321,6 +341,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         Agents.Value = null;
         agents?.Dispose();
         if (_agentHost is not null) await _agentHost.DisposeAsync();
+        CloseExportPanel();
         Timeline.Dispose();
         await _editor.DisposeAsync();
         Bitmap? picture = Picture.Value;

@@ -18,7 +18,14 @@ namespace Beutl.Services.ComputerExports;
 
 // How the export panel has set up an export. Video and Audio are the settings of the encoder that Format names, as it writes them.
 internal sealed record ComputerExportSettings(
-    string FileName, RemoteComputerExportFormat Format, JsonObject? Video, JsonObject? Audio, FrameFitMode FrameFit, int Supersampling, long? SizeLimit);
+    string FileName, RemoteComputerExportFormat Format, JsonObject? Video, JsonObject? Audio, FrameFitMode FrameFit, int Supersampling, long? SizeLimit)
+{
+    public JsonElement? WriteVideo() => Write(Video);
+
+    public JsonElement? WriteAudio() => Write(Audio);
+
+    private static JsonElement? Write(JsonObject? settings) => settings is null ? null : JsonSerializer.SerializeToElement(settings, JsonHelper.SerializerOptions);
+}
 
 // A file of this computer, and where it goes in the folder of the export. Streams is what the export reads from a media file.
 internal sealed record PackedFile(string Path, string Source, MediaMode? Streams = null);
@@ -116,9 +123,7 @@ internal sealed class ComputerExportPackage
             }).ConfigureAwait(false);
         hashes.Save();
         var job = new RemoteComputerExportJob(
-            settings.FileName, ProjectPath, Scene, packed, settings.Format,
-            settings.Video is null ? null : JsonSerializer.SerializeToElement(settings.Video, JsonHelper.SerializerOptions),
-            settings.Audio is null ? null : JsonSerializer.SerializeToElement(settings.Audio, JsonHelper.SerializerOptions),
+            settings.FileName, ProjectPath, Scene, packed, settings.Format, settings.WriteVideo(), settings.WriteAudio(),
             settings.FrameFit.ToString(), settings.Supersampling, settings.SizeLimit, Unreadable.Count > 0 ? Unreadable : null, Fonts);
         await File.WriteAllBytesAsync(jobFile, JsonSerializer.SerializeToUtf8Bytes(job, RemoteJson.Options), cancellationToken).ConfigureAwait(false);
         RemoteContent description = await ContentHashes.ComputeAsync(jobFile, cancellationToken).ConfigureAwait(false);

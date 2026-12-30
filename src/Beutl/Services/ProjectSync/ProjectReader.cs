@@ -488,7 +488,7 @@ internal sealed class ProjectReader
     }
 
     // The files that a page or a 3D model needs around it.
-    private static IEnumerable<string> FindNeighbours(string file)
+    internal static IEnumerable<string> FindNeighbours(string file)
     {
         try
         {

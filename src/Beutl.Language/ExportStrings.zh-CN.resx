@@ -271,6 +271,12 @@
   <data name="NothingToSend" xml:space="preserve">
     <value>待发送  无（已发送）</value>
   </data>
+  <data name="ToReceive" xml:space="preserve">
+    <value>待接收  {0}</value>
+  </data>
+  <data name="ToReceiveWithTime" xml:space="preserve">
+    <value>待接收  {0}（{1}）</value>
+  </data>
   <data name="CheckingComputer" xml:space="preserve">
     <value>正在检查 {0}…</value>
   </data>
@@ -384,5 +390,8 @@
   </data>
   <data name="ExportOn_Tip" xml:space="preserve">
     <value>另一台电脑会接收项目及其媒体和字体，完成导出，并将文件发送到此处选择的文件夹。</value>
+  </data>
+  <data name="ExportThere_Tip" xml:space="preserve">
+    <value>{0} 会导出项目，并将文件发送到此处选择的文件夹。</value>
   </data>
 </root>
