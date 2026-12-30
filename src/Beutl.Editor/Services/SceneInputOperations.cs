@@ -1,6 +1,4 @@
 ﻿using System.Reflection;
-using System.Text;
-using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
@@ -332,27 +330,19 @@ internal static class SceneInputOperations
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(value);
 
-        // An expression of a copied property still names the holder it came from, which the draft replaces.
-        Dictionary<Guid, Guid> reboundIds = [];
-        if (source.Holder.Value is { } sourceHolder && value.Holder.Value is { } targetHolder
-            && sourceHolder.Id.Value != targetHolder.Id.Value)
-        {
-            reboundIds.Add(sourceHolder.Id.Value, targetHolder.Id.Value);
-        }
-
         IReadOnlyList<IProperty> targets = value.GetValueProperties();
         foreach (IProperty from in source.GetValueProperties())
         {
             foreach (IProperty to in targets)
             {
                 if (to.Name != from.Name || to.ValueType != from.ValueType) continue;
-                TakeOwnedValue(from, to, reboundIds);
+                TakeOwnedValue(from, to);
                 break;
             }
         }
     }
 
-    private static void TakeOwnedValue(IProperty from, IProperty to, IReadOnlyDictionary<Guid, Guid> reboundIds)
+    private static void TakeOwnedValue(IProperty from, IProperty to)
     {
         if (to is IExpressionProperty toExpression)
         {
@@ -360,7 +350,7 @@ internal static class SceneInputOperations
                 && fromExpression.SerializeExpression() is { } node)
             {
                 toExpression.Expression = null;
-                toExpression.DeserializeExpression(RebindExpression(node, reboundIds));
+                toExpression.DeserializeExpression(node);
             }
             else
             {
@@ -377,63 +367,6 @@ internal static class SceneInputOperations
         }
 
         to.Value = ObjectRegeneration.CopyOwnedValue(from.Value);
-    }
-
-    private static JsonNode RebindExpression(JsonNode node, IReadOnlyDictionary<Guid, Guid> reboundIds)
-    {
-        if (reboundIds.Count == 0) return node;
-
-        if (node is JsonValue value && value.TryGetValue(out string? text))
-            return JsonValue.Create(RebindText(text, reboundIds));
-
-        if (node is JsonObject obj)
-        {
-            foreach ((string key, JsonNode? child) in obj.ToArray())
-            {
-                if (child is null) continue;
-
-                if (key == nameof(IReferenceExpression.ObjectId)
-                    && Expression.TryReadObjectId(child, out Guid id)
-                    && reboundIds.TryGetValue(id, out Guid reboundId))
-                {
-                    obj[key] = JsonValue.Create(reboundId);
-                }
-                else
-                {
-                    obj[key] = RebindExpression(child, reboundIds);
-                }
-            }
-        }
-
-        return node;
-    }
-
-    // A script names an object by the GUID written in its text.
-    private static string RebindText(string text, IReadOnlyDictionary<Guid, Guid> reboundIds)
-    {
-        const int GuidLength = 36;
-        StringBuilder? builder = null;
-        int i = 0;
-        while (i <= text.Length - GuidLength)
-        {
-            if (Guid.TryParseExact(text.AsSpan(i, GuidLength), "D", out Guid id)
-                && reboundIds.TryGetValue(id, out Guid reboundId))
-            {
-                builder ??= new StringBuilder(text, 0, i, text.Length);
-                builder.Append(reboundId.ToString("D"));
-                i += GuidLength;
-            }
-            else
-            {
-                builder?.Append(text[i]);
-                i++;
-            }
-        }
-
-        if (builder is null) return text;
-
-        builder.Append(text, i, text.Length - i);
-        return builder.ToString();
     }
 
     private static void TakeValue(IProperty from, IProperty to, MediaTime time)

@@ -815,6 +815,72 @@ public sealed class PlacedSceneInputTests
     }
 
     [AvaloniaTest]
+    [TestCase("reference")]
+    [TestCase("script")]
+    public async Task An_expression_on_another_object_follows_the_placement_holder_through_edit_undo_and_redo(string kind)
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Bar size", host.Bar.Width, host.Bar.Height);
+        var sceneHolder = (RectShape)input.Holder.Value!;
+        sceneHolder.Width.Value = 100;
+        sceneHolder.Height.Value = 40;
+        host.History.Commit("test setup");
+
+        var holder = new RectShape { Width = { Value = 111 }, Height = { Value = 77 } };
+        holder.Width.Expression = kind == "reference"
+            ? new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Height))
+            : new StringExpression<float>($"GetProperty<float>(\"{holder.Id.Value}.{nameof(RectShape.Height)}\")");
+        var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = holder } };
+        value.PropertyNames.Add(nameof(RectShape.Height));
+        value.PropertyNames.Add(nameof(RectShape.Width));
+
+        var follower = new RectShape();
+        follower.Width.Expression = kind == "reference"
+            ? new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Height))
+            : new StringExpression<float>($"GetProperty<float>(\"{holder.Id.Value}.{nameof(RectShape.Height)}\")");
+        var followerElement = new Element { Length = { Value = MediaTime.FromSeconds(10) } };
+        followerElement.AddObject(follower);
+        host.Editor.Scene.Children.Add(followerElement);
+        host.Placement.InputValues.Add(value);
+        host.History.Commit("test setup");
+        host.Render();
+
+        float FollowerWidth() => follower.Width.Evaluate(new EvaluationContext(MediaTime.Zero));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(FollowerWidth(), Is.EqualTo(77f), "before the edit");
+            Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(new Size(77, 77)));
+        });
+
+        var field = (CombinedEditorViewModel<float, Size, (float, float)>)host.Field("Bar size");
+        field.SetValue(new Size(77, 77), new Size(77, 90));
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(FollowerWidth(), Is.EqualTo(90f), "after the first edit");
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(90, 90)));
+        });
+
+        host.History.Undo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(FollowerWidth(), Is.EqualTo(77f), "after undo");
+            Assert.That(host.Placement.InputValues.Single(), Is.SameAs(value));
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(77, 77)));
+        });
+
+        host.History.Redo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(FollowerWidth(), Is.EqualTo(90f), "after redo");
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(90, 90)));
+        });
+    }
+
+    [AvaloniaTest]
     [TestCase("switch")]
     [TestCase("grow")]
     [TestCase("shrink")]
@@ -965,6 +1031,88 @@ public sealed class PlacedSceneInputTests
     }
 
     [AvaloniaTest]
+    public async Task A_value_with_a_matching_property_and_an_unmatched_one_shows_and_keeps_the_matching_part()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Bar size", host.Bar.Width, host.Bar.Height);
+        var sceneHolder = (RectShape)input.Holder.Value!;
+        sceneHolder.Width.Value = 100;
+        sceneHolder.Height.Value = 40;
+        host.History.Commit("test setup");
+
+        var holder = new RectShape { Width = { Value = 111 }, Opacity = { Value = 50 } };
+        var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = holder } };
+        value.PropertyNames.Add(nameof(RectShape.Width));
+        value.PropertyNames.Add(nameof(RectShape.Opacity));
+        host.Placement.InputValues.Add(value);
+        host.History.Commit("test setup");
+        host.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(111, 40)));
+            Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(new Size(111, 40)));
+            Assert.That(host.IsMarked("Bar size"), Is.True);
+            Assert.That(host.Placement.InputValues.Single(), Is.SameAs(value));
+        });
+
+        var field = (CombinedEditorViewModel<float, Size, (float, float)>)host.Field("Bar size");
+        field.SetValue(new Size(111, 40), new Size(111, 70));
+        host.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(111, 70)));
+            Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(new Size(111, 70)));
+            Assert.That(host.IsMarked("Bar size"), Is.True);
+            RectShape edited = (RectShape)host.Placement.InputValues.Single().Holder.Value!;
+            Assert.That((edited.Width.Value, edited.Height.Value), Is.EqualTo((111f, 70f)));
+            Assert.That(sceneHolder.Height.Value, Is.EqualTo(40));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_mismatched_property_of_the_same_name_does_not_hide_the_scene_value()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Bar size", host.Bar.Width, host.Bar.Height);
+        var sceneHolder = (RectShape)input.Holder.Value!;
+        sceneHolder.Width.Value = 100;
+        sceneHolder.Height.Value = 40;
+        host.History.Commit("test setup");
+
+        var holder = new WrongWidthHolder { Width = { Value = 222 }, Height = { Value = 77 } };
+        var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = holder } };
+        value.PropertyNames.Add(nameof(RectShape.Width));
+        value.PropertyNames.Add(nameof(RectShape.Height));
+        host.Placement.InputValues.Add(value);
+        host.History.Commit("test setup");
+        host.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(100, 77)));
+            Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(new Size(100, 77)));
+            Assert.That(host.IsMarked("Bar size"), Is.True);
+            Assert.That(host.Placement.InputValues.Single(), Is.SameAs(value));
+        });
+
+        var field = (CombinedEditorViewModel<float, Size, (float, float)>)host.Field("Bar size");
+        field.SetValue(new Size(100, 77), new Size(100, 90));
+        host.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(100, 90)));
+            Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(new Size(100, 90)));
+            Assert.That(host.IsMarked("Bar size"), Is.True);
+            RectShape edited = (RectShape)host.Placement.InputValues.Single().Holder.Value!;
+            Assert.That((edited.Width.Value, edited.Height.Value), Is.EqualTo((100f, 90f)));
+            Assert.That(sceneHolder.Height.Value, Is.EqualTo(40));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task The_field_follows_a_partial_value_changed_from_outside()
     {
         using Host host = await Host.OpenAsync();
@@ -1008,6 +1156,53 @@ public sealed class PlacedSceneInputTests
             Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(222, 40)));
             Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(new Size(222, 40)));
             Assert.That(host.IsMarked("Bar size"), Is.True);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Clearing_and_restoring_a_placement_values_holder_reclassifies_the_field()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Bar size", host.Bar.Width, host.Bar.Height);
+        var sceneHolder = (RectShape)input.Holder.Value!;
+        sceneHolder.Width.Value = 100;
+        sceneHolder.Height.Value = 40;
+        host.History.Commit("test setup");
+
+        var holder = new RectShape { Width = { Value = 111 } };
+        var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = holder } };
+        value.PropertyNames.Add(nameof(RectShape.Width));
+        host.Placement.InputValues.Add(value);
+        host.History.Commit("test setup");
+        host.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(111, 40)));
+            Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(new Size(111, 40)));
+            Assert.That(host.IsMarked("Bar size"), Is.True);
+        });
+
+        value.Holder.Value = null;
+        host.History.Commit("clear holder");
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(100, 40)));
+            Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(new Size(100, 40)));
+            Assert.That(host.IsMarked("Bar size"), Is.False);
+        });
+
+        value.Holder.Value = new RectShape { Width = { Value = 222 } };
+        host.History.Commit("restore holder");
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(222, 40)));
+            Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(new Size(222, 40)));
+            Assert.That(host.IsMarked("Bar size"), Is.True);
+            Assert.That(host.Placement.InputValues.Single(), Is.SameAs(value));
+            Assert.That(host.History.HasPendingOperations, Is.False);
         });
     }
 
@@ -1134,6 +1329,73 @@ public sealed class PlacedSceneInputTests
             Assert.That(host.History.UndoCount, Is.EqualTo(steps + 1));
             RectShape edited = (RectShape)host.Placement.InputValues.First(value => value.InputId.Value == input.Id.Value).Holder.Value!;
             Assert.That((edited.Width.Value, edited.Height.Value), Is.EqualTo((111f, 80f)));
+        });
+    }
+
+    [AvaloniaTest]
+    [TestCase("partial", "reference")]
+    [TestCase("partial", "script")]
+    [TestCase("reordered", "reference")]
+    [TestCase("reordered", "script")]
+    public async Task Dismissing_a_preview_of_a_partial_or_reordered_value_with_an_expression_reading_its_holder_restores_the_original(
+        string shape, string kind)
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Bar size", host.Bar.Width, host.Bar.Height);
+        var sceneHolder = (RectShape)input.Holder.Value!;
+        sceneHolder.Width.Value = 100;
+        sceneHolder.Height.Value = 77;
+        SceneInput other = host.AddInput("Bar opacity", host.Bar.Opacity);
+        ((RectShape)other.Holder.Value!).Opacity.Value = 60;
+        host.History.Commit("test setup");
+
+        var holder = new RectShape { Width = { Value = 111 }, Height = { Value = 77 } };
+        holder.Width.Expression = kind == "reference"
+            ? new ReferenceExpression<float>(holder.Id.Value, nameof(RectShape.Height))
+            : new StringExpression<float>($"GetProperty<float>(\"{holder.Id.Value}.{nameof(RectShape.Height)}\")");
+        var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = holder } };
+        if (shape == "partial")
+        {
+            value.PropertyNames.Add(nameof(RectShape.Width));
+        }
+        else
+        {
+            value.PropertyNames.Add(nameof(RectShape.Height));
+            value.PropertyNames.Add(nameof(RectShape.Width));
+        }
+
+        var otherHolder = new RectShape { Opacity = { Value = 50 } };
+        var otherValue = new SceneInputValue { InputId = { Value = other.Id.Value }, Holder = { Value = otherHolder } };
+        otherValue.PropertyNames.Add(nameof(RectShape.Opacity));
+        host.Placement.InputValues.Add(otherValue);
+        host.Placement.InputValues.Add(value);
+        host.History.Commit("test setup");
+        host.Render();
+        int steps = host.History.UndoCount;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues.IndexOf(value), Is.EqualTo(1));
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(77, 77)));
+            Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(new Size(77, 77)));
+        });
+
+        var field = (CombinedEditorViewModel<float, Size, (float, float)>)host.Field("Bar size");
+        field.SetCurrentValueAndGetCoerced(new Size(111, 90), relative: false);
+        host.Render();
+        Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(90, 90)), "The preview is on the frame.");
+
+        field.SetCurrentValueAndGetCoerced(new Size(111, 77), relative: false);
+        field.EndPreview(confirmed: false);
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Has.Count.EqualTo(2));
+            Assert.That(host.Placement.InputValues[0], Is.SameAs(otherValue));
+            Assert.That(host.Placement.InputValues.IndexOf(value), Is.EqualTo(1), "The original object is back at its place in the list.");
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(77, 77)));
+            Assert.That(ShownSize(host.Field("Bar size")), Is.EqualTo(new Size(77, 77)));
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps));
         });
     }
 
@@ -1485,4 +1747,6 @@ public sealed class WrongWidthHolder : EngineObject
     public WrongWidthHolder() => ScanProperties<WrongWidthHolder>();
 
     public IExpressionProperty<double> Width { get; } = Property.CreateAnimatable(0d);
+
+    public IExpressionProperty<float> Height { get; } = Property.CreateAnimatable(0f);
 }

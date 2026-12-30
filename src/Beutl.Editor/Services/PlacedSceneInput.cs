@@ -13,7 +13,10 @@ internal sealed class PlacedSceneInput : IDisposable
     private readonly SceneDrawable _placement;
     private readonly Scene _scene;
     private readonly Func<MediaTime> _getTime;
-    private readonly List<(SceneInputValue Value, NotifyCollectionChangedEventHandler Handler)> _watchedValues = [];
+    private readonly List<(
+        SceneInputValue Value,
+        NotifyCollectionChangedEventHandler PropertyNamesHandler,
+        EventHandler<PropertyValueChangedEventArgs<EngineObject?>> HolderHandler)> _watchedValues = [];
     private SceneInputValue? _covered;
     private (SceneInputValue Value, int Index)[]? _replaced;
     private SceneInputValue? _replacedCovered;
@@ -52,7 +55,7 @@ internal sealed class PlacedSceneInput : IDisposable
     // Raised when Value starts or ends to be the placement's own.
     public event EventHandler? IsChangedChanged;
 
-    // Raised when Value is another object.
+    // Raised when Value is another object, or the holder of it is.
     public event EventHandler? Replaced;
 
     public SceneInput Input { get; }
@@ -154,8 +157,14 @@ internal sealed class PlacedSceneInput : IDisposable
         Input.Edited -= OnInputEdited;
         Input.PropertyNames.CollectionChanged -= OnInputPropertyNamesChanged;
         _placement.TimeRange.Edited -= OnTimeRangeEdited;
-        foreach ((SceneInputValue value, NotifyCollectionChangedEventHandler handler) in _watchedValues)
-            value.PropertyNames.CollectionChanged -= handler;
+        foreach ((
+                     SceneInputValue value,
+                     NotifyCollectionChangedEventHandler propertyNamesHandler,
+                     EventHandler<PropertyValueChangedEventArgs<EngineObject?>> holderHandler) in _watchedValues)
+        {
+            value.PropertyNames.CollectionChanged -= propertyNamesHandler;
+            value.Holder.ValueChanged -= holderHandler;
+        }
         _watchedValues.Clear();
         SetCovered(null);
     }
@@ -170,11 +179,15 @@ internal sealed class PlacedSceneInput : IDisposable
     {
         for (int i = _watchedValues.Count - 1; i >= 0; i--)
         {
-            (SceneInputValue value, NotifyCollectionChangedEventHandler handler) = _watchedValues[i];
+            (
+                SceneInputValue value,
+                NotifyCollectionChangedEventHandler propertyNamesHandler,
+                EventHandler<PropertyValueChangedEventArgs<EngineObject?>> holderHandler) = _watchedValues[i];
             if (value.InputId.Value != Input.Id.Value
                 || !_placement.InputValues.Any(own => ReferenceEquals(own, value)))
             {
-                value.PropertyNames.CollectionChanged -= handler;
+                value.PropertyNames.CollectionChanged -= propertyNamesHandler;
+                value.Holder.ValueChanged -= holderHandler;
                 _watchedValues.RemoveAt(i);
             }
         }
@@ -184,9 +197,11 @@ internal sealed class PlacedSceneInput : IDisposable
             if (value.InputId.Value == Input.Id.Value
                 && !_watchedValues.Any(watched => ReferenceEquals(watched.Value, value)))
             {
-                NotifyCollectionChangedEventHandler handler = (_, _) => OnPlacementValuePropertyNamesChanged(value);
-                value.PropertyNames.CollectionChanged += handler;
-                _watchedValues.Add((value, handler));
+                NotifyCollectionChangedEventHandler propertyNamesHandler = (_, _) => OnPlacementValuePropertyNamesChanged(value);
+                EventHandler<PropertyValueChangedEventArgs<EngineObject?>> holderHandler = (_, _) => OnPlacementValueHolderChanged(value);
+                value.PropertyNames.CollectionChanged += propertyNamesHandler;
+                value.Holder.ValueChanged += holderHandler;
+                _watchedValues.Add((value, propertyNamesHandler, holderHandler));
             }
         }
     }
@@ -202,14 +217,11 @@ internal sealed class PlacedSceneInput : IDisposable
         if (valueProperties.Count == 0) return false;
 
         IReadOnlyList<IProperty> inputProperties = input.GetValueProperties();
-        foreach (IProperty property in valueProperties)
-        {
-            if (!inputProperties.Any(candidate => candidate.Name == property.Name && candidate.ValueType == property.ValueType))
-                return false;
-        }
-
-        return true;
+        return valueProperties.Any(property => MatchesInput(property, inputProperties));
     }
+
+    private static bool MatchesInput(IProperty property, IReadOnlyList<IProperty> inputProperties)
+        => inputProperties.Any(candidate => candidate.Name == property.Name && candidate.ValueType == property.ValueType);
 
     private bool FitsInput(SceneInputValue value) => IsExactFit(value, Input);
 
@@ -285,7 +297,14 @@ internal sealed class PlacedSceneInput : IDisposable
         var copy = new SceneInputValue { InputId = { Value = Input.Id.Value }, DraftFor = _placement };
         copy.PropertyNames.AddRange(Input.PropertyNames);
         if (Input.GetValueProperties() is [var first, ..])
-            copy.Holder.Value = (EngineObject)Activator.CreateInstance(first.GetOwnerObject()!.GetType())!;
+        {
+            var holder = (EngineObject)Activator.CreateInstance(first.GetOwnerObject()!.GetType())!;
+            // The copy takes the place of the value it covers, so expressions that read its holder keep its Id.
+            if (covered?.Holder.Value is { } coveredHolder)
+                holder.Id.Value = coveredHolder.Id.Value;
+            copy.Holder.Value = holder;
+        }
+
         TakeValue(copy, covered, copyPlacement: covered is not null);
         return copy;
     }
@@ -346,9 +365,15 @@ internal sealed class PlacedSceneInput : IDisposable
         {
             // The clock that the copy's keyframes go by, which it gets from the placement once it is there.
             holder.TimeRange.Value = _placement.TimeRange.Value;
-            IReadOnlySet<string>? coveredNames = covered is null
-                ? null
-                : covered.GetValueProperties().Select(property => property.Name).ToHashSet();
+            IReadOnlySet<string>? coveredNames = null;
+            if (covered is not null)
+            {
+                IReadOnlyList<IProperty> inputProperties = Input.GetValueProperties();
+                coveredNames = covered.GetValueProperties()
+                    .Where(property => MatchesInput(property, inputProperties))
+                    .Select(property => property.Name)
+                    .ToHashSet();
+            }
             SceneInputOperations.TakeSceneValue(_placement, _scene, Input, copy, _getTime(), coveredNames);
             if (covered is not null && copyPlacement)
                 SceneInputOperations.TakePlacementValue(covered, copy);
@@ -401,6 +426,21 @@ internal sealed class PlacedSceneInput : IDisposable
             return;
 
         Synchronize(inputEdited: false, rebuildCovered: ReferenceEquals(_covered, value));
+    }
+
+    private void OnPlacementValueHolderChanged(SceneInputValue value)
+    {
+        if (_isDisposed || _isKeeping || value.InputId.Value != Input.Id.Value)
+            return;
+
+        SceneInputValue shown = Value;
+        bool rebuildCovered = ReferenceEquals(_covered, value);
+        Synchronize(inputEdited: false, rebuildCovered);
+        if (ReferenceEquals(Value, shown) && ReferenceEquals(shown, value)
+            && !rebuildCovered && shown.DraftFor is null)
+        {
+            Replaced?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void OnTimeRangeEdited(object? sender, EventArgs e) => Refresh();
