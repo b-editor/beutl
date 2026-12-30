@@ -50,7 +50,8 @@ internal sealed partial class MobilePreviewServer
 
     // A server for one viewer that signals over the remote control channel (preview/offer): no Beutl Web room, no
     // pairing. The viewer is connected for as long as the server runs; signal receives what goes to it.
-    internal static MobilePreviewServer StartDirect(string viewerId, Action<string, JsonElement> signal)
+    internal static MobilePreviewServer StartDirect(string viewerId, Action<string, JsonElement> signal,
+        Func<int, int, bool, StreamSettings, IPreviewEncoder>? createEncoder = null)
     {
         var server = new MobilePreviewServer
         {
@@ -58,6 +59,7 @@ internal sealed partial class MobilePreviewServer
             _directSignals = signal,
             _relayClients = [(viewerId, "")]
         };
+        if (createEncoder is not null) server._createEncoder = createEncoder;
         server._paired[viewerId] = "";
         server._encoderTask = Task.Run(server.EncodeFramesAsync);
         server._audioTask = Task.Run(server.EncodeAudioAsync);

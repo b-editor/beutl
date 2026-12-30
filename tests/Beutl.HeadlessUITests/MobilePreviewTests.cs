@@ -1,4 +1,5 @@
 ﻿using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.WebSockets;
 using System.Text.Json;
@@ -333,6 +334,191 @@ public sealed class MobilePreviewTests
             Assert.That(settings.VideoBitRate(hdr: false), Is.EqualTo(bitRate));
             Assert.That(settings.VideoBitRate(hdr: true), Is.EqualTo(hdrBitRate));
         });
+    }
+
+    [Test]
+    public async Task The_next_frame_is_converted_while_the_last_one_is_encoded()
+    {
+        var encoder = new HeldEncoder();
+        await using var server = MobilePreviewServer.StartDirect("phone", (_, _) => { }, (_, _, _, _) => encoder);
+        await OfferViewer(server, "phone", false);
+        using var red = SolidFrame(255, 0, 0);
+        using var blue = SolidFrame(0, 0, 255);
+
+        server.Publish(red, UIToneMappingOperator.None, 0, true, 0, 7);
+        await WaitUntil(() => encoder.Begun.Count == 1);
+        var first = encoder.Begun.First();
+        Assert.That(first.Color, Is.EqualTo(new SKColor(255, 0, 0)));
+        server.Publish(blue, UIToneMappingOperator.None, 0, true, 1, 7);
+        await WaitUntil(() => HeldEncoder.ColorOf(first.Pixels) == new SKColor(0, 0, 255));
+
+        first.Packet.SetResult([0x10]);
+        await WaitUntil(() => encoder.Begun.Count == 2);
+        Assert.That(encoder.Begun.Last().Color, Is.EqualTo(new SKColor(0, 0, 255)));
+        Assert.That(encoder.HasOverlapped, Is.False, "The encoder takes one frame at a time.");
+    }
+
+    [Test]
+    public async Task An_encoder_is_kept_until_its_last_frame_is_encoded()
+    {
+        var encoders = new ConcurrentQueue<HeldEncoder>();
+        await using var server = MobilePreviewServer.StartDirect("phone", (_, _) => { }, (_, _, _, _) =>
+        {
+            var encoder = new HeldEncoder();
+            encoders.Enqueue(encoder);
+            return encoder;
+        });
+        await OfferViewer(server, "phone", false);
+        using var small = SolidFrame(255, 0, 0);
+        using var large = Ref<Bitmap>.Create(new Bitmap(32, 32));
+
+        server.Publish(small, UIToneMappingOperator.None, 0, true, 0, 7);
+        await WaitUntil(() => encoders.FirstOrDefault()?.Begun.Count == 1);
+        var first = encoders.First();
+        server.Publish(large, UIToneMappingOperator.None, 0, true, 1, 7);
+        await WaitUntil(() => large.RefCount == 3);
+        await Task.Delay(100);
+        Assert.That((first.IsDisposed, encoders.Count), Is.EqualTo((false, 1)));
+
+        first.Begun.First().Packet.SetResult([0x10]);
+        await WaitUntil(() => encoders.Count == 2 && first.IsDisposed);
+    }
+
+    [TestCase(false, "encoding-failed")]
+    [TestCase(true, "hdr-unavailable")]
+    public async Task An_encoder_that_fails_is_reported_without_another_frame(bool hdr, string message)
+    {
+        var encoder = new HeldEncoder();
+        var errors = new ConcurrentQueue<string?>();
+        await using var server = MobilePreviewServer.StartDirect("phone", (_, signal) =>
+        {
+            if (signal.GetProperty("type").GetString() == "error"
+                && !(signal.TryGetProperty("component", out var component) && component.ValueKind == JsonValueKind.String))
+                errors.Enqueue(signal.GetProperty("message").GetString());
+        }, (_, _, _, _) => encoder);
+        await OfferViewer(server, "phone", hdr);
+        using var image = SolidFrame(255, 0, 0);
+
+        server.Publish(image, UIToneMappingOperator.None, 0, true, 0, 7);
+        await WaitUntil(() => encoder.Begun.Count == 1);
+        encoder.Begun.First().Packet.SetException(new IOException("The worker is gone."));
+
+        await WaitUntil(() => !errors.IsEmpty);
+        Assert.That(errors, Is.EqualTo(new[] { message }));
+    }
+
+    [TestCase(false, "encoding-failed")]
+    [TestCase(true, "hdr-unavailable")]
+    public async Task An_encoder_that_fails_after_its_viewer_has_left_is_not_used_again(bool hdr, string message)
+    {
+        var encoders = new ConcurrentQueue<HeldEncoder>();
+        var errors = new ConcurrentQueue<string?>();
+        await using var server = MobilePreviewServer.StartDirect("phone", (_, signal) =>
+        {
+            if (signal.GetProperty("type").GetString() == "error"
+                && !(signal.TryGetProperty("component", out var component) && component.ValueKind == JsonValueKind.String))
+                errors.Enqueue(signal.GetProperty("message").GetString());
+        }, (_, _, _, _) =>
+        {
+            var encoder = new HeldEncoder();
+            encoders.Enqueue(encoder);
+            return encoder;
+        });
+        await OfferViewer(server, "phone", hdr);
+        using var image = SolidFrame(255, 0, 0);
+        server.Publish(image, UIToneMappingOperator.None, 0, true, 0, 7);
+        await WaitUntil(() => encoders.FirstOrDefault()?.Begun.Count == 1);
+
+        await OfferViewer(server, "phone", !hdr);
+        encoders.First().Begun.First().Packet.SetException(new IOException("The worker is gone."));
+        await WaitUntil(() => encoders.First().IsDisposed);
+        await OfferViewer(server, "phone", hdr);
+
+        await WaitUntil(() => !errors.IsEmpty);
+        Assert.That(errors.First(), Is.EqualTo(message));
+        Assert.That(encoders.First().Begun, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public async Task A_frame_goes_out_as_soon_as_it_is_encoded()
+    {
+        var encoder = new HeldEncoder();
+        var received = new ConcurrentQueue<byte>();
+        PreviewConnection? viewer = null;
+        await using var server = MobilePreviewServer.StartDirect("phone", (_, signal) =>
+        {
+            switch (signal.GetProperty("type").GetString())
+            {
+                case "answer":
+                    viewer!.Answer(signal.GetProperty("sdp").GetString()!);
+                    break;
+                case "candidate":
+                    var candidate = signal.GetProperty("candidate");
+                    viewer!.AddCandidate(candidate.GetProperty("candidate").GetString()!, candidate.GetProperty("sdpMid").GetString()!);
+                    break;
+            }
+        }, (_, _, _, _) => encoder);
+        var signals = Channel.CreateUnbounded<object>();
+        using var connection = viewer = new PreviewConnection([], relayOnly: false, (kind, value, mid) =>
+        {
+            if (kind == PreviewTransportEventKind.Answer) signals.Writer.TryWrite(new { type = "offer", connectionId = "one", sdp = value });
+            if (kind == PreviewTransportEventKind.Candidate)
+                signals.Writer.TryWrite(new { type = "candidate", connectionId = "one", candidate = new { candidate = value, sdpMid = mid } });
+        }, (_, packet) =>
+        {
+            bool isReport = packet[1] is >= 192 and <= 223;
+            if (!isReport) received.Enqueue(packet[^1]);
+        });
+        using var image = SolidFrame(255, 0, 0);
+
+        double time = 0;
+        await WaitUntil(() =>
+        {
+            while (signals.Reader.TryRead(out var signal))
+                server.SignalAsync("phone", JsonSerializer.SerializeToElement(signal), CancellationToken.None).Wait(TestLimits.Hang);
+            if (encoder.Begun.LastOrDefault() is not { Packet.Task.IsCompleted: false } held)
+                server.Publish(image, UIToneMappingOperator.None, 0, true, time++, 7);
+            else
+                held.Packet.SetResult([0x10, 0, 1]);
+            return received.Contains((byte)1);
+        });
+        int count;
+        do
+        {
+            count = encoder.Begun.Count;
+            encoder.Begun.Last().Packet.TrySetResult([0x10, 0, 1]);
+            await Task.Delay(200);
+        } while (encoder.Begun.Count != count);
+
+        server.Publish(image, UIToneMappingOperator.None, 0, true, time, 7);
+        await WaitUntil(() => encoder.Begun.Count > count);
+        encoder.Begun.Last().Packet.SetResult([0x10, 0, 2]);
+        await WaitUntil(() => received.Contains((byte)2));
+    }
+
+    private sealed class HeldEncoder : IPreviewEncoder
+    {
+        public ConcurrentQueue<(ReadOnlyMemory<byte> Pixels, SKColor Color, TaskCompletionSource<byte[]> Packet)> Begun { get; } = new();
+
+        public bool Relayed => false;
+
+        public bool Background => false;
+
+        public volatile bool IsDisposed;
+
+        public volatile bool HasOverlapped;
+
+        public static SKColor ColorOf(ReadOnlyMemory<byte> pixels) => new(pixels.Span[2], pixels.Span[1], pixels.Span[0]);
+
+        public Task<Task<byte[]>> BeginEncodeAsync(ReadOnlyMemory<byte> pixels, bool keyFrame, CancellationToken cancellationToken)
+        {
+            HasOverlapped |= Begun.Any(encode => !encode.Packet.Task.IsCompleted);
+            var packet = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Begun.Enqueue((pixels, ColorOf(pixels), packet));
+            return Task.FromResult(packet.Task.WaitAsync(cancellationToken));
+        }
+
+        public void Dispose() => IsDisposed = true;
     }
 
     [Test]
