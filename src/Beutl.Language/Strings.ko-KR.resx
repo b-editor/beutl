@@ -2771,6 +2771,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="FileBrowser_GenerateProxy" xml:space="preserve">
     <value>프록시 생성</value>
   </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>들어 보기</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>처음 {0}개 파일을 표시하고 있습니다.</value>
   </data>

@@ -23,6 +23,8 @@
         </Style>
     </ControlTheme>
 
+    <SolidColorBrush x:Key="FileHeardBrush" Opacity="0.35" Color="{DynamicResource SystemAccentColor}" />
+
     <ControlTheme x:Key="FileRowButtonTheme"
                   BasedOn="{StaticResource TransparentButton}"
                   TargetType="Button">
@@ -51,7 +53,7 @@
                                             Text="{Binding Title}" />
                         <Panel Name="PART_Frame">
                             <!--  A double click has both clicks on the same control, so what comes with the details of the file takes none.  -->
-                            <local:FilePicture IsHitTestVisible="False">
+                            <local:FilePicture Name="PART_ScrubArea" IsHitTestVisible="False">
                                 <Border Background="{DynamicResource PropertyFieldBackground}"
                                         ClipToBounds="True"
                                         CornerRadius="{DynamicResource ControlCornerRadius}">
@@ -60,15 +62,33 @@
                                                           FontSize="24"
                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                           Icon="{Binding IconSymbol.Value}"
-                                                          IsVisible="{Binding !HasThumbnail.Value}" />
+                                                          IsVisible="{Binding !HasPicture.Value}" />
+                                        <local:SoundBars Name="PART_Bars"
+                                                         BarBrush="{DynamicResource TextFillColorSecondaryBrush}"
+                                                         HeardBrush="{StaticResource FileHeardBrush}"
+                                                         IsVisible="{Binding SoundPeaks.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                         LineBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                                         Peaks="{Binding SoundPeaks.Value}" />
                                         <Image Name="PART_Image"
+                                               IsVisible="{Binding ScrubbedPicture.Value, Converter={x:Static ObjectConverters.IsNull}}"
                                                Source="{Binding Thumbnail.Value}"
+                                               Stretch="Uniform" />
+                                        <Image Name="PART_Scrubbed"
+                                               Source="{Binding ScrubbedPicture.Value}"
                                                Stretch="Uniform" />
                                         <icons:FluentIcon Name="PART_Warning"
                                                           FontSize="24"
                                                           Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                                           Icon="Warning"
                                                           IsVisible="False" />
+                                        <!--  Where the pointer is in the video. White with a dark edge shows on any picture.  -->
+                                        <Panel Name="PART_ScrubLine"
+                                               Width="1"
+                                               HorizontalAlignment="Left"
+                                               IsVisible="False">
+                                            <Border Margin="-1,0" Background="#66000000" />
+                                            <Border Background="White" />
+                                        </Panel>
                                     </Panel>
                                 </Border>
                             </local:FilePicture>
@@ -107,6 +127,24 @@
                                     CornerRadius="{DynamicResource ControlCornerRadius}"
                                     IsHitTestVisible="False"
                                     IsVisible="False" />
+                            <Button Name="PART_ListenButton"
+                                    Margin="4"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top"
+                                    IsVisible="False"
+                                    Theme="{StaticResource FilePictureButtonTheme}">
+                                <Panel>
+                                    <icons:FluentIcon Name="PART_Play"
+                                                      FontSize="16"
+                                                      Icon="Play"
+                                                      IconVariant="Filled" />
+                                    <icons:FluentIcon Name="PART_Stop"
+                                                      FontSize="16"
+                                                      Icon="Stop"
+                                                      IconVariant="Filled"
+                                                      IsVisible="False" />
+                                </Panel>
+                            </Button>
                             <Button Name="PART_AddButton"
                                     Margin="4"
                                     HorizontalAlignment="Right"
@@ -135,6 +173,19 @@
         <Style Selector="^:used /template/ Border#PART_Used, ^:missing /template/ icons|FluentIcon#PART_Warning">
             <Setter Property="IsVisible" Value="True" />
         </Style>
+        <Style Selector="^:sound:pointerover /template/ Button#PART_ListenButton, ^:sound:focus-visible /template/ Button#PART_ListenButton, ^:heard /template/ Button#PART_ListenButton">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:heard /template/ Button#PART_ListenButton">
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="^:heard /template/ icons|FluentIcon#PART_Play">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:heard /template/ icons|FluentIcon#PART_Stop, ^:scrubbed /template/ Panel#PART_ScrubLine">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
         <Style Selector="^:missing /template/ local|FileNameText#PART_Name">
             <Setter Property="TextElement.Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
         </Style>
@@ -157,7 +208,7 @@
                         Padding="{TemplateBinding Padding}"
                         Background="{TemplateBinding Background}"
                         CornerRadius="{TemplateBinding CornerRadius}">
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,22">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,22">
                         <Border Name="PART_Picture"
                                 IsHitTestVisible="False"
                                 Width="40"
@@ -172,7 +223,13 @@
                                                   FontSize="14"
                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                   Icon="{Binding IconSymbol.Value}"
-                                                  IsVisible="{Binding !HasThumbnail.Value}" />
+                                                  IsVisible="{Binding !HasPicture.Value}" />
+                                <local:SoundBars Name="PART_Bars"
+                                                 BarBrush="{DynamicResource TextFillColorSecondaryBrush}"
+                                                 HeardBrush="{StaticResource FileHeardBrush}"
+                                                 IsVisible="{Binding SoundPeaks.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                 LineBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                                 Peaks="{Binding SoundPeaks.Value}" />
                                 <Image Name="PART_Image"
                                        Source="{Binding Thumbnail.Value}"
                                        Stretch="Uniform" />
@@ -214,8 +271,28 @@
                                    IsVisible="{Binding !IsDirectory}"
                                    Text="{Binding DurationText.Value}"
                                    TextAlignment="Right" />
+                        <!--  The room for it is there in the row of any file, so that the lengths stand below each other.  -->
+                        <Panel Grid.Column="4"
+                               Width="22"
+                               IsVisible="{Binding !IsDirectory}">
+                            <Button Name="PART_ListenButton"
+                                    IsVisible="False"
+                                    Theme="{StaticResource FileRowButtonTheme}">
+                                <Panel>
+                                    <icons:FluentIcon Name="PART_Play"
+                                                      FontSize="16"
+                                                      Icon="Play"
+                                                      IconVariant="Filled" />
+                                    <icons:FluentIcon Name="PART_Stop"
+                                                      FontSize="16"
+                                                      Icon="Stop"
+                                                      IconVariant="Filled"
+                                                      IsVisible="False" />
+                                </Panel>
+                            </Button>
+                        </Panel>
                         <Button Name="PART_AddButton"
-                                Grid.Column="4"
+                                Grid.Column="5"
                                 AutomationProperties.Name="{x:Static lang:Strings.Library_AddAtPlayhead}"
                                 IsVisible="False"
                                 Theme="{StaticResource FileRowButtonTheme}"
@@ -249,6 +326,19 @@
             <Setter Property="IsVisible" Value="True" />
         </Style>
         <Style Selector="^:used /template/ Border#PART_Used, ^:missing /template/ icons|FluentIcon#PART_Warning">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:sound:pointerover /template/ Button#PART_ListenButton, ^:sound:focus-visible /template/ Button#PART_ListenButton, ^:heard /template/ Button#PART_ListenButton">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="^:heard /template/ Button#PART_ListenButton">
+            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="^:heard /template/ icons|FluentIcon#PART_Play">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="^:heard /template/ icons|FluentIcon#PART_Stop">
             <Setter Property="IsVisible" Value="True" />
         </Style>
         <Style Selector="^:missing /template/ TextBlock#PART_Name">

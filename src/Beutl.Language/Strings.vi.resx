@@ -1010,6 +1010,9 @@
   <data name="FileBrowser_GenerateProxy" xml:space="preserve">
     <value>Tạo proxy</value>
   </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>Nghe thử</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Đang hiển thị {0} tệp đầu tiên.</value>
   </data>

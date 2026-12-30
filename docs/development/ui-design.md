@@ -243,6 +243,10 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - Where files are tiles, folders are rows above them, as many beside each other as fit (`FileTileLayout`). In a list, and where there is room for one, they are below each other.
 - On the page of this device a click selects a place and a double click opens it, as in a folder. In the column beside the files one click opens it, as the column is there to go from place to place.
 - A long name is cut in the middle (`FileNameText`), since names of footage differ at their end.
+- The picture of a sound is how loud it is along its length (`SoundBars`). It is an average of short pieces, as the highest values of a finished track are the same from its start to its end.
+- A sound is heard before it is used: with the button on its picture, with the space bar, or from its menu. One at a time plays, and not while the scene does. A line goes over its picture, and its button stays as long as it is heard, so that the sound can be stopped wherever the pointer is. It also stops once its file is not listed any more.
+- The pointer over the tile of a video goes through its pictures, from the left edge to the right one. In a list the pictures are too small for that.
+- What is heard or looked through is closed before its file is moved, renamed, or deleted (`FileBrowserTabViewModel.CloseFilesAsync`), as Windows allows none of that while the file is open.
 - The picture and the length of a file are read once it comes into view (`FileSystemItemViewModel.ShowDetails`), and only the last few hundred stay. A folder can hold thousands of videos.
 - A deleted file goes to the trash of the system without a question. Only where there is no trash does a dialog ask.
 - A file whose name is taken asks with a menu at the pointer: keep both, replace, or do not add. One answer can hold for all files. What is replaced goes to the trash, where there is one.

@@ -147,6 +147,11 @@ public partial class FileBrowserTabView
                 else
                     await ActivateAsync(item, entry);
                 break;
+            // Of anything else, the space bar plays the scene.
+            case Key.Space when plain && entry?.Item is { } item && viewModel.CanListen(item):
+                e.Handled = true;
+                viewModel.ToggleListening(item);
+                break;
             case Key.F5 when plain:
             case Key.R when command:
                 e.Handled = true;

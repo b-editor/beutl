@@ -2771,6 +2771,9 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="FileBrowser_GenerateProxy" xml:space="preserve">
     <value>Generar proxy</value>
   </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>Escuchar</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Se muestran los primeros {0} archivos.</value>
   </data>

@@ -292,7 +292,7 @@ public sealed class FileBrowserPagesTests
         try
         {
             FileEntryControl entry = scope.View.FindEntry(item);
-            Visual target = entry.GetVisualDescendants().OfType<Avalonia.Controls.Image>().Single();
+            Visual target = entry.GetVisualDescendants().OfType<Avalonia.Controls.Image>().Single(image => image.Name == "PART_Image");
             HeadlessTestHelpers.DoubleClick(
                 scope.Window, target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), scope.Window)
                     ?? throw new AssertionException("The picture has no place."), ticks: 3, afterFirst: () =>

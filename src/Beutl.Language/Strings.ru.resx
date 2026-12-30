@@ -1010,6 +1010,9 @@
   <data name="FileBrowser_GenerateProxy" xml:space="preserve">
     <value>Создать прокси</value>
   </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>Прослушать</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Показаны первые файлы: {0}.</value>
   </data>

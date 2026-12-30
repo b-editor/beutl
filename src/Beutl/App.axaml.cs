@@ -129,6 +129,7 @@ public sealed class App : Application
             .Add(() => _sharedMediaFolderService)
             .Add(() => _sharedMediaRepositoryService)
             .AddOwned<IAgentNotificationSoundPlayer>(() => new AgentNotificationSoundPlayer())
+            .AddOwned<ISoundFilePlayer>(() => new SoundFilePlayer(_decoders))
             .Add(() => _appUpdateController)
             .Add(() => _libraryService)
             .Add(() => _objectTemplateService)

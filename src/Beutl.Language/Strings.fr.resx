@@ -1010,6 +1010,9 @@
   <data name="FileBrowser_GenerateProxy" xml:space="preserve">
     <value>Générer un proxy</value>
   </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>Écouter</value>
+  </data>
   <data name="FileBrowser_Limited" xml:space="preserve">
     <value>Affichage des {0} premiers fichiers.</value>
   </data>

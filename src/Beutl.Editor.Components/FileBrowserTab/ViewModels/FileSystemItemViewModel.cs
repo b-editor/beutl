@@ -18,7 +18,7 @@ namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 public class FileSystemItemViewModel : IDisposable
 {
     // Twice the width of a tile in a pane of the usual width.
-    private const int PictureSize = 256;
+    internal const int PictureSize = 256;
 
     private readonly FileThumbnailService _thumbnails;
     private readonly CompositeDisposable _disposables = new();
@@ -74,6 +74,9 @@ public class FileSystemItemViewModel : IDisposable
         HasThumbnail = Thumbnail.Select(t => t != null)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
+        HasPicture = Thumbnail.CombineLatest(SoundPeaks, (picture, peaks) => picture != null || peaks != null)
+            .ToReadOnlyReactivePropertySlim()
+            .AddTo(_disposables);
     }
 
     // What the listing said about it, for the order of the items.
@@ -124,6 +127,15 @@ public class FileSystemItemViewModel : IDisposable
     public ReactiveProperty<Bitmap?> Thumbnail { get; } = new((Bitmap?)null);
 
     public ReadOnlyReactivePropertySlim<bool> HasThumbnail { get; }
+
+    // Without one, the icon of its kind is in its place.
+    internal ReadOnlyReactivePropertySlim<bool> HasPicture { get; }
+
+    // How loud a sound is along its length, as its picture.
+    internal ReactivePropertySlim<float[]?> SoundPeaks { get; } = new();
+
+    // The picture of a video at the place that the pointer is over.
+    internal ReactivePropertySlim<Bitmap?> ScrubbedPicture { get; } = new();
 
     // メディア情報のツールチップテキスト（遅延ロード）
     public ReactiveProperty<string?> MediaInfoText { get; } = new((string?)null);
@@ -247,10 +259,7 @@ public class FileSystemItemViewModel : IDisposable
 
         try
         {
-            _thumbnailCts?.Cancel();
-            _thumbnailCts?.Dispose();
-            _thumbnailCts = new CancellationTokenSource();
-            CancellationToken token = _thumbnailCts.Token;
+            CancellationToken token = StartPicture();
             var bitmap = await _thumbnails.GetThumbnailAsync(FullPath, PictureSize, token);
             if (!token.IsCancellationRequested)
             {
@@ -260,6 +269,31 @@ public class FileSystemItemViewModel : IDisposable
         catch
         {
         }
+    }
+
+    private async Task LoadSoundPeaksAsync()
+    {
+        if (Kind != FileKind.Audio) return;
+
+        try
+        {
+            CancellationToken token = StartPicture();
+            float[]? peaks = await _thumbnails.GetSoundPeaksAsync(FullPath, token);
+            if (!token.IsCancellationRequested)
+                SoundPeaks.Value = peaks;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    // In place of one that is still being read. It is canceled when the item is hidden.
+    private CancellationToken StartPicture()
+    {
+        _thumbnailCts?.Cancel();
+        _thumbnailCts?.Dispose();
+        _thumbnailCts = new CancellationTokenSource();
+        return _thumbnailCts.Token;
     }
 
     private Icon GetIconSymbol()
@@ -426,6 +460,7 @@ public class FileSystemItemViewModel : IDisposable
         }
 
         _ = LoadThumbnailAsync();
+        _ = LoadSoundPeaksAsync();
         _ = LoadMediaInfoAsync();
     }
 
