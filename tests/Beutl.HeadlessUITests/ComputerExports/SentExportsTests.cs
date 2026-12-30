@@ -47,6 +47,46 @@ public sealed class SentExportsTests
         Assert.That(File.ReadAllText(Path.Combine(Destination, names[2])), Is.EqualTo("0002.parts"));
     }
 
+    [AvaloniaTest]
+    [TestCase("frame.parts", "frame_0.parts")]
+    [TestCase("frame.parts", "frame-0001.parts")]
+    [TestCase("frame.parts", "frame.02.parts")]
+    [TestCase("frame.parts", "frame 3.parts")]
+    [TestCase("2026.parts", "20260004.parts")]
+    public async Task A_sequence_of_one_keeps_its_number(string requested, string numbered)
+    {
+        await using AppWithComputers app = await AppWithComputers.StartAsync();
+        var encoder = new FrameEncoder { PartCount = 1, PartName = (_, _) => numbered };
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+        Directory.CreateDirectory(Destination);
+        string original = Path.Combine(Destination, requested);
+        File.WriteAllText(original, "earlier");
+
+        SentExport export = app.Exports.Start(await CreateRequestAsync(studio, encoder, requested));
+        (string file, long bytes) = await export.Completion.WaitAsync(TestLimits.Hang);
+
+        Assert.That((file, bytes), Is.EqualTo((Path.Combine(Destination, numbered), 10)));
+        Assert.That(File.ReadAllText(file), Is.EqualTo(numbered[^10..]));
+        Assert.That(File.ReadAllText(original), Is.EqualTo("earlier"));
+    }
+
+    [AvaloniaTest]
+    [TestCase("frame2.parts")]
+    [TestCase("other_0.parts")]
+    [TestCase("frame2_0.other")]
+    public async Task Any_other_single_file_goes_to_the_requested_path(string name)
+    {
+        await using AppWithComputers app = await AppWithComputers.StartAsync();
+        var encoder = new FrameEncoder { PartCount = 1, PartName = (_, _) => name };
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+
+        SentExport export = app.Exports.Start(await CreateRequestAsync(studio, encoder, "frame2.parts"));
+        (string file, long bytes) = await export.Completion.WaitAsync(TestLimits.Hang);
+
+        Assert.That((file, bytes), Is.EqualTo((Path.Combine(Destination, "frame2.parts"), 10)));
+        Assert.That(File.ReadAllText(file), Is.EqualTo(name[^10..]));
+    }
+
     // As when this one is away from home: neither has an address for the other one, and they find each other with WebRTC.
     [AvaloniaTest]
     public async Task A_computer_in_another_network_makes_the_export()

@@ -357,11 +357,19 @@ internal sealed class SentExport : IRunningOutput
         if (results is not { Files: { Count: > 0 } files } || files.Any(file => !file.Content.IsValid))
             throw new InvalidDataException("The other computer names no files.");
 
-        // Several files take the place of earlier ones together, once all of them are here, as those of an export on this computer do.
-        using StagedOutputFile? staged = files.Count > 1 ? Stage() : null;
-        RemoteContentFile[] here = staged is null
-            ? [new RemoteContentFile(files[0].Content, Info.Destination)]
-            : PlaceIn(Path.GetDirectoryName(staged.TemporaryPath)!, files);
+        string[]? names = SequenceNames(files);
+        using StagedOutputFile? staged = names is null ? null : Stage();
+        RemoteContentFile[] here;
+        if (names is null)
+        {
+            here = [new RemoteContentFile(files[0].Content, Info.Destination)];
+        }
+        else
+        {
+            string folder = Path.GetDirectoryName(staged!.TemporaryPath)!;
+            here = [.. files.Zip(names, (file, name) => new RemoteContentFile(file.Content, Path.Combine(folder, name)))];
+        }
+
         try
         {
             await TransferAsync(OutputStep.Receiving, here, connection.ReceiveAsync).ConfigureAwait(false);
@@ -393,17 +401,19 @@ internal sealed class SentExport : IRunningOutput
         return new StagedOutputFile(Info.Destination);
     }
 
-    // The files of a sequence of pictures. They take the place of other files, so every name has to be the one that was asked for with
-    // a number.
-    private RemoteContentFile[] PlaceIn(string folder, IReadOnlyList<RemoteComputerExportFile> files)
+    // A single file goes to the requested path unless the encoder added a frame number.
+    private string[]? SequenceNames(IReadOnlyList<RemoteComputerExportFile> files)
     {
         var ofExport = new Regex(
             $@"^{Regex.Escape(Path.GetFileNameWithoutExtension(Info.Destination))}([ _.-]?[0-9]+)?{Regex.Escape(Path.GetExtension(Info.Destination))}\z",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (files is [var only])
+            return only.Path is { } name && ofExport.Match(name).Groups[1].Success ? [name] : null;
+
         string[] names = [.. files.Select(file => RemoteFilePaths.RemoveInvalidCharacters(file.Path, "export"))];
         if (!names.All(ofExport.IsMatch) || names.Distinct(StringComparer.OrdinalIgnoreCase).Count() < names.Length)
             throw new InvalidDataException("The other computer names files that are not of this export.");
-        return [.. files.Zip(names, (file, name) => new RemoteContentFile(file.Content, Path.Combine(folder, name)))];
+        return names;
     }
 
     private Task RemoveThereAsync(RemoteComputerConnection connection) => connection.RequestAsync(
