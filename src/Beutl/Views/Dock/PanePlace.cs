@@ -42,11 +42,11 @@ internal sealed class PanePlace(IDockable model)
     public Rect? Share { get; set; }
 
     // What the pane showed, and what is behind that where the picture does not cover what is under it.
-    public RenderTargetBitmap? Picture { get; private set; }
+    public Bitmap? Picture { get; private set; }
 
     public IBrush? Background { get; init; }
 
-    public void Keep(RenderTargetBitmap? picture, Point at = default)
+    public void Keep(Bitmap? picture, Point at = default)
     {
         Picture?.Dispose();
         Picture = picture;

@@ -135,7 +135,7 @@ class Follow(torch.nn.Module):
 
 def positions(model):
     """The positions of a frame and of the memory, which are the same for every picture."""
-    _, embeddings, _, _ = model.get_image_features(torch.zeros(1, 3, SIDE, SIDE))
+    embeddings = model.get_image_features(torch.zeros(1, 3, SIDE, SIDE)).fpn_position_encoding
     _, memory = model.memory_encoder(torch.zeros(1, 256, GRID, GRID), torch.zeros(1, 1, SIDE, SIDE))
     _, memory = model.spatial_perceiver(torch.zeros(1, 64, GRID, GRID), memory)
     spatial = memory.reshape(512, 1, 64)

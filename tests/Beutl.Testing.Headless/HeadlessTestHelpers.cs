@@ -197,6 +197,13 @@ public static class HeadlessTestHelpers
     }
 
     // Reads one pixel of a 32bpp RGBA or BGRA frame.
+    public static unsafe (int R, int G, int B) ReadPixel(Bitmap frame, PixelPoint point)
+    {
+        byte* bytes = stackalloc byte[4];
+        frame.CopyPixels(new PixelRect(point, new PixelSize(1, 1)), (nint)bytes, 4, 4);
+        return DecodePixel(frame.Format, bytes[0], bytes[1], bytes[2]);
+    }
+
     public static (int R, int G, int B) ReadPixel(WriteableBitmap frame, PixelPoint point)
     {
         using ILockedFramebuffer buffer = frame.Lock();
@@ -204,16 +211,21 @@ public static class HeadlessTestHelpers
         byte first = Marshal.ReadByte(pixel);
         byte second = Marshal.ReadByte(pixel, 1);
         byte third = Marshal.ReadByte(pixel, 2);
-        if (buffer.Format == PixelFormat.Rgba8888)
+        return DecodePixel(buffer.Format, first, second, third);
+    }
+
+    private static (int R, int G, int B) DecodePixel(PixelFormat? format, byte first, byte second, byte third)
+    {
+        if (format == PixelFormat.Rgba8888)
         {
             return (first, second, third);
         }
 
-        if (buffer.Format == PixelFormat.Bgra8888)
+        if (format == PixelFormat.Bgra8888)
         {
             return (third, second, first);
         }
 
-        throw new InvalidOperationException($"Expected a 32bpp RGBA or BGRA frame, but it is {buffer.Format}.");
+        throw new InvalidOperationException($"Expected a 32bpp RGBA or BGRA frame, but it is {format}.");
     }
 }
