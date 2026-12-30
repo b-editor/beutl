@@ -45,8 +45,8 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
     // A thread that is shown.
     private sealed class Conversation
     {
-        // What has been told while the thread is being read. Null after that.
-        public List<AgentTimelineEvent>? Unread { get; set; } = [];
+        // What has been told while the thread is being read, in order. Null after that.
+        public List<UnreadItem>? Unread { get; set; } = [];
 
         // A turn that somebody has started over there, until somebody here goes along with it, and what has happened in it.
         public Guid? Waiting { get; set; }
@@ -59,6 +59,9 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
 
         public string? Predicted { get; set; }
     }
+
+    // An event told while a thread is read, or the rewind that came in order with them.
+    private readonly record struct UnreadItem(AgentTimelineEvent? Event, AgentThreadRewound? Rewound);
 
     public event Action<string, AgentTimelineEvent>? BackgroundEventReceived;
 
@@ -323,26 +326,41 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
         lock (_gate)
         {
             // It begins with all of the last turn. What was read of the turns that it tells of may be older.
-            List<AgentTimelineEvent> told = conversation.Unread!;
+            List<UnreadItem> unread = conversation.Unread!;
             conversation.Unread = null;
             history.RemoveAll(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted);
-            HashSet<Guid?> begun = [last, .. told.Where(IsBeginning).Select(entry => entry.TurnId)];
-            foreach (AgentTimelineEvent entry in told)
+            var told = new List<AgentTimelineEvent>();
+            foreach (UnreadItem item in unread)
             {
-                ApplyState(conversation, entry);
-                if (IsBeginning(entry)) running = entry.TurnId;
-                if (IsEnd(entry) && entry.TurnId == running) running = null;
+                if (item.Event is { } entry)
+                {
+                    ApplyState(conversation, entry);
+                    if (entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted)
+                        continue;
+                    told.Add(entry);
+                    if (IsBeginning(entry)) running = entry.TurnId;
+                    if (IsEnd(entry) && entry.TurnId == running) running = null;
+                }
+                else if (item.Rewound is { } rewound)
+                {
+                    // Drop the turns it took back from the history and from what was told so far, in its place in the order.
+                    List<Guid> turnOrder = [.. history.Concat(told).Select(entry => entry.TurnId).OfType<Guid>().Distinct()];
+                    HashSet<Guid> dropped = DroppedTurns(turnOrder, rewound);
+                    history.RemoveAll(entry => entry.TurnId is { } turn && dropped.Contains(turn));
+                    told.RemoveAll(entry => entry.TurnId is { } turn && dropped.Contains(turn));
+                    if (running is { } turnId && dropped.Contains(turnId)) running = null;
+                    ApplyRewind(conversation);
+                }
             }
 
+            HashSet<Guid?> begun = [last, .. told.Where(IsBeginning).Select(entry => entry.TurnId)];
             if (told.Count > 0) history.RemoveAll(entry => entry.TurnId is { } turn && begun.Contains(turn));
-            history.AddRange(told.Where(entry => entry is not (AgentBackgroundWorkChanged or AgentNextMessagePredicted)
-                && (entry.TurnId is null || entry.TurnId != running)));
-            if (running is { } turnId)
+            history.AddRange(told.Where(entry => entry.TurnId is null || entry.TurnId != running));
+            if (running is { } runningTurn)
             {
-                conversation.Waiting = turnId;
-                conversation.Missed.AddRange(told.Where(entry => entry.TurnId == running
-                    && entry is not (AgentBackgroundWorkChanged or AgentNextMessagePredicted)));
-                TurnStartedElsewhere?.Invoke(_projectPath, threadId, turnId);
+                conversation.Waiting = runningTurn;
+                conversation.Missed.AddRange(told.Where(entry => entry.TurnId == runningTurn));
+                TurnStartedElsewhere?.Invoke(_projectPath, threadId, runningTurn);
             }
         }
 
@@ -419,16 +437,72 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
                 }
                 break;
             case RemoteThreadMethods.Rewound:
-                if (Guid.TryParse(RemoteJson.FromElement<RemoteThreadRewound>(parameters)?.ThreadId, out Guid rewound))
+                if (RemoteJson.FromElement<RemoteThreadRewound>(parameters) is { } remote
+                    && Guid.TryParse(remote.ThreadId, out Guid rewoundThread)
+                    && Guid.TryParse(remote.RewoundTurnId, out Guid rewoundTurn))
                 {
+                    Guid? throughTurn = null;
+                    if (!string.IsNullOrWhiteSpace(remote.ThroughTurnId))
+                    {
+                        if (!Guid.TryParse(remote.ThroughTurnId, out Guid through)) return;
+                        throughTurn = through;
+                    }
+                    var rewound = new AgentThreadRewound(rewoundThread, rewoundTurn, throughTurn);
                     lock (_gate)
                     {
-                        if (_conversations.TryGetValue(rewound, out Conversation? conversation)) conversation.Predicted = null;
+                        if (_conversations.TryGetValue(rewoundThread, out Conversation? conversation))
+                        {
+                            if (conversation.Unread is { } unread)
+                                unread.Add(new UnreadItem(null, rewound));
+                            else
+                                ApplyRewind(conversation);
+                        }
                     }
-                    Rewound?.Invoke(rewound);
+                    Rewound?.Invoke(rewoundThread);
                 }
                 break;
         }
+    }
+
+    // Under _gate. The turns that a rewind took back, given the turns in the order in which they were told.
+    private static HashSet<Guid> DroppedTurns(IReadOnlyList<Guid> turnOrder, AgentThreadRewound rewound)
+    {
+        var dropped = new HashSet<Guid> { rewound.RewoundTurnId };
+        if (rewound.ThroughTurnId is not { } through)
+        {
+            dropped.UnionWith(turnOrder);
+            return dropped;
+        }
+
+        int throughIndex = IndexOf(turnOrder, through);
+        if (throughIndex >= 0)
+        {
+            for (int index = throughIndex + 1; index < turnOrder.Count; index++) dropped.Add(turnOrder[index]);
+            return dropped;
+        }
+
+        int rewoundIndex = IndexOf(turnOrder, rewound.RewoundTurnId);
+        if (rewoundIndex >= 0)
+        {
+            for (int index = rewoundIndex; index < turnOrder.Count; index++) dropped.Add(turnOrder[index]);
+        }
+        return dropped;
+
+        static int IndexOf(IReadOnlyList<Guid> turns, Guid turn)
+        {
+            for (int index = 0; index < turns.Count; index++)
+            {
+                if (turns[index] == turn) return index;
+            }
+            return -1;
+        }
+    }
+
+    // Under _gate. A rewind ends the suggestion and the work of the turns it took back.
+    private static void ApplyRewind(Conversation conversation)
+    {
+        conversation.Predicted = null;
+        conversation.Background = null;
     }
 
     // Under _gate. Applies what an event says about the conversation beyond its timeline, and returns what is shown.
@@ -456,7 +530,7 @@ internal sealed class OtherProjectAgentRuntime : IAgentRuntime, IDisposable
     {
         if (conversation.Unread is { } unread)
         {
-            unread.Add(entry);
+            unread.Add(new UnreadItem(entry, null));
             return;
         }
 

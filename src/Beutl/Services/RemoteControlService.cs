@@ -61,7 +61,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
         IRemoteProjectSources? projects = null, IRemoteFileOfferSource? files = null,
         Func<RemotePublicKey, CancellationToken, Task<WebSocket>>? connectRelay = null, string? contentsDirectory = null,
         ComputerExportServices? exports = null, string? hashFile = null, Action<RemoteDesktopHostOptions>? configureHost = null,
-        Func<ContentHashes, ProjectSyncServices>? projectSync = null)
+        Func<ContentHashes, ProjectSyncServices>? projectSync = null, TimeSpan? threadBatchDelay = null)
     {
         _api = api;
         _notifications = notifications;
@@ -138,7 +138,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
             }
             if (projects is IRemoteThreadSource threads)
             {
-                Threads = new RemoteThreadStreams(threads, projects, Projects);
+                Threads = new RemoteThreadStreams(threads, projects, Projects, threadBatchDelay);
                 const string capability = RemoteThreadMethods.Capability;
                 Methods.Add<RemoteThreadListParams, RemoteThreadList>(capability, RemoteThreadMethods.List, Threads.ListAsync);
                 Methods.Add<RemoteThreadHistoryParams, RemoteThreadHistory>(capability, RemoteThreadMethods.History, Threads.HistoryAsync);

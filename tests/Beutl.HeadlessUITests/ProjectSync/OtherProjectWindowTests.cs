@@ -525,6 +525,123 @@ public sealed class OtherProjectWindowTests
 
     // Both are told while the history of the thread is still on its way over.
     [AvaloniaTest]
+    public async Task A_suggestion_shows_exactly_when_nothing_told_after_it_has_ended_it()
+    {
+        IProperty<bool> suggests = TestShell.Configuration.AiAgentConfig.SuggestNextMessage;
+        using var _ = Disposable.Create(() => suggests.Value = false);
+        suggests.Value = true;
+        RecentProjectItem item = await ListAsync();
+        var cases = new List<(string Ending, bool WhileReading, bool Fresh, Guid Thread, Guid Turn, string OldText, string Marker)>();
+        foreach (string ending in new[] { "rewind", "turn", "provider", "context" })
+        foreach (bool whileReading in new[] { false, true })
+        foreach (bool fresh in new[] { false, true })
+        {
+            string combination = $"ending={ending}, whileReading={whileReading}, fresh={fresh}";
+            Guid turn = Guid.NewGuid();
+            string oldText = $"Old turn ({combination})";
+            (Guid thread, Guid _) = AddTurn(oldText, turn);
+            cases.Add((ending, whileReading, fresh, thread, turn, oldText, $"Settled ({combination})"));
+        }
+        Guid scratch = Operated.AddThread("Scratch");
+        SyncedWindow.List.Open(item);
+        await UntilOpenAsync();
+        await SyncedWindow.UntilAsync(() => Agents.SelectedThreadId == scratch, "The scratch thread is not shown.");
+
+        foreach (var c in cases)
+        {
+            string combination = $"ending={c.Ending}, whileReading={c.WhileReading}, fresh={c.Fresh}";
+            AgentTabViewModel before = Agents;
+            int subscribesBefore = Operated.SubscribeCount;
+
+            void Tell()
+            {
+                Operated.Tell(new AgentNextMessagePredicted(c.Thread, c.Turn, DateTimeOffset.UtcNow, "Play it"));
+                switch (c.Ending)
+                {
+                    case "rewind":
+                        Operated.Rewind(c.Thread, c.Turn);
+                        break;
+                    case "turn":
+                        Guid next = Guid.NewGuid();
+                        Operated.Tell(new AgentTurnStarted(c.Thread, next, DateTimeOffset.UtcNow));
+                        Operated.Tell(new AgentTurnCompleted(c.Thread, next, DateTimeOffset.UtcNow));
+                        break;
+                    case "provider":
+                        Operated.Tell(new AgentThreadProviderChanged(c.Thread, null, DateTimeOffset.UtcNow, "claude-code", "codex"));
+                        break;
+                    default:
+                        Operated.Tell(new AgentContextCleared(c.Thread, null, DateTimeOffset.UtcNow));
+                        break;
+                }
+                if (c.Fresh)
+                    Operated.Tell(new AgentNextMessagePredicted(c.Thread, c.Turn, DateTimeOffset.UtcNow, "Fresh"));
+                Operated.Tell(new AgentErrorNotice(c.Thread, null, DateTimeOffset.UtcNow, c.Marker));
+            }
+
+            if (c.WhileReading)
+            {
+                await SelectWhileHistoryIsReadAsync(c.Thread, Tell);
+            }
+            else
+            {
+                await Agents.SelectThreadAsync(Agents.Threads.Single(known => known.Id == c.Thread));
+                await SyncedWindow.UntilAsync(
+                    () => Agents.SelectedThreadId == c.Thread && Agents.Timeline.OfType<AgentUserItem>().Any(user => user.Text == c.OldText),
+                    $"The thread does not show: {combination}");
+                Tell();
+            }
+
+            string? expected = c.Fresh ? "Fresh" : null;
+            int expectedSubscribes = subscribesBefore + (c.Ending == "rewind" ? 2 : 1);
+            await SyncedWindow.UntilAsync(
+                () => Agents.Timeline.OfType<AgentNoticeItem>().Any(notice => notice.Message == c.Marker)
+                      && Operated.SubscribeCount == expectedSubscribes
+                      && Agents.PredictedMessage == expected
+                      && (c.Ending != "rewind" || (Agents != before && Agents.Timeline.All(item => item.TurnId != c.Turn))),
+                $"The suggestion does not follow the rule: {combination} (predicted {Agents.PredictedMessage ?? "none"}, subscribes {Operated.SubscribeCount} of {expectedSubscribes}).");
+            Assert.Multiple(() =>
+            {
+                Assert.That(Agents.PredictedMessage, Is.EqualTo(expected), combination);
+                if (c.Ending == "rewind")
+                    Assert.That(Agents.Timeline.Any(item => item.TurnId == c.Turn), Is.False, combination);
+            });
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_rewind_while_the_thread_is_being_read_reloads_it_once_without_overlap()
+    {
+        RecentProjectItem item = await ListAsync();
+        (Guid thread, Guid turn) = AddTurn("Old turn");
+        int subscribesBefore = Operated.SubscribeCount;
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Studio.Hold = method =>
+        {
+            if (method != RemoteThreadMethods.History)
+                return Task.CompletedTask;
+            reading.TrySetResult();
+            return release.Task;
+        };
+        SyncedWindow.List.Open(item);
+        await reading.Task.WaitAsync(TestLimits.Hang);
+        Operated.Tell(new AgentNextMessagePredicted(thread, turn, DateTimeOffset.UtcNow, "Play it"));
+        Operated.Rewind(thread, turn);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(Operated.SubscribeCount, Is.EqualTo(subscribesBefore + 1), "The rewind waits for the initialization in progress.");
+        release.SetResult();
+        Studio.Hold = null;
+        await UntilOpenAsync();
+        await SyncedWindow.UntilAsync(
+            () => Operated.SubscribeCount >= subscribesBefore + 2
+                  && Agents.SelectedThreadId == thread
+                  && Agents.Timeline.All(item => item.TurnId != turn)
+                  && Agents.PredictedMessage is null,
+            "The rewind does not read the thread again without its turn or suggestion.");
+        Assert.That(Operated.SubscribeCount, Is.EqualTo(subscribesBefore + 2), "One rewind starts one read.");
+    }
+
+    [AvaloniaTest]
     public async Task Background_work_and_prediction_told_while_the_thread_is_read_show()
     {
         IProperty<bool> suggests = TestShell.Configuration.AiAgentConfig.SuggestNextMessage;
@@ -657,9 +774,9 @@ public sealed class OtherProjectWindowTests
     }
 
     // Helpers for threads whose turns are already in the history of the computer over there.
-    private (Guid Thread, Guid Turn) AddTurn(string text)
+    private (Guid Thread, Guid Turn) AddTurn(string text, Guid? turnId = null)
     {
-        Guid turn = Guid.NewGuid();
+        Guid turn = turnId ?? Guid.NewGuid();
         DateTimeOffset now = DateTimeOffset.UtcNow;
         Guid thread = Operated.AddThread("Titles", "claude-code",
             id => new AgentTurnStarted(id, turn, now),
@@ -679,6 +796,31 @@ public sealed class OtherProjectWindowTests
             id => new AgentToolCallStarted(id, turn, now, "render", "Bash", IsBackground: true, BackgroundTitle: "Render the intro"),
             id => new AgentTurnCompleted(id, turn, now));
         return (thread, turn);
+    }
+
+    private async Task SelectWhileHistoryIsReadAsync(Guid thread, Action whileReading)
+    {
+        var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Studio.Hold = method =>
+        {
+            if (method != RemoteThreadMethods.History)
+                return Task.CompletedTask;
+            reading.TrySetResult();
+            return release.Task;
+        };
+        Task selecting = Agents.SelectThreadAsync(Agents.Threads.Single(known => known.Id == thread));
+        try
+        {
+            await reading.Task.WaitAsync(TestLimits.Hang);
+            whileReading();
+        }
+        finally
+        {
+            release.TrySetResult();
+            Studio.Hold = null;
+        }
+        await selecting.WaitAsync(TestLimits.Hang);
     }
 
     private async Task OpenWhileHistoryIsReadAsync(RecentProjectItem item, Func<Task> whileReading)

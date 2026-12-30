@@ -26,6 +26,9 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     private string? _sceneName;
     private AgentProviderChoice[] _detectedProviders = [];
     private AgentThreadMetadata? _selectedThread;
+    // The thread that is being loaded, which the next tab shows when this one is taken over meanwhile.
+    private bool _threadLoading;
+    private Guid? _threadLoadingId;
     private AgentPermissionChoiceItem _permissionMode;
     private Guid? _restoredThreadId;
     private bool _restoreNewThread;
@@ -248,22 +251,34 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             return;
         }
 
-        if (thread is null)
-        {
-            await ShowThreadAsync(null, ct, sendingDraft, markRead);
-            return;
-        }
-
         // An idle controller that no tab shows is released, and this tab shows it only once it is loaded. A turn that was started
         // elsewhere can end meanwhile.
-        _sessions.ShowController(thread.Id);
+        bool loading = _threadLoading;
+        Guid? loadingId = _threadLoadingId;
+        _threadLoading = true;
+        _threadLoadingId = thread?.Id ?? _restoredThreadId;
         try
         {
-            await ShowThreadAsync(thread, ct, sendingDraft, markRead);
+            if (thread is null)
+            {
+                await ShowThreadAsync(null, ct, sendingDraft, markRead);
+                return;
+            }
+
+            _sessions.ShowController(thread.Id);
+            try
+            {
+                await ShowThreadAsync(thread, ct, sendingDraft, markRead);
+            }
+            finally
+            {
+                _sessions.HideController(thread.Id);
+            }
         }
         finally
         {
-            _sessions.HideController(thread.Id);
+            _threadLoading = loading;
+            _threadLoadingId = loadingId;
         }
     }
 
@@ -468,7 +483,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 
     public void WriteToJson(JsonObject json)
     {
-        var id = _draftLoaded ? _selectedThread?.Id : _restoredThreadId;
+        var id = _threadLoading ? _threadLoadingId : _draftLoaded ? _selectedThread?.Id : _restoredThreadId;
         string? draftKey = _newThreadDraftKey ?? _restoredNewThreadDraftKey;
         if (id.HasValue)
             json["AgentThreadId"] = id.Value.ToString("D");

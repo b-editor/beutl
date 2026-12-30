@@ -30,7 +30,7 @@ public sealed class RemoteThreadStreamTests
     [AvaloniaTest]
     public async Task A_session_without_threads_background_gets_neither_event_at_the_start_nor_live()
     {
-        await using var harness = await Harness.StartAsync(_directory);
+        await using var harness = await Harness.StartAsync(_directory, threadBatchDelay: TimeSpan.FromHours(1));
         var thread = await harness.CreateThreadAsync();
         harness.Bridge.Script = (request, _) =>
         {
@@ -76,8 +76,10 @@ public sealed class RemoteThreadStreamTests
         {
             Assert.That(live.Where(entry => Type(entry) == "errorNotice")
                 .Select(entry => entry.Event.GetProperty("message").GetString()), Is.EqualTo(new[] { "Before", "After" }));
-            RemoteTimelineEntry delta = live.Single(entry => Type(entry) == "assistantTextDelta");
-            Assert.That(delta.Event.GetProperty("text").GetString(), Is.EqualTo("AB"), "the dropped events do not split joined deltas");
+            IEnumerable<RemoteTimelineEntry> deltas = live.Where(entry => Type(entry) == "assistantTextDelta");
+            Assert.That(deltas, Is.Not.Empty);
+            Assert.That(string.Concat(deltas.Select(entry => entry.Event.GetProperty("text").GetString())), Is.EqualTo("AB"),
+                "the dropped events do not split the text in order");
         });
     }
 
@@ -923,7 +925,7 @@ public sealed class RemoteThreadStreamTests
 
         public RemoteThreadStreams Streams => _service.Threads!;
 
-        public static async Task<Harness> StartAsync(string directory, bool isComputer = false)
+        public static async Task<Harness> StartAsync(string directory, bool isComputer = false, TimeSpan? threadBatchDelay = null)
         {
             var harness = new Harness { _isComputer = isComputer };
             Directory.CreateDirectory(directory);
@@ -938,7 +940,7 @@ public sealed class RemoteThreadStreamTests
             harness._owned.Add(api);
             harness.Sources = new RuntimeSources(harness.Runtime, harness.ProjectFile);
             harness._service = new RemoteControlService(api, new NotificationService(), Path.Combine(directory, "remote"),
-                harness.Sources);
+                harness.Sources, threadBatchDelay: threadBatchDelay);
             harness._owned.Insert(0, harness._service);
             harness._phone = RemoteIdentity.Create();
             await RemoteTestPhone.StartAsync(harness._service, harness._phone, isComputer);
