@@ -36,6 +36,9 @@ internal sealed partial class HtmlCompositionSync
             return;
         }
 
+        // The timer keeps the history origin of whoever made the sync, which can be an agent that opened the project. A step
+        // from here is not theirs (#6670).
+        using IDisposable noOrigin = HistoryOriginScope.Enter(null);
         string[] paths;
         lock (_gate)
         {
