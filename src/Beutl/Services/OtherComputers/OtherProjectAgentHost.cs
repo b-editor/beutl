@@ -128,6 +128,18 @@ internal sealed class OtherProjectAgentHost(
     {
     }
 
+    // Another one takes its place, and is the one that hears from now on what happens over there.
+    public void StopHearing() => runtime.StopHearing();
+
+    public async Task TakeOverAsync(OtherProjectAgentHost before, string projectPath, CancellationToken cancellationToken)
+    {
+        AgentProjectThreadSessions sessions = before.ThreadSessions.ForProject(projectPath);
+        if (!sessions.HasQueuedMessages) return;
+
+        IReadOnlyList<AgentThreadMetadata> threads = await runtime.ListThreadsAsync(projectPath, cancellationToken);
+        await ThreadSessions.ForProject(projectPath).TakeOverAsync(this, sessions, threads, cancellationToken);
+    }
+
     // The turns go on over there.
     public async ValueTask DisposeAsync()
     {

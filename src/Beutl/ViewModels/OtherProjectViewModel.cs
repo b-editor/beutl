@@ -269,6 +269,8 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         await last.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
         if (_closing.IsCancellationRequested) return;
 
+        // Or the earlier tab would go on by itself with a turn that has ended, and with the messages that wait for it.
+        _agentHost?.StopHearing();
         // Only a name for it here, which the messages are kept under that are not sent yet.
         string path = Path.Combine(_home, $"{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(_session.Project.Id)))[..16]}.bep");
         var runtime = new OtherProjectAgentRuntime(_session, path);
@@ -289,6 +291,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
 
             tab.IsSelected.Value = true;
             await tab.InitializeAsync();
+            if (_agentHost is not null) await host.TakeOverAsync(_agentHost, path, _closing.Token);
             _closing.Token.ThrowIfCancellationRequested();
             // What is written there may not be kept yet.
             if (Agents.Value is { } before && before.SelectedThreadId == tab.SelectedThreadId) tab.Prompt = before.Prompt;

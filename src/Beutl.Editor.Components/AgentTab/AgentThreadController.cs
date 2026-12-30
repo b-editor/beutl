@@ -383,6 +383,21 @@ internal sealed partial class AgentThreadController : AgentBindable
         UpdateQueue();
     }
 
+    // This one takes the place of another one of the thread, whose messages go on waiting here: for the turn that runs, or else for the
+    // user. When the turn that they waited for has ended meanwhile, the first one is sent as it would have been then.
+    public void TakeOver(AgentThreadController before)
+    {
+        AgentQueuedMessage[] messages = [.. before._queue.Where(message => message.SentAs is not { } turnId || !HasTurn(turnId))];
+        before._queue.Clear();
+        before.UpdateQueue();
+        foreach (var message in messages)
+            _queue.Add(message);
+        UpdateQueue();
+        if (before.ActiveTurnId is { } last && CanSubmit && !IsRunning && _queue.FirstOrDefault(message => !message.IsKeptForLater) is { } next
+            && Timeline.OfType<AgentTurnStatsItem>().Any(item => item.TurnId == last && item.HasCompleted))
+            _run = RunQueueAsync(next);
+    }
+
     internal void ResolveQueuedEditors()
     {
         foreach (var message in _queue)
@@ -607,6 +622,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         if (!turn.PromptPublished && !turn.Message.IsContinuation)
         {
             _transcript.TakeBackSending();
+            turn.Message.SentAs = turn.Id;
             turn.Message.Editor = _project.ResolveEditor(turn.Message);
             _queue.Insert(0, turn.Message);
             UpdateQueue();

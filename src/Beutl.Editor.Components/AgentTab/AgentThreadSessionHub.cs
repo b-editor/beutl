@@ -174,6 +174,23 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
 
     public bool HasSessions => _sessions.Count > 0;
     public bool HasScheduledMessages => _controllers.Values.Any(controller => controller.HasScheduledMessages);
+    public bool HasQueuedMessages => _controllers.Values.Any(controller => controller.QueuedMessages.Count > 0);
+
+    // Takes the place of other sessions of the project. The messages that wait in their threads go on waiting in these ones, but for those
+    // of a thread that is gone. threads are the ones that there are.
+    public async Task TakeOverAsync(
+        IAgentWorkspaceHost host, AgentProjectThreadSessions before, IReadOnlyList<AgentThreadMetadata> threads, CancellationToken cancellationToken)
+    {
+        // Each has to know first of the turn that runs in its thread.
+        foreach (var thread in threads.Where(thread => before.Find(thread.Id) is { QueuedMessages.Count: > 0 }))
+            await GetOrCreate(host, thread.Id).LoadAsync(thread, cancellationToken);
+        // Nothing is waited for from here on, so that no message is sent by both.
+        foreach (var thread in threads)
+        {
+            if (before.Find(thread.Id) is { QueuedMessages.Count: > 0 } controller)
+                GetOrCreate(host, thread.Id).TakeOver(controller);
+        }
+    }
 
     // Whether the project's sessions are closing, so no agent should go on in it by itself.
     public bool IsLeaving { get; private set; }

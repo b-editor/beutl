@@ -45,6 +45,9 @@ internal sealed class AgentQueuedMessage(
     // (IAgentRuntime.TurnStartedElsewhere).
     public Guid? TurnId { get; init; }
 
+    // The turn that it was sent for when nothing came back. Another computer can have got it all the same.
+    public Guid? SentAs { get; set; }
+
     public static AgentQueuedMessage Continuation(IEditorContext? editor, AgentProviderDescriptor provider, Guid? turnId = null)
         => new(editor, provider, "", includeSceneContext: false, [], [], null) { IsContinuation = true, TurnId = turnId };
 

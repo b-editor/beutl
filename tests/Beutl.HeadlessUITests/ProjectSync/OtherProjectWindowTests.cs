@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Editor.Components.TimelineTab.Views;
@@ -645,6 +646,110 @@ public sealed class OtherProjectWindowTests
             Assert.That(Agents.Prompt, Is.EqualTo("Make it red"), "What was written meanwhile is kept.");
             Assert.That(Agents.CanSend, Is.True);
         });
+    }
+
+    private string[] SentTexts => [.. Operated.Asked.OfType<RemoteThreadSendParams>().Select(sent => sent.Text)];
+
+    private static string[] WaitingTexts => [.. Agents.QueuedMessages.Select(message => message.Text)];
+
+    // A message shows as soon as it is on its way. The agent has begun with it when the studio has answered.
+    private Task UntilSentAsync(int count) => SyncedWindow.UntilAsync(
+        () => Studio.Answered.Count(method => method == RemoteThreadWriteMethods.Send) == count, $"The agent does not get message {count}.");
+
+    // The studio is away for so long that the project has to be opened anew.
+    private async Task LeaveAndComeBackAsync(Action meanwhile)
+    {
+        AgentTabViewModel before = Agents;
+        await Studio.StopAsync();
+        await SyncedWindow.UntilAsync(() => Shown!.State.Value == OtherProjectState.Offline, "Nothing tells that the computer is away.");
+        meanwhile();
+        await Studio.StartAsync();
+        await SyncedWindow.UntilAsync(() => Shown!.State.Value == OtherProjectState.Open && Agents != before, "It does not go on.");
+    }
+
+    // They wait for a turn, which goes on while the studio is away, or ends meanwhile.
+    [AvaloniaTest]
+    public async Task Messages_that_wait_stay_when_the_other_computer_was_away([Values] AgentTurnStatus turn)
+    {
+        await OpenAsync(TimeSpan.FromSeconds(1));
+        Agents.Prompt = "Make a title";
+        _ = Agents.SendAsync();
+        await UntilSentAsync(1);
+        Guid thread = Agents.SelectedThreadId!.Value;
+        foreach (string text in new[] { "Make it red", "Make it larger" })
+        {
+            Agents.Prompt = text;
+            await Agents.SendAsync();
+        }
+
+        Assert.That(WaitingTexts, Is.EqualTo(new[] { "Make it red", "Make it larger" }));
+        await LeaveAndComeBackAsync(() =>
+        {
+            if (turn == AgentTurnStatus.Running) return;
+
+            Operated.SetState(thread, RemoteAgentState.Idle);
+            Operated.Tell(turn switch
+            {
+                AgentTurnStatus.Completed => new AgentTurnCompleted(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow),
+                AgentTurnStatus.Failed => new AgentTurnFailed(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow, "The limit is reached."),
+                _ => new AgentTurnCancelled(thread, Operated.GetTurn(thread), DateTimeOffset.UtcNow),
+            });
+        });
+        switch (turn)
+        {
+            case AgentTurnStatus.Running:
+                await SyncedWindow.UntilAsync(() => Agents.IsRunning, "The turn does not show.");
+                Assert.That(WaitingTexts, Is.EqualTo(new[] { "Make it red", "Make it larger" }));
+                Operated.Finish(thread, "There is one.");
+                break;
+            case AgentTurnStatus.Failed or AgentTurnStatus.Cancelled:
+                // As always after such an end, it is up to the user.
+                Assert.That((Agents.IsRunning, SentTexts.Length), Is.EqualTo((false, 1)));
+                Assert.That(WaitingTexts, Is.EqualTo(new[] { "Make it red", "Make it larger" }));
+                _ = Agents.PromoteQueuedMessageAsync(Agents.QueuedMessages[0]);
+                break;
+        }
+
+        await UntilSentAsync(2);
+        Operated.Finish(thread, "It is red.");
+        await UntilSentAsync(3);
+        Operated.Finish(thread, "It is larger.");
+        await SyncedWindow.UntilAsync(() => !Agents.IsRunning, "The turn does not end.");
+        Assert.That(ReadTexts()[^4..], Is.EqualTo(new[] { "> Make it red", "It is red.", "> Make it larger", "It is larger." }));
+        Assert.That(SentTexts, Is.EqualTo(new[] { "Make a title", "Make it red", "Make it larger" }));
+        Assert.That(WaitingTexts, Is.Empty);
+    }
+
+    // Nobody knows here whether it has arrived until the studio is back.
+    [AvaloniaTest]
+    public async Task A_message_without_an_answer_waits_unless_it_has_arrived([Values] bool hasArrived)
+    {
+        await OpenAsync(TimeSpan.FromSeconds(1));
+        Studio.Hold = method => method == RemoteThreadWriteMethods.Send ? Task.Delay(Timeout.Infinite) : Task.CompletedTask;
+        Agents.Prompt = "Make a title";
+        _ = Agents.SendAsync();
+        await SyncedWindow.UntilAsync(() => Agents.IsRunning && Agents.SelectedThreadId is not null, "Nothing is sent.");
+        Guid thread = Agents.SelectedThreadId!.Value;
+        await LeaveAndComeBackAsync(() =>
+        {
+            Studio.Hold = null;
+            AgentQueuedMessage message = Agents.QueuedMessages.Single();
+            if (hasArrived) Operated.Begin(thread, message.SentAs!.Value, message.Text);
+        });
+
+        if (!hasArrived)
+        {
+            Assert.That(WaitingTexts, Is.EqualTo(new[] { "Make a title" }));
+            Assert.That(ReadTexts(), Is.Empty);
+            _ = Agents.PromoteQueuedMessageAsync(Agents.QueuedMessages[0]);
+            await UntilSentAsync(1);
+        }
+
+        Operated.Finish(thread, "There is one.");
+        await UntilTextsAsync("> Make a title", "There is one.");
+        await SyncedWindow.UntilAsync(() => !Agents.IsRunning, "The turn does not end.");
+        Assert.That(WaitingTexts, Is.Empty);
+        Assert.That(SentTexts, Has.Length.EqualTo(hasArrived ? 0 : 1));
     }
 
     [AvaloniaTest]
