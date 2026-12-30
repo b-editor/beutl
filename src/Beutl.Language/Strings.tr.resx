@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Aç</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Sahneyi Aç</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Kapat</value>
   </data>
@@ -4475,6 +4478,9 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Öğeleri yapıştırmadan önce projeyi kaydedin.</value>
+  </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>Yalnızca bu projeye ait bir sahne eklenebilir.</value>
   </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Alttaki katmanların içeriğini geçerli katmana aktarır (katman başvurusu, akış girdisi).</value>

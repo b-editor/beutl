@@ -140,7 +140,7 @@ public partial class PlayerView
                 }
             }
         }
-        else if (SceneFileDrop.GetLocalPaths(e.DataTransfer.TryGetFiles()) is { Length: > 0 } files)
+        else if (SceneFileDrop.GetLocalPaths(e.DataTransfer) is { Length: > 0 } files)
         {
             e.Handled = true;
             await DropFilesAsync(editViewModel, scene, files, frame, centeredPosition);
@@ -244,7 +244,7 @@ public partial class PlayerView
             || e.DataTransfer.Contains(BeutlDataFormats.FilterEffect)
             || e.DataTransfer.Contains(BeutlDataFormats.Transform)
             || e.DataTransfer.Contains(BrowserDownloadDragData.Format)
-            || e.DataTransfer.Contains(DataFormat.File))
+            || SceneFileDrop.CanHoldPaths(e.DataTransfer))
         {
             e.DragEffects = DragDropEffects.Copy;
         }

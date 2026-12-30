@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>打开</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>打开场景</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>关闭</value>
   </data>
@@ -4473,6 +4476,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>粘贴剪辑之前请先保存项目。</value>
+  </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>只能添加此项目中的场景。</value>
   </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>将下方图层的内容引入当前图层（图层引用、流程输入 / layer reference, flow input）。</value>

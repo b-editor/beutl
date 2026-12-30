@@ -14,7 +14,7 @@ public abstract record ElementSource
     }
 
     /// <summary>
-    /// Imports an image, video, or audio file.
+    /// Imports an image, video, audio or HTML file, or places a scene of the project by its file.
     /// </summary>
     public sealed record File : ElementSource
     {

@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Abrir</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Abrir cena</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Fechar</value>
   </data>
@@ -4475,6 +4478,9 @@ quando o registro do histórico está ativado.</value>
   </data>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Salve o projeto antes de colar elementos.</value>
+  </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>Só é possível adicionar uma cena deste projeto.</value>
   </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Envia o conteúdo das camadas abaixo para a camada atual (referência de camada, entrada de fluxo).</value>

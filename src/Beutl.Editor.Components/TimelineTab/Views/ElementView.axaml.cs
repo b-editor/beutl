@@ -123,6 +123,16 @@ public sealed partial class ElementView : UserControl
         }
     }
 
+    // The object of the element that shows or plays another scene.
+    private static EngineObject? FindPlacement(ElementViewModel viewModel)
+        => viewModel.Model.Objects.FirstOrDefault(content => PlacedScene.CanOpen(viewModel.Timeline.EditorContext, content));
+
+    private void OpenScene_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel && FindPlacement(viewModel) is { } placement)
+            PlacedScene.Open(viewModel.Timeline.EditorContext, placement);
+    }
+
     // The menu lists only what can be done with the element.
     private void OnContextFlyoutOpening(object? sender, EventArgs e)
     {
@@ -135,6 +145,7 @@ public sealed partial class ElementView : UserControl
         // A locked element alone does not offer what would act only on the elements linked with it.
         bool actsOnSelection = editable || several;
 
+        openScene.IsVisible = !several && FindPlacement(viewModel) is not null;
         closeInlines.IsVisible = editable && viewModel.HasInlines;
         split.IsVisible = editable;
         splitByCurrent.IsVisible = editable

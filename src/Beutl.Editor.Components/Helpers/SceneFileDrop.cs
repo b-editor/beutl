@@ -1,4 +1,5 @@
 ﻿using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -19,6 +20,12 @@ internal static class SceneFileDrop
 
     public static string[] GetLocalPaths(IEnumerable<IStorageItem>? items)
         => items?.OfType<IStorageFile>().Select(file => file.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
+
+    // The files that data holds, and those of the scenes that are dragged from the file tab.
+    public static string[] GetLocalPaths(IDataTransfer data)
+        => [.. GetLocalPaths(data.TryGetFiles()), .. data.TryGetValues(BeutlDataFormats.Scene) ?? []];
+
+    public static bool CanHoldPaths(IDataTransfer data) => data.Contains(DataFormat.File) || data.Contains(BeutlDataFormats.Scene);
 
     public static async Task AddAsync(
         IEditorContext editor,
@@ -105,6 +112,9 @@ internal static class SceneFileDrop
                 break;
             case ElementEditorSuspendedFailure:
                 notifications.ShowWarning(Strings.AddElement, Strings.Output_WorkspaceBusy);
+                break;
+            case SceneNotInProjectFailure:
+                notifications.ShowWarning(Strings.AddElement, Strings.AddElement_SceneNotInProject);
                 break;
             case UnsupportedElementSourceFailure unsupported:
                 (logger ?? s_logger).LogWarning("Skipped an unsupported element source: {FailureId}", unsupported.Id);

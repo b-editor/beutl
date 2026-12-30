@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Apri</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Apri scena</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Chiudi</value>
   </data>
@@ -4475,6 +4478,9 @@ quando la registrazione della cronologia è attiva.</value>
   </data>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Salvare il progetto prima di incollare gli elementi.</value>
+  </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>È possibile aggiungere solo una scena di questo progetto.</value>
   </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Invia il contenuto dei livelli sottostanti al livello corrente (layer reference, flow input, riferimento livello, portale).</value>

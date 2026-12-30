@@ -216,6 +216,9 @@
   <data name="Open" xml:space="preserve">
     <value>開く</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>シーンを開く</value>
+  </data>
   <data name="Scene" xml:space="preserve">
     <value>シーン</value>
   </data>
@@ -4471,6 +4474,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>要素を貼り付ける前にプロジェクトを保存してください。</value>
+  </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>追加できるのは、このプロジェクトのシーンだけです。</value>
   </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>下にあるレイヤーの内容を現在のレイヤーに取り込みます（レイヤー参照、グループ制御、フロー入力 / layer reference, flow input）。</value>

@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Открыть</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Открыть сцену</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Закрыть</value>
   </data>
@@ -4475,6 +4478,9 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Сохраните проект перед вставкой элементов.</value>
+  </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>Можно добавить только сцену этого проекта.</value>
   </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Передаёт содержимое нижних слоёв в текущий слой (ссылка на слой, поток входа).</value>

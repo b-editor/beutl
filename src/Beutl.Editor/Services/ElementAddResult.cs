@@ -25,6 +25,8 @@ public static class ElementAddFailureIds
     public static ElementAddFailureId SceneNotSaved { get; } = new("element.scene-not-saved");
 
     public static ElementAddFailureId EditorSuspended { get; } = new("element.editor-suspended");
+
+    public static ElementAddFailureId SceneNotInProject { get; } = new("element.scene-not-in-project");
 }
 
 public sealed record EmptyElementAddRequestFailure : ElementAddFailure
@@ -100,6 +102,14 @@ public sealed record ElementEditorSuspendedFailure : ElementAddFailure
 {
     public ElementEditorSuspendedFailure()
         : base(ElementAddFailureIds.EditorSuspended, "The editor is suspended while another operation updates the project.")
+    {
+    }
+}
+
+public sealed record SceneNotInProjectFailure : ElementAddFailure
+{
+    public SceneNotInProjectFailure(string fileName)
+        : base(ElementAddFailureIds.SceneNotInProject, $"The scene '{fileName}' is not one of the project that the element is added to.")
     {
     }
 }

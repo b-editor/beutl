@@ -281,13 +281,13 @@ public sealed class FileBrowserUseTests
             Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(entry => entry.Tag), Is.EqualTo(new[] { "Add", "OpenScene" }));
         });
 
-        // A drag of all that is selected takes the files along and leaves the scene.
+        // A drag takes all that is selected, also when it starts at the scene.
         string image = Image(root, "dragged.png");
         await HeadlessTestHelpers.WaitUntilAsync(() => tab.Browser.MediaFileItems.Any(file => file.FullPath == image));
         FileSystemItemViewModel dragged = tab.Item(image);
         tab.Browser.SelectedItems.Add(dragged);
         tab.Browser.SelectedItems.Add(item);
-        Assert.That(FileItemDragBehavior.GetDraggedItems(tab.Browser, dragged), Is.EqualTo(new[] { dragged }));
+        Assert.That(FileItemDragBehavior.GetDraggedItems(tab.Browser, item), Is.EqualTo(new[] { dragged, item }));
 
         editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(2));
         await tab.Browser.AddAsync([item], tab.View, new Beutl.Editor.Components.Helpers.CaptionTemplateChooser());

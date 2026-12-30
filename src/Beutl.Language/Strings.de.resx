@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Öffnen</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Szene öffnen</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Schließen</value>
   </data>
@@ -4475,6 +4478,9 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   </data>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Speichern Sie das Projekt, bevor Sie Elemente einfügen.</value>
+  </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>Nur eine Szene dieses Projekts kann hinzugefügt werden.</value>
   </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Leitet den Inhalt der darunterliegenden Ebenen in die aktuelle Ebene (Ebenenreferenz, Flusseingang / layer reference, flow input).</value>
