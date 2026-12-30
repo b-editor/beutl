@@ -191,7 +191,7 @@
                     ToolTip.Tip="{Binding NewThreadTooltip}" AutomationProperties.Name="{x:Static lang:AgentStrings.NewThread}">
                 <icons:FluentIcon Icon="Add" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             </Button>
-            <ToggleButton Grid.Column="3" Theme="{StaticResource ToolTabVisibilityToggleButtonTheme}"
+            <ToggleButton Grid.Column="3" Theme="{StaticResource ToolTabVisibilityToggleButtonTheme}" IsVisible="{Binding IsHere}"
                           IsChecked="{Binding FollowLiveMcpEdits, Mode=TwoWay}" Width="26" Height="26" Padding="0"
                           ToolTip.Tip="{x:Static lang:AgentStrings.FollowEdits}" AutomationProperties.Name="{x:Static lang:AgentStrings.FollowEdits}" />
             <Button Grid.Column="4" x:Name="ThreadActionsButton" Theme="{StaticResource ToolTabBarIconButtonTheme}" IsEnabled="{Binding CanManage}" IsVisible="{Binding ShowComposer}"
@@ -203,19 +203,19 @@
                         <MenuItem Header="{x:Static lang:AgentStrings.RenameThread}" Click="OnBeginRename" IsEnabled="{Binding CanManageSelected}">
                             <MenuItem.Icon><icons:FluentIcon Icon="Edit" FontSize="14" /></MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="{x:Static lang:AgentStrings.RegenerateThreadTitle}" Command="{Binding RegenerateTitleAsync}" IsEnabled="{Binding CanRegenerateTitle}" />
-                        <MenuItem Header="{x:Static lang:AgentStrings.ForkThread}" Command="{Binding ForkThreadAsync}" IsEnabled="{Binding CanManageContext}" />
+                        <MenuItem Header="{x:Static lang:AgentStrings.RegenerateThreadTitle}" Command="{Binding RegenerateTitleAsync}" IsEnabled="{Binding CanRegenerateTitle}" IsVisible="{Binding IsHere}" />
+                        <MenuItem Header="{x:Static lang:AgentStrings.ForkThread}" Command="{Binding ForkThreadAsync}" IsEnabled="{Binding CanManageContext}" IsVisible="{Binding IsHere}" />
                         <MenuItem Header="{Binding ThreadPinLabel}" Command="{Binding ToggleCurrentPinAsync}" IsEnabled="{Binding CanManageSelected}" />
                         <MenuItem Header="{Binding ThreadArchiveLabel}" Command="{Binding ToggleCurrentArchiveAsync}" IsEnabled="{Binding CanManageSelected}" />
-                        <Separator />
-                        <MenuItem Header="{x:Static lang:AgentStrings.CompactContext}" Command="{Binding CompactContextAsync}" IsEnabled="{Binding CanManageContext}" />
-                        <MenuItem Header="{x:Static lang:AgentStrings.ClearContext}" Command="{Binding ClearContextAsync}" IsEnabled="{Binding CanManageContext}" />
+                        <Separator IsVisible="{Binding IsHere}" />
+                        <MenuItem Header="{x:Static lang:AgentStrings.CompactContext}" Command="{Binding CompactContextAsync}" IsEnabled="{Binding CanManageContext}" IsVisible="{Binding IsHere}" />
+                        <MenuItem Header="{x:Static lang:AgentStrings.ClearContext}" Command="{Binding ClearContextAsync}" IsEnabled="{Binding CanManageContext}" IsVisible="{Binding IsHere}" />
                         <Separator />
                         <MenuItem Header="{x:Static lang:AgentStrings.DeleteThread}" Click="OnBeginDelete" IsEnabled="{Binding CanDeleteSelected}">
                             <MenuItem.Icon><icons:FluentIcon Icon="Delete" FontSize="14" /></MenuItem.Icon>
                         </MenuItem>
                         <Separator />
-                        <MenuItem Header="{x:Static lang:AgentStrings.ProjectInstructions}" Click="OnEditInstructions">
+                        <MenuItem Header="{x:Static lang:AgentStrings.ProjectInstructions}" Click="OnEditInstructions" IsVisible="{Binding IsHere}">
                             <MenuItem.Icon><icons:FluentIcon Icon="DocumentText" FontSize="14" /></MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="{x:Static lang:AgentStrings.RefreshThreads}" Command="{Binding RefreshThreadsAsync}">

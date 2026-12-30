@@ -37,6 +37,8 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     private static readonly ILogger s_logger = Log.CreateLogger<BeutlAgentWorkspaceHost>();
     private readonly AgentAttachmentStore _attachmentStore = new(beutlHome);
     public AgentRuntimeManager Runtime => runtime;
+
+    IAgentRuntime IAgentWorkspaceHost.Runtime => runtime;
     public AgentThreadSessionHub ThreadSessions { get; } = new(beutlHome, soundPlayer);
     public IProperty<bool> FollowLiveMcpEdits => config.FollowLiveMcpEdits;
     public string DefaultProviderId => config.DefaultRuntimeProviderId.Value?.Trim() ?? "";

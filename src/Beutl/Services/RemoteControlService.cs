@@ -7,6 +7,7 @@ using Beutl.Language;
 using Beutl.Logging;
 using Beutl.RemoteControl;
 using Beutl.Services.ComputerExports;
+using Beutl.Services.OtherComputers;
 using Beutl.Services.ProjectSync;
 using Beutl.Utilities;
 using Microsoft.Extensions.Logging;
@@ -36,6 +37,8 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private readonly IRemoteProjectSources? _projectSources;
     // For the projects of the other computers and what is kept the same with them.
     private readonly ComputerConnections? _projectConnections;
+    // The other computers that have a project of this one open.
+    private readonly ProjectVisits? _visits;
 
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects)
         : this(api, notifications, projects, null)
@@ -89,17 +92,20 @@ internal sealed class RemoteControlService : IAsyncDisposable
             if (projects is IRemoteProjectLoader loader)
             {
                 Opener = new RemoteProjectOpener(loader, Projects, projects as IRemoteHostedRepositoryLoader);
+                _visits = new ProjectVisits(_notifications, key => Computers!.GetName(key), CloseProjectAsync);
                 Methods.Add<RemoteProjectOpenParams, RemoteProjectOpened>(RemoteProjectMethods.Capability, RemoteProjectMethods.Open,
-                    (session, parameters, cancellationToken) => Opener.OpenAsync(session, parameters, cancellationToken));
+                    async (session, parameters, cancellationToken) =>
+                    {
+                        RemoteProjectOpened opened = await Opener.OpenAsync(session, parameters, cancellationToken).ConfigureAwait(false);
+                        if (Store!.IsLinked(session.Peer)) _visits.Begin(session, opened.Project);
+                        return opened;
+                    });
                 Methods.Add<RemoteProjectCloseParams, object?>(RemoteProjectMethods.Capability, RemoteProjectMethods.Close,
                     async (session, parameters, _) =>
                     {
-                        // Leaving the project ends the phone's playback of it.
-                        if (Playbacks is not null)
-                            await Playbacks.CloseProjectAsync(session, parameters.Id).ConfigureAwait(false);
-                        if (Timelines is not null)
-                            await Timelines.CloseProjectAsync(session, parameters.Id).ConfigureAwait(false);
-                        return await Opener.CloseAsync(session, parameters).ConfigureAwait(false);
+                        _visits.End(session, parameters.Id);
+                        await CloseProjectAsync(session, parameters.Id).ConfigureAwait(false);
+                        return null;
                     });
                 if (projects is IRemoteSceneSource scenes)
                 {
@@ -163,6 +169,10 @@ internal sealed class RemoteControlService : IAsyncDisposable
                     Methods.Add<RemoteSurfaceResponseParams, object?>(RemoteThreadWriteMethods.SurfaceCapability,
                         RemoteThreadWriteMethods.RespondSurface,
                         (_, parameters, cancellationToken) => ThreadActions.RespondSurfaceAsync(parameters, cancellationToken));
+                    Methods.AddForComputers<RemoteThreadEditParams, RemoteThreadSummary>(RemoteThreadWriteMethods.EditCapability, RemoteThreadWriteMethods.Edit,
+                        (_, parameters, cancellationToken) => ThreadActions.EditAsync(parameters, cancellationToken));
+                    Methods.AddForComputers<RemoteThreadParams, object?>(RemoteThreadWriteMethods.EditCapability, RemoteThreadWriteMethods.Delete,
+                        (_, parameters, cancellationToken) => ThreadActions.DeleteAsync(parameters, cancellationToken));
                     Methods.AddCapability(RemoteThreadWriteMethods.FrameCapability);
                     Methods.AddCapability(RemoteThreadWriteMethods.FilesCapability);
                 }
@@ -234,6 +244,17 @@ internal sealed class RemoteControlService : IAsyncDisposable
             if (Projects is not null)
                 new RemoteMaterials(Projects, Files, session => EnsureSessionAccount(session).ProfileId).Register(Methods);
         }
+    }
+
+    // Leaving the project ends the playback of it as well.
+    private async Task CloseProjectAsync(RemoteSession session, string project)
+    {
+        if (Playbacks is not null)
+            await Playbacks.CloseProjectAsync(session, project).ConfigureAwait(false);
+        if (Timelines is not null)
+            await Timelines.CloseProjectAsync(session, project).ConfigureAwait(false);
+        if (Opener is not null)
+            await Opener.CloseAsync(session, new RemoteProjectCloseParams(project)).ConfigureAwait(false);
     }
 
     public RemoteDeviceStore Store { get; }
@@ -481,6 +502,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
         }
         _userSubscription.Dispose();
         Computers.Dispose();
+        _visits?.Dispose();
         try { await update.ConfigureAwait(false); }
         catch (Exception ex) { _logger.LogWarning(ex, "Remote control did not stop cleanly."); }
         if (ProjectOverview is not null) await ProjectOverview.DisposeAsync().ConfigureAwait(false);

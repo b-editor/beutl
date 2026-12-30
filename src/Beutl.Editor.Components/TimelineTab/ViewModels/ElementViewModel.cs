@@ -227,9 +227,11 @@ public sealed partial class ElementViewModel : IDisposable
         Name.Skip(1)
             .Subscribe(v =>
             {
+                if (v == Model.Name.Value) return;
+
                 if (IsEditable.Value)
                     Timeline.EditorContext.GetRequiredService<IElementAttributeService>().SetName(Model, v);
-                else if (v != Model.Name.Value) Name.Value = Model.Name.Value;
+                else Name.Value = Model.Name.Value;
             })
             .AddTo(_disposables);
 

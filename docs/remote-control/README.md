@@ -333,6 +333,7 @@ The project list the app opens on: the host's recent projects, most recent first
 | `projects/changed` | host → client notification | `RemoteProjectsChanged` | |
 | `projects/open` | client → host | `RemoteProjectOpenParams` | `RemoteProjectOpened` |
 | `projects/close` | client → host | `RemoteProjectCloseParams` | none |
+| `projects/ended` | host → client notification | `RemoteProjectEnded` | |
 
 - A `RemoteProject` carries the project's ID (the ID in its project file, or one derived from its path when the file
   cannot be read or a copy listed with it has that ID; use the listed ID in other requests), name, path, last edited time, the size,
@@ -364,6 +365,10 @@ in it, or the window shows it. A phone leaves it with `projects/close`, or when 
 passed); a close sent while the open is still loading counts too, and an open that fails or is cancelled holds nothing.
 Once none of those holds, the host saves and unloads it after its idle timeout (Settings, "Unload idle projects"), so a
 phone that reconnects within that time finds it still loaded.
+
+While a linked computer has a project open, the host tells its user which computer that is, since nothing else on its
+screen shows it. The user can end it there: the host sends `projects/ended` and closes the project for the client as
+`projects/close` does. The client does not open it again until its own user asks for it.
 
 #### Creating a project from a template (`projects.create`)
 
@@ -561,6 +566,8 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
 | `threads/answerQuestion` | client → host | `RemoteQuestionAnswerParams` | none |
 | `threads/cancelTurn` | client → host | `RemoteThreadParams` | none |
 | `threads/respondSurface` | client → host | `RemoteSurfaceResponseParams` | none (needs `threads.surface`) |
+| `threads/edit` | client → host | `RemoteThreadEditParams` | `RemoteThreadSummary` (needs `threads.edit`) |
+| `threads/delete` | client → host | `RemoteThreadParams` | none (needs `threads.edit`) |
 
 - **Providers:** `agents/providers` lists the providers set up on the host as its Agent tab offers them, whether each
   one's CLI was found, and their models as the provider last reported them (the built-in ones before that), with the
@@ -580,6 +587,9 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
   frame attachment, while text-only messages keep working with `threads.write`. An optional `files` array attaches up
   to four project material files by their host paths (`RemoteThreadFileAttachment`); each must exist inside the
   project. This needs the `threads.files` capability.
+- **IDs of turns:** a client can choose the ID of the turn that its message begins (`turnId`), so that it knows which
+  events belong to it before the answer is there. The same message with the same ID once more, as when the answer was
+  lost, begins nothing, and gets the answer of the first one.
 - **Answers:** a permission request (`permissionRequested`) or a question (`userQuestionRequested`) can be answered on
   the desktop or by any phone; the first answer wins, and every side sees it resolved through its
   `permissionResolved` or `userQuestionResolved` event. The desktop's card shows the answer a phone gave. A later
@@ -593,6 +603,10 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
   the same call: `prompt` sends the message as `threads/send` does, and `navigateUri` opens a safe `beutl://` link on
   the desktop; either can be sent without recording state. The project must be loaded (`-32017` otherwise). The card's
   state reaches open Agent tabs and reopened threads.
+- **Changing threads:** `threads/edit` and `threads/delete` are for linked computers, which show the threads in an Agent
+  tab of their own, and need `threads.edit`. What `threads/edit` does not name stays as it is, and its answer is the
+  thread as it is then. The agent, the model and the permission mode do not change while a turn runs, and a thread is not
+  deleted then (`-32019`).
 
 ### Playback (`playback`)
 
@@ -672,6 +686,12 @@ playhead is not part of it; `playback/changed` carries the phone's own.
   scene again at most every 250 ms while edits go on, and sends only when the overview differs from the last one.
 - **Lifetime:** a subscription ends with `timeline/unsubscribe`, when the phone closes the project
   (`projects/close`), when its session ends, or when the project is no longer loaded on the host.
+
+### Using a project of another computer
+
+Beutl on another computer shows a project of the host with the methods above, as the phone does: `projects/open` loads
+it, `projects/list` makes the host tell of changes, `timeline/subscribe` shows the timeline, and `threads/*` the agents.
+The paths in an event name files of the host. A client opens none of them, as the same path can be something else there.
 
 ### Linking computers (`computers`, `computers.link`)
 

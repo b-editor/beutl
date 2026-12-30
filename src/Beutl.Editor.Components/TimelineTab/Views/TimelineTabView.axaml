@@ -102,6 +102,11 @@
                           HorizontalAlignment="Stretch"
                           VerticalAlignment="Stretch"
                           ItemsSource="{CompiledBinding LayerHeaders}">
+                <ItemsControl.Styles>
+                    <Style Selector="ItemsControl#LeftPanel.read-only Border#border">
+                        <Setter Property="IsVisible" Value="False" />
+                    </Style>
+                </ItemsControl.Styles>
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <VirtualizingStackPanel />

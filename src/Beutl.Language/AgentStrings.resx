@@ -1151,4 +1151,10 @@
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>This card was created by a newer or unavailable version of Beutl.</value>
   </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Fix this on {0}, then try again.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{1} on {0}</value>
+  </data>
 </root>

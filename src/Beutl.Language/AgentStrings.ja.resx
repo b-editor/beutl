@@ -1151,4 +1151,10 @@
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>このカードは、新しいバージョンまたは利用できないバージョンの Beutl で作成されました。</value>
   </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>{0} で対処してから、再試行してください。</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{0} の {1}</value>
+  </data>
 </root>

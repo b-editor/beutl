@@ -24,7 +24,7 @@ public sealed partial class TimelineTabView
 
     private void TimelinePanel_PointerMoved(object? sender, PointerEventArgs e)
     {
-        if (ViewModel == null) return;
+        if (ViewModel == null || _isReadOnly) return;
         TimelineTabViewModel viewModel = ViewModel;
         PointerPoint pointerPt = e.GetCurrentPoint(TimelinePanel);
         Rational rate = viewModel.Scene.GetFrameRate();
@@ -254,7 +254,7 @@ public sealed partial class TimelineTabView
 
     private void TimelinePanel_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ViewModel == null || TimelineHelper.IsTouchOrPen(e)) return;
+        if (ViewModel == null || _isReadOnly || TimelineHelper.IsTouchOrPen(e)) return;
         TimelineTabViewModel viewModel = ViewModel;
         PointerPoint pointerPt = e.GetCurrentPoint(TimelinePanel);
         SetClickedPosition(viewModel, pointerPt.Position);

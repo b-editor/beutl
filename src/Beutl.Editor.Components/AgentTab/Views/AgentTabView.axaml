@@ -112,7 +112,7 @@
             <Border Classes="agent-wide-gutter" VerticalAlignment="Bottom">
                 <!-- The bars rise from behind the composer. The composer and the cards that ask something fade over each other,
                      and the deck goes from the height of one to that of the other. The timeline goes along with its height. -->
-                <Grid x:Name="BottomDeck" MaxWidth="740" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                <Grid x:Name="BottomDeck" MaxWidth="740" IsEnabled="{Binding IsReachable}" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
                     <controls:RevealHost From="Bottom" IsOpen="{Binding HasBackgroundWork}">
                         <views:AgentBackgroundWorkBar Margin="10,0,10,4" />
                     </controls:RevealHost>

@@ -1149,4 +1149,10 @@
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>Thẻ này được tạo bởi phiên bản Beutl mới hơn hoặc không khả dụng.</value>
   </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Hãy khắc phục trên {0} rồi thử lại.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{1} trên {0}</value>
+  </data>
 </root>

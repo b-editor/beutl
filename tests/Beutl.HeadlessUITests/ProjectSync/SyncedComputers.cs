@@ -19,10 +19,13 @@ internal sealed class SyncedComputers : IAsyncDisposable
 
     public SyncedComputer Studio { get; private set; } = null!;
 
+    // How long a computer that went away without a word counts as there.
+    public TimeSpan PeerTimeout { get; private init; }
+
     // laptop is what the laptop has instead of windows that are only names of files.
-    public static async Task<SyncedComputers> StartAsync(ProjectSyncServices? laptop = null, string studio = "Studio PC")
+    public static async Task<SyncedComputers> StartAsync(ProjectSyncServices? laptop = null, string studio = "Studio PC", TimeSpan? peerTimeout = null)
     {
-        var all = new SyncedComputers();
+        var all = new SyncedComputers { PeerTimeout = peerTimeout ?? TestLimits.Hang };
         all.Laptop = new SyncedComputer(all, "MacBook Air") { Services = laptop };
         all.Studio = new SyncedComputer(all, studio);
         await all.Laptop.StartAsync();
@@ -67,6 +70,9 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
     // Those that this one lists for others, with their pictures.
     public List<(RemoteProject Project, byte[] Picture)> Listed { get; } = [];
 
+    // The one of them that others can use.
+    public OperatedProject Operated { get; } = new();
+
     // The files of those that it lists by something else than their ID, as when two of them have the same one.
     public Dictionary<string, string> ListedFiles { get; } = [];
 
@@ -103,6 +109,7 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
             (RemoteProject project, byte[] picture) = Listed.Single(listed => listed.Project.Id == parameters.Id);
             return Task.FromResult(new RemoteThumbnail(project.ThumbnailVersion!, 16, 9, Convert.ToBase64String(picture)));
         });
+        Operated.Register(methods);
         Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
         {
             ConnectRelay = (key, _) => all.Relay.ConnectAsync(RemoteRelayPeer.HostRole, key, Name, "Test OS"),
@@ -133,7 +140,7 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
             },
             MinRetryDelay = TimeSpan.FromMilliseconds(20),
             MaxRetryDelay = TimeSpan.FromMilliseconds(100),
-            PeerTimeout = TestLimits.Hang,
+            PeerTimeout = all.PeerTimeout,
         });
         _connections = new ComputerConnections(
             Host, [.. ProjectSynchronizer.ConnectionCapabilities, RemoteProjectMethods.Capability], (key, method, parameters) => Others.Hear(key, method, parameters));

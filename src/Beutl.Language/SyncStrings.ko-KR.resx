@@ -57,4 +57,46 @@
   <data name="File_Copy" xml:space="preserve"><value>이 프로젝트의 다른 사본이 이미 동기화되고 있습니다.</value></data>
   <data name="File_Unreadable" xml:space="preserve"><value>“{0}”을(를) 읽을 수 없습니다.</value></data>
   <data name="Arriving" xml:space="preserve"><value>{0} 수신 중 {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>타임라인은 보기 전용입니다.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>이 컴퓨터에서 편집</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>{0}에 다시 연결하는 중…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} 오프라인. 마지막 내용을 표시하고 있습니다.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0}에서 연결을 끊었습니다.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>다시 열기</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>{0}에 프로젝트가 더 이상 없습니다.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>{0} 여는 중</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>승인 대기 중</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>에이전트 작업 중</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} 연결됨</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>열려 있는 프로젝트: {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>연결 끊기</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>{0}의 프로젝트를 열려면 그 컴퓨터의 Beutl을 {1}(으)로 업데이트하세요.</value>
+  </data>
 </root>

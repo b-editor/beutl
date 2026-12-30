@@ -20,21 +20,21 @@ internal static class ProjectSyncMenu
         FAMenuFlyoutSeparator line = menu.Items.OfType<FAMenuFlyoutSeparator>().Last();
         // Nothing of the rest is for a project that is not here.
         line.IsVisible = item.Computer is null;
-        if (item.Computer is not null && commands?.Overview.IsPreparing(item.OpeningKey) == true)
-        {
-            FAMenuFlyoutItem cancel = CreateItem(Strings.Cancel, () => commands.Overview.CancelPreparing(item.OpeningKey));
-            cancel.Tag = s_mark;
-            menu.Items.Insert(menu.Items.IndexOf(openItem) + 1, cancel);
-            openItem.IsVisible = false;
-            return true;
-        }
-
-        openItem.IsVisible = true;
+        openItem.IsVisible = !item.IsAway.Value;
         if (item is { Computer: { } computer, Project: { } project })
         {
-            bool isHere = commands?.Overview.FindCopy(computer, project.Id) is not null;
-            openItem.Text = isHere ? Strings.Open : SyncStrings.CopyHere;
-            return isHere || (commands is not null && !item.IsAway.Value);
+            if (commands is null) return false;
+
+            // Where it is, it opens over there. A copy can take a while and fill the drive.
+            bool isHere = commands.Overview.FindCopy(computer, project.Id) is not null;
+            FAMenuFlyoutItem? here = commands.Overview.IsPreparing(item.OpeningKey) ? CreateItem(Strings.Cancel, () => commands.Overview.CancelPreparing(item.OpeningKey))
+                : isHere || !item.IsAway.Value ? CreateItem(isHere ? SyncStrings.EditHere : SyncStrings.CopyHere, () => _ = commands.OpenAsync(computer, project))
+                : null;
+            if (here is null) return false;
+
+            here.Tag = s_mark;
+            menu.Items.Insert(menu.Items.IndexOf(openItem) + 1, here);
+            return true;
         }
 
         Control[] items = item.IsRemoteOnly || item.IsMissing.Value || commands is null ? [] : [.. Create(item, commands)];

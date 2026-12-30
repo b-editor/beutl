@@ -1149,4 +1149,10 @@
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>Ta karta została utworzona przez nowszą lub niedostępną wersję Beutl.</value>
   </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Rozwiąż ten problem na komputerze {0}, a następnie spróbuj ponownie.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{1} na komputerze {0}</value>
+  </data>
 </root>

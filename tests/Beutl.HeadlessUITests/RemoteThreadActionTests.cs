@@ -331,6 +331,81 @@ public sealed class RemoteThreadActionTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task Another_computer_changes_and_deletes_threads()
+    {
+        await using var harness = await Harness.StartAsync(isComputer: true);
+        AgentProviderDescriptor codex = harness.Workspace.GetProviders().Single();
+        AgentThreadMetadata thread = await harness.Workspace.Runtime.CreateThreadAsync(harness.ProjectFile, codex, "Titles");
+        AgentThreadMetadata other = await harness.Workspace.Runtime.CreateThreadAsync(harness.ProjectFile, codex, "Cuts");
+        string id = thread.Id.ToString("D");
+
+        RemoteThreadSummary edited = await harness.RequestAsync<RemoteThreadSummary>(RemoteThreadWriteMethods.Edit,
+            new RemoteThreadEditParams(harness.ProjectId, id, Title: " Captions ", IsPinned: true, PermissionMode: RemotePermissionMode.FullAccess));
+        thread = (await harness.Workspace.Runtime.ListThreadsAsync(harness.ProjectFile)).Single(known => known.Id == thread.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That((edited.Title, edited.IsPinned, edited.PermissionMode), Is.EqualTo(("Captions", true, (RemotePermissionMode?)RemotePermissionMode.FullAccess)));
+            Assert.That((thread.Title, thread.IsPinned, thread.PermissionMode), Is.EqualTo(("Captions", true, AgentPermissionMode.FullAccess)));
+        });
+
+        // Only what is named changes.
+        await harness.RequestAsync<RemoteThreadSummary>(RemoteThreadWriteMethods.Edit, new RemoteThreadEditParams(harness.ProjectId, id, IsArchived: true));
+        await harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.Delete, new RemoteThreadParams(harness.ProjectId, other.Id.ToString("D")));
+        thread = (await harness.Workspace.Runtime.ListThreadsAsync(harness.ProjectFile)).Single();
+        Assert.That((thread.Title, thread.IsPinned, thread.IsArchived), Is.EqualTo(("Captions", true, true)));
+
+        Assert.That(await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.Edit,
+            new RemoteThreadEditParams(harness.ProjectId, id, Title: " "))), Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        Assert.That(await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.Delete,
+            new RemoteThreadParams(harness.ProjectId, other.Id.ToString("D")))), Is.EqualTo(RemoteErrorCodes.ThreadNotFound));
+    }
+
+    // It has to know the turn before anything of it is told. The same message again, as when the answer was lost, begins nothing.
+    [AvaloniaTest]
+    public async Task Another_computer_names_the_turn_of_its_message()
+    {
+        await using var harness = await Harness.StartAsync(isComputer: true);
+        var end = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Workspace.Bridge.Script = (_, cancellationToken) => end.Task.WaitAsync(cancellationToken);
+        AgentThreadMetadata thread = await harness.Workspace.Runtime.CreateThreadAsync(harness.ProjectFile, harness.Workspace.GetProviders().Single(), "Titles");
+        string turn = Guid.NewGuid().ToString("D");
+        var message = new RemoteThreadSendParams(harness.ProjectId, thread.Id.ToString("D"), "Make it red", TurnId: turn);
+
+        RemoteThreadSent sent = await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send, message);
+        RemoteThreadSent again = await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send, message);
+        Assert.Multiple(() =>
+        {
+            Assert.That(sent, Is.EqualTo(new RemoteThreadSent(turn)));
+            Assert.That(again, Is.EqualTo(sent));
+        });
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Workspace.Submissions.Count > 0);
+        Assert.That(harness.Workspace.Submissions, Has.Count.EqualTo(1));
+
+        // Its name is not one of the things that a turn works with, which do not change under it.
+        RemoteThreadSummary renamed = await harness.RequestAsync<RemoteThreadSummary>(RemoteThreadWriteMethods.Edit,
+            new RemoteThreadEditParams(harness.ProjectId, thread.Id.ToString("D"), Title: "Colors"));
+        Assert.That((renamed.Title, renamed.State), Is.EqualTo(("Colors", RemoteAgentState.Working)));
+        Assert.That(await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.Edit,
+            new RemoteThreadEditParams(harness.ProjectId, thread.Id.ToString("D"), PermissionMode: RemotePermissionMode.FullAccess))), Is.EqualTo(RemoteErrorCodes.ThreadBusy));
+
+        // Also once the turn is over.
+        end.SetResult();
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Workspace.Runtime.GetActiveThreads().Count == 0);
+        Assert.That(await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send, message), Is.EqualTo(sent));
+        Assert.That(harness.Workspace.Submissions, Has.Count.EqualTo(1));
+    }
+
+    [AvaloniaTest]
+    public async Task A_phone_cannot_change_threads()
+    {
+        await using var harness = await Harness.StartAsync();
+        AgentThreadMetadata thread = await harness.Workspace.Runtime.CreateThreadAsync(harness.ProjectFile, harness.Workspace.GetProviders().Single(), "Titles");
+
+        Assert.That(await CodeOfAsync(harness.RequestAsync<JsonElement>(RemoteThreadWriteMethods.Delete,
+            new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D")))), Is.EqualTo(RemoteErrorCodes.CapabilityNotNegotiated));
+    }
+
     private static async Task<int> CodeOfAsync(Task task)
     {
         try
@@ -362,7 +437,8 @@ public sealed class RemoteThreadActionTests
 
         public string ProjectId { get; private set; } = null!;
 
-        public static async Task<Harness> StartAsync()
+        // isComputer is set for another computer in place of the phone.
+        public static async Task<Harness> StartAsync(bool isComputer = false)
         {
             var harness = new Harness();
             harness._owned.Add(harness.Workspace);
@@ -376,10 +452,10 @@ public sealed class RemoteThreadActionTests
                 Path.Combine(harness.Workspace.Root, "remote"), harness.Sources);
             harness._owned.Insert(0, harness._service);
             var phone = RemoteIdentity.Create();
-            await RemoteTestPhone.StartAsync(harness._service, phone);
+            await RemoteTestPhone.StartAsync(harness._service, phone, isComputer);
             var client = RemoteTestPhone.CreateClient(harness._service, phone,
                 [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability, RemoteThreadWriteMethods.Capability,
-                    RemoteThreadWriteMethods.FrameCapability],
+                    RemoteThreadWriteMethods.FrameCapability, RemoteThreadWriteMethods.EditCapability],
                 (_, method, parameters) =>
                 {
                     if (method != RemoteThreadMethods.Event)

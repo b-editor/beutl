@@ -125,7 +125,7 @@ internal sealed class RecentProjectsFeed : IDisposable
                 bool isBack = item!.IsAway.Value && computer.IsOnline;
                 if (item.Show(computer, project) || isNew || isBack)
                     _ = item.LoadPictureAsync(_overview!.Others, _remoteThumbnailGate);
-                item.Sync.Value = _overview!.IsPreparing(item.OpeningKey) ? ProjectSyncText.Preparing : null;
+                item.Sync.Value = _overview!.IsPreparing(item.OpeningKey) ? ProjectSyncText.Preparing : computer.IsOnline ? ProjectSyncText.Describe(project.AgentState) : null;
                 items.Add(item);
             }
 

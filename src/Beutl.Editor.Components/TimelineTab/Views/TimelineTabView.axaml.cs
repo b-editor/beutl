@@ -198,6 +198,7 @@ public sealed partial class TimelineTabView : UserControl
     private void OnDataContextAttached(TimelineTabViewModel vm)
     {
         ViewModel = vm;
+        if (vm.EditorContext is Beutl.Editor.Services.IReadOnlyEditorContext) MakeReadOnly(vm);
         vm.ViewportView = new(this);
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
         SubscribeNoteRanges(vm);
