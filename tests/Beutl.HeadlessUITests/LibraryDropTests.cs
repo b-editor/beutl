@@ -41,7 +41,7 @@ public sealed class LibraryDropTests
         {
             Assert.That(over.DragEffects, Is.EqualTo(DragDropEffects.Copy));
             Assert.That(shape.IsDropTarget.Value, Is.True);
-            Assert.That(scope.BorderOf(shape).GetVisualDescendants().OfType<Border>().Single(ring => ring.Name == "dropRing").IsVisible, Is.True);
+            Assert.That(scope.BorderOf(shape).Classes, Does.Contain("drop-target"));
         });
 
         over = scope.Raise(DragDrop.DragOverEvent, sound, blur);
