@@ -50,7 +50,8 @@
                                             DockPanel.Dock="Bottom"
                                             Text="{Binding Title}" />
                         <Panel Name="PART_Frame">
-                            <local:FilePicture>
+                            <!--  A double click has both clicks on the same control, so what comes with the details of the file takes none.  -->
+                            <local:FilePicture IsHitTestVisible="False">
                                 <Border Background="{DynamicResource PropertyFieldBackground}"
                                         ClipToBounds="True"
                                         CornerRadius="{DynamicResource ControlCornerRadius}">
@@ -93,6 +94,7 @@
                                     VerticalAlignment="Bottom"
                                     Background="#CC0E0E0F"
                                     CornerRadius="4"
+                                    IsHitTestVisible="False"
                                     IsVisible="{Binding DurationText.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
                                 <TextBlock FontSize="10"
                                            Foreground="#EAEBED"
@@ -157,6 +159,7 @@
                         CornerRadius="{TemplateBinding CornerRadius}">
                     <Grid ColumnDefinitions="Auto,*,Auto,Auto,22">
                         <Border Name="PART_Picture"
+                                IsHitTestVisible="False"
                                 Width="40"
                                 Height="22.5"
                                 VerticalAlignment="Center"

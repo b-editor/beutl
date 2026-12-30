@@ -271,6 +271,43 @@ public sealed class FileBrowserPagesTests
         }
     }
 
+    // A double click counts only when both clicks are on the same control.
+    [AvaloniaTest]
+    [TestCase(FileBrowserViewMode.Icon)]
+    [TestCase(FileBrowserViewMode.List)]
+    public async Task A_double_click_counts_when_the_picture_comes_in_between(FileBrowserViewMode mode)
+    {
+        string image = Image("a.png");
+        IProperty<FileDoubleClickAction> action = TestShell.Configuration.EditorConfig.FileDoubleClickAction;
+        using Scope scope = await OpenAsync(folder: true);
+        scope.Browser.ViewMode.Value = mode;
+        FileSystemItemViewModel item = scope.Browser.Items.Single();
+        await HeadlessTestHelpers.WaitUntilAsync(() => item.Thumbnail.Value != null);
+        Avalonia.Media.Imaging.Bitmap picture = item.Thumbnail.Value!;
+        item.Thumbnail.Value = null;
+        HeadlessTestHelpers.Render(3);
+        var opened = new List<string>();
+        scope.Browser.StartProcess = info => opened.Add(info.FileName);
+        action.Value = FileDoubleClickAction.OpenWithDefaultApp;
+        try
+        {
+            FileEntryControl entry = scope.View.FindEntry(item);
+            Visual target = entry.GetVisualDescendants().OfType<Avalonia.Controls.Image>().Single();
+            HeadlessTestHelpers.DoubleClick(
+                scope.Window, target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), scope.Window)
+                    ?? throw new AssertionException("The picture has no place."), ticks: 3, afterFirst: () =>
+                {
+                    item.Thumbnail.Value = picture;
+                    HeadlessTestHelpers.Render(3);
+                });
+            Assert.That(opened, Is.EqualTo(new[] { image }));
+        }
+        finally
+        {
+            action.Value = FileDoubleClickAction.AddAtPlayhead;
+        }
+    }
+
     [AvaloniaTest]
     public async Task The_device_tab_goes_back_to_the_folder_that_was_open()
     {
