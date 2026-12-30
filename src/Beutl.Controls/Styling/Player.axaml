@@ -325,6 +325,12 @@
                                                   Content="{TemplateBinding FooterRightContent}" />
                             </controls:PlayerFooterPanel>
                         </Grid>
+                        <!--  As high as what it covers.  -->
+                        <ContentPresenter Name="PART_FooterCover"
+                                          Height="{Binding #PART_Footer.Bounds.Height}"
+                                          VerticalAlignment="Bottom"
+                                          Content="{TemplateBinding FooterCover}"
+                                          IsVisible="{TemplateBinding FooterCover, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </Panel>
                 </Grid>
             </ControlTemplate>
@@ -337,6 +343,13 @@
             <Style Selector="^ /template/ Border#PART_PlaybackRateBadge">
                 <Setter Property="IsVisible" Value="True" />
             </Style>
+        </Style>
+
+        <!--  It keeps its room, and neither clicks nor keys get to it.  -->
+        <Style Selector="^:covered /template/ Grid#PART_Footer">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsEnabled" Value="False" />
+            <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
 
         <!--  The total time goes first: a second row would cost the frame far more than it is worth.  -->
@@ -375,6 +388,9 @@
             </Style>
             <!--  The seek bar reaches 3 px over the top, so the backdrop starts there too.  -->
             <Style Selector="^ /template/ Grid#PART_Footer">
+                <Setter Property="Margin" Value="8,3,8,1" />
+            </Style>
+            <Style Selector="^ /template/ ContentPresenter#PART_FooterCover">
                 <Setter Property="Margin" Value="8,3,8,1" />
             </Style>
         </Style>

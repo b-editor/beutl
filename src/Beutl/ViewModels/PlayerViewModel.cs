@@ -125,7 +125,11 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         PlayPause = new AsyncReactiveCommand(_isEnabled.AsObservable())
             .WithSubscribe(async () =>
             {
-                if (IsPlaying.Value)
+                if (_review is { } review)
+                {
+                    review.PlayPause();
+                }
+                else if (IsPlaying.Value)
                 {
                     await Pause();
                 }
@@ -593,6 +597,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         if (_isDisposing || _isPausing || IsPlaying.Value) return;
         if (!_isEnabled.Value || Scene == null) return;
 
+        // What plays the scene itself takes the preview back.
+        if (part is not { IsReview: true }) _review?.Interrupted();
         UpdatePreviewSurfaceSize();
         UsageTelemetry.Current?.Record("playback.started", feature: "normal");
         PlaybackSpeed.Value = 1.0f;
@@ -716,10 +722,10 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 return;
             }
 
-            scene = currentScene;
+            scene = _sceneCopy?.Scene ?? currentScene;
             BufferStatusViewModel bufferStatus = EditViewModel.BufferStatus;
-            frameCacheManager = EditViewModel.FrameCacheManager.Value;
-            sampleRate = EditViewModel.Composer.Value.SampleRate;
+            frameCacheManager = ShownFrameCache;
+            sampleRate = ShownComposer.SampleRate;
             rate = GetFrameRate();
             startTime = _editorClock.CurrentTime.Value;
             // Computed once for the producer and the ticker, rounded as the paused preview rounds the playhead.
@@ -740,7 +746,11 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 if (range.StartFrame < range.EndFrame)
                     loop = CreateLoopPlayback(scene, range, rate, sampleRate, startTime, selected.HasValue, generation);
             }
-            DetachSceneEdited(scene);
+            else if (_part is { HasMore: true } part && range.StartFrame < range.EndFrame)
+            {
+                loop = part.CreateLoop(range, rate, sampleRate, startTime);
+            }
+            DetachSceneEdited(currentScene);
             _currentFrameSubscription?.Dispose();
             _currentFrameSubscription = null;
             bufferStatus.StartTime.Value = startTime;
@@ -880,14 +890,22 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         if (Scene != null)
         {
             _editorClock.Seek(MediaTime.FromFrames(frame.Time, rate));
-            EditViewModel.FrameCacheManager.Value.CurrentFrame = frame.Time;
+            ShownFrameCache.CurrentFrame = frame.Time;
+            _part?.Show(frame.Position);
         }
     }
 
-    // A run that ends before the scene does.
-    private sealed class PartPlayback(MediaTime end)
+    // A run that ends before the scene does. With more parts it goes on with those, as a loop goes on with its next pass.
+    private sealed class PartPlayback(MediaTime end, IReadOnlyList<TimeRange>? parts = null, Action<int>? shown = null)
     {
         private volatile bool _isPlayed;
+        // Where each part ends, counted in frames from the start of the run.
+        private int[] _ends = [];
+        private int _next = 1;
+
+        public bool IsReview => shown is not null;
+
+        public bool HasMore => parts is { Count: > 1 };
 
         public MediaTime End { get; } = end;
 
@@ -895,6 +913,23 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         public bool IsPlayed => _isPlayed;
 
         public void MarkPlayed() => _isPlayed = true;
+
+        public LoopPlayback CreateLoop(PlaybackRange first, Rational rate, int sampleRate, MediaTime startTime)
+        {
+            PlaybackRange[] ranges =
+            [
+                first,
+                .. parts!.Skip(1).Select(part => PlaybackRange.From(part.Start, part.Start, part.Duration, rate))
+                    // One that is shorter than a frame keeps its place in the order.
+                    .Select(range => range with { EndFrame = Math.Max(range.StartFrame + 1, range.EndFrame) }),
+            ];
+            int end = 0;
+            _ends = [.. ranges.Select(range => end += range.EndFrame - range.StartFrame)];
+            // The audio plans them, one after the other.
+            return new LoopPlayback(first, rate, sampleRate, () => _next < ranges.Length ? ranges[_next++] : null, startTime);
+        }
+
+        public void Show(int position) => shown?.Invoke(Math.Max(0, Array.FindIndex(_ends, end => position < end)));
     }
 
     private LoopPlayback CreateLoopPlayback(Scene scene, PlaybackRange first, Rational rate, int sampleRate,
@@ -944,7 +979,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 BufferStatusViewModel bufferStatus = EditViewModel.BufferStatus;
                 bufferStatus.StartTime.Value = MediaTime.Zero;
                 bufferStatus.EndTime.Value = MediaTime.Zero;
-                FrameCacheManager frameCacheManager = EditViewModel.FrameCacheManager.Value;
+                FrameCacheManager frameCacheManager = ShownFrameCache;
                 frameCacheManager.Options = frameCacheManager.Options with
                 {
                     DeletionStrategy = FrameCacheDeletionStrategy.Old
@@ -1117,6 +1152,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         // dispatchers, so the render thread cannot call OnNext on the subjects disposed below.
         renderCts?.Cancel();
         EndEffectComparison();
+        _review?.Interrupted();
         StopPuppetPinPlacement();
         LeavePickingSubjects();
         SetSelectedPuppetPin(null);

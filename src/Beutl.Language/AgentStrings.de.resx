@@ -217,6 +217,21 @@
   <data name="RevertTurn" xml:space="preserve">
     <value>Rückgängig</value>
   </data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>Abspielen</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>Nur abspielen, was diese Runde geändert hat</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>Beenden</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>Vorherige Änderung</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>Nächste Änderung</value>
+  </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>Runde rückgängig gemacht.</value>
   </data>

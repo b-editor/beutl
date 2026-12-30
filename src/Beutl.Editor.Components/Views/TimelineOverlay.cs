@@ -48,6 +48,7 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
             SelectionRangeProperty,
             SnapBarPositionProperty,
             SnapBarBrushProperty,
+            TurnBrushProperty,
             ReadoutBackgroundProperty,
             ReadoutForegroundProperty,
             ReadoutBorderBrushProperty);
@@ -85,6 +86,10 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
     [GeneratedStyledProperty]
     public partial IBrush? SnapBarBrush { get; set; }
 
+    /// <summary>Gets or sets the brush of what is played of a turn of an agent.</summary>
+    [GeneratedStyledProperty]
+    public partial IBrush? TurnBrush { get; set; }
+
     [GeneratedStyledProperty]
     public partial IBrush? ReadoutBackground { get; set; }
 
@@ -93,6 +98,42 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
 
     [GeneratedStyledProperty]
     public partial IBrush? ReadoutBorderBrush { get; set; }
+
+    // Left and right of each stretch that a turn of an agent changed, while they are played, and which of them it is. Removed is
+    // where elements were that the turn has removed, with their names where there is room.
+    internal void SetTurn(IReadOnlyList<(double Left, double Right)> stretches, int current, IReadOnlyList<(Rect Bounds, string? Name)> removed)
+    {
+        if (_turnStretches.Count == 0 && stretches.Count == 0) return;
+        (_turnStretches, _currentTurnStretch, RemovedInTurn) = (stretches, current, removed);
+        InvalidateVisual();
+    }
+
+    private IReadOnlyList<(double Left, double Right)> _turnStretches = [];
+    private int _currentTurnStretch;
+
+    internal IReadOnlyList<(Rect Bounds, string? Name)> RemovedInTurn { get; private set; } = [];
+
+    private void DrawTurn(DrawingContext context)
+    {
+        if (_turnStretches.Count == 0) return;
+
+        for (int i = 0; i < _turnStretches.Count; i++)
+        {
+            using (context.PushOpacity(i == _currentTurnStretch ? 0.1 : 0.05))
+                context.DrawRectangle(TurnBrush, null, new Rect(_turnStretches[i].Left, _offset.Y, _turnStretches[i].Right - _turnStretches[i].Left, _viewport.Height));
+        }
+
+        var pen = new Pen(TurnBrush, 1, new DashStyle([3, 3], 0));
+        foreach ((Rect bounds, string? name) in RemovedInTurn)
+        {
+            context.DrawRectangle(null, pen, bounds.Deflate(new Thickness(0.5, 1.5)), 4, 4);
+            if (name is null || bounds.Width < 24) continue;
+
+            using var text = new TextLayout(name, s_readoutTypeface, 14, TurnBrush,
+                textTrimming: TextTrimming.CharacterEllipsis, maxWidth: bounds.Width - 12, maxLines: 1);
+            text.Draw(context, new Point(bounds.X + 7, bounds.Center.Y - (text.Height / 2)));
+        }
+    }
 
     internal (Point Position, string Change, string Details)? DragReadout { get; private set; }
 
@@ -125,6 +166,7 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
     public override void Render(DrawingContext context)
     {
         base.Render(context);
+        DrawTurn(context);
 
         Rect rect = _selectionRange.Normalize();
         context.FillRectangle(TimelineSharedObject.SelectionFillBrush, rect);

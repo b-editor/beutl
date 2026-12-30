@@ -17,6 +17,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     private readonly IAgentWorkspaceHost _host;
     private readonly IEditorContext _editor;
     private readonly AgentEditMarks? _editMarks;
+    private readonly IAgentTurnPlayback? _turnPlayback;
     private readonly string _projectPath;
     private readonly AgentProjectThreadSessions _sessions;
     private readonly CancellationTokenSource _lifetime = new();
@@ -56,6 +57,12 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         Notes = new ReadOnlyObservableCollection<AgentReviewNoteItem>(_notes);
         Timeline = new ReadOnlyObservableCollection<AgentTimelineItemViewModel>(_timeline);
         _editMarks = (AgentEditMarks?)editor.GetService(typeof(AgentEditMarks));
+        _turnPlayback = (IAgentTurnPlayback?)editor.GetService(typeof(IAgentTurnPlayback));
+        _turnPlayback?.State.Subscribe(state =>
+        {
+            foreach (var item in _timeline.OfType<AgentHistoryItem>())
+                item.ShowPlayback(state);
+        }).DisposeWith(_subscriptions);
         _editMarks?.Marks.Subscribe(_ => UpdateMarkColors()).DisposeWith(_subscriptions);
         _sessions.StateChanged += OnThreadStateChanged;
         _sessions.MetadataChanged += OnThreadMetadataChanged;

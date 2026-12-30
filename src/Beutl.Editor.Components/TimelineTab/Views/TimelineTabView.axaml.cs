@@ -54,8 +54,11 @@ public sealed partial class TimelineTabView : UserControl
         NativeScrollInput.AttachWhileShown(this, attachNativeInput);
         _rulerDrag = new TimelineRulerDrag(() => _mouseFlag = MouseFlags.Free);
         InitializeComponent();
-        AddHandler(PointerPressedEvent, (_, _) => AgentMarks?.DismissFinished(),
-            RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            AgentMarks?.DismissFinished();
+            EndTurnPlayback(e);
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
         TimelineEditingModeMenu.Populate(EditingModeMenu);
         ShowToolTip(RazorModeButton, Strings.RazorTool, Strings.RazorTool_Description, "timeline.toggleRazorMode");
         ShowToolTip(SlipModeButton, Strings.SlipTool, Strings.SlipTool_Description, "timeline.toggleSlipMode");
@@ -202,6 +205,7 @@ public sealed partial class TimelineTabView : UserControl
         vm.ViewportView = new(this);
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
         SubscribeNoteRanges(vm);
+        SubscribeTurnPlayback(vm);
         // The saved width can arrive after the view attaches, when the tab's state is read.
         vm.HeaderWidth
             .Subscribe(_ => ApplyHeaderWidth())

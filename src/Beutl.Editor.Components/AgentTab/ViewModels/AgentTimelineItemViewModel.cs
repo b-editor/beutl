@@ -2,6 +2,7 @@
 using System.Text.RegularExpressions;
 using Beutl.Agents;
 using Beutl.Editor.Components.VersionControlTab.ViewModels;
+using Beutl.Editor.VersionControl.Changes;
 using FluentAvalonia.UI.Controls;
 using FluentIcons.Common;
 using LiveMarkdown.Avalonia;
@@ -397,7 +398,7 @@ internal sealed class AgentGoBackMenu(
 // What an AgentHistoryItem asks of its tab.
 internal sealed record AgentTurnHistoryActions(
     Func<AgentHistoryItem, Task> Revert, Action<VersionChangeTarget> Open, Func<Guid, PixelSize?> FindFrameSize,
-    Func<Guid, Task<AgentTurnFrames?>> RenderAsync);
+    Func<Guid, Task<AgentTurnFrames?>> RenderAsync, Func<AgentTurnHistoryRecorded, SceneChanges?> FindPlayable, Action<Guid, SceneChanges> Play);
 
 internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, string? scene, AgentTurnHistoryActions actions)
     : AgentTimelineItemViewModel(entry.TurnId), IDisposable
@@ -474,6 +475,39 @@ internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, string? s
     }
 
     public Task RevertAsync() => actions.Revert(this);
+
+    // What the turn changed of the tab's scene, when any of it can be seen or heard.
+    private Lazy<SceneChanges?> Playable => field ??= new(() => TurnId is null ? null : actions.FindPlayable(entry));
+    public bool CanPlay => Playable.Value is not null;
+    public bool IsPlaying
+    {
+        get;
+        private set
+        {
+            if (Set(ref field, value))
+                Notify(nameof(PlayText), nameof(PlayIcon), nameof(PlayIconVariant));
+        }
+    }
+    public string PlayText => IsPlaying ? AgentStrings.ExitTurnPlayback : AgentStrings.PlayTurn;
+    public Icon PlayIcon => IsPlaying ? Icon.Stop : Icon.Play;
+    public IconVariant PlayIconVariant => IsPlaying ? IconVariant.Filled : IconVariant.Regular;
+
+    public void Play()
+    {
+        if (TurnId is { } turnId && Playable.Value is { } changes)
+            actions.Play(turnId, changes);
+    }
+
+    // Marks the rows of what the preview plays at the moment.
+    public void ShowPlayback(AgentTurnPlaybackState? state)
+    {
+        bool wasPlaying = IsPlaying;
+        IsPlaying = state is not null && state.TurnId == TurnId;
+        if (!wasPlaying && !IsPlaying)
+            return;
+        foreach (var row in Rows)
+            row.IsPlayed = IsPlaying && state!.Current.Parts.Any(part => part.ElementId == row.ElementId);
+    }
 
     private async Task ShowPicturesAsync()
     {

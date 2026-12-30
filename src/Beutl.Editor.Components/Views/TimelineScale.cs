@@ -15,6 +15,7 @@ using Beutl.Editor.Components.TimelineTab.Models;
 using Beutl.Editor.Models;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
+using TimeRange = Beutl.Media.TimeRange;
 
 namespace Beutl.Editor.Components.Views;
 
@@ -58,6 +59,8 @@ public sealed partial class TimelineScale : TimelineBarsControl
     private INotifyCollectionChanged? _trackedMarkers;
     private FrameSelectionRange? _frameSelection;
     private IReadOnlyList<TimelineNoteRange> _noteRanges = [];
+    private IReadOnlyList<TimeRange> _turnRanges = [];
+    private int _currentTurnRange;
     private readonly Dictionary<SceneMarker, IDisposable> _markerSubscriptions = new();
     // The ruler is drawn again on every frame of playback, since it draws the seek bar, while its texts stay the same.
     private readonly TextLayoutCache _tickLabels = new(12);
@@ -156,6 +159,10 @@ public sealed partial class TimelineScale : TimelineBarsControl
     [GeneratedStyledProperty(AddOwnerFrom = typeof(PlayerSeekBar))]
     public partial TimeDisplayFormat TimeDisplayFormat { get; set; }
 
+    /// <summary>Gets or sets the brush of what is played of a turn of an agent.</summary>
+    [GeneratedStyledProperty]
+    public partial IBrush? TurnBrush { get; set; }
+
     // The layouts made for the ruler's texts so far; tests check that a render that only moves the seek bar makes none.
     internal int LabelLayoutsMade => _tickLabels.Made + _markerLabels.Made;
 
@@ -185,6 +192,15 @@ public sealed partial class TimelineScale : TimelineBarsControl
     }
 
     internal IReadOnlyList<TimelineNoteRange> NoteRanges => _noteRanges;
+
+    // The stretches that a turn of an agent changed, while they are played, and which of them it is.
+    internal void SetTurnRanges(IReadOnlyList<TimeRange> ranges, int current)
+    {
+        if (_currentTurnRange == current && _turnRanges.SequenceEqual(ranges)) return;
+        _turnRanges = ranges;
+        _currentTurnRange = current;
+        InvalidateVisual();
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -366,6 +382,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
                 context.DrawRectangle(s_noteFill, null, NoteBounds(range, height));
             DrawTicks(context, viewport);
             DrawBufferAndCacheBlocks(context, viewport);
+            DrawTurnRanges(context, height);
             DrawBars(context, height);
             DrawRangeHandles(context);
             // The tags of the first markers appear while the times make room for them.
@@ -377,6 +394,19 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
         _tickLabels.EndRender();
         _markerLabels.EndRender();
+    }
+
+    // On the lower edge, where the frames that are kept have their line, which means nothing for what is played meanwhile.
+    private void DrawTurnRanges(DrawingContext context, double height)
+    {
+        for (int i = 0; i < _turnRanges.Count; i++)
+        {
+            using (context.PushOpacity(i == _currentTurnRange ? 1 : 0.5))
+            {
+                context.DrawRectangle(TurnBrush, null, new Rect(
+                    _turnRanges[i].Start.TimeToPixel(Scale), height - 3, _turnRanges[i].Duration.TimeToPixel(Scale), 3), 1.5, 1.5);
+            }
+        }
     }
 
     private Rect NoteBounds(TimelineNoteRange range, double height)

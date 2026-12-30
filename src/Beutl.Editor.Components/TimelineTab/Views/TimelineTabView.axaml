@@ -64,6 +64,7 @@
                                SeekBarMargin="{CompiledBinding SeekBarMargin.Value}"
                                StartingBarBrush="{DynamicResource ErrorBrush}"
                                StartingBarMargin="{CompiledBinding StartingBarMargin.Value}"
+                               TurnBrush="{DynamicResource AgentBrush}"
                                TickBrush="{DynamicResource LineStrongBrush}"
                                TimeDisplayFormat="{CompiledBinding TimeDisplayFormat.Value}"
                                Offset="{Binding #ContentScroll.Offset, Mode=OneWay}">
@@ -406,6 +407,7 @@
                                      SnapBarPosition="{CompiledBinding SnapBarPosition.Value}"
                                      StartingBarBrush="{DynamicResource ErrorBrush}"
                                      StartingBarMargin="{CompiledBinding StartingBarMargin.Value}"
+                                     TurnBrush="{DynamicResource AgentBrush}"
                                      Viewport="{Binding #ContentScroll.Viewport, Mode=OneWay}"
                                      ZIndex="6"
                                      Offset="{Binding #ContentScroll.Offset, Mode=OneWay}" />

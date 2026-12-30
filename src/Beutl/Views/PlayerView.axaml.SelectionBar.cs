@@ -104,7 +104,7 @@ public partial class PlayerView
                 Point[][] boxes = await RenderThread.Dispatcher.InvokeAsync(
                     () => renderer.IsDisposed || generation != Volatile.Read(ref _transformHandleGeneration)
                         ? []
-                        : drawables.Select(drawable => FindCorners(renderer, drawable, frame)).OfType<Point[]>().ToArray());
+                        : drawables.Select(drawable => PlayerViewModel.FindCorners(renderer, drawable, frame)).OfType<Point[]>().ToArray());
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
                     if (generation != Volatile.Read(ref _transformHandleGeneration) || ViewportTransform is not { } viewport) return;

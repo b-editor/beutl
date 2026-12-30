@@ -99,8 +99,7 @@ public partial class PlayerView
         Player.Margin = frameOnly ? default : s_playerMargin;
         frameOnlyIcon.Icon = frameOnly ? FluentIcons.Common.Icon.FullScreenMinimize : FluentIcons.Common.Icon.FullScreenMaximize;
         AutomationProperties.SetName(frameOnlyButton, FrameOnlyButtonName);
-        editingOverlays.IsVisible = !frameOnly;
-        pathToolsHost.IsVisible = !frameOnly;
+        UpdateEditingOverlays();
         DragDrop.SetAllowDrop(framePanel, !frameOnly);
         // Black around the frame, as a player shows it.
         previewViewport.Background = frameOnly ? Brushes.Black : Brushes.Transparent;
