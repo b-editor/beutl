@@ -1985,6 +1985,40 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(Photo, Is.EqualTo(LargePhoto));
     }
 
+    private static IEnumerable<TestCaseData> WhatAPersonMakesOfATransform()
+    {
+        static TestCaseData Case(string name, Action<TransformGroup> change) => new TestCaseData(change).SetArgDisplayNames(name);
+
+        yield return Case("keyframes", group =>
+        {
+            var animation = new KeyFrameAnimation<float>();
+            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = -530f } }, out _);
+            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 0f } }, out _);
+            group.Children.OfType<TranslateTransform>().Single().X.SetKeyFrameAnimation(animation);
+        });
+        yield return Case("the overall scale", group => group.Children.OfType<ScaleTransform>().Single().Scale.Value = 150f);
+        yield return Case("a transform switched off", group => group.Children.OfType<ScaleTransform>().Single().IsEnabled.Value = false);
+        yield return Case("all of it switched off", group => group.IsEnabled.Value = false);
+        yield return Case("one more transform", group => group.Children.Add(new RotationTransform(30f)));
+    }
+
+    [TestCaseSource(nameof(WhatAPersonMakesOfATransform))]
+    public void What_a_person_made_of_the_transform_of_a_picture_stays_when_its_file_changes(Action<TransformGroup> change)
+    {
+        AddPhoto();
+        change((TransformGroup)PhotoImage.Transform.Value!);
+        string made = CoreSerializer.SerializeToJsonString(PhotoImage.Transform.Value!);
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PhotoImage.Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "b.png")));
+            Assert.That(CoreSerializer.SerializeToJsonString(PhotoImage.Transform.Value!), Is.EqualTo(made));
+            Assert.That(PhotoImage.Opacity.Value, Is.EqualTo(100f), "nobody has changed the opacity, and the page shows this picture opaque");
+        }
+    }
+
     [Test]
     public void The_opacity_that_a_person_gave_a_picture_stays_when_its_file_changes_and_the_picture_is_laid_out()
     {
@@ -2569,6 +2603,24 @@ public sealed class HtmlCompositionSyncTests
         {
             Assert.That(At("intro").Range.End, Is.EqualTo(MediaTime.FromSeconds(16)));
             Assert.That(_scene.Start.Value + _scene.Duration.Value, Is.GreaterThanOrEqualTo(MediaTime.FromSeconds(16)), "the export does not cut the clip off");
+        }
+    }
+
+    [Test]
+    public void A_scene_that_is_not_adjusted_to_what_it_holds_does_not_grow_with_a_reload_either()
+    {
+        _scene.Duration.Value = MediaTime.FromSeconds(10);
+        HtmlCompositionSync sync = Place();
+        MediaTime end = _scene.Start.Value + _scene.Duration.Value;
+        _host.AutoAdjustDuration = false;
+
+        File.WriteAllText(_file, Composition.Replace("""data-start="0"   data-duration="3" data-track-index="1">Intro""", """data-start="12"  data-duration="4" data-track-index="1">Intro"""));
+        sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("intro").Range.End, Is.EqualTo(MediaTime.FromSeconds(16)));
+            Assert.That(_scene.Start.Value + _scene.Duration.Value, Is.EqualTo(end), "the setting says the length of the scene is the person's");
         }
     }
 
