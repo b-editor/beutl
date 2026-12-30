@@ -204,10 +204,6 @@ internal sealed class FluentColorResources : ResourceProvider
             BreadcrumbBarEllipsisDropDownItemForegroundPressed BreadcrumbBarForegroundBrush GraphEditorScaleTextBrush
             GraphEditorHandleLineBrush
             """,
-        ["TextFieldNameBrush"] =
-            """
-            PropertyFieldNameForeground
-            """,
         ["TextSecondaryBrush"] =
             """
             TextFillColorSecondaryBrush ButtonForegroundPressed RepeatButtonForegroundPressed ToggleButtonForegroundPressed

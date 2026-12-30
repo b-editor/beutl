@@ -290,7 +290,7 @@ internal sealed class ThemeService : IDisposable
         object? loaded = AvaloniaXamlLoader.Load(uri, null);
         if (loaded is IResourceProvider resources)
         {
-            return resources;
+            return ThemeColorTokens.Complete(resources, descriptor.BaseVariant);
         }
 
         // Otherwise a non-dictionary root would look like a theme without resources and drop the previous

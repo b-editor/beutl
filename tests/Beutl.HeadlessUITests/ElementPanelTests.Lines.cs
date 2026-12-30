@@ -270,8 +270,11 @@ public sealed partial class ElementPanelTests
                 HeadlessTestHelpers.Render(2);
                 double shown = Luminance(name.Foreground);
                 double secondary = Luminance(Text("Secondary"));
+                double primary = Luminance(Text("Primary"));
                 if (theme == ThemeVariant.Dark)
-                    Assert.That(shown, Is.GreaterThan(secondary + 10).And.LessThan(Luminance(Text("Primary")) - 10), "Values stay the strongest.");
+                    Assert.That(shown, Is.GreaterThan(secondary + 10).And.LessThan(primary - 10), "Values stay the strongest.");
+                else if (theme == ThemeVariant.Light)
+                    Assert.That(shown, Is.LessThan(secondary - 10).And.GreaterThan(primary + 10), "Values stay the strongest.");
                 else
                     Assert.That(shown, Is.EqualTo(secondary), $"{theme}");
 

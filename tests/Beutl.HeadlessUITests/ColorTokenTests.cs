@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Beutl.Controls.Styling;
 using Beutl.Controls.Styling.Themes;
+using Beutl.Services;
 using FluentAvalonia.Styling;
 
 namespace Beutl.HeadlessUITests;
@@ -67,7 +68,8 @@ public sealed class ColorTokenTests
     {
         Assert.That(FluentColorResources.Brushes.Keys.Concat(FluentColorResources.Colors.Keys)
             .Where(key => !key.StartsWith("Dock") && !key.StartsWith("GraphEditor") && key != "MainWindowBackground")
-            .Where(key => !Fluent.TryGetResource(key, ThemeVariant.Dark, out _)), Is.Empty);
+            // The theme itself also answers with what the app has.
+            .Where(key => !Fluent.Resources.TryGetResource(key, ThemeVariant.Dark, out _)), Is.Empty);
     }
 
     [AvaloniaTest]
@@ -82,6 +84,44 @@ public sealed class ColorTokenTests
                 Assert.That(tokens.TryGetResource(key, FluentAvaloniaTheme.HighContrastTheme, out _), Is.False, key);
             }
         });
+    }
+
+    // Themes of extensions named the keys of FluentAvalonia before the tokens were there.
+    [AvaloniaTest]
+    public void A_theme_that_names_only_FluentAvalonias_keys_gives_the_views_its_colors()
+    {
+        var text = new SolidColorBrush(Colors.Red);
+        var panel = new SolidColorBrush(Colors.Green);
+        var error = new SolidColorBrush(Colors.Blue);
+        var own = new SolidColorBrush(Colors.Magenta);
+        var theme = new ResourceDictionary
+        {
+            ["TextFillColorSecondaryBrush"] = text,
+            ["SolidBackgroundFillColorBaseBrush"] = panel,
+            ["SystemFillColorCriticalBrush"] = error,
+            ["ErrorBrush"] = own,
+        };
+
+        IResourceProvider completed = ThemeColorTokens.Complete(theme, ThemeVariant.Dark);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Of("TextSecondaryBrush"), Is.SameAs(text));
+            Assert.That(Of("SurfaceWindowBrush"), Is.SameAs(panel));
+            Assert.That(Of("SurfacePanelBrush"), Is.SameAs(panel));
+            Assert.That(Of("ErrorBrush"), Is.SameAs(own), "A token of the theme wins.");
+            Assert.That(Of("TextFillColorSecondaryBrush"), Is.SameAs(text));
+            Assert.That(Of("TextPrimaryBrush"), Is.Null, "What the theme leaves out comes from the theme that it is based on.");
+        });
+
+        object? Of(string key) => completed.TryGetResource(key, ThemeVariant.Dark, out object? value) ? value : null;
+    }
+
+    [AvaloniaTest]
+    public void A_theme_with_every_token_is_taken_as_it_is()
+    {
+        var border = (ResourceDictionary)AvaloniaXamlLoader.Load(BeutlDarkBorderTheme.ResourceUri, null)!;
+        Assert.That(ThemeColorTokens.Complete(border, ThemeVariant.Dark), Is.SameAs(border));
     }
 
     // 4.5 to 1 is what WCAG asks of a text, and 3 to 1 of a mark. Disabled texts have no limit.
