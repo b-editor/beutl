@@ -934,13 +934,14 @@ public class SilenceSplitTests
         Assert.That(adds, Is.EqualTo(addEvents));
     }
 
-    [Test]
-    public async Task Split_TrailAtNonzeroStart_KeepsTheUncutVideoSamples()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Split_TrailAtNonzeroStart_KeepsTheUncutVideoSamples(bool later)
     {
         using var h = new SceneHistoryHarness("silence-echo", start: MediaTime.Zero, duration: Seconds(20));
         var element = h.AddElement(Seconds(5), Seconds(10));
         var video = CreateGroupedVideo(100);
-        video.FilterEffect.Value = new Echo();
+        video.FilterEffect.Value = later ? new Echo { Interval = { Value = 0.1f } } : new Echo();
         element.AddObject(video);
         h.History.Commit("Setup");
         var expected = Read();
@@ -950,15 +951,15 @@ public class SilenceSplitTests
             if (change.Action == NotifyCollectionChangedAction.Add) additions++;
         };
         await new SilenceSplitService(h.History, new Beutl.Configuration.EditorConfig(), _decoders)
-            .ApplyAsync(h.Scene, element, [Range(7, 8)], SilenceSplitMode.SplitOnly, false);
-        Assert.That(h.Scene.Children, Has.Count.EqualTo(3));
+            .ApplyAsync(h.Scene, element, later ? [Range(7, 8), Range(10, 11)] : [Range(7, 8)], SilenceSplitMode.SplitOnly, false);
+        Assert.That(h.Scene.Children, Has.Count.EqualTo(later ? 5 : 3));
         Assert.That(Read(), Is.EqualTo(expected));
         Assert.That(additions, Is.EqualTo(1), "Publishing the result raises one collection add event.");
 
         MediaTime?[][] Read()
         {
             using var compositor = TrimTestMedia.CreateCompositor(h.Scene);
-            return Enumerable.Range(210, 240).Select(frame =>
+            return Enumerable.Range(150, 300).Select(frame =>
             {
                 var time = MediaTime.FromFrames(frame, new Rational(30, 1));
                 var resource = (SourceVideo.Resource)compositor.EvaluateGraphics(time).Objects.Single();

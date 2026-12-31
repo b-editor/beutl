@@ -138,6 +138,38 @@ public sealed class IpcMessageSerializationTests
         }
     }
 
+    [Test]
+    public async Task Open_file_response_without_the_audio_stream_field_reads_it_false_and_keeps_it_when_written()
+    {
+        // An older worker does not send hasAudioStream; it must read as false, while a new worker's true must survive the wire.
+        JsonElement oldPayload = JsonSerializer.SerializeToElement(new { readerId = 7, hasVideo = true, hasAudio = false });
+        IpcMessage oldMessage = IpcMessage.Create(23, MessageType.OpenFileResult, oldPayload);
+        OpenFileResponse? oldResponse = oldMessage.GetPayload<OpenFileResponse>();
+        Assert.That(oldResponse, Is.Not.Null);
+        Assert.That((oldResponse!.ReaderId, oldResponse.HasVideo, oldResponse.HasAudio, oldResponse.HasAudioStream),
+            Is.EqualTo((7, true, false, false)));
+
+        var response = new OpenFileResponse
+        {
+            ReaderId = 8,
+            HasVideo = true,
+            HasAudio = false,
+            HasAudioStream = true,
+        };
+        IpcMessage message = IpcMessage.Create(24, MessageType.OpenFileResult, response);
+        await using var stream = new MemoryStream();
+        await MessageSerializer.WriteMessageAsync(stream, message);
+
+        using (JsonDocument doc = JsonDocument.Parse(stream.ToArray().AsMemory(4)))
+            Assert.That(doc.RootElement.GetProperty("payload").GetProperty("hasAudioStream").GetBoolean(), Is.True);
+
+        stream.Position = 0;
+        IpcMessage? received = await MessageSerializer.ReadMessageAsync(stream);
+        OpenFileResponse? decoded = received?.GetPayload<OpenFileResponse>();
+        Assert.That(decoded, Is.Not.Null);
+        Assert.That((decoded!.ReaderId, decoded.HasAudio, decoded.HasAudioStream), Is.EqualTo((8, false, true)));
+    }
+
     // The writer and its buffer are shared by the messages of a thread, so nothing of a failed one may reach the next.
     [Test]
     public async Task WriteMessageAsync_AfterAMessageThatCannotBeSerialized_WritesTheNextOneWhole()

@@ -248,12 +248,7 @@ internal sealed class HostedExport : IRunningOutput
         HostedExportFile[] files =
         [
             .. FindSources(scene, new TimeRange(scene.Start.Value, scene.Duration.Value), source.Settings.Format)
-                .Select(file => new HostedExportFile(file.Uri.LocalPath, file switch
-                {
-                    VideoSource => MediaMode.Video,
-                    SoundSource => MediaMode.Audio,
-                    _ => null,
-                })).Distinct(),
+                .Select(file => new HostedExportFile(file.Uri.LocalPath, MediaCheck.StreamsOf(file))).Distinct(),
         ];
         string[] unreadable = [.. source.FindUnreadable(files, _services.Decoders, cancellationToken)];
         if (unreadable.Length > 0) throw new ComputerExportException(DescribeUnreadable(unreadable));

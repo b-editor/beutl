@@ -124,6 +124,8 @@ internal sealed partial class ElementResizeService : IElementResizeService
     private void AdjustHistoryAtCut(Element element, MediaTime delta, IReadOnlyList<SlippableMedia.Target> before)
     {
         var owned = ElementStructureService.OwnedSplittables(element);
+        // The uncut end stays in place on the element's clock, on which the start moved by delta.
+        foreach (var effect in owned.OfType<IUncutEndInput>()) effect.MoveStartKeepingUncutEnd(delta);
         var remaining = owned.OfType<IContinuedInput>().Where(e => e.ContinuedDuration.Value != MediaTime.Zero).ToHashSet();
         if (remaining.Count == 0) return;
 

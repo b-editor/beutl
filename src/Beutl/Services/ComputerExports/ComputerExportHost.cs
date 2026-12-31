@@ -80,7 +80,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
 
         (string Path, bool IsMedia)[] files = await _scenes.ReadAsync(
             scene, found => HostedExport.FindSources(found, OwnScene.GetRange(found, scene.Range), needs.Format)
-                .Select(source => (source.Uri.LocalPath, source is VideoSource or SoundSource)).Distinct().ToArray(), cancellationToken).ConfigureAwait(false);
+                .Select(source => (source.Uri.LocalPath, MediaCheck.StreamsOf(source) is not null)).Distinct().ToArray(), cancellationToken).ConfigureAwait(false);
         needs = needs with { MediaTypes = [.. files.Where(file => file.IsMedia).Select(file => Path.GetExtension(file.Path)).Distinct()] };
         IReadOnlyList<RemoteComputerExportProblem> problems = await _services.FindProblemsAsync(needs, cancellationToken).ConfigureAwait(false);
         string[] missing = [.. files.Select(file => file.Path).Where(path => !File.Exists(path)).Select(path => Path.GetFileName(path))];

@@ -1998,23 +1998,466 @@ public sealed class ElementSplitSpeedTests
         }
     }
 
+    // Where each sample of the first sampling effect on screen reads its source, down to the source pictures, and null
+    // for a transparent sample.
+    private MediaTime?[][] TrailPositions(MediaTime[] times)
+    {
+        using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return times.Select(time =>
+        {
+            var objects = compositor.EvaluateGraphics(time, new Rational(30)).Objects;
+            var root = objects.OfType<DrawableTimeController.Resource>().SingleOrDefault()
+                ?? objects.OfType<Drawable.Resource>().Single();
+            var effect = Descendants(root).OfType<Drawable.Resource>().Select(d => d.FilterEffect)
+                .First(f => f is Echo.Resource or MotionBlur.Resource or FilterEffectGroup.Resource { Children.Count: > 0 });
+            return SamplingEffectInputs(effect!).Select(x => x.Position).ToArray();
+        }).ToArray();
+    }
+
+    private static string Describe(MediaTime?[] samples)
+        => $"{samples.Count(p => p != null)} of {samples.Length} visible, {string.Join(" ", samples.Select(p => p?.ToSeconds().ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) ?? "-"))}";
+
+    // After any split, every sample of every frame of every piece has the visibility and the source position that it had
+    // in the uncut element (#6321, #6372).
     [Test]
+    public void Split_EveryPieceKeepsTheUncutPictures()
+    {
+        PutSceneInAProject();
+        var fps = new Rational(30);
+        string[] layouts = ["video", "group", "both", "controller", "target", "controllerBoth"];
+        string[] effects = ["positive", "negative", "start", "center", "end", "mix", "echoBlur", "negativeBlur", "blurEcho", "stepEcho"];
+        // The element is 12 frames long. The copies reach 6 frames past the frame shown and Motion Blur up to 8, so a cut at
+        // frame 10 is nearer to the uncut end than they reach. Frames 5 and 10 are on Stepped Motion's 12 fps grid; a cut off
+        // it moves the grid under a changed clock (#6447). Comparing after each cut covers one cut at either place and two
+        // cuts in either order.
+        int[][] sequences = [[5, 10], [10, 5]];
+        static Echo Copies(float interval) => new() { Interval = { Value = interval }, Count = { Value = 3 } };
+        var failures = new List<string>();
+        // Every effect and placement runs both sequences, with the start and the speeds taking turns. Undo puts the uncut
+        // element back for the next one.
+        for (int i = 0; i < effects.Length; i++)
+            for (int j = 0; j < layouts.Length; j++)
+            {
+                string layout = layouts[j];
+                string kind = effects[i];
+                var start = MediaTime.FromSeconds((i + j) % 2 * 5);
+                float speed = (i / 2 + j) % 2 == 0 ? 100 : 50;
+                float clock = (i + j / 2) % 2 == 0 ? 100 : 200;
+                var video = CreateGroupedVideo(speed);
+                var controller = new DrawableTimeController { Speed = { Value = clock } };
+                var group = new DrawableGroup();
+                if (layout is "group" or "both") group.Children.Add(video);
+                Drawable owner = layout switch
+                {
+                    "group" or "both" => group,
+                    "controller" or "controllerBoth" => controller,
+                    _ => video
+                };
+                var blur = new MotionBlur { ShutterAngle = { Value = 3600 }, Samples = { Value = 2 } };
+                if (kind == "start") blur.ShutterPosition.Value = ShutterPosition.Start;
+                if (kind == "end") blur.ShutterPosition.Value = ShutterPosition.End;
+                if (kind == "mix") blur.SourceMix.Value = 50;
+                owner.FilterEffect.Value = kind switch
+                {
+                    "positive" => Copies(0.1f),
+                    "negative" => Copies(-0.1f),
+                    "echoBlur" => new FilterEffectGroup { Children = { Copies(0.1f), blur } },
+                    "negativeBlur" => new FilterEffectGroup { Children = { Copies(-0.1f), blur } },
+                    "blurEcho" => new FilterEffectGroup { Children = { blur, Copies(0.1f) } },
+                    "stepEcho" => new FilterEffectGroup { Children = { new SteppedMotion(), Copies(0.1f) } },
+                    _ => blur
+                };
+                if (layout is "both" or "controllerBoth") video.FilterEffect.Value = Copies(0.1f);
+                AddElement(start, MediaTime.FromFrames(12, fps), layout switch
+                {
+                    "group" or "both" => [group],
+                    "video" => [video],
+                    _ => [video, controller]
+                });
+                _harness.History.Commit("Setup");
+                var times = FramesFrom(start, 0, 12, fps);
+                var expected = TrailPositions(times);
+                foreach (int[] cuts in sequences)
+                {
+                    for (int n = 1; n <= cuts.Length; n++)
+                    {
+                        var cut = times[cuts[n - 1]];
+                        var piece = _harness.Scene.Children.Single(e => e.Range.Contains(cut));
+                        _service.Split(_harness.Scene, [piece], cut);
+                        string label = $"{layout}, {kind}, start {start.ToSeconds()} s, speed {speed}, controller {clock}, cuts {string.Join(",", cuts[..n])}";
+                        Assert.That(_harness.Scene.Children, Has.Count.EqualTo(n + 1), label);
+                        var actual = TrailPositions(times);
+                        for (int frame = 0; frame < times.Length; frame++)
+                        {
+                            if (!actual[frame].SequenceEqual(expected[frame]))
+                            {
+                                failures.Add($"{label}, frame {frame}: {Describe(expected[frame])} became {Describe(actual[frame])}");
+                            }
+                        }
+                    }
+                    foreach (int _ in cuts) _harness.History.Undo();
+                    Assert.That(_harness.Scene.Children, Has.Count.EqualTo(1));
+                }
+                _harness.Scene.Children.Clear();
+            }
+        Assert.That(failures, Is.Empty, $"{failures.Count} changed frames:\n{string.Join("\n", failures)}");
+    }
+
+    // A reference draws the effect of A on B, which keeps its own time, so splitting A alone changes no sample of B. The
+    // front piece of A, and a presenter of the drawable of A, still sample as the uncut A did before the cut.
+    [Test]
+    public void Split_ElementsThatReferToTheEffectKeepTheirSamples()
+    {
+        PutSceneInAProject();
+        var fps = new Rational(30);
+        var failures = new List<string>();
+        // A is 12 frames long and is cut at frame 5, as above. B is shorter or longer than A.
+        var combinations =
+            from expression in new[] { false, true }
+            from blur in new[] { false, true }
+            from place in new[] { "video", "group", "effect group" }
+            from length in new[] { 8, 16 }
+            from seconds in new[] { 0, 5 }
+            select (expression, blur, place, length, seconds);
+        foreach (var (expression, blur, place, length, seconds) in combinations)
+        {
+            FilterEffect effect = blur
+                ? new MotionBlur { ShutterAngle = { Value = 3600 }, Samples = { Value = 2 } }
+                : new Echo { Interval = { Value = 0.1f }, Count = { Value = 3 } };
+            var source = CreateGroupedVideo();
+            source.FilterEffect.Value = effect;
+            Element a = AddElement(MediaTime.Zero, MediaTime.FromFrames(12, fps), source);
+
+            var reference = new FilterEffectPresenter();
+            if (expression) reference.Target.Expression = Expression.CreateReference<FilterEffect>(effect.Id.Value);
+            else reference.Target.Value = effect;
+            var video = CreateGroupedVideo(offset: 1);
+            Drawable referring = place == "group" ? new DrawableGroup { Children = { video } } : video;
+            referring.FilterEffect.Value = place == "effect group"
+                ? new FilterEffectGroup { Children = { reference } }
+                : reference;
+            var start = MediaTime.FromSeconds(seconds);
+            _harness.AddElement(start, MediaTime.FromFrames(length, fps), 1).AddObject(referring);
+
+            var presenter = new DrawablePresenter();
+            presenter.Target.Expression = Expression.CreateReference<Drawable>(source.Id.Value);
+            _harness.AddElement(MediaTime.Zero, MediaTime.FromFrames(12, fps), 2).AddObject(presenter);
+            _harness.History.Commit("Setup");
+
+            (string Name, Drawable Drawable, MediaTime[] Times)[] views =
+            [
+                ("B", referring, FramesFrom(start, 0, length, fps)),
+                ("the front piece of A", source, FramesFrom(MediaTime.Zero, 0, 5, fps)),
+                ("the presenter", presenter, FramesFrom(MediaTime.Zero, 0, 5, fps)),
+            ];
+            var expected = views.Select(view => Samples(view.Drawable, view.Times)).ToArray();
+
+            _service.Split(_harness.Scene, [a], MediaTime.FromFrames(5, fps));
+
+            for (int v = 0; v < views.Length; v++)
+            {
+                var actual = Samples(views[v].Drawable, views[v].Times);
+                for (int frame = 0; frame < actual.Length; frame++)
+                {
+                    if (!actual[frame].SequenceEqual(expected[v][frame]))
+                    {
+                        failures.Add($"{(blur ? "Motion Blur" : "Echo")} referred to by "
+                            + $"{(expression ? "expression" : "value")} on the {place} of B, {length} frames long at "
+                            + $"{seconds} s: {views[v].Name}, frame {frame}: {Describe(expected[v][frame])} became "
+                            + Describe(actual[frame]));
+                    }
+                }
+            }
+            _harness.Scene.Children.Clear();
+        }
+
+        Assert.That(failures, Is.Empty, $"{failures.Count} changed frames:\n{string.Join("\n", failures)}");
+
+        MediaTime?[][] Samples(Drawable drawable, MediaTime[] times)
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return times.Select(time =>
+            {
+                var shown = compositor.EvaluateGraphics(time, fps).Objects.OfType<Drawable.Resource>()
+                    .Single(item => item.GetOriginal() == drawable);
+                if (shown is DrawablePresenter.Resource { Target: { } target }) shown = target;
+                return SamplingEffectInputs(Sampling(shown.FilterEffect!)).Select(x => x.Position).ToArray();
+            }).ToArray();
+        }
+
+        static FilterEffect.Resource Sampling(FilterEffect.Resource effect) => effect switch
+        {
+            FilterEffectPresenter.Resource presenter => Sampling(presenter.Target!),
+            FilterEffectGroup.Resource group => Sampling(group.Children.Single()),
+            _ => effect
+        };
+    }
+
+    private static Echo LaterEcho(float interval = 0.1f) => new() { Interval = { Value = interval } };
+
+    // The two rows of #6372: the copies after the cut were transparent in the front piece.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_LaterPicturesMatchBeforeCut(bool blur)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        video.FilterEffect.Value = blur ? new MotionBlur { ShutterAngle = { Value = 3600 } } : LaterEcho();
+        var element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        var fps = new Rational(30);
+        var times = FramesFrom(MediaTime.Zero, 0, 45, fps);
+        var expected = TrailPositions(times);
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(45, fps));
+        var actual = TrailPositions(times);
+        var changed = Enumerable.Range(0, 45).Where(i => !expected[i].SequenceEqual(actual[i])).ToArray();
+        TestContext.Out.WriteLine($"Frame 44 uncut: {Describe(expected[44])}");
+        TestContext.Out.WriteLine($"Frame 44 front piece: {Describe(actual[44])}");
+        TestContext.Out.WriteLine($"Frames changed: {string.Join(", ", changed)}");
+        Assert.That(changed, Is.Empty);
+    }
+
+    // Samples exactly at the cut and exactly at the uncut element's end, and one flick before each.
+    [Test]
+    public void Split_SamplesAtTheCutAndTheUncutEnd([Values(0, 5)] int seconds)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        video.FilterEffect.Value = LaterEcho(0.25f);
+        var start = MediaTime.FromSeconds(seconds);
+        Element element = AddElement(start, MediaTime.FromSeconds(2), video);
+        // At the first time the second copy is at the cut and the fourth at the uncut end; at the second, one flick
+        // before each.
+        MediaTime atCut = start + MediaTime.FromSeconds(1.25);
+        MediaTime[] times = [atCut, atCut - new MediaTime(1)];
+        var expected = TrailPositions(times);
+        Assert.That(expected.Select(samples => samples.Count(p => p != null)), Is.EqualTo(new[] { 3, 4 }));
+
+        _service.Split(_harness.Scene, [element], start + MediaTime.FromSeconds(1.5));
+
+        Assert.That(TrailPositions(times), Is.EqualTo(expected));
+    }
+
+    // A child that keeps its own start and range keeps them through a split, so its samples stay as they were.
+    [Test]
+    public void Split_AnchoredChild_ShowsItsUncutSamples([Values] bool groupEffect)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        video.FilterEffect.Value = LaterEcho();
+        var group = new DrawableGroup { Children = { video } };
+        if (groupEffect) group.FilterEffect.Value = LaterEcho();
+        AddElement(MediaTime.Zero, MediaTime.FromSeconds(2), group);
+        video.IsTimeAnchor.Value = true;
+        video.TimeRange.Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1.6));
+        var times = FramesFrom(MediaTime.Zero, 0, 60, new Rational(30));
+        var expected = TrailPositions(times);
+        Assert.That(expected.SelectMany(samples => samples), Has.Some.Null);
+
+        _service.Split(_harness.Scene, [_harness.Scene.Children.Single()], MediaTime.FromSeconds(1.5));
+
+        Assert.That(TrailPositions(times), Is.EqualTo(expected));
+    }
+
+    // Dragging the end keeps the content in place, so the uncut end stays where it was.
+    [Test]
+    public void Split_TrailAfterDraggingTheFrontEnd_MatchesTheUncutElement()
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        // The copies reach 0.75 s past the frame shown, so the frames from 1.25 s sample past the uncut end.
+        video.FilterEffect.Value = LaterEcho(0.25f);
+        var fps = new Rational(30);
+        var start = MediaTime.FromSeconds(5);
+        Element front = AddElement(start, MediaTime.FromSeconds(2), video);
+        var times = FramesFrom(start, 0, 45, fps);
+        var uncut = TrailPositions(times);
+        _service.Split(_harness.Scene, [front], start + MediaTime.FromSeconds(1.5));
+        _harness.Scene.Children.Remove(Back());
+        _harness.History.Commit("Remove the back piece");
+        var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
+
+        void DragEndTo(double length)
+        {
+            resize.Resize(_harness.Scene, [new(front, start, MediaTime.FromSeconds(length), front.ZIndex.Value)]);
+            Assert.That(front.Length.Value, Is.EqualTo(MediaTime.FromSeconds(length)));
+        }
+
+        Assert.That(TrailPositions(times), Is.EqualTo(uncut), "after the split");
+
+        // Past the uncut end the longer piece shows its own content, so only the frames that sample before it compare.
+        DragEndTo(2.5);
+        Assert.That(TrailPositions(times[..38]), Is.EqualTo(uncut[..38]), "dragged past the uncut end");
+
+        DragEndTo(1.2);
+        Assert.That(TrailPositions(times[..36]), Is.EqualTo(uncut[..36]), "dragged inwards");
+
+        DragEndTo(1.5);
+        Assert.That(TrailPositions(times), Is.EqualTo(uncut), "dragged back to the cut");
+
+        // Split again, the longer of the stored end and the piece's own counts.
+        DragEndTo(2.5);
+        var all = FramesFrom(start, 0, 75, fps);
+        var dragged = TrailPositions(all);
+        _service.Split(_harness.Scene, [front], start + MediaTime.FromSeconds(1.6));
+        Assert.That(TrailPositions(all), Is.EqualTo(dragged), "split again past the uncut end");
+    }
+
+    // Rolling or sliding the start of a piece keeps its content in place, so its uncut end stays where it was. A slide
+    // moves a middle element with its content.
+    [TestCase("roll")]
+    [TestCase("rollBack")]
+    [TestCase("slideStart")]
+    [TestCase("slideMiddle")]
+    public void Split_TrailAfterMovingTheStartOfAMiddlePiece_MatchesTheUncutElement(string edit)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        video.FilterEffect.Value = LaterEcho(0.25f);
+        var fps = new Rational(30);
+        var start = MediaTime.FromSeconds(5);
+        var scene = _harness.Scene;
+        Element first = AddElement(start, MediaTime.FromSeconds(2), video);
+        var times = FramesFrom(start, 0, 60, fps);
+        var uncut = TrailPositions(times);
+        foreach (double cut in new[] { 0.5, 0.7, 1.4 })
+        {
+            var piece = scene.Children.Single(e => e.Range.Contains(start + MediaTime.FromSeconds(cut)));
+            _service.Split(scene, [piece], start + MediaTime.FromSeconds(cut));
+        }
+
+        Element Piece(double at) => scene.Children.Single(e => e.Start.Value == start + MediaTime.FromSeconds(at));
+        Element before = Piece(0.5), middle = Piece(0.7), after = Piece(1.4);
+        Assert.That(TrailPositions(times), Is.EqualTo(uncut), "after the splits");
+        var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
+        var delta = MediaTime.FromFrames(edit == "rollBack" ? -4 : 6, fps);
+        Element? moved = null;
+        switch (edit)
+        {
+            case "roll" or "rollBack":
+                Assert.That(resize.Roll(scene, [new(before, middle)], delta), Is.True);
+                break;
+            case "slideStart":
+                Assert.That(resize.Slide(scene, [new ElementSlideLane(first, [before], middle)], delta), Is.True);
+                moved = before;
+                break;
+            case "slideMiddle":
+                Assert.That(resize.Slide(scene, [new ElementSlideLane(before, [middle], after)], delta), Is.True);
+                moved = middle;
+                break;
+        }
+
+        // A moved piece shows what it showed, later or earlier by the move; every other frame stays as in the uncut element.
+        var expected = times.Select((time, frame)
+            => moved?.Range.Contains(time) == true ? uncut[frame - 6] : uncut[frame]).ToArray();
+        Assert.That(TrailPositions(times), Is.EqualTo(expected));
+        _harness.History.Undo();
+        Assert.That(TrailPositions(times), Is.EqualTo(uncut), "after undo");
+    }
+
+    // A roll of the cut keeps the content of both pieces in place, so no frame changes.
+    [TestCase(9)]
+    [TestCase(-24)]
+    public void Split_TrailAfterRollingTheCut_MatchesTheUncutElement(int frames)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        video.FilterEffect.Value = LaterEcho(0.25f);
+        var fps = new Rational(30);
+        var start = MediaTime.FromSeconds(5);
+        Element front = AddElement(start, MediaTime.FromSeconds(2), video);
+        var times = FramesFrom(start, 0, 60, fps);
+        var uncut = TrailPositions(times);
+        _service.Split(_harness.Scene, [front], start + MediaTime.FromSeconds(1.5));
+        var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
+
+        Assert.That(resize.Roll(_harness.Scene, [new(front, Back())], MediaTime.FromFrames(frames, fps)), Is.True);
+
+        Assert.That(TrailPositions(times), Is.EqualTo(uncut));
+    }
+
+    // Every piece but the last saves how far the uncut element ran; undo, redo and a reload give it back.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_Trail_SavesTheUncutEndOfEveryPieceButTheLast(bool blur)
+    {
+        var shape = new RectShape { FilterEffect = { Value = blur ? new MotionBlur() : LaterEcho() } };
+        var element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), shape);
+        _harness.History.Commit("Setup");
+        const string key = nameof(Echo.UncutDuration);
+        static string Saved(Element piece) => CoreSerializer.SerializeToJsonObject(piece).ToString();
+        static MediaTime Uncut(Element piece)
+            => ((IUncutEndInput)BackObject<RectShape>(piece).FilterEffect.Value!).UncutDuration.Value;
+        Element FirstPiece() => _harness.Scene.Children.MinBy(e => e.Start.Value)!;
+        Assert.That(Saved(element), Does.Not.Contain(key), "never split");
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1.5));
+
+        Assert.That(Uncut(element), Is.EqualTo(MediaTime.FromSeconds(4)), "front piece");
+        Assert.That(Saved(Back()), Does.Not.Contain(key), "last piece");
+        var restored = (Element)CoreSerializer.DeserializeFromJsonObject(
+            CoreSerializer.SerializeToJsonObject(element), typeof(Element));
+        Assert.That(Uncut(restored), Is.EqualTo(MediaTime.FromSeconds(4)), "reloaded");
+
+        _harness.History.Undo();
+        Assert.That(_harness.Scene.Children, Has.Count.EqualTo(1));
+        Assert.That(Saved(_harness.Scene.Children.Single()), Does.Not.Contain(key), "undone");
+        _harness.History.Redo();
+        Assert.That(Uncut(FirstPiece()), Is.EqualTo(MediaTime.FromSeconds(4)), "redone");
+
+        // The new middle piece keeps the uncut end, the new last piece saves nothing.
+        _service.Split(_harness.Scene, [FirstPiece()], MediaTime.FromSeconds(0.5));
+        var ordered = _harness.Scene.Children.OrderBy(e => e.Start.Value).ToArray();
+        Assert.That(Uncut(ordered[0]), Is.EqualTo(MediaTime.FromSeconds(4)));
+        Assert.That(Uncut(ordered[1]), Is.EqualTo(MediaTime.FromSeconds(3.5)));
+        Assert.That(Saved(ordered[2]), Does.Not.Contain(key));
+
+        // Dragged out to the uncut end and split again, the part that reaches that end saves nothing.
+        _harness.Scene.Children.Remove(ordered[2]);
+        _harness.History.Commit("Remove the last piece");
+        new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders)
+            .Resize(_harness.Scene, [new(ordered[1], ordered[1].Start.Value, MediaTime.FromSeconds(3.5), ordered[1].ZIndex.Value)]);
+        _service.Split(_harness.Scene, [ordered[1]], MediaTime.FromSeconds(2));
+        Assert.That(Uncut(ordered[1]), Is.EqualTo(MediaTime.FromSeconds(3.5)));
+        Assert.That(Saved(Back()), Does.Not.Contain(key));
+    }
+
+    // An element that was trimmed but never split shows nothing past its end, and saves nothing new.
+    [Test]
+    public void Split_Trail_ATrimmedElementStillShowsNothingPastItsEnd()
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        video.FilterEffect.Value = LaterEcho(0.25f);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2), video);
+        _harness.History.Commit("Setup");
+        var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
+        resize.Resize(_harness.Scene, [new(element, MediaTime.Zero, MediaTime.FromSeconds(1.5), element.ZIndex.Value)]);
+
+        var samples = TrailPositions([MediaTime.FromSeconds(1.25)])[0];
+
+        Assert.That(samples.Select(p => p != null), Is.EqualTo(new[] { true, false, false, false }));
+        Assert.That(CoreSerializer.SerializeToJsonObject(element).ToString(), Does.Not.Contain(nameof(Echo.UncutDuration)));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
     [NonParallelizable]
-    public void Split_TrailOnMovingShape_PreservesLocalTransformAndPixels()
+    public void Split_TrailOnMovingShape_PreservesLocalTransformAndPixels(bool later)
     {
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
             PutSceneInAProject();
             var move = new TranslateTransform();
-            MotionBlurTests.Animate(move.X, -192, 112);
+            // All four copies are inside the 100 px frame, before the shown frame or after it.
+            MotionBlurTests.Animate(move.X, later ? -248 : -192, later ? 80 : 112);
             var shape = new RectShape
             {
                 Width = { Value = 12 },
                 Height = { Value = 64 },
                 Fill = { Value = new SolidColorBrush(Colors.White) },
                 Transform = { Value = move },
-                FilterEffect = { Value = new Echo() }
+                FilterEffect = { Value = later ? LaterEcho() : new Echo() }
             };
             var background = _harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), 0);
             background.AddObject(new RectShape
@@ -2026,17 +2469,24 @@ public sealed class ElementSplitSpeedTests
             var element = _harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), 1);
             element.AddObject(shape);
             var cut = MediaTime.FromSeconds(1.5);
+            // Later copies are compared on the last frame of the front piece, earlier ones on the first of the back.
+            var shown = later ? MediaTime.FromFrames(44, new Rational(30)) : cut;
             using Bitmap expected = Render(out var before);
             Assert.That(before, Has.Length.EqualTo(4));
             _service.Split(_harness.Scene, [element], cut);
             using Bitmap actual = Render(out var after);
+            if (later && Environment.GetEnvironmentVariable("BEUTL_HEADLESS_CAPTURE_DIR") is { Length: > 0 } directory)
+            {
+                expected.Save(Path.Combine(directory, "uncut.png"));
+                actual.Save(Path.Combine(directory, "split.png"));
+            }
             Assert.That(after, Is.EqualTo(before));
             Assert.That(ImageMetrics.MaximumAbsoluteErrorPerChannel(expected, actual), Is.EqualTo(default(RgbaMaximumError)));
 
             Bitmap Render(out float[] positions)
             {
                 using var renderer = new SceneRenderer(_harness.Scene, new SceneRenderServices(TestFonts.Manager, _decoders), RenderIntent.Delivery);
-                var frame = renderer.Compositor.EvaluateGraphics(cut, new Rational(30, 1));
+                var frame = renderer.Compositor.EvaluateGraphics(shown, new Rational(30, 1));
                 var rect = frame.Objects.OfType<RectShape.Resource>().Single(x => x.FilterEffect is Echo.Resource);
                 var echo = (Echo.Resource)rect.FilterEffect!;
                 positions = echo.TimeSamples.Where(x => x.Sample.IsVisible)
@@ -2460,9 +2910,10 @@ public sealed class ElementSplitSpeedTests
 
             var source = SingleResource<SourceVideo.Resource>(sample.Resource!);
             yield return (sample.Time, source.RequestedPosition + source.OffsetPosition);
-            if (source.FilterEffect is not null)
+            foreach (var drawable in Descendants(sample.Resource!).OfType<Drawable.Resource>())
             {
-                foreach (var item in SamplingEffectInputs(source.FilterEffect)) yield return item;
+                if (drawable.FilterEffect is { } inner)
+                    foreach (var item in SamplingEffectInputs(inner)) yield return item;
             }
         }
     }

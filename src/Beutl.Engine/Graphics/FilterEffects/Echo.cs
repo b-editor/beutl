@@ -10,20 +10,26 @@ namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.Echo), Description = nameof(GraphicsStrings.Echo_Description),
     ResourceType = typeof(GraphicsStrings))]
-public sealed partial class Echo : FilterEffect, IContinuedInput
+public sealed partial class Echo : FilterEffect, IUncutEndInput
 {
     public Echo()
     {
         ScanProperties<Echo>();
         HideProperty(ContinuedDuration);
+        HideProperty(UncutDuration);
     }
 
     // Time already played on the drawable's clock before the start of this piece.
     [Browsable(false)]
     public IProperty<MediaTime> ContinuedDuration { get; } = Property.CreateValue<MediaTime>();
 
+    // Time from the start of this piece to the end of the element before it was split.
+    [Browsable(false)]
+    public IProperty<MediaTime> UncutDuration { get; } = Property.CreateValue<MediaTime>();
+
     internal override bool SavesProperty(IProperty property)
         => (!ReferenceEquals(property, ContinuedDuration) || ContinuedDuration.Value != MediaTime.Zero)
+            && (!ReferenceEquals(property, UncutDuration) || UncutDuration.Value != MediaTime.Zero)
             && base.SavesProperty(property);
 
     internal override bool EvaluatesInput => true;
@@ -82,7 +88,7 @@ public sealed partial class Echo : FilterEffect, IContinuedInput
             for (int index = 0; index < count && opacity > 0; index++)
             {
                 MediaTime time = input.EvaluationContext.Time + MediaTime.FromSeconds(index * interval);
-                samples.Add((input.Evaluate(time, ContinuedDuration), opacity));
+                samples.Add((input.Evaluate(time, ContinuedDuration, UncutDuration), opacity));
                 opacity *= decay;
             }
             TimeSamples = samples;
