@@ -256,7 +256,7 @@ public sealed class LiveMcpBrokerTests
             using AgentHostInstanceLease lease = registry.Register(Guid.NewGuid().ToString("N"), new Uri($"http://127.0.0.1:{port}/mcp"));
             Assert.That(await changes.WaitAsync(TestLimits.Hang), Is.True, "A starting editor is announced.");
             Assert.That((await server.Client.ListToolsAsync()).Select(tool => tool.Name), Does.Not.Contain("list_scenes"));
-            // Its tools come back only when the registry changes or the client lists again.
+            // Its tools come back only when it answers, the registry changes or the client lists again.
             Assert.That(await changes.WaitAsync(TimeSpan.FromMilliseconds(300)), Is.False, "Nothing else is announced.");
         }
         finally
