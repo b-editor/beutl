@@ -50,13 +50,13 @@ public class VoiceIsolationPreparationTests
     }
 
     [Test]
-    public void An_export_does_not_start_with_a_model_that_is_there_but_cannot_be_loaded()
+    public async Task An_export_does_not_start_with_a_model_that_is_there_but_cannot_be_loaded()
     {
         var decoders = new DecoderRegistry(new ExtensionConfig()) { VoiceIsolation = new TestVoiceIsolation { CanLoad = false } };
         var scene = new Scene();
         scene.Children.Add(CreateElement(0, NoiseReductionKeep.VoiceOnly));
 
-        Assert.ThrowsAsync<VoiceIsolationException>(
+        await Assert.ThrowsAsync<VoiceIsolationException>(
             () => VoiceIsolationPreparation.PrepareAsync(scene, s_range, decoders, null, CancellationToken.None));
     }
 
