@@ -47,8 +47,23 @@ internal sealed class SceneInputUses
         _ => false,
     };
 
+    // The input that property follows, also through the properties of other objects.
     private SceneInput? FindInput(IProperty property)
-        => PropertyLinks.FindLinkedObjectId(property) is { } id ? _inputs.GetValueOrDefault(id) : null;
+    {
+        HashSet<IProperty>? passed = null;
+        while (PropertyLinks.FindLinkedObjectId(property) is { } id)
+        {
+            if (_inputs.TryGetValue(id, out SceneInput? input)) return input;
+
+            // Links can lead back to where they came from.
+            passed ??= new HashSet<IProperty>(ReferenceEqualityComparer.Instance);
+            if (!passed.Add(property) || PropertyLinks.FindFollowed(property) is not { } followed) return null;
+
+            property = followed;
+        }
+
+        return null;
+    }
 
     private void Add(CoreObject content, HashSet<SceneInput> used)
     {

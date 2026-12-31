@@ -57,6 +57,11 @@ public sealed class PlacedSceneSoundInputTests
         SceneInputOperations.Link(volume, [host.Music.Gain]);
         HeadlessTestHelpers.Render(3);
         Assert.That(host.Sound.Names, Is.EqualTo(new[] { "Volume", "Speed" }));
+
+        // The picture follows the volume of the music, and so the input.
+        host.Text.Opacity.Expression = new ReferenceExpression<float>(host.Music.Id.Value, nameof(Sound.Gain));
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Picture.Names, Is.EqualTo(new[] { "Title", "Volume", "Speed" }));
     }
 
     [AvaloniaTest]
