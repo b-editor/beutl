@@ -581,6 +581,14 @@ public class TranscriptTabTests
         var button = ((TranscriptTabView)host.Window.Content).FindControl<Button>("EmptyButton")!;
         Assert.That(button.IsEffectivelyVisible, Is.True);
         Assert.That(button.Content, Is.EqualTo(ComponentStrings.Retry));
+
+        // Another try listens to something, also when nothing was chosen before.
+        host.AddSoundWithoutText();
+        host.Editor.Scene.Children[^1].ZIndex.Value = 5;
+        host.Editor.HistoryManager.Commit("Another layer");
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.SoundLayers.Count == 2);
+        tab.ChooseLayer(null);
+        Assert.That(tab.Layers, Is.Null);
     }
 
     [AvaloniaTest]
@@ -629,10 +637,36 @@ public class TranscriptTabTests
         Assert.That(tab.Timeline.Clips.Select(static clip => clip.Element.Name.Value), Is.EquivalentTo(new[] { "Camera", "Guest" }));
         Assert.That(tab.Timeline.Missing, Is.Not.Empty);
 
+        tab.ChooseLayer(null);
+        tab.ChooseLayer(null);
+        Assert.That(tab.Layers, Is.Empty);
+        foreach (Element element in host.Editor.Scene.Children.Where(static element => element.Objects.Any(static value => value is SourceSound)).ToArray())
+            host.Editor.Scene.Children.Remove(element);
+        host.Editor.HistoryManager.Commit("Remove");
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.NoSound);
+
         string? GetTarget() => view.FindControl<Avalonia.Controls.TextBlock>("TargetText")!.Text;
         Button GetPart(string name) => button.GetVisualDescendants().OfType<Button>().Single(part => part.Name == name);
         CheckBox GetBox(string text) => host.Window.GetVisualDescendants().OfType<CheckBox>()
             .Single(box => (box.Content as string ?? (box.Content as Avalonia.Controls.TextBlock)?.Text) == text);
+    }
+
+    [AvaloniaTest]
+    public async Task CanceledDownload_Stops()
+    {
+        await using Host host = await Host.OpenAsync();
+        using TranscriptionService service = host.CreateService(static () => new Silent());
+        using var cancellation = new CancellationTokenSource();
+
+        // Off the UI thread, where the wait for the download ends within the call that cancels it.
+        await Task.Run(async () =>
+        {
+            Task<bool> installing = service.InstallModelAsync(cancellation.Token);
+            cancellation.Cancel();
+            Assert.That(async () => await installing, Throws.InstanceOf<OperationCanceledException>());
+        });
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus().State == SpeechModelState.Missing, TimeSpan.FromSeconds(10));
     }
 
     private sealed class Broken : HttpMessageHandler

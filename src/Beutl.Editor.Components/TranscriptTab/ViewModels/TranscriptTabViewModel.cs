@@ -707,9 +707,15 @@ public sealed class TranscriptTabViewModel : IToolContext
         string? project = GetProjectFolder();
         bool isLoading = false;
         SoundLayers = SpeechTimeline.FindLayers(_scene);
-        // The footage may have been moved to another layer.
-        if (Layers?.Overlaps(SoundLayers) == false && SoundLayers.Count > 0 && (!Layers.IsEmpty || SoundLayers.Count == 1))
+        ModelStatus = _service.GetModelStatus();
+        // The footage may have been moved to another layer. None are wanted only where one can choose them, or the button would do nothing.
+        if (Layers is { IsEmpty: true }
+            ? SoundLayers.Count < 2 || ModelStatus.State == SpeechModelState.Failed
+            : SoundLayers.Count > 0 && Layers?.Overlaps(SoundLayers) == false)
+        {
             Layers = null;
+        }
+
         SpeechTimeline whole = project == null ? SpeechTimeline.Empty : SpeechTimeline.Create(_scene, FindLater);
         Timeline = Layers == null || project == null ? whole : SpeechTimeline.Create(_scene, FindLater, Layers);
         _isLoading = isLoading;
@@ -737,7 +743,6 @@ public sealed class TranscriptTabViewModel : IToolContext
             previous = item;
         }
 
-        ModelStatus = _service.GetModelStatus();
         State = GetState();
 
         // The items are new ones, so the same words are found again by where they are.
