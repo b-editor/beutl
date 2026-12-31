@@ -372,17 +372,14 @@ public sealed class ComponentsSettingsPageTests
     [Test]
     public async Task A_late_installation_records_what_the_current_component_finds()
     {
-        (bool SameFolder, bool Present, bool Throws)[] combinations =
-        [
-            (true, false, false),
-            (true, false, true),
-            (true, true, false),
-            (true, true, true),
-            (false, false, false),
-            (false, false, true),
-            (false, true, false),
-            (false, true, true),
-        ];
+        bool[] options = [false, true];
+        var combinations = new List<(bool SameFolder, bool Present, bool Throws, bool OldFindsFiles)>();
+        foreach (bool sameFolder in options)
+            foreach (bool present in options)
+                foreach (bool throws in options)
+                    foreach (bool oldFindsFiles in options)
+                        combinations.Add((sameFolder, present, throws, oldFindsFiles));
+
         int ready = 0;
         var allReady = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var go = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -397,12 +394,13 @@ public sealed class ComponentsSettingsPageTests
         string[] failed = [.. problems.Where(problem => problem is not null).Select(problem => problem!)];
         Assert.That(failed, Is.Empty, string.Join(Environment.NewLine, failed));
 
-        async Task<string?> RunAsync((bool SameFolder, bool Present, bool Throws) combination)
+        async Task<string?> RunAsync((bool SameFolder, bool Present, bool Throws, bool OldFindsFiles) combination)
         {
             bool sameFolder = combination.SameFolder;
             bool present = combination.Present;
             bool throws = combination.Throws;
-            string label = $"folder={(sameFolder ? "same" : "other")}, software there={present}, first lookup={(throws ? "throws" : "answers")}";
+            bool oldFindsFiles = combination.OldFindsFiles;
+            string label = $"folder={(sameFolder ? "same" : "other")}, software there={present}, first lookup={(throws ? "throws" : "answers")}, old finds files={oldFindsFiles}";
             string home = Directory.CreateTempSubdirectory("beutl-components-late-").FullName;
             var components = new RuntimeComponentManager(home,
                 () => new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded.")));
@@ -431,23 +429,28 @@ public sealed class ComponentsSettingsPageTests
                 string currentDirectory = sameFolder ? oldDirectory : Path.Combine(home, "current");
                 var old = new ScriptedComponent(
                     () => Task.FromResult<RuntimeComponentInfo?>(
-                        File.Exists(Path.Combine(oldDirectory, "installed.txt")) ? new("1.0", oldDirectory) : null),
+                        oldFindsFiles && File.Exists(Path.Combine(oldDirectory, "installed.txt")) ? new("1.0", oldDirectory) : null),
                     install: async () =>
                     {
                         started.SetResult();
                         await finish.Task.ConfigureAwait(false);
+                        if (!oldFindsFiles)
+                            return;
+
                         Directory.CreateDirectory(oldDirectory);
                         File.WriteAllText(Path.Combine(oldDirectory, "installed.txt"), "x");
                     });
                 RuntimeComponentInstaller oldInstaller = components.Register(old, owner);
                 installation = oldInstaller.InstallAsync(reinstall: true, CancellationToken.None);
                 await started.Task.WaitAsync(TestLimits.Hang);
-                if (Interlocked.Increment(ref ready) == combinations.Length)
+                if (Interlocked.Increment(ref ready) == combinations.Count)
                     allReady.SetResult();
                 await go.Task.WaitAsync(TestLimits.Hang);
 
-                // Stop gives up waiting after three seconds. The installations ignore cancellation.
-                components.Unregister(old);
+                // Stop gives up waiting after three seconds. The installations ignore cancellation. Each of these waits holds
+                // a thread of its own, as those of the pool are what the combinations need to go on.
+                await Task.Factory.StartNew(() => components.Unregister(old), CancellationToken.None,
+                    TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
                 if (present)
                 {
