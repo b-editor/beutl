@@ -2060,6 +2060,84 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="EstimateBpmMenu" xml:space="preserve">
     <value>BPM 추정…</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>음량 맞추기</value>
+  </data>
+  <data name="LevelVolume_ToElement" xml:space="preserve">
+    <value>이 요소에 맞추기</value>
+  </data>
+  <data name="LevelVolume_ToAverage" xml:space="preserve">
+    <value>평균에 맞추기</value>
+  </data>
+  <data name="LevelVolume_ToValue" xml:space="preserve">
+    <value>값 지정…</value>
+  </data>
+  <data name="LevelVolume_Measuring" xml:space="preserve">
+    <value>음량 측정 중 {0}</value>
+  </data>
+  <data name="LevelVolume_Done" xml:space="preserve">
+    <value>음량을 맞췄습니다</value>
+  </data>
+  <data name="LevelVolume_DoneWithLimiter" xml:space="preserve">
+    <value>음량을 맞췄습니다(리미터 {0}개 추가)</value>
+  </data>
+  <data name="LevelVolume_Skipped" xml:space="preserve">
+    <value>{0}. {1}개는 변경하지 않았습니다</value>
+  </data>
+  <data name="LevelVolume_Even" xml:space="preserve">
+    <value>음량이 이미 같습니다</value>
+  </data>
+  <data name="LevelVolume_Failed" xml:space="preserve">
+    <value>음량을 맞추지 못했습니다</value>
+  </data>
+  <data name="LevelVolume_List" xml:space="preserve">
+    <value>목록</value>
+  </data>
+  <data name="LevelVolume_Basis" xml:space="preserve">
+    <value>기준</value>
+  </data>
+  <data name="LevelVolume_Average" xml:space="preserve">
+    <value>평균</value>
+  </data>
+  <data name="LevelVolume_Value" xml:space="preserve">
+    <value>값</value>
+  </data>
+  <data name="LevelVolume_Element_Tip" xml:space="preserve">
+    <value>오른쪽 클릭한 요소의 음량에 맞춥니다</value>
+  </data>
+  <data name="LevelVolume_Average_Tip" xml:space="preserve">
+    <value>선택한 요소의 평균에 맞춥니다</value>
+  </data>
+  <data name="LevelVolume_Value_Tip" xml:space="preserve">
+    <value>LUFS 값으로 지정합니다</value>
+  </data>
+  <data name="LevelVolume_Target" xml:space="preserve">
+    <value>목표</value>
+  </data>
+  <data name="LevelVolume_Media" xml:space="preserve">
+    <value>미디어</value>
+  </data>
+  <data name="LevelVolume_Elements" xml:space="preserve">
+    <value>요소</value>
+  </data>
+  <data name="LevelVolume_Current" xml:space="preserve">
+    <value>현재</value>
+  </data>
+  <data name="LevelVolume_Change" xml:space="preserve">
+    <value>변경</value>
+  </data>
+  <data name="LevelVolume_ElementCount" xml:space="preserve">
+    <value>요소 {0}개</value>
+  </data>
+  <data name="LevelVolume_AddsLimiter" xml:space="preserve">
+    <value>0 dB를 넘는 요소에 리미터를 추가합니다</value>
+  </data>
+  <data name="LevelVolume_Apply" xml:space="preserve">
+    <value>적용</value>
+  </data>
+  <data name="LevelVolume_Select" xml:space="preserve">
+    <value>타임라인에서 소리가 있는 요소를 두 개 이상 선택한 다음 메뉴에서 ‘음량 맞추기’를 선택하세요</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>요소의 오디오를 분석하는 중…</value>
   </data>

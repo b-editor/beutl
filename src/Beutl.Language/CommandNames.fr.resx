@@ -284,6 +284,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>Baisser le volume</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Égaliser le volume</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Changer le cache de piste</value>
   </data>

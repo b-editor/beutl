@@ -284,6 +284,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>Giảm âm lượng</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Cân bằng âm lượng</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Đổi track matte</value>
   </data>

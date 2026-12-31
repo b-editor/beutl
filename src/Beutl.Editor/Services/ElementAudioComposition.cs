@@ -12,21 +12,25 @@ using Beutl.Threading;
 
 namespace Beutl.Editor.Services;
 
-// One element's audio, composed on the compose thread from a copy of its scene, so that later edits do not reach it.
+// The audio of single elements, composed on the compose thread from a copy of their scene, so that later edits do not reach it.
 // A scene that cannot be copied is composed on the thread that owns it.
 internal sealed class ElementAudioComposition : IAsyncDisposable
 {
-    private readonly Element _element;
+    private readonly Element[] _elements;
     private readonly Composer _composer;
     private readonly bool _isolated;
     private readonly TaskScheduler _owner;
     private readonly Action<Action>? _invokeOnOwner;
     private SceneCompositor _compositor = null!;
 
+    internal int SampleRate => _composer.SampleRate;
+
+    internal AudioChannelLayout ChannelLayout => _composer.ChannelLayout;
+
     private ElementAudioComposition(
-        Element element, Composer composer, bool isolated, TaskScheduler owner, Action<Action>? invokeOnOwner)
+        Element[] elements, Composer composer, bool isolated, TaskScheduler owner, Action<Action>? invokeOnOwner)
     {
-        _element = element;
+        _elements = elements;
         _composer = composer;
         _isolated = isolated;
         _owner = owner;
@@ -34,8 +38,13 @@ internal sealed class ElementAudioComposition : IAsyncDisposable
     }
 
     // Call on the thread that owns the scene: it is read before the first await.
-    internal static async Task<ElementAudioComposition> CreateAsync(
+    internal static Task<ElementAudioComposition> CreateAsync(
         FontManager fonts, Scene scene, Element element, int sampleRate, DecoderRegistry? decoders,
+        CancellationToken cancellationToken, Action<Scene>? observeScene = null, Action<Action>? invokeOnOwner = null)
+        => CreateAsync(fonts, scene, [element], sampleRate, decoders, cancellationToken, observeScene, invokeOnOwner);
+
+    internal static async Task<ElementAudioComposition> CreateAsync(
+        FontManager fonts, Scene scene, IReadOnlyList<Element> elements, int sampleRate, DecoderRegistry? decoders,
         CancellationToken cancellationToken, Action<Scene>? observeScene = null, Action<Action>? invokeOnOwner = null)
     {
         TaskScheduler owner = SynchronizationContext.Current is null
@@ -86,7 +95,7 @@ internal sealed class ElementAudioComposition : IAsyncDisposable
         bool isolated = false;
         if (capture != null)
         {
-            Guid elementId = element.Id.Value;
+            Guid[] ids = [.. elements.Select(element => element.Id.Value)];
             Scene? snapshot = await Task.Run(() =>
             {
                 try
@@ -110,13 +119,14 @@ internal sealed class ElementAudioComposition : IAsyncDisposable
             if (snapshot != null)
             {
                 scene = snapshot;
-                element = snapshot.Children.Single(e => e.Id.Value == elementId);
+                Dictionary<Guid, Element> copies = snapshot.Children.ToDictionary(element => element.Id.Value);
+                elements = [.. ids.Select(id => copies[id])];
                 isolated = true;
             }
         }
 
         var composition = new ElementAudioComposition(
-            element, new Composer { SampleRate = sampleRate, ChannelLayout = channelLayout }, isolated, owner, invokeOnOwner);
+            [.. elements], new Composer { SampleRate = sampleRate, ChannelLayout = channelLayout }, isolated, owner, invokeOnOwner);
         var services = new SceneRenderServices(fonts, decoders);
         SceneCompositor Create() => new(scene, services) { ForceOriginalSource = true };
         try
@@ -136,12 +146,16 @@ internal sealed class ElementAudioComposition : IAsyncDisposable
 
     // The mix of the element over window, or null when it has no audio there. Throws when audio could not be read.
     internal Task<AudioBuffer?> ComposeAsync(TimeRange window, CancellationToken cancellationToken)
+        => ComposeAsync(0, window, cancellationToken);
+
+    // Of the element at index among those it was created for.
+    internal Task<AudioBuffer?> ComposeAsync(int index, TimeRange window, CancellationToken cancellationToken)
     {
         AudioBuffer? ComposeWindow()
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var reads = new AudioReadScope();
-            var buffer = _composer.Compose(window, _compositor.EvaluateElementAudio(_element, window));
+            var buffer = _composer.Compose(window, _compositor.EvaluateElementAudio(_elements[index], window));
             if (!reads.HasFailures && !cancellationToken.IsCancellationRequested) return buffer;
             buffer?.Dispose();
             cancellationToken.ThrowIfCancellationRequested();
@@ -153,6 +167,16 @@ internal sealed class ElementAudioComposition : IAsyncDisposable
         return _isolated
             ? ComposeThread.Dispatcher.InvokeAsync(ComposeWindow, DispatchPriority.Low, cancellationToken)
             : RunOnOwner(ComposeWindow, cancellationToken);
+    }
+
+    // Changes the volume of an element in the copy, to hear what comes of it. False where the scene itself is composed.
+    internal async Task<bool> TryScaleVolumeAsync(int index, double ratio, CancellationToken cancellationToken)
+    {
+        if (!_isolated) return false;
+
+        await ComposeThread.Dispatcher.InvokeAsync(
+            () => SoundVolume.Scale(_elements[index], ratio), DispatchPriority.Low, cancellationToken).ConfigureAwait(false);
+        return true;
     }
 
     public async ValueTask DisposeAsync()

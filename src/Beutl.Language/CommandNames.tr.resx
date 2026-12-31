@@ -284,6 +284,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>Ses düzeyini düşür</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Ses düzeyini eşitle</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>İz maskesini değiştir</value>
   </data>

@@ -2257,6 +2257,84 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="EstimateBpmMenu" xml:space="preserve">
     <value>Ước tính BPM…</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Cân bằng âm lượng</value>
+  </data>
+  <data name="LevelVolume_ToElement" xml:space="preserve">
+    <value>Khớp với phần tử này</value>
+  </data>
+  <data name="LevelVolume_ToAverage" xml:space="preserve">
+    <value>Khớp với mức trung bình</value>
+  </data>
+  <data name="LevelVolume_ToValue" xml:space="preserve">
+    <value>Đặt giá trị…</value>
+  </data>
+  <data name="LevelVolume_Measuring" xml:space="preserve">
+    <value>Đang đo âm lượng {0}</value>
+  </data>
+  <data name="LevelVolume_Done" xml:space="preserve">
+    <value>Đã cân bằng âm lượng</value>
+  </data>
+  <data name="LevelVolume_DoneWithLimiter" xml:space="preserve">
+    <value>Đã cân bằng âm lượng (thêm bộ giới hạn cho {0})</value>
+  </data>
+  <data name="LevelVolume_Skipped" xml:space="preserve">
+    <value>{0}. {1} không thay đổi</value>
+  </data>
+  <data name="LevelVolume_Even" xml:space="preserve">
+    <value>Âm lượng đã cân bằng</value>
+  </data>
+  <data name="LevelVolume_Failed" xml:space="preserve">
+    <value>Không thể cân bằng âm lượng</value>
+  </data>
+  <data name="LevelVolume_List" xml:space="preserve">
+    <value>Danh sách</value>
+  </data>
+  <data name="LevelVolume_Basis" xml:space="preserve">
+    <value>Khớp với</value>
+  </data>
+  <data name="LevelVolume_Average" xml:space="preserve">
+    <value>Trung bình</value>
+  </data>
+  <data name="LevelVolume_Value" xml:space="preserve">
+    <value>Giá trị</value>
+  </data>
+  <data name="LevelVolume_Element_Tip" xml:space="preserve">
+    <value>Khớp với phần tử đã nhấp chuột phải</value>
+  </data>
+  <data name="LevelVolume_Average_Tip" xml:space="preserve">
+    <value>Khớp với mức trung bình của các phần tử đã chọn</value>
+  </data>
+  <data name="LevelVolume_Value_Tip" xml:space="preserve">
+    <value>Khớp với một giá trị LUFS</value>
+  </data>
+  <data name="LevelVolume_Target" xml:space="preserve">
+    <value>Mục tiêu</value>
+  </data>
+  <data name="LevelVolume_Media" xml:space="preserve">
+    <value>Tệp</value>
+  </data>
+  <data name="LevelVolume_Elements" xml:space="preserve">
+    <value>Phần tử</value>
+  </data>
+  <data name="LevelVolume_Current" xml:space="preserve">
+    <value>Hiện tại</value>
+  </data>
+  <data name="LevelVolume_Change" xml:space="preserve">
+    <value>Thay đổi</value>
+  </data>
+  <data name="LevelVolume_ElementCount" xml:space="preserve">
+    <value>{0} phần tử</value>
+  </data>
+  <data name="LevelVolume_AddsLimiter" xml:space="preserve">
+    <value>Phần tử vượt quá 0 dB được thêm bộ giới hạn</value>
+  </data>
+  <data name="LevelVolume_Apply" xml:space="preserve">
+    <value>Áp dụng</value>
+  </data>
+  <data name="LevelVolume_Select" xml:space="preserve">
+    <value>Chọn ít nhất hai phần tử có âm thanh trên dòng thời gian, rồi chọn Cân bằng âm lượng trong menu của chúng</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Đang phân tích âm thanh của phần tử…</value>
   </data>

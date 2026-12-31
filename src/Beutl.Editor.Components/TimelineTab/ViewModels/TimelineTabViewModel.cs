@@ -128,6 +128,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
                 })
             .AddTo(_disposables);
         TrackSelectionBar();
+        TrackNotice();
         TrackEditPoint();
 
         FitAll = new ReactiveCommandSlim().WithSubscribe(FitScene).DisposeWith(_disposables);

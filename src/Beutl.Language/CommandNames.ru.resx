@@ -284,6 +284,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>Снизить громкость</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Выровнять громкость</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Изменить трекинг-маску</value>
   </data>
