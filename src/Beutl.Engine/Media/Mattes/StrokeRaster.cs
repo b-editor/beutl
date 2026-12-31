@@ -71,6 +71,43 @@ internal sealed class StrokeRaster
             values[i] = Math.Clamp(values[i], _lowest[i], _highest[i]);
     }
 
+    // How many parts of what was kept do not touch each other.
+    public int CountParts()
+    {
+        var isLeft = new bool[_lowest.Length];
+        for (int i = 0; i < isLeft.Length; i++)
+            isLeft[i] = _lowest[i] > byte.MaxValue / 2;
+
+        int count = 0;
+        var open = new Stack<int>();
+        for (int start = 0; start < isLeft.Length; start++)
+        {
+            if (!isLeft[start])
+                continue;
+
+            count++;
+            isLeft[start] = false;
+            open.Push(start);
+            while (open.TryPop(out int pixel))
+            {
+                (int y, int x) = Math.DivRem(pixel, Width);
+                for (int row = Math.Max(0, y - 1); row <= Math.Min(Height - 1, y + 1); row++)
+                {
+                    for (int column = Math.Max(0, x - 1); column <= Math.Min(Width - 1, x + 1); column++)
+                    {
+                        int next = (row * Width) + column;
+                        if (!isLeft[next])
+                            continue;
+                        isLeft[next] = false;
+                        open.Push(next);
+                    }
+                }
+            }
+        }
+
+        return count;
+    }
+
     // How much of each pixel in the area the brush covers.
     private byte[] Cover(ReadOnlySpan<Point> points, float radiusX, float radiusY, PixelRect area)
     {

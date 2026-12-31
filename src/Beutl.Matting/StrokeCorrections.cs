@@ -167,6 +167,8 @@ internal sealed class StrokeCorrections
     private const int Side = ITrackerModel.MaskSide;
     // Smaller than the smallest brush makes, as what is left where strokes lie over each other. The model has nothing to go by there.
     private const int LeastCells = 8;
+    // Each is followed by itself, so more would take a day. Those after them hold as they were painted.
+    private const int MaxPatches = 256;
     // Where a stroke only brushes against what was followed, that is left as it is.
     private const int LeastTrimmed = 4;
     private const byte Half = 127;
@@ -406,7 +408,7 @@ internal sealed class StrokeCorrections
                 }
             }
 
-            if (count < LeastCells)
+            if (count < LeastCells || patches.Count >= MaxPatches)
                 continue;
 
             for (int i = 0; i < cells.Length; i++)

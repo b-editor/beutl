@@ -49,6 +49,36 @@ public sealed class BackgroundRemovalStrokesTests
         Assert.That(strokes.Single().Reach, Is.EqualTo(BackgroundRemovalStroke.WholeVideo));
     }
 
+    // A project can come from anyone.
+    [Test]
+    public void A_file_with_more_than_a_hand_paints_is_read_in_part()
+    {
+        string points = string.Join(',', Enumerable.Range(0, BackgroundRemovalStroke.MaxPoints).Select(i => $"0.{i % 10},0.{i / 10 % 10}"));
+        string json = $"[{string.Join(',', Enumerable.Repeat($$"""{"Frame":1,"Keeps":true,"RadiusX":1,"RadiusY":1,"Points":[{{points}}]}""", 3))}]";
+
+        var strokes = JsonSerializer.Deserialize<BackgroundRemovalStrokes>(json)!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(strokes, Has.Count.EqualTo(1));
+            Assert.That(strokes.HasRoomFor(strokes[0]), Is.False);
+            Assert.That(() => strokes.Add(strokes[0]), Throws.InstanceOf<ArgumentOutOfRangeException>());
+        });
+    }
+
+    [Test]
+    public void Strokes_of_a_frame_and_a_kind_that_touch_are_one_place()
+    {
+        static BackgroundRemovalStroke Dot(int frame, bool keeps, float x) => new(frame, keeps, 0.05f, 0.05f, 0, [new Point(x, 0.5f)]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(new BackgroundRemovalStrokes([Dot(0, true, 0.3f), Dot(0, true, 0.36f), Dot(0, true, 0.7f)]).Places, Is.EqualTo(2));
+            Assert.That(new BackgroundRemovalStrokes([Dot(0, true, 0.3f), Dot(0, false, 0.3f), Dot(1, true, 0.3f)]).Places, Is.EqualTo(3));
+            Assert.That(BackgroundRemovalStrokes.Empty.Places, Is.Zero);
+        });
+    }
+
     [Test]
     public void The_last_of_the_strokes_that_lie_over_each_other_holds()
     {

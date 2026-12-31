@@ -268,17 +268,18 @@ internal sealed class CutoutBrushSession : IDisposable
     {
         if (_stroke is not { } stroke) return;
 
-        _stroke = null;
-        if (!ReferenceEquals(Effect.FindHierarchicalParent<Element>(), Element))
+        BackgroundRemovalStrokes before = Effect.Strokes.Value;
+        var painted = new BackgroundRemovalStroke(
+            stroke.Frame, stroke.Keeps, stroke.RadiusX, stroke.RadiusY, stroke.Reach, stroke.Points);
+        if (!ReferenceEquals(Effect.FindHierarchicalParent<Element>(), Element) || !before.HasRoomFor(painted))
         {
-            Changed?.Invoke();
+            Drop();
             return;
         }
 
-        BackgroundRemovalStrokes before = Effect.Strokes.Value;
+        _stroke = null;
         HistoryTransaction? top = _history.PeekUndo();
-        Effect.Strokes.Value = before.Add(
-            new BackgroundRemovalStroke(stroke.Frame, stroke.Keeps, stroke.RadiusX, stroke.RadiusY, stroke.Reach, stroke.Points));
+        Effect.Strokes.Value = before.Add(painted);
         _history.Commit(CommandNames.CorrectCutout);
         if (_history.PeekUndo() is { } step && !ReferenceEquals(step, top))
             _steps.Add((step, before));

@@ -75,6 +75,9 @@ public sealed class BackgroundRemovalStroke : IEquatable<BackgroundRemovalStroke
 
     public override int GetHashCode() => HashCode.Combine(Frame, Keeps, RadiusX, Reach, Points.Length, Points[0], Points[^1]);
 
+    // What it takes to draw the stroke, in pictures of the size of the matte, and at the least what it takes to keep a point.
+    internal double Cost => Points.Length * Math.Clamp(4.0 * RadiusX * RadiusY, 1.0 / 32, 1);
+
     private static float Round(float value) => MathF.Round(value, Digits);
 
     private static bool IsRadius(float value) => value is > 0 and <= 1;
@@ -94,10 +97,17 @@ public sealed class BackgroundRemovalStrokes : IReadOnlyList<BackgroundRemovalSt
     /// <summary>More strokes than anyone paints, so that a file cannot have any number of them followed.</summary>
     public const int MaxCount = 1024;
 
+    // What all of them may cost to draw, which is hours of painting, so that the file of someone else cannot hold up the editor.
+    internal const double MaxCost = 4096;
+    // The pixels on each side by which places are told apart.
+    private const int PlaceSide = 256;
+
     private readonly ImmutableArray<BackgroundRemovalStroke> _strokes;
     private readonly Lazy<int> _places;
 
-    /// <exception cref="ArgumentOutOfRangeException">There are more than <see cref="MaxCount"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// There are more than <see cref="MaxCount"/>, or more points of large brushes than a hand paints.
+    /// </exception>
     public BackgroundRemovalStrokes(IEnumerable<BackgroundRemovalStroke> strokes)
     {
         ArgumentNullException.ThrowIfNull(strokes);
@@ -105,6 +115,8 @@ public sealed class BackgroundRemovalStrokes : IReadOnlyList<BackgroundRemovalSt
         ArgumentOutOfRangeException.ThrowIfGreaterThan(_strokes.Length, MaxCount, nameof(strokes));
         foreach (BackgroundRemovalStroke stroke in _strokes)
             ArgumentNullException.ThrowIfNull(stroke, nameof(strokes));
+        Cost = _strokes.Sum(static stroke => stroke.Cost);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(Cost, MaxCost, nameof(strokes));
         _places = new Lazy<int>(CountPlaces);
     }
 
@@ -113,6 +125,11 @@ public sealed class BackgroundRemovalStrokes : IReadOnlyList<BackgroundRemovalSt
     public int Count => _strokes.Length;
 
     public BackgroundRemovalStroke this[int index] => _strokes[index];
+
+    private double Cost { get; }
+
+    // Whether one more can be added.
+    internal bool HasRoomFor(BackgroundRemovalStroke stroke) => Count < MaxCount && Cost + stroke.Cost <= MaxCost;
 
     // In how many places something was painted. Strokes of one frame and one kind that touch are one, however many a hand made of it.
     internal int Places => _places.Value;
@@ -139,49 +156,17 @@ public sealed class BackgroundRemovalStrokes : IReadOnlyList<BackgroundRemovalSt
 
     private int CountPlaces()
     {
-        var first = new int[_strokes.Length];
         int count = 0;
-        for (int i = 0; i < first.Length; i++)
+        foreach (IGrouping<(int, bool), BackgroundRemovalStroke> kind in _strokes.GroupBy(static stroke => (stroke.Frame, stroke.Keeps)))
         {
-            first[i] = i;
-            count++;
-            for (int j = 0; j < i; j++)
-            {
-                if (Find(j) == Find(i) || !Touch(_strokes[i], _strokes[j]))
-                    continue;
-                first[Find(j)] = Find(i);
-                count--;
-            }
+            var raster = new StrokeRaster(PlaceSide, PlaceSide);
+            foreach (BackgroundRemovalStroke stroke in kind)
+                raster.Paint(stroke.Points.AsSpan(), stroke.RadiusX, stroke.RadiusY, keeps: true);
+            // A stroke past the edge of the picture is one as well, though nothing of it is seen.
+            count += Math.Max(1, raster.CountParts());
         }
 
         return count;
-
-        int Find(int index)
-        {
-            while (first[index] != index)
-                index = first[index];
-            return index;
-        }
-    }
-
-    // Points of a stroke are closer to each other than the brush is wide, so theirs tell.
-    private static bool Touch(BackgroundRemovalStroke a, BackgroundRemovalStroke b)
-    {
-        if (a.Frame != b.Frame || a.Keeps != b.Keeps)
-            return false;
-
-        float x = a.RadiusX + b.RadiusX, y = a.RadiusY + b.RadiusY;
-        foreach (Point point in a.Points)
-        {
-            foreach (Point other in b.Points)
-            {
-                float awayX = (point.X - other.X) / x, awayY = (point.Y - other.Y) / y;
-                if ((awayX * awayX) + (awayY * awayY) <= 1)
-                    return true;
-            }
-        }
-
-        return false;
     }
 }
 
@@ -197,10 +182,15 @@ internal sealed class BackgroundRemovalStrokesJsonConverter : JsonConverter<Back
             return BackgroundRemovalStrokes.Empty;
 
         var strokes = new List<BackgroundRemovalStroke>();
+        double left = BackgroundRemovalStrokes.MaxCost;
         foreach (JsonElement item in document.RootElement.EnumerateArray())
         {
-            if (strokes.Count < BackgroundRemovalStrokes.MaxCount && Read(item) is { } stroke)
-                strokes.Add(stroke);
+            if (strokes.Count >= BackgroundRemovalStrokes.MaxCount)
+                break;
+            if (Read(item) is not { } stroke || stroke.Cost > left)
+                continue;
+            strokes.Add(stroke);
+            left -= stroke.Cost;
         }
 
         return strokes.Count == 0 ? BackgroundRemovalStrokes.Empty : new BackgroundRemovalStrokes(strokes);
