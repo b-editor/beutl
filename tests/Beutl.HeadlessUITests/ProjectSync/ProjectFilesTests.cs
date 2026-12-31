@@ -412,9 +412,9 @@ public sealed class ProjectFilesTests
     {
         string project = _laptop.CreateProject("trip", SyncedFolder.CreateText("One"));
         ProjectReading before = await _laptop.ReadAsync(project);
-        // What somebody says can be the name of a file.
+        // What somebody says can look like the name of a file.
         _laptop.WriteImage("projects/trip/transcripts/logo.png", SKColors.Red);
-        const string Text = "{\"version\": 1, \"ranges\": [], \"words\": [{\"text\":\"logo.png\",\"start\":0,\"end\":1}]}";
+        const string Text = "{\"version\": 1, \"ranges\": [], \"words\": [{\"text\":\"logo.png\",\"start\":0,\"end\":1},{\"text\":\"beutl-sync:a/b.png\",\"start\":1,\"end\":2}]}";
         _laptop.Write("projects/trip/transcripts/0a.transcript.json", Text);
         _laptop.Write("projects/trip/transcripts/0b.transcript.json", "{\"words\": [");
 
