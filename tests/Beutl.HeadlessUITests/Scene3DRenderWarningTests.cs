@@ -7,7 +7,6 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Composition;
-using Beutl.Controls;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Backend;
@@ -108,10 +107,9 @@ public class Scene3DRenderWarningTests
             bitmap?.Dispose();
             Assert.That(cachedDiagnostics.Warning, Is.EqualTo(expected));
 
-            using (var previewImage = ((BitmapView)view.image).Source?.TryClone())
+            using (var previewImage = await ShownPreviewFrame.WaitAsync(view, player, s_previewRenderTimeout))
             {
-                Assert.That(previewImage, Is.Not.Null);
-                SKBitmap pixels = previewImage!.Value.SKBitmap;
+                SKBitmap pixels = previewImage.Value.SKBitmap;
                 Assert.Multiple(() =>
                 {
                     Assert.That(pixels.GetPixel(pixels.Width / 2, pixels.Height / 2).Alpha, Is.GreaterThan(0),
