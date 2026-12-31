@@ -4291,6 +4291,24 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>화면비</value>
   </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram 릴스</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>릴스</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>{0}의 버튼과 설명에 가려지는 영역을 어둡게 표시합니다. 영역은 공식 광고 가이드를 따릅니다.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>세로(9:16) 장면에서 사용할 수 있습니다</value>
+  </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>가이드 색상</value>
   </data>

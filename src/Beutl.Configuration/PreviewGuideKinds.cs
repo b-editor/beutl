@@ -23,4 +23,13 @@ public enum PreviewGuideKinds
 
     /// <summary>The frames of <see cref="EditorConfig.PreviewGuideAspectRatios"/>, each centered in the scene's frame.</summary>
     AspectRatio = 1 << 6,
+
+    /// <summary>What TikTok leaves free of its own buttons and texts in a 9:16 video.</summary>
+    TikTok = 1 << 7,
+
+    /// <summary>What Instagram leaves free of its own buttons and texts in a reel.</summary>
+    InstagramReels = 1 << 8,
+
+    /// <summary>What YouTube leaves free of its own buttons and texts in a Short.</summary>
+    YouTubeShorts = 1 << 9,
 }

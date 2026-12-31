@@ -1835,6 +1835,9 @@ Beutl.Utilities
   Diagonals = 16
   CustomGrid = 32
   AspectRatio = 64
+  TikTok = 128
+  InstagramReels = 256
+  YouTubeShorts = 512
 [Beutl.Configuration]:PreviewSourceMode
   numbers
   PreferProxy = 0
