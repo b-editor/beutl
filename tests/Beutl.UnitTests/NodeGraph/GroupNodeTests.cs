@@ -1,8 +1,10 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Nodes;
+using Beutl.Animation;
 using Beutl.Collections;
 using Beutl.Editor.Services;
 using Beutl.NodeGraph;
+using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Group;
 using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.Serialization;
@@ -23,6 +25,113 @@ public class GroupNodeTests
 
         Assert.That(loop.Name.Value, Is.EqualTo("Changed"));
         Assert.That(loop.Items, Is.EqualTo(ports));
+    }
+
+    // #6720: an Id that no port has, as a new entry's has, goes to the port of the entry's name and $type: a loop has an
+    // input and an output of one name, and a group can.
+    [Test]
+    public void AnUnknownIdGoesToThePortOfItsType([Values("repeat", "replay", "group")] string kind, [Values] bool input)
+    {
+        GroupNode node = CreateNodeWithASharedName(kind);
+        INodeMember named = input ? node.Items.OfType<IInputPort>().First() : node.Items.OfType<IOutputPort>().First();
+        INodeMember other = node.Items.Single(port => port.Name.Value == named.Name.Value && port != named);
+        Guid otherId = other.Id.Value;
+        JsonObject entry = CoreSerializer.SerializeToJsonObject(named);
+        entry.WriteDiscriminator(named.GetType());
+        var id = Guid.NewGuid();
+        entry["Id"] = id.ToString();
+
+        CoreSerializer.PopulateFromJsonObject(node, new JsonObject { ["Items"] = new JsonArray(entry) });
+
+        Assert.That(named.Id.Value, Is.EqualTo(id));
+        Assert.That(other.Id.Value, Is.EqualTo(otherId));
+    }
+
+    // A patch inserts a port as a new entry; the port another entry names by its Id takes it not.
+    [Test]
+    public void APortNamedByItsIdTakesNoOtherEntry([Values("repeat", "replay", "group")] string kind, [Values] bool input)
+    {
+        GroupNode node = CreateNodeWithASharedName(kind);
+        INodeMember named = input ? node.Items.OfType<IInputPort>().First() : node.Items.OfType<IOutputPort>().First();
+        Guid[] ids = [.. node.Items.Select(port => port.Id.Value)];
+        var entries = new JsonArray();
+        foreach (INodeMember port in node.Items)
+            entries.Add(CoreSerializer.SerializeToJsonObject(port));
+        JsonObject extra = CoreSerializer.SerializeToJsonObject(named);
+        extra.WriteDiscriminator(named.GetType());
+        extra["Id"] = Guid.NewGuid().ToString();
+        entries.Add(extra);
+
+        CoreSerializer.PopulateFromJsonObject(node, new JsonObject { ["Items"] = entries });
+
+        Assert.That(node.Items.Select(port => port.Id.Value), Is.EqualTo(ids));
+    }
+
+    // An entry renames the port that it names by its Id.
+    [Test]
+    public void AnEntryRenamesThePortItNamesByItsId([Values] bool input)
+    {
+        GroupNode group = CreateNodeWithASharedName("group");
+        INodeMember named = input ? group.Items.OfType<IInputPort>().First() : group.Items.OfType<IOutputPort>().First();
+        var entry = new JsonObject { ["Id"] = named.Id.Value.ToString(), ["Name"] = "Renamed" };
+
+        CoreSerializer.PopulateFromJsonObject(group, new JsonObject { ["Items"] = new JsonArray(entry) });
+
+        Assert.That(group.Items.Single(port => port.Name.Value == "Renamed"), Is.SameAs(named));
+    }
+
+    // A load finds the ports that a node builds by their names, so an entry renames none of them: what was saved under
+    // another name would not be found again.
+    [Test]
+    public void AnEntryRenamesNoPortThatALoadFindsByName([Values("repeat", "text")] string kind)
+    {
+        GraphNode node = kind == "repeat" ? new ShaderRepeatNode() : new TextNode();
+        INodeMember named = node.Items.Single(port => port.Name.Value == (kind == "repeat" ? "Count" : "Size"));
+        string name = named.Name.Value;
+        var entry = new JsonObject { ["Id"] = named.Id.Value.ToString(), ["Name"] = "Caption" };
+
+        CoreSerializer.PopulateFromJsonObject(node, new JsonObject { ["Items"] = new JsonArray(entry) });
+
+        Assert.That(named.Name.Value, Is.EqualTo(name));
+    }
+
+    // An entry that is no object, has no Name, or has the name of no port, is read into no port.
+    [Test]
+    public void AnEntryOfNoPortIsReadNowhere()
+    {
+        var loop = new ShaderRepeatNode();
+        Guid[] ids = [.. loop.Items.Select(port => port.Id.Value)];
+        var unnamed = new JsonObject { ["Id"] = loop.Count.Id.Value.ToString(), ["Setter"] = 8 };
+        var stranger = new JsonObject { ["Name"] = "Gone", ["Setter"] = 9 };
+
+        CoreSerializer.PopulateFromJsonObject(loop,
+            new JsonObject { ["Items"] = new JsonArray(null, "Count", unnamed, stranger) });
+
+        Assert.That(loop.Count.Property!.GetValue(), Is.EqualTo(1));
+        Assert.That(loop.Items.Select(port => port.Id.Value), Is.EqualTo(ids));
+    }
+
+    // A load finds ports by name only, as they are all new, and gives ports of one name their places, whether the name is
+    // two inputs' or also the loop's own.
+    [Test]
+    public void ALoadKeepsPortsOfOneNameInPlace([Values("repeat", "replay", "group")] string kind)
+    {
+        GroupNode node = CreateNodeWithASharedName(kind);
+        GroupInput boundary = node.Group.Value.Input.Value!;
+        boundary.Items.Add(new GroupInput.GroupInputPort<int> { Name = { Value = "Count" } });
+        boundary.Items.Add(new GroupInput.GroupInputPort<int> { Name = { Value = "Count" } });
+        int value = 1;
+        foreach (DefaultInputPort<int> port in node.Items.OfType<DefaultInputPort<int>>())
+            port.GetProperty()!.SetValue(value++);
+        var animation = new KeyFrameAnimation<int>();
+        animation.KeyFrames.Add(new KeyFrame<int> { Value = { Value = 5 }, KeyTime = { Value = default } });
+        node.Items.OfType<DefaultInputPort<int>>().First().GetProperty()!.Animation = animation;
+
+        var loaded = (GroupNode)CoreSerializer.DeserializeFromJsonObject(
+            CoreSerializer.SerializeToJsonObject(node), typeof(GroupNode));
+
+        Assert.That(loaded.Items.Select(port => CoreSerializer.SerializeToJsonObject(port).ToJsonString()),
+            Is.EqualTo(node.Items.Select(port => CoreSerializer.SerializeToJsonObject(port).ToJsonString())));
     }
 
     [Test]
@@ -333,6 +442,19 @@ public class GroupNodeTests
             Assert.That(mirrors[i].Name.Value, Is.EqualTo(name));
             Assert.That(((NodeMember)mirrors[i]).Display.Value, Is.SameAs(display));
         }
+    }
+
+    // A node with an input and an output of one name: a loop's Image, or a group's Value.
+    private static GroupNode CreateNodeWithASharedName(string kind)
+    {
+        if (kind == "repeat") return new ShaderRepeatNode();
+        if (kind == "replay") return new ShaderReplayNode();
+        GroupNode group = CreateAttachedGroup();
+        group.Group.Value.Nodes.Add(new GroupOutput());
+        group.Group.Value.Nodes.Add(new GroupInput());
+        group.Group.Value.Output.Value!.Items.Add(CreatePort(true, "Value"));
+        group.Group.Value.Input.Value!.Items.Add(CreatePort(false, "Value"));
+        return group;
     }
 
     // GroupNode only follows the group's input and output nodes once it is attached to a hierarchy root.

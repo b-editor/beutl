@@ -356,28 +356,9 @@ public abstract partial class GraphNode : EngineObject
 
         if (context.GetValue<JsonArray>(nameof(Items)) is { } itemsArray)
         {
-            foreach (JsonNode? item in itemsArray)
+            foreach ((INodeMember port, JsonObject itemObj) in MatchSavedItems(itemsArray))
             {
-                if (item is JsonObject itemObj
-                    && itemObj.TryGetPropertyValue("Name", out var nameNode)
-                    && nameNode is JsonValue nameValue
-                    && nameValue.TryGetValue(out string? itemName))
-                {
-                    INodeMember? nodeMember = Items.FirstOrDefault(x => x.Name.Value == itemName);
-                    // A port is named after its property, which can have been renamed.
-                    if (nodeMember is null && Items.FirstOrDefault(x => FormerPersistedNames.IsMemberKey(
-                            itemName, x.Name.Value, x.Property?.GetEngineProperty()?.GetAttributes())) is { } renamed)
-                    {
-                        nodeMember = renamed;
-                        itemObj = itemObj.DeepClone().AsObject();
-                        itemObj["Name"] = renamed.Name.Value;
-                    }
-
-                    if (nodeMember is ICoreSerializable serializable)
-                    {
-                        CoreSerializer.PopulateFromJsonObject(serializable, itemObj);
-                    }
-                }
+                CoreSerializer.PopulateFromJsonObject((ICoreSerializable)port, itemObj);
             }
         }
 
@@ -385,6 +366,70 @@ public abstract partial class GraphNode : EngineObject
             _nestedInputPorts.Replace(nestedPorts);
         _nestedPortManager.Synchronize();
     }
+
+    // The port each saved entry is read into, in the order of the entries. An entry goes to the port with its Id, and that
+    // port takes no other. The rest go by name, as after a load, where every port is new: to a port of the entry's name and
+    // $type, else of its name or a former one. They are matched from the last entry, so of two entries for one port the
+    // later one is read: a group writes the ports it mirrors before a subclass's own, which alone exist when this reads them.
+    private List<(INodeMember Port, JsonObject Entry)> MatchSavedItems(JsonArray itemsArray)
+    {
+        var entries = new List<(JsonObject Entry, string Name)>();
+        foreach (JsonNode? item in itemsArray)
+        {
+            if (item is JsonObject itemObj && itemObj.TryGetPropertyValueAsJsonValue("Name", out string? itemName))
+                entries.Add((itemObj, itemName));
+        }
+
+        List<INodeMember> free = [.. Items];
+        var ports = new INodeMember?[entries.Count];
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (Guid.TryParse(entries[i].Entry[nameof(Id)]?.ToString(), out Guid id)
+                && free.Find(x => x.Id.Value == id) is { } named)
+            {
+                ports[i] = named;
+                free.Remove(named);
+            }
+        }
+
+        for (int i = entries.Count - 1; i >= 0; i--)
+        {
+            if (ports[i] is not null) continue;
+            (JsonObject itemObj, string itemName) = entries[i];
+            Type? type = itemObj.GetDiscriminator();
+            INodeMember? match = free.FindLast(x => x.Name.Value == itemName && x.GetType() == type)
+                ?? free.Find(x => x.Name.Value == itemName)
+                // A port is named after its property, which can have been renamed.
+                ?? free.Find(x => FormerPersistedNames.IsMemberKey(
+                    itemName, x.Name.Value, x.Property?.GetEngineProperty()?.GetAttributes()));
+            if (match is not null)
+            {
+                ports[i] = match;
+                free.Remove(match);
+            }
+        }
+
+        var matches = new List<(INodeMember, JsonObject)>(entries.Count);
+        for (int i = 0; i < entries.Count; i++)
+        {
+            if (ports[i] is not { } port) continue;
+            (JsonObject itemObj, string itemName) = entries[i];
+            // A port that a load finds by its name keeps it, whether the entry holds a former name or another one.
+            if (itemName != port.Name.Value && !TakesNameFromEntry(port))
+            {
+                itemObj = itemObj.DeepClone().AsObject();
+                itemObj["Name"] = port.Name.Value;
+            }
+
+            matches.Add((port, itemObj));
+        }
+
+        return matches;
+    }
+
+    // Whether an entry gives a port its name: a load finds the ports that a node builds itself by their names, and builds
+    // the dynamic ones from their entries.
+    private protected virtual bool TakesNameFromEntry(INodeMember port) => port is IDynamicPort;
 
     public override void Serialize(ICoreSerializationContext context)
     {

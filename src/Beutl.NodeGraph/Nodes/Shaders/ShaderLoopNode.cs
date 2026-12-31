@@ -60,11 +60,7 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
     {
         // What the constructor mirrored belongs to the group the save is about to replace. A read without node-tree
         // keeps the group, and nothing would mirror its ports again.
-        if (context.Contains("node-tree"))
-        {
-            int mirrored = Items.Count - FixedPortCount;
-            if (mirrored > 0) Items.RemoveRange(0, mirrored);
-        }
+        if (context.Contains("node-tree")) Items.RemoveRange(0, Items.Count - FixedPortCount);
 
         base.Deserialize(context);
     }

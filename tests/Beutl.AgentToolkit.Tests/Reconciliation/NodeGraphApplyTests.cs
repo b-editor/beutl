@@ -3,7 +3,9 @@ using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
+using Beutl.Animation;
 using Beutl.Graphics;
+using Beutl.Graphics.Shaders;
 using Beutl.Graphics.Shapes;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
@@ -357,22 +359,369 @@ public sealed class NodeGraphApplyTests
             Is.EqualTo(loop.Items.Select(port => (port.Id.Value, port.Name.Value, port.GetType()))));
     }
 
+    // #6720: a document that names only some ports writes those and leaves the others as they are, wherever they stand.
+    // An input, an output and the loop's own port are left out one at a time, next to an edit of another value, in turn in
+    // a desired document and in a patch.
+    [Test]
+    public void Omitted_ports_keep_everything([Values("repeat", "replay", "group")] string kind)
+    {
+        (Scene scene, GroupNode node) = CreatePortScene(kind);
+        using var session = new AgentToolkitTestSession(scene);
+        Guid gain = Port(node, "Gain").Id.Value;
+        (string Name, bool Output)[] omitted = kind == "group"
+            ? [("Size", false), ("Amount", true), ("Image", true)]
+            : [(kind == "repeat" ? "Count" : "StepsPerSecond", false), ("State 1", false), ("State 1", true)];
+        for (int i = 0; i < omitted.Length; i++)
+        {
+            string way = (i + (kind == "replay" ? 1 : 0)) % 2 == 0 ? "desired" : "patch";
+            Guid id = Port(node, omitted[i].Name, omitted[i].Output).Id.Value;
+            JsonObject expected = CoreSerializer.SerializeToJsonObject(GraphOf(scene));
+            FindObject(expected, gain)["Setter"] = 17 + i;
+
+            EditPorts(session, scene, node, way, gain, 17 + i, id);
+
+            AssertGraph(scene, expected, $"{kind}, {way}, without {omitted[i]}");
+        }
+
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        AssertGraph(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!),
+            CoreSerializer.SerializeToJsonObject(GraphOf(scene)), "reopened");
+    }
+
+    // A file from which another copy of the scene removed a port: a reload writes each port the file names to its own
+    // place, and none into the one that is left, as a reload does not make a boundary smaller.
+    [Test]
+    public void A_reload_without_a_removed_port_writes_the_others_in_place([Values("repeat", "replay", "group")] string kind)
+    {
+        (Scene scene, GroupNode node) = CreatePortScene(kind);
+        using var session = new AgentToolkitTestSession(scene);
+        INodeMember removed = kind == "group" ? Port(node, "Amount", output: true) : Port(node, "Gain");
+        GraphNode boundary = kind == "group" ? node.Group.Value.Output.Value! : node.Group.Value.Input.Value!;
+        Guid inside = boundary.Items.Single(port => port.Name.Value == removed.Name.Value).Id.Value;
+        Guid changed = Port(node, kind == "group" ? "Size" : "State 1").Id.Value;
+        JsonObject kept = CoreSerializer.SerializeToJsonObject(removed);
+        JsonArray written = [];
+
+        Reload(session, scene, file =>
+        {
+            RemoveById(FindObject(file, boundary.Id.Value)["Items"]!.AsArray(), inside);
+            RemoveById(FindObject(file, node.Id.Value)["Items"]!.AsArray(), removed.Id.Value);
+            FindObject(file, changed)["Setter"] = 17;
+            written = FindObject(file, node.Id.Value)["Items"]!.DeepClone().AsArray();
+        });
+
+        JsonObject live = CoreSerializer.SerializeToJsonObject(node);
+        foreach (JsonObject entry in written.OfType<JsonObject>())
+        {
+            Assert.That(Differences(entry, FindObject(live, Guid.Parse(entry["Id"]!.GetValue<string>())), "$"),
+                Is.Empty, $"{kind}: {entry["Name"]}");
+        }
+
+        if (node.Items.Contains(removed))
+            Assert.That(Differences(kept, CoreSerializer.SerializeToJsonObject(removed), "$"), Is.Empty, kind);
+        AssertLinks(GraphOf(scene), kind);
+    }
+
+    // The loop's own port and an input led out from inside can share a name. Each keeps its own value and animation when
+    // the saved scene is opened, through an edit of another value, and through an edit that leaves the own port out.
+    [TestCase(false, true, "desired")]
+    [TestCase(false, false, "patch")]
+    [TestCase(false, true, "reload")]
+    [TestCase(true, false, "desired")]
+    [TestCase(true, true, "patch")]
+    [TestCase(true, false, "reload")]
+    public void A_mirrored_input_named_like_a_port_of_the_loop_stays_apart(bool replay, bool animateOwn, string way)
+    {
+        (Scene scene, ShaderLoopNode loop) = CreateSameNameScene(replay, animateOwn);
+        JsonObject saved = CoreSerializer.SerializeToJsonObject(GraphOf(scene));
+        AssertGraph(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!), saved, "opened");
+
+        using var session = new AgentToolkitTestSession(scene);
+        Guid gain = Port(loop, "Gain").Id.Value;
+        Guid own = loop is ShaderRepeatNode repeat ? repeat.Count.Id.Value : ((ShaderReplayNode)loop).StepsPerSecond.Id.Value;
+        JsonObject expected = saved.DeepClone().AsObject();
+        FindObject(expected, gain)["Setter"] = 17;
+        EditPorts(session, scene, loop, way, gain, 17);
+        AssertGraph(scene, expected, "edit");
+
+        // A file cannot leave a port out of Items alone: it is read whole, as a new node.
+        if (way != "reload")
+        {
+            FindObject(expected, gain)["Setter"] = 23;
+            EditPorts(session, scene, loop, way, gain, 23, own);
+            AssertGraph(scene, expected, "without the own port");
+        }
+
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        AssertGraph(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!), expected, "reopened");
+    }
+
+    // A new loop is written with one of its ports, found by name, and keeps the ports its constructor gives it. Its
+    // picture can then be linked, and the saved scene keeps the link. Every pair of the four parameters is met. A new loop
+    // in a file cannot be reloaded at all, as its inputs are refused for their Setter.
+    [TestCase(false, "own", true, "patch")]
+    [TestCase(true, "own", false, "desired")]
+    [TestCase(true, "input", true, "desired")]
+    [TestCase(false, "input", false, "patch")]
+    [TestCase(false, "output", true, "desired")]
+    [TestCase(true, "output", false, "patch")]
+    public void A_new_loop_written_with_one_port_keeps_its_ports(bool replay, string entry, bool typed, string way)
+    {
+        (Scene scene, GraphModel graph) = CreateGraphScene();
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        using var session = new AgentToolkitTestSession(scene);
+        ShaderLoopNode fresh = replay ? new ShaderReplayNode() : new ShaderRepeatNode();
+        INodeMember named = entry switch
+        {
+            "own" => Port(fresh, replay ? "StepsPerSecond" : "Count"),
+            "input" => Port(fresh, "Image"),
+            _ => Port(fresh, "Image", output: true),
+        };
+        var port = new JsonObject { ["Name"] = named.Name.Value };
+        if (typed) port["$type"] = IdentityHelper.WriteDiscriminator(named.GetType());
+        if (entry == "own") port["Setter"] = 8;
+        // A patch cannot give the Ids of what it inserts.
+        Guid? id = typed && way != "patch" ? Guid.NewGuid() : null;
+        if (id is not null) port["Id"] = id.ToString();
+        var node = new JsonObject
+        {
+            ["$type"] = IdentityHelper.WriteDiscriminator(fresh.GetType()),
+            ["Items"] = new JsonArray(port),
+        };
+
+        if (way == "patch")
+            ApplyPatch(session, GraphPatch(scene, node));
+        else
+            Apply(session, scene, document => FindObject(document, graph.Id.Value)["Nodes"]!.AsArray().Add(node));
+
+        ShaderLoopNode loop = graph.Nodes.OfType<ShaderLoopNode>().Single();
+        Assert.That(loop.Items.Select(item => (item.Name.Value, item.GetType())),
+            Is.EqualTo(fresh.Items.Select(item => (item.Name.Value, item.GetType()))));
+        if (entry == "own") Assert.That(Port(loop, named.Name.Value).Property!.GetValue(), Is.EqualTo(8));
+        if (id is not null) Assert.That(loop.Items.Single(item => item.Id.Value == id).GetType(), Is.EqualTo(named.GetType()));
+
+        var consumer = new ShaderImageNode();
+        graph.Nodes.Add(consumer);
+        graph.Connect(consumer.Like, loop.Items.OfType<IOutputPort>().First());
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        AssertGraph(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!),
+            CoreSerializer.SerializeToJsonObject(graph), "reopened");
+    }
+
+    // A patch can write a port again as a new entry, whose Id no port has yet: the port of its name and type takes it,
+    // though the loop's output has the name too.
+    [Test]
+    public void A_patch_writing_an_input_again_leaves_the_output_of_its_name([Values] bool replay)
+    {
+        (Scene scene, GraphModel graph) = CreateGraphScene();
+        ShaderLoopNode loop = replay ? new ShaderReplayNode() : new ShaderRepeatNode();
+        graph.Nodes.Add(loop);
+        var consumer = new ShaderImageNode();
+        graph.Nodes.Add(consumer);
+        graph.Connect(consumer.Like, loop.Items.OfType<IOutputPort>().First());
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        using var session = new AgentToolkitTestSession(scene);
+        INodeMember input = Port(loop, "Image");
+        Guid old = input.Id.Value;
+        Guid output = Port(loop, "Image", output: true).Id.Value;
+
+        ApplyPatch(session, GraphPatch(scene, new JsonObject
+        {
+            ["Id"] = loop.Id.Value.ToString(),
+            ["Items"] = new JsonArray(
+                new JsonObject { ["Id"] = old.ToString(), ["$delete"] = true },
+                new JsonObject { ["$type"] = IdentityHelper.WriteDiscriminator(input.GetType()), ["Name"] = "Image" }),
+        }));
+
+        Assert.That(Port(loop, "Image").Id.Value, Is.Not.EqualTo(old));
+        Assert.That(Port(loop, "Image", output: true).Id.Value, Is.EqualTo(output));
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        AssertGraph(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!),
+            CoreSerializer.SerializeToJsonObject(graph), "reopened");
+    }
+
+    // A scene with an empty node graph in its element, hung from an application as in the editor: a group node follows a
+    // replaced boundary node only then.
+    private static (Scene Scene, GraphModel Graph) CreateGraphScene()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element element = TestWorkspace.AddElement(scene, default, scene.Duration.Value);
+        var drawable = new NodeGraphDrawable();
+        element.AddObject(drawable);
+        var project = new Project();
+        project.Items.Add(scene);
+        ((IModifiableHierarchical)new BeutlApplication()).AddChild(project);
+        return (scene, drawable.Model.Value!);
+    }
+
+    // As CreateLoopScene with two states, or a node group with inputs and outputs of its own, each holding a value of its
+    // own.
+    private static (Scene Scene, GroupNode Node) CreatePortScene(string kind)
+    {
+        if (kind != "group")
+        {
+            (Scene loopScene, ShaderLoopNode loop, _) = CreateLoopScene(kind == "replay", states: 2);
+            return (loopScene, loop);
+        }
+
+        (Scene scene, GraphModel graph) = CreateGraphScene();
+        var group = new GroupNode();
+        graph.Nodes.Add(group);
+        var output = new GroupOutput();
+        var input = new GroupInput();
+        group.Group.Value.Nodes.Add(output);
+        group.Group.Value.Nodes.Add(input);
+        output.Items.Add(new GroupOutput.GroupOutputPort<ShaderGraphValue<ShaderImage>> { Name = { Value = "Image" } });
+        output.Items.Add(new GroupOutput.GroupOutputPort<float> { Name = { Value = "Amount" } });
+        input.Items.Add(new GroupInput.GroupInputPort<ShaderGraphValue<ShaderImage>> { Name = { Value = "Image" } });
+        input.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = "Size" } });
+        input.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = "Gain" } });
+        float value = 41;
+        foreach (DefaultInputPort<float> port in group.Items.OfType<DefaultInputPort<float>>())
+            port.GetProperty()!.SetValue(value++);
+        var source = new ShaderImageNode();
+        var consumer = new ShaderImageNode();
+        graph.Nodes.Add(source);
+        graph.Nodes.Add(consumer);
+        graph.Connect(group.Items.OfType<IInputPort>().First(), source.Output);
+        graph.Connect(consumer.Like, group.Items.OfType<IOutputPort>().First());
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        return (scene, group);
+    }
+
+    // A loop whose inner ports led out are named like its own: Count of a Repeat, Time and StepsPerSecond of a Replay.
+    // The own port or the input of that name has an animation, and every input a value of its own.
+    private static (Scene Scene, ShaderLoopNode Loop) CreateSameNameScene(bool replay, bool animateOwn)
+    {
+        (Scene scene, GraphModel graph) = CreateGraphScene();
+        ShaderLoopNode loop = replay ? new ShaderReplayNode() : new ShaderRepeatNode();
+        graph.Nodes.Add(loop);
+        GroupInput input = loop.Group.Value.Input.Value!;
+        input.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = "Gain" } });
+        if (replay)
+        {
+            input.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = "Time" } });
+            input.Items.Add(new GroupInput.GroupInputPort<double> { Name = { Value = "StepsPerSecond" } });
+        }
+        else
+        {
+            input.Items.Add(new GroupInput.GroupInputPort<int> { Name = { Value = "Count" } });
+        }
+
+        foreach (DefaultInputPort<float> port in loop.Items.OfType<DefaultInputPort<float>>())
+            port.GetProperty()!.SetValue(port.Name.Value == "Time" ? 1.5f : 42);
+        if (loop is ShaderRepeatNode repeat)
+        {
+            repeat.Count.Property!.SetValue(3);
+            var mirrored = loop.Items.OfType<DefaultInputPort<int>>().First();
+            mirrored.GetProperty()!.SetValue(11);
+            Animate(animateOwn ? (DefaultInputPort<int>)repeat.Count : mirrored, 2);
+        }
+        else
+        {
+            var steps = (DefaultInputPort<double>)((ShaderReplayNode)loop).StepsPerSecond;
+            steps.GetProperty()!.SetValue(30);
+            var mirrored = loop.Items.OfType<DefaultInputPort<double>>().First();
+            mirrored.GetProperty()!.SetValue(24);
+            Animate(animateOwn ? steps : mirrored, 12.0);
+        }
+
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        return (scene, loop);
+
+        static void Animate<T>(DefaultInputPort<T> port, T value)
+        {
+            var animation = new KeyFrameAnimation<T>();
+            animation.KeyFrames.Add(new KeyFrame<T> { Value = { Value = value }, KeyTime = { Value = default } });
+            port.GetProperty()!.Animation = animation;
+        }
+    }
+
+    // Changes the value of one port and, when omitted is given, leaves that port out of the node's Items: in the desired
+    // document, in a patch, or in the file the scene then reads again.
+    private static void EditPorts(AgentToolkitTestSession session, Scene scene, GroupNode node, string way,
+        Guid changed, int value, Guid? omitted = null)
+    {
+        void Change(JsonObject document)
+        {
+            if (omitted is { } id) RemoveById(FindObject(document, node.Id.Value)["Items"]!.AsArray(), id);
+            FindObject(document, changed)["Setter"] = value;
+        }
+
+        if (way == "desired")
+        {
+            Apply(session, scene, Change);
+        }
+        else if (way == "reload")
+        {
+            Reload(session, scene, Change);
+        }
+        else
+        {
+            var entries = new JsonArray(new JsonObject { ["Id"] = changed.ToString(), ["Setter"] = value });
+            if (omitted is { } id) entries.Add(new JsonObject { ["Id"] = id.ToString(), ["$delete"] = true });
+            ApplyPatch(session, GraphPatch(scene, new JsonObject { ["Id"] = node.Id.Value.ToString(), ["Items"] = entries }));
+        }
+    }
+
+    private static void Apply(AgentToolkitTestSession session, Scene scene, Action<JsonObject> change)
+    {
+        JsonObject document = session.Documents.Read(scene);
+        change(document);
+        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+            .ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+    }
+
+    private static void ApplyPatch(AgentToolkitTestSession session, JsonObject patch)
+    {
+        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+            .ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+    }
+
+    // Another program changes the element file, and the open scene reads it again.
+    private static void Reload(AgentToolkitTestSession session, Scene scene, Action<JsonObject> change)
+    {
+        string path = scene.Children.Single().Uri!.LocalPath;
+        JsonObject file = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        change(file);
+        File.WriteAllText(path, file.ToJsonString());
+        SceneReload.FromDisk(session, scene.Uri!);
+    }
+
+    // A patch of one node of the graph in the scene's element: a new one, or one named by its Id.
+    private static JsonObject GraphPatch(Scene scene, JsonObject node)
+    {
+        Element element = scene.Children.Single();
+        return new JsonObject
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                ["Id"] = element.Id.Value.ToString(),
+                ["Objects"] = new JsonArray(new JsonObject
+                {
+                    ["Id"] = element.Objects.Single(item => item is NodeGraphDrawable).Id.Value.ToString(),
+                    ["Model"] = new JsonObject { ["Nodes"] = new JsonArray(node) },
+                }),
+            }),
+        };
+    }
+
+    private static void RemoveById(JsonArray items, Guid id)
+        => items.Remove(items.Single(item => item!["Id"]!.GetValue<string>() == id.ToString()));
+
+    // The port of a node with name, on the given side.
+    private static INodeMember Port(GraphNode node, string name, bool output = false)
+        => node.Items.Single(port => port.Name.Value == name && port is IOutputPort == output);
+
     // A scene whose element holds a graph with a loop, inside a node group when nested. A picture is linked into the loop's
     // first state and its first way out into another node. The further states, the loop's own port and, with a parameter,
     // one more input hold values that are not their defaults.
     private static (Scene Scene, ShaderLoopNode Loop, ShaderImageNode Source) CreateLoopScene(
         bool replay, int states, bool nested = false, bool parameter = true)
     {
-        Scene scene = TestWorkspace.CreateScene();
-        Element element = TestWorkspace.AddElement(scene, default, scene.Duration.Value);
-        var drawable = new NodeGraphDrawable();
-        element.AddObject(drawable);
-        // As in the editor: a group node follows a replaced boundary node only while its scene hangs from the application.
-        var project = new Project();
-        project.Items.Add(scene);
-        ((IModifiableHierarchical)new BeutlApplication()).AddChild(project);
-
-        GraphModel graph = drawable.Model.Value!;
+        (Scene scene, GraphModel graph) = CreateGraphScene();
         if (nested)
         {
             var group = new GroupNode();
