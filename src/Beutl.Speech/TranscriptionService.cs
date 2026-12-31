@@ -1,10 +1,12 @@
 ﻿using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using Beutl.Audio;
 using Beutl.Audio.Graph;
 using Beutl.Logging;
 using Beutl.Matting;
 using Beutl.Media.Decoding;
 using Beutl.RuntimeComponents;
+using Beutl.Serialization;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Speech;
@@ -37,7 +39,7 @@ public sealed class TranscriptionService : IDisposable
     private static readonly ILogger s_logger = Log.CreateLogger<TranscriptionService>();
     private readonly SemaphoreSlim _turn = new(1, 1);
     private readonly MediaKeys _keys = new();
-    private readonly ConcurrentDictionary<(string Project, string Key), Transcript> _transcripts = new();
+    private readonly ConcurrentDictionary<(string Project, string Key), KnownTranscript> _transcripts = new();
     // The key of each media file when it was last looked at, empty for one that cannot be read.
     private readonly ConcurrentDictionary<(string Project, string Media), string> _known = new();
     private readonly ConcurrentDictionary<(string Project, string Media), byte> _looking = new();
@@ -46,6 +48,12 @@ public sealed class TranscriptionService : IDisposable
     // Japanese has a model of its own, which writes down more filler words and is more exact there.
     private readonly (SpeechModelComponent Model, ModelInstallation Installation)? _japanese;
     private readonly (SpeechModelComponent Model, ModelInstallation Installation)? _multilingual;
+
+    // With how its file was when it was read or written last.
+    private sealed record KnownTranscript(TranscriptFile File, FileStamp Stamp);
+
+    // No file has it, so one that could not be read is read the next time.
+    private static readonly FileStamp s_unread = new(-1, default);
 
     private TranscriptionService(RuntimeComponentManager components, Func<DecoderRegistry> decoders, string homeDirectory)
     {
@@ -65,7 +73,10 @@ public sealed class TranscriptionService : IDisposable
     /// <summary>Raised on any thread when <see cref="GetModelStatus"/> says something else of a language.</summary>
     public event Action? ModelStatusChanged;
 
-    /// <summary>Raised on any thread when more of a media file is written down, or a word was corrected.</summary>
+    /// <summary>
+    /// Raised on any thread when more of a media file is written down, when a word was corrected, or when another version of the project has
+    /// taken the place of the one that was there.
+    /// </summary>
     public event Action<string>? Changed;
 
     /// <summary>Whether this computer can listen at all. There is no ONNX Runtime for Macs with an Intel processor.</summary>
@@ -121,7 +132,7 @@ public sealed class TranscriptionService : IDisposable
     public bool TryFind(string project, string media, out Transcript? transcript)
     {
         bool isKnown = _known.TryGetValue((project, media), out string? key);
-        transcript = isKnown ? _transcripts.GetValueOrDefault((project, key!)) : null;
+        transcript = isKnown ? _transcripts.GetValueOrDefault((project, key!))?.File.Transcript : null;
         if (_looking.TryAdd((project, media), 0))
             _ = Task.Run(() => Look(project, media));
         return isKnown;
@@ -132,9 +143,9 @@ public sealed class TranscriptionService : IDisposable
         bool isOther;
         try
         {
-            isOther = !_known.TryGetValue((project, media), out string? before);
-            _ = Find(project, media);
-            isOther |= _known.GetValueOrDefault((project, media)) != before;
+            bool isKnown = _known.TryGetValue((project, media), out string? key);
+            Transcript? before = isKnown ? _transcripts.GetValueOrDefault((project, key!))?.File.Transcript : null;
+            isOther = !ReferenceEquals(Find(project, media), before) || !isKnown || _known.GetValueOrDefault((project, media)) != key;
         }
         finally
         {
@@ -145,15 +156,31 @@ public sealed class TranscriptionService : IDisposable
             Changed?.Invoke(media);
     }
 
-    // Reads the media file and the transcript where they are not known.
+    // Reads the media file and the transcript where they are not known, or not as they are now.
     internal Transcript? Find(string project, string media)
     {
         string key = GetKey(media) ?? "";
-        Transcript? transcript = null;
-        if (key.Length > 0 && !_transcripts.TryGetValue((project, key), out transcript) && TranscriptFiles.Read(project, key) is { } read)
-            transcript = _transcripts.GetOrAdd((project, key), read);
+        Transcript? transcript = key.Length > 0 ? Read(project, key).File.Transcript : null;
         _known[(project, media)] = key;
         return transcript;
+    }
+
+    // The file can be another one than it was: from an earlier version of the project, or from another computer.
+    private KnownTranscript Read(string project, string key)
+    {
+        if (IsCurrent(out KnownTranscript? known))
+            return known;
+        lock (_writing)
+        {
+            if (IsCurrent(out known))
+                return known;
+            FileStamp stamp = TranscriptFiles.GetStamp(project, key);
+            return TranscriptFiles.Read(project, key) is { } file ? _transcripts[(project, key)] = new KnownTranscript(file, stamp)
+                : new KnownTranscript(new TranscriptFile(known?.File.Transcript, IsKept: true), s_unread);
+        }
+
+        bool IsCurrent([NotNullWhen(true)] out KnownTranscript? there)
+            => _transcripts.TryGetValue((project, key), out there) && there.Stamp == TranscriptFiles.GetStamp(project, key);
     }
 
     /// <summary>
@@ -168,13 +195,19 @@ public sealed class TranscriptionService : IDisposable
             return;
         lock (_writing)
         {
-            Transcript before = _transcripts.GetValueOrDefault((project, key)) ?? TranscriptFiles.Read(project, key) ?? Transcript.Empty;
+            (TranscriptFile file, FileStamp stamp) = Read(project, key);
+            Transcript before = file.Transcript ?? Transcript.Empty;
             Transcript after = change(before);
             if (ReferenceEquals(before, after))
                 return;
-            _transcripts[(project, key)] = after;
+            if (!file.IsKept)
+            {
+                TranscriptFiles.Write(project, key, after);
+                stamp = TranscriptFiles.GetStamp(project, key);
+            }
+
+            _transcripts[(project, key)] = new KnownTranscript(file with { Transcript = after }, stamp);
             _known[(project, media)] = key;
-            TranscriptFiles.Write(project, key, after);
         }
 
         Changed?.Invoke(media);

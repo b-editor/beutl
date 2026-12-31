@@ -318,10 +318,10 @@ internal static class ProjectConflictMarkerScanner
             return true;
         }
 
-        // A project's color palettes and a scene's media fingerprints are project documents too, though their
-        // extension is the common .json.
+        // A project's color palettes and transcripts and a scene's media fingerprints are project documents too, though
+        // their extension is the common .json.
         string name = Path.GetFileName(file);
-        if (name.EndsWith(ProjectColorPaletteFile.Suffix, StringComparison.OrdinalIgnoreCase))
+        if (name.EndsWith(ProjectColorPaletteFile.Suffix, StringComparison.OrdinalIgnoreCase) || ProjectTranscriptFiles.IsTranscript(name))
         {
             return true;
         }

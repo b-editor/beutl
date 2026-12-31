@@ -82,7 +82,7 @@ internal static class ProjectVersionFile
 
     private static bool HasNull<T>(IReadOnlyList<T> items) => items.Any(item => item is null);
 
-    private static bool IsObject(string text)
+    public static bool IsObject(string text)
     {
         try
         {
