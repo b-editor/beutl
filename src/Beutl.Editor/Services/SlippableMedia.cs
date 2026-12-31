@@ -142,8 +142,9 @@ internal static partial class SlippableMedia
     }
 
     public static List<Target> Collect(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers = null,
-        bool ignoreLoops = false, IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles = null, SplitBatch? batch = null, bool forSplit = false)
-        => new TargetCollector(element, decoders, timingPeers, ignoreLoops, timingRoles, batch: batch, forSplit: forSplit).Collect();
+        bool ignoreLoops = false, IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles = null, SplitBatch? batch = null, bool forSplit = false,
+        List<Target>? followers = null)
+        => new TargetCollector(element, decoders, timingPeers, ignoreLoops, timingRoles, batch: batch, forSplit: forSplit, followers: followers).Collect();
 
     public static MediaTime ClampSharedDelta(IReadOnlyList<Target> targets, MediaTime delta)
     {
@@ -175,6 +176,18 @@ internal static partial class SlippableMedia
             changes[target.Offset] = change;
         }
         return true;
+    }
+
+    // Takes along what does not limit the edit, as far as the start of its file.
+    public static void AddFollowerChanges(IEnumerable<Target> followers, MediaTime delta, bool trim,
+        Dictionary<IProperty<MediaTime>, MediaTime> changes)
+    {
+        foreach (Target follower in followers.Where(static follower => follower.CanWriteOffsets))
+        {
+            MediaTime change = follower.SourceDelta(delta, trim);
+            if (change < MediaTime.Zero && change < -follower.InitialOffset) change = -follower.InitialOffset;
+            changes.TryAdd(follower.Offset, change);
+        }
     }
 
     public static void ApplyOffsetChanges(Dictionary<IProperty<MediaTime>, MediaTime> changes)
