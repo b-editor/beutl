@@ -68,6 +68,10 @@ public sealed class MissingMediaService
     // Groups the missing media that belong to a shared media folder whose location does not exist as a directory on
     // this computer. Media inside the project folder travel with the project and never count.
     public IReadOnlyList<MissingMediaFolder> FindMissingFolders(Scene scene, IReadOnlyList<MissingMedia> missing)
+        => FindMissingFolders(scene, missing, Directory.Exists);
+
+    // exists is for who has looked for the folders already.
+    internal IReadOnlyList<MissingMediaFolder> FindMissingFolders(Scene scene, IReadOnlyList<MissingMedia> missing, Func<string, bool> exists)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(missing);
@@ -81,7 +85,7 @@ public sealed class MissingMediaService
             string path = expectedUri.LocalPath;
             if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, path)) continue;
             if (!folders.TryGetFolder(path, out string? name, out string? location)) continue;
-            if (Directory.Exists(location)) continue;
+            if (exists(location)) continue;
             if (!groups.TryGetValue((name, location), out List<MissingMedia>? items))
                 groups[(name, location)] = items = [];
             items.Add(media);

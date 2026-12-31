@@ -75,18 +75,23 @@ public sealed partial class EditorService
     }
 
     // A check finds the folder present now, so its notice goes away by itself.
-    internal void ClosePresentSharedMediaFolderNotices()
-    {
-        if (_sharedMediaFolderNotices.Count == 0)
-            return;
+    internal void ClosePresentSharedMediaFolderNotices() => ClosePresentSharedMediaFolderNotices(Directory.Exists);
 
-        SharedMediaFolders folders = AppServices.GetService<SharedMediaFolderService>()?.Current ?? SharedMediaFolders.Default;
+    // exists is for who has looked for the folders already.
+    internal void ClosePresentSharedMediaFolderNotices(Func<string, bool> exists)
+    {
         foreach (SharedMediaFolderNoticeEntry entry in _sharedMediaFolderNotices.Values.ToArray())
         {
-            if (Directory.Exists(folders.GetLocation(entry.Name)))
+            if (exists(GetLocation(entry)))
                 RemoveSharedMediaFolderNotice(entry);
         }
     }
+
+    // Where the folders would be that the open notices are about.
+    internal IEnumerable<string> GetNoticedSharedMediaFolders() => _sharedMediaFolderNotices.Values.Select(GetLocation);
+
+    private string GetLocation(SharedMediaFolderNoticeEntry entry)
+        => (AppServices.GetService<SharedMediaFolderService>()?.Current ?? SharedMediaFolders.Default).GetLocation(entry.Name);
 
     // A scene editor that has no project releases its own notices and dismissals as it closes.
     internal void ReleaseSharedMediaFolderNoticeOwner(object owner)
