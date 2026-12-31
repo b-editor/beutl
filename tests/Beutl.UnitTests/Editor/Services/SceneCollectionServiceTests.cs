@@ -262,6 +262,22 @@ public sealed class SceneCollectionServiceTests
         Assert.That(Scene.Children, Does.Contain(placed[1]));
     }
 
+    // A name on the left and one on the right.
+    [Test]
+    public void Another_picture_of_the_scene_that_is_linked_stays_placed()
+    {
+        SceneCollection collected = _service.Collect(Scene, [_line, _name]);
+        Element left = collected.Placed.Single();
+        Element right = PlacedScene.CreatePicture(collected.Scene, Scene.FrameSize.Value, "右", left.Range, 6);
+        Scene.Children.Add(right);
+        Scene.Groups.Add([left.Id.Value, right.Id.Value]);
+        _harness.History.Commit("Setup");
+
+        _service.Expand(Scene, left);
+
+        Assert.That((Scene.Children.Contains(left), Scene.Children.Contains(right)), Is.EqualTo((false, true)));
+    }
+
     // An element of older projects has its picture and its sound together.
     [Test]
     public void The_picture_and_the_sound_of_a_placed_scene_each_come_back_as_they_were()

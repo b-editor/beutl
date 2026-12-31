@@ -180,12 +180,15 @@ internal sealed class SceneCollectionService(
     {
         (Scene inner, EngineObject first) = FindPlacement(element)!.Value;
         MediaTime offset = ((ITimeMappedSource)first).OffsetPosition.Value;
-        // The picture and the sound of it go together, where they show the same part.
+        // The picture and the sound of it go together, where they show the same part. Another picture of it that is linked stays.
         Element[] placed =
         [
+            element,
             .. DuplicateHelper.FindWithGroupSiblings(scene, [element.Id.Value])
-                .Where(item => item == element || (item.Range == element.Range && !scene.IsElementLocked(item)
-                    && FindPlacement(item) is { } other && other.Scene == inner && ((ITimeMappedSource)other.Content).OffsetPosition.Value == offset)),
+                .Where(item => item != element && item.Range == element.Range && !scene.IsElementLocked(item)
+                    && FindPlacement(item) is { } other && other.Scene == inner && other.Content is Sound != first is Sound
+                    && ((ITimeMappedSource)other.Content).OffsetPosition.Value == offset)
+                .Take(1),
         ];
         MediaTime shift = element.Start.Value - inner.FromWindowTime(offset);
         MediaTime end = shift + inner.FromWindowTime(inner.Duration.Value);
