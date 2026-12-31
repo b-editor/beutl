@@ -1548,12 +1548,14 @@ public sealed class ElementSplitSpeedTests
 
     // What a cut leaves for the frame rate is no part of a loop or a hold that the piece gets afterwards.
     [Test]
-    public void Split_PieceThatWasGivenALoopOrAHold_PlaysOnAsItWas([Values] bool loops)
+    public void Split_PieceThatWasGivenALoopOrAHold_PlaysOnAsItWas([Values("loop", "hold", "hold, first cut between frames")] string kind)
     {
+        bool loops = kind == "loop";
+        bool betweenFrames = kind.Contains("between");
         var controller = new DrawableTimeController { FrameRate = { Value = 4 } };
         Element element = AddVideoUnder(controller);
         MediaTime[] times = FramesFrom(MediaTime.Zero, 0, 120, new Rational(30));
-        _service.Split(_harness.Scene, [element], times[45]);
+        _service.Split(_harness.Scene, [element], times[betweenFrames ? 33 : 45]);
         DrawableTimeController back = BackObject<DrawableTimeController>(Back());
         back.OffsetPosition.Value = MediaTime.FromSeconds(loops ? 0 : -1);
         back.Speed.Value = loops ? 200 : 100;
@@ -1563,7 +1565,9 @@ public sealed class ElementSplitSpeedTests
 
         _service.Split(_harness.Scene, [Back()], times[90]);
 
-        Assert.That(VideoPositions(times), Is.EqualTo(before).Within(1e-6));
+        // The controller's frames of the last piece can start anew then, but nothing before the cut changes.
+        int end = betweenFrames ? 90 : 120;
+        Assert.That(VideoPositions(times[..end]), Is.EqualTo(before[..end]).Within(1e-6));
     }
 
     // A portal can bring in one clip after the other. Those that were not cut play as before (#6601). One that is hidden or muted

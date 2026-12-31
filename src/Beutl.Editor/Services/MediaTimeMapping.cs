@@ -642,8 +642,10 @@ internal sealed partial class MediaTimeMapping
             MediaTime restarted = WithinTarget(new Interval(uncut - playedBack, uncut - playedBack), durationBack).Min;
             MediaTime plainMove = position - grid - restarted;
 
-            bool dependsOnLength = _reverse || _loop || _holdFirst || _holdLast || _controller.Reverse.HasExpression
-                || _controller.Loop.HasExpression || _controller.HoldFirstFrame.HasExpression || _controller.HoldLastFrame.HasExpression;
+            // A held first frame alone depends on the time before the cut, which only the back piece loses.
+            bool countsFromEnd = _reverse || _loop || _holdLast || _controller.Reverse.HasExpression
+                || _controller.Loop.HasExpression || _controller.HoldLastFrame.HasExpression;
+            bool dependsOnLength = countsFromEnd || _holdFirst || _controller.HoldFirstFrame.HasExpression;
             bool isKnown = !_hasMappingExpression && !_controller.Speed.HasExpression && !_reverse;
             // Without a wrap or a held time in either clip, the length makes no difference.
             bool StaysInside(Interval times, MediaTime shift, MediaTime length)
@@ -652,7 +654,7 @@ internal sealed partial class MediaTimeMapping
 
             // Each piece of a group takes in only the pieces beside it, so past their ends it would show nothing.
             if (cutsInside && !PlaysOn) dependsOnLength = false;
-            bool changesFront = dependsOnLength && durationFront != target.Duration && !StaysInside(frontTimes, played, durationFront)
+            bool changesFront = dependsOnLength && countsFromEnd && durationFront != target.Duration && !StaysInside(frontTimes, played, durationFront)
                 && !hasOthers(front);
             if (changesFront && (_played, _uncutDuration) != (played, duration))
                 cuts.Add(new ControllerCut(_controller, IsFront: true, played, duration, grid));
