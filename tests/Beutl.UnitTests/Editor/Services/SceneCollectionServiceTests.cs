@@ -182,6 +182,43 @@ public sealed class SceneCollectionServiceTests
         Assert.That(_service.Expand(Scene, placed).HasLostSettings, Is.True);
     }
 
+    // An element of older projects has its picture and its sound together.
+    [Test]
+    public void The_picture_and_the_sound_of_a_placed_scene_each_come_back_as_they_were()
+    {
+        var bell = new SourceSound();
+        _name.Objects.Add(bell);
+        SceneCollection collected = _service.Collect(Scene, [_line, _name]);
+        Element picture = collected.Placed[0], sound = collected.Placed[1];
+        SceneInput volume = SceneInputOperations.Create(collected.Scene, [Bell(collected.Scene.Children[1]).Gain], Seconds(0));
+        SceneInputOperations.Link(volume, [Bell(collected.Scene.Children[1]).Gain]);
+        SetVolume(picture, 10);
+        SetVolume(sound, 20);
+        picture.IsEnabled.Value = false;
+        _harness.History.Commit("Setup");
+
+        Element[] both = [.. _service.Expand(Scene, picture).Elements.OrderBy(element => element.ZIndex.Value)];
+        Assert.Multiple(() =>
+        {
+            Assert.That(both.Select(element => element.IsEnabled.Value), Is.EqualTo(new[] { false, true }));
+            Assert.That(both[1].Objects.Select(obj => obj.IsEnabled.Value), Is.EqualTo(new[] { false, true }));
+            Assert.That(Bell(both[1]).Gain.Value, Is.EqualTo(20));
+        });
+
+        // The picture alone, once they are not linked any more.
+        _harness.History.Undo();
+        Scene.Groups.Clear();
+        Assert.That(_service.Expand(Scene, picture).Elements.SelectMany(element => element.Objects), Has.None.InstanceOf<Sound>());
+
+        static SourceSound Bell(Element element) => element.Objects.OfType<SourceSound>().Single();
+
+        void SetVolume(Element placed, float percent)
+        {
+            using var value = new PlacedSceneInput((IScenePlacement)placed.Objects[0], collected.Scene, volume, () => Seconds(3));
+            ((IProperty<float>)value.Value.GetValueProperties()[0]).Value = percent;
+        }
+    }
+
     private static MediaTime Seconds(double value) => MediaTime.FromSeconds(value);
 
     private static (string? Name, double Start, double Length, int Layer) Describe(Element element)

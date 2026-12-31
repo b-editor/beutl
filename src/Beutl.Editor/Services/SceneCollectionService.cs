@@ -171,11 +171,12 @@ internal sealed class SceneCollectionService(
         MediaTime shift = element.Start.Value - inner.FromWindowTime(((ITimeMappedSource)first).OffsetPosition.Value);
         MediaTime end = shift + inner.FromWindowTime(inner.Duration.Value);
         TimeRange shown = TimeRange.FromRange(element.Start.Value, end < element.Range.End ? end : element.Range.End);
-        bool hasPicture = placed.Any(static item => FindPlacement(item)?.Content is Drawable), hasSound = placed.Any(static item => FindPlacement(item)?.Content is Sound);
+        Element? picture = placed.FirstOrDefault(static item => FindPlacement(item)!.Value.Content is not Sound);
+        Element? sound = placed.FirstOrDefault(static item => FindPlacement(item)!.Value.Content is Sound);
         Element[] sources =
         [
             .. inner.Children.Where(child => child.Range.AddStart(shift).Intersects(shown)
-                && child.Objects.Any(obj => obj is Sound ? hasSound : hasPicture)),
+                && child.Objects.Any(obj => PlacementOf(obj) is not null)),
         ];
         bool hasLostSettings = inner.FrameSize.Value != scene.FrameSize.Value || placed.Any(item => HasSettings(item, inner, scene));
         ObjectRegenerator.Regenerate(sources, out Element[] copies);
@@ -185,12 +186,15 @@ internal sealed class SceneCollectionService(
         int row = placed.Min(static item => item.ZIndex.Value);
         history.ExecuteInTransaction(() =>
         {
-            var values = new Dictionary<Guid, (PlacedSceneInput Placed, IProperty[] Properties)>();
-            foreach (SceneInput input in inner.Inputs.Where(static input => input.Holder.Value is not null))
+            // Each placement has values of its own.
+            var values = new Dictionary<(Element Placement, Guid Holder), (PlacedSceneInput Placed, IProperty[] Properties)>();
+            foreach (Element item in new[] { picture, sound }.OfType<Element>())
             {
-                values.Add(
-                    input.Holder.Value!.Id.Value,
-                    (new PlacedSceneInput((IScenePlacement)first, inner, input, () => element.Start.Value), [.. input.GetValueProperties()]));
+                foreach (SceneInput input in inner.Inputs.Where(static input => input.Holder.Value is not null))
+                {
+                    var value = new PlacedSceneInput((IScenePlacement)FindPlacement(item)!.Value.Content, inner, input, () => element.Start.Value);
+                    values.Add((item, input.Holder.Value!.Id.Value), (value, [.. input.GetValueProperties()]));
+                }
             }
 
             var leaving = placed.ToHashSet();
@@ -199,23 +203,40 @@ internal sealed class SceneCollectionService(
                     && other.ZIndex.Value >= row && other.ZIndex.Value < row + rows)
                 || Enumerable.Range(row, rows).Any(scene.IsLayerLocked))
             {
-                new SceneRowInsertion(scene, row, rows, leaving).Apply();
+                var insertion = new SceneRowInsertion(scene, row, rows, leaving);
+                // In front of everything where something cannot make room.
+                if (insertion.CanApply) insertion.Apply();
+                else row = scene.GetFirstFreeLayer();
             }
 
             foreach ((Element source, Element copy) in sources.Zip(copies))
             {
                 Move(copy, shift, row - firstRow, scene);
-                // What was hidden or silent with its row stays so.
-                if (layers.ShouldSkip(source.ZIndex.Value, source.Objects.All(static obj => obj is Sound) ? CompositionTarget.Audio : CompositionTarget.Graphics))
+                foreach (EngineObject obj in copy.Objects.Where(obj => PlacementOf(obj) is null).ToArray())
+                    copy.RemoveObject(obj);
+                // What was hidden or silent, with its row or with the placement, stays so.
+                EngineObject[] off =
+                [
+                    .. copy.Objects.Where(obj => !IsOn(PlacementOf(obj)!)
+                        || layers.ShouldSkip(source.ZIndex.Value, obj is Sound ? CompositionTarget.Audio : CompositionTarget.Graphics)),
+                ];
+                if (off.Length == copy.Objects.Count)
                     copy.IsEnabled.Value = false;
+                else
+                    foreach (EngineObject obj in off) obj.IsEnabled.Value = false;
             }
 
             Add(scene, copies);
-            foreach (IExpressionProperty property in copies
-                         .SelectMany(static copy => ChildObjects.Walk(copy.Objects, static obj => obj is ProjectItem).OfType<CoreObject>())
-                         .SelectMany(static obj => obj.Properties).OfType<IExpressionProperty>().ToArray())
+            foreach ((EngineObject root, IExpressionProperty property) in copies.SelectMany(static copy => copy.Objects).SelectMany(static root =>
+                         ChildObjects.Walk(root, static obj => obj is ProjectItem).OfType<CoreObject>()
+                             .SelectMany(static obj => obj.Properties).OfType<IExpressionProperty>().Select(property => (root, property))).ToArray())
             {
-                if (!PropertyLinks.TryGetLink(property, out Guid id, out string? name) || !values.TryGetValue(id, out var value)) continue;
+                if (!PropertyLinks.TryGetLink(property, out Guid id, out string? name)
+                    || !values.TryGetValue((PlacementOf(root)!, id), out var value))
+                {
+                    continue;
+                }
+
                 int index = Array.FindIndex(value.Properties, other => other.Name == name);
                 if (index >= 0)
                     SceneInputOperations.Replace(property, value.Placed.Value.GetValueProperties()[index], element.Start.Value);
@@ -231,6 +252,10 @@ internal sealed class SceneCollectionService(
             boxes?.Apply();
         }, CommandNames.ExpandScene);
         return new SceneExpansion(copies, hasLostSettings);
+
+        Element? PlacementOf(EngineObject obj) => obj is Sound ? sound : picture;
+
+        static bool IsOn(Element item) => item.IsEnabled.Value && FindPlacement(item) is not { Content.IsEnabled.Value: false };
     }
 
     // Leaves what lies in the range.

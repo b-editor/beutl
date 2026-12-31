@@ -32,8 +32,16 @@ public partial class EditViewModel : IProjectScenes
         using (EditorService.SuppressProjectItemActivation())
         {
             Project project = Project;
-            CoreSerializer.StoreToUri(scene, scene.Uri!);
-            ProjectPersistence.AddItemAndPersist(project, scene);
+            try
+            {
+                CoreSerializer.StoreToUri(scene, scene.Uri!);
+                ProjectPersistence.AddItemAndPersist(project, scene);
+            }
+            catch
+            {
+                DeleteFiles(scene);
+                throw;
+            }
         }
     }
 
@@ -42,6 +50,11 @@ public partial class EditViewModel : IProjectScenes
     {
         using IDisposable open = ReserveProjectFiles();
         ProjectPersistence.RemoveItemAndPersist(Project, scene);
+        DeleteFiles(scene);
+    }
+
+    private static void DeleteFiles(Scene scene)
+    {
         foreach (Uri? uri in scene.Children.Select(static element => element.Uri).Append(scene.Uri))
         {
             if (uri is not { IsFile: true } || !File.Exists(uri.LocalPath)) continue;
