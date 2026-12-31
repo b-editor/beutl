@@ -64,10 +64,19 @@ public sealed class AgentHostViewToolsTests
         Assert.That(cleared["selectedElementIds"]!.AsArray(), Is.Empty);
         Assert.That(cleared["playheadFrame"]!.GetValue<long>(), Is.EqualTo(179));
 
+        // A scene that ends between two frames, and one that is shorter than a frame.
+        second.Duration.Value = MediaTime.FromSeconds(2.01);
+        Assert.That(await SeekToEndAsync(), Is.EqualTo(90));
+        second.Duration.Value = MediaTime.FromSeconds(0.01);
+        Assert.That(await SeekToEndAsync(), Is.EqualTo(30));
+
         AssertError(await client.CallToolAsync("show_in_editor", Target(second)), ErrorCode.ValidationRejected);
         AssertError(await client.CallToolAsync("show_in_editor",
             Target(first, ("timeSeconds", 1), ("elementIds", new[] { Id(early) }))), ErrorCode.StaleHandle);
         Assert.That(TestShell.Editor.SelectedTabItem.Value?.Context.Value, Is.SameAs(editor), "A refused call shows nothing.");
+
+        async Task<long> SeekToEndAsync()
+            => Success(await client.CallToolAsync("show_in_editor", Target(second, ("timeSeconds", 100))))["playheadFrame"]!.GetValue<long>();
     }
 
     [AvaloniaTest]

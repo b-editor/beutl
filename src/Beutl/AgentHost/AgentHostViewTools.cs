@@ -58,6 +58,8 @@ internal sealed class AgentHostViewTools(AgentSessionManager sessions, EditorSer
                     await editor.Player.Pause();
                     cancellationToken.ThrowIfCancellationRequested();
                     if (editor.IsDisposingOrDisposed || !editor.IsEnabled.Value) throw new SessionUnavailableException();
+                    // The user can have started a gesture meanwhile.
+                    if (editor.HistoryManager.IsEditing) throw new UserEditingException();
                     editor.SeekAndScroll(target);
                 }
 
@@ -96,11 +98,6 @@ internal sealed class AgentHostViewTools(AgentSessionManager sessions, EditorSer
         editors.SelectedTabItem.Value = tab;
     }
 
-    // The last frame of the scene is the last one that the preview shows.
     private static MediaTime KeepInScene(Scene scene, MediaTime time)
-    {
-        MediaTime start = scene.Start.Value;
-        MediaTime last = start + scene.Duration.Value - MediaTime.FromFrames(1, scene.GetFrameRate());
-        return time > last && last > start ? last : time < start ? start : time;
-    }
+        => BeutlAgentWorkspaceHost.ClampToFrames(time, scene.Start.Value, scene.Start.Value + scene.Duration.Value, scene.GetFrameRate());
 }
