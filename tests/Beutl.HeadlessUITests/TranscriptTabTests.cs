@@ -625,6 +625,9 @@ public class TranscriptTabTests
         tab.StopListening();
         await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Empty);
         Assert.That(tab.Layers, Is.EquivalentTo(new[] { 1, 2 }));
+        // What is still missing in these is what is listened to.
+        Assert.That(tab.Timeline.Clips.Select(static clip => clip.Element.Name.Value), Is.EquivalentTo(new[] { "Camera", "Guest" }));
+        Assert.That(tab.Timeline.Missing, Is.Not.Empty);
 
         string? GetTarget() => view.FindControl<Avalonia.Controls.TextBlock>("TargetText")!.Text;
         Button GetPart(string name) => button.GetVisualDescendants().OfType<Button>().Single(part => part.Name == name);
