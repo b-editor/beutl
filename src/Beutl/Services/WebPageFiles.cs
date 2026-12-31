@@ -32,6 +32,9 @@ internal static class WebPageFiles
             : FindNamed(page, folder.FullName);
     }
 
+    // Those that the page names, for a page whose folder is not its own.
+    public static IEnumerable<string> FindNamed(string page) => FindNamed(page, Path.GetDirectoryName(Path.GetFullPath(page))!);
+
     // The files of the folder that the page names, or a text that it names does.
     private static HashSet<string> FindNamed(string page, string folder)
     {

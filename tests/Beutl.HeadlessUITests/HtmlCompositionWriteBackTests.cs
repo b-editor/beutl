@@ -141,6 +141,72 @@ public sealed class HtmlCompositionWriteBackTests
         Assert.That(Named(editor, "scene-2").Start.Value, Is.EqualTo(MediaTime.FromSeconds(3.5)));
     }
 
+    // #6761: both scenes were tied to one page.
+    [AvaloniaTest]
+    public async Task A_scene_duplicated_in_another_shape_has_a_page_of_its_own()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "images"));
+        File.WriteAllText(Path.Combine(_folder, "images", "logo.svg"), "<svg/>");
+        EditViewModel editor = await OpenAsync("html-duplicate");
+        Named(editor, "intro").Length.Value = MediaTime.FromSeconds(2);
+        editor.HistoryManager.Commit();
+
+        await new SceneShapeCopier(TestShell.Editor).CopyAsync(editor.Scene, new Beutl.Media.PixelSize(1080, 1920), "9:16");
+        HeadlessTestHelpers.Settle();
+        var copy = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+        string page = HtmlCompositionElements.FindPaths(copy.Scene).Single(), before = File.ReadAllText(_file);
+        Assert.That(copy, Is.Not.SameAs(editor));
+        Assert.That(page, Is.EqualTo(Path.Combine(
+            Path.GetDirectoryName(copy.Scene.Uri!.LocalPath)!, "pages", Path.GetFileName(_folder), Path.GetFileName(_file))));
+        Assert.That(File.ReadAllText(page), Is.EqualTo(before).And.Contain("id=\"intro\" class=\"clip\" data-start=\"0\" data-duration=\"2\""));
+        Assert.That(File.Exists(Path.Combine(Path.GetDirectoryName(page)!, "images", "logo.svg")), Is.True, "The page needs what is around it.");
+
+        copy.HtmlCompositions!.ReconcileAll();
+        Assert.That(Clips(copy), Is.EqualTo(Clips(editor)), "The copy knows its elements again.");
+        Named(copy, "title").Start.Value = MediaTime.FromSeconds(1.5);
+        copy.HistoryManager.Commit();
+        copy.HtmlCompositions.Flush();
+        editor.HtmlCompositions!.ReconcileAll();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(page), Does.Contain("id=\"title\" class=\"clip\" data-start=\"1.5\""));
+            Assert.That(File.ReadAllText(_file), Is.EqualTo(before));
+            Assert.That(Named(editor, "title").Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        }
+
+        static (string, MediaTime, MediaTime)[] Clips(EditViewModel editor)
+            => [.. editor.Scene.Children.Select(element => (element.Name.Value, element.Start.Value, element.Length.Value)).Order()];
+    }
+
+    // The page lies in the folder of the project, beside other things. Its video is an element of Beutl's own.
+    [AvaloniaTest]
+    public async Task A_page_beside_a_project_is_copied_with_the_files_that_it_names()
+    {
+        File.WriteAllText(_file, Composition.Replace("Intro</section>", """
+            <img src="logo.svg"></section>
+              <video id="sea" class="clip" src="sea.mp4" data-start="5" data-duration="2" data-track-index="3" muted></video>
+            """, StringComparison.Ordinal));
+        foreach (string name in (string[])["logo.svg", "sea.mp4", "other.svg", "trip.bep"]) File.WriteAllText(Path.Combine(_folder, name), "");
+        EditViewModel editor = await OpenAsync("html-beside-a-project");
+
+        await new SceneShapeCopier(TestShell.Editor).CopyAsync(editor.Scene, new Beutl.Media.PixelSize(1080, 1920), "9:16");
+        HeadlessTestHelpers.Settle();
+
+        var copy = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+        string page = HtmlCompositionElements.FindPaths(copy.Scene).Single();
+        Assert.That(page, Is.Not.EqualTo(_file));
+        Assert.That(Directory.GetFiles(Path.GetDirectoryName(page)!).Select(Path.GetFileName), Is.EquivalentTo(new[] { "film.html", "logo.svg", "sea.mp4" }));
+        int count = copy.Scene.Children.Count;
+        copy.HtmlCompositions!.ReconcileAll();
+        Assert.That(copy.Scene.Children, Has.Count.EqualTo(count).And.Count.EqualTo(editor.Scene.Children.Count));
+        Assert.That(Video(copy), Is.EqualTo(Path.Combine(Path.GetDirectoryName(page)!, "sea.mp4")));
+        Assert.That(Video(editor), Is.EqualTo(Path.Combine(_folder, "sea.mp4")));
+
+        static string Video(EditViewModel editor)
+            => editor.Scene.Children.SelectMany(element => element.Objects).OfType<SourceVideo>().Single().Source.Value!.Uri.LocalPath;
+    }
+
     [AvaloniaTest]
     public async Task Going_back_over_several_steps_at_once_brings_the_html_back_as_it_was_and_saves_once()
     {
