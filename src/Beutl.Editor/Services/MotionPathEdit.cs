@@ -138,8 +138,24 @@ internal sealed class MotionPathEdit
         // With the values that they were added with, which are those of their own times.
         private readonly Dictionary<MotionPathKey, (KeyFrame<float> KeyFrame, float Value)> _added = [];
         private readonly HashSet<MotionPathKey> _written = [];
-        private AddedKeyFrames? _inserted;
         private bool _createdAnimation;
+
+        private readonly AddedKeyFrames _frames = new();
+
+        // The other axis may already have been fitted by the time the pointer moves far enough to add a key.
+        private readonly Dictionary<MotionPathKey, Easing> _easings = path.AllKeys
+            .Where(key => read(key) is null && readOther(key) is not null)
+            .ToDictionary(key => key, key => readOther(key)!.Easing.Value);
+
+        private void CopyEasing(MotionPathKey key, KeyFrame<float> frame)
+        {
+            if (!_easings.TryGetValue(key, out Easing? easing)) return;
+
+            // This axis was at rest, so a large share has no overshoot distance to preserve.
+            frame.Easing.Value = easing is SplineEasing spline && AddedKeyFrames.NeedsFit(spline)
+                ? SplitEasingFit.Fit(spline, [0], [1])
+                : easing.Copy();
+        }
 
         public void Apply(Dictionary<MotionPathKey, float> steps)
         {
@@ -156,6 +172,15 @@ internal sealed class MotionPathEdit
                 _written.Remove(key);
             }
 
+            // All of them before the first value, as the points moved together can share a part.
+            if (axis.Animation is { } animation)
+            {
+                foreach (MotionPathKey key in steps.Keys)
+                {
+                    if (read(key) is { } found) _frames.Hold(animation, found);
+                }
+            }
+
             foreach ((MotionPathKey key, float step) in steps)
             {
                 if ((read(key) ?? _added.GetValueOrDefault(key).KeyFrame) is not { } keyFrame) continue;
@@ -168,7 +193,7 @@ internal sealed class MotionPathEdit
                 if (read(key) is not null) _written.Add(key);
             }
 
-            _inserted?.FitEasings();
+            _frames.FitEasings();
         }
 
         public void Remove(MotionPathKey key)
@@ -194,7 +219,6 @@ internal sealed class MotionPathEdit
                 return;
             }
 
-            _inserted = new AddedKeyFrames();
             // Beyond its keyframes the value rests. The points there keep their place, as the new one moves alone.
             (MediaTime first, MediaTime last) = (animation.ToScene(animation.KeyFrames[0].KeyTime.Value), animation.ToScene(animation.KeyFrames[^1].KeyTime.Value));
             IEnumerable<MotionPathKey> resting = path.AllKeys.Where(key => read(key) is null
@@ -202,9 +226,9 @@ internal sealed class MotionPathEdit
             foreach (MotionPathKey key in resting.Union(missing))
             {
                 bool isBeyond = key.Time < first || key.Time > last;
-                if (_inserted.Add(animation, key.Time, logger, scene) is not KeyFrame<float> keyFrame) continue;
+                if (_frames.Add(animation, key.Time, logger, scene) is not KeyFrame<float> keyFrame) continue;
 
-                if (isBeyond && readOther(key) is { } beside) keyFrame.Easing.Value = beside.Easing.Value.Copy();
+                if (isBeyond) CopyEasing(key, keyFrame);
                 if (missing.Contains(key)) _added.Add(key, (keyFrame, keyFrame.Value.Value));
             }
         }
@@ -222,7 +246,7 @@ internal sealed class MotionPathEdit
                     KeyTime = { Value = animation.ToLocal(key.Time) },
                     Value = { Value = axis.Edited!.Value },
                 };
-                if (readOther(key) is { } beside) keyFrame.Easing.Value = beside.Easing.Value.Copy();
+                CopyEasing(key, keyFrame);
                 animation.KeyFrames.Add(keyFrame, out _);
                 if (missing.Contains(key)) _added.Add(key, (keyFrame, keyFrame.Value.Value));
             }
@@ -236,9 +260,12 @@ internal sealed class MotionPathEdit
                 _createdAnimation = false;
             }
 
+            // Back to what the drag began with first, so that a keyframe added after this splits the easings as they were.
+            foreach (MotionPathKey key in _written) read(key)!.Value.Value = _starts[key];
+            _written.Clear();
             foreach ((KeyFrame<float> keyFrame, float value) in _added.Values) keyFrame.Value.Value = value;
-            _inserted?.RemoveUnchanged();
-            _inserted = null;
+            _frames.FitEasings();
+            _frames.RemoveUnchanged();
             _added.Clear();
         }
     }

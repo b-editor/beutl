@@ -115,8 +115,10 @@ public partial class PlayerView
                 components.TransformValues(value => value + offset, _time);
                 _appliedDelta = delta;
             }
-            else if (!KeyFrameDeltaHelper.ApplyDelta(_keyFrames?.Previous, _keyFrames?.Next,
-                    _keyFrameStart.Previous, _keyFrameStart.Next, delta))
+            else if (_keyFrames is { } keys && KeyFrameDeltaHelper.ApplyDelta(keys.Previous, keys.Next,
+                         _keyFrameStart.Previous, _keyFrameStart.Next, delta))
+                keys.Easings.FitEasings();
+            else
                 property.Value = _valueStart + delta;
         }
 
@@ -141,6 +143,7 @@ public partial class PlayerView
             _drag = null;
             _moveUnbound = null;
             _editedProperty = null;
+            _keyFrames = null;
             if (pointer is not null && ReferenceEquals(pointer.Captured, view.framePanel))
                 pointer.Capture(null);
         }

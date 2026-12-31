@@ -5251,6 +5251,21 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Transcript_Layers" xml:space="preserve">
     <value>要转录的图层</value>
   </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>要转录: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>所有图层</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}、{1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}、{1} 等另外 {2} 个</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} 秒</value>
   </data>

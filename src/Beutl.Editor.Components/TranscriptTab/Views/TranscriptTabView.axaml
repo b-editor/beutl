@@ -47,6 +47,15 @@
             </Style>
         </ControlTheme>
     </UserControl.Resources>
+    <UserControl.Styles>
+        <!--  The theme has the accent color for a split button that is checked, which this one looks like.  -->
+        <Style Selector="SplitButton.accent /template/ Button">
+            <Setter Property="Tag" Value="checked" />
+        </Style>
+        <Style Selector="SplitButton.primaryDisabled /template/ Button#PART_PrimaryButton">
+            <Setter Property="IsEnabled" Value="False" />
+        </Style>
+    </UserControl.Styles>
     <Grid RowDefinitions="Auto,*,Auto,Auto">
         <controls:ToolTabBar x:Name="Bar">
             <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
@@ -94,6 +103,23 @@
                     <icons:FluentIcon Icon="SlideText" />
                 </controls:EmptyState.Icon>
             </controls:EmptyState>
+            <TextBlock x:Name="TargetText" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" FontSize="12"
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
+            <SplitButton x:Name="FirstButton" HorizontalAlignment="Center" Classes="accent" Content="{x:Static lang:Strings.Transcript_Transcribe}"
+                         Click="OnEmptyButtonClick">
+                <SplitButton.Flyout>
+                    <!--  It stays open while one picks. A press on the button closes it and starts.  -->
+                    <Flyout Placement="Bottom" OverlayDismissEventPassThrough="True" Opening="OnLayersOpening">
+                        <StackPanel Spacing="4" AutomationProperties.Name="{x:Static lang:Strings.Transcript_Layers}">
+                            <CheckBox x:Name="AllLayersBox" Content="{x:Static lang:Strings.Transcript_AllLayers}" Click="OnAllLayersClick" />
+                            <Separator />
+                            <ScrollViewer MaxHeight="224" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel x:Name="LayerBoxes" Margin="0,0,12,0" />
+                            </ScrollViewer>
+                        </StackPanel>
+                    </Flyout>
+                </SplitButton.Flyout>
+            </SplitButton>
             <ProgressBar x:Name="DownloadBar" Width="230" Height="4" Maximum="1" />
             <Button x:Name="EmptyButton" HorizontalAlignment="Center" Classes="accent" Click="OnEmptyButtonClick" />
         </StackPanel>

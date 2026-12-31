@@ -15,6 +15,31 @@ namespace Beutl.UnitTests.Engine.Expressions;
 [TestFixture]
 public class PropertyExpressionTests
 {
+    [TestCase(double.NaN)]
+    [TestCase(double.PositiveInfinity)]
+    [TestCase(double.NegativeInfinity)]
+    [TestCase(3.5)]
+    public void RequireFinite_checks_numbers_in_nullable_and_object_properties(double number)
+    {
+        using var scope = Assert.EnterMultipleScope();
+        Check((float)number);
+        Check(number);
+        Check<float?>((float)number);
+        Check<double?>(number);
+        Check<object>((float)number);
+        Check<object>(number);
+        Assert.That(ExpressionEvaluationState<float?>.RequireFinite(null), Is.Null);
+        Assert.That(ExpressionEvaluationState<object?>.RequireFinite(null), Is.Null);
+
+        void Check<T>(T value)
+        {
+            if (double.IsFinite(number))
+                Assert.That(ExpressionEvaluationState<T>.RequireFinite(value), Is.EqualTo(value), typeof(T).Name);
+            else
+                Assert.Throws<ExpressionException>(() => ExpressionEvaluationState<T>.RequireFinite(value), typeof(T).Name);
+        }
+    }
+
     [TestCase(false, "\"abc\"")]
     [TestCase(true, "\"abc\"")]
     [TestCase(false, "1 / (int)Time")]

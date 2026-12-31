@@ -5,14 +5,14 @@
 // value far off once the keyframe that was added takes another value.
 internal static class SplitEasingFit
 {
-    // The easing of a part that rose by oldRise when split was made and rises by newRise now, one for each number of the
+    // The easing of a part that rose by oldRise before and rises by newRise now, one for each number of the
     // value. The numbers share the easing, so one factor scales what the control points reach beyond the values of the two
     // keyframes: the one that comes closest to keeping each number's distance, which for one number is the old rise over
     // the new one. It is held within -1 to 1, so a part of one number that rises by less than it did keeps the split's
     // easing, turned over where it goes the other way now. It is held lower where a number would otherwise reach further
     // than the one that rose most did at the split, as a dragged point of a mesh whose other points move would. No control
-    // point lies further outside 0 to 1 than the split left it, and a later edit of the keyframe, which fits nothing again,
-    // finds no larger shares. split itself is the answer where nothing is left to change.
+    // point lies further outside 0 to 1 than it did, so a later edit of the keyframe finds no larger shares.
+    // split itself is the answer where nothing is left to change.
     public static SplineEasing Fit(SplineEasing split, IReadOnlyList<double> oldRise, IReadOnlyList<double> newRise)
     {
         double along = 0, length = 0, oldLargest = 0, newLargest = 0;
