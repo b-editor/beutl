@@ -1871,6 +1871,30 @@
   <data name="Paste_Description" xml:space="preserve">
     <value>Incolla i dati copiati.</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Incolla impostazioni</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Assegna agli elementi selezionati le impostazioni dell’elemento copiato, dei tipi incollati per ultimi.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Tutte</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Scegli impostazioni…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>Da {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Carattere</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Gli elementi bloccati non sono stati modificati.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Copia prima l’elemento di cui vuoi incollare le impostazioni.</value>
+  </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Rinomina l'elemento selezionato.</value>
   </data>

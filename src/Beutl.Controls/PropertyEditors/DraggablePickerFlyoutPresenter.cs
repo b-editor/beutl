@@ -43,6 +43,10 @@ public partial class DraggablePickerFlyoutPresenter : ContentControl
     [GeneratedStyledProperty]
     public partial bool ShowHideButtons { get; set; }
 
+    // What the main button does; OK without it.
+    [GeneratedStyledProperty]
+    public partial string? AcceptText { get; set; }
+
     // Moves the focus into the presenter once its flyout has opened.
     public virtual void FocusInitialElement()
     {

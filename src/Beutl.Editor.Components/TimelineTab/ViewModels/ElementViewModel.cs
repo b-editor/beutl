@@ -497,7 +497,7 @@ public sealed partial class ElementViewModel : IDisposable
 
     // What an item of the menu acts on that gives elements a value, such as a color: this element, and those that are selected
     // together with it. What is only linked with them keeps its own.
-    private IEnumerable<Element> SelectionOrSelf()
+    internal IEnumerable<Element> SelectionOrSelf()
     {
         var selection = Timeline.EditorContext.GetRequiredService<IEditorSelection>().SelectedElements;
         return selection.Contains(Model) ? selection : [Model];

@@ -11,6 +11,7 @@ using Beutl.Media.Source;
 namespace Beutl.Graphics;
 
 [Display(Name = nameof(GraphicsStrings.SourceVideo), ResourceType = typeof(GraphicsStrings))]
+[SettingKind(SettingKind.Speed)]
 [SuppressResourceClassGeneration]
 public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMappedSource
 {
@@ -23,6 +24,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     }
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_OffsetPosition), ResourceType = typeof(GraphicsStrings))]
+    [SettingKind(SettingKind.Content)]
     public IExpressionProperty<MediaTime> OffsetPosition { get; } = Property.CreateExpression<MediaTime>();
 
     [Display(Name = nameof(GraphicsStrings.Speed), ResourceType = typeof(GraphicsStrings))]

@@ -1871,6 +1871,30 @@
   <data name="Paste_Description" xml:space="preserve">
     <value>Wkleja skopiowane dane.</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Wklej ustawienia</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Nadaj zaznaczonym elementom ustawienia skopiowanego elementu, tych rodzajów, które wklejono ostatnio.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Wszystkie</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Wybierz ustawienia…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>Z: {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Znak</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Zablokowane elementy nie zostały zmienione.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Najpierw skopiuj element, którego ustawienia chcesz wkleić.</value>
+  </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Zmienia nazwę zaznaczonego elementu.</value>
   </data>

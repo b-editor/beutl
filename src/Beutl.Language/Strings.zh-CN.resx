@@ -1721,6 +1721,30 @@
   <data name="Paste_Description" xml:space="preserve">
     <value>粘贴复制的数据。</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>粘贴设置</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>将已复制元素的设置中与上次相同的项目粘贴到所选元素。</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>选择设置…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>来源：{0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>字符</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>已锁定的元素未更改。</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>请先复制要粘贴其设置的元素。</value>
+  </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>重命名所选项目。</value>
   </data>

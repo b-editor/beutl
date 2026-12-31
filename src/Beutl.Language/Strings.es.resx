@@ -1721,6 +1721,30 @@
   <data name="Paste_Description" xml:space="preserve">
     <value>Pegar los datos copiados.</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Pegar ajustes</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Dar a los elementos seleccionados los ajustes del elemento copiado, de los tipos pegados la última vez.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Todos</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Elegir ajustes…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>De {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Carácter</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Los elementos bloqueados no se modificaron.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Copie primero el elemento cuyos ajustes quiere pegar.</value>
+  </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Renombrar el elemento seleccionado.</value>
   </data>

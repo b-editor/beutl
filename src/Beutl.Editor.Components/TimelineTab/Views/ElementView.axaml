@@ -143,6 +143,7 @@
                                      InputGesture="{h:GetCommandGesture timeline.copy,
                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
                                      Text="{x:Static lang:Strings.Copy}" />
+                <ui:FAMenuFlyoutSubItem x:Name="pasteSettingsMenu" Text="{x:Static lang:Strings.PasteSettings}" />
                 <ui:FAMenuFlyoutItem x:Name="duplicate"
                                      usage:UsageTracking.Feature="Timeline.Duplicate"
                                      Click="Duplicate_Click"

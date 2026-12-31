@@ -26,6 +26,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
     string IFlowInputOperator.MissingInputMessage => MessageStrings.FlowInputMissingDrawable;
 
     [Display(Name = nameof(GraphicsStrings.DrawableTimeController_OffsetPosition), ResourceType = typeof(GraphicsStrings))]
+    [SettingKind(SettingKind.Content)]
     public IExpressionProperty<MediaTime> OffsetPosition { get; } = Property.CreateExpression<MediaTime>();
 
     [Display(Name = nameof(GraphicsStrings.Speed), ResourceType = typeof(GraphicsStrings))]

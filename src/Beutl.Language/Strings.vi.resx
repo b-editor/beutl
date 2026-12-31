@@ -1871,6 +1871,30 @@
   <data name="Paste_Description" xml:space="preserve">
     <value>Dán dữ liệu đã sao chép.</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Dán thiết lập</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Áp dụng cho các phần tử đã chọn những thiết lập của phần tử đã sao chép, theo các loại đã dán lần trước.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Tất cả</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Chọn thiết lập…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>Từ {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Ký tự</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Các phần tử bị khóa không được thay đổi.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Trước tiên, hãy sao chép phần tử có thiết lập bạn muốn dán.</value>
+  </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Đổi tên mục đã chọn.</value>
   </data>

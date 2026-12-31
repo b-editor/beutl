@@ -29,6 +29,9 @@
   <data name="PasteElement" xml:space="preserve">
     <value>Dán phần tử</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Dán thiết lập</value>
+  </data>
   <data name="MoveElement" xml:space="preserve">
     <value>Di chuyển phần tử</value>
   </data>

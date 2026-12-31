@@ -1871,6 +1871,30 @@
   <data name="Paste_Description" xml:space="preserve">
     <value>Вставить скопированные данные.</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Вставить настройки</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Передать выбранным элементам настройки скопированного элемента тех видов, которые вставлялись в последний раз.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Все</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Выбрать настройки…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>Из: {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Символ</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Заблокированные элементы не изменены.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Сначала скопируйте элемент, настройки которого нужно вставить.</value>
+  </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Переименовать выбранный объект.</value>
   </data>

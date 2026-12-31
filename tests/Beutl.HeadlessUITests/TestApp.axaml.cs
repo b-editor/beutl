@@ -70,6 +70,7 @@ public sealed class TestApp : Application
             .Add(() => Library)
             .Add(() => Templates)
             .Add(() => Tutorials)
+            .AddOwned(() => new Beutl.Editor.Services.CopiedElement())
             .Add<Beutl.Services.RemoteControlService>(() => RemoteControl)
             .Add(() => Palettes);
         ExtensionContext = new ExtensionContext(Services);
