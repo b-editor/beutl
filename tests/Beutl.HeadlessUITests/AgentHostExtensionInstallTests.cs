@@ -139,6 +139,84 @@ public sealed class AgentHostExtensionInstallTests
     }
 
     [AvaloniaTest]
+    public async Task Update_and_removal_wait_for_the_next_start_and_can_be_taken_back()
+    {
+        await TestReset.ResetShellAsync();
+        PackageIdentity package = NewPackage();
+        var newer = new PackageIdentity(package.Id, NuGetVersion.Parse("1.1.0"));
+        // The Store has the newer version. The older one comes from a file.
+        using var store = new PackageStore(newer, TestPackages.CreateExtensionNupkg(newer));
+        await using var app = CreateApplication(store, out EditorService editor);
+        await using var host = CreateHost(editor, _directory, "extension-change-token");
+        await host.StartAsync();
+        await using McpClient client = await ConnectAsync(host);
+        var target = new Dictionary<string, object?> { ["packageId"] = package.Id };
+        AssertError(await client.CallToolAsync("update_extension", target), "extension_not_installed");
+        AssertError(await client.CallToolAsync("uninstall_extension", target), "extension_not_installed");
+        Success(await client.CallToolAsync("install_extension", new Dictionary<string, object?> { ["path"] = WriteArchive(CreateToolPackage(package)) }));
+        var queue = app.GetResource<PackageChangesQueue>();
+
+        JsonObject update = Success(await client.CallToolAsync("update_extension", target));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(update["status"]!.GetValue<string>(), Is.EqualTo("scheduled"));
+            Assert.That(update["installedVersion"]!.GetValue<string>(), Is.EqualTo("1.0.0"));
+            Assert.That(update["version"]!.GetValue<string>(), Is.EqualTo("1.1.0"));
+            Assert.That(update["restartRequired"]!.GetValue<bool>(), Is.True);
+            Assert.That(queue.GetInstalls(), Is.EqualTo(new[] { newer }));
+            Assert.That(store.Downloads, Is.Zero, "The next start downloads it.");
+        });
+        JsonObject waiting = FindExtension(Success(await client.CallToolAsync("list_installed_extensions")), package.Id);
+        Assert.That(waiting["pendingInstallVersion"]!.GetValue<string>(), Is.EqualTo("1.1.0"));
+        Assert.That(waiting["loadedVersion"]!.GetValue<string>(), Is.EqualTo("1.0.0"));
+
+        // A removal takes the place of the update that waits.
+        JsonObject removal = Success(await client.CallToolAsync("uninstall_extension", target));
+        Assert.Multiple(() =>
+        {
+            Assert.That(removal["status"]!.GetValue<string>(), Is.EqualTo("scheduled"));
+            Assert.That(queue.GetInstalls(), Is.Empty);
+            Assert.That(queue.GetUninstalls(), Is.EqualTo(new[] { package }));
+            Assert.That(app.GetResource<PackageManager>().FindLoadedPackage(package.Id), Has.Length.EqualTo(1), "It works until then.");
+        });
+
+        Assert.That(Success(await client.CallToolAsync("cancel_extension_change", target))["status"]!.GetValue<string>(), Is.EqualTo("cancelled"));
+        Assert.That(queue.GetUninstalls(), Is.Empty);
+        Assert.That(Success(await client.CallToolAsync("cancel_extension_change", target))["status"]!.GetValue<string>(), Is.EqualTo("no_pending_change"));
+        await UnloadAsync(app, package);
+    }
+
+    [AvaloniaTest]
+    public async Task Update_to_what_is_installed_changes_nothing()
+    {
+        await TestReset.ResetShellAsync();
+        PackageIdentity package = NewPackage();
+        using var store = new PackageStore(package, CreateToolPackage(package))
+        {
+            Intercept = static uri => uri.AbsolutePath.EndsWith("/releases/9.9.9", StringComparison.Ordinal)
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : null,
+        };
+        await using var app = CreateApplication(store, out EditorService editor);
+        await using var host = CreateHost(editor, _directory, "extension-current-token");
+        await host.StartAsync();
+        await using McpClient client = await ConnectAsync(host);
+        var target = new Dictionary<string, object?> { ["packageId"] = package.Id };
+        Success(await client.CallToolAsync("install_extension", target));
+
+        JsonObject update = Success(await client.CallToolAsync("update_extension", target));
+        target["version"] = "9.9.9";
+        CallToolResult unknown = await client.CallToolAsync("update_extension", target);
+
+        Assert.That(update["status"]!.GetValue<string>(), Is.EqualTo("up_to_date"));
+        Assert.That(update["restartRequired"]!.GetValue<bool>(), Is.False);
+        AssertError(unknown, "extension_not_found");
+        Assert.That(app.GetResource<PackageChangesQueue>().GetInstalls(), Is.Empty);
+        await UnloadAsync(app, package);
+    }
+
+    [AvaloniaTest]
     [TestCase("corrupt", "extension_install_failed")]
     [TestCase("hash", "extension_install_failed")]
     [TestCase("api", "extension_incompatible")]
