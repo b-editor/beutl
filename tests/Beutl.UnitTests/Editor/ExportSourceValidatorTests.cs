@@ -2233,12 +2233,15 @@ public sealed class ExportSourceValidatorTests
         var sound = new SceneSound();
         root.Children.Add(ElementWith(_root, sound, MediaTime.Zero, MediaTime.FromSeconds(4)));
         sound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(root, inner);
-        Assert.That(Sources(root, 0, 4), Is.EqualTo(new[] { sceneFile }));
+        Assert.That(HeardSources(), Is.EqualTo(new[] { sceneFile }));
 
         var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = SoundDrawable(placedFile) } };
         value.PropertyNames.Add(nameof(SourceSound.Source));
         sound.InputValues.Add(value);
-        Assert.That(Sources(root, 0, 4), Is.EqualTo(new[] { placedFile }));
+        Assert.That(HeardSources(), Is.EqualTo(new[] { placedFile }));
+
+        string[] HeardSources()
+            => [.. ExportSourceValidator.CollectRenderableSources(root, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4)), false, true)];
     }
 
     // The keyframes of a placement's value count from the start of its element, whatever part of the scene it shows.
