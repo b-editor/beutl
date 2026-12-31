@@ -15,6 +15,7 @@ using Beutl.Editor.Components.TranscriptTab.ViewModels;
 using Beutl.Editor.Components.TranscriptTab.Views;
 using Beutl.Editor.Services;
 using Beutl.Editor.Services.Captions;
+using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
@@ -23,6 +24,7 @@ using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.RuntimeComponents;
+using Beutl.Serialization;
 using Beutl.Speech;
 using Beutl.Speech.Editing;
 using Beutl.Testing.Headless;
@@ -156,6 +158,31 @@ public class TranscriptTabTests
         host.Editor.HistoryManager.Undo();
         await HeadlessTestHelpers.WaitUntilAsync(() => host.CutWords.Length == 0);
         Assert.That(host.Sounds, Has.Length.EqualTo(1));
+    }
+
+    [AvaloniaTest]
+    public async Task AnEarlierVersionOfTheProject_HasItsWords()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnSave: true, autoCommitOnClose: false, useLfsWhenAvailable: false);
+        await using Host host = await Host.OpenAsync();
+        foreach (Element element in host.Editor.Scene.Children)
+            element.Uri = UriHelper.CreateFromPath(Path.Combine(TestShell.ProjectRoot(host.Editor), $"{element.Id.Value:N}.belm"));
+        Assert.That(await GitTestSupport.InitializeCurrentProjectAsync(
+            TestShell.Project.CurrentProject.Value!, static _ => Task.FromResult<GitIdentity?>(new GitIdentity("Test", "test@example.invalid"))), Is.True);
+        string first = (await TestShell.VersionControl.CurrentService!.GetHistoryAsync(0, 1, CancellationToken.None)).Single().Sha;
+        string heard = host.Text;
+        host.Change(static known => known.Replace([known.Words[0]], [known.Words[0] with { Text = "ところで、" }]));
+        await TestShell.MainViewModel.MenuBar.SaveAll.ExecuteAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => host.Text != heard);
+        host.Model.Dispose();
+
+        TestShell.VersionControl.ConfirmRestoreAsync = static _ => Task.FromResult(true);
+        Assert.That(await TestShell.VersionControl.RestoreAsync(first), Is.True);
+
+        TestShell.Editor.ActivateTabItem(TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single());
+        HeadlessTestHelpers.Settle();
+        host.View.DataContext = new TranscriptTabViewModel((EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value);
+        await HeadlessTestHelpers.WaitUntilAsync(() => host.Text == heard);
     }
 
     [AvaloniaTest]

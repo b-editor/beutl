@@ -167,6 +167,7 @@ internal sealed class ProjectChangeDetector
         string name = path[(path.LastIndexOf('/') + 1)..];
         return ProjectPathRules.DocumentExtensions.Any(extension => name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
                || name.EndsWith(ProjectColorPaletteFile.Suffix, StringComparison.Ordinal)
+               || ProjectTranscriptFiles.IsTranscript(name)
                || name is MediaFingerprintFile.FileName or ".gitignore" or ".gitattributes";
     }
 

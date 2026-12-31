@@ -1,7 +1,13 @@
 ﻿using System.Collections.Immutable;
+using System.Globalization;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+using Beutl.Editor;
 using Beutl.Logging;
+using Beutl.Serialization;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Speech;
@@ -158,47 +164,73 @@ public sealed record Transcript(ImmutableArray<SpeechRange> Ranges, ImmutableArr
 }
 
 [JsonSerializable(typeof(Transcript))]
+[JsonSerializable(typeof(TranscriptFileVersion))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
 internal sealed partial class TranscriptJson : JsonSerializerContext;
+
+internal sealed record TranscriptFileVersion(int Version);
+
+// What a file says. Nobody writes over one that is kept: a later version of Beutl has made it, or it cannot be read right now.
+internal readonly record struct TranscriptFile(Transcript? Transcript, bool IsKept = false);
 
 // The transcripts of the media of a project, one file for each, named by what is in the media. A moved file keeps its own. They come with
 // projects that others made, so nothing in them is taken for granted.
 internal static class TranscriptFiles
 {
-    private const string FolderName = "transcripts";
+    // What this version reads and writes. A change that it could not read raises it.
+    private const int CurrentVersion = 1;
     // Weeks of speech.
     private const long MaxLength = 256 * 1024 * 1024;
     // In seconds, far more than a media file has and little enough for every time that is worked out from it.
     private const double MaxTime = 10_000_000;
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(TranscriptFiles).FullName!);
-
-    // Null where a link would have files written outside of the project.
-    private static string? GetPath(string project, string key)
+    // Words stay readable in the version history.
+    private static readonly TranscriptJson s_json = new(new JsonSerializerOptions(TranscriptJson.Default.Options)
     {
-        string own = Path.Combine(project, ".beutl");
-        string folder = Path.Combine(own, FolderName);
-        return new DirectoryInfo(own).LinkTarget == null && new DirectoryInfo(folder).LinkTarget == null
-            ? Path.Combine(folder, key + ".json")
-            : null;
-    }
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    });
 
-    public static Transcript? Read(string project, string key)
+    // By which it is known whether somebody else has written the file, such as the version history. The default for one that is not there.
+    public static FileStamp GetStamp(string project, string key)
+        => ProjectTranscriptFiles.GetPath(project, key) is { } path ? FileStamp.Of(path) : default;
+
+    // Null for one that nobody can read right now.
+    public static TranscriptFile? Read(string project, string key)
     {
         try
         {
-            if (GetPath(project, key) is not { } path || new FileInfo(path) is not { Exists: true, LinkTarget: null, Length: <= MaxLength })
-                return null;
-            using FileStream stream = File.OpenRead(path);
-            Transcript? read = JsonSerializer.Deserialize(stream, TranscriptJson.Default.Transcript);
+            if (ProjectTranscriptFiles.GetPath(project, key) is not { } path || new FileInfo(path) is not { Exists: true, LinkTarget: null, Length: <= MaxLength })
+                return new TranscriptFile(null);
+            byte[] text;
+            // Whoever replaces the file meanwhile, such as Git, is not held up.
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                text = new byte[stream.Length];
+                stream.ReadExactly(text);
+            }
+
+            // Some editors begin a file with a byte order mark.
+            ReadOnlySpan<byte> json = text.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? text.AsSpan(Encoding.UTF8.Preamble.Length) : text;
+            if (JsonSerializer.Deserialize(json, s_json.TranscriptFileVersion) is { Version: > CurrentVersion })
+            {
+                s_logger.LogWarning("A transcript is from a later version of Beutl, so it is left as it is");
+                return new TranscriptFile(null, IsKept: true);
+            }
+
+            Transcript? read = JsonSerializer.Deserialize(json, s_json.Transcript);
             if (read is { Cuts.IsDefault: true })
                 read = read with { Cuts = [] };
             if (read is { Subtitles.IsDefault: true })
                 read = read with { Subtitles = [] };
-            return read != null && IsValid(read) ? read : null;
+            return new TranscriptFile(read != null && IsValid(read) ? read : null);
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
             // It is made again.
+            return new TranscriptFile(null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
             return null;
         }
     }
@@ -206,41 +238,37 @@ internal static class TranscriptFiles
     // One that cannot be written, as in a project that is read-only, is there until Beutl is closed.
     public static void Write(string project, string key, Transcript transcript)
     {
-        string? temporary = null;
         try
         {
-            if (GetPath(project, key) is not { } path)
+            if (ProjectTranscriptFiles.GetPath(project, key) is not { } path)
                 return;
-            string folder = Path.GetDirectoryName(path)!;
-            Directory.CreateDirectory(folder);
-            // A name that nobody can know, as a link of that name would have another file overwritten.
-            string work = Path.Combine(folder, $"{key}.{Guid.NewGuid():N}.tmp");
-            using (var stream = new FileStream(work, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                temporary = work;
-                JsonSerializer.Serialize(stream, transcript, TranscriptJson.Default.Transcript);
-            }
-
-            File.Move(work, path, overwrite: true);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            byte[] text = ToBytes(transcript);
+            JsonHelper.WriteAtomically(path, writer => writer.WriteRawValue(text, skipInputValidation: true), journal: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             s_logger.LogWarning(ex, "A transcript could not be saved with its project");
-            Delete(temporary);
         }
     }
 
-    private static void Delete(string? path)
+    // Each word has a line of its own, so that the version history keeps and shows only what has changed.
+    private static byte[] ToBytes(Transcript transcript)
     {
-        try
-        {
-            if (path != null)
-                File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            s_logger.LogWarning(ex, "The rest of an unsaved transcript could not be deleted");
-        }
+        var text = new StringBuilder("{\n");
+        text.Append(CultureInfo.InvariantCulture, $"  \"version\": {CurrentVersion}");
+        if (transcript.Language is { } language)
+            text.Append(",\n  \"language\": ").Append(JsonSerializer.Serialize(language, s_json.String));
+        Add("ranges", transcript.Ranges, s_json.SpeechRange);
+        Add("words", transcript.Words, s_json.SpeechWord);
+        Add("cuts", transcript.Cuts, s_json.SpeechRange);
+        Add("subtitles", transcript.Subtitles, s_json.SpeechSubtitle);
+        return Encoding.UTF8.GetBytes(text.Append("\n}\n").ToString());
+
+        void Add<T>(string name, ImmutableArray<T> items, JsonTypeInfo<T> type)
+            => text.Append(",\n  \"").Append(name).Append("\": [")
+                .AppendJoin(',', items.Select(item => "\n    " + JsonSerializer.Serialize(item, type)))
+                .Append(items.IsEmpty ? "]" : "\n  ]");
     }
 
     // In the order of time, as everything that reads it expects.

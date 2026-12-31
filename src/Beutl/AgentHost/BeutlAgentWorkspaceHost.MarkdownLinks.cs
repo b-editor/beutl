@@ -179,7 +179,8 @@ internal sealed partial class BeutlAgentWorkspaceHost
         return null;
     }
 
-    private static MediaTime ClampToFrames(MediaTime time, MediaTime start, MediaTime end, Rational rate)
+    // The frame nearest to time among those between start and end.
+    internal static MediaTime ClampToFrames(MediaTime time, MediaTime start, MediaTime end, Rational rate)
     {
         if (end <= start) return start;
         var first = start.ToFrame(rate, MidpointRounding.ToPositiveInfinity);

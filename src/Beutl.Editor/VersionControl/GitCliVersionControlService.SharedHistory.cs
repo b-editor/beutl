@@ -114,7 +114,8 @@ internal sealed partial class GitCliVersionControlService
     private static bool IsSharedDocument(string path)
         => ProjectPathRules.DocumentExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
            || Path.GetFileName(path) == MediaFingerprintFile.FileName
-           || path.EndsWith(ProjectColorPaletteFile.Suffix, StringComparison.OrdinalIgnoreCase);
+           || path.EndsWith(ProjectColorPaletteFile.Suffix, StringComparison.OrdinalIgnoreCase)
+           || ProjectTranscriptFiles.IsTranscript(path);
 
     private static string GetWorktreePath(RepositoryInfo repository, string path)
         => Path.Combine(repository.RepoRoot, path.Replace('/', Path.DirectorySeparatorChar));

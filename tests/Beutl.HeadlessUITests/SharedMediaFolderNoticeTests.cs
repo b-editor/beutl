@@ -277,9 +277,7 @@ public sealed class SharedMediaFolderNoticeTests
         TopLevel? previousTopLevel = AppHelper.OverrideTopLevel;
         try
         {
-            // Registering starts git in the folder; wait for it, or Windows may refuse to move the folder. Do not move
-            // this wait down to the move: the added time lets the editor's background scan validate the file before it
-            // moves, and that scan then does not report it missing.
+            // Registering starts git in the folder; wait for it, or Windows may refuse to move the folder.
             await Service.RefreshRemotesAsync(CancellationToken.None);
             var (project, _, firstEditor) = await TestShell.OpenNewSceneAsync("SharedNoticeClosed", reset: false);
             Assert.That((await TestShell.AddElementAsync(firstEditor,
@@ -305,6 +303,8 @@ public sealed class SharedMediaFolderNoticeTests
             Assert.That(await firstEditor.SaveAsync(), Is.True);
             await TestShell.WaitForAutoSavesAsync(firstEditor);
             await firstEditor.WaitForMediaFingerprintsAsync();
+            // #6764: a file that this check has found was not looked for again.
+            await firstEditor.WaitForMissingMediaAsync();
             Directory.Move(footage, moved);
 
             EditorTabItem firstTab = TestShell.Editor.SelectedTabItem.Value!;
@@ -347,6 +347,44 @@ public sealed class SharedMediaFolderNoticeTests
             window?.Close();
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
+            if (Directory.Exists(work)) TestFolders.Delete(work);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_folder_that_moves_while_its_project_is_open_is_noticed_on_the_way_back_to_Beutl()
+    {
+        string work = Directory.CreateDirectory(
+            Path.Combine(BeutlHomeIsolation.CurrentHome!, "shared-notice-back-" + Guid.NewGuid().ToString("N"))).FullName;
+        string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+        string media = WritePng(Path.Combine(footage, "logo.png"));
+        string moved = Path.Combine(work, "moved-footage");
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1, withViews: true);
+        GlobalConfiguration configuration = TestShell.Configuration;
+        configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+        try
+        {
+            // Registering starts git in the folder; wait for it, or Windows may refuse to move the folder.
+            await Service.RefreshRemotesAsync(CancellationToken.None);
+            await TwoMainWindows.OpenProjectAsync(windows[0], TwoMainWindows.WriteProject("shared-back"));
+            EditViewModel editor = TwoMainWindows.EditorOf(windows[0]);
+            Assert.That((await TestShell.AddElementAsync(editor,
+                () => new SourceImage { Source = { Value = ImageSource.Open(media) } },
+                MediaTime.Zero, MediaTime.FromSeconds(1))).IsSuccess, Is.True);
+            await editor.WaitForMediaFingerprintsAsync();
+            await editor.WaitForMissingMediaAsync();
+            Assert.That(windows.NotificationsIn(windows[0]), Has.None.EqualTo(Strings.SharedMediaFolder));
+
+            Directory.Move(footage, moved);
+            windows.Use(windows[0]);
+            await HeadlessTestHelpers.WaitUntilAsync(() => windows.NotificationsIn(windows[0]).Contains(Strings.SharedMediaFolder));
+            Directory.Move(moved, footage);
+            windows.Use(windows[0]);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !windows.NotificationsIn(windows[0]).Contains(Strings.SharedMediaFolder));
+        }
+        finally
+        {
+            configuration.EditorConfig.SharedMediaFolders.Remove("footage");
             if (Directory.Exists(work)) TestFolders.Delete(work);
         }
     }

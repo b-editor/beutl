@@ -101,7 +101,7 @@ internal sealed class ProjectWriter
         var used = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (RemoteComputerProjectDocument document in _version.Documents)
         {
-            if (!document.Text.Contains(RemoteComputerProjectVersion.Scheme, StringComparison.Ordinal)) continue;
+            if (!CanNameSources(document)) continue;
 
             JsonStrings.Replace(Encoding.UTF8.GetBytes(document.Text), text =>
             {
@@ -199,6 +199,10 @@ internal sealed class ProjectWriter
         return portable.Length == 0 ? "file" : PortableFileName.IsWindowsReservedName(portable) ? $"_{portable}" : portable;
     }
 
+    // A transcript has what somebody says, which names nothing.
+    private static bool CanNameSources(RemoteComputerProjectDocument document)
+        => document.Text.Contains(RemoteComputerProjectVersion.Scheme, StringComparison.Ordinal) && !ProjectTranscriptFiles.IsTranscript(document.Path);
+
     // The source that a text of a document names.
     private static (string Id, string Name)? Parse(string text)
     {
@@ -244,7 +248,8 @@ internal sealed class ProjectWriter
         transaction.Commit();
     }
 
-    // Whatever a document says, only what Beutl itself writes into the folder of the project is ever deleted.
+    // Whatever a document says, only what Beutl itself writes into the folder of the project is ever deleted. Transcripts stay, as an earlier
+    // version of Beutl does not send them, and they take long to make.
     private bool IsPart(string file)
         => SharedMediaFolders.IsBelow(_folder, file) && (Path.GetExtension(file).ToLowerInvariant() is ".scene" or ".belm"
             || Path.GetFileName(file) == MediaFingerprintFile.FileName || file == ProjectColorPaletteFile.GetPath(_projectFile));
@@ -292,7 +297,7 @@ internal sealed class ProjectWriter
     private byte[] Localize(RemoteComputerProjectDocument document)
     {
         byte[] text = Encoding.UTF8.GetBytes(document.Text);
-        if (!document.Text.Contains(RemoteComputerProjectVersion.Scheme, StringComparison.Ordinal)) return text;
+        if (!CanNameSources(document)) return text;
 
         Uri uri = UriHelper.CreateFromPath(GetDocumentPath(document.Path));
         return JsonStrings.Replace(text, reference => Parse(reference) is var (id, _)

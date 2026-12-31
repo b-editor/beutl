@@ -12,12 +12,11 @@ public class NodeMemberViewModel : IDisposable
     {
         if (nodeMember is NodeMember nodeMemberObj)
         {
-            Name = nodeMemberObj.Display.GetObservable().Skip(1)
-                .Select(_ => nodeMemberObj.Display.Value?.GetName()
-                    ?? nodeMemberObj.Name.Value
-                    ?? string.Empty)
-                .ToReadOnlyReactiveProperty(
-                    nodeMemberObj.Display.Value?.GetName() ?? nodeMemberObj.Name.Value ?? string.Empty)!;
+            string GetLabel() => nodeMemberObj.Display.Value?.GetName() ?? nodeMemberObj.Name.Value ?? string.Empty;
+            Name = nodeMemberObj.Display.GetObservable().Skip(1).Select(static _ => 0)
+                .Merge(nodeMemberObj.Name.GetObservable().Skip(1).Select(static _ => 0))
+                .Select(_ => GetLabel())
+                .ToReadOnlyReactiveProperty(GetLabel())!;
         }
         else
         {

@@ -917,6 +917,9 @@ one gets what it lacks by itself. Only a linked computer gets the capability.
   (`isAsked`).
 - **Taking in:** Beutl writes a version into the folder only while no window has the project, and all documents or none. It
   keeps the version before for as long as the next one, so that the user can go back.
+- **Transcripts:** what is said in the media, with the words that a user has corrected, is a document for each media file
+  (`transcripts/*.transcript.json`). A computer never deletes one because a version lacks it: an earlier version of Beutl does
+  not send them.
 - **Both have changed something:** nothing happens until the user chooses one version on either computer. The chosen one gets
   a higher number than both, so it is news for everyone. It names what it took the place of in `replaced`, and a computer that
   has such a version keeps it, in the history of the project or as another project, before it takes in the chosen one.

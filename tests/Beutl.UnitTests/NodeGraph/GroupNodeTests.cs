@@ -1,8 +1,10 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Nodes;
+using Beutl.Animation;
 using Beutl.Collections;
 using Beutl.Editor.Services;
 using Beutl.NodeGraph;
+using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Group;
 using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.NodeGraph.Nodes.Utilities;
@@ -156,6 +158,114 @@ public class GroupNodeTests
 
         Assert.That(led.Property!.GetValue(), Is.EqualTo(both ? 5 : 0));
         Assert.That(loop.Count.Property!.GetValue(), Is.EqualTo(6));
+    }
+
+    // #6766: opening a loop gave its own port the animation and the link of an input led out with the name of that port.
+    // The port outside can also have another name than the one inside.
+    [Test]
+    public void ASavedLoopOpensWithThePortsItWasSavedWith(
+        [Values] bool replay, [Values("led", "own", "both", "none")] string animated, [Values("led", "own", "both", "none")] string linked)
+    {
+        ShaderLoopNode loop = replay ? new ShaderReplayNode() : new ShaderRepeatNode();
+        INodeMember own = loop is ShaderRepeatNode repeat ? repeat.Count : ((ShaderReplayNode)loop).StepsPerSecond;
+        loop.Group.Value.Input.Value!.Items.Add(replay
+            ? new GroupInput.GroupInputPort<double> { Name = { Value = own.Name.Value } }
+            : new GroupInput.GroupInputPort<int> { Name = { Value = own.Name.Value } });
+        INodeMember led = loop.Items.First(port => port.Name.Value == own.Name.Value);
+        if (animated == "none") led.Name.Value = "Caption";
+        var graph = new GraphModel();
+        graph.Nodes.Add(loop);
+        foreach ((INodeMember port, string name, int value) in new[] { (led, "led", 5), (own, "own", 3) })
+        {
+            if (replay) SetValue<double>(port, value, animated == name || animated == "both");
+            else SetValue<int>(port, value, animated == name || animated == "both");
+            if (linked != name && linked != "both") continue;
+            graph.Connect((IInputPort)port, replay ? NodeGraphTestHelpers.Source(graph, 1d) : NodeGraphTestHelpers.Source(graph, 1));
+        }
+
+        string saved = CoreSerializer.SerializeToJsonString(graph);
+
+        string text = saved;
+        for (int i = 0; i < 2; i++)
+        {
+            text = CoreSerializer.SerializeToJsonString(
+                (GraphModel)CoreSerializer.DeserializeFromJsonObject(JsonNode.Parse(text)!.AsObject(), typeof(GraphModel)));
+            Assert.That(text, Is.EqualTo(saved));
+        }
+
+        static void SetValue<T>(INodeMember port, int value, bool isAnimated)
+            where T : struct, System.Numerics.INumber<T>
+        {
+            var property = (NodePropertyAdapter<T>)port.Property!;
+            property.SetValue(T.CreateChecked(value));
+            if (!isAnimated) return;
+            var animation = new KeyFrameAnimation<T>();
+            animation.KeyFrames.Add(new KeyFrame<T> { Value = { Value = T.CreateChecked(value + 10) }, KeyTime = { Value = MediaTime.FromSeconds(1) } });
+            property.Animation = animation;
+        }
+    }
+
+    // #6753: a document that adds a group with its inner graph gave the entries to the first ports, whatever they named.
+    [Test]
+    public void AnEntryOfANewGroupGoesToThePortItNames(
+        [Values(typeof(GroupNode), typeof(ShaderRepeatNode), typeof(ShaderReplayNode))] Type type, [Values] bool typed)
+    {
+        GroupNode original = CreateGroupWithThreeInputs(type);
+        INodeMember named = original switch
+        {
+            ShaderRepeatNode repeat => repeat.Count,
+            ShaderReplayNode replay => replay.StepsPerSecond,
+            _ => original.Items[^2],
+        };
+        JsonObject json = CoreSerializer.SerializeToJsonObject(original);
+        var entry = new JsonObject { ["Name"] = named.Name.Value, ["Setter"] = 8 };
+        var id = Guid.NewGuid();
+        if (typed)
+        {
+            entry.WriteDiscriminator(named.GetType());
+            entry["Id"] = id.ToString();
+        }
+
+        json["Items"] = new JsonArray(entry);
+        var added = (GroupNode)CoreSerializer.DeserializeFromJsonObject(json, type);
+
+        Assert.That(added.Items.Select(port => (port.Name.Value, port.GetType())),
+            Is.EqualTo(original.Items.Select(port => (port.Name.Value, port.GetType()))));
+        INodeMember written = added.Items[original.Items.IndexOf(named)];
+        Assert.That(written.Property!.GetValue(), Is.EqualTo(8));
+        Assert.That(added.Items.Where(port => port != written).Select(port => port.Property?.GetValue()), Has.None.EqualTo(8));
+        Assert.That(added.Items.Select(port => port.Id.Value), Is.Unique);
+        if (typed) Assert.That(written.Id.Value, Is.EqualTo(id));
+    }
+
+    // #6753: the same for a group that stays, as when another copy of the project has removed the input S.
+    [Test]
+    public void EntriesOfAGroupThatStaysGoToThePortsTheyName([Values] bool byId)
+    {
+        GroupNode group = CreateGroupWithThreeInputs(typeof(GroupNode));
+        Guid[] ids = [.. group.Items.Select(port => port.Id.Value)];
+        JsonObject Entry(INodeMember port, int value)
+            => new() { [byId ? "Id" : "Name"] = byId ? port.Id.Value.ToString() : port.Name.Value, ["Setter"] = value };
+
+        CoreSerializer.PopulateFromJsonObject(group,
+            new JsonObject { ["Items"] = new JsonArray(Entry(group.Items[1], 51), Entry(group.Items[2], 52)) });
+
+        Assert.That(group.Items.Select(port => (port.Id.Value, port.Name.Value, port.Property!.GetValue())),
+            Is.EqualTo(new (Guid, string, object?)[] { (ids[0], "S", 40f), (ids[1], "Gain", 51f), (ids[2], "Last", 52f) }));
+    }
+
+    // With the inputs S, Gain and Last, whose values are 40, 41 and 42.
+    private static GroupNode CreateGroupWithThreeInputs(Type type)
+    {
+        GroupNode group = CreateAttachedGroup((GroupNode)Activator.CreateInstance(type)!);
+        if (group.Group.Value.Input.Value is null) group.Group.Value.Nodes.Add(new GroupInput());
+        foreach (string name in (string[])["S", "Gain", "Last"])
+        {
+            group.Group.Value.Input.Value!.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = name } });
+            group.Items.Single(port => port.Name.Value == name).Property!.SetValue(40f + Array.IndexOf(["S", "Gain", "Last"], name));
+        }
+
+        return group;
     }
 
     [Test]
@@ -406,6 +516,93 @@ public class GroupNodeTests
         AssertMirrors(group, output, input);
     }
 
+    // #6767: reading the links of a saved group gave each port the name of the inner one again.
+    [Test]
+    public void ARenamedPortKeepsItsName(
+        [Values(typeof(GroupNode), typeof(ShaderRepeatNode), typeof(ShaderReplayNode))] Type type, [Values] bool outputSide)
+    {
+        GroupNode group = CreateAttachedGroup((GroupNode)Activator.CreateInstance(type)!);
+        GraphModel inside = group.Group.Value;
+        if (group is not ShaderLoopNode)
+        {
+            inside.Nodes.Add(new GroupOutput());
+            inside.Nodes.Add(new GroupInput());
+        }
+
+        var random = new RandomSingleNode();
+        inside.Nodes.Add(random);
+        using var harness = new HistoryHarness(group);
+        var service = new NodeGraphMutationService(harness.History);
+        INodePort inner = outputSide ? random.Value : random.Maximum;
+        (string, string?) named = (inner.Name.Value, inner.Display.Value?.GetName());
+        GraphNode owner = Boundary(group);
+        Assert.That(service.TryConnect(inside, owner, null, random, inner), Is.EqualTo(NodeConnectOutcome.PortAdded));
+        Assert.That(named.Item2, Is.Not.Null);
+        Assert.That(Labels(group), Is.EqualTo(new[] { named, named }));
+        Assert.That(Labels(Reload(group)), Is.EqualTo(new[] { named, named }), "The label is not in the file.");
+
+        // The label of the inner port would hide the new name.
+        (string, string?) renamed = ("Speed", null);
+        service.RenamePort((INodePort)owner.Items[^1], "Speed");
+        Assert.That(Labels(group), Is.EqualTo(new[] { renamed, renamed }));
+        harness.History.Undo();
+        Assert.That(Labels(group), Is.EqualTo(new[] { named, named }));
+        harness.History.Redo();
+        Assert.That(Labels(group), Is.EqualTo(new[] { renamed, renamed }));
+        Assert.That(Labels(Reload(group)), Is.EqualTo(new[] { renamed, renamed }));
+
+        // The history brings the link back, which is not a new one.
+        service.DisconnectAll(inside, (INodePort)owner.Items[^1]);
+        harness.History.Undo();
+        Assert.That(Labels(group), Is.EqualTo(new[] { renamed, renamed }));
+
+        GraphNode Boundary(GroupNode node) => outputSide ? node.Group.Value.Output.Value! : node.Group.Value.Input.Value!;
+
+        // Of the port inside, which is the last one there, and of its mirror outside.
+        (string, string?)[] Labels(GroupNode node)
+        {
+            GraphNode boundary = Boundary(node);
+            int mirror = (outputSide ? 0 : node.Group.Value.Output.Value!.Items.Count) + boundary.Items.Count - 1;
+            return [.. new[] { boundary.Items[^1], node.Items[mirror] }.Select(port => (port.Name.Value, port.Display.Value?.GetName()))];
+        }
+
+        static GroupNode Reload(GroupNode node)
+            => (GroupNode)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(node), node.GetType());
+    }
+
+    // The same for an input that the graph itself has, which the property panel shows as well.
+    [Test]
+    public void ARenamedInputOfTheGraphKeepsItsName()
+    {
+        var graph = new GraphModel();
+        ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(graph);
+        var layer = new LayerInputNode();
+        var random = new RandomSingleNode();
+        graph.Nodes.Add(layer);
+        graph.Nodes.Add(random);
+        using var harness = new HistoryHarness(graph);
+        var service = new NodeGraphMutationService(harness.History);
+        string label = random.Maximum.Display.Value!.GetName()!;
+        Assert.That(service.TryConnect(graph, layer, null, random, random.Maximum), Is.EqualTo(NodeConnectOutcome.PortAdded));
+        Assert.That(Names(graph), Is.EqualTo(("Maximum", label, label)));
+        Assert.That(Names(Reload(graph)), Is.EqualTo(("Maximum", label, label)));
+
+        service.RenamePort((INodePort)layer.Items.Single(), "Speed");
+        Assert.That(Names(graph), Is.EqualTo(("Speed", (string?)null, "Speed")));
+        Assert.That(Names(Reload(graph)), Is.EqualTo(("Speed", (string?)null, "Speed")));
+        harness.History.Undo();
+        Assert.That(Names(graph), Is.EqualTo(("Maximum", label, label)));
+
+        static (string, string?, string) Names(GraphModel graph)
+        {
+            INodeMember port = graph.Nodes.OfType<LayerInputNode>().Single().Items.Single();
+            return (port.Name.Value, port.Display.Value?.GetName(), port.Property!.DisplayName);
+        }
+
+        static GraphModel Reload(GraphModel graph)
+            => (GraphModel)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(graph), typeof(GraphModel));
+    }
+
     private static void RenamePortsAndAssertMirrors(GroupNode group, GroupOutput output, GroupInput input)
     {
         foreach (INodeMember port in output.Items.Concat(input.Items))
@@ -469,10 +666,11 @@ public class GroupNodeTests
     }
 
     // GroupNode only follows the group's input and output nodes once it is attached to a hierarchy root.
-    private static GroupNode CreateAttachedGroup()
+    private static GroupNode CreateAttachedGroup() => CreateAttachedGroup(new GroupNode());
+
+    private static GroupNode CreateAttachedGroup(GroupNode group)
     {
         var graph = new GraphModel();
-        var group = new GroupNode();
         graph.Nodes.Add(group);
         ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(graph);
         return group;

@@ -31,7 +31,8 @@ internal sealed record SharedHistoryFiles(
 
     private static byte[] Translate(string path, byte[] document, IReadOnlyDictionary<string, string> references)
     {
-        if (references.Count == 0) return document;
+        // What somebody says names nothing.
+        if (references.Count == 0 || ProjectTranscriptFiles.IsTranscript(path)) return document;
 
         string[] folders = path.Split('/')[..^1];
         try

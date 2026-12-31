@@ -270,6 +270,9 @@ internal sealed class VersionChangeFileRowViewModel : VersionChangeRowViewModel
 
     public string Path => Change.Path;
 
+    // The file of a transcript has a name that says nothing to a user.
+    public string Title => ProjectTranscriptFiles.IsTranscript(Path) ? Strings.Transcript : Path;
+
     public string Detail { get; private set; }
 
     public bool IsText => Change.IsText;

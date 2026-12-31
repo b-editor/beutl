@@ -56,6 +56,6 @@ internal static class PaintInputs
 
     // Presenters name another element's object. Splits, slips, rolls, slides and
     // geometry must not walk or constrain through them.
-    private static bool IsPresenter(EngineObject obj)
+    internal static bool IsPresenter(EngineObject obj)
         => obj is BrushPresenter or FilterEffectPresenter or DrawablePresenter;
 }

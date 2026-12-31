@@ -338,25 +338,88 @@ public partial class GroupNode : GraphNode
         {
             context.Populate("node-tree", Group.Value);
             MirrorBoundaryPorts();
+            if (context.GetValue<JsonArray>(nameof(Items)) is { } itemsArray)
+                ReadIntoNewPorts([.. itemsArray.OfType<JsonObject>()]);
         }
-
-        if (context.GetValue<JsonArray>("Items") is { } itemsArray)
-            ReadItemsByPlace(context, itemsArray);
     }
 
-    // Reads each saved entry into the port at its place. A loop that a read does not rebuild reads them by Id or name only.
-    private protected virtual void ReadItemsByPlace(ICoreSerializationContext context, JsonArray itemsArray)
+    // With node-tree the ports come only with the inner graph.
+    private protected override void ReadItems(ICoreSerializationContext context, JsonArray itemsArray)
     {
-        int index = 0;
-        foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())
-        {
-            if (index < Items.Count)
-            {
-                INodeMember nodeMember = Items[index];
-                CoreSerializer.PopulateFromJsonObject(nodeMember, itemJson);
-            }
+        if (!context.Contains("node-tree")) ReadIntoNamedPorts([.. itemsArray.OfType<JsonObject>()]);
+    }
 
-            index++;
+    // The ports that the inner graph gave have Ids of their own, and an input and an output can share a name. A save lists all
+    // of them in their order. A document that adds a node may name only some.
+    private void ReadIntoNewPorts(JsonObject[] entries)
+    {
+        if (entries.Length != Items.Count || !entries.Zip(Items).All(static pair => Fits(pair.First, pair.Second)))
+        {
+            ReadIntoNamedPorts(entries);
+            return;
+        }
+
+        for (int i = 0; i < entries.Length; i++)
+            CoreSerializer.PopulateFromJsonObject(Items[i], entries[i]);
+
+        static bool Fits(JsonObject entry, INodeMember port)
+            => entry.GetDiscriminator() is { } type ? type == port.GetType()
+                : !entry.TryGetPropertyValueAsJsonValue(nameof(Name), out string? name) || name == port.Name.Value;
+    }
+
+    // Each entry goes to the port with its Id, else to one of its name and $type, else to one of its name. A free port is
+    // taken first; where only ports that entries name by Id fit, as for a value that a patch writes by name, it is written
+    // after those entries and leaves the port its Id. The search starts at the end: ports of one name keep their order, and
+    // a lone entry takes a loop's own port, which follows the mirrored ones.
+    private void ReadIntoNamedPorts(JsonObject[] entries)
+    {
+        var ports = new INodeMember?[entries.Length];
+        List<INodeMember> free = [.. Items];
+        for (int i = 0; i < entries.Length; i++)
+        {
+            if (!Guid.TryParse(entries[i][nameof(Id)]?.ToString(), out Guid id)) continue;
+            // A free one first: a damaged save can give two ports one Id, and each then takes an entry.
+            ports[i] = free.Find(port => port.Id.Value == id) ?? Items.FirstOrDefault(port => port.Id.Value == id);
+            if (ports[i] is { } found) free.Remove(found);
+        }
+
+        INodeMember[] taken = [.. Items.Except(free)];
+        var again = new bool[entries.Length];
+        Match(static (entry, port) => port.GetType() == entry.GetDiscriminator());
+        Match(static (_, _) => true);
+
+        // Those written into a port that another entry has come last.
+        foreach (bool last in (bool[])[false, true])
+        {
+            for (int i = 0; i < entries.Length; i++)
+            {
+                if (ports[i] is not { } port || again[i] != last) continue;
+                JsonObject entry = entries[i].DeepClone().AsObject();
+                if (last) entry.Remove(nameof(Id));
+                // A load finds the loop's own ports by name, so no entry renames them.
+                if (Items.IndexOf(port) >= Items.Count - FixedPortCount) entry.Remove(nameof(Name));
+                CoreSerializer.PopulateFromJsonObject(port, entry);
+            }
+        }
+
+        void Match(Func<JsonObject, INodeMember, bool> fits)
+        {
+            for (int i = entries.Length - 1; i >= 0; i--)
+            {
+                if (ports[i] is not null || !entries[i].TryGetPropertyValueAsJsonValue(nameof(Name), out string? name))
+                    continue;
+                bool Named(INodeMember port) => port.Name.Value == name && fits(entries[i], port);
+                if (free.FindLast(Named) is { } unused)
+                {
+                    free.Remove(unused);
+                    ports[i] = unused;
+                }
+                else if (Array.FindLast(taken, Named) is { } used)
+                {
+                    ports[i] = used;
+                    again[i] = true;
+                }
+            }
         }
     }
 
