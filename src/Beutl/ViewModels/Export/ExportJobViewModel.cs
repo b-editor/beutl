@@ -136,5 +136,5 @@ internal sealed class ExportJobViewModel(OutputProfileItem item, ExportPanelView
 
     public void Edit() => panel.Edit(item);
 
-    public void Export() => panel.Export(item);
+    public void Export() => panel.ExportEntry(item);
 }
