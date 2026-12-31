@@ -506,7 +506,9 @@ internal static class ShaderLoopBoundary
     public static void RemovePartner(GraphGroup group, GraphNode partner, int remaining, int index)
     {
         if (KeepsPartners || partner.Items.Count != remaining + 1 || index >= partner.Items.Count) return;
-        group.RemovePort(partner, partner.Items[index]);
+        INodeMember port = partner.Items[index];
+        group.DisconnectPort(port);
+        partner.Items.Remove(port);
     }
 }
 

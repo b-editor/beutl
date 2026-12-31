@@ -845,28 +845,33 @@ public class NodeGraphMutationServiceTests
 
     // #6735: the link stayed in the graph, to a port that no node had any more.
     [Test]
-    public void RemovePort_AtTheBoundaryOfAGroup_RemovesTheLinksOutsideToo([Values] bool isInput)
+    public void RemovePort_AtTheBoundaryOfAGroup_RemovesTheLinksOutsideToo(
+        [Values(typeof(GroupNode), typeof(ShaderRepeatNode), typeof(ShaderReplayNode))] Type type, [Values] bool isInput)
     {
         // A group follows its boundary in a hierarchy with a root.
         ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(_graph);
-        var group = new GroupNode();
+        var group = (GroupNode)Activator.CreateInstance(type)!;
         var other = new RandomSingleNode();
         _graph.Nodes.AddRange([group, other]);
-        GraphNode boundary = isInput ? new GroupInput() : new GroupOutput();
-        group.Group.Value.Nodes.Add(boundary);
-        boundary.Items.Add(isInput ? new GroupInput.GroupInputPort<float>() : new GroupOutput.GroupOutputPort<float>());
-        Connection link = isInput
-            ? _graph.Connect((IInputPort)group.Items.Single(), other.Value)
-            : _graph.Connect(other.Items.OfType<IInputPort>().First(), (IOutputPort)group.Items.Single());
+        GraphGroup inner = group.Group.Value;
+        if (inner.Input.Value is null) inner.Nodes.Add(new GroupInput());
+        if (inner.Output.Value is null) inner.Nodes.Add(new GroupOutput());
+        inner.Input.Value!.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = "State" } });
+        inner.Output.Value!.Items.Add(new GroupOutput.GroupOutputPort<float> { Name = { Value = "State" } });
+        INodeMember Outer(bool input) => group.Items.Single(port => port.Name.Value == "State" && port is IInputPort == input);
+        _graph.Connect((IInputPort)Outer(input: true), other.Value);
+        _graph.Connect(other.Items.OfType<IInputPort>().First(), (IOutputPort)Outer(input: false));
+        Connection[] links = [.. _graph.AllConnections];
         _history.Commit("Test setup");
 
-        Assert.That(_service.RemovePort(boundary, (INodePort)boundary.Items.Single()), Is.True);
-        Assert.That(group.Items, Is.Empty);
-        Assert.That(_graph.AllConnections, Is.Empty);
+        GraphNode boundary = isInput ? inner.Input.Value! : inner.Output.Value!;
+        Assert.That(_service.RemovePort(boundary, (INodePort)boundary.Items[^1]), Is.True);
+        // The way in and the way out of a loop's state go together.
+        Assert.That(_graph.AllConnections, Is.EqualTo(group is ShaderLoopNode ? [] : isInput ? links[1..] : links[..1]));
 
         _history.Undo();
-        Assert.That(_graph.AllConnections.Single(), Is.SameAs(link));
-        Assert.That(GraphModel.GetPortConnections(group.Items.Single()).Single().Value, Is.SameAs(link));
+        Assert.That(_graph.AllConnections, Is.EqualTo(links));
+        Assert.That(new[] { true, false }.Select(input => GraphModel.GetPortConnections(Outer(input)).Single().Value), Is.EqualTo(links));
     }
 
     // A keyframe whose easing could not be read is the one thing in a node that protects its clip, so removing that

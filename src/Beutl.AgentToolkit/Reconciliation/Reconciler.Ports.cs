@@ -67,7 +67,14 @@ public sealed partial class Reconciler
             {
                 removed.Add(member.Id.Value);
                 foreach (Reference<Connection> link in GraphModel.GetPortConnections(member).Where(link => !link.IsNull))
-                    removed.Add(link.Id);
+                {
+                    // The document can have moved the link to another port.
+                    if (!desired!.TryGetValue(link.Id, out JsonObject? moved)
+                        || Is(moved[nameof(Connection.Input)], member.Id.Value) || Is(moved[nameof(Connection.Output)], member.Id.Value))
+                    {
+                        removed.Add(link.Id);
+                    }
+                }
             }
         }
 
@@ -92,8 +99,13 @@ public sealed partial class Reconciler
             }
         }
 
-        bool Names(JsonNode? id)
+        bool Names(JsonNode? id) => ReadId(id) is { } guid && removed.Contains(guid);
+
+        static bool Is(JsonNode? id, Guid guid) => ReadId(id) == guid;
+
+        static Guid? ReadId(JsonNode? id)
             => id is JsonValue value && (value.TryGetValue(out Guid guid) || value.TryGetValue(out string? text) && Guid.TryParse(text, out guid))
-               && removed.Contains(guid);
+                ? guid
+                : null;
     }
 }

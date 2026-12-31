@@ -2,6 +2,7 @@
 using Beutl.Collections;
 using Beutl.Engine;
 using Beutl.NodeGraph.Nodes.Group;
+using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.Serialization;
 
 namespace Beutl.NodeGraph;
@@ -170,10 +171,18 @@ public partial class GraphModel : EngineObject
     // goes from the outside of the group, with the links there.
     internal void RemovePort(GraphNode node, INodeMember port)
     {
-        if (HierarchicalParent is GroupNode group && group.FindOuterPort(node, port) is { } outer)
-            group.FindHierarchicalParent<GraphModel>()?.DisconnectPort(outer);
-        DisconnectPort(port);
+        // Before the first one goes, as the ports outside are found by their places. A loop removes the partner itself.
+        Disconnect(node, port);
+        if (!ShaderLoopBoundary.KeepsPartners && ShaderLoopBoundary.FindPartner(node, port) is { } partner)
+            Disconnect(partner.FindHierarchicalParent<GraphNode>()!, partner);
         node.Items.Remove(port);
+
+        void Disconnect(GraphNode owner, INodeMember member)
+        {
+            if (HierarchicalParent is GroupNode group && group.FindOuterPort(owner, member) is { } outer)
+                group.FindHierarchicalParent<GraphModel>()?.DisconnectPort(outer);
+            DisconnectPort(member);
+        }
     }
 
     protected void RaiseTopologyChanged()

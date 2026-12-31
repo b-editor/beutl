@@ -705,6 +705,30 @@ public sealed class NodeGraphApplyTests
         AssertGraph(scene, expected, "redo");
     }
 
+    [Test]
+    public void A_link_that_moves_off_a_removed_port_stays()
+    {
+        (Scene scene, GroupNode group) = CreateGroupScene(typeof(GroupNode));
+        using var session = new AgentToolkitTestSession(scene);
+        INodeMember removed = Port(group, "B", output: true), kept = Port(group, "C", output: true);
+        GraphNode boundary = group.Group.Value.Output.Value!;
+        Connection link = ((IOutputPort)removed).Connections.Single().Value!;
+        string id = link.Id.Value.ToString();
+        INodeMember target = (INodeMember)link.Input.Value.Value!;
+
+        Apply(session, scene, document =>
+        {
+            RemoveById(FindObject(document, boundary.Id.Value)["Items"]!.AsArray(), boundary.Items.Single(port => port.Name.Value == "B").Id.Value);
+            FindObject(document, link.Id.Value)["Output"] = kept.Id.Value.ToString();
+            FindObject(document, kept.Id.Value)["Connections"]!.AsArray().Add(id);
+        });
+
+        Assert.That(group.Items, Does.Not.Contain(removed));
+        Assert.That(((IInputPort)target).Connection.Value.Value?.Output.Value.Value, Is.SameAs(kept));
+        Assert.That(((IOutputPort)kept).Connections, Has.Count.EqualTo(2));
+        AssertLinks(GraphOf(scene), "moved");
+    }
+
     // #6736: another copy of Beutl adds a port to the boundary of a group, with a value or an animation, and this one reads the file.
     [Test]
     public void A_reload_brings_a_new_port_of_a_group(
