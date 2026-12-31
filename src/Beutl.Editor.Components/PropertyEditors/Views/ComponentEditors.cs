@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
@@ -8,6 +9,7 @@ using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -91,6 +93,7 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
                 // Set before the control reads the default: a row resets to its component of the default the owner
                 // has in place of the property's own, as a pin's rest position.
                 nested.DefaultValueOverride = _owner.ComponentDefaultValueOverride;
+                nested.PartOf = _owner;
                 if (_owner.UnseparatesFromNestedEditors)
                     nested.SeparatedFrom = _owner;
             }
@@ -127,7 +130,10 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
             VerticalAlignment = VerticalAlignment.Center
         };
         if (IsField) name[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFieldNameBrush");
-        header.Children.Add(name);
+        var subscriptions = new CompositeDisposable();
+        header.Children.Add(PropertyEditorMenu.PlacedSceneInputCommandsOf(_owner.LinkedFrom ?? _owner) is { } input
+            ? MarkChanged(name, input, subscriptions)
+            : name);
         Panel components = IsField ? new PropertyFieldsPanel() : new StackPanel();
         var tree = new TreeLineDecorator
         {
@@ -136,7 +142,6 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
         };
         Children.Add(header);
         Children.Add(tree);
-        var subscriptions = new CompositeDisposable();
         if (IsField)
         {
             tree.Margin = default;
@@ -154,6 +159,27 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
             .CombineLatest(rowCanEdit, (hasExpression, canEdit) => !hasExpression && canEdit)
             .Subscribe(enabled => components.IsEnabled = enabled));
         return _chrome = new SeparatedChrome(header, tree, components, unitEditor, subscriptions);
+    }
+
+    // The name with the dot that a field in one piece has behind its own while the placement has a value of its own.
+    private static Control MarkChanged(TextBlock name, IPlacedSceneInputCommands input, CompositeDisposable subscriptions)
+    {
+        var dot = new Ellipse
+        {
+            Width = PropertyFieldPanel.MarkSize,
+            Height = PropertyFieldPanel.MarkSize,
+            Margin = new Thickness(PropertyFieldPanel.NameMargin / 2 - PropertyFieldPanel.MarkOverlap, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            [!Shape.FillProperty] = new DynamicResourceExtension("AccentBrush"),
+        };
+        DockPanel.SetDock(dot, Dock.Right);
+        var marked = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, Background = Brushes.Transparent, Children = { dot, name } };
+        subscriptions.Add(input.IsChanged.Subscribe(isChanged =>
+        {
+            dot.IsVisible = isChanged;
+            ToolTip.SetTip(marked, isChanged ? MessageStrings.SceneInput_ChangedInPlacement : null);
+        }));
+        return marked;
     }
 
     private EnumEditor CreateUnitEditor(IRelativeUnitEditor unit, CompositeDisposable subscriptions)

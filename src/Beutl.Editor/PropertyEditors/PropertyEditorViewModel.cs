@@ -240,6 +240,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // The editor this one shows a component of, when this one's menu unseparates them.
     internal PropertyEditorViewModel? SeparatedFrom { get; set; }
 
+    // The editor whose value this one edits a part of, while its parts have rows of their own.
+    internal PropertyEditorViewModel? PartOf { get; set; }
+
     // The editor whose property's links end at this one's, when this editor takes its place in the row. The row keeps
     // that editor's name, expression, markers and path; the value, the keyframes and the default are this one's.
     internal PropertyEditorViewModel? LinkedFrom
@@ -827,6 +830,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         _parentServices = null;
         _propertyEditorControlHost = null;
         SeparatedFrom = null;
+        PartOf = null;
         _element = null;
         _scene = null;
         PropertyAdapter = null!;

@@ -628,13 +628,21 @@ public sealed class PlacedSceneInputTests
         host.Render();
         Assert.That(HasBadge(host.HeaderMenu("Parts")), Is.True);
 
-        // Such a field has no menu item for this.
-        host.CommandsOf("Parts").Revert();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.HasDotInHeading("Parts"), Is.True);
+            Assert.That(ItemsOf(host.HeaderMenu("Parts")), Does.Contain("revertToSceneValueItem").And.Not.Contain("resetItem"));
+            Assert.That(ItemsOf(host.FirstPart()), Has.None.AnyOf("revertToSceneValueItem", "resetItem"), "The parts go back together.");
+        });
+        host.HeaderMenu("Parts").FindMenuItem("revertToSceneValueItem")!
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         host.Render();
         Assert.Multiple(() =>
         {
             Assert.That(host.IsChanged("Parts"), Is.False);
             Assert.That(HasBadge(host.HeaderMenu("Parts")), Is.False, "The marker is on the placement's value.");
+            Assert.That(host.HasDotInHeading("Parts"), Is.False);
+            Assert.That(ItemsOf(host.HeaderMenu("Parts")), Has.None.AnyOf("revertToSceneValueItem", "resetItem"));
         });
 
         host.History.Undo();
@@ -948,6 +956,18 @@ public sealed class PlacedSceneInputTests
 
     private static bool HasBadge(PropertyEditorMenu menu)
         => menu.FindControl<Avalonia.Controls.Shapes.Path>("markerBadge")!.IsVisible;
+
+    // The names of the items that a menu shows once it opens.
+    private static string[] ItemsOf(Control control)
+    {
+        Control target = control is PropertyEditorMenu ? control.GetVisualDescendants().OfType<Button>().First() : control;
+        var menu = (FAMenuFlyout)target.ContextFlyout!;
+        menu.ShowAt(target);
+        HeadlessTestHelpers.Render(1);
+        string[] names = [.. menu.Items.OfType<Control>().Where(item => item is { IsVisible: true, Name: not null }).Select(item => item.Name!)];
+        menu.Hide();
+        return names;
+    }
 
     private static string? TipOf(Control control) => ToolTip.GetTip(control) as string;
 
@@ -1347,6 +1367,15 @@ public sealed class PlacedSceneInputTests
         public PropertyEditorMenu HeaderMenu(string name)
             => Window.GetVisualDescendants().OfType<PropertyEditorMenu>()
                 .Single(menu => menu.IsEffectivelyVisible && ReferenceEquals(menu.DataContext, Field(name)));
+
+        // Whether the name above the parts of an input has the dot that says it was changed, and tells it.
+        public bool HasDotInHeading(string name)
+        {
+            var row = (Panel)HeaderMenu(name).Parent!;
+            bool hasDot = row.GetVisualDescendants().OfType<Ellipse>().Any(dot => dot.IsEffectivelyVisible && dot.Name != "valueDifferenceBadge");
+            Assert.That(row.Children.Any(child => TipOf(child) == MessageStrings.SceneInput_ChangedInPlacement), Is.EqualTo(hasDot));
+            return hasDot;
+        }
 
         // The button of the color in the brush window, which has the markers on the color.
         public PropertyEditorMenu ColorMenu
