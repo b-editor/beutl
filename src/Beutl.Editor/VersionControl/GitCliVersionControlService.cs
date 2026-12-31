@@ -63,10 +63,11 @@ internal sealed partial class GitCliVersionControlService :
     private static readonly string[] s_textAttributeLines =
     [
         .. ProjectPathRules.DocumentAttributeLines,
-        // The media fingerprints a scene keeps in its folder and the palettes a project keeps beside its file; without
-        // a slash, a pattern matches in every folder.
+        // The media fingerprints a scene keeps in its folder, and the palettes and transcripts a project keeps beside its
+        // file; without a slash, a pattern matches in every folder.
         $"{Beutl.ProjectSystem.MediaFingerprintFile.FileName} text eol=lf",
         $"*{ProjectColorPaletteFile.Suffix} text eol=lf",
+        $"*{ProjectTranscriptFiles.Suffix} text eol=lf",
         ".gitignore text eol=lf",
         ".gitattributes text eol=lf",
     ];

@@ -406,6 +406,31 @@ public sealed class ProjectFilesTests
         Assert.That((await _laptop.ReadAsync(project, known)).Contents, Is.EqualTo(third.Contents));
     }
 
+    // An earlier version of Beutl does not send them.
+    [AvaloniaTest]
+    public async Task Transcripts_go_along_and_stay_when_a_version_lacks_them()
+    {
+        string project = _laptop.CreateProject("trip", SyncedFolder.CreateText("One"));
+        ProjectReading before = await _laptop.ReadAsync(project);
+        // What somebody says can be the name of a file.
+        _laptop.WriteImage("projects/trip/transcripts/logo.png", SKColors.Red);
+        const string Text = "{\"version\": 1, \"ranges\": [], \"words\": [{\"text\":\"logo.png\",\"start\":0,\"end\":1}]}";
+        _laptop.Write("projects/trip/transcripts/0a.transcript.json", Text);
+        _laptop.Write("projects/trip/transcripts/0b.transcript.json", "{\"words\": [");
+
+        (string file, SyncedFiles files, ProjectReading sent) = await CopyAsync(project);
+
+        string copy = _studio.Get("projects/copy/transcripts/0a.transcript.json");
+        Assert.That(File.ReadAllText(copy), Is.EqualTo(Text));
+        Assert.That(sent.Contents, Is.Not.EqualTo(before.Contents));
+        Assert.That(sent.Version.Files, Is.Empty);
+        Assert.That(sent.Version.Documents.Count(document => document.Path.StartsWith("transcripts/", StringComparison.Ordinal)), Is.EqualTo(1));
+        Assert.That((await _studio.ReadAsync(file, files)).Contents, Is.EqualTo(sent.Contents));
+
+        await WriteAsync(file, before.Version, files, _studio);
+        Assert.That(File.Exists(copy), Is.True);
+    }
+
     // It is the user's file, and other projects use it, too.
     [AvaloniaTest]
     public async Task A_changed_file_does_not_take_the_place_of_one_elsewhere()

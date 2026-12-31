@@ -401,6 +401,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
                 }
 
                 CopyFontsForSaveAs(sourceProjectPath, overwrite: skipConflictCheck);
+                CopyTranscriptsForSaveAs(Path.GetDirectoryName(sourceProjectPath)!, overwrite: skipConflictCheck);
             }
 
             // The session follows the fonts folder of the copy from here on.
@@ -435,6 +436,28 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             s_logger.LogWarning(e, "The project's fonts were not copied to {Path}.", Project.Uri!.LocalPath);
+        }
+    }
+
+    private void CopyTranscriptsForSaveAs(string source, bool overwrite)
+    {
+        string target = Path.GetDirectoryName(Project.Uri!.LocalPath)!;
+        try
+        {
+            if (FilePathComparison.IsSameOrDescendant(source, target) && FilePathComparison.IsSameOrDescendant(target, source))
+                return;
+
+            foreach ((string key, string file) in ProjectTranscriptFiles.Find(source))
+            {
+                if (ProjectTranscriptFiles.GetPath(target, key) is not { } copy || (!overwrite && File.Exists(copy)))
+                    continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                File.Copy(file, copy, overwrite);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(e, "The project's transcripts were not copied to {Path}.", target);
         }
     }
 

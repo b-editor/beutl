@@ -6,6 +6,7 @@ using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
@@ -231,6 +232,22 @@ public sealed class FileEditingSessionTests
             Assert.That(ProjectColorPaletteFile.Read(copyPalettes, out _), Is.EqualTo(new[] { palette }));
             Assert.That(ProjectColorPaletteFile.Read(sourcePalettes, out _), Is.EqualTo(new[] { palette }));
         });
+    }
+
+    [Test]
+    public void SaveAs_takes_the_transcripts_to_another_folder()
+    {
+        string root = TestWorkspace.CreateDirectory(), elsewhere = Path.Combine(TestWorkspace.CreateDirectory(), "copy");
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
+            Path.Combine(root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(2), Name: "demo"));
+        string transcript = ProjectTranscriptFiles.GetPath(root, "0a")!;
+        Directory.CreateDirectory(Path.GetDirectoryName(transcript)!);
+        File.WriteAllText(transcript, "{}");
+
+        session.SaveAs(Path.Combine(elsewhere, "copy.bep"), skipConflictCheck: true);
+
+        Assert.That(ProjectTranscriptFiles.Find(elsewhere).Select(static file => file.Key), Is.EqualTo(new[] { "0a" }));
     }
 
     [Test]

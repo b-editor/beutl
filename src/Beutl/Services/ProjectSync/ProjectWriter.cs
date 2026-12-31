@@ -244,7 +244,8 @@ internal sealed class ProjectWriter
         transaction.Commit();
     }
 
-    // Whatever a document says, only what Beutl itself writes into the folder of the project is ever deleted.
+    // Whatever a document says, only what Beutl itself writes into the folder of the project is ever deleted. Transcripts stay, as an earlier
+    // version of Beutl does not send them, and they take long to make.
     private bool IsPart(string file)
         => SharedMediaFolders.IsBelow(_folder, file) && (Path.GetExtension(file).ToLowerInvariant() is ".scene" or ".belm"
             || Path.GetFileName(file) == MediaFingerprintFile.FileName || file == ProjectColorPaletteFile.GetPath(_projectFile));

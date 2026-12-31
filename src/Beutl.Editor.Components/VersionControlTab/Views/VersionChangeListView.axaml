@@ -266,7 +266,7 @@
                                     <TextBlock x:Name="FilePathText"
                                                FontSize="12"
                                                MaxLines="1"
-                                               Text="{Binding Path}"
+                                               Text="{Binding Title}"
                                                TextTrimming="CharacterEllipsis"
                                                ToolTip.Tip="{Binding Path}" />
                                     <TextBlock Classes="secondary" Text="{Binding Detail}" />

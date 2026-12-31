@@ -932,10 +932,10 @@ public class ProjectPackageServiceTests
         File.WriteAllText(talk, "speech");
         project.Items.OfType<Scene>().First().Children.Add(
             new Element { Objects = { new Beutl.Audio.SourceSound { Source = { Value = Beutl.Media.Source.SoundSource.Open(talk) } } } });
-        string transcript = new Beutl.Media.Decoding.MediaKeys().Get(talk, default) + ".json";
-        Directory.CreateDirectory(Path.Combine(beutl, EditorConstants.TranscriptFolder));
-        File.WriteAllText(Path.Combine(beutl, EditorConstants.TranscriptFolder, transcript), "{}");
-        File.WriteAllText(Path.Combine(beutl, EditorConstants.TranscriptFolder, "removed.json"), "{}");
+        string transcript = new Beutl.Media.Decoding.MediaKeys().Get(talk, default);
+        Directory.CreateDirectory(Path.Combine(_projectDir, ProjectTranscriptFiles.FolderName));
+        File.WriteAllText(ProjectTranscriptFiles.GetPath(_projectDir, transcript)!, "{}");
+        File.WriteAllText(ProjectTranscriptFiles.GetPath(_projectDir, new string('0', transcript.Length))!, "{}");
         string outputPath = Path.Combine(_exportDir, "template.beutl");
 
         ExportResult result = await ProjectPackageService.Current.ExportAsync(
@@ -945,10 +945,10 @@ public class ProjectPackageServiceTests
         using ZipArchive archive = ZipFile.OpenRead(outputPath);
         Assert.That(
             archive.Entries.Select(entry => entry.FullName).Where(name => name.StartsWith(".beutl/", StringComparison.Ordinal)),
-            Is.EquivalentTo(new[]
-            {
-                ".beutl/thumbnails/test_with_items.bep.png", ".beutl/view-state/test_scene.config", ".beutl/transcripts/" + transcript,
-            }));
+            Is.EquivalentTo(new[] { ".beutl/thumbnails/test_with_items.bep.png", ".beutl/view-state/test_scene.config" }));
+        Assert.That(
+            archive.Entries.Select(entry => entry.FullName).Where(ProjectTranscriptFiles.IsTranscript),
+            Is.EqualTo(new[] { $"transcripts/{transcript}.transcript.json" }));
         using var reader = new StreamReader(archive.GetEntry(".beutl/view-state/test_scene.config")!.Open());
         var layout = (JsonObject)JsonNode.Parse(reader.ReadToEnd())!;
         var tools = (JsonArray)layout["DockLayout"]!["children"]![0]!["tools"]!;

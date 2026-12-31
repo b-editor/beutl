@@ -167,7 +167,8 @@ internal sealed partial class ProjectSynchronizer
     // Every document but those that Beutl makes by itself.
     private static bool IsOwnDocument(string path)
         => IsProjectFile(path) || path.EndsWith($".{EditorConstants.SceneFileExtension}", StringComparison.OrdinalIgnoreCase)
-            || path.EndsWith($".{EditorConstants.ElementFileExtension}", StringComparison.OrdinalIgnoreCase);
+            || path.EndsWith($".{EditorConstants.ElementFileExtension}", StringComparison.OrdinalIgnoreCase)
+            || ProjectTranscriptFiles.IsTranscript(path);
 
     // It can have another name on another computer.
     private static bool IsProjectFile(string path)
