@@ -609,6 +609,9 @@
   <data name="PixelRectangle" xml:space="preserve">
     <value>Rectangle en pixels</value>
   </data>
+  <data name="NewSceneInputHint" xml:space="preserve">
+    <value>Tracez un lien pour créer une entrée</value>
+  </data>
   <data name="Port_CenterX" xml:space="preserve">
     <value>Centre X</value>
   </data>

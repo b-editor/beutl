@@ -18,6 +18,9 @@ internal interface IScenePlacement : IHierarchical
     // The properties that say which moment of the scene is there when.
     IReadOnlyList<IProperty> TimeMapping { get; }
 
+    // Whether the scene runs along with the timeline, so that a moment of it stays at its place there.
+    bool RunsWithTimeline => true;
+
     // How the moments of scene lie on the timeline while this placement shows the one at time.
     SceneClock CreateClock(Scene scene, MediaTime time);
 }

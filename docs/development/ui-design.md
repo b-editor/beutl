@@ -211,6 +211,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - Ports without a field stand in two columns, the inputs at the left and the outputs at the right (`NodeRowsPanel`), so that the wires from one effect to the next are straight. A wire drops anywhere on such a row, and takes the port that it can end at.
 - An input that does nothing as things are, such as the width of a text that does not wrap, has no row unless it is connected.
 - A choice is always a list there, as a node has no room for its words beside each other. Properties that share a row in the panel, such as a width and a height, have a row each, with a port of its own.
+- What comes from outside the graph has a node of its own with its ports at the right, such as the inputs of the scene (`SceneInputsNode`), so that the graph shows where a value comes from. A menu that connects a field to one adds that node and the wire, not a mark in the field.
 
 ## The preview
 

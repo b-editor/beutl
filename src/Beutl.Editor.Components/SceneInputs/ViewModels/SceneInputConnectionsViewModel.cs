@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using Beutl.Editor.Services;
+using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Reactive.Bindings;
 
@@ -34,6 +35,8 @@ internal sealed class SceneInputConnectionsViewModel : IDisposable
         Clear();
         foreach (IReadOnlyList<IProperty> row in SceneInputOperations.FindFollowers(_scene, _input))
             Entries.Add(new SceneInputConnectionViewModel(this, _editorContext, _scene, row));
+        foreach (Connection wire in SceneInputOperations.FindWires(_scene, _input))
+            Entries.Add(new SceneInputConnectionViewModel(this, _editorContext, _scene, [], wire));
 
         _isEmpty.Value = Entries.Count == 0;
     }

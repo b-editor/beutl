@@ -11,12 +11,13 @@ namespace Beutl.Editor.Components.SceneInputs.ViewModels;
 
 // A field for an input of the scene that a placement shows: the ordinary editor of the value there, whose services it gives.
 // While several placements are edited together, placement is the one shown, and each of the others has a value of its own that
-// takes the edits too.
+// takes the edits too. A node has a field for each property of the value, as each has a port, and gives its name as propertyName.
 internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedSceneInputCommands, IDisposable
 {
     private readonly PlacedSceneInput _input;
     private readonly PlacedSceneInput[] _others;
     private readonly IServiceProvider _services;
+    private readonly string? _propertyName;
     private readonly ReactivePropertySlim<bool> _isChanged;
     private readonly SerialDisposable _preview = new();
     // Those whose value a preview made the placement's.
@@ -25,9 +26,11 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
     private bool _isPreviewing;
 
     public PlacedSceneInputViewModel(
-        IScenePlacement placement, IReadOnlyList<IScenePlacement> others, Scene scene, SceneInput input, IServiceProvider services)
+        IScenePlacement placement, IReadOnlyList<IScenePlacement> others, Scene scene, SceneInput input, IServiceProvider services,
+        string? propertyName = null)
     {
         _services = services;
+        _propertyName = propertyName;
         _input = new PlacedSceneInput(placement, scene, input, GetTime);
         // As far into each placement as the playhead is into the one shown.
         _others = [.. others.Select(other => new PlacedSceneInput(
@@ -53,7 +56,9 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
 
     public PropertyEditorViewModel? Editor { get; private set; }
 
-    public IReadOnlyList<IProperty> Properties => _input.Value.GetValueProperties();
+    public IReadOnlyList<IProperty> Properties => _propertyName is null
+        ? _input.Value.GetValueProperties()
+        : [.. _input.Value.GetValueProperties().Where(property => property.Name == _propertyName)];
 
     public IReadOnlyReactiveProperty<bool> IsChanged => _isChanged;
 
@@ -148,7 +153,8 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
         if ((_mirror is null) != (mirror is null)
             || _input.Value.Holder.Value is not { } holder || Properties is not { Count: > 0 } properties
             || CoreObjectPropertyEditorBuilder.CreateRow(
-                properties, holder, _services.GetService<ExtensionProvider>(), standsForOthers: _mirror is not null) is not { } editor)
+                properties, holder, _services.GetService<ExtensionProvider>(),
+                _propertyName is null ? PropertyEditorSurface.Panel : PropertyEditorSurface.Node, _mirror is not null) is not { } editor)
         {
             _preview.Disposable = null;
             return null;

@@ -1360,9 +1360,16 @@ Beutl.Utilities
 [Beutl.NodeGraph].Nodes:RoundedRectGeometryNode
   sealed
   keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, Object, Position
+[Beutl.NodeGraph].Nodes:SceneInputsNode
+  sealed
+  keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, Position
+[Beutl.NodeGraph].Nodes:SceneInputsNode:ValuePort<T>
+  sealed
 [Beutl.NodeGraph].Nodes:SceneNode
   unsealed
   keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, Object, Position
+[Beutl.NodeGraph].Nodes:SceneNode:InputValuePort<T>
+  sealed
 [Beutl.NodeGraph].Nodes:TextNode
   unsealed
   keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, NestedInputPorts, Object, Position
@@ -1741,6 +1748,8 @@ Beutl.Utilities
 [Beutl.NodeGraph]:OutputPort<[System.Private.CoreLib]System:Single>
   unsealed
   keys: Animations, Connections, Expressions, Id, IsEnabled, Name
+[Beutl.NodeGraph]:PortValueHolder<T>
+  sealed
 [Beutl.ProjectSystem]:Element
   unsealed
   keys: AccentColor, FollowBeat, FollowMarker, FollowOffset, Id, IsEnabled, IsLocked, IsVisibleInOutput, Length, MatteMode, MatteSourceKind, MatteSourceZIndex, Name, Objects, Start, ZIndex

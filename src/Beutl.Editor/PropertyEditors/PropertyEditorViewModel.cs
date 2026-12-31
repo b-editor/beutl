@@ -309,6 +309,27 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         Commit(CommandNames.CreateSceneInput);
     }
 
+    // The port of a node at the row, where a wire can bring the value of an input. Null where the row is no field of a node, and
+    // while no wire can come to it.
+    internal IInputPort? FindFreePort()
+        => !IsDisposed && SeparatedComponents.Value is null && this.GetService<GraphNode>() is { } node
+            ? SceneInputOperations.FindFreePort(node, PropertyAdapter)
+            : null;
+
+    internal void ConnectToSceneInput(IProperty property)
+    {
+        if (!IsElementEditable || FindFreePort() is not { } port) return;
+
+        SceneInputOperations.Connect(port, property);
+        Commit(CommandNames.LinkToSceneInput);
+    }
+
+    internal void ConnectToNewSceneInput()
+    {
+        if (IsElementEditable && FindFreePort() is { } port && SceneInputOperations.ConnectNew(port, CurrentTimeValue))
+            Commit(CommandNames.CreateSceneInput);
+    }
+
     internal void UnlinkFromSceneInput()
     {
         IReadOnlyList<IProperty> properties = EngineProperties;
