@@ -151,8 +151,11 @@ Pass `sceneId` for live saves and applications. For a file-backed session, use `
 | Import, inspect, edit, or export subtitles | `import_subtitles`, `list_subtitles`, `apply_edit`, `export_subtitles` | Imports SRT, ASS, and WebVTT as editable text clips. Lists cues with timing and element IDs. Exports clips or layers to a subtitle file. |
 | Preview frames or compare rendered frames | `render_still`, `render_storyboard`, `measure_frame_differences` | Covers frame output and measurement. |
 | Sweep a scene for layout, timing, audio, and motion | `check_scene` | Measures text bounds, overlap, reading time, blank frames, frames that look half built for a moment at a transition, static stretches, audio gaps and silence, easing use and still clips, opening change, and cuts or transition starts against a rhythm source, with time ranges and measured values but no verdict. |
-| Control preview playback and playhead | — | No tool for interactive preview transport. |
+| Move the playhead and select elements for the user | `read_editor_context`, `show_in_editor` | Live editor tools. Every other tool leaves the view alone. |
+| Control preview playback | — | No tool for interactive preview transport. |
 | Export video and manage render jobs | `export_video`, `read_render_job`, `cancel_render_job` | File-backed and live export. A live export is listed with the editor's own, and its job ends with `stopped_by_user` when the user stops it there. |
+
+`show_in_editor` takes `timeSeconds` from timeline zero, `elementIds`, or both, with the `sceneId` of the scene to show. It brings the scene's tab to the front, stops playback before it moves the playhead, and scrolls the timeline to the first of the elements; an empty `elementIds` clears the selection. A project kept in the background stays there: `shown` is then false, and the user finds the playhead and the selection when they open it. While the user drags or types in the scene, it returns `user_editing`.
 
 Proxy tools use the running editor's queue and cache. Pass `sceneId` and, from the installed stdio server, `instanceId`. Pass `elementIds`, `mediaPaths`, or both to generate or remove proxies. Generation uses the configured preset unless you pass `half`, `quarter`, or `eighth`. Poll `read_proxy_status` with the returned `jobIds` for progress and recent outcomes. With no selectors, status lists the scene's video sources. Removing proxies cancels matching jobs and removes all presets for the selected sources unless you specify a preset.
 

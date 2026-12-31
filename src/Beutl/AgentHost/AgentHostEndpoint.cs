@@ -524,6 +524,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             })
             .WithTools<AgentHostInstanceTools>(toolSerializerOptions)
             .WithTools<AgentHostTools>(toolSerializerOptions)
+            .WithTools<AgentHostViewTools>(toolSerializerOptions)
             .WithTools<AgentHostUiTools>(toolSerializerOptions)
             .WithTools<AgentHostExtensionTools>(toolSerializerOptions)
             .WithTools<AgentHostStoreTools>(toolSerializerOptions)
