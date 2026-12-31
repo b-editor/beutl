@@ -354,14 +354,21 @@ public sealed partial class FilterEffectExecutor : IDisposable
         PartBounds[]? parts = CapturePartBounds();
 
         RenderExecutionContext? execution = ExecutionContext?.CreateCallbackScope(WorkingScale, custom);
-        var customContext = new CustomFilterEffectContext(CurrentTargets, _settings with { ExecutionContext = execution });
+        // A callback gets the instance on the clock of the resource that recorded it, so what it reads and passes on
+        // is on its own clock. A recording made outside a resource is on the clock the instance is already on.
+        MediaTime instanceClock = _settings.ClockOffset ?? MediaTime.Zero;
+        MediaTime callbackClock = custom.RecordingClockOffset ?? instanceClock;
+        var customContext = new CustomFilterEffectContext(CurrentTargets, _settings with
+        {
+            ExecutionContext = execution,
+            Instance = _settings.Instance?.MovedBy(callbackClock - instanceClock),
+            ClockOffset = callbackClock,
+        });
         // A target that lost content for want of a buffer holds less than its recording describes.
         if (_settings.RenderTargetLeaseSession?.ContentDropObserved != true)
             customContext.InputSource = inputSource;
         if (continuation is not null)
-            customContext.Continuation = new FilterEffectContinuation(
-                customContext, continuation,
-                custom.SourceClockOffset ?? _settings.ContinuationClockOffset ?? MediaTime.Zero);
+            customContext.Continuation = new FilterEffectContinuation(customContext, continuation);
         if (execution is { CanAccessTarget: true })
             customContext.TargetAccess = new CompositionTargetAccess(execution);
         using RenderExecutionCallbackGuard.Scope guard = ExecutionContext is null

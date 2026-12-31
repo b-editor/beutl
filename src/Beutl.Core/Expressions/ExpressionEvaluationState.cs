@@ -81,20 +81,23 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
     // property can mean, and a range validator would turn infinity into a bound that looks valid.
     public static T RequireFinite(T value)
     {
-        if (typeof(T) == typeof(float))
-        {
-            float single = Unsafe.As<T, float>(ref value);
-            if (!float.IsFinite(single))
-                throw new ExpressionException($"The expression returned {value}, which is not a finite number.");
-        }
-        else if (typeof(T) == typeof(double))
-        {
-            double number = Unsafe.As<T, double>(ref value);
-            if (!double.IsFinite(number))
-                throw new ExpressionException($"The expression returned {value}, which is not a finite number.");
-        }
+        if (!IsFinite(value))
+            throw new ExpressionException($"The expression returned {value}, which is not a finite number.");
 
         return value;
+    }
+
+    // float and double are read in place, which boxes nothing. Otherwise only a nullable or a reference type, whose
+    // default is null, can hold one of them.
+    private static bool IsFinite(T value)
+    {
+        if (typeof(T) == typeof(float))
+            return float.IsFinite(Unsafe.As<T, float>(ref value));
+        if (typeof(T) == typeof(double))
+            return double.IsFinite(Unsafe.As<T, double>(ref value));
+
+        return default(T) is not null
+            || !(value is float single && !float.IsFinite(single) || value is double number && !double.IsFinite(number));
     }
 
     private void ReportFailure(string? propertyName, CoreObject? owner, ExpressionException exception)

@@ -6,8 +6,11 @@ internal interface IFEItem_Custom : IFEItem
 
     CustomFilterEffectOptions Options { get; }
 
-    /// <summary>The clock offset of the resource that recorded this continuation, if it was recorded from one.</summary>
-    MediaTime? SourceClockOffset { get; }
+    /// <summary>
+    /// How far the clock of the resource that recorded this effect is from the clock of the enclosing scene, or null
+    /// when it was recorded outside a resource.
+    /// </summary>
+    MediaTime? RecordingClockOffset { get; }
 
     void Accepts(CustomFilterEffectContext context);
 

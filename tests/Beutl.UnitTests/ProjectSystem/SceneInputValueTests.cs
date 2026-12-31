@@ -1672,51 +1672,205 @@ public class SceneInputValueTests
         });
     }
 
+    // The rule: a callback sees the incoming instance on its own clock, so a chain gives every follower the times it
+    // gives without a placement, moved to the follower's clock.
     [Test]
     public void Continuations_keep_the_clock_of_the_instance_over_chains_and_placements()
     {
-        float[] shiftAmounts = [1f, 0.5f, 0.25f];
-        for (int ownerCount = 1; ownerCount <= 3; ownerCount++)
+        string?[] controllers = [null, "speed", "reverse", "rate"];
+        int index = 0;
+        foreach (var steps in Chains())
         {
-            for (int stepMask = 0; stepMask < 1 << ownerCount; stepMask++)
+            string chain = string.Join(",", steps);
+            // The flat chain under every time controller, and the chain with its later owners in a group under one.
+            var variants = controllers.Select(controller => (Nested: false, Controller: controller))
+                .Append((Nested: true, Controller: controllers[index++ % controllers.Length]));
+            foreach (var (nested, controller) in variants)
             {
-                float?[] steps = new float?[ownerCount];
-                double totalShift = 0;
-                for (int i = 0; i < ownerCount; i++)
+                var baseline = RunContinuationChain(steps, nested, [], false, false, controller);
+                if (controller is null && steps.All(step => step is ChainStep.Pass or ChainStep.Shift))
                 {
-                    bool shifts = (stepMask & (1 << i)) != 0;
-                    steps[i] = shifts ? shiftAmounts[i] : null;
-                    if (shifts) totalShift += shiftAmounts[i];
+                    double expected = 3 - steps.Select((step, i) => step == ChainStep.Shift ? 1d / (1 << i) : 0).Sum();
+                    Assert.That(baseline.Single().Time.ToSeconds(), Is.EqualTo(expected).Within(1e-6),
+                        $"{chain} nested={nested}");
                 }
 
-                double expected = 3 - totalShift;
-                string chain = string.Join(",", steps.Select(step => step is { } shift ? $"shift{shift}" : "pass"));
-
-                foreach (bool nested in new[] { false, true })
-                {
-                    double baseline = RunContinuationChain(steps, nested, [], followerPlaced: false, withPlacement: false)
-                        .ToSeconds();
-                    Assert.That(baseline, Is.EqualTo(expected).Within(1e-6),
-                        $"{chain} nested={nested}: the chain without a placement runs the follower at {expected} s.");
-
-                    for (int ownerMask = 0; ownerMask < 1 << ownerCount; ownerMask++)
+                for (int mask = 0; mask < 1 << steps.Length; mask++)
+                    foreach (bool followerPlaced in new[] { false, true })
                     {
-                        bool[] ownersPlaced = new bool[ownerCount];
-                        for (int i = 0; i < ownerCount; i++)
-                            ownersPlaced[i] = (ownerMask & (1 << i)) != 0;
-
-                        foreach (bool followerPlaced in new[] { false, true })
-                        {
-                            double observed = RunContinuationChain(steps, nested, ownersPlaced, followerPlaced, withPlacement: true)
-                                .ToSeconds();
-                            double placedExpected = baseline + (followerPlaced ? 2 : 0);
-                            Assert.That(observed, Is.EqualTo(placedExpected).Within(1e-6),
-                                $"{chain} nested={nested} ownersPlaced={Convert.ToString(ownerMask, 2).PadLeft(ownerCount, '0')} "
-                                + $"followerPlaced={followerPlaced} keeps the follower at {placedExpected} s, not {observed} s.");
-                        }
+                        bool[] placed = Enumerable.Range(0, steps.Length).Select(i => (mask & (1 << i)) != 0).ToArray();
+                        string label = $"{chain} nested={nested} controller={controller} owners={mask} "
+                            + $"followerPlaced={followerPlaced}";
+                        var observed = RunContinuationChain(steps, nested, placed, followerPlaced, true, controller);
+                        AssertMovedBy(observed, baseline, Seconds(followerPlaced ? 2 : 0), label);
                     }
-                }
             }
+        }
+
+        static IEnumerable<ChainStep[]> Chains()
+        {
+            foreach (var first in Enum.GetValues<ChainStep>())
+            {
+                yield return [first];
+                foreach (var second in Enum.GetValues<ChainStep>())
+                    yield return [first, second];
+            }
+
+            for (int mask = 0; mask < 8; mask++)
+                yield return Enumerable.Range(0, 3).Select(i =>
+                    (mask & (1 << i)) != 0 ? ChainStep.Shift : ChainStep.Pass).ToArray();
+        }
+    }
+
+    // A placement inside a placed scene gives a third clock, so the instance is converted between any two of them.
+    [Test]
+    public void Continuations_convert_the_instance_between_the_clocks_of_nested_placements()
+    {
+        ChainStep[][] chains =
+        [
+            [ChainStep.Shift, ChainStep.PassInstance],
+            [ChainStep.Shift, ChainStep.ShiftInstance],
+            [ChainStep.Shift, ChainStep.Stagger],
+            [ChainStep.Stagger, ChainStep.Split],
+        ];
+        // An effect of the innermost scene, one the middle placement gives, and one the outer placement gives through
+        // it run on clocks 0 s, 1 s and 3 s ahead of the innermost scene.
+        MediaTime[] ahead = [MediaTime.Zero, Seconds(1), Seconds(3)];
+
+        foreach (var steps in chains)
+        {
+            var baseline = RunContinuationChain(steps, false, [], false, false);
+            for (int first = 0; first < ahead.Length; first++)
+                for (int second = 0; second < ahead.Length; second++)
+                    for (int follower = 0; follower < ahead.Length; follower++)
+                    {
+                        string label = $"{string.Join(",", steps)} owners={first},{second} follower={follower}";
+                        var observed = RunNestedContinuationChain(steps, [first, second], follower);
+                        AssertMovedBy(observed, baseline, ahead[follower], label);
+                    }
+        }
+    }
+
+    // However a resource records a custom effect, its callback sees the instance on the clock of that resource.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Every_custom_effect_sees_the_instance_on_the_clock_of_the_resource_that_recorded_it(bool followerPlaced)
+    {
+        Scene inner = NewScene("inner");
+        var inputHolder = new RectShape { FilterEffect = { Value = new FilterEffectGroup() } };
+        SceneInput input = AddInput(inner, "Effect", inputHolder, nameof(RectShape.FilterEffect));
+        var presenter = new FilterEffectPresenter
+        {
+            Target = { Expression = new ReferenceExpression<FilterEffect?>(inputHolder.Id.Value, nameof(RectShape.FilterEffect)) }
+        };
+        var owner = new ChainContinuationEffect(1);
+        var probe = new EveryCallbackProbeEffect();
+        var group = new FilterEffectGroup();
+        group.Children.Add(followerPlaced ? owner : presenter);
+        group.Children.Add(followerPlaced ? presenter : probe);
+        var shape = new RectShape { FilterEffect = { Value = group } };
+        AddElement(inner, shape, MediaTime.Zero, Seconds(10));
+        Scene outer = NewScene("outer");
+        AddProject(outer, inner);
+        var valueHolder = new RectShape { FilterEffect = { Value = followerPlaced ? probe : owner } };
+        var (_, placement) = AddPlacement(outer, inner, Seconds(2), Seconds(10),
+            values: [CreateValue(input.Id.Value, valueHolder, nameof(RectShape.FilterEffect))]);
+
+        using var compositor = CreateCompositor(outer);
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(5));
+        CompositionFrame innerFrame = DrawableResource(frame, placement).Frame!.Value;
+        // A composition-target effect runs only through the renderer.
+        var domain = new Rect(0, 0, 32, 24);
+        using var root = new ContainerRenderNode();
+        var effectNode = new FilterEffectRenderNode(ShapeResource(innerFrame, shape).FilterEffect!);
+        effectNode.AddChild(new RectangleRenderNode(domain, Brushes.Resource.Red, null));
+        root.AddChild(effectNode);
+        using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
+        {
+            Intent = RenderIntent.Delivery,
+            Purpose = RenderRequestPurpose.Frame,
+            TargetDomain = domain,
+        }, new CpuRenderTargetFactory());
+        using var output = renderer.Rasterize();
+
+        // The owner shifts 1 s back from its own time, which is 3 s in the inner scene and 5 s in the outer one.
+        MediaTime sample = Seconds(followerPlaced ? 4 : 2);
+        var expected = new FilterEffectInstance(0, 1, sample, Seconds(followerPlaced ? 5 : 3));
+        Assert.That(probe.Seen, Is.EqualTo(
+            EveryCallbackProbeEffect.Paths.Select(path => (path, sample, (FilterEffectInstance?)expected))));
+    }
+
+    // A delayed copy stays on the clock of the effect it copies, so a continuation inside it sees the times it sees in
+    // the same group laid out directly in the outer scene.
+    [Test]
+    public void A_delayed_continuation_in_a_placed_group_matches_the_direct_group()
+    {
+        using var scope = Assert.EnterMultipleScope();
+        foreach (bool childOnly in new[] { false, true })
+            foreach (bool shiftBefore in new[] { false, true })
+                foreach (ChainStep childStep in new[] { ChainStep.Pass, ChainStep.Shift })
+                {
+                    string label = $"childOnly={childOnly} shiftBefore={shiftBefore} childStep={childStep}";
+                    Assert.That(Run(true, childOnly, shiftBefore, childStep),
+                        Is.EqualTo(Run(false, childOnly, shiftBefore, childStep)), label);
+                }
+
+        // childOnly places only the effect that the delay copies, and otherwise the whole group.
+        static List<(MediaTime Time, FilterEffectInstance? Instance)> Run(
+            bool placed, bool childOnly, bool shiftBefore, ChainStep childStep)
+        {
+            var observer = new StandInProbeEffect();
+            var child = new FilterEffectGroup
+            {
+                Children =
+                {
+                    new ChainContinuationEffect(childStep == ChainStep.Shift ? 0.25f : null, childStep),
+                    observer
+                }
+            };
+            var delay = new DelayAnimationEffect { Delay = { Value = 500 }, Effect = { Value = child } };
+            var group = new FilterEffectGroup();
+            if (shiftBefore)
+                group.Children.Add(new ChainContinuationEffect(1));
+            group.Children.Add(delay);
+            var shape = new RectShape { FilterEffect = { Value = group } };
+            Scene outer = NewScene("outer");
+            SceneDrawable? placement = null;
+            if (placed)
+            {
+                Scene inner = NewScene("inner");
+                AddProject(outer, inner);
+                var inputHolder = new RectShape { FilterEffect = { Value = new FilterEffectGroup() } };
+                SceneInput input = AddInput(inner, "Effect", inputHolder, nameof(RectShape.FilterEffect));
+                var reference = new ReferenceExpression<FilterEffect?>(inputHolder.Id.Value, nameof(RectShape.FilterEffect));
+                var valueHolder = new RectShape();
+                if (childOnly)
+                {
+                    delay.Effect.Expression = reference;
+                    valueHolder.FilterEffect.Value = child;
+                }
+                else
+                {
+                    shape = new RectShape { FilterEffect = { Expression = reference } };
+                    valueHolder.FilterEffect.Value = group;
+                }
+
+                AddElement(inner, shape, MediaTime.Zero, Seconds(10));
+                (_, placement) = AddPlacement(outer, inner, Seconds(2), Seconds(10),
+                    values: [CreateValue(input.Id.Value, valueHolder, nameof(RectShape.FilterEffect))]);
+            }
+            else
+            {
+                AddElement(outer, shape, Seconds(2), Seconds(10));
+            }
+
+            using var compositor = CreateCompositor(outer);
+            CompositionFrame frame = compositor.EvaluateGraphics(Seconds(5));
+            if (placement is not null)
+                frame = DrawableResource(frame, placement).Frame!.Value;
+            // Two targets, so that the second one is delayed.
+            ExecuteFilterEffect(ShapeResource(frame, shape).FilterEffect!, targetCount: 2);
+            return observer.Callbacks;
         }
     }
 
@@ -2020,8 +2174,9 @@ public class SceneInputValueTests
         });
     }
 
-    private static MediaTime RunContinuationChain(
-        IReadOnlyList<float?> steps, bool nested, bool[] ownersPlaced, bool followerPlaced, bool withPlacement)
+    private static List<(MediaTime Time, FilterEffectInstance? Instance)> RunContinuationChain(
+        IReadOnlyList<ChainStep> steps, bool nested, bool[] ownersPlaced, bool followerPlaced, bool withPlacement,
+        string? controller = null)
     {
         Scene inner = NewScene(withPlacement ? "inner" : "baseline");
         Scene outer = withPlacement ? NewScene("outer") : inner;
@@ -2032,7 +2187,7 @@ public class SceneInputValueTests
         var ownerNodes = new FilterEffect[steps.Count];
         for (int i = 0; i < steps.Count; i++)
         {
-            var effect = new ChainContinuationEffect(steps[i]);
+            var effect = new ChainContinuationEffect(steps[i] == ChainStep.Shift ? 1f / (1 << i) : null, steps[i]);
             if (withPlacement && i < ownersPlaced.Length && ownersPlaced[i])
             {
                 var inputHolder = new RectShape { FilterEffect = { Value = new FilterEffectGroup() } };
@@ -2101,7 +2256,16 @@ public class SceneInputValueTests
         chainGroup.Children.Add(followerNode);
 
         var shape = new RectShape { FilterEffect = { Value = chainGroup } };
-        AddElement(inner, shape, MediaTime.Zero, Seconds(10));
+        Element element = AddElement(inner, shape, MediaTime.Zero, Seconds(10));
+        DrawableTimeController? timeController = controller switch
+        {
+            "speed" => new DrawableTimeController { Speed = { Value = 200 } },
+            "reverse" => new DrawableTimeController { Reverse = { Value = true } },
+            "rate" => new DrawableTimeController { FrameRate = { Value = 4 }, Speed = { Value = 130 } },
+            _ => null,
+        };
+        if (timeController is not null)
+            element.AddObject(timeController);
 
         SceneDrawable? placementDrawable = null;
         if (withPlacement)
@@ -2112,21 +2276,109 @@ public class SceneInputValueTests
         CompositionFrame chainFrame = withPlacement
             ? DrawableResource(frame, placementDrawable!).Frame!.Value
             : frame;
-        FilterEffect.Resource resource = ShapeResource(chainFrame, shape).FilterEffect!;
+        FilterEffect.Resource resource = timeController is null
+            ? ShapeResource(chainFrame, shape).FilterEffect!
+            : chainFrame.Objects.OfType<DrawableTimeController.Resource>().Single().Target!.FilterEffect!;
         ExecuteFilterEffect(resource);
 
-        Assert.That(observer.Seen, Is.Not.Empty, "The follower ran.");
-        return observer.Seen[^1].Time!.Value;
+        Assert.That(observer.Callbacks, Is.Not.Empty, "The follower ran.");
+        return observer.Callbacks;
     }
 
-    private static void ExecuteFilterEffect(FilterEffect.Resource resource)
+    // The chain in the innermost of three scenes; level 1 gives an effect from the placement in the middle scene and
+    // level 2 from the placement in the outer scene through it.
+    private static List<(MediaTime Time, FilterEffectInstance? Instance)> RunNestedContinuationChain(
+        IReadOnlyList<ChainStep> steps, int[] ownerLevels, int followerLevel)
+    {
+        Scene outer = NewScene("outer");
+        Scene middle = NewScene("middle");
+        Scene inner = NewScene("inner");
+        AddProject(outer, middle, inner);
+        var middleValues = new List<SceneInputValue>();
+        var outerValues = new List<SceneInputValue>();
+
+        FilterEffect Node(FilterEffect effect, string name, int level)
+        {
+            if (level == 0)
+                return effect;
+
+            var innerHolder = new RectShape { FilterEffect = { Value = new FilterEffectGroup() } };
+            SceneInput innerInput = AddInput(inner, name, innerHolder, nameof(RectShape.FilterEffect));
+            var valueHolder = new RectShape { FilterEffect = { Value = effect } };
+            if (level == 2)
+            {
+                var middleHolder = new RectShape { FilterEffect = { Value = new FilterEffectGroup() } };
+                SceneInput middleInput = AddInput(middle, name, middleHolder, nameof(RectShape.FilterEffect));
+                outerValues.Add(CreateValue(middleInput.Id.Value, valueHolder, nameof(RectShape.FilterEffect)));
+                valueHolder = new RectShape
+                {
+                    FilterEffect =
+                    {
+                        Expression = new ReferenceExpression<FilterEffect?>(
+                            middleHolder.Id.Value, nameof(RectShape.FilterEffect))
+                    }
+                };
+            }
+
+            middleValues.Add(CreateValue(innerInput.Id.Value, valueHolder, nameof(RectShape.FilterEffect)));
+            return new FilterEffectPresenter
+            {
+                Target =
+                {
+                    Expression = new ReferenceExpression<FilterEffect?>(
+                        innerHolder.Id.Value, nameof(RectShape.FilterEffect))
+                }
+            };
+        }
+
+        var chainGroup = new FilterEffectGroup();
+        for (int i = 0; i < steps.Count; i++)
+        {
+            var owner = new ChainContinuationEffect(steps[i] == ChainStep.Shift ? 1f / (1 << i) : null, steps[i]);
+            chainGroup.Children.Add(Node(owner, $"Owner{i}", ownerLevels[i]));
+        }
+
+        var observer = new StandInProbeEffect();
+        chainGroup.Children.Add(Node(observer, "Follower", followerLevel));
+        var shape = new RectShape { FilterEffect = { Value = chainGroup } };
+        AddElement(inner, shape, MediaTime.Zero, Seconds(10));
+        var (_, middlePlacement) = AddPlacement(middle, inner, Seconds(1), Seconds(10), values: [.. middleValues]);
+        var (_, outerPlacement) = AddPlacement(outer, middle, Seconds(2), Seconds(10), values: [.. outerValues]);
+
+        using var compositor = CreateCompositor(outer);
+        // 6 s here is 4 s in the middle scene and 3 s in the innermost one.
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(6));
+        CompositionFrame middleFrame = DrawableResource(frame, outerPlacement).Frame!.Value;
+        CompositionFrame innerFrame = DrawableResource(middleFrame, middlePlacement).Frame!.Value;
+        ExecuteFilterEffect(ShapeResource(innerFrame, shape).FilterEffect!);
+
+        Assert.That(observer.Callbacks, Is.Not.Empty, "The follower ran.");
+        return observer.Callbacks;
+    }
+
+    private static void AssertMovedBy(
+        List<(MediaTime Time, FilterEffectInstance? Instance)> observed,
+        List<(MediaTime Time, FilterEffectInstance? Instance)> baseline,
+        MediaTime offset, string label)
+    {
+        Assert.That(observed.Select(x => x.Time.ToSeconds()),
+            Is.EqualTo(baseline.Select(x => (x.Time + offset).ToSeconds())).Within(1e-6), label);
+        Assert.That(observed.Select(x => x.Instance?.Time),
+            Is.EqualTo(baseline.Select(x => x.Instance?.Time + offset)), label);
+        Assert.That(observed.Select(x => x.Instance?.OriginTime),
+            Is.EqualTo(baseline.Select(x => x.Instance?.OriginTime + offset)), label);
+    }
+
+    private static void ExecuteFilterEffect(FilterEffect.Resource resource, int targetCount = 1)
     {
         var bounds = new Rect(0, 0, 8, 8);
         using var program = new FilterEffectContext(bounds);
         program.Apply(resource);
         using var target = new CpuRenderTarget(new PixelSize(8, 8));
         target.Value.Canvas.Clear(SKColors.Red);
-        using var targets = new EffectTargets { new(target, bounds) };
+        using var targets = new EffectTargets();
+        for (int i = 0; i < targetCount; i++)
+            targets.Add(new EffectTarget(target, bounds));
         using var builder = new SKImageFilterBuilder();
         using var executor = new FilterEffectExecutor(targets, builder, RenderIntent.Delivery,
             RenderRequestPurpose.Frame, null, targetDomain: bounds);
@@ -2410,6 +2662,8 @@ internal sealed partial class PropertyProbeNode : GraphNode
 [SuppressResourceClassGeneration]
 internal sealed class StandInProbeEffect : FilterEffect
 {
+    public List<(MediaTime Time, FilterEffectInstance? Instance)> Callbacks { get; } = [];
+
     public StandInProbeEffect()
     {
         ScanProperties<StandInProbeEffect>();
@@ -2440,7 +2694,10 @@ internal sealed class StandInProbeEffect : FilterEffect
 
         protected override void ApplyTo(FilterEffectContext context)
         {
-            ((StandInProbeEffect)RequireOriginal()).Seen.Add((EvaluationContext?.Time, _amount));
+            var probe = (StandInProbeEffect)RequireOriginal();
+            probe.Seen.Add((EvaluationContext?.Time, _amount));
+            context.CustomEffect((probe, time: EvaluationContext!.Time),
+                static (state, execution) => state.probe.Callbacks.Add((state.time, execution.Instance)));
         }
     }
 }
@@ -2548,9 +2805,12 @@ internal sealed class ContinuationSamplePrefixEffect : FilterEffect
     }
 }
 
+internal enum ChainStep { Pass, Shift, PassInstance, ShiftInstance, Split, Stagger, OriginOnly }
+
 [SuppressResourceClassGeneration]
-internal sealed class ChainContinuationEffect(float? shiftSeconds) : FilterEffect
+internal sealed class ChainContinuationEffect(float? shiftSeconds, ChainStep step = ChainStep.Shift) : FilterEffect
 {
+    private readonly ChainStep _step = step;
     public float? ShiftSeconds { get; } = shiftSeconds;
 
     public override Resource ToResource(CompositionContext context)
@@ -2576,9 +2836,36 @@ internal sealed class ChainContinuationEffect(float? shiftSeconds) : FilterEffec
         protected override void ApplyTo(FilterEffectContext context)
         {
             var effect = (ChainContinuationEffect)RequireOriginal();
-            context.ContinuationEffect((time: _time, shift: effect.ShiftSeconds),
+            context.ContinuationEffect((time: _time, shift: effect.ShiftSeconds, step: effect._step),
                 static (state, execution, continuation) =>
                 {
+                    var incoming = execution.Instance;
+                    MediaTime clock = incoming?.Time ?? state.time;
+                    switch (state.step)
+                    {
+                        case ChainStep.PassInstance:
+                            continuation.ApplyTo(execution.Targets, incoming);
+                            return;
+                        case ChainStep.ShiftInstance:
+                            continuation.ApplyTo(execution.Targets, new FilterEffectInstance(0, 1,
+                                clock - MediaTime.FromSeconds(1), incoming?.OriginTime ?? clock));
+                            return;
+                        case ChainStep.Split:
+                        case ChainStep.Stagger:
+                            for (int i = 0; i < 2; i++)
+                            {
+                                MediaTime? sample = state.step == ChainStep.Split
+                                    ? incoming?.Time : clock - MediaTime.FromSeconds(0.25 * i);
+                                continuation.ApplyTo(execution.Targets,
+                                    new FilterEffectInstance(i, 2, sample, incoming?.OriginTime));
+                            }
+                            return;
+                        case ChainStep.OriginOnly:
+                            continuation.ApplyTo(execution.Targets, new FilterEffectInstance(0, 1,
+                                originTime: incoming?.OriginTime ?? state.time));
+                            return;
+                    }
+
                     if (state.shift is null)
                     {
                         continuation.ApplyTo(execution.Targets);
@@ -2591,6 +2878,63 @@ internal sealed class ChainContinuationEffect(float? shiftSeconds) : FilterEffec
                     continuation.ApplyTo(execution.Targets,
                         new FilterEffectInstance(template.Index, template.Count, time, template.OriginTime ?? state.time));
                 });
+        }
+    }
+}
+
+// Records a custom effect in every way a resource can and notes the instance each callback is handed.
+[SuppressResourceClassGeneration]
+internal sealed class EveryCallbackProbeEffect : FilterEffect
+{
+    public static readonly string[] Paths =
+    [
+        "custom", "custom with bounds", "keeping placement", "keeping placement with bounds", "sampling bounds",
+        "composition target", "continuation",
+    ];
+
+    public List<(string Path, MediaTime Time, FilterEffectInstance? Instance)> Seen { get; } = [];
+
+    public override Resource ToResource(CompositionContext context)
+    {
+        var resource = new Resource();
+        bool versionBumped = true;
+        resource.Reconcile(this, context, ref versionBumped);
+        return resource;
+    }
+
+    public new sealed class Resource : FilterEffect.Resource
+    {
+        private MediaTime _time;
+
+        public override bool ControlsContinuation => true;
+
+        public override bool MayAccessTarget => true;
+
+        public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
+        {
+            base.Reconcile(obj, context, ref versionBumped);
+            _time = context.Time;
+        }
+
+        protected override void ApplyTo(FilterEffectContext context)
+        {
+            var probe = (EveryCallbackProbeEffect)RequireOriginal();
+            (EveryCallbackProbeEffect Probe, string Path, MediaTime Time) Data(int path) => (probe, Paths[path], _time);
+            static void Record(
+                (EveryCallbackProbeEffect Probe, string Path, MediaTime Time) data, CustomFilterEffectContext execution)
+                => data.Probe.Seen.Add((data.Path, data.Time, execution.Instance));
+
+            context.CustomEffect(Data(0), Record);
+            context.CustomEffect(Data(1), Record, static (_, bounds) => bounds);
+            context.CustomEffectKeepingPlacement(Data(2), Record);
+            context.CustomEffectKeepingPlacement(Data(3), Record, static (_, bounds) => bounds);
+            context.CustomEffectWithSamplingBounds(Data(4), Record, static (_, bounds) => bounds);
+            context.TargetEffect(Data(5), static (data, execution, _) => Record(data, execution));
+            context.ContinuationEffect(Data(6), static (data, execution, continuation) =>
+            {
+                Record(data, execution);
+                continuation.ApplyTo(execution.Targets);
+            });
         }
     }
 }

@@ -55,7 +55,7 @@ public partial class DelayAnimationEffect : FilterEffect
     /// </summary>
     private static void ApplyDelayed(
         (DelayAnimationEffect owner, float delay, DelayAnimationMode delayMode, TextAnimationUnit unit, DelayAnimationOrder order, int randomSeed, MediaTime globalTime,
-            FilterEffect childEffect, List<FilterEffect.Resource> cache,
+            MediaTime standInTimeOffset, FilterEffect childEffect, List<FilterEffect.Resource> cache,
             bool disableResourceShare, CompositionConditions conditions) data,
         CustomFilterEffectContext effectContext)
     {
@@ -74,6 +74,7 @@ public partial class DelayAnimationEffect : FilterEffect
             MediaTime delayedTime = GetDelayedTime(data.globalTime, data.delay, ranks[i]);
             data.cache.Add(data.childEffect.ToResource(CreateDelayedContext(
                 delayedTime,
+                data.standInTimeOffset,
                 data.disableResourceShare,
                 data.conditions)));
         }
@@ -93,6 +94,7 @@ public partial class DelayAnimationEffect : FilterEffect
             MediaTime delayedTime = GetDelayedTime(data.globalTime, data.delay, ranks[j]);
             var delayedContext = CreateDelayedContext(
                 delayedTime,
+                data.standInTimeOffset,
                 data.disableResourceShare,
                 data.conditions);
             var versionBumped = false;
@@ -165,10 +167,12 @@ public partial class DelayAnimationEffect : FilterEffect
     /// </summary>
     private static CompositionContext CreateDelayedContext(
         MediaTime delayedTime,
+        MediaTime standInTimeOffset,
         bool disableResourceShare,
         CompositionConditions conditions)
         => new(delayedTime)
         {
+            StandInTimeOffset = standInTimeOffset,
             DisableResourceShare = disableResourceShare,
             Conditions = conditions,
         };
@@ -193,6 +197,7 @@ public partial class DelayAnimationEffect : FilterEffect
         private bool _disableResourceShare;
         private CompositionConditions _conditions = CompositionConditions.Default;
         private MediaTime _childGlobalTime;
+        private MediaTime _childStandInTimeOffset;
         private CompositionConditions _childConditions = CompositionConditions.Default;
         private long _fontRevision;
         private readonly List<FilterEffect.Resource> _delayedResources = [];
@@ -242,6 +247,8 @@ public partial class DelayAnimationEffect : FilterEffect
             _disableResourceShare = context.DisableResourceShare;
             _conditions = context.Conditions;
             _childGlobalTime = effectClock?.Time ?? context.Time;
+            // A delayed copy is as far from the enclosing scene's clock as the effect it copies.
+            _childStandInTimeOffset = (context.StandInTimeOffset ?? MediaTime.Zero) + (_childGlobalTime - context.Time);
             _childConditions = effectClock is { } clock
                 ? context.Conditions with { Substitution = clock.Substitution }
                 : context.Conditions;
@@ -284,7 +291,7 @@ public partial class DelayAnimationEffect : FilterEffect
 
             context.CustomEffect(
                 (owner: (DelayAnimationEffect)RequireOriginal(), delay: Delay, delayMode: DelayMode, unit: Unit, order: Order, randomSeed: RandomSeed, globalTime: _childGlobalTime,
-                 childEffect, cache: DelayedResources,
+                 standInTimeOffset: _childStandInTimeOffset, childEffect, cache: DelayedResources,
                  disableResourceShare: DisableResourceShare,
                  conditions: _childConditions),
                 ApplyDelayed,

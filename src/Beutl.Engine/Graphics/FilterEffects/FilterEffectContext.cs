@@ -16,6 +16,7 @@ public sealed partial class FilterEffectContext : IDisposable
     private readonly Lazy<float>? _workingScaleResolver;
     private readonly bool _hasResolvedWorkingScale;
     private bool _disposed;
+    // The stand-in offset of the resource that is recording, which every custom effect it records carries.
     private MediaTime? _recordingClockOffset;
 
     internal static readonly ObjectPool<float[]> s_colorMatPool;
@@ -396,7 +397,10 @@ public sealed partial class FilterEffectContext : IDisposable
         where T : IEquatable<T>
     {
         _depthMetadata = null;
-        AppendDescription(new FEItem_CustomEffect<T>(data, action, transformBounds));
+        AppendDescription(new FEItem_CustomEffect<T>(data, action, transformBounds)
+        {
+            RecordingClockOffset = _recordingClockOffset,
+        });
     }
 
     /// <summary>
@@ -410,7 +414,7 @@ public sealed partial class FilterEffectContext : IDisposable
     public void CustomEffect<T>(T data, Action<T, CustomFilterEffectContext> action)
     {
         _depthMetadata = null;
-        AddItem(new FEItem_CustomEffect<T>(data, action, null));
+        AddItem(new FEItem_CustomEffect<T>(data, action, null) { RecordingClockOffset = _recordingClockOffset });
         _bounds = Rect.Invalid;
     }
 
@@ -458,7 +462,11 @@ public sealed partial class FilterEffectContext : IDisposable
     {
         ArgumentNullException.ThrowIfNull(transformSamplingBounds);
         _depthMetadata = null;
-        AddItem(new FEItem_CustomEffect<T>(data, action, null) { TransformSamplingBounds = transformSamplingBounds });
+        AddItem(new FEItem_CustomEffect<T>(data, action, null)
+        {
+            RecordingClockOffset = _recordingClockOffset,
+            TransformSamplingBounds = transformSamplingBounds,
+        });
         _bounds = Rect.Invalid;
     }
 
@@ -472,8 +480,7 @@ public sealed partial class FilterEffectContext : IDisposable
         ArgumentNullException.ThrowIfNull(action);
         CustomEffect((Data: data, Action: action),
             static (state, context) => state.Action(state.Data, context, context.Continuation!),
-            CustomFilterEffectOptions.ControlsContinuation,
-            _recordingClockOffset);
+            CustomFilterEffectOptions.ControlsContinuation);
     }
 
     /// <summary>Records a custom effect that reads or replaces the composition target beneath it.</summary>
@@ -495,22 +502,22 @@ public sealed partial class FilterEffectContext : IDisposable
         where T : IEquatable<T>
     {
         _depthMetadata = null;
-        AppendDescription(new FEItem_CustomEffect<T>(data, action, transformBounds) { Options = options });
+        AppendDescription(new FEItem_CustomEffect<T>(data, action, transformBounds)
+        {
+            Options = options,
+            RecordingClockOffset = _recordingClockOffset,
+        });
     }
 
     internal void CustomEffect<T>(T data, Action<T, CustomFilterEffectContext> action,
         CustomFilterEffectOptions options)
-        => CustomEffect(data, action, options, sourceClockOffset: null);
-
-    private void CustomEffect<T>(T data, Action<T, CustomFilterEffectContext> action,
-        CustomFilterEffectOptions options, MediaTime? sourceClockOffset)
     {
         ArgumentNullException.ThrowIfNull(action);
         _depthMetadata = null;
         AddItem(new FEItem_CustomEffect<T>(data, action, null)
         {
             Options = options,
-            SourceClockOffset = sourceClockOffset,
+            RecordingClockOffset = _recordingClockOffset,
         });
         _bounds = Rect.Invalid;
     }
@@ -631,12 +638,11 @@ public sealed partial class FilterEffectContext : IDisposable
             if (execution.Instance?.Time is { } time && source.EvaluationContext is { } evaluation)
             {
                 MediaTime sampleTime = time + ((evaluation.StandInTimeOffset ?? MediaTime.Zero)
-                    - (execution.InstanceClockOffset ?? MediaTime.Zero));
+                    - (execution.ClockOffset ?? MediaTime.Zero));
                 if (sampleTime != evaluation.Time)
                     evaluated = source.RequireOriginal().ToResource(evaluation.WithTime(sampleTime));
             }
-            execution.Continuation!.ApplyTo(execution.Targets, execution.Instance, execution.InstanceClockOffset,
-                evaluated ?? source);
+            execution.Continuation!.ApplyTo(execution.Targets, execution.Instance, evaluated ?? source);
         }
         finally { evaluated?.Dispose(); }
     }
