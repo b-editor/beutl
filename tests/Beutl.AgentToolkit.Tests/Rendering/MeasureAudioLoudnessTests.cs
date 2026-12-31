@@ -181,6 +181,32 @@ public sealed class MeasureAudioLoudnessTests
         });
     }
 
+    // The scene is a sine at -15 LUFS, whose peak is as high as its loudness.
+    [TestCase(-20, null, -20, false)]
+    [TestCase(-6, null, -6, false)]
+    [TestCase(-6, -9, -9, true)]
+    public async Task Export_brings_the_sound_to_the_loudness_that_was_asked_for(
+        double target, double? peakLimit, double expected, bool isShort)
+    {
+        ExportVideoResponse response = await ExportAsync(async (controller, _, samples, _) =>
+        {
+            using AudioBuffer? sound = await samples.ReadNextSamples((int)samples.SampleCount);
+            using var writer = new WaveFileWriter(controller.OutputFile, WaveFormat.CreateIeeeFloatWaveFormat(SampleRate, 2));
+            for (int i = 0; i < sound!.SampleCount; i++)
+            {
+                writer.WriteSample(sound.GetChannelData(0)[i]);
+                writer.WriteSample(sound.GetChannelData(1)[i]);
+            }
+        }, target, peakLimit);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.AudioIntegratedLufs, Is.EqualTo(expected).Within(0.3));
+            Assert.That(response.AudioTruePeakDbtp, Is.LessThanOrEqualTo((peakLimit ?? -1) + 0.1));
+            Assert.That(response.Warnings, isShort ? Has.One.Contains("cannot be brought to -6 LUFS") : Is.Empty);
+        });
+    }
+
     [Test]
     public async Task Export_succeeds_when_its_audio_cannot_be_read_back()
     {
@@ -196,7 +222,9 @@ public sealed class MeasureAudioLoudnessTests
     }
 
     private async Task<ExportVideoResponse> ExportAsync(
-        Func<Extensibility.EncodingController, Extensibility.IFrameProvider, Extensibility.ISampleProvider, CancellationToken, Task> encode)
+        Func<Extensibility.EncodingController, Extensibility.IFrameProvider, Extensibility.ISampleProvider, CancellationToken, Task> encode,
+        double? loudnessLufs = null,
+        double? peakLimitDbtp = null)
     {
         using var session = new AgentToolkitTestSession(CreateScene((-15, 2)));
         using var jobs = new RenderJobManager();
@@ -206,7 +234,7 @@ public sealed class MeasureAudioLoudnessTests
             jobs,
             decoders: _decoders);
 
-        ToolResult<ExportVideoResult> result = await tools.ExportVideo(Path.Combine(_directory, "out.wav"), sampleRate: SampleRate);
+        ToolResult<ExportVideoResult> result = await tools.ExportVideo(Path.Combine(_directory, "out.wav"), sampleRate: SampleRate, loudnessLufs: loudnessLufs, peakLimitDbtp: peakLimitDbtp);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         return result.Value!.Result!;

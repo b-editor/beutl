@@ -795,9 +795,12 @@ internal sealed class UnloadedObjectSceneCapture
     }
 
     internal IReadOnlyList<string> ForWindow(IReadOnlyList<InstalledExtensionPackage> installedPackages)
+        => ForWindow(_exportRange, installedPackages);
+
+    internal IReadOnlyList<string> ForWindow(TimeRange window, IReadOnlyList<InstalledExtensionPackage> installedPackages)
     {
         var traversal = new Traversal(this);
-        CollectForWindowInto(_exportRange.Start, _exportRange.End, UnloadedIncidentTarget.Both, traversal);
+        CollectForWindowInto(window.Start, window.End, UnloadedIncidentTarget.Both, traversal);
         return UnloadedObjectDiagnostics.Describe(SelectDistinct(traversal.Sink), installedPackages);
     }
 
