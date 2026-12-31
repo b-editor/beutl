@@ -2,6 +2,7 @@
 using System.Collections.Specialized;
 using Beutl.Api.Services;
 using Beutl.Editor;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
@@ -15,6 +16,7 @@ public sealed class GraphModelNodeMemberViewModel : IDisposable, IPropertyEditor
 {
     private readonly CompositeDisposable _disposables = [];
     private readonly string _defaultName;
+    private readonly Dictionary<INodeMember, IDisposable> _names = [];
     private GraphModel? _graphModel;
     private GraphModelEditorViewModel _parent;
 
@@ -128,6 +130,7 @@ public sealed class GraphModelNodeMemberViewModel : IDisposable, IPropertyEditor
             for (int i = 0; i < items.Count; ++i)
             {
                 Properties[index + i]?.Dispose();
+                if (_names.Remove((INodeMember)items[i]!, out IDisposable? name)) name.Dispose();
             }
 
             Properties.RemoveRange(index, items.Count);
@@ -163,6 +166,18 @@ public sealed class GraphModelNodeMemberViewModel : IDisposable, IPropertyEditor
         }
 
         Properties.Clear();
+        foreach (IDisposable name in _names.Values) name.Dispose();
+        _names.Clear();
+    }
+
+    // The node editor can rename an input while the panel shows it. A row takes its name when it is made.
+    private void RenewRow(INodeMember item)
+    {
+        int index = GraphNode.Items.IndexOf(item);
+        if (index < 0 || index >= Properties.Count || (Properties[index] as PropertyEditorViewModel)?.HeaderWithoutUnit == item.Property?.DisplayName) return;
+
+        Properties[index]?.Dispose();
+        Properties[index] = CreatePropertyContext(item);
     }
 
     private IPropertyEditorContext? CreatePropertyContext(INodeMember item)
@@ -170,6 +185,12 @@ public sealed class GraphModelNodeMemberViewModel : IDisposable, IPropertyEditor
         IPropertyEditorContext? context = null;
         if (item is LayerInputNode.ILayerInputPort { Property: { } aproperty })
         {
+            if (!_names.ContainsKey(item))
+            {
+                _names.Add(item, item.Name.GetObservable().Skip(1).Select(static _ => 0).Merge(item.Display.GetObservable().Skip(1).Select(static _ => 0))
+                    .Subscribe(_ => RenewRow(item)));
+            }
+
             context = this.GetRequiredService<IPropertyEditorFactory>().CreateEditor(aproperty);
             context?.Accept(this);
         }
