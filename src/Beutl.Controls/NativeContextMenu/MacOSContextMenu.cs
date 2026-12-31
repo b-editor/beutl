@@ -238,6 +238,9 @@ internal sealed partial class MacOSContextMenu
         SendVoid(item, Selector("setTitle:"), AutoreleasedString(entry.Title));
         SendBool(item, Selector("setEnabled:"), entry.IsEnabled && (entry.Kind == ContextMenuEntryKind.Item || entry.Children.Count > 0));
         SendVoid(item, Selector("setState:"), entry.IsChecked ? 1 : 0);
+        // From macOS 14.4 on.
+        if (!string.IsNullOrEmpty(entry.Detail) && RespondsTo(item, Selector("respondsToSelector:"), Selector("setSubtitle:")))
+            SendVoid(item, Selector("setSubtitle:"), AutoreleasedString(entry.Detail));
     }
 
     private static unsafe void SetImage(nint item, byte[] png, bool isTemplate)
@@ -359,6 +362,10 @@ internal sealed partial class MacOSContextMenu
 
     [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
     private static partial void SendBool(nint receiver, nint selector, [MarshalAs(UnmanagedType.I1)] bool value);
+
+    [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
+    [return: MarshalAs(UnmanagedType.I1)]
+    private static partial bool RespondsTo(nint receiver, nint selector, nint asked);
 
     [LibraryImport(LibObjC, EntryPoint = "objc_msgSend")]
     private static partial NativeSize SendSize(nint receiver, nint selector);

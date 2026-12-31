@@ -1866,6 +1866,30 @@
   <data name="Paste_Description" xml:space="preserve">
     <value>コピーしたデータをペーストします。</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>設定を貼り付け</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>コピーした要素の設定のうち、前回と同じ項目を、選択した要素に貼り付けます。</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>選んで貼り付け…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>コピー元: {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>文字</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>ロック中の要素は変更していません。</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>先に、設定の元になる要素をコピーしてください。</value>
+  </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>選択したアイテムの名前を変更。</value>
   </data>

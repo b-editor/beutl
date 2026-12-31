@@ -1871,6 +1871,30 @@
   <data name="Paste_Description" xml:space="preserve">
     <value>Cola os dados copiados.</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Colar configurações</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Dar aos elementos selecionados as configurações do elemento copiado, dos tipos colados por último.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Todas</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Escolher configurações…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>De {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Caractere</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Os elementos bloqueados não foram alterados.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Primeiro copie o elemento cujas configurações deseja colar.</value>
+  </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Renomeia o item selecionado.</value>
   </data>

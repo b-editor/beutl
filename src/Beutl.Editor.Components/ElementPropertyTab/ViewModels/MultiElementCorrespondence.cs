@@ -2,6 +2,7 @@
 using System.Runtime.CompilerServices;
 using Beutl.Animation;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.ProjectSystem;
@@ -73,23 +74,6 @@ internal sealed class MultiElementCorrespondence(Element copy)
     public static bool ByKind(CoreObject owner, IProperty listProperty)
         => owner is Element && listProperty.Name == nameof(Element.Objects);
 
-    // Whether two objects are of one kind: of one type, or of types that share a base below EngineObject, as a text and a
-    // shape share Drawable. Such objects share the properties of that base.
-    public static bool SameKind(CoreObject a, CoreObject b)
-    {
-        Type typeA = a.GetType();
-        Type typeB = b.GetType();
-        if (typeA == typeB) return true;
-
-        for (Type? type = typeA.BaseType; type != null; type = type.BaseType)
-        {
-            if (type == typeof(EngineObject) || !type.IsSubclassOf(typeof(EngineObject))) return false;
-            if (type.IsAssignableFrom(typeB)) return true;
-        }
-
-        return false;
-    }
-
     private CoreObject? FindCore(CoreObject obj, Element target, MultiElementCounterparts? given)
     {
         if ((obj as IHierarchical)?.HierarchicalParent is not CoreObject parent
@@ -108,7 +92,7 @@ internal sealed class MultiElementCorrespondence(Element copy)
                 case CoreObject value when ReferenceEquals(value, obj):
                     return FindProperty(targetParent, property)?.Value is CoreObject targetValue
                            && IsHeldBy(targetValue, targetParent)
-                           && SameKind(obj, targetValue)
+                           && EngineObjectKinds.Same(obj, targetValue)
                         ? targetValue
                         : null;
 
@@ -140,7 +124,7 @@ internal sealed class MultiElementCorrespondence(Element copy)
         List<CoreObject> left = [.. target.OfType<CoreObject>().Where(item => item is not IKeyFrame)];
         PairInOrder(source, left, pairs, (a, b) => _paired.Contains((a, b)) && SamePurpose(a, b));
         PairInOrder(source, left, pairs, (a, b) => a.GetType() == b.GetType() && SamePurpose(a, b));
-        if (byKind) PairInOrder(source, left, pairs, SameKind);
+        if (byKind) PairInOrder(source, left, pairs, EngineObjectKinds.Same);
         foreach (KeyValuePair<object, object> pair in pairs)
         {
             _paired.Add(((CoreObject)pair.Key, (CoreObject)pair.Value));

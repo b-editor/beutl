@@ -2914,6 +2914,7 @@ timeline.nudgeRightFrame
 timeline.nudgeRightLarge
 timeline.nudgeRightSecond
 timeline.paste
+timeline.pasteSettings
 timeline.playAroundEditPoint
 timeline.previousEditPoint
 timeline.rename

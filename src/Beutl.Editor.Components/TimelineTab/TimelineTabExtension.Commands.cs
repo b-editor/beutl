@@ -16,11 +16,14 @@ namespace Beutl.Services.PrimitiveImpls;
 public sealed partial class TimelineTabExtension : IContextCommandEditorStateNotifier
 {
     internal const string ToggleGroupCommandId = "timeline.toggleGroup";
+    internal const string PasteSettingsCommandId = "timeline.pasteSettings";
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
     [
         Command("timeline.paste", Strings.Paste, Strings.Paste_Description,
             [new("Ctrl+V"), new("Cmd+V", OSPlatform.OSX)], timeline => timeline.Paste.ExecuteAsync(), opensToolTab: true),
+        Command(PasteSettingsCommandId, Strings.PasteSettings, Strings.PasteSettings_Description,
+            [new("Ctrl+Alt+V"), new("Cmd+Alt+V", OSPlatform.OSX)], timeline => timeline.PasteSettingsAgainAsync(), HasSelection),
         // From their gestures, Rename and Split also run on the focused clip.
         new ContextCommandDefinition<ElementViewModel>("timeline.rename", Strings.Rename, Strings.Rename_Description,
             [new("F2"), new("Enter", OSPlatform.OSX)])
