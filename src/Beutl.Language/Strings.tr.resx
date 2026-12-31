@@ -1871,6 +1871,30 @@
   <data name="Paste_Description" xml:space="preserve">
     <value>Kopyalanan veriyi yapıştırır.</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Ayarları Yapıştır</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Seçili öğelere kopyalanan öğenin, en son yapıştırılan türlerdeki ayarlarını verir.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Tümü</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Ayarları Seç…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>Kaynak: {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Karakter</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Kilitli öğeler değiştirilmedi.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Önce ayarlarını yapıştırmak istediğiniz öğeyi kopyalayın.</value>
+  </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Seçili öğeyi yeniden adlandırır.</value>
   </data>

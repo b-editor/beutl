@@ -30,10 +30,12 @@ public sealed partial class BackgroundRemoval : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.BackgroundRemoval_Subjects), ResourceType = typeof(GraphicsStrings))]
     [Browsable(false)]
+    [SettingKind(SettingKind.Content)]
     public IProperty<BackgroundRemovalSubjects> Subjects { get; } = Property.CreateValue(BackgroundRemovalSubjects.All);
 
     // A file can say null, which is no click as well.
     [Browsable(false)]
+    [SettingKind(SettingKind.Content)]
     public IProperty<BackgroundRemovalPicks> Picks { get; } = new ValueOnlyProperty<BackgroundRemovalPicks>(BackgroundRemovalPicks.Empty)
     {
         Coerce = static (_, value) => value ?? BackgroundRemovalPicks.Empty,
@@ -41,6 +43,7 @@ public sealed partial class BackgroundRemoval : FilterEffect
 
     // What the model gets wrong is painted over. A file can say null, which is no stroke as well.
     [Browsable(false)]
+    [SettingKind(SettingKind.Content)]
     public IProperty<BackgroundRemovalStrokes> Strokes { get; } = new ValueOnlyProperty<BackgroundRemovalStrokes>(BackgroundRemovalStrokes.Empty)
     {
         Coerce = static (_, value) => value ?? BackgroundRemovalStrokes.Empty,

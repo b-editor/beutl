@@ -42,38 +42,45 @@ public abstract partial class Sound : EngineObject
     public virtual bool HasTimeDependentClipLayout => false;
 
     [Display(Name = nameof(AudioStrings.Sound_OffsetPosition), ResourceType = typeof(AudioStrings))]
+    [SettingKind(SettingKind.Content)]
     [SuppressResourceClassGeneration]
     public IExpressionProperty<MediaTime> OffsetPosition { get; } = Property.CreateExpression<MediaTime>();
 
     [Range(0, float.MaxValue)]
     [Unit(PropertyUnit.Percent)]
     [Display(Name = nameof(AudioStrings.Sound_Gain), ResourceType = typeof(AudioStrings))]
+    [SettingKind(SettingKind.Volume)]
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> Gain { get; } = Property.CreateAnimatable(100f);
 
     [Range(-100, 100)]
     [Display(Name = nameof(AudioStrings.Sound_Pan), ResourceType = typeof(AudioStrings))]
+    [SettingKind(SettingKind.Volume)]
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> Pan { get; } = Property.CreateAnimatable(0f);
 
     [Range(0, 100)]
     [Display(Name = nameof(AudioStrings.Sound_SurroundPan), ResourceType = typeof(AudioStrings))]
+    [SettingKind(SettingKind.Volume)]
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> SurroundPan { get; } = Property.CreateAnimatable(0f);
 
     [Range(0, 100)]
     [Display(Name = nameof(AudioStrings.Sound_CenterLevel), ResourceType = typeof(AudioStrings))]
+    [SettingKind(SettingKind.Volume)]
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> CenterLevel { get; } = Property.CreateAnimatable(0f);
 
     [Range(0, 100)]
     [Display(Name = nameof(AudioStrings.Sound_LfeLevel), ResourceType = typeof(AudioStrings))]
+    [SettingKind(SettingKind.Volume)]
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> LfeLevel { get; } = Property.CreateAnimatable(0f);
 
     [Range(0, float.MaxValue)]
     [Unit(PropertyUnit.Percent)]
     [Display(Name = nameof(AudioStrings.Sound_Speed), ResourceType = typeof(AudioStrings))]
+    [SettingKind(SettingKind.Speed)]
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(100f);
 

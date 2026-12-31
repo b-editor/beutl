@@ -43,6 +43,16 @@ Use `get_examples` with `insert-camera-rig-portal` or `insert-camera-rig-push-in
 
 Start with `AlignmentX=Center` and `AlignmentY=Center`, then choose each axis independently to suit the object, layout, and intended motion: `Left`/`Center`/`Right` on X and `Top`/`Center`/`Bottom` on Y. Preserve existing intentional alignment. Use `TranslateTransform.X/Y` to offset the chosen alignment, and check for unintended anchor shifts when animating alignment or drawable size. With both axes centered and only translation, `(0, 0)` centers a normal text/shape drawable; an intended center `(cx, cy)` uses `X=cx-frameWidth/2`, `Y=cy-frameHeight/2`. `ScaleTransform` uses percentages: `100` is 1x. Use `measure_object_bounds` to resolve placement, especially with paths or compound transforms. The source-grounding skill describes runtime measurement details; a source checkout is optional.
 
+## One scene, placed several times
+
+Parts that share one design and differ in a few values, such as name cards, chapter titles, lower thirds or price tags, are one scene of their own that the video places for each of them. A change of the design then reaches every placement, and a person changes what differs in the property panel of each, or of several selected together.
+
+1. Add the scene with `add_scene`, with the video's frame size and rate and the length of one card, and build the design in it. What it leaves empty is transparent.
+2. Make what differs into inputs of that scene that its properties link to: `get_examples(name: "insert-scene-inputs")`.
+3. On the video's scene, add an Element with a `SceneDrawable` for each card, with its own values under `InputValues`: `get_examples(name: "place-scene-with-input-values")`. List only the inputs that differ from the scene's value. A card with sound also needs a `SceneSound`, which has `InputValues` of its own.
+
+In a running editor, choose the scene of each call with `sceneId`. On project files, a session edits one scene at a time: `add_scene` makes the new one that scene, and `save_project` followed by `open_project` with a `sceneId` goes to any other, such as back to the video, or to the card when its design changes later. `check_scene` does not look at the text inside a placed scene, so render a frame of every card and look for long names that no longer fit.
+
 ## Sound
 
 - Use `analyze_audio_rhythm` to place cuts and hits on the music's beats and onsets. Unlike scene-window tool times, it returns file-relative times; map them onto the timeline as `Start + (fileTime - OffsetPosition) / (Speed / 100)` (where `Speed` is a percentage, `100` = 1x).

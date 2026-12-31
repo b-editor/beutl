@@ -170,6 +170,7 @@ public sealed class PlacedSceneInputTests
             Assert.That(host.Placement.InputValues, Is.Empty);
             Assert.That(host.IsMarked("Bar width"), Is.False);
             Assert.That(host.History.UndoCount, Is.EqualTo(steps));
+            Assert.That(host.History.HasPendingOperations, Is.False, "The undo of the next edit would bring the preview back.");
             Assert.That(host.NumberOf("Bar width"), Is.SameAs(field));
         });
 
@@ -368,7 +369,7 @@ public sealed class PlacedSceneInputTests
     }
 
     [AvaloniaTest]
-    public async Task Several_placements_have_no_fields_and_those_of_a_locked_element_take_no_edits()
+    public async Task The_fields_of_a_locked_element_take_no_edits()
     {
         using Host host = await Host.OpenAsync();
         host.AddInput("Bar width", host.Bar.Width);
@@ -385,20 +386,6 @@ public sealed class PlacedSceneInputTests
         });
         revert.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         Assert.That(host.Placement.InputValues, Has.Count.EqualTo(1));
-        host.Element.IsLocked.Value = false;
-
-        SceneDrawable other = await host.PlaceAgainAsync();
-        var selection = host.Editor.GetRequiredService<IEditorSelection>();
-        selection.Select(host.Element);
-        selection.SelectedElements.Add(other.FindHierarchicalParent<Element>()!);
-        HeadlessTestHelpers.Settle();
-        using var both = new ElementPropertyTabViewModel(host.Editor);
-        both.Element.Value = host.Element;
-        Assert.Multiple(() =>
-        {
-            Assert.That(both.GetService(typeof(IPropertyEditorMirror)), Is.Not.Null);
-            Assert.That(both.Items[0].Fields.Sections.Select(section => section.Title), Has.None.EqualTo(Strings.SceneInputs));
-        });
     }
 
     [AvaloniaTest]

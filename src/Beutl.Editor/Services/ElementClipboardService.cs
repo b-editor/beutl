@@ -28,6 +28,7 @@ internal sealed class ElementClipboardService : IElementClipboardService
     private readonly Func<IReadOnlyList<CaptionTemplate>, Task<CaptionTemplate?>>? _chooseCaptionTemplate;
     private readonly Func<Color> _imageAccentColorFactory;
     private readonly IEditorContext? _editor;
+    private readonly CopiedElement? _copied;
 
     /// <param name="imageAccentColorFactory">Accent color for an element created
     /// from a bitmap paste. Production passes <c>ElementAccentColorGenerator.GenerateColor</c>;
@@ -39,7 +40,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
         Func<Color> imageAccentColorFactory,
         SceneFileImporter? fileImporter,
         Func<IReadOnlyList<CaptionTemplate>, Task<CaptionTemplate?>>? chooseCaptionTemplate,
-        IEditorContext? editor = null)
+        IEditorContext? editor = null,
+        CopiedElement? copied = null)
     {
         _configuration = configuration;
         _historyManager = historyManager ?? throw new ArgumentNullException(nameof(historyManager));
@@ -49,6 +51,7 @@ internal sealed class ElementClipboardService : IElementClipboardService
         _fileImporter = fileImporter;
         _chooseCaptionTemplate = chooseCaptionTemplate;
         _editor = editor;
+        _copied = copied;
     }
 
     // Asked after the last await before a change: the editor can be suspended while the clipboard is read.
@@ -73,7 +76,10 @@ internal sealed class ElementClipboardService : IElementClipboardService
             entries.Add(new ClipboardEntry(BeutlClipboardFormats.ElementGroups, SerializeGroups(elements)));
         }
 
-        return await _clipboard.SetAsync(entries);
+        if (!await _clipboard.SetAsync(entries)) return false;
+
+        _copied?.Set(singleJson);
+        return true;
     }
 
     // The groups as far as the copied clips reach.

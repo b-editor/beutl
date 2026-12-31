@@ -101,7 +101,8 @@ public sealed class HistoryTransaction
 
     // Taking out what the change of a list before put in leaves nothing of the two, as when an edit takes back a keyframe
     // it added, so the insertion goes and the removal is not kept. Both stay when what was recorded between them edits the
-    // items, or does not say what it edits.
+    // items, or does not say what it edits. An edit of what is inside an item goes with it, or an undo would change something
+    // that is no longer there.
     private bool CancelsInsertion(ChangeOperation operation)
     {
         if (operation is not ICollectionChangeOperation change) return false;
@@ -113,10 +114,21 @@ public sealed class HistoryTransaction
 
         int index = _operations.LastIndexOf(last);
         if (index < 0 || !_applied[index]) return false;
+        List<int>? inside = null;
         for (int i = index + 1; i < _operations.Count; i++)
         {
             object? target = ChangeOperationTargets.Find(_operations[i]).Target;
             if (target is null || change.Items.Any(item => ReferenceEquals(item, target))) return false;
+            if (IsInside(target, change.Items)) (inside ??= []).Add(i);
+        }
+
+        if (inside is not null && !CameFromElsewhere(change.Items, index, inside))
+        {
+            for (int i = inside.Count - 1; i >= 0; i--)
+            {
+                _operations.RemoveAt(inside[i]);
+                _applied.RemoveAt(inside[i]);
+            }
         }
 
         _operations.RemoveAt(index);
@@ -124,6 +136,34 @@ public sealed class HistoryTransaction
         _listChanges.Remove(list);
         if (!_hasCustomMerges) RebuildMergeCandidates();
         return true;
+    }
+
+    private static bool IsInside(object target, IEnumerable<object?> items)
+    {
+        for (IHierarchical? holder = (target as IHierarchical)?.HierarchicalParent; holder is not null; holder = holder.HierarchicalParent)
+        {
+            if (items.Any(item => ReferenceEquals(item, holder))) return true;
+        }
+
+        return false;
+    }
+
+    // Whether one of the items, or what is in them, can have been taken out of another place, where an undo puts it back with what
+    // it held then. The operation at insertion put the items in, and those in inside edit what is in them.
+    private bool CameFromElsewhere(IEnumerable<object?> items, int insertion, List<int> inside)
+    {
+        for (int i = 0; i < _operations.Count; i++)
+        {
+            if (i == insertion || inside.Contains(i)) continue;
+            if (ChangeOperationTargets.RetainedValues(_operations[i]) is not { } values
+                || values.Any(value => value is not null
+                                       && (items.Any(item => ReferenceEquals(item, value)) || IsInside(value, items))))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // The built-in setters merge only writes of the same type to the same object and property.

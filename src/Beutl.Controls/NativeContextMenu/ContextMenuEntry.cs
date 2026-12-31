@@ -51,6 +51,9 @@ internal sealed class ContextMenuEntry
         _ => string.Empty
     };
 
+    // What an item says besides its name.
+    public string? Detail => ItemDetail.GetText(Source);
+
     public bool IsChecked => Source switch
     {
         FAToggleMenuFlyoutItem item => item.IsChecked,
