@@ -354,7 +354,7 @@ internal sealed class AgentHostExtensionTools(EditorService editor) : ToolBase
         }, cancellationToken).ConfigureAwait(false);
 
     [McpServerTool(Name = "update_extension", Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Has an installed extension replaced by another release from the Beutl Store when Beutl is started again, as the Extensions window does where it cannot update at once. No project is closed, and the installed version serves until then. Returns scheduled, or up_to_date when that release is installed already. Tell the user to restart Beutl; cancel_extension_change takes it back. To replace a build you are developing, use reload_extension.")]
+    [Description("Has an installed extension replaced by another release from the Beutl Store when Beutl is started again, as the Extensions window does where it cannot update at once. No project is closed, and the installed version serves until then. Returns scheduled, up_to_date when that release is installed already, or extension_change_pending when it is but another change waits. Tell the user to restart Beutl; cancel_extension_change takes it back. To replace a build you are developing, use reload_extension.")]
     public async Task<ToolResult<UpdateResponse>> UpdateExtension(
         [Description("Package ID from list_installed_extensions.")] string packageId,
         [Description("Exact Store release version, which can also be an older one. Omit to select the latest compatible release.")] string? version = null,
@@ -372,7 +372,11 @@ internal sealed class AgentHostExtensionTools(EditorService editor) : ToolBase
             var identity = new PackageIdentity(installed.Id, NuGetVersion.Parse(release.Version.Value));
             // Without a version only a newer release is an update.
             if (identity.Version == installed.Version || (version is null && identity.Version < installed.Version))
+            {
+                // It does not stay so while another version or its removal waits, which cancel_extension_change takes back.
+                installation.RequireNoPendingChange(installed.Id);
                 return new UpdateResponse(installed.Id, installed.Version.ToString(), installed.Version.ToString(), "up_to_date", RestartRequired: false);
+            }
 
             await AcquireAsync(app, release, token).ConfigureAwait(false);
             installation.ScheduleUpdate(identity);

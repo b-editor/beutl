@@ -206,13 +206,18 @@ public sealed class AgentHostExtensionInstallTests
         Success(await client.CallToolAsync("install_extension", target));
 
         JsonObject update = Success(await client.CallToolAsync("update_extension", target));
+        var queue = app.GetResource<PackageChangesQueue>();
+        queue.UninstallQueue(package);
+        CallToolResult waiting = await client.CallToolAsync("update_extension", target);
+        queue.Cancel(package.Id);
         target["version"] = "9.9.9";
         CallToolResult unknown = await client.CallToolAsync("update_extension", target);
 
         Assert.That(update["status"]!.GetValue<string>(), Is.EqualTo("up_to_date"));
         Assert.That(update["restartRequired"]!.GetValue<bool>(), Is.False);
+        AssertError(waiting, "extension_change_pending");
         AssertError(unknown, "extension_not_found");
-        Assert.That(app.GetResource<PackageChangesQueue>().GetInstalls(), Is.Empty);
+        Assert.That(queue.GetInstalls(), Is.Empty);
         await UnloadAsync(app, package);
     }
 
