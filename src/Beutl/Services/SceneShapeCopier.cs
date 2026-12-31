@@ -33,12 +33,14 @@ internal sealed partial class SceneShapeCopier(EditorService editorService) : IS
         {
             if (project.FileGuard?.Check() == false) return;
 
+            EditViewModel? editor = editorService.TryGetTabItem(scene, out EditorTabItem? tab) ? tab.Context.Value as EditViewModel : null;
+            // The copies of the pages are to have what was done last.
+            editor?.HtmlCompositions?.Flush();
             ObjectRegenerator.Regenerate(scene, out Scene copy);
             copy.SourceParts.CopyPartsFrom(scene.SourceParts);
             copy.SourceParts.CopyReadingsFrom(scene.SourceParts);
-            var services = scene.Uri is { } uri && editorService.TryGetTabItem(scene, out EditorTabItem? tab) && tab.Context.Value is EditViewModel editor
-                ? editor.GetRequiredService<SceneRenderServices>()
-                : new SceneRenderServices(
+            var services = editor?.GetRequiredService<SceneRenderServices>()
+                ?? new SceneRenderServices(
                     editorService.AppServices.GetRequiredService<FontManager>(), editorService.AppServices.GetRequiredService<Media.Decoding.DecoderRegistry>());
             // It opens the media, which can take a while.
             IReadOnlyList<Element> filling = await Task.Run(() => SceneReframer.Reframe(copy, frame, services));
@@ -49,6 +51,7 @@ internal sealed partial class SceneShapeCopier(EditorService editorService) : IS
                 Path.GetDirectoryName(projectUri.LocalPath)!, name, $"{name}.{EditorConstants.SceneFileExtension}"));
             foreach (Element element in copy.Children)
                 element.Uri = ElementFileNaming.GetUri(file, element.Id.Value);
+            await Task.Run(() => ScenePageCopier.Copy(copy, Path.GetDirectoryName(file.LocalPath)!));
             CoreSerializer.StoreToUri(copy, file);
             // Keep the source tab selected until the new editor can inherit its layout.
             using (editorService.SuppressProjectItemActivation())
