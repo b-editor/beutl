@@ -16,7 +16,7 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     // Each holds memory of the graphics card.
     private const int MaxSizes = 2;
     // Those that come next while the video plays are made with the one that is asked for, which takes less time than one after the other.
-    private const int MaxAtOnce = 4;
+    private const int MaxAtOnce = VideoFramePair.MaxMade;
     private static readonly ILogger s_logger = Log.CreateLogger<LiveInterpolation>();
     private readonly Lock _lock = new();
     // The one that was used last comes first.

@@ -8,9 +8,13 @@ namespace Beutl.Media.Interpolation;
 // cannot be read, as after the last one.
 internal sealed class VideoFramePair(Func<int, Ref<Bitmap>?> read) : IDisposable
 {
+    // How many pictures it keeps of those that were made. A video at 1 % has 63 between two frames, which take 2 GB in 4K.
+    public const int MaxMade = 4;
+
     // By their numbers. A frame is the second one of its pair first, and then the first one of the next.
     private readonly (int Frame, Ref<Bitmap>? Picture)[] _frames = [(-1, null), (-1, null)];
-    private readonly Dictionary<int, Ref<Bitmap>> _made = [];
+    // The one that was made first comes first.
+    private readonly List<(int Phase, Ref<Bitmap> Picture)> _made = [];
     private (int Frame, FrameInterpolation Kind) _madeOf = (-1, default);
     private (int Frame, FrameChange Change) _change = (-1, default);
 
@@ -46,8 +50,8 @@ internal sealed class VideoFramePair(Func<int, Ref<Bitmap>?> read) : IDisposable
     // The picture that was made of the two at phase, which stays this object's.
     public bool TryGetMade(FrameInterpolation kind, int phase, [NotNullWhen(true)] out Ref<Bitmap>? picture)
     {
-        picture = null;
-        return _madeOf == (Frame, kind) && _made.TryGetValue(phase, out picture);
+        picture = _madeOf == (Frame, kind) ? _made.Find(item => item.Phase == phase).Picture : null;
+        return picture != null;
     }
 
     public void Keep(FrameInterpolation kind, int phase, Ref<Bitmap> picture)
@@ -58,9 +62,16 @@ internal sealed class VideoFramePair(Func<int, Ref<Bitmap>?> read) : IDisposable
             _madeOf = (Frame, kind);
         }
 
-        if (_made.Remove(phase, out Ref<Bitmap>? replaced))
-            replaced.Dispose();
-        _made[phase] = picture;
+        int replaced = _made.FindIndex(item => item.Phase == phase);
+        if (replaced < 0 && _made.Count == MaxMade)
+            replaced = 0;
+        if (replaced >= 0)
+        {
+            _made[replaced].Picture.Dispose();
+            _made.RemoveAt(replaced);
+        }
+
+        _made.Add((phase, picture));
     }
 
     // A copy of the caller's own of a frame that may be one of the two.
@@ -89,7 +100,7 @@ internal sealed class VideoFramePair(Func<int, Ref<Bitmap>?> read) : IDisposable
 
     private void ForgetMade()
     {
-        foreach (Ref<Bitmap> picture in _made.Values)
+        foreach ((_, Ref<Bitmap> picture) in _made)
             picture.Dispose();
         _made.Clear();
         _madeOf = (-1, default);

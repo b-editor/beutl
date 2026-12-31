@@ -143,6 +143,24 @@ public sealed class FrameInterpolationTests
         });
     }
 
+    [Test]
+    public void Only_the_last_pictures_that_were_made_are_kept()
+    {
+        using var pair = new VideoFramePair(static frame => Ref<Bitmap>.Create(MovingSquareVideo.Draw(frame)));
+        pair.MoveTo(1);
+        Bitmap[] made = [.. Enumerable.Range(1, 10).Select(_ => new Bitmap(2, 2))];
+
+        for (int i = 0; i < made.Length; i++)
+            pair.Keep(FrameInterpolation.Blend, i + 1, Ref<Bitmap>.Create(made[i]));
+
+        int[] kept = [.. Enumerable.Range(1, 10).Where(phase => pair.TryGetMade(FrameInterpolation.Blend, phase, out _))];
+        Assert.Multiple(() =>
+        {
+            Assert.That(kept, Is.EqualTo(new[] { 7, 8, 9, 10 }));
+            Assert.That(made.Select(picture => picture.IsDisposed), Is.EqualTo(Enumerable.Range(1, 10).Select(phase => phase < 7)));
+        });
+    }
+
     [TestCase(100, 30, false)]
     [TestCase(200, 30, false)]
     [TestCase(50, 30, true)]
