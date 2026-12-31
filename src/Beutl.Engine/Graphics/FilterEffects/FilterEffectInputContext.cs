@@ -78,13 +78,9 @@ public sealed class FilterEffectInputContext
     public FilterEffectInputSample Evaluate(MediaTime time) => Evaluate(time, continuesBeforeStart: false);
 
     internal FilterEffectInputSample Evaluate(MediaTime time, MediaTime continuedDuration)
-    {
-        if (continuedDuration <= MediaTime.Zero || time >= InputStart) return Evaluate(time);
-        // Each cut rounds the duration, so after a few cuts it can be a flick or two short of the controller's clock.
-        MediaTime first = InputStart - continuedDuration;
-        if (EvaluationContext.ContinuesBeforeStart && time == EvaluationContext.Time) first -= new MediaTime(2);
-        return EvaluateCore(time, time >= first, continuedInput: true);
-    }
+        => EvaluationContext.ContinuesInputAt(time, InputStart, continuedDuration) is { } continues
+            ? EvaluateCore(time, continues, continuedInput: true)
+            : Evaluate(time);
 
     // continuesBeforeStart shows a time before the drawable's start as the clip it was split from showed it.
     internal FilterEffectInputSample Evaluate(MediaTime time, bool continuesBeforeStart)
@@ -106,16 +102,10 @@ public sealed class FilterEffectInputContext
             slot.Offset = offset;
             slot.Session.Update(EvaluationContext, time);
             CompositionContext context = slot.Session.Context;
-            context.SampledDrawable = (Drawable)_flow.Object;
-            // A sample that continues or inherits a continued trail keeps its mark; an explicit false or a time
-            // before the uncut clip's start does not continue it.
-            context.IsContinuedInputSample = continuesBeforeStart != false
-                && (continuedInput || EvaluationContext.IsContinuedInputSample);
-            if (continuesBeforeStart is { } continues)
-            {
-                context.ContinuesBeforeStart = continues;
-                context.TimeRemappedTarget = continues ? context.SampledDrawable : context.ControllerTarget;
-            }
+            var sampled = (Drawable)_flow.Object;
+            context.SampledDrawable = sampled;
+            context.ContinueInput(sampled, continuesBeforeStart,
+                continuedInput || EvaluationContext.IsContinuedInputSample);
             context.InputBoundaries = [.. EvaluationContext.InputBoundaries, _boundary];
             bool visible = _flow.IsVisibleAt(context);
             if (visible)

@@ -39,6 +39,9 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
 
     internal Drawable? SampledDrawable { get; set; }
 
+    // The drawable whose filter effects are being reconciled, also for an effect that a presenter shows from elsewhere.
+    internal Drawable? FilterEffectHost { get; set; }
+
     internal IReadOnlyList<FilterEffectInputBoundary> InputBoundaries { get; set; } = [];
 
     // Keep the controller target when a nested effect stops continuing its input before the cut.
@@ -55,6 +58,39 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     internal bool ControllerStartsBeforeTarget { get; set; }
 
     internal bool IsContinuedInputSample { get; set; }
+
+    // Set while an effect reads owner before the element it was split from began: that start on this clock.
+    internal (Drawable Owner, MediaTime Time)? UncutStart { get; set; }
+
+    // That start, while it is still ahead for obj and obj moved with the cut.
+    internal MediaTime? UncutStartAhead(EngineObject obj)
+        => UncutStart is { } uncut && Time < uncut.Time && uncut.Owner.Start == obj.Start
+            && SharesTargetClock(obj, uncut.Owner)
+                ? uncut.Time
+                : null;
+
+    // Whether an effect's input at time, before inputStart, is what the uncut element showed there: the element had
+    // played continuedDuration at the cut. Null keeps the current answer, at or after the start and without a cut.
+    internal bool? ContinuesInputAt(MediaTime time, MediaTime inputStart, MediaTime continuedDuration)
+    {
+        if (continuedDuration <= MediaTime.Zero || time >= inputStart) return null;
+        // Each cut rounds the duration, so after a few cuts it can be a flick or two short of the controller's clock.
+        MediaTime first = inputStart - continuedDuration;
+        if (ContinuesBeforeStart && time == Time) first -= new MediaTime(2);
+        return time >= first;
+    }
+
+    // Takes that answer for the input of owner. An input that continues, or inherits a continued one, keeps its mark; an
+    // explicit false, as for a time before the uncut element's start, does not continue it.
+    internal void ContinueInput(Drawable owner, bool? continuesBeforeStart, bool continuedInput)
+    {
+        IsContinuedInputSample = continuesBeforeStart != false && continuedInput;
+        if (continuesBeforeStart is { } continues)
+        {
+            ContinuesBeforeStart = continues;
+            TimeRemappedTarget = continues ? owner : ControllerTarget;
+        }
+    }
 
     // Whether a controller or effect reads obj before its start, as the uncut element did. That holds for the drawable
     // it maps and for what moved with it at the cut. A child anchored in time keeps its own start, even one at the cut,

@@ -68,6 +68,7 @@ public abstract partial class Drawable : EngineObject
     {
         private FilterEffectInputContext? _input;
         private BlendMode? _sampleBlendMode;
+        private Drawable? _enclosingFilterEffectHost;
 
         // Input sampling applies the owner's blend once after combining samples, but containers still
         // use its evaluated mode to decide whether their children need an isolated surface.
@@ -85,6 +86,18 @@ public abstract partial class Drawable : EngineObject
 
         // Whether RenderCore draws the content in the parent's coordinates rather than under a transform of its own.
         internal virtual bool RecordsContentInParentSpace => false;
+
+        partial void PreReconcile(Drawable obj, CompositionContext context)
+        {
+            _enclosingFilterEffectHost = context.FilterEffectHost;
+            context.FilterEffectHost = obj;
+        }
+
+        partial void PostReconcile(Drawable obj, CompositionContext context)
+        {
+            context.FilterEffectHost = _enclosingFilterEffectHost;
+            _enclosingFilterEffectHost = null;
+        }
 
         internal void SuppressInputBlendMode()
         {
