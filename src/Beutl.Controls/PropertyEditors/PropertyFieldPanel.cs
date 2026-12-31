@@ -63,7 +63,11 @@ public sealed partial class PropertyFieldPanel : Panel
         return text.Width + NameMargin;
     }
 
-    private bool ShowsMixedText => GetMixedText(this) is { Length: > 0 } && !IsKeyboardFocusWithin && Children.Count > 1;
+    // A text has a panel for itself, without its name.
+    private bool HoldsText => Children is [TextBox];
+
+    private bool ShowsMixedText
+        => GetMixedText(this) is { Length: > 0 } && !IsKeyboardFocusWithin && (Children.Count > 1 || HoldsText);
 
     // What the dot takes behind the name, or nothing without one. It needs no room behind it where nothing follows.
     private double MarkRoom
@@ -175,6 +179,7 @@ public sealed partial class PropertyFieldPanel : Panel
         {
             double single = Math.Max(finalSize.Width - x - MarkRoom, 0);
             Children[0].Arrange(new Rect(x, 0, single, finalSize.Height));
+            _mixedText?.Arrange(new Rect(x, 0, single, finalSize.Height));
             ArrangeMark(x + Math.Min(Children[0].DesiredSize.Width, single), finalSize.Height);
             return finalSize;
         }
@@ -242,8 +247,10 @@ public sealed partial class PropertyFieldPanel : Panel
         {
             _mixedText = new TextBlock
             {
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
+                // Where the text begins, or where another value ends.
+                HorizontalAlignment = HoldsText ? HorizontalAlignment.Left : HorizontalAlignment.Right,
+                VerticalAlignment = HoldsText ? VerticalAlignment.Top : VerticalAlignment.Center,
+                Margin = HoldsText ? Children[0].Margin : default,
                 IsHitTestVisible = false,
                 [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextSecondaryBrush"),
             };
@@ -257,7 +264,7 @@ public sealed partial class PropertyFieldPanel : Panel
             _mixedText.Text = GetMixedText(this);
         }
 
-        if (Children.Count > 1)
+        if (Children.Count > 1 || HoldsText)
             Children[^1].Opacity = shows ? 0 : 1;
     }
 }

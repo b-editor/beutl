@@ -21,6 +21,12 @@ internal interface IPropertyEditorMirror
     // of the elements.
     IPropertyEditorMirror? WithCounterparts(CoreObject obj, IProperty property, Func<IProperty, CoreObject?> find);
 
+    // What stands for obj, an object that the editors show, in each of the other elements, or null where nothing does.
+    IReadOnlyList<CoreObject?> FindOthers(CoreObject obj);
+
+    // Runs command, which changes the other elements itself, so that what it changes of the one shown does not reach them too.
+    void RunAlone(Action command);
+
     // How the values the other elements have where the editor shows one differ from it, or null when they do not.
     IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor);
 }

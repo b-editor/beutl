@@ -10,9 +10,12 @@ namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 // The inputs of the scene that a placement shows, in the order of the scene, each with the value it has in this placement.
 // A placed sound has those that the sounds of the scene use, and a placed picture the others and those that both use. An input
 // that the placement has a value for stays in any case, so that it can be reverted. Without any it has no fields.
+// While several elements are edited together, their placements have them in common when they are of the same scene.
 internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
 {
     private readonly IScenePlacement _placement;
+    // The other placements that take the edits, or null when something else stands for one of them.
+    private readonly IScenePlacement[]? _others;
     private readonly IServiceProvider _services;
     private readonly List<PlacedSceneInputViewModel> _inputs = [];
     private readonly SerialDisposable _clock = new();
@@ -24,12 +27,19 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
     {
         _placement = placement;
         _services = services;
-        _project = placement.FindHierarchicalParent<Project>();
-        placement.ReferencedScene.Edited += OnReferenceChanged;
-        foreach (IProperty property in placement.TimeMapping)
-            property.Edited += OnTimingEdited;
-        placement.InputValues.CollectionChanged += OnValuesChanged;
-        placement.InputValues.Edited += OnValuesEdited;
+        IReadOnlyList<CoreObject?> others = services.GetService<IPropertyEditorMirror>()?.FindOthers((CoreObject)placement) ?? [];
+        _others = others.All(other => other?.GetType() == placement.GetType()) ? [.. others.Cast<IScenePlacement>()] : null;
+        // What is shown for several elements is in none of their projects.
+        _project = placement.FindHierarchicalParent<Project>() ?? services.GetService<Scene>()?.FindHierarchicalParent<Project>();
+        foreach (IScenePlacement each in All)
+        {
+            each.ReferencedScene.Edited += OnReferenceChanged;
+            foreach (IProperty property in each.TimeMapping)
+                property.Edited += OnTimingEdited;
+            each.InputValues.CollectionChanged += OnValuesChanged;
+            each.InputValues.Edited += OnValuesEdited;
+        }
+
         if (_project is not null) _project.Items.CollectionChanged += OnReferenceChanged;
         FollowClock();
         FollowScene();
@@ -52,11 +62,15 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
 
     public override void Dispose()
     {
-        _placement.ReferencedScene.Edited -= OnReferenceChanged;
-        foreach (IProperty property in _placement.TimeMapping)
-            property.Edited -= OnTimingEdited;
-        _placement.InputValues.CollectionChanged -= OnValuesChanged;
-        _placement.InputValues.Edited -= OnValuesEdited;
+        foreach (IScenePlacement each in All)
+        {
+            each.ReferencedScene.Edited -= OnReferenceChanged;
+            foreach (IProperty property in each.TimeMapping)
+                property.Edited -= OnTimingEdited;
+            each.InputValues.CollectionChanged -= OnValuesChanged;
+            each.InputValues.Edited -= OnValuesEdited;
+        }
+
         if (_project is not null) _project.Items.CollectionChanged -= OnReferenceChanged;
         _clock.Dispose();
         LeaveScene();
@@ -83,7 +97,14 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
         if (!ReferenceEquals(FindScene(), _scene)) FollowScene();
     }
 
-    private Scene? FindScene() => SceneReference.Find(_placement, _placement.ReferencedScene);
+    private IEnumerable<IScenePlacement> All => (_others ?? []).Append(_placement);
+
+    // Null as well when the placements are not all of one scene.
+    private Scene? FindScene()
+        => _others is not null && SceneReference.Find(_project, _placement.ReferencedScene) is { } scene
+           && _others.All(other => ReferenceEquals(SceneReference.Find(_project, other.ReferencedScene), scene))
+            ? scene
+            : null;
 
     private void FollowScene()
     {
@@ -130,7 +151,7 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
         => _uses is { } uses && (_placement is SceneSound
                 ? uses.IsUsedBySounds(input)
                 : uses.IsUsedByPictures(input) || !uses.IsUsedBySounds(input))
-            || _placement.InputValues.Any(value => value.InputId.Value == input.Id.Value);
+            || All.Any(each => each.InputValues.Any(value => value.InputId.Value == input.Id.Value));
 
     // The field of an input that stays is kept, with what is being edited in it.
     private void UpdateInputs()
@@ -148,7 +169,7 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
 
     private PlacedSceneInputViewModel Create(Scene scene, SceneInput input)
     {
-        var item = new PlacedSceneInputViewModel(_placement, scene, input, _services);
+        var item = new PlacedSceneInputViewModel(_placement, _others ?? [], scene, input, _services);
         item.EditorReplaced += OnEditorReplaced;
         return item;
     }
