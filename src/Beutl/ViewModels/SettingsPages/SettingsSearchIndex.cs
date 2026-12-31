@@ -257,7 +257,8 @@ internal static class SettingsSearchIndex
                 new(SettingsStrings.AiAgents_EnableNotificationSound, SettingsStrings.AiAgents_EnableNotificationSound_Description)),
             .. Section(SettingsStrings.AiAgents_Editing,
                 new(SettingsStrings.AiAgents_FollowLiveMcpEdits, SettingsStrings.AiAgents_FollowLiveMcpEdits_Description),
-                new(SettingsStrings.AiAgents_FilmCraftSkill, SettingsStrings.AiAgents_FilmCraftSkill_Description) { ThisEnvironmentOnly = true }),
+                new(SettingsStrings.AiAgents_FilmCraftSkill, SettingsStrings.AiAgents_FilmCraftSkill_Description) { ThisEnvironmentOnly = true },
+                new(SettingsStrings.AiAgents_FootageEditingSkill, SettingsStrings.AiAgents_FootageEditingSkill_Description) { ThisEnvironmentOnly = true }),
             .. Section(SettingsStrings.AiAgents_ExternalAgents,
                 new SettingsSearchRow(SettingsStrings.AiAgents_InstallTo, SettingsStrings.AiAgents_InstallTo_Description)
                 {

@@ -63,6 +63,7 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
         InstallMcp = new ReactivePropertySlim<bool>(_config.InstallMcp.Value).DisposeWith(_disposables);
         FollowLiveMcpEdits = new ReactivePropertySlim<bool>(_config.FollowLiveMcpEdits.Value).DisposeWith(_disposables);
         EnableFilmCraftSkill = new ReactivePropertySlim<bool>(_config.EnableFilmCraftSkill.Value).DisposeWith(_disposables);
+        EnableFootageEditingSkill = new ReactivePropertySlim<bool>(_config.EnableFootageEditingSkill.Value).DisposeWith(_disposables);
         IsScopeSelectable = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         IsProjectFolderVisible = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         CanInstallSubagents = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
@@ -133,6 +134,9 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
 
     // Offers the film-craft skill in the Agent tab, and has an install write it and name it to the MCP server.
     public ReactivePropertySlim<bool> EnableFilmCraftSkill { get; }
+
+    // The same for the footage-editing skill.
+    public ReactivePropertySlim<bool> EnableFootageEditingSkill { get; }
 
     public ReactivePropertySlim<bool> IsScopeSelectable { get; }
 
@@ -276,15 +280,19 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
         InstallMcp.Skip(1).Subscribe(v => _config.InstallMcp.Value = v).DisposeWith(_disposables);
         FollowLiveMcpEdits.Skip(1).Subscribe(v => _config.FollowLiveMcpEdits.Value = v).DisposeWith(_disposables);
         // Written through before the targets are recomputed: the MCP command the page shows names the optional skills.
-        EnableFilmCraftSkill.Skip(1).Subscribe(v =>
-        {
-            _config.EnableFilmCraftSkill.Value = v;
-            RecomputeTargets();
-            // The installed skills now differ from the setting, or no longer do.
-            _ = RefreshExternalAgentsAsync();
-        }).DisposeWith(_disposables);
+        PersistOptionalSkill(EnableFilmCraftSkill, _config.EnableFilmCraftSkill);
+        PersistOptionalSkill(EnableFootageEditingSkill, _config.EnableFootageEditingSkill);
         McpCommand.Skip(1).Subscribe(v => _config.StdioCommand.Value = v).DisposeWith(_disposables);
         McpArguments.Skip(1).Subscribe(v => _config.StdioArguments.Value = v).DisposeWith(_disposables);
+
+        void PersistOptionalSkill(ReactivePropertySlim<bool> enabled, IProperty<bool> setting)
+            => enabled.Skip(1).Subscribe(v =>
+            {
+                setting.Value = v;
+                RecomputeTargets();
+                // The installed skills now differ from the setting, or no longer do.
+                _ = RefreshExternalAgentsAsync();
+            }).DisposeWith(_disposables);
     }
 
     public async Task InstallAsync()

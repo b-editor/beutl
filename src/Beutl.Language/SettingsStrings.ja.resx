@@ -678,6 +678,14 @@
     <value>HyperFrames（Apache-2.0）に基づく映像演出のガイドを、エージェントタブとインストールするスキルに追加します。</value>
     <comment/>
   </data>
+  <data name="AiAgents_FootageEditingSkill" xml:space="preserve">
+    <value>実写編集スキル</value>
+    <comment/>
+  </data>
+  <data name="AiAgents_FootageEditingSkill_Description" xml:space="preserve">
+    <value>会話、インタビュー、Vlogなど、撮影した素材を編集するためのガイドを、エージェントタブとインストールするスキルに追加します。</value>
+    <comment/>
+  </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
     <value>サブエージェント</value>
     <comment/>

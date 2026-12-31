@@ -682,6 +682,14 @@
     <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install.</value>
     <comment/>
   </data>
+  <data name="AiAgents_FootageEditingSkill" xml:space="preserve">
+    <value>Footage editing skill</value>
+    <comment/>
+  </data>
+  <data name="AiAgents_FootageEditingSkill_Description" xml:space="preserve">
+    <value>Adds guidance on editing shot footage, such as dialogue scenes, interviews and vlogs, to the Agent tab and to the skills you install.</value>
+    <comment/>
+  </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
     <value>Subagents</value>
     <comment/>
