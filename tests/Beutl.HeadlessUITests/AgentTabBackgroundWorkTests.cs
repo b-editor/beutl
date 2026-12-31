@@ -407,12 +407,23 @@ public sealed class AgentTabBackgroundWorkTests
         await model.InitializeAsync();
         var bridge = workspace.Bridge;
         TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously), goesOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Guid thread = await LeaveCommandRunningAsync(workspace, model, (_, ct) => goesOn.Task.WaitAsync(ct));
+        bool isGoingOn = false;
+        Guid thread = await LeaveCommandRunningAsync(workspace, model, (_, ct) =>
+        {
+            Volatile.Write(ref isGoingOn, true);
+            return goesOn.Task.WaitAsync(ct);
+        });
         Func<AgentTurnRequest, CancellationToken, Task> script = bridge.Script!;
-        bridge.Script = (request, ct) => request.Text == "Tighten the cut" ? answer.Task.WaitAsync(ct) : script(request, ct);
+        bridge.Script = (request, ct) =>
+        {
+            if (request.Text != "Tighten the cut") return script(request, ct);
+            bridge.Emit(Says(request, "On it."));
+            return answer.Task.WaitAsync(ct);
+        };
         model.Prompt = "Tighten the cut";
         Task sending = model.SendAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning);
+        // Stopped before it has arrived, the message would go back into the queue.
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentMessageItem>().Any(item => item.Text == "On it."));
         model.Prompt = "Held back";
         await model.SendAsync();
         workspace.SteerOnSend = steers;
@@ -422,7 +433,8 @@ public sealed class AgentTabBackgroundWorkTests
         await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning);
 
         EndCommand(bridge, thread);
-        await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning);
+        // The agent takes a message in the middle of a turn only once that has begun.
+        await HeadlessTestHelpers.WaitUntilAsync(() => Volatile.Read(ref isGoingOn));
         model.Prompt = "Said meanwhile";
         await model.SendAsync();
         goesOn.SetResult();
