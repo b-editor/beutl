@@ -159,10 +159,13 @@ public sealed class FileProjectSessionGateway(
     {
         if (session is not FileEditingSession file) throw new SessionUnavailableException();
 
-        // The package is made of the files.
-        if (file.IsDirty) file.Save(skipConflictCheck: false);
-        return await ProjectPackageService.Current.ExportAsync(
-            file.Project, file.Fonts, decoders, outputPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+        // The package is made of the files, so no other call edits, saves or moves the project until it is there.
+        return await Task.Run(() => file.EditOnSession(() =>
+        {
+            if (file.IsDirty) file.Save(skipConflictCheck: false);
+            return ProjectPackageService.Current.ExportAsync(
+                file.Project, file.Fonts, decoders, outputPath, cancellationToken: cancellationToken).GetAwaiter().GetResult();
+        }, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     ValueTask<SceneRemoval> IProjectSceneRemovalGateway.RemoveSceneAsync(Guid sceneId, CancellationToken cancellationToken)

@@ -231,7 +231,7 @@ public sealed class EditorProjectSessionGateway(
             var refusal = new RenameRefusal();
             string? renamed = await new ProjectDiskRename(projectService, editorService, refusal) { PromptNewNameAsync = _ => Task.FromResult<string?>(name) }
                 .RenameAsync(file);
-            return await OpenProjectAsync(renamed ?? throw refusal.ToException(file));
+            return await OpenProjectAsync(renamed ?? throw await RefuseRenameAsync(refusal, file, file));
         });
     }
 
@@ -248,11 +248,18 @@ public sealed class EditorProjectSessionGateway(
             var refusal = new RenameRefusal();
             string? renamed = await new SceneDiskRename(projectService, editorService, refusal) { PromptNewNameAsync = _ => Task.FromResult<string?>(name) }
                 .RenameAsync(project, scene);
-            if (renamed is null) throw refusal.ToException(sceneFile);
+            if (renamed is null) throw await RefuseRenameAsync(refusal, file, sceneFile);
 
             ProjectSessionResult opened = await OpenProjectAsync(file);
             return (opened.Project.Items.OfType<Scene>().First(item => item.Id.Value == id), opened);
         });
+    }
+
+    // A refused rename can have closed the project already, and opens only the shown one again.
+    private async Task<ReconcileException> RefuseRenameAsync(RenameRefusal refusal, string projectFile, string target)
+    {
+        if (projectService.Sessions.Find(projectFile) is null) await projectService.LoadSessionInBackgroundAsync(projectFile);
+        return refusal.ToException(target);
     }
 
     private Project RequireRenamable(IEditingSession session)

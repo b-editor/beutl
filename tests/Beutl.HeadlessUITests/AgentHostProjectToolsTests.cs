@@ -73,6 +73,13 @@ public sealed class AgentHostProjectToolsTests
         Success(await _client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = before }));
         Scene scene = TestShell.Sessions.Find(before)!.Project.Items.OfType<Scene>().Single();
 
+        // A name that is taken leaves it loaded, for the project and for the scene.
+        Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(before))!, "Occupied"));
+        Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(scene.Uri!.LocalPath))!, "Occupied"));
+        AssertError(await CallAsync("rename_project", scene, ("name", "Occupied")), ErrorCode.ValidationRejected);
+        AssertError(await CallAsync("rename_scene", scene, ("name", "Occupied")), ErrorCode.ValidationRejected);
+        Assert.That(TestShell.Sessions.Find(before), Is.Not.Null);
+
         JsonObject renamed = Success(await CallAsync("rename_project", scene, ("name", "Behind")));
         string file = renamed["projectFile"]!.GetValue<string>();
         ProjectSession session = TestShell.Sessions.Find(file)!;
@@ -118,22 +125,43 @@ public sealed class AgentHostProjectToolsTests
         });
     }
 
-    // The agent of the Agent tab works in the folder of the project that it renames.
+    // The agent of the Agent tab works in the folder of the project that it renames, which is in the background here. The window
+    // shows a copy of it, whose scene has the same ID.
     [AvaloniaTest]
-    public async Task A_turn_that_renames_its_own_project_goes_on_in_its_thread()
+    public async Task A_turn_that_renames_its_own_project_goes_on_there_and_in_its_thread()
     {
-        (_, Scene scene, EditViewModel editor) = await StartAsync("AgentOwn");
+        (Project project, _, EditViewModel opened) = await TestShell.OpenNewSceneAsync("AgentOwn");
+        Assert.That(await opened.SaveAsync(), Is.True);
+        string file = project.Uri!.LocalPath, folder = Path.GetDirectoryName(file)!;
+        await TestShell.Project.CloseProjectAsync();
+        string copy = Path.Combine(TestShell.NewWorkspace($"agent-copy-{Guid.NewGuid():N}"), Path.GetFileName(folder));
+        foreach (string source in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+        {
+            string target = Path.Combine(copy, Path.GetRelativePath(folder, source));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(source, target);
+        }
+
+        await TestShell.Project.OpenProject(Path.Combine(copy, Path.GetFileName(file)));
+        await StartHostAsync();
+        Success(await _client.CallToolAsync("open_project", new Dictionary<string, object?> { ["path"] = file }));
+        Project own = TestShell.Sessions.Find(file)!.Project;
+        Guid scene = own.Items.OfType<Scene>().Single().Id.Value;
+        EditViewModel editor = AgentRequestEditor.EditorsOf(TestShell.Editor, own).Single();
+
         string home = TestShell.NewWorkspace($"agent-rename-home-{Guid.NewGuid():N}");
         string? renamed = null;
         var bridge = new AgentTabTestBridge
         {
             Script = async (turn, _) =>
             {
-                await using McpClient own = await ConnectAsync(_host, turn.ThreadId);
-                var target = new Dictionary<string, object?> { ["sceneId"] = scene.Id.Value.ToString() };
-                string file = Success(await own.CallToolAsync("rename_project", new Dictionary<string, object?>(target) { ["name"] = "Mine" }))["projectFile"]!.GetValue<string>();
-                Success(await own.CallToolAsync("read_document_summary", target));
-                renamed = file;
+                await using McpClient client = await ConnectAsync(_host, turn.ThreadId);
+                string now = Success(await client.CallToolAsync("rename_project", Target(("name", "Mine"))))["projectFile"]!.GetValue<string>();
+                Success(await client.CallToolAsync("add_marker", Target(("timeSeconds", 1), ("name", "Here"))));
+                renamed = now;
+
+                Dictionary<string, object?> Target(params (string Name, object? Value)[] arguments)
+                    => new(arguments.Select(argument => KeyValuePair.Create(argument.Name, argument.Value))) { ["sceneId"] = scene.ToString() };
             }
         };
         var config = new AiAgentConfig
@@ -144,8 +172,8 @@ public sealed class AgentHostProjectToolsTests
         };
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
         var workspace = new BeutlAgentWorkspaceHost(runtime, _host, config, home);
-        IAgentWorkspaceHost? before = TestShell.Editor.AgentWorkspaceHost;
-        TestShell.Editor.AgentWorkspaceHost = workspace;
+        (IAgentWorkspaceHost? workspaceBefore, AgentHostEndpoint? hostBefore) = (TestShell.Editor.AgentWorkspaceHost, TestShell.Editor.AgentHost);
+        (TestShell.Editor.AgentWorkspaceHost, TestShell.Editor.AgentHost) = (workspace, _host);
         try
         {
             using AgentTabViewModel tab = workspace.CreateWorkspace(editor)!;
@@ -155,12 +183,13 @@ public sealed class AgentHostProjectToolsTests
             await HeadlessTestHelpers.WaitUntilAsync(() => renamed is not null && runtime.GetActiveThreads().Count == 0, TestLimits.Hang, "The turn did not end.");
 
             AgentThreadMetadata thread = (await runtime.ListThreadsAsync(renamed!)).Single();
-            Assert.That(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath, Is.EqualTo(renamed));
             Assert.That((await runtime.LoadTimelineAsync(renamed!, thread.Id)).OfType<AgentTurnCompleted>(), Has.One.Items);
+            Assert.That(TestShell.Sessions.Find(renamed!)!.Project.Items.OfType<Scene>().Single().Markers, Has.One.Items);
+            Assert.That(TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single().Markers, Is.Empty, "the copy is another project");
         }
         finally
         {
-            TestShell.Editor.AgentWorkspaceHost = before;
+            (TestShell.Editor.AgentWorkspaceHost, TestShell.Editor.AgentHost) = (workspaceBefore, hostBefore);
             await workspace.ThreadSessions.DisposeAsync();
         }
     }
@@ -168,10 +197,15 @@ public sealed class AgentHostProjectToolsTests
     private async Task<(Project, Scene, EditViewModel)> StartAsync(string name)
     {
         (Project, Scene, EditViewModel) opened = await TestShell.OpenNewSceneAsync(name);
+        await StartHostAsync();
+        return opened;
+    }
+
+    private async Task StartHostAsync()
+    {
         _host = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, new AiAgentConfig());
         await _host.StartAsync();
         _client = await ConnectAsync(_host);
-        return opened;
     }
 
     private async Task<ModelContextProtocol.Protocol.CallToolResult> CallAsync(string tool, Scene scene, params (string Name, object? Value)[] arguments)
