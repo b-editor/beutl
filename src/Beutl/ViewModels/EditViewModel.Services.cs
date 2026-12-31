@@ -18,13 +18,13 @@ using Window = Avalonia.Controls.Window;
 
 namespace Beutl.ViewModels;
 
-public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivityHost, IEditorWindowHost
+public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
 {
     private readonly EditorServiceRegistry _services;
 
     public object? GetService(Type serviceType) => _services.GetService(serviceType);
 
-    IDisposable Beutl.Editor.Components.Helpers.IToolActivityHost.BeginToolActivity()
+    IDisposable IToolActivityHost.BeginToolActivity()
         => Workspace.Activity.Begin(SessionActivityKind.ToolWork);
 
     // The one place that knows which window shows this editor: the window of its own while the scene is in one, and the main
@@ -41,6 +41,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<ISoundFilePlayer>(() => EditorService.AppServices.GetService<ISoundFilePlayer>())
         .Add<DecoderRegistry>(() => EditorService.AppServices.GetRequiredService<DecoderRegistry>())
         .Add<RuntimeComponentManager>(() => EditorService.AppServices.GetService<RuntimeComponentManager>())
+        .Add<Beutl.Speech.TranscriptionService>(() => EditorService.AppServices.GetService<Beutl.Speech.TranscriptionService>())
         .Add<RemoteControlService>(() => EditorService.AppServices.GetService<RemoteControlService>())
         .Add<Beutl.Media.FontManager>(() => _fonts)
         .Add<IEditorWindowHost>(() => this)
@@ -96,8 +97,9 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<Beutl.Editor.Components.Helpers.IPreviewEyedropper>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IPreviewPuppetPinEditor>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IPreviewSubjectPicker>(() => Player)
+        .Add<Beutl.Editor.Components.Helpers.IPreviewCutoutBrush>(() => Player)
         .Add<Beutl.Editor.Components.Helpers.IToolDockHost>(() => DockHost)
-        .Add<Beutl.Editor.Components.Helpers.IToolActivityHost>(() => this)
+        .Add<IToolActivityHost>(() => this)
         .Add<Beutl.Editor.Components.Helpers.IExtensionFinder>(() => EditorService.AppServices.GetService<AppRuntime>())
         .Add<Beutl.Editor.Components.OutputTab.IOutputRunHost>(() => Workspace)
         .Add<Beutl.Editor.Components.OutputTab.IOutputPresetStore>(() => OutputPresetService.Instance)

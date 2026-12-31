@@ -4,6 +4,7 @@ using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
+using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
@@ -354,12 +355,16 @@ public sealed class SceneInputApplyTests
         });
     }
 
-    [Test]
-    public void Apply_edit_patch_adds_changes_and_removes_a_placement_value()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Apply_edit_patch_adds_changes_and_removes_a_placement_value(bool ofSound)
     {
         using var source = new FileSessionSource(TestFonts.Manager);
         FileEditingSession session = CreateSession(source);
-        (Element element, SceneDrawable drawable) = AddSceneDrawableElement(session);
+        Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "placed.belm");
+        EngineObject placement = ofSound ? new SceneSound() : new SceneDrawable();
+        element.AddObject(placement);
+        IListProperty<SceneInputValue> values = ((IScenePlacement)placement).InputValues;
         Guid inputId = Guid.NewGuid();
         var manager = new AgentSessionManager();
         manager.UseSource(source);
@@ -372,7 +377,7 @@ public sealed class SceneInputApplyTests
                 [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
                 ["Objects"] = new JsonArray(new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = drawable.Id.Value.ToString(),
+                    [nameof(CoreObject.Id)] = placement.Id.Value.ToString(),
                     [nameof(SceneDrawable.InputValues)] = new JsonArray(new JsonObject
                     {
                         [nameof(SceneInputValue.InputId)] = inputId.ToString(),
@@ -389,7 +394,7 @@ public sealed class SceneInputApplyTests
 
         ToolResult<ApplyEditResponse> add = tools.ApplyEdit(patch: addPatch, schemaVersion: SchemaVersion.Current);
 
-        SceneInputValue value = drawable.InputValues.Single();
+        SceneInputValue value = values.Single();
         var holder = (TextBlock)value.Holder.Value!;
         Assert.Multiple(() =>
         {
@@ -408,7 +413,7 @@ public sealed class SceneInputApplyTests
                 [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
                 ["Objects"] = new JsonArray(new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = drawable.Id.Value.ToString(),
+                    [nameof(CoreObject.Id)] = placement.Id.Value.ToString(),
                     [nameof(SceneDrawable.InputValues)] = new JsonArray(new JsonObject
                     {
                         [nameof(CoreObject.Id)] = value.Id.Value.ToString(),
@@ -426,7 +431,7 @@ public sealed class SceneInputApplyTests
         Assert.Multiple(() =>
         {
             Assert.That(change.IsSuccess, Is.True, change.Error?.Message);
-            Assert.That(drawable.InputValues.Single(), Is.SameAs(value));
+            Assert.That(values.Single(), Is.SameAs(value));
             Assert.That(value.Holder.Value, Is.SameAs(holder));
             Assert.That(holder.Text.Value, Is.EqualTo("Updated"));
         });
@@ -438,7 +443,7 @@ public sealed class SceneInputApplyTests
                 [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
                 ["Objects"] = new JsonArray(new JsonObject
                 {
-                    [nameof(CoreObject.Id)] = drawable.Id.Value.ToString(),
+                    [nameof(CoreObject.Id)] = placement.Id.Value.ToString(),
                     [nameof(SceneDrawable.InputValues)] = new JsonArray(new JsonObject
                     {
                         [nameof(CoreObject.Id)] = value.Id.Value.ToString(),
@@ -453,7 +458,7 @@ public sealed class SceneInputApplyTests
         Assert.Multiple(() =>
         {
             Assert.That(remove.IsSuccess, Is.True, remove.Error?.Message);
-            Assert.That(drawable.InputValues, Is.Empty);
+            Assert.That(values, Is.Empty);
         });
     }
 

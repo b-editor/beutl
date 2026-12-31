@@ -39,6 +39,17 @@
   <data name="CustomSizeLimit" xml:space="preserve"><value>Свой лимит</value></data>
   <data name="Format" xml:space="preserve"><value>Формат</value></data>
   <data name="AudioQuality" xml:space="preserve"><value>Качество звука</value></data>
+  <data name="Loudness" xml:space="preserve"><value>Громкость</value></data>
+  <data name="Loudness_Unchanged" xml:space="preserve"><value>Без изменений</value></data>
+  <data name="Loudness_Video_Tip" xml:space="preserve"><value>Видеосервисы</value></data>
+  <data name="Loudness_Podcast_Tip" xml:space="preserve"><value>Подкасты</value></data>
+  <data name="CustomLoudness" xml:space="preserve"><value>Целевая громкость</value></data>
+  <data name="Loudness_Current" xml:space="preserve"><value>Сейчас {0}</value></data>
+  <data name="Loudness_Measuring" xml:space="preserve"><value>Измерение… {0}</value></data>
+  <data name="Loudness_NoSound" xml:space="preserve"><value>Нет звука</value></data>
+  <data name="Loudness_Limiting" xml:space="preserve"><value>Снижает пики не более чем на {0}</value></data>
+  <data name="PeakLimit" xml:space="preserve"><value>Предел пиков</value></data>
+  <data name="PeakLimit_Tip" xml:space="preserve"><value>Самый высокий пик, допустимый в звуке при изменении громкости.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Частота кадров</value></data>
   <data name="Custom" xml:space="preserve"><value>Своё значение</value></data>
   <data name="Low" xml:space="preserve"><value>Низкое</value></data>
@@ -252,6 +263,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>Анализ фонов {0}</value>
   </data>
+  <data name="MeasuringSound" xml:space="preserve">
+    <value>Измерение звука {0}</value>
+  </data>
   <data name="BackgroundRemovalPending" xml:space="preserve">
     <value>Анализ удаления фона для «{0}» не завершён. Он будет выполнен перед экспортом.</value>
   </data>
@@ -359,6 +373,9 @@
   </data>
   <data name="Computer_NoFormat" xml:space="preserve">
     <value>«{0}» не может экспортировать в этом формате.</value>
+  </data>
+  <data name="Computer_NoLoudness" xml:space="preserve">
+    <value>Beutl на «{0}» слишком старый и не может изменить громкость.</value>
   </data>
   <data name="Computer_NoMedia" xml:space="preserve">
     <value>«{0}» не может открыть «{1}».</value>

@@ -9,6 +9,9 @@ internal sealed class TrackEntry
     private const float Step = 4;
     private const float Limit = 8;
 
+    // The value of a cell that is as surely not of the subject as it gets.
+    public const sbyte SurelyNot = (sbyte)(-Limit * Step);
+
     public TrackEntry(float presence, Half[] pointer, sbyte[] mask)
     {
         ArgumentOutOfRangeException.ThrowIfNotEqual(pointer.Length, ITrackerModel.PointerLength);

@@ -421,6 +421,46 @@ public sealed class HdrOverlayBitmapLifetimeTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task CutoutBrush_red_is_replaced_by_a_stroke_and_let_go_of_at_the_end()
+    {
+        using var picking = await RealPicking.OpenAsync();
+        picking.Editor.Player.StartBrush(picking.Session.Effect);
+        CutoutBrushSession session = picking.Editor.Player.CutoutBrush.Value!;
+        var overlay = new CutoutBrushOverlay();
+        using var scene = new Scene(overlay);
+        Action changed = () => overlay.Show(session.Scene, Matrix.Identity, null);
+        session.Changed += changed;
+        try
+        {
+            await picking.UntilAsync(() => session.Scene != null && session.Settled.IsCompleted, "The frame to paint on did not show.");
+            overlay.Show(session.Scene, Matrix.Identity, null);
+            HeadlessTestHelpers.Render();
+            using var first = scene.Record();
+            var before = Play(first);
+            object red = session.Scene!.Removed;
+            var freed = new PixelSize(session.Scene.Removed.PixelSize.Width, session.Scene.Removed.PixelSize.Height);
+
+            session.Removes = true;
+            session.Begin(0.3f, 0.5f, turnsRound: false);
+            session.Extend(0.4f, 0.5f);
+            HeadlessTestHelpers.Render();
+            Assert.That(session.Scene!.Removed, Is.Not.SameAs(red));
+            Check(first, before, freed);
+
+            using var painted = scene.Record();
+            var stroke = Play(painted);
+            Assert.That(stroke, Is.Not.EqualTo(before), "the stroke shows while it is painted");
+            picking.Editor.Player.CancelBrush();
+            HeadlessTestHelpers.Render();
+            Check(painted, stroke, freed);
+        }
+        finally
+        {
+            session.Changed -= changed;
+        }
+    }
+
     private sealed record TintRecording(SKPicture Picture, byte[] Before, WeakReference Mask, PixelSize MaskSize);
 
     [MethodImpl(MethodImplOptions.NoInlining)]

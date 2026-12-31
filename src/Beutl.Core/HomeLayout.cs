@@ -44,6 +44,7 @@ internal static class HomeLayout
     public const string Node = "node";
     public const string OnnxRuntime = "onnxruntime";
     public const string MattingModels = "matting-models";
+    public const string SpeechModels = "speech-models";
 
     public const string AgentModels = "agent-models";
     public const string JitProfiles = "jitProfiles";
@@ -80,6 +81,7 @@ internal static class HomeLayout
         [Node] = ComponentsFolder,
         [OnnxRuntime] = ComponentsFolder,
         [MattingModels] = ComponentsFolder,
+        [SpeechModels] = ComponentsFolder,
         [AgentModels] = CacheFolder,
         [JitProfiles] = CacheFolder,
         [PackageApiChecks] = CacheFolder,

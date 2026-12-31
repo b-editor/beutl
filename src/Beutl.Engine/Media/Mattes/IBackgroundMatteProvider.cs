@@ -48,13 +48,17 @@ public readonly record struct MediaFrame(string Path, int? Index, VideoDeinterla
 /// The clicks that pick the subjects to keep, or <see langword="null"/> to keep every one that the model finds. They are about frames of
 /// a file, so a picture that is no frame of one keeps every subject.
 /// </param>
+/// <param name="Strokes">
+/// The strokes of the brush that correct the mattes, or <see langword="null"/> without any. They are about frames of a file as well.
+/// </param>
 public readonly record struct BackgroundMatteRequest(
     string? Folder,
     BackgroundRemovalAccuracy Accuracy,
     bool ReducesFlicker,
     bool Waits,
     CancellationToken CancellationToken,
-    BackgroundRemovalPicks? Picks = null);
+    BackgroundRemovalPicks? Picks = null,
+    BackgroundRemovalStrokes? Strokes = null);
 
 /// <summary>The subjects of a picture could not be looked for, for want of the model or of memory for example.</summary>
 public sealed class BackgroundMatteException(string message, Exception? innerException = null) : Exception(message, innerException);

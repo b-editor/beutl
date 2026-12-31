@@ -143,6 +143,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>取消选择主体</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>修正抠图</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>清除画笔修正</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>取消画笔</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>粘贴关键帧</value>
   </data>
@@ -292,5 +301,17 @@
   </data>
   <data name="AddTransform" xml:space="preserve">
     <value>添加变换</value>
+  </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>重新转录</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>删除词语</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>恢复词语</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>修改词语</value>
   </data>
 </root>

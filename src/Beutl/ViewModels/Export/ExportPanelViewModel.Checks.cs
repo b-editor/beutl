@@ -199,6 +199,7 @@ internal sealed partial class ExportPanelViewModel
                 : await FindNoticesAsync(notices, Draft.Value, version, token);
             if (IsOutdated()) return;
 
+            MeasureLoudness();
             // What an earlier check found is not of an export that ended up without one, such as that of an extension.
             if (_analysisVersion != version) SetAnalysis([], null, version);
             if (Purpose.Value == ExportPurpose.Extension || _computer is not { } computer || Draft.Value.Controller.Value is not { } controller)
@@ -297,6 +298,7 @@ internal sealed partial class ExportPanelViewModel
         (bool exists, long? free) = await Task.Run(
             () => (File.Exists(file), GetFreeSpace(Path.GetDirectoryName(file))), cancellationToken);
         IReadOnlyList<string> missing = check.Missing;
+        _lacksMedia = missing.Count > 0;
         if (missing.Count > 0)
         {
             notices.Add(new ExportNoticeViewModel(
@@ -398,9 +400,10 @@ internal sealed partial class ExportPanelViewModel
 
         _isInstalling = true;
         Check(atOnce: true);
+        bool isInstalled = false;
         try
         {
-            await installer.InstallAsync(reinstall: false, CancellationToken.None);
+            isInstalled = (await installer.InstallAsync(reinstall: false, CancellationToken.None)).IsInstalled;
         }
         catch (Exception ex)
         {
@@ -409,8 +412,12 @@ internal sealed partial class ExportPanelViewModel
         finally
         {
             _isInstalling = false;
-            // The lists of codecs were empty without it.
-            if (!_isDisposed && Purpose.Value != ExportPurpose.Extension) SelectPurpose(Purpose.Value);
+            if (!_isDisposed && Purpose.Value != ExportPurpose.Extension)
+            {
+                if (isInstalled) FollowFFmpeg();
+                // Nothing has changed but the notice.
+                else Check(atOnce: true);
+            }
         }
     }
 }

@@ -9,6 +9,7 @@ using Beutl.AgentToolkit.Reconciliation;
 using Beutl.Animation;
 using Beutl.Audio;
 using Beutl.Audio.Effects;
+using Beutl.Collections;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -349,6 +350,8 @@ public sealed partial class SchemaGenerator
     private static string? CreateFieldUsageHint(Type ownerType, string fieldName)
         => ownerType == typeof(BackgroundRemoval) && fieldName == nameof(BackgroundRemoval.Picks)
             ? "Clicks that pick what to keep while Subjects is Picked, each {Frame, X, Y, Adds, Subject}: X and Y are fractions of the video's or image's own picture from its top left, not of the scene's frame, Frame is the frame of the file (0 for an image), Subject numbers the subject from 0, and Adds=false takes away. It works on a video or an image where this effect comes before every other one, and until a click adds something every subject is kept."
+            : ownerType == typeof(BackgroundRemoval) && fieldName == nameof(BackgroundRemoval.Strokes)
+            ? "Strokes of a brush that correct what is kept, each {Frame, Keeps, RadiusX, RadiusY, Reach, Points}: Points are x and y in turn along the stroke, as fractions of the video's or image's own picture from its top left, RadiusX and RadiusY are half the brush as fractions of the picture's width and height, Frame is the frame of the file (0 for an image), Keeps=true brings back what is missing and false removes what is too much. With Reach 0 a stroke holds on its frame exactly as painted. With a number of frames, or \"Whole\", what was painted over is cut out along its edge and followed that far on both sides, which suits something missing such as a hand. It works on a video or an image where this effect comes before every other one."
             : null;
 
     private static IReadOnlyList<PropertyDescriptor> CreateProperties(Type type, ConcreteTypeLookup? concreteTypes)
@@ -428,9 +431,13 @@ public sealed partial class SchemaGenerator
                 For text use SetFont(family, size, weight = FontWeight.Regular, style = FontStyle.Normal), TextAlign (CanvasTextAlign), TextBaseline (CanvasTextBaseline), and FillText(text, x, y) or StrokeText(text, x, y). MeasureText(text) returns Width and InkBounds. DrawImage(GetImage(name), x, y) uses the source size, with an optional final w, h pair. Call validate_shader for compilation and get_examples(name: 'insert-script-drawable') for a working patch.
                 """);
         }
-        else if (ownerType == typeof(CSharpScriptDrawable) && propertyName == nameof(CSharpScriptDrawable.Parameters))
+        else if (ownerType == typeof(CSharpScriptEffect) && propertyName == nameof(CSharpScriptEffect.Script))
         {
-            hints.Add("Insert typed parameter objects with a Name and a Value. Use distinct, case-sensitive names that match the script's readers. For an image, set the ImageScriptParameter.Value to a media file path. Editable values can use keyframes where animatable, expressions, or scene input links.");
+            hints.Add("Synchronous C# that builds the effect on Context, a FilterEffectContext. GetNumber(name), GetColor(name), GetPoint(name), GetFlag(name), GetText(name), and GetImage(name) read evaluated entries from Parameters by their exact names, also inside a Context.CustomEffect callback. A parameter that is not there leaves the source unchanged, and in such a callback reads as 0 or nothing. Call validate_shader for compilation.");
+        }
+        else if (typeof(ICoreList<ScriptParameter>).IsAssignableFrom(valueType))
+        {
+            hints.Add("Insert typed parameter objects with a Name and a Value. Use distinct, case-sensitive names that match the script's readers, or, in SKSLScriptEffect and GLSLScriptEffect, what the shader declares: a uniform of the parameter's name in SkSL (uniform float for a number, half4 for a color, float2 for a point, float for a boolean), and in GLSL a member of the push_constant block after the six of the effect (float, vec4, vec2, bool). Shaders get colors linear and not premultiplied, and take no text or image parameters. For an image, set the ImageScriptParameter.Value to a media file path. Editable values can use keyframes where animatable, expressions, or scene input links.");
         }
         else if (ownerType == typeof(CSharpScriptDrawable)
                  && propertyName is nameof(CSharpScriptDrawable.Width) or nameof(CSharpScriptDrawable.Height))

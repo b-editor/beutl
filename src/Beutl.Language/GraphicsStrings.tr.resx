@@ -344,6 +344,57 @@
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>Nesne seçilemiyor</value>
   </data>
+  <data name="BackgroundRemoval_Brush" xml:space="preserve">
+    <value>Fırçayla düzelt</value>
+  </data>
+  <data name="BackgroundRemoval_BrushFixes" xml:space="preserve">
+    <value>Fırça düzeltmeleri</value>
+  </data>
+  <data name="BackgroundRemoval_BrushPlace" xml:space="preserve">
+    <value>1 yer</value>
+  </data>
+  <data name="BackgroundRemoval_BrushPlaces" xml:space="preserve">
+    <value>{0} yer</value>
+  </data>
+  <data name="BackgroundRemoval_ClearBrushFixes" xml:space="preserve">
+    <value>Tüm fırça düzeltmelerini kaldır</value>
+  </data>
+  <data name="BackgroundRemoval_BrushKeeps" xml:space="preserve">
+    <value>Koru</value>
+  </data>
+  <data name="BackgroundRemoval_BrushKeeps_Tip" xml:space="preserve">
+    <value>Eksik olan yeri boyayın</value>
+  </data>
+  <data name="BackgroundRemoval_BrushRemoves" xml:space="preserve">
+    <value>Kaldır</value>
+  </data>
+  <data name="BackgroundRemoval_BrushRemoves_Tip" xml:space="preserve">
+    <value>Gitmesi gereken yeri boyayın. Alt basılıyken de çalışır.</value>
+  </data>
+  <data name="BackgroundRemoval_BrushSize" xml:space="preserve">
+    <value>Boyut</value>
+  </data>
+  <data name="BackgroundRemoval_BrushReach" xml:space="preserve">
+    <value>Uygulanacağı yer</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrame" xml:space="preserve">
+    <value>Yalnızca bu kare</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrame_Tip" xml:space="preserve">
+    <value>Tam boyandığı gibi uygulanır</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrames" xml:space="preserve">
+    <value>Önceki ve sonraki {0} kare</value>
+  </data>
+  <data name="BackgroundRemoval_ReachVideo" xml:space="preserve">
+    <value>Tüm video</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrames_Tip" xml:space="preserve">
+    <value>Boyanan şeyin kenarını bulur ve diğer karelerde izler</value>
+  </data>
+  <data name="BackgroundRemoval_BrushFollowing" xml:space="preserve">
+    <value>Uygulanıyor: %{0}</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma key</value>
   </data>
@@ -772,6 +823,9 @@
   </data>
   <data name="ScriptParameters" xml:space="preserve">
     <value>Parametreler</value>
+  </data>
+  <data name="AddScriptParameter" xml:space="preserve">
+    <value>Parametre ekle</value>
   </data>
   <data name="ScriptParameterValue" xml:space="preserve">
     <value>Değer</value>

@@ -132,6 +132,25 @@ public sealed class ExportPanelComputersTests
         Assert.That(stage.Panel.ComputerName.Value, Is.EqualTo(ExportStrings.ThisComputer));
     }
 
+    // It would leave the sound as it is mixed, and say nothing.
+    [AvaloniaTest]
+    public async Task An_earlier_Beutl_cannot_change_the_loudness()
+    {
+        await using var stage = await Stage.StartAsync("computers-loudness");
+        await stage.SelectAsync(StudioName);
+        await stage.Harness.ChooseAsync(ExportStrings.Loudness, "-14");
+        Assert.That((stage.Harness.Notices.Any(), stage.Panel.CanExport.Value), Is.EqualTo((false, true)));
+
+        // What it answers then is what such a version says.
+        stage.Studio.Problems = [];
+        await stage.SelectAsync(StudioName);
+        Assert.That(stage.Harness.Notices, Is.EqualTo(new[] { string.Format(ExportStrings.Computer_NoLoudness, StudioName) }));
+        Assert.That(stage.Panel.CanExport.Value, Is.False);
+
+        await stage.Harness.ChooseAsync(ExportStrings.Loudness, ExportStrings.Loudness_Unchanged);
+        Assert.That((stage.Harness.Notices.Any(), stage.Panel.CanExport.Value), Is.EqualTo((false, true)));
+    }
+
     [AvaloniaTest]
     public async Task A_file_that_cannot_be_opened_here_is_not_told_for_an_export_of_another_computer()
     {

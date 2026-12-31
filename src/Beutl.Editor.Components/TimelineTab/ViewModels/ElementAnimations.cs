@@ -156,7 +156,7 @@ internal static class ElementAnimations
                 AppendProperty(obj, path, property, Property.GetLocalizedName(property));
             }
 
-            if (obj is SceneDrawable placement)
+            if (obj is IScenePlacement placement)
             {
                 foreach ((SceneInputValue value, string name) in placement.GetNamedInputValues())
                     AppendInputValue(value, path, name);

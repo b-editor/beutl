@@ -68,7 +68,11 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         InitializeSettings();
         InitializePresets();
         Page.Skip(1).Subscribe(_ => OnPageChanged()).DisposeWith(_disposables);
-        _elsewhere?.Picture.Skip(1).Subscribe(_ => RenewThumbnail()).DisposeWith(_disposables);
+        _elsewhere?.Picture.Skip(1).Subscribe(_ =>
+        {
+            RenewThumbnail();
+            DrawJobs();
+        }).DisposeWith(_disposables);
         // Once the scene is there, as its queue is read for them.
         if (SentExports?.HasExportOf(Scene.Id.Value) == true) Dispatcher.UIThread.Post(ResumeExports);
 
@@ -148,6 +152,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         CancelCheck();
         _edits.Disposable = null;
         _analysisTimer?.Stop();
+        StopMeasuring();
         CloseComputers();
         // Whoever closes it is done with the entry that they looked at.
         _edited = null;
@@ -211,6 +216,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         _isDisposed = true;
         CancelCheck();
         _analysisTimer?.Stop();
+        StopMeasuring();
         _queue.StopWaiting();
         _queue.Leave();
         _disposables.Dispose();

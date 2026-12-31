@@ -3,6 +3,7 @@ using Beutl.Animation;
 using Beutl.Audio;
 using Beutl.Composition;
 using Beutl.Editor;
+using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics;
@@ -2218,6 +2219,62 @@ public sealed class ExportSourceValidatorTests
 
         second.InputValues.Add(InputValue(input, VideoDrawable(placedFile)));
         Assert.That(Sources(root, 0, 9), Is.EqualTo(new[] { placedFile }));
+    }
+
+    // An audio visualizer draws the sound that it holds as the scene plays it.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CollectRenderableSources_PlacedSoundValueReplacesTheMediaOfTheScene(bool inVisualizer)
+    {
+        string sceneFile = Path.Combine(_root, "scene.wav"), placedFile = Path.Combine(_root, "placed.wav");
+        var inner = new Scene();
+        SourceSound holder = SoundDrawable(sceneFile);
+        var input = new SceneInput { Holder = { Value = holder } };
+        input.PropertyNames.Add(nameof(SourceSound.Source));
+        inner.Inputs.Add(input);
+        var follower = new SourceSound { Source = { Expression = new ReferenceExpression<SoundSource?>(holder.Id.Value, nameof(SourceSound.Source)) } };
+        inner.Children.Add(ElementWith(_root, follower, length: MediaTime.FromSeconds(20)));
+        var root = new Scene();
+        var sound = new SceneSound();
+        EngineObject content = inVisualizer
+            ? new Beutl.Graphics.AudioVisualizers.AudioWaveformDrawable { Source = { Value = sound } }
+            : sound;
+        root.Children.Add(ElementWith(_root, content, MediaTime.Zero, MediaTime.FromSeconds(4)));
+        sound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(root, inner);
+        Assert.That(HeardSources(), Is.EqualTo(new[] { sceneFile }));
+
+        var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = SoundDrawable(placedFile) } };
+        value.PropertyNames.Add(nameof(SourceSound.Source));
+        sound.InputValues.Add(value);
+        Assert.That(HeardSources(), Is.EqualTo(new[] { placedFile }));
+        // What is packed with the project is still both.
+        Assert.That(ProxySourceEnumerator.EnumerateFileSources(root.FindHierarchicalParent<Project>()!), Is.SupersetOf(new[] { sceneFile, placedFile }));
+
+        string[] HeardSources()
+            => [.. ExportSourceValidator.CollectRenderableSources(root, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4)), inVisualizer, !inVisualizer)];
+    }
+
+    // No panel makes such a value, but a file can hold one.
+    [Test]
+    public void CollectRenderableSources_PlacedSoundValueThatRefersToTheSound_Ends()
+    {
+        string sceneFile = Path.Combine(_root, "scene.wav");
+        var inner = new Scene();
+        inner.Children.Add(CreateSoundElement(_root, sceneFile));
+        var input = new SceneInput { Holder = { Value = new Beutl.Graphics.AudioVisualizers.AudioWaveformDrawable() } };
+        input.PropertyNames.Add("Source");
+        inner.Inputs.Add(input);
+        var root = new Scene();
+        var sound = new SceneSound();
+        root.Children.Add(ElementWith(_root, sound));
+        sound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(root, inner);
+        var holder = new Beutl.Graphics.AudioVisualizers.AudioWaveformDrawable();
+        holder.Source.Expression = new ReferenceExpression<Sound?>(sound.Id.Value);
+        var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = holder } };
+        value.PropertyNames.Add("Source");
+        sound.InputValues.Add(value);
+
+        Assert.That(ExportSourceValidator.CollectRenderableSources(root, s_wholeScene), Is.EqualTo(new[] { sceneFile }));
     }
 
     // The keyframes of a placement's value count from the start of its element, whatever part of the scene it shows.

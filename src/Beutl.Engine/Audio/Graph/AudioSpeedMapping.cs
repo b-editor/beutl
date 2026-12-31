@@ -128,6 +128,36 @@ internal sealed class AudioSpeedMapping : IDisposable
         return _integrator.IntegratePlayback(start, time + start);
     }
 
+    // The way back from MapOutputTimeToSource for an output of this length. Around it time goes on at the normal speed, so a later
+    // source time never leads to an earlier output time.
+    public MediaTime MapSourceTimeToOutput(MediaTime source, MediaTime length)
+    {
+        if (Animation is null)
+        {
+            double factor = Normalize(CurrentPercent) / 100d;
+            return factor > 0 ? MediaTime.FromSeconds(source.ToSeconds() / factor) : source;
+        }
+
+        if (source <= MediaTime.Zero) return source;
+
+        MediaTime sourceEnd = MapOutputTimeToSource(length);
+        if (source >= sourceEnd) return length + (source - sourceEnd);
+
+        long low = 0;
+        long high = length.Flicks;
+        // To the microsecond, far less than a sample lasts.
+        while (high - low > MediaTime.FlicksPerSecond / 1_000_000)
+        {
+            long middle = low + (high - low) / 2;
+            if (MapOutputTimeToSource(new MediaTime(middle)) < source)
+                low = middle;
+            else
+                high = middle;
+        }
+
+        return new MediaTime(high);
+    }
+
     public double? GetFiniteSourceEndSample(double? inputEnd, int sampleRate)
     {
         // An expression's speed is known for one window only, which bounds no end, and is asked for before the

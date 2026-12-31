@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Editor;
+using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
@@ -13,7 +14,15 @@ namespace Beutl.Services.ComputerExports;
 
 // How another computer has set up an export that is made here. Video and Audio are the settings of its encoder.
 internal sealed record HostedExportSettings(
-    string FileName, RemoteComputerExportFormat Format, JsonElement? Video, JsonElement? Audio, string FrameFit, int Supersampling, long? SizeLimit);
+    string FileName, RemoteComputerExportFormat Format, JsonElement? Video, JsonElement? Audio, string FrameFit, int Supersampling, long? SizeLimit,
+    LoudnessTarget? Loudness)
+{
+    // What the other computer asks for, unless it is none that this one gives a sound.
+    public static LoudnessTarget? ReadLoudness(double? lufs, double? peakLimit)
+        => lufs is { } loudness && LoudnessTarget.IsLoudness(loudness)
+            ? new LoudnessTarget(loudness, peakLimit is { } limit && LoudnessTarget.IsPeakLimit(limit) ? limit : LoudnessTarget.DefaultPeakLimitDb)
+            : null;
+}
 
 // A file that an export reads. Streams is what it needs of a media file.
 internal sealed record HostedExportFile(string Path, MediaMode? Streams);
@@ -96,7 +105,8 @@ internal sealed class OwnScene(HostedExportSettings settings, SceneSnapshot.Scen
 // A project that the other computer has sent, in the folder of the export: its files under the names that the project has for them.
 internal sealed class SentProject(RemoteComputerExportJob job, string folder)
     : HostedExportSource(new HostedExportSettings(
-        job.FileName, job.Format, job.VideoSettings, job.AudioSettings, job.FrameFit, job.Supersampling, job.SizeLimit))
+        job.FileName, job.Format, job.VideoSettings, job.AudioSettings, job.FrameFit, job.Supersampling, job.SizeLimit,
+        HostedExportSettings.ReadLoudness(job.Loudness, job.PeakLimit)))
 {
     private const int MaxMessages = 10;
 

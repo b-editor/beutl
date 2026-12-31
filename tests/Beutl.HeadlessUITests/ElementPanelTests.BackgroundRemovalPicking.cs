@@ -945,6 +945,21 @@ public sealed partial class ElementPanelTests
 
         public BackgroundRemoval Effect => Model(Panel).Effect!;
 
+        public T Find<T>(string name) where T : Control => _view.FindControl<T>(name)!;
+
+        // Paints from one point of the video to another, as shares of it.
+        public void Drag((float X, float Y) from, (float X, float Y) to, RawInputModifiers modifiers = RawInputModifiers.None, bool lifts = true)
+        {
+            _window.MouseMove(At(from.X, from.Y), modifiers);
+            _window.MouseDown(At(from.X, from.Y), MouseButton.Left, modifiers);
+            for (int i = 1; i <= 8; i++)
+                _window.MouseMove(At(from.X + ((to.X - from.X) * i / 8), from.Y + ((to.Y - from.Y) * i / 8)), modifiers | RawInputModifiers.LeftMouseButton);
+            if (lifts) Lift(to);
+            HeadlessTestHelpers.Render();
+        }
+
+        public void Lift((float X, float Y) at) => _window.MouseUp(At(at.X, at.Y), MouseButton.Left);
+
         public SubjectPickOverlay Overlay => _view.FindControl<SubjectPickOverlay>("subjectPickOverlay")!;
 
         public Border Bar => _view.FindControl<Border>("subjectPickBar")!;

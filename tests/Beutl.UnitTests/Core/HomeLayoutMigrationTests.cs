@@ -139,10 +139,10 @@ public class HomeLayoutMigrationTests
         File.Delete(obstacle);
         HomeLayoutMigrationResult second = Run();
 
-        Assert.That(first.Failures.Select(failure => failure.Entry), Is.EquivalentTo(new[] { "cef", "node", "onnxruntime", "matting-models" }));
+        Assert.That(first.Failures.Select(failure => failure.Entry), Is.EquivalentTo(new[] { "cef", "node", "onnxruntime", "matting-models", "speech-models" }));
         Assert.That(meanwhile, Is.EqualTo(Path.Combine(_home, "cef")));
         Assert.That(Directory.Exists(meanwhile), Is.False);
-        Assert.That(second.Placed, Is.EquivalentTo(new[] { "cef", "node", "onnxruntime", "matting-models" }));
+        Assert.That(second.Placed, Is.EquivalentTo(new[] { "cef", "node", "onnxruntime", "matting-models", "speech-models" }));
         Assert.That(ReadEntry(HomeLayout.GetPath(_home, HomeLayout.Cef)), Is.EqualTo("cef"));
     }
 

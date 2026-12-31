@@ -39,6 +39,17 @@
   <data name="CustomSizeLimit" xml:space="preserve"><value>Özel sınır</value></data>
   <data name="Format" xml:space="preserve"><value>Biçim</value></data>
   <data name="AudioQuality" xml:space="preserve"><value>Ses kalitesi</value></data>
+  <data name="Loudness" xml:space="preserve"><value>Ses yüksekliği</value></data>
+  <data name="Loudness_Unchanged" xml:space="preserve"><value>Değiştirme</value></data>
+  <data name="Loudness_Video_Tip" xml:space="preserve"><value>Video siteleri</value></data>
+  <data name="Loudness_Podcast_Tip" xml:space="preserve"><value>Podcast’ler</value></data>
+  <data name="CustomLoudness" xml:space="preserve"><value>Hedef ses yüksekliği</value></data>
+  <data name="Loudness_Current" xml:space="preserve"><value>Şu an {0}</value></data>
+  <data name="Loudness_Measuring" xml:space="preserve"><value>Ölçülüyor… {0}</value></data>
+  <data name="Loudness_NoSound" xml:space="preserve"><value>Ses yok</value></data>
+  <data name="Loudness_Limiting" xml:space="preserve"><value>Tepeleri en fazla {0} düşürür</value></data>
+  <data name="PeakLimit" xml:space="preserve"><value>Tepe sınırı</value></data>
+  <data name="PeakLimit_Tip" xml:space="preserve"><value>Ses yüksekliği değiştirildiğinde sesin ulaşabileceği en yüksek tepe.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Kare hızı</value></data>
   <data name="Custom" xml:space="preserve"><value>Özel</value></data>
   <data name="Low" xml:space="preserve"><value>Düşük</value></data>
@@ -252,6 +263,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>Arka planlar analiz ediliyor {0}</value>
   </data>
+  <data name="MeasuringSound" xml:space="preserve">
+    <value>Ses ölçülüyor {0}</value>
+  </data>
   <data name="BackgroundRemovalPending" xml:space="preserve">
     <value>“{0}” öğesinin arka plan kaldırma analizi tamamlanmadı. Dışa aktarmadan önce analiz edilir.</value>
   </data>
@@ -359,6 +373,9 @@
   </data>
   <data name="Computer_NoFormat" xml:space="preserve">
     <value>Şu bilgisayar bu biçimde dışa aktaramaz: {0}.</value>
+  </data>
+  <data name="Computer_NoLoudness" xml:space="preserve">
+    <value>Şu bilgisayardaki Beutl, ses yüksekliğini değiştiremeyecek kadar eski: {0}.</value>
   </data>
   <data name="Computer_NoMedia" xml:space="preserve">
     <value>Şu bilgisayar “{1}” dosyasını açamıyor: {0}.</value>

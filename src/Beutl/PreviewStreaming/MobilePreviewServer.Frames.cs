@@ -15,6 +15,15 @@ using BitmapInterpolationMode = Avalonia.Media.Imaging.BitmapInterpolationMode;
 
 namespace Beutl.PreviewStreaming;
 
+internal interface IPreviewEncoder : IDisposable
+{
+    bool Relayed { get; }
+
+    bool Background { get; }
+
+    Task<Task<byte[]>> BeginEncodeAsync(ReadOnlyMemory<byte> pixels, bool keyFrame, CancellationToken cancellationToken);
+}
+
 internal sealed partial class MobilePreviewServer
 {
     private readonly Channel<bool> _updates = Channel.CreateBounded<bool>(
@@ -25,6 +34,7 @@ internal sealed partial class MobilePreviewServer
     private long _published;
     private bool _hdrUnavailable;
     private int _keyFrame = 1;
+    private Func<int, int, bool, StreamSettings, IPreviewEncoder> _createEncoder = static (width, height, hdr, settings) => new Encoder(width, height, hdr, settings);
 
     private void RequestKeyFrame()
     {
@@ -109,7 +119,7 @@ internal sealed partial class MobilePreviewServer
 
     private async Task EncodeFramesAsync()
     {
-        var encoders = new Dictionary<bool, (FrameConverter Converter, PreviewEncoder Encoder)>();
+        var encoders = new Dictionary<bool, (FrameConverter Converter, IPreviewEncoder Encoder, Task Sending)>();
         var still = new StillRefinement();
         var settings = new StreamSettings(Relayed: true, Background: false);
         // When the next frame may be encoded, on the media clock, and the timestamp of the last one.
@@ -134,6 +144,16 @@ internal sealed partial class MobilePreviewServer
                     profiles = _peers.Values.Select(viewer => viewer.Hdr).Distinct().Where(hdr => !hdr || !_hdrUnavailable).ToArray();
                     settings = CurrentSettings();
                 }
+                if (encoders.TryGetValue(false, out var sdr) && sdr.Sending.IsCompleted && !sdr.Sending.IsCompletedSuccessfully)
+                {
+                    frame?.Dispose();
+                    await sdr.Sending;
+                }
+                if (!_stop.IsCancellationRequested && encoders.TryGetValue(true, out var tenBit) && tenBit.Sending.Exception is { InnerException: { } error })
+                {
+                    await StopHdrAsync(error);
+                    profiles = [.. profiles.Where(hdr => !hdr)];
+                }
                 if (frame is null) continue;
                 // Pace from when this one was due, so that neither a timer that is late nor the time spent converting and
                 // encoding lowers the rate.
@@ -156,13 +176,13 @@ internal sealed partial class MobilePreviewServer
                                 || entry.Converter.Width != width || entry.Converter.Height != height;
                             if (reset)
                             {
+                                if (entry.Sending is { } last) await last.ConfigureAwait(false);
                                 entry.Encoder?.Dispose();
                                 entry.Converter?.Dispose();
                                 var converter = new FrameConverter(width, height, hdr);
                                 try
                                 {
-                                    entry = (converter, new PreviewEncoder(width, height, hdr, relayed: settings.Relayed,
-                                        background: settings.Background));
+                                    entry = (converter, _createEncoder(width, height, hdr, settings), Task.CompletedTask);
                                 }
                                 catch
                                 {
@@ -172,27 +192,18 @@ internal sealed partial class MobilePreviewServer
                                 encoders[hdr] = entry;
                             }
                             byte[] pixels = entry.Converter.Convert(frame.Image.Value, frame.ToneMapping, frame.Exposure);
-                            byte[] data = await entry.Encoder.EncodeAsync(pixels, keyFrame || reset, _stop.Token).ConfigureAwait(false);
-                            keyFrameCoded |= IsKeyFrame(data, hdr);
-                            if (data.Length != 0 && _transport is { } transport)
-                                transport.SendMedia(data, timestamp, video: true, hdr);
+                            await entry.Sending.ConfigureAwait(false);
+                            var packet = await entry.Encoder.BeginEncodeAsync(pixels, keyFrame || reset, _stop.Token).ConfigureAwait(false);
+                            var sending = SendFrameAsync(packet, timestamp, hdr);
+                            _ = sending.ContinueWith(_ => _updates.Writer.TryWrite(true), CancellationToken.None,
+                                TaskContinuationOptions.NotOnRanToCompletion | TaskContinuationOptions.ExecuteSynchronously,
+                                TaskScheduler.Default);
+                            encoders[hdr] = entry with { Sending = sending };
+                            if (!frame.Playing) keyFrameCoded |= await sending.ConfigureAwait(false);
                         }
                         catch (Exception ex) when (hdr && !_stop.IsCancellationRequested)
                         {
-                            // A build without 10-bit VP9 can still provide the normal SDR preview.
-                            Log.CreateLogger<MobilePreviewServer>().LogWarning(ex, "HDR preview encoding is unavailable.");
-                            if (encoders.Remove(hdr, out var failed))
-                            {
-                                failed.Encoder.Dispose();
-                                failed.Converter.Dispose();
-                            }
-                            lock (_gate)
-                            {
-                                _hdrUnavailable = true;
-                                foreach (string id in _peers.Where(p => p.Value.Hdr).Select(p => p.Key))
-                                    SendToViewer(id, new { type = "error", message = "hdr-unavailable" });
-                            }
-                            if (UpdateHdrDemand()) HdrDemandChanged?.Invoke(this, EventArgs.Empty);
+                            await StopHdrAsync(ex);
                         }
                     }
                     if (profiles.Length != 0 && still.Coded(published, frame.Playing, keyFrameCoded))
@@ -212,9 +223,37 @@ internal sealed partial class MobilePreviewServer
             foreach (var entry in encoders.Values)
             {
                 entry.Encoder.Dispose();
+                await entry.Sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 entry.Converter.Dispose();
             }
         }
+
+        async Task StopHdrAsync(Exception ex)
+        {
+            // A build without 10-bit VP9 can still provide the normal SDR preview.
+            Log.CreateLogger<MobilePreviewServer>().LogWarning(ex, "HDR preview encoding is unavailable.");
+            if (encoders.Remove(true, out var failed))
+            {
+                failed.Encoder.Dispose();
+                await failed.Sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                failed.Converter.Dispose();
+            }
+            lock (_gate)
+            {
+                _hdrUnavailable = true;
+                foreach (string id in _peers.Where(p => p.Value.Hdr).Select(p => p.Key))
+                    SendToViewer(id, new { type = "error", message = "hdr-unavailable" });
+            }
+            if (UpdateHdrDemand()) HdrDemandChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private async Task<bool> SendFrameAsync(Task<byte[]> packet, uint timestamp, bool hdr)
+    {
+        byte[] data = await packet.ConfigureAwait(false);
+        if (data.Length != 0 && _transport is { } transport)
+            transport.SendMedia(data, timestamp, video: true, hdr);
+        return IsKeyFrame(data, hdr);
     }
 
     // While a playback goes on, the moment at which its playhead is at the picture, as for the sound: a viewer shows the two
@@ -310,6 +349,20 @@ internal sealed partial class MobilePreviewServer
             foreach (var band in _bands) band.Dispose();
             _resized?.Dispose();
         }
+    }
+
+    private sealed class Encoder(int width, int height, bool hdr, StreamSettings settings) : IPreviewEncoder
+    {
+        private readonly PreviewEncoder _encoder = new(width, height, hdr, relayed: settings.Relayed, background: settings.Background);
+
+        public bool Relayed => _encoder.Relayed;
+
+        public bool Background => _encoder.Background;
+
+        public Task<Task<byte[]>> BeginEncodeAsync(ReadOnlyMemory<byte> pixels, bool keyFrame, CancellationToken cancellationToken)
+            => _encoder.BeginEncodeAsync(pixels, keyFrame, cancellationToken);
+
+        public void Dispose() => _encoder.Dispose();
     }
 
     // VP8 clears the frame tag's lowest bit on a key frame (RFC 6386). In VP9 profile 2's first byte,

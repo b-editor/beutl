@@ -145,7 +145,7 @@ public sealed class ShaderGraphReviewTests
         using var node = new FilterEffectRenderNode(resource);
         bool changed = false;
         resource.Reconcile(effect, CompositionContext.Default, ref changed);
-        ShaderProgram? program = resource._program;
+        var program = resource._program;
         Assert.That(program, Is.Not.Null);
         Assert.That(node.Update(resource), Is.True);
 

@@ -60,6 +60,17 @@ public static class ExportRendererFactory
         };
     }
 
+    // The mix with all of its peaks, for an export that sets its loudness itself.
+    internal static SceneComposer CreateMixComposer(Scene scene, FontManager fonts, DecoderRegistry decoders, int sampleRate)
+    {
+        return new SceneComposer(scene, new SceneRenderServices(fonts, decoders), disableResourceShare: true, forceOriginalSource: true)
+        {
+            SampleRate = sampleRate,
+            ChannelLayout = scene.GetChannelLayout(),
+            HasMasterLimiter = false,
+        };
+    }
+
     private static void DisposePreservingPrimaryFailure(IDisposable? value)
     {
         try

@@ -30,18 +30,55 @@ internal sealed partial class ExportPanelViewModel
             if (Purpose.Value != ExportPurpose.Preset) draft.FrameFit.Value = Purpose.Value != ExportPurpose.Vertical ? FrameFitMode.Letterbox
                 : Option(FitChoice) == 0 ? FrameFitMode.Crop
                 : FrameFitMode.BlurredBackground;
+            draft.Loudness.Value = Choices.Any(choice => choice.Id == LoudnessChoice) ? ChosenLoudness : null;
             if (draft.Controller.Value is { } controller) Apply(controller);
         });
         // A row says nothing of a setting that is no longer what it gave.
         foreach (ExportChoiceViewModel choice in Choices)
         {
             choice.MarkAsOwn(choice.Id != LimitChoice && DecidedBy(choice.Id).Any(IsOwn));
-            choice.IsUsed.Value = choice.Id != QualityChoice || draft.Controller.Value is not { } encoder || HasQuality(encoder);
+            choice.IsUsed.Value = draft.Controller.Value is not { } encoder || choice.Id switch
+            {
+                QualityChoice => HasQuality(encoder),
+                LoudnessChoice => encoder.IsAudioEnabled,
+                _ => true,
+            };
         }
 
         UpdateThumbnail();
         Describe();
+        ShowLoudness();
         Check();
+    }
+
+    // The lists of codecs were empty without FFmpeg, where a codec stands for its name alone. The draft stays with what was set
+    // in it, and gets the listed codecs of those names.
+    private void FollowFFmpeg()
+    {
+        if (Draft.Value?.Controller.Value is { VideoSettings: FFmpegVideoEncoderSettings video, AudioSettings: FFmpegAudioEncoderSettings audio })
+        {
+            Quietly(() =>
+            {
+                FindListed(video.Codec, VideoCodecChoicesProvider.GetChoices);
+                FindListed(audio.Codec, AudioCodecChoicesProvider.GetChoices);
+            });
+        }
+
+        // A scene that got another size or rate meanwhile is followed, as when the panel opens.
+        if (_format == SceneFormat) ShowChoices();
+        else FollowSceneFormat();
+
+        // The property would keep the one that it has, which is equal by its name.
+        void FindListed(IProperty<CodecRecord> codec, Func<IReadOnlyList<object>> list)
+        {
+            // The default one needs no list, which a worker has to give.
+            if (codec.Value.Equals(CodecRecord.Default)) return;
+
+            bool isGiven = _given.ContainsKey(KeyOf(codec)) && !IsOwn(codec);
+            codec.SetValueEvenIfEqual(CodecRecord.Find(list(), codec.Value.Name));
+            // One that the panel gave stays the panel's, also where it is the default one now.
+            if (isGiven) _given[KeyOf(codec)] = codec.Value;
+        }
     }
 
     // Whether a bit rate decides it. There is none in a WAV, and none is used with the crf of x264.

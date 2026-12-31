@@ -143,6 +143,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>Huỷ chọn chủ thể</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>Sửa phần tách nền</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>Xóa phần sửa bằng cọ</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>Hủy cọ</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Dán khung hình chính</value>
   </data>
@@ -292,5 +301,17 @@
   </data>
   <data name="AddTransform" xml:space="preserve">
     <value>Thêm biến đổi</value>
+  </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>Chép lời lại</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>Xóa từ</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>Khôi phục từ</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>Sửa từ</value>
   </data>
 </root>

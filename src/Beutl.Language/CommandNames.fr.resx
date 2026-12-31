@@ -143,6 +143,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>Annuler le choix des sujets</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>Corriger le détourage</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>Supprimer les corrections au pinceau</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>Annuler le pinceau</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Coller une image clé</value>
   </data>
@@ -292,5 +301,17 @@
   </data>
   <data name="AddTransform" xml:space="preserve">
     <value>Ajouter une transformation</value>
+  </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>Transcrire à nouveau</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>Supprimer des mots</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>Restaurer des mots</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>Corriger des mots</value>
   </data>
 </root>

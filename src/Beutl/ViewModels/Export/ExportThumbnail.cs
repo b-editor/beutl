@@ -21,6 +21,9 @@ internal sealed class ExportThumbnail(IExportEditor editor) : IDisposable
     private SceneRenderer? _renderer;
     private PixelSize _rendererSize;
     private (MediaTime Time, PixelSize Output, FrameFitMode Fit)? _wanted;
+    // How many pictures have been asked for, and which of them is the one that shows.
+    private int _asked;
+    private int _shown;
     private bool _isDrawing;
     private bool _isTaken;
     private bool _isDisposed;
@@ -31,14 +34,18 @@ internal sealed class ExportThumbnail(IExportEditor editor) : IDisposable
     public void Show(MediaTime time, PixelSize output, FrameFitMode fit)
     {
         _wanted = (time, output, fit);
+        _asked++;
         if (!_isDrawing) _ = DrawAsync();
     }
 
-    // Hands out the picture that shows, which then stays as it is when another takes its place.
+    // Hands out the picture that shows, which then stays as it is when another takes its place. Null while it is not the one that
+    // was asked for last, which waits, is being drawn or could not be drawn.
     public Avalonia.Media.IImage? Take()
     {
+        if (_shown != _asked || Image.Value is not { } picture) return null;
+
         _isTaken = true;
-        return Image.Value;
+        return picture;
     }
 
     public void Close()
@@ -97,12 +104,20 @@ internal sealed class ExportThumbnail(IExportEditor editor) : IDisposable
             while (!_isDisposed && _wanted is { } wanted)
             {
                 _wanted = null;
+                int asked = _asked;
                 Avalonia.Media.IImage? picture = await RenderAsync(wanted.Time, wanted.Output, wanted.Fit);
                 // Another one can be wanted meanwhile, as when the file of this one has given way to a newer one.
                 if (picture is null) continue;
 
-                if (!_isDisposed) Replace(picture);
-                else (picture as IDisposable)?.Dispose();
+                if (!_isDisposed)
+                {
+                    _shown = asked;
+                    Replace(picture);
+                }
+                else
+                {
+                    (picture as IDisposable)?.Dispose();
+                }
             }
         }
         finally

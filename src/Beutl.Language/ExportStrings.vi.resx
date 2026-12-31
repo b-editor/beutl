@@ -39,6 +39,17 @@
   <data name="CustomSizeLimit" xml:space="preserve"><value>Giới hạn tùy chỉnh</value></data>
   <data name="Format" xml:space="preserve"><value>Định dạng</value></data>
   <data name="AudioQuality" xml:space="preserve"><value>Chất lượng âm thanh</value></data>
+  <data name="Loudness" xml:space="preserve"><value>Độ to</value></data>
+  <data name="Loudness_Unchanged" xml:space="preserve"><value>Không đổi</value></data>
+  <data name="Loudness_Video_Tip" xml:space="preserve"><value>Trang video</value></data>
+  <data name="Loudness_Podcast_Tip" xml:space="preserve"><value>Podcast</value></data>
+  <data name="CustomLoudness" xml:space="preserve"><value>Độ to mục tiêu</value></data>
+  <data name="Loudness_Current" xml:space="preserve"><value>Hiện tại {0}</value></data>
+  <data name="Loudness_Measuring" xml:space="preserve"><value>Đang đo… {0}</value></data>
+  <data name="Loudness_NoSound" xml:space="preserve"><value>Không có âm thanh</value></data>
+  <data name="Loudness_Limiting" xml:space="preserve"><value>Giảm đỉnh tối đa {0}</value></data>
+  <data name="PeakLimit" xml:space="preserve"><value>Giới hạn đỉnh</value></data>
+  <data name="PeakLimit_Tip" xml:space="preserve"><value>Đỉnh cao nhất mà âm thanh có thể có khi độ to được thay đổi.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Tốc độ khung hình</value></data>
   <data name="Custom" xml:space="preserve"><value>Tùy chỉnh</value></data>
   <data name="Low" xml:space="preserve"><value>Thấp</value></data>
@@ -252,6 +263,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>Đang phân tích nền {0}</value>
   </data>
+  <data name="MeasuringSound" xml:space="preserve">
+    <value>Đang đo âm thanh {0}</value>
+  </data>
   <data name="BackgroundRemovalPending" xml:space="preserve">
     <value>Phần phân tích xóa nền của “{0}” chưa xong. Sẽ phân tích trước khi xuất.</value>
   </data>
@@ -359,6 +373,9 @@
   </data>
   <data name="Computer_NoFormat" xml:space="preserve">
     <value>{0} không thể xuất ở định dạng này.</value>
+  </data>
+  <data name="Computer_NoLoudness" xml:space="preserve">
+    <value>Beutl trên {0} quá cũ nên không thể thay đổi độ to.</value>
   </data>
   <data name="Computer_NoMedia" xml:space="preserve">
     <value>{0} không thể mở “{1}”.</value>
