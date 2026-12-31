@@ -21,6 +21,8 @@ public sealed class TestApp : Application
     internal DecoderRegistry Decoders { get; }
     internal Beutl.Media.FontManager Fonts { get; }
     internal NotificationCapture Notifications { get; } = NotificationCapture.CreateForwardingRoot();
+
+    internal Beutl.Editor.Services.Narration.IMicrophones? Microphones { get; set; }
     internal GlobalConfiguration Configuration { get; } = new();
     // What is installed while Beutl runs, as the application has it, without anything in it. A test registers what it needs. Nothing is
     // installed by itself or downloaded.
@@ -75,6 +77,8 @@ public sealed class TestApp : Application
             .Add<Beutl.Editor.Components.FileBrowserTab.Services.ISoundFilePlayer>(() => SoundPlayer)
             .Add<Beutl.Services.INotificationService>(() => Notifications)
             .AddOwned(() => new Beutl.Services.AppUpdateController(Configuration.UpdateConfig, Notifications))
+            // None unless a test has some, so that no test listens to the microphone of the computer.
+            .Add<Beutl.Editor.Services.Narration.IMicrophones>(() => Microphones)
             .Add(() => Library)
             .Add(() => Templates)
             .Add(() => Tutorials)

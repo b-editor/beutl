@@ -45,6 +45,9 @@
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>フリーズフレームを挿入</value>
   </data>
+  <data name="RecordNarration" xml:space="preserve">
+    <value>ナレーションを録音</value>
+  </data>
   <data name="FreezeToEnd" xml:space="preserve">
     <value>最後まで止める</value>
   </data>

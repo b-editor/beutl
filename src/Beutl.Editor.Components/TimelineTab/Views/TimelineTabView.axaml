@@ -7,6 +7,7 @@
              xmlns:h="using:Beutl.Editor.Components.Helpers"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
+             xmlns:narration="using:Beutl.Editor.Components.Narration"
              xmlns:local="using:Beutl.Editor.Components.TimelineTab.Views"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:p="using:Beutl.Services.PrimitiveImpls"
@@ -192,6 +193,18 @@
                           StrokeLineCap="Round"
                           StrokeThickness="1" />
                 </ToggleButton>
+                <ToggleButton x:Name="NarrationButton"
+                              usage:UsageTracking.Feature="Timeline.RecordNarration"
+                              AutomationProperties.Name="{x:Static lang:Strings.Narration_Record}"
+                              Click="NarrationClick"
+                              Theme="{StaticResource TimelineToolBarToggleButtonTheme}">
+                    <ToggleButton.Styles>
+                        <Style Selector="ToggleButton.live icons|FluentIcon">
+                            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+                        </Style>
+                    </ToggleButton.Styles>
+                    <icons:FluentIcon FontSize="16" Icon="Mic" />
+                </ToggleButton>
                 <Button x:Name="SearchMarkersButton"
                         Theme="{StaticResource TransparentButton}"
                         Click="SearchMarkers_Click"
@@ -261,6 +274,16 @@
                                              Text="{x:Static lang:Strings.AddAdjustmentLayer}">
                             <ui:FAMenuFlyoutItem.IconSource>
                                 <icons:FluentIconSource Icon="Color" />
+                            </ui:FAMenuFlyoutItem.IconSource>
+                        </ui:FAMenuFlyoutItem>
+                        <ui:FAMenuFlyoutItem x:Name="NarrationMenuItem"
+                                             usage:UsageTracking.Feature="Timeline.RecordNarration"
+                                             Click="NarrationMenuClick"
+                                             InputGesture="{h:GetCommandGesture timeline.recordNarration,
+                                                                              ExtensionType={x:Type p:TimelineTabExtension}}"
+                                             Text="{x:Static lang:Strings.Narration_Record}">
+                            <ui:FAMenuFlyoutItem.IconSource>
+                                <icons:FluentIconSource Icon="Mic" />
                             </ui:FAMenuFlyoutItem.IconSource>
                         </ui:FAMenuFlyoutItem>
                         <ui:FAMenuFlyoutSeparator />
@@ -394,6 +417,8 @@
                                     ZIndex="1"
                                     Offset="{Binding #ContentScroll.Offset, Mode=OneWay}" />
 
+                <narration:NarrationTrackView x:Name="narrationTrack" />
+
                 <ecv:TimelineOverlay x:Name="overlay"
                                      VerticalAlignment="Stretch"
                                      IsHitTestVisible="False"
@@ -437,5 +462,10 @@
                                   Grid.Column="2"
                                   Margin="12,0,12,20"
                                   VerticalAlignment="Bottom" />
+        <narration:NarrationBar x:Name="narrationBar"
+                                Grid.Row="1"
+                                Grid.Column="2"
+                                Margin="12,0,12,20"
+                                VerticalAlignment="Bottom" />
     </Grid>
 </UserControl>

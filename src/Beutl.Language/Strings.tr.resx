@@ -1316,6 +1316,60 @@
   <data name="FreezeFrame" xml:space="preserve">
     <value>Kareyi dondur</value>
   </data>
+  <data name="Narration_Record" xml:space="preserve">
+    <value>Anlatım kaydet</value>
+  </data>
+  <data name="Narration_Record_Description" xml:space="preserve">
+    <value>Video oynatılırken sesinizi kaydeder ve oynatma çubuğunun konumuna ekler.</value>
+  </data>
+  <data name="Narration_Name" xml:space="preserve">
+    <value>Anlatım {0}</value>
+  </data>
+  <data name="Narration_Start" xml:space="preserve">
+    <value>Kaydet</value>
+  </data>
+  <data name="Narration_Stop" xml:space="preserve">
+    <value>Durdur</value>
+  </data>
+  <data name="Narration_Microphone" xml:space="preserve">
+    <value>Mikrofon</value>
+  </data>
+  <data name="Narration_Level" xml:space="preserve">
+    <value>Giriş düzeyi</value>
+  </data>
+  <data name="Narration_CountDown" xml:space="preserve">
+    <value>3 saniyelik geri sayım</value>
+  </data>
+  <data name="Narration_MuteOthers" xml:space="preserve">
+    <value>Diğer sesleri sessize al</value>
+  </data>
+  <data name="Narration_Recorded" xml:space="preserve">
+    <value>Kaydedildi</value>
+  </data>
+  <data name="Narration_Clipped" xml:space="preserve">
+    <value>Kaydedildi, ancak ses çok yüksek ve bozuk</value>
+  </data>
+  <data name="Narration_Again" xml:space="preserve">
+    <value>Yeniden kaydet</value>
+  </data>
+  <data name="Narration_AccessDenied" xml:space="preserve">
+    <value>Beutl’ın mikrofonu kullanmasına izin verilmiyor</value>
+  </data>
+  <data name="Narration_OpenSettings" xml:space="preserve">
+    <value>Sistem ayarlarını aç</value>
+  </data>
+  <data name="Narration_NoMicrophone" xml:space="preserve">
+    <value>Mikrofon bulunamadı</value>
+  </data>
+  <data name="Narration_Silent" xml:space="preserve">
+    <value>Ses gelmiyor</value>
+  </data>
+  <data name="Narration_Disconnected" xml:space="preserve">
+    <value>Mikrofonun bağlantısı kesildiği için durduruldu</value>
+  </data>
+  <data name="Narration_WriteFailed" xml:space="preserve">
+    <value>Kayıt artık kaydedilemediği için durduruldu</value>
+  </data>
   <data name="FreezeFrame_Insert" xml:space="preserve">
     <value>Buraya ekle</value>
   </data>

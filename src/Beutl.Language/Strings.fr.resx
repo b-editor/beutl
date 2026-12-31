@@ -1316,6 +1316,60 @@
   <data name="FreezeFrame" xml:space="preserve">
     <value>Arrêt sur image</value>
   </data>
+  <data name="Narration_Record" xml:space="preserve">
+    <value>Enregistrer une narration</value>
+  </data>
+  <data name="Narration_Record_Description" xml:space="preserve">
+    <value>Enregistre votre voix pendant la lecture de la vidéo et l’ajoute à la tête de lecture.</value>
+  </data>
+  <data name="Narration_Name" xml:space="preserve">
+    <value>Narration {0}</value>
+  </data>
+  <data name="Narration_Start" xml:space="preserve">
+    <value>Enregistrer</value>
+  </data>
+  <data name="Narration_Stop" xml:space="preserve">
+    <value>Arrêter</value>
+  </data>
+  <data name="Narration_Microphone" xml:space="preserve">
+    <value>Microphone</value>
+  </data>
+  <data name="Narration_Level" xml:space="preserve">
+    <value>Niveau d’entrée</value>
+  </data>
+  <data name="Narration_CountDown" xml:space="preserve">
+    <value>Compte à rebours de 3 secondes</value>
+  </data>
+  <data name="Narration_MuteOthers" xml:space="preserve">
+    <value>Couper les autres sons</value>
+  </data>
+  <data name="Narration_Recorded" xml:space="preserve">
+    <value>Enregistré</value>
+  </data>
+  <data name="Narration_Clipped" xml:space="preserve">
+    <value>Enregistré, mais la voix est trop forte et sature</value>
+  </data>
+  <data name="Narration_Again" xml:space="preserve">
+    <value>Réenregistrer</value>
+  </data>
+  <data name="Narration_AccessDenied" xml:space="preserve">
+    <value>Beutl n’est pas autorisé à utiliser le microphone</value>
+  </data>
+  <data name="Narration_OpenSettings" xml:space="preserve">
+    <value>Ouvrir les réglages du système</value>
+  </data>
+  <data name="Narration_NoMicrophone" xml:space="preserve">
+    <value>Aucun microphone n’a été trouvé</value>
+  </data>
+  <data name="Narration_Silent" xml:space="preserve">
+    <value>Aucun son n’est capté</value>
+  </data>
+  <data name="Narration_Disconnected" xml:space="preserve">
+    <value>Arrêté car le microphone a été déconnecté</value>
+  </data>
+  <data name="Narration_WriteFailed" xml:space="preserve">
+    <value>Arrêté car l’enregistrement ne pouvait plus être sauvegardé</value>
+  </data>
   <data name="FreezeFrame_Insert" xml:space="preserve">
     <value>Insérer ici</value>
   </data>

@@ -58,6 +58,9 @@ public interface IPreviewPlayer
         return Task.FromResult(false);
     }
 
+    // Lets nothing of the scene be heard until the result is disposed. The playback keeps its pace.
+    internal IDisposable Mute() => Disposable.Empty;
+
     /// <summary>
     /// Gets where playback is now, or <see langword="null"/> while it is not playing.
     /// </summary>

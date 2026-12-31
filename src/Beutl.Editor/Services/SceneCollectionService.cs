@@ -465,7 +465,7 @@ internal sealed class SceneCollectionService(
     }
 
     // The first row from there on that has room, is not locked or off, and belongs to no group that the elements are not in.
-    private static int? FindFreeRow(
+    internal static int? FindFreeRow(
         Scene scene, int first, int end, TimeRange range, CompositionTarget target, HashSet<Element> moving, int taken = -1)
     {
         SceneLayerSnapshot layers = SceneLayerSnapshot.Build(scene);

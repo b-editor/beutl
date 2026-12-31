@@ -1,0 +1,152 @@
+<UserControl x:Class="Beutl.Editor.Components.Narration.NarrationBar"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Editor.Components.Narration"
+             x:CompileBindings="True"
+             x:DataType="local:NarrationSession">
+    <UserControl.Styles>
+        <!--  The keys of the timeline keep working after a click, so nothing here takes the focus.  -->
+        <Style Selector="Button">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <!--  It goes on and off while it records.  -->
+        <Style Selector="Ellipse#dot.live">
+            <Style.Animations>
+                <Animation Duration="0:0:1.2" IterationCount="Infinite">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+                    <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0.25" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <Style Selector="StackPanel.label">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Spacing" Value="7" />
+        </Style>
+        <Style Selector="StackPanel.label > TextBlock, StackPanel.label > controls|TrimmedTextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+    <Border x:Name="card"
+            Height="44"
+            Padding="5,0"
+            HorizontalAlignment="Center"
+            controls:RevealMotion.From="0,12"
+            controls:RevealMotion.IsShown="False"
+            controls:RevealMotion.Mode="Slide"
+            Classes="OverlayCard"
+            IsVisible="False">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <!--  What is in the way of a recording  -->
+            <StackPanel x:Name="problem"
+                        Margin="8,0,0,0"
+                        Classes="label">
+                <icons:FluentIcon FontSize="16"
+                                  Foreground="{DynamicResource WarningBrush}"
+                                  Icon="Warning"
+                                  IconVariant="Filled" />
+                <controls:SafeLiveRegionTextBlock x:Name="problemText"
+                                                  VerticalAlignment="Center"
+                                                  AutomationProperties.LiveSetting="Polite" />
+                <Button x:Name="settingsButton"
+                        Click="OpenSettingsClick"
+                        Content="{x:Static lang:Strings.Narration_OpenSettings}"
+                        Foreground="{DynamicResource AccentTextBrush}"
+                        Theme="{StaticResource TransparentButton}" />
+            </StackPanel>
+
+            <StackPanel x:Name="running"
+                        Margin="8,0,0,0"
+                        Classes="label">
+                <Ellipse x:Name="dot"
+                         Width="10"
+                         Height="10"
+                         Fill="{DynamicResource ErrorBrush}" />
+                <TextBlock x:Name="elapsed"
+                           MinWidth="48"
+                           FontFeatures="+tnum" />
+            </StackPanel>
+            <Button x:Name="microphoneButton"
+                    AutomationProperties.Name="{x:Static lang:Strings.Narration_Microphone}"
+                    Click="ShowMicrophonesClick"
+                    Theme="{StaticResource TransparentButton}"
+                    ToolTip.Tip="{Binding Microphone.Value}">
+                <StackPanel Classes="label">
+                    <icons:FluentIcon FontSize="16" Icon="Mic" />
+                    <TextBlock MaxWidth="150"
+                               Text="{Binding Microphone.Value}"
+                               TextTrimming="CharacterEllipsis" />
+                    <icons:FluentIcon x:Name="microphoneArrow"
+                                      FontSize="12"
+                                      Foreground="{DynamicResource TextFaintBrush}"
+                                      Icon="ChevronDown" />
+                </StackPanel>
+            </Button>
+            <local:NarrationMeter x:Name="meter"
+                                  Width="112"
+                                  Height="6"
+                                  VerticalAlignment="Center"
+                                  AutomationProperties.Name="{x:Static lang:Strings.Narration_Level}"
+                                  Level="{Binding Level.Value}"
+                                  ToolTip.Tip="{x:Static lang:Strings.Narration_Level}" />
+            <StackPanel x:Name="silent" Classes="label">
+                <icons:FluentIcon FontSize="16"
+                                  Foreground="{DynamicResource WarningBrush}"
+                                  Icon="Warning"
+                                  IconVariant="Filled" />
+                <controls:SafeLiveRegionTextBlock VerticalAlignment="Center"
+                                                  AutomationProperties.LiveSetting="Polite"
+                                                  Text="{x:Static lang:Strings.Narration_Silent}" />
+            </StackPanel>
+            <Button x:Name="recordButton"
+                    Padding="13,0"
+                    Classes="accent"
+                    Click="RecordClick">
+                <StackPanel Classes="label">
+                    <Ellipse Width="10"
+                             Height="10"
+                             VerticalAlignment="Center"
+                             Fill="{DynamicResource OnAccentBrush}" />
+                    <TextBlock Text="{x:Static lang:Strings.Narration_Start}" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="cancelButton"
+                    Click="StopClick"
+                    Content="{x:Static lang:Strings.Cancel}"
+                    Theme="{StaticResource TransparentButton}" />
+            <Button x:Name="stopButton"
+                    Padding="13,0"
+                    Classes="accent"
+                    Click="StopClick">
+                <StackPanel Classes="label">
+                    <icons:FluentIcon FontSize="16"
+                                      Icon="Stop"
+                                      IconVariant="Filled" />
+                    <TextBlock Text="{x:Static lang:Strings.Narration_Stop}" />
+                </StackPanel>
+            </Button>
+            <StackPanel x:Name="barActions" Orientation="Horizontal">
+                <Button x:Name="moreButton"
+                        AutomationProperties.Name="{x:Static lang:Strings.MoreActions}"
+                        Click="ShowMoreClick"
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:Strings.MoreActions}">
+                    <icons:FluentIcon FontSize="16" Icon="MoreVertical" />
+                </Button>
+                <Button x:Name="closeButton"
+                        AutomationProperties.Name="{x:Static lang:Strings.Close}"
+                        Click="CloseClick"
+                        Theme="{StaticResource TransparentButton}"
+                        ToolTip.Tip="{x:Static lang:Strings.Close}">
+                    <icons:FluentIcon FontSize="16" Icon="Dismiss" />
+                </Button>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

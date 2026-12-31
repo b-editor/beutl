@@ -16,6 +16,15 @@ namespace Beutl.ViewModels;
 
 public partial class PlayerViewModel
 {
+    // How many want nothing of the scene to be heard.
+    private int _mutes;
+
+    IDisposable IPreviewPlayer.Mute()
+    {
+        Interlocked.Increment(ref _mutes);
+        return Disposable.Create(() => Interlocked.Decrement(ref _mutes));
+    }
+
     internal void PublishAudioSnapshot(AudioBuffer? audio, MediaTime startTime)
     {
         // An abandoned audio task may still publish after disposal begins.
@@ -238,6 +247,7 @@ public partial class PlayerViewModel
             AudioBuffer? audio = composer.ComposePlayback(new TimeRange(time, s_second), sceneEnd, generation);
             if (audio is not null)
                 SilenceTailBeyondSceneEnd(audio, time, sceneEnd);
+            if (Volatile.Read(ref _mutes) > 0) audio?.Clear();
 
             return (audio, sceneEnd);
         });

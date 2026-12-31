@@ -435,6 +435,7 @@ public partial class PlayerView : UserControl
             SubscribeTurnPlayback(vm);
             SubscribeArrivals(vm);
             SubscribeSubjectFraming(vm);
+            SubscribeNarration(vm);
             SubscribeCroppedPicture(vm);
             SubscribeNewTexts(vm);
             vm.OverlayDrawableResolver = ResolveOverlayDrawable;
