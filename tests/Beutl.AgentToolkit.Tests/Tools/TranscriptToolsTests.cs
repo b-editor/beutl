@@ -124,6 +124,19 @@ public sealed class TranscriptToolsTests
     }
 
     [Test]
+    public async Task A_correction_does_not_go_over_a_cut()
+    {
+        await using Workspace work = await Workspace.OpenAsync();
+        string name = (await work.Read()).Recordings.Single().Id;
+        Success(await work.Call<EditTranscriptResponse>("cut_transcript_words", ("words", new[] { $"{name}:2" })));
+
+        var divided = await work.Call<CorrectTranscriptResponse>("correct_transcript_words", ("corrections", new[] { new { words = $"{name}:1-4", text = "now it is sunny." } }));
+
+        Assert.That(divided.Error?.Hint, Does.Contain("each side"));
+        Assert.That((await work.Read()).Recordings.Single().Id, Is.EqualTo(name), "nothing has changed");
+    }
+
+    [Test]
     public async Task Words_in_two_places_need_a_time_and_locked_ones_stay()
     {
         await using Workspace work = await Workspace.OpenAsync();
@@ -134,6 +147,8 @@ public sealed class TranscriptToolsTests
         var both = await work.Call<EditTranscriptResponse>("cut_transcript_words", ("words", new[] { word }));
         Assert.That(both.Error?.Message, Does.Contain("1.0, 21.0"));
         Success(await work.Call<EditTranscriptResponse>("cut_transcript_words", ("words", new[] { word }), ("startSeconds", 20)));
+        var partly = await work.Call<EditTranscriptResponse>("cut_transcript_words", ("words", new[] { word + "-2" }));
+        Assert.That(partly.Error?.Message, Does.Contain("2 places"), "only the second word is there twice");
         Assert.That(string.Concat((await work.Read(("numbers", false))).Paragraphs.Select(part => part.Text)).Split("today"), Has.Length.EqualTo(2));
 
         work.Session.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsLocked = { Value = true } });
@@ -156,12 +171,48 @@ public sealed class TranscriptToolsTests
             "transcribe_scene", ("language", "en"), ("downloadModels", true), ("waitSeconds", 0)));
         Assert.That((running.State, running.Phase, running.NotTranscribedSeconds), Is.EqualTo(("running", "downloading_models", 10d)));
         TranscriptionJobs jobs = work.Server.Services.GetRequiredService<TranscriptionJobs>();
-        TranscriptionJob job = jobs.Find(work.Session.Scene.Id.Value)!;
+        TranscriptionJob job = jobs.Find(work.Place)!;
         Success(await work.Call<TranscribeSceneResponse>("transcribe_scene", ("language", "en"), ("downloadModels", true), ("waitSeconds", 0)));
-        Assert.That(jobs.Find(work.Session.Scene.Id.Value), Is.SameAs(job), "the same call waits for the one that is running");
+        Assert.That(jobs.Find(work.Place), Is.SameAs(job), "the same call waits for the one that is running");
 
         Success(await work.Call<TranscribeSceneResponse>("transcribe_scene", ("language", "ja"), ("downloadModels", true), ("waitSeconds", 0)));
         Assert.That(job.Task.IsCompleted, Is.True, "another one stops it");
+        // Longer than the download of the first one takes to end.
+        running = Success(await work.Call<TranscribeSceneResponse>(
+            "transcribe_scene", ("language", "en"), ("downloadModels", true), ("waitSeconds", 0.5)));
+        Assert.That(running.State, Is.EqualTo("running"), "it does not join the download that was stopped");
+
+        using var stop = new CancellationTokenSource();
+        Task<ToolResult<TranscribeSceneResponse>> waiting = work.Call<TranscribeSceneResponse>(
+            "transcribe_scene", stop.Token, ("language", "fr"), ("downloadModels", true), ("waitSeconds", 3600));
+        // The server has the call once the job is there.
+        await TestLimits.UntilAsync(() => waiting.IsCompleted || jobs.Find(work.Place)?.Language == "fr");
+        Assert.That(waiting.IsCompleted, Is.False, () => waiting.Result.Error?.Message ?? "");
+        job = jobs.Find(work.Place)!;
+        await stop.CancelAsync();
+        Assert.That(async () => await waiting, Throws.InstanceOf<OperationCanceledException>());
+        Assert.That(async () => await job.Task, Throws.InstanceOf<OperationCanceledException>(), "stopping the call stops it too");
+    }
+
+    [Test]
+    public async Task Words_heard_again_can_be_undone_when_the_transcription_is_stopped()
+    {
+        await using Workspace work = await Workspace.OpenAsync();
+        Success(await work.Call<AddTranscriptSubtitlesResponse>("add_transcript_subtitles"));
+        string[] subtitles = work.Subtitles;
+        string name = (await work.Read()).Recordings.Single().Id;
+        Success(await work.Call<TranscribeSceneResponse>(
+            "transcribe_scene", ("language", "ja"), ("again", true), ("downloadModels", true), ("waitSeconds", 0)));
+
+        // As far as it has come.
+        work.Hear([new SpeechWord("rain.", 1, 1.5)]);
+        Success(await work.Call<TranscribeSceneResponse>(
+            "transcribe_scene", ("language", "en"), ("again", true), ("downloadModels", true), ("waitSeconds", 0)));
+        Assert.That(work.Subtitles, Is.EqualTo(new[] { "rain." }));
+
+        work.Session.History.Undo();
+        Assert.That(work.Subtitles, Is.EqualTo(subtitles));
+        Assert.That((await work.Read()).Recordings.Single().Id, Is.EqualTo(name));
     }
 
     private static T Success<T>(ToolResult<T> result)
@@ -189,6 +240,8 @@ public sealed class TranscriptToolsTests
 
         public FileEditingSession Session { get; private set; } = null!;
 
+        public (string Project, Guid Scene) Place => (Path.GetDirectoryName(Session.Project.Uri!.LocalPath)!, Session.Scene.Id.Value);
+
         public Element[] Pictures => [.. Session.Scene.Children.Where(static element => element.Objects.Any(static value => value is RectShape))];
 
         public string[] Subtitles
@@ -212,13 +265,13 @@ public sealed class TranscriptToolsTests
             work.Session.Scene.Groups.Add(ImmutableHashSet.Create(picture.Id.Value, sound.Id.Value));
             work.Session.History.Commit("Seed");
             if (isHeard)
-            {
-                string project = Path.GetDirectoryName(work.Session.Project.Uri!.LocalPath)!;
-                work._service.Update(project, work._media, known => known.With(new SpeechRange(0, 10), s_words) with { Language = "en" });
-            }
-
+                work.Hear(s_words);
             return work;
         }
+
+        // What the transcription service writes down.
+        public void Hear(IReadOnlyList<SpeechWord> words)
+            => _service.Update(Place.Project, _media, known => known.With(new SpeechRange(0, 10), words) with { Language = "en" });
 
         public Element AddPicture(double at) => Add(at, 0, new RectShape());
 
@@ -227,8 +280,11 @@ public sealed class TranscriptToolsTests
         public async Task<ReadTranscriptResponse> Read(params (string Name, object? Value)[] args)
             => Success(await Call<ReadTranscriptResponse>("read_transcript", args));
 
-        public async Task<ToolResult<T>> Call<T>(string tool, params (string Name, object? Value)[] args)
-            => ToolResultReader.Read<T>(await Server.Client.CallToolAsync(tool, args.ToDictionary(static arg => arg.Name, static arg => arg.Value)));
+        public Task<ToolResult<T>> Call<T>(string tool, params (string Name, object? Value)[] args) => Call<T>(tool, CancellationToken.None, args);
+
+        public async Task<ToolResult<T>> Call<T>(string tool, CancellationToken cancellationToken, params (string Name, object? Value)[] args)
+            => ToolResultReader.Read<T>(await Server.Client.CallToolAsync(
+                tool, args.ToDictionary(static arg => arg.Name, static arg => arg.Value), cancellationToken: cancellationToken));
 
         public async ValueTask DisposeAsync()
         {
@@ -251,8 +307,10 @@ public sealed class TranscriptToolsTests
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            await Task.Delay(Timeout.Infinite, cancellationToken);
-            throw new InvalidOperationException();
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            // A download takes a moment to end, in which nobody may join it.
+            await Task.Delay(200, CancellationToken.None);
+            throw new OperationCanceledException(cancellationToken);
         }
     }
 }

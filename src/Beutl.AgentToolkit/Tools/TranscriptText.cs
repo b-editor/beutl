@@ -92,7 +92,7 @@ internal sealed class TranscriptText
 
     private static string CreateName(string media, Transcript transcript)
     {
-        var words = new StringBuilder(Path.GetFileName(media));
+        var words = new StringBuilder(media);
         foreach (SpeechWord word in transcript.Words)
             words.Append(CultureInfo.InvariantCulture, $"|{word.Start}|{word.Text}");
         // Letters and digits that no one takes for each other.

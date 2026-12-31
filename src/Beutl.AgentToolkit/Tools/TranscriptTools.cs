@@ -90,19 +90,12 @@ public sealed class TranscriptTools(
             string project = await LoadAsync(session, cancellationToken).ConfigureAwait(false);
             HashSet<int>? selected = layers?.ToHashSet();
             string request = $"{language}|{again}|{(selected == null ? "" : string.Join(',', selected.Order()))}";
-            Guid sceneId = session.ReadOnSession(() => RequireSceneRoot(session).Id.Value);
-            TranscriptionJob? job = jobs.Find(sceneId);
-            if (job?.Request != request)
+            // Copies of a project have scenes with the same ID.
+            (string, Guid) place = (project, session.ReadOnSession(() => RequireSceneRoot(session).Id.Value));
+            TranscriptionJob? job = jobs.Find(place);
+            if (job == null || job.Request != request || job.IsStopping)
             {
-                (IReadOnlyList<TranscriptionRequest> parts, (string, Transcript?)[] before) = Read(session, editor =>
-                {
-                    SpeechTimeline timeline = editor.CreateTimeline(project, selected);
-                    if (timeline.Clips.Count == 0)
-                        throw ReconcileException.Rejected("No element on these layers has sound from a file.", nameof(layers));
-                    IReadOnlyList<TranscriptionRequest> parts = again ? timeline.GetAll() : timeline.Missing;
-                    return (parts, again ? editor.Remember(project, parts) : []);
-                });
-                if (parts.Count == 0)
+                if (ReadParts().Count == 0)
                     return Finished();
                 SpeechModelStatus models = transcription.GetModelStatus(language);
                 if (models.State != SpeechModelState.Ready && !downloadModels)
@@ -112,7 +105,11 @@ public sealed class TranscriptTools(
                         "Pass downloadModels: true to download them first.");
                 }
 
-                job = await jobs.StartAsync(sceneId, request, project, language, parts, before).ConfigureAwait(false);
+                if (job != null)
+                    await jobs.StopAsync(place, job).ConfigureAwait(false);
+                IReadOnlyList<TranscriptionRequest> parts = ReadParts();
+                (string, Transcript?)[] before = again ? Read(session, editor => editor.Remember(project, parts)) : [];
+                job = jobs.Start(place, request, project, language, parts, () => RecordAgainAsync(session, project, before));
             }
 
             try
@@ -127,32 +124,30 @@ public sealed class TranscriptTools(
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 // Whoever stops the agent wants this to stop too.
-                jobs.Remove(sceneId, job);
-                job.Cancel();
+                await jobs.StopAsync(place, job).ConfigureAwait(false);
                 throw;
             }
             catch (IOException ex)
             {
-                jobs.Remove(sceneId, job);
+                jobs.Remove(place, job);
                 throw ReconcileException.Rejected(ex.Message, nameof(downloadModels), "Check the network connection and call it again.");
             }
             catch
             {
-                jobs.Remove(sceneId, job);
+                jobs.Remove(place, job);
                 throw;
             }
 
-            if (job.Before.Length > 0 && job.TryRecord())
-            {
-                await EditAsync(session, CommandNames.TranscribeAgain, (_, editor) =>
-                {
-                    editor.RecordAgain(project, job.Before);
-                    return (true, true);
-                }, cancellationToken).ConfigureAwait(false);
-            }
-
-            jobs.Remove(sceneId, job);
+            jobs.Remove(place, job);
             return Finished();
+
+            IReadOnlyList<TranscriptionRequest> ReadParts() => Read(session, editor =>
+            {
+                SpeechTimeline timeline = editor.CreateTimeline(project, selected);
+                if (timeline.Clips.Count == 0)
+                    throw ReconcileException.Rejected("No element on these layers has sound from a file.", nameof(layers));
+                return again ? timeline.GetAll() : timeline.Missing;
+            });
 
             TranscribeSceneResponse Finished() => new("finished", language, GetMissingSeconds());
 
@@ -262,10 +257,13 @@ public sealed class TranscriptTools(
                 {
                     if (string.IsNullOrWhiteSpace(correction?.Text))
                         throw ReconcileException.Rejected("Supply the text that was said. cut_transcript_words takes words out.", correction?.Words);
-                    // Every place that plays them has the same words, so the first one will do.
-                    TranscriptItem[] items = [.. text.Find(correction.Words).Where(static item => !item.IsSilence)];
-                    items = [.. items.Where(item => item.Clip == items[0].Clip && item.Cut == items[0].Cut)];
-                    if (items.Length == 0 || found.Any(other => other.Words.Any(word => items.Any(item => item.Word == word.Word && item.Clip.Media == word.Clip.Media))))
+                    TranscriptItem[] named = [.. text.Find(correction.Words).Where(static item => !item.IsSilence)];
+                    // Every place that plays all of them has the same words, so the first one will do.
+                    int count = named.Select(static item => item.Word).Distinct().Count();
+                    TranscriptItem[] items = named.GroupBy(static item => (item.Clip, item.Cut)).Select(static place => place.ToArray()).FirstOrDefault(place => place.Length == count)
+                        ?? throw ReconcileException.Rejected(
+                            "These words are divided by a cut.", correction.Words, "Correct the words on each side of the cut by themselves.");
+                    if (found.Any(other => other.Words.Any(word => items.Any(item => item.Word == word.Word && item.Clip.Media == word.Clip.Media))))
                         throw ReconcileException.Rejected("Name each word in one correction.", correction.Words);
                     if (TranscriptEditor.IsCorrection(items, correction.Text))
                         found.Add((items, correction.Text));
@@ -325,8 +323,12 @@ public sealed class TranscriptTools(
                     TranscriptItem[] items = [.. text.Find(named).Where(item => IsInRange(item) && isWanted(item))];
                     if (items.Length == 0)
                         throw ReconcileException.Rejected(nothingLeft, named);
-                    // A recording can be in the scene more than once.
-                    double[] places = [.. items.Where(item => item.Word != null && item.Word == items.First(static other => other.Word != null).Word).Select(static item => item.SceneStart)];
+                    // A recording, or a part of it, can be in the scene more than once.
+                    double[] places =
+                    [
+                        .. items.Where(static item => item.Word != null).GroupBy(static item => item.Word)
+                            .MaxBy(static word => word.Count())?.Select(static item => item.SceneStart) ?? [],
+                    ];
                     if (places.Length > 1)
                     {
                         throw ReconcileException.Rejected(
@@ -370,6 +372,29 @@ public sealed class TranscriptTools(
 
     private T Read<T>(IEditingSession session, Func<TranscriptEditor, T> read)
         => session.ReadOnSession(() => read(CreateEditor(RequireSceneRoot(session), session.History)));
+
+    // However the transcription ended, as what it has written down stays.
+    private async Task RecordAgainAsync(IEditingSession session, string project, (string, Transcript?)[] before)
+    {
+        if (before.Length == 0)
+            return;
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await EditAsync(session, CommandNames.TranscribeAgain, (_, editor) =>
+                {
+                    editor.RecordAgain(project, before);
+                    return (true, true);
+                }, CancellationToken.None).ConfigureAwait(false);
+                return;
+            }
+            catch (UserEditingException) when (attempt < 5)
+            {
+                // It has waited for the end of the user's drag already.
+            }
+        }
+    }
 
     // One undo step, or nothing when a part of it cannot be done.
     private ValueTask<T> EditAsync<T>(

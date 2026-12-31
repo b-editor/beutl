@@ -144,6 +144,10 @@ public sealed class TranscriptionService : IDisposable
                 modelInstaller.Cancel();
             if (!isRuntimeShared)
                 _runtimeInstaller.Cancel();
+            // Until then, who starts anew would join what is about to end, and be told that it failed. After Cancel, this starts nothing.
+            await Task.WhenAll(
+                isModelShared ? Task.CompletedTask : modelInstaller.EnsureInstalledAsync(CancellationToken.None),
+                isRuntimeShared ? Task.CompletedTask : _runtimeInstaller.EnsureInstalledAsync(CancellationToken.None)).ConfigureAwait(false);
             throw;
         }
 

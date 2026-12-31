@@ -3,31 +3,39 @@ using Beutl.Speech;
 
 namespace Beutl.AgentToolkit.Tools;
 
-// The transcriptions that agents have asked for, one for each scene. They go on between the calls, as an hour of speech takes longer than a
-// call may.
+// The transcriptions that agents have asked for, one for each scene of a project. They go on between the calls, as an hour of speech takes
+// longer than a call may.
 public sealed class TranscriptionJobs(TranscriptionService service) : IDisposable
 {
-    private readonly ConcurrentDictionary<Guid, TranscriptionJob> _jobs = new();
+    private readonly ConcurrentDictionary<(string Project, Guid Scene), TranscriptionJob> _jobs = new();
 
-    internal TranscriptionJob? Find(Guid scene) => _jobs.GetValueOrDefault(scene);
+    internal TranscriptionJob? Find((string, Guid) place) => _jobs.GetValueOrDefault(place);
 
-    // In place of another one of the same scene, which stops. What it has written down stays.
-    internal async Task<TranscriptionJob> StartAsync(
-        Guid scene, string request, string project, string language, IReadOnlyList<TranscriptionRequest> parts,
-        (string Media, Transcript? Transcript)[] before)
+    // finish runs at the end of it, also when it is stopped or fails.
+    internal TranscriptionJob Start(
+        (string, Guid) place, string request, string project, string language, IReadOnlyList<TranscriptionRequest> parts, Func<Task> finish)
     {
-        if (_jobs.TryRemove(scene, out TranscriptionJob? other))
-            await other.StopAsync().ConfigureAwait(false);
-        var job = new TranscriptionJob(service, request, project, language, parts, before);
-        _jobs[scene] = job;
+        var job = new TranscriptionJob(service, request, project, language, parts, finish);
+        TranscriptionJob? other = null;
+        _jobs.AddOrUpdate(place, job, (_, there) =>
+        {
+            other = there;
+            return job;
+        });
+        // Of a call that came at the same time.
+        other?.Cancel();
         return job;
     }
 
-    internal void Remove(Guid scene, TranscriptionJob job)
+    // Waits for its end. What it has written down stays.
+    internal async Task StopAsync((string, Guid) place, TranscriptionJob job)
     {
-        if (_jobs.TryRemove(KeyValuePair.Create(scene, job)))
-            job.Dispose();
+        job.Cancel();
+        await job.Task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        Remove(place, job);
     }
+
+    internal void Remove((string, Guid) place, TranscriptionJob job) => _jobs.TryRemove(KeyValuePair.Create(place, job));
 
     public void Dispose()
     {
@@ -37,28 +45,36 @@ public sealed class TranscriptionJobs(TranscriptionService service) : IDisposabl
     }
 }
 
-internal sealed class TranscriptionJob : IProgress<double>, IDisposable
+internal sealed class TranscriptionJob : IProgress<double>
 {
+    // It has no timer and no handle, so nothing has to dispose it.
     private readonly CancellationTokenSource _cancellation = new();
     private readonly TranscriptionService _service;
     private double _progress;
-    private int _recorded;
 
     public TranscriptionJob(
-        TranscriptionService service, string request, string project, string language, IReadOnlyList<TranscriptionRequest> parts,
-        (string Media, Transcript? Transcript)[] before)
+        TranscriptionService service, string request, string project, string language, IReadOnlyList<TranscriptionRequest> parts, Func<Task> finish)
     {
-        (_service, Request, Language, Before) = (service, request, language, before);
+        (_service, Request, Language) = (service, request, language);
         Task = System.Threading.Tasks.Task.Run(async () =>
         {
-            if (service.GetModelStatus(language).State != SpeechModelState.Ready
-                && !await service.InstallModelAsync(language, _cancellation.Token).ConfigureAwait(false))
+            try
             {
-                throw new IOException(service.GetModelStatus(language).Failure?.Message ?? "The models could not be downloaded.");
-            }
+                if (service.GetModelStatus(language).State != SpeechModelState.Ready
+                    && !await service.InstallModelAsync(language, _cancellation.Token).ConfigureAwait(false))
+                {
+                    throw new IOException(service.GetModelStatus(language).Failure?.Message ?? "The models could not be downloaded.");
+                }
 
-            await service.TranscribeAsync(project, parts, language, this, _cancellation.Token).ConfigureAwait(false);
+                await service.TranscribeAsync(project, parts, language, this, _cancellation.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                await finish().ConfigureAwait(false);
+            }
         });
+        // It can fail while no call waits for it. The next one reports that.
+        Task.ContinueWith(static task => task.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
     }
 
     // What was asked for, by which another call finds it.
@@ -66,10 +82,9 @@ internal sealed class TranscriptionJob : IProgress<double>, IDisposable
 
     public string Language { get; }
 
-    // What was known of the media files that are listened to again.
-    public (string Media, Transcript? Transcript)[] Before { get; }
-
     public Task Task { get; }
+
+    public bool IsStopping => _cancellation.IsCancellationRequested;
 
     // From 0 to 1, of the download or of the sound.
     public (string Phase, double Progress) Status
@@ -77,28 +92,7 @@ internal sealed class TranscriptionJob : IProgress<double>, IDisposable
             ? ("downloading_models", models.BytesTotal > 0 ? (double)models.BytesDone / models.BytesTotal : 0)
             : ("transcribing", Volatile.Read(ref _progress));
 
-    // Whether this is the call that puts the end of it into the history.
-    public bool TryRecord() => Interlocked.Exchange(ref _recorded, 1) == 0;
-
     public void Report(double value) => Volatile.Write(ref _progress, value);
 
-    public void Cancel()
-    {
-        try
-        {
-            _cancellation.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-        }
-    }
-
-    public async Task StopAsync()
-    {
-        Cancel();
-        await Task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        Dispose();
-    }
-
-    public void Dispose() => _cancellation.Dispose();
+    public void Cancel() => _cancellation.Cancel();
 }
