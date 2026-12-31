@@ -174,11 +174,13 @@ public sealed class MultiWindowGuardTests
         await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
         using var cancellation = new CancellationTokenSource();
         var cleanUps = new List<Func<Task>>();
+        ProjectAssetCoordinator? firstAssets = null;
         foreach ((MainViewModel window, string name) in new[] { (windows.First, "first"), (windows.Second, "second") })
         {
             ProjectSession owner = await TwoMainWindows.OpenProjectAsync(window, TwoMainWindows.WriteProject($"{name}-owner"));
             string image = TwoMainWindows.WriteImage(new ProjectAssetPaths(owner.Project).Resources, "unused.png");
             ProjectAssetCoordinator assets = window.EditorService.ProjectAssets!;
+            firstAssets ??= assets;
             ProjectAssetPreview preview = await assets.PreviewAsync(owner.Project, CancellationToken.None);
             ProjectAssetItem item = preview.Unused.Single(entry => entry.Path == image);
             cleanUps.Add(() => assets.ApplyAsync(
@@ -186,16 +188,19 @@ public sealed class MultiWindowGuardTests
         }
 
         string[] files = [TwoMainWindows.WriteProject("first-next"), TwoMainWindows.WriteProject("second-next")];
-        Task[] work =
+        Task[] others = [];
+        // In the middle of the first clean-up, however fast it is.
+        firstAssets!.AssetsChanged += () => others =
         [
-            .. cleanUps.Select(cleanUp => cleanUp()),
+            cleanUps[1](),
             windows.First.ProjectService.EnsureSessionAsync(files[0]),
             windows.Second.ProjectService.EnsureSessionAsync(files[1]),
         ];
         try
         {
-            Assert.That(work.Select(task => task.IsCompleted), Is.All.False);
-            await Task.WhenAll(work).WaitAsync(s_timeout);
+            await cleanUps[0]().WaitAsync(s_timeout);
+            Assert.That(others, Has.Length.EqualTo(3));
+            await Task.WhenAll(others).WaitAsync(s_timeout);
         }
         finally
         {
