@@ -666,7 +666,7 @@ public class TranscriptTabTests
             Assert.That(async () => await installing, Throws.InstanceOf<OperationCanceledException>());
         });
 
-        await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus().State == SpeechModelState.Missing, TimeSpan.FromSeconds(10));
+        await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus().State == SpeechModelState.Missing);
     }
 
     private sealed class Broken : HttpMessageHandler
