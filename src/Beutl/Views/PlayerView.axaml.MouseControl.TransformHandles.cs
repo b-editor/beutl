@@ -115,7 +115,7 @@ public partial class PlayerView
 
         public EditViewModel EditViewModel => ViewModel.EditViewModel;
 
-        private MediaTime DisplayedTime => Clock.CurrentTime.Value.RoundToFrame(ViewModel.GetFrameRate(), MidpointRounding.AwayFromZero);
+        private MediaTime DisplayedTime => ViewModel.DisplayedTime;
 
         private Control Image => View.image;
 

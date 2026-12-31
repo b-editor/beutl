@@ -42,7 +42,7 @@ public partial class PlayerView
         IProperty<T> property, IEditorClock clock, Scene scene, AddedKeyFrames? edit = null)
     {
         Rational rate = scene.GetFrameRate();
-        MediaTime globalKeyTime = clock.CurrentTime.Value;
+        MediaTime globalKeyTime = clock.CurrentTime.Value.RoundToFrame(rate, MidpointRounding.AwayFromZero);
 
         if (property.GetPropertyAnimation() is IComponentAnimation<T> components)
             return new(null, null) { Components = components, Time = globalKeyTime };

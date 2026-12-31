@@ -145,8 +145,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         if (tag is not string name) return null;
         var property = PathEditorHelper.GetControlPointProperties(segment).FirstOrDefault(p => p.Name == name);
         if (property == null) return null;
-        var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-        var composition = new CompositionContext(clock.CurrentTime.Value);
+        MediaTime shown = viewModel.EditorContext.GetShownTime();
+        var composition = new CompositionContext(shown);
         bool Connected(PathSegment anchor) => PathPointProperties.Get(figure, anchor, composition)
             .Any(p => p.Role != PathPointPropertyRole.Position && ReferenceEquals(p.Property, property));
         if (viewModel.SelectedOperation.Value is { } active && Connected(active)) return active;
@@ -183,8 +183,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && AssociatedObject.Classes.Contains("control")
             && GetAnchor(viewModel, figure, segment, AssociatedObject.Tag) is { } snapAnchor)
         {
-            var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-            BtlPoint origin = snapAnchor.GetEndPoint().Evaluate(new CompositionContext(clock.CurrentTime.Value));
+            MediaTime shown = viewModel.EditorContext.GetShownTime();
+            BtlPoint origin = snapAnchor.GetEndPoint().Evaluate(new CompositionContext(shown));
             Point initial = parent.Matrix.Invert().Transform(_startThumbPosition / parent.Scale);
             BtlPoint desired = new((float)initial.X + delta.X, (float)initial.Y + delta.Y);
             BtlPoint snapped = PathEditingOperations.SnapAngle(origin, desired);
@@ -196,8 +196,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         void UpdatePosition(PathPointDragState state)
         {
             if (state.Thumb is not { } thumb) return;
-            var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-            Point point = state.GetInterpolatedValue(clock.CurrentTime.Value).ToAvaPoint();
+            MediaTime shown = viewModel.EditorContext.GetShownTime();
+            Point point = state.GetInterpolatedValue(shown).ToAvaPoint();
             PathEditorHelper.SetCanvasPosition(thumb, parent.Matrix.Transform(point) * parent.Scale);
         }
 
@@ -269,14 +269,13 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
                     Set(c.Next);
                     c.Easings.FitEasings();
 
-                    var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
+                    MediaTime shown = viewModel.EditorContext.GetShownTime();
                     UpdateThumbPosition(c.Thumb,
-                        c.GetInterpolatedValue(clock.CurrentTime.Value));
+                        c.GetInterpolatedValue(shown));
                 }
                 else
                 {
-                    var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-                    MediaTime time = clock.CurrentTime.Value;
+                    MediaTime time = viewModel.EditorContext.GetShownTime();
                     BtlPoint newValue = Mirror(anchor.GetEndPoint().Evaluate(new CompositionContext(time)),
                         _dragState!.GetInterpolatedValue(time), c.GetInterpolatedValue(time), viewModel.Symmetry.Value);
 
@@ -438,8 +437,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         PathFigure figure,
         PathSegment segment)
     {
-        var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-        foreach (var property in PathPointProperties.Get(figure, segment, new CompositionContext(clock.CurrentTime.Value)))
+        MediaTime shown = viewModel.EditorContext.GetShownTime();
+        foreach (var property in PathPointProperties.Get(figure, segment, new CompositionContext(shown)))
         {
             if (property.Role == PathPointPropertyRole.Position) continue;
             PathPointDragState state = CreateThumbDragState(viewModel, property.Owner, property.Property);
@@ -458,8 +457,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         IExpressionProperty<BtlPoint> property)
     {
         if (GetAnchor(viewModel, figure, segment, property.Name) is not { } anchor) return;
-        var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-        foreach (var related in PathPointProperties.Get(figure, anchor, new CompositionContext(clock.CurrentTime.Value)))
+        MediaTime shown = viewModel.EditorContext.GetShownTime();
+        foreach (var related in PathPointProperties.Get(figure, anchor, new CompositionContext(shown)))
         {
             if (related.Role == PathPointPropertyRole.Position || ReferenceEquals(related.Property, property)) continue;
             PathPointDragState state = CreateThumbDragState(viewModel, related.Owner, related.Property);
@@ -470,8 +469,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
 
     internal static bool IsClosed(IPathEditorContext context, PathFigure figure)
     {
-        var clock = context.EditorContext.GetRequiredService<IEditorClock>();
-        return figure.IsClosed.Evaluate(new CompositionContext(clock.CurrentTime.Value));
+        MediaTime shown = context.EditorContext.GetShownTime();
+        return figure.IsClosed.Evaluate(new CompositionContext(shown));
     }
 
     internal static PathPointDragState CreateThumbDragState(
@@ -480,9 +479,8 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
         IExpressionProperty<BtlPoint> property)
     {
         var scene = viewModel.EditorContext.GetRequiredService<Scene>();
-        var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
         Rational rate = scene.GetFrameRate();
-        MediaTime globalkeyTime = clock.CurrentTime.Value;
+        MediaTime globalkeyTime = viewModel.EditorContext.GetShownTime();
 
         if (property.GetKeyFrameAnimation() is KeyFrameAnimation<BtlPoint> animation)
         {
