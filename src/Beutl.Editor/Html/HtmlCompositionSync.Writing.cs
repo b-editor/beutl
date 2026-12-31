@@ -207,6 +207,8 @@ internal sealed partial class HtmlCompositionSync
 
         if (!string.Equals(written.Text, text, StringComparison.Ordinal) && !TryWriteText(placement, written.Text, isReported))
         {
+            // The next try is to find them again.
+            (placement.IsUndo == true ? placement.FollowUps : placement.UndoneFollowUps).AddRange(replayed.Reverse());
             return;
         }
 
