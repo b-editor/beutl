@@ -34,8 +34,8 @@ internal sealed class ModelInstallation
     private int _waiting;
     private bool _hasStartedModel;
     private bool _hasStartedRuntime;
-    // Whether Start found the runtime on its way already, for something else that goes on needing it.
-    private bool _isRuntimeOfOthers;
+    // Whether Start has the runtime on its way, and not something else that goes on needing it.
+    private bool _isRuntimeStarted;
 
     private ModelInstallation(
         RuntimeComponentInstaller runtimeInstaller, OnnxRuntimeComponent runtime, RuntimeComponentInstaller modelInstaller, long modelSize, Func<string?> findModel)
@@ -137,8 +137,11 @@ internal sealed class ModelInstallation
         {
             if (_runtime.InstalledDirectory == null)
             {
-                _isRuntimeOfOthers |= _runtimeInstaller.IsRunning && !_modelInstaller.IsRunning;
-                _runtimeInstaller.Start();
+                // Asked again while it comes, it still is the one that was started here.
+                bool wasRunning = _runtimeInstaller.IsRunning;
+                bool isInstalling = _runtimeInstaller.Start().IsInstalling;
+                if (!wasRunning)
+                    _isRuntimeStarted = isInstalling;
             }
 
             if (_findModel() == null)
@@ -152,9 +155,9 @@ internal sealed class ModelInstallation
         lock (_lock)
         {
             _modelInstaller.Cancel();
-            if (!_isRuntimeOfOthers)
+            if (_isRuntimeStarted || (_waiting > 0 && _hasStartedRuntime))
                 _runtimeInstaller.Cancel();
-            _isRuntimeOfOthers = false;
+            _isRuntimeStarted = false;
         }
     }
 

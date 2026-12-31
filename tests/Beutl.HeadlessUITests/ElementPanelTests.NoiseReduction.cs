@@ -81,6 +81,28 @@ public sealed partial class ElementPanelTests
         });
     }
 
+    // Something else is the removal of a background, or the user in the settings.
+    [AvaloniaTest]
+    [TestCase(false, ModelState.Missing)]
+    [TestCase(true, ModelState.Downloading)]
+    public async Task Stopping_the_download_of_the_voices_stops_the_runtime_unless_something_else_needs_it(bool isForOthers, ModelState expected)
+    {
+        using var host = new VoiceModelHost(isRuntimeInstalled: false);
+        // The model is much smaller than the runtime, and so is there first.
+        host.Arrive();
+        if (isForOthers)
+            host.Runtime.Start();
+        // The preview asks again and again.
+        host.Service.Start();
+        host.Service.Start();
+        ModelState before = host.Service.GetModelStatus().State;
+        host.Service.StopDownload();
+        if (!isForOthers)
+            await HeadlessTestHelpers.WaitUntilAsync(() => !host.Runtime.IsRunning);
+
+        Assert.That((before, host.Service.GetModelStatus().State), Is.EqualTo((ModelState.Downloading, expected)));
+    }
+
     [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task A_download_of_the_voices_that_fails_can_be_tried_again()
     {
@@ -220,7 +242,7 @@ public sealed partial class ElementPanelTests
         private readonly string _home = Directory.CreateTempSubdirectory("beutl_voices_").FullName;
         private readonly RuntimeComponentManager _components;
 
-        public VoiceModelHost(bool hasRuntime = true)
+        public VoiceModelHost(bool hasRuntime = true, bool isRuntimeInstalled = true)
         {
             _components = new RuntimeComponentManager(_home, () => new FakeServer((_, _) => IsBroken
                 ? throw new HttpRequestException(HttpRequestError.ConnectionError, "The server is away.")
@@ -230,9 +252,13 @@ public sealed partial class ElementPanelTests
                 // It is only looked at, as the model does not arrive.
                 OnnxRuntimeDistribution distribution = OnnxRuntimeDistribution.Current ?? OnnxRuntimeDistribution.Get("linux", System.Runtime.InteropServices.Architecture.X64)!;
                 string folder = Path.Combine(HomeLayout.GetPath(_home, HomeLayout.OnnxRuntime), $"{distribution.Version}-{distribution.Platform}");
-                Directory.CreateDirectory(folder);
-                File.WriteAllText(Path.Combine(folder, OnnxRuntimeComponent.MarkerName), "{}");
-                File.WriteAllText(Path.Combine(folder, OnnxRuntimeLibrary.LibraryName), "");
+                if (isRuntimeInstalled)
+                {
+                    Directory.CreateDirectory(folder);
+                    File.WriteAllText(Path.Combine(folder, OnnxRuntimeComponent.MarkerName), "{}");
+                    File.WriteAllText(Path.Combine(folder, OnnxRuntimeLibrary.LibraryName), "");
+                }
+
                 _components.Register(new OnnxRuntimeComponent(_home, distribution));
             }
 
@@ -241,6 +267,8 @@ public sealed partial class ElementPanelTests
         }
 
         public VoiceIsolationService Service { get; }
+
+        public RuntimeComponentInstaller Runtime => _components.Find("onnxruntime")!;
 
         public bool IsBroken { get; set; }
 

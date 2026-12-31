@@ -118,7 +118,7 @@ internal sealed class VoiceNoiseReducer : INoiseReducer, IDisposable
             int count = Math.Min(_hopSize - start, output.SampleCount - written);
             float from = GetRest(settingsAt(block));
             float step = (GetRest(settingsAt(block + _hopSize)) - from) / _hopSize;
-            int voices = (int)Math.Clamp(_voiceEnd - _outputPosition, 0, count);
+            int voices = _voiceEnd >= _outputPosition + count ? count : (int)Math.Max(0, _voiceEnd - _outputPosition);
             for (int i = 0; i < _channels.Length; i++)
             {
                 ReadOnlySpan<float> input = _channels[i].Input.AsSpan((int)(_outputPosition - _inputBase), count);

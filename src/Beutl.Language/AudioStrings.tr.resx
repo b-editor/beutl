@@ -246,7 +246,7 @@
     <value>Korunacak ses</value>
   </data>
   <data name="NoiseReductionKeep_VoiceOnly" xml:space="preserve">
-    <value>Yalnızca ses</value>
+    <value>Yalnızca konuşma</value>
   </data>
   <data name="NoiseReductionKeep_OtherSounds" xml:space="preserve">
     <value>Diğer sesler de</value>
