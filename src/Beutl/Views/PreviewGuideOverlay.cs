@@ -187,9 +187,19 @@ internal sealed partial class PreviewGuideOverlay : Control
         var labels = new List<(Point Origin, FormattedText Text)>();
         if (layout.AppBands.Count > 0)
         {
-            var text = new FormattedText(
-                layout.AppNames, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, s_labelTypeface, LabelSize * unit, brush);
-            labels.Add((layout.AppBands[0].TopLeft + new Point(LabelPadding * unit + LabelChipMargin * unit, LabelPadding * unit), text));
+            Point origin = layout.AppBands[0].TopLeft + new Point(LabelPadding * unit + LabelChipMargin * unit, LabelPadding * unit);
+            // It keeps its size on the screen, so a small preview has no room for all of the names.
+            double room = size.Width - origin.X - (LabelPadding + LabelChipMargin) * unit;
+            if (room > LabelSize * unit)
+            {
+                labels.Add((origin, new FormattedText(
+                    layout.AppNames, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, s_labelTypeface, LabelSize * unit, brush)
+                {
+                    MaxTextWidth = room,
+                    MaxLineCount = 1,
+                    Trimming = TextTrimming.CharacterEllipsis,
+                }));
+            }
         }
 
         int stacked = 0;
