@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Reactive.Disposables;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -1197,9 +1198,14 @@ public sealed class PlacedSceneInputTests
 
         public void CloseMenus()
         {
+            ClosePopups();
+            Render();
+        }
+
+        private void ClosePopups()
+        {
             foreach (Popup popup in Window.OpenedPopups.ToArray())
                 popup.Close();
-            Render();
         }
 
         public void Seek(double seconds)
@@ -1388,19 +1394,31 @@ public sealed class PlacedSceneInputTests
 
         public void Dispose()
         {
-            try
+            // Every step runs whatever those before it threw, so that a failed test leaves no window or subscription.
+            Exception? firstFailure = null;
+            // A test that fails within a drag leaves its edit open, which the next test cannot reset.
+            Try(() => History.TryCancelGesture());
+            Try(ClosePopups);
+            // Without the check of Render, which fails again once a guard has tripped.
+            Try(() => HeadlessTestHelpers.Render(3));
+            Try(Window.Close);
+            Try(Tab.Dispose);
+            // Last, as what comes before can still change IsChanged.
+            foreach (EndlessChangeGuard guard in _guards)
+                Try(guard.Dispose);
+            if (firstFailure is not null)
+                ExceptionDispatchInfo.Capture(firstFailure).Throw();
+
+            void Try(Action step)
             {
-                // A test that fails within a drag leaves its edit open, which the next test cannot reset.
-                History.TryCancelGesture();
-            }
-            finally
-            {
-                CloseMenus();
-                Window.Close();
-                Tab.Dispose();
-                // Last, as what comes before can still change IsChanged.
-                foreach (EndlessChangeGuard guard in _guards)
-                    guard.Dispose();
+                try
+                {
+                    step();
+                }
+                catch (Exception ex)
+                {
+                    firstFailure ??= ex;
+                }
             }
         }
     }
