@@ -183,6 +183,21 @@ public sealed partial class TimelineEditTools(
             return (result.Changed, result);
         }, cancellationToken);
 
+    // For an edit that either changes the scene or is refused, with a response of its own.
+    private ValueTask<ToolResult<T>> EditScene<T>(
+        string commandName, Func<Scene, HistoryManager, T> edit, CancellationToken cancellationToken)
+        => ExecuteAsync(() => MutateSceneAsync(sessions.RequireSession(), (scene, history) =>
+        {
+            T response = default!;
+            history.ExecuteInTransaction(() =>
+            {
+                Action? validate = scene.HasTransitions ? CaptureLockedTransitionValidation(scene) : null;
+                response = edit(scene, history);
+                validate?.Invoke();
+            }, commandName, cancellationToken: cancellationToken);
+            return (true, response);
+        }, cancellationToken));
+
     private static Element ReadElement(Scene scene, string elementId)
     {
         Guid id = ReadElementId(elementId);
