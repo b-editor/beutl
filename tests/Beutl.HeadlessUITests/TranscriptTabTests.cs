@@ -280,6 +280,32 @@ public class TranscriptTabTests
     }
 
     [AvaloniaTest]
+    [SetUICulture("en-US")]
+    public async Task ChoosingATemplate_AddsSubtitles_AndThenChangesTheirLook()
+    {
+        await using Host host = await Host.OpenAsync();
+        Button button = host.Find<Button>("MainButton");
+        Assert.That(button.Content, Is.EqualTo(Strings.Transcript_AddSubtitles));
+
+        host.Click(button);
+        host.Click(FindTemplate());
+        await HeadlessTestHelpers.WaitUntilAsync(() => host.Model.HasSubtitles);
+        Element[] added = host.SubtitleElements;
+        Assert.That(added, Has.Length.EqualTo(2));
+        Assert.That(button.Content, Is.EqualTo(Strings.Transcript_SubtitleTemplate));
+
+        host.Click(button);
+        Assert.That(((FAToggleMenuFlyoutItem)FindTemplate()).IsChecked, Is.True, "the current one has a mark");
+        host.Click(FindTemplate());
+        await HeadlessTestHelpers.WaitUntilAsync(() => !host.SubtitleElements.Contains(added[0]));
+        Assert.That(host.SubtitleElements, Has.Length.EqualTo(2));
+
+        Control FindTemplate() => host.Window.GetVisualDescendants().OfType<Control>().Single(
+            static control => control is FAMenuFlyoutItem { Text: var text } && text == Strings.Subtitle_DefaultTemplate
+                || control is FAToggleMenuFlyoutItem { Text: var other } && other == Strings.Subtitle_DefaultTemplate);
+    }
+
+    [AvaloniaTest]
     public async Task Subtitle_WithoutWords_IsGone_AndComesBackWithThem()
     {
         await using Host host = await Host.OpenAsync();
