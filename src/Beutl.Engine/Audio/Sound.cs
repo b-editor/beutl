@@ -172,5 +172,10 @@ public abstract partial class Sound : EngineObject
         public abstract SoundSource.Resource? GetSoundSource();
 
         public virtual AudioChannelMap GetChannelMap() => AudioChannelMap.Auto;
+
+        // What the effects need of the host is found there.
+        internal DecoderRegistry? Decoders { get; private set; }
+
+        partial void PreReconcile(Sound obj, CompositionContext context) => Decoders = context.Decoders;
     }
 }

@@ -56,6 +56,18 @@ internal static class OnnxRuntimeLibrary
         }
     }
 
+    // For a small model that is run hundreds of times a second, which more threads would only slow down.
+    public static InferenceSession CreateSingleThreadedSession(string model)
+    {
+        using var options = new SessionOptions
+        {
+            LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR,
+            IntraOpNumThreads = 1,
+            InterOpNumThreads = 1,
+        };
+        return new InferenceSession(model, options);
+    }
+
     public static InferenceSession CreateSession(string model, bool onGpu)
     {
         using var options = new SessionOptions { LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR };

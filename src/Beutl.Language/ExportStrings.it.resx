@@ -272,6 +272,12 @@
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>L’analisi della rimozione dello sfondo di “{0}” e di altri non è completa. Viene eseguita prima dell’esportazione.</value>
   </data>
+  <data name="VoiceModelPending" xml:space="preserve">
+    <value>Manca ancora il modello per la riduzione del rumore di “{0}”. Viene scaricato prima dell’esportazione.</value>
+  </data>
+  <data name="VoiceModelPendingMany" xml:space="preserve">
+    <value>Manca ancora il modello per la riduzione del rumore di “{0}” e di altri. Viene scaricato prima dell’esportazione.</value>
+  </data>
   <data name="TimeWithAnalysis" xml:space="preserve">
     <value>{0} (analisi {1})</value>
   </data>

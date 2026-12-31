@@ -56,3 +56,5 @@ ignore:
   - "src/Beutl.Speech/HaasModel.cs"
   - "src/Beutl.Speech/JapaneseDictionary.cs"
   - "src/Beutl.Speech/JapaneseTranscriber.cs"
+  - "src/Beutl.Speech/VoiceIsolation/DpdfNetIsolator.cs"
+  - "src/Beutl.Speech/VoiceIsolation/DpdfNetModel.cs"

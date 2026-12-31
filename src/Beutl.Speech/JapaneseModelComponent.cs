@@ -4,7 +4,7 @@ using Beutl.RuntimeComponents;
 namespace Beutl.Speech;
 
 // All that writes Japanese down: the recognizer, the model that times the words, and the dictionary with their pronunciations.
-internal sealed class JapaneseModelComponent(string homeDirectory) : SpeechModelComponent(homeDirectory, "japanese")
+internal sealed class JapaneseModelComponent(string homeDirectory) : TranscriptionModelComponent(homeDirectory, "japanese")
 {
     private const string AlignerFile = "phonemes.onnx";
     private const string DictionaryFolder = "dictionary";

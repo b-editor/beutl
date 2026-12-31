@@ -21,6 +21,7 @@ internal static class ExportFormat
         { Stage: OutputStage.Analyzing } => progress.Remaining is { } left
             ? string.Format(ExportStrings.PercentAndRemaining, Analyzing(progress.Ratio ?? 0), Time(left))
             : Analyzing(progress.Ratio ?? 0),
+        { Stage: OutputStage.Downloading } => $"{GraphicsStrings.BackgroundRemoval_Downloading} {Percent(progress.Ratio ?? 0)}",
         { Stage: OutputStage.Measuring } => string.Format(ExportStrings.MeasuringSound, Percent(progress.Ratio ?? 0)),
         { Stage: OutputStage.Publishing or OutputStage.Published } => ExportStrings.Finishing,
         _ => PercentAndRemaining(progress.Ratio ?? 0, progress.Remaining),

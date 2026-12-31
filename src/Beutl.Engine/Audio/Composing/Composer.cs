@@ -570,7 +570,7 @@ public partial class Composer : IComposer
         if (entry.IsDirty || entry.Version != resource.Version)
         {
             // AudioContextはDisposeしない。AudioNodeが解放されてしまうので
-            var context = new AudioContext(SampleRate, ChannelLayout);
+            var context = new AudioContext(SampleRate, ChannelLayout) { Decoders = resource.Decoders };
 
             context.BeginUpdate(entry.Nodes);
             sound.Compose(context, resource);

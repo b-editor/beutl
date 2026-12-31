@@ -242,6 +242,33 @@
   <data name="NoiseReductionEffect" xml:space="preserve">
     <value>Gürültü azaltma</value>
   </data>
+  <data name="NoiseReductionEffect_Keep" xml:space="preserve">
+    <value>Korunacak ses</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly" xml:space="preserve">
+    <value>Yalnızca ses</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds" xml:space="preserve">
+    <value>Diğer sesler de</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly_Description" xml:space="preserve">
+    <value>Konuşma seslerini korur, geri kalan her şeyi kısar. Müzik ve ortam sesleri de kısılır.</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds_Description" xml:space="preserve">
+    <value>Yalnızca sürekli gürültüyü kısar. Müzik ve ortam sesleri kalır.</value>
+  </data>
+  <data name="NoiseReductionEffect_VoiceReduction_Description" xml:space="preserve">
+    <value>Konuşma sesi dışındaki her şeyin ne kadar zayıflatıldığı. 0 dB sesi değiştirmez; yüksek değerler daha çok gürültü giderir ancak konuşmanın kısık bölümlerini de silebilir.</value>
+  </data>
+  <data name="NoiseReduction_DownloadStopped" xml:space="preserve">
+    <value>İndirme durduruldu</value>
+  </data>
+  <data name="NoiseReduction_StopDownload" xml:space="preserve">
+    <value>İndirmeyi durdur</value>
+  </data>
+  <data name="NoiseReduction_VoiceUnavailable" xml:space="preserve">
+    <value>“{0}” bu bilgisayarda çalışmıyor</value>
+  </data>
   <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
     <value>Azaltma (dB)</value>
   </data>
@@ -387,7 +414,7 @@
     <value>Perdeyi koruyarak ses oynatma hızını değiştirir (zaman esnetme, hız değiştirme, perdeyi koruma / time stretch, speed change, preserve pitch).</value>
   </data>
   <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
-    <value>Tıslama veya uğultu gibi sabit arka plan gürültüsünü azaltır (gürültü giderme / denoise, noise removal).</value>
+    <value>Konuşma seslerini koruyup çevresindeki gürültüyü giderir veya tıslama ya da uğultu gibi sabit gürültüyü azaltır (gürültü giderme / denoise, noise removal, voice isolation).</value>
   </data>
   <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
     <value>Sesin perdesini yarım ton adımlarıyla yükseltir veya alçaltır (perde kaydırıcı, aktarım / pitch shifter, transpose).</value>

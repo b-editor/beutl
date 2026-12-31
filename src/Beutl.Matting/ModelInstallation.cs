@@ -34,6 +34,8 @@ internal sealed class ModelInstallation
     private int _waiting;
     private bool _hasStartedModel;
     private bool _hasStartedRuntime;
+    // Whether Start found the runtime on its way already, for something else that goes on needing it.
+    private bool _isRuntimeOfOthers;
 
     private ModelInstallation(
         RuntimeComponentInstaller runtimeInstaller, OnnxRuntimeComponent runtime, RuntimeComponentInstaller modelInstaller, long modelSize, Func<string?> findModel)
@@ -119,6 +121,35 @@ internal sealed class ModelInstallation
 
         cancellationToken.ThrowIfCancellationRequested();
         return GetStatus().State == ModelState.Ready;
+    }
+
+    // Has what is missing downloaded for something that goes on without it for now, and so can ask again and again. Nothing starts once
+    // the user has stopped it, and after a failure only when a while has passed.
+    public void Start()
+    {
+        lock (_lock)
+        {
+            if (_runtime.InstalledDirectory == null)
+            {
+                _isRuntimeOfOthers |= _runtimeInstaller.IsRunning && !_modelInstaller.IsRunning;
+                _runtimeInstaller.Start();
+            }
+
+            if (_findModel() == null)
+                _modelInstaller.Start();
+        }
+    }
+
+    // Stops the downloads for the user.
+    public void Cancel()
+    {
+        lock (_lock)
+        {
+            _modelInstaller.Cancel();
+            if (!_isRuntimeOfOthers)
+                _runtimeInstaller.Cancel();
+            _isRuntimeOfOthers = false;
+        }
     }
 
     // Loads ONNX Runtime, and gives the folder of the models.

@@ -242,6 +242,33 @@
   <data name="NoiseReductionEffect" xml:space="preserve">
     <value>Reducción de ruido</value>
   </data>
+  <data name="NoiseReductionEffect_Keep" xml:space="preserve">
+    <value>Conservar</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly" xml:space="preserve">
+    <value>Solo la voz</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds" xml:space="preserve">
+    <value>También otros sonidos</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly_Description" xml:space="preserve">
+    <value>Conserva las voces y baja todo lo demás. La música y el sonido ambiente también se atenúan.</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds_Description" xml:space="preserve">
+    <value>Baja solo el ruido constante. La música y el sonido ambiente se conservan.</value>
+  </data>
+  <data name="NoiseReductionEffect_VoiceReduction_Description" xml:space="preserve">
+    <value>Cuánto se atenúa todo lo que no es voz. 0 dB deja el audio sin cambios; los valores más altos eliminan más ruido, pero también pueden eliminar partes débiles de la voz.</value>
+  </data>
+  <data name="NoiseReduction_DownloadStopped" xml:space="preserve">
+    <value>Descarga detenida</value>
+  </data>
+  <data name="NoiseReduction_StopDownload" xml:space="preserve">
+    <value>Detener la descarga</value>
+  </data>
+  <data name="NoiseReduction_VoiceUnavailable" xml:space="preserve">
+    <value>«{0}» no funciona en este equipo</value>
+  </data>
   <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
     <value>Reducción (dB)</value>
   </data>
@@ -387,7 +414,7 @@
     <value>Cambia la velocidad de reproducción del audio sin cambiar el tono (estiramiento de tiempo, cambio de velocidad, conservar tono / time stretch, speed change, preserve pitch).</value>
   </data>
   <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
-    <value>Reduce el ruido de fondo constante, como el siseo o el zumbido (reducción de ruido, eliminación de ruido / denoise, noise removal).</value>
+    <value>Conserva las voces y elimina el ruido que las rodea, o reduce el ruido constante, como el siseo o el zumbido (reducción de ruido, eliminación de ruido / denoise, noise removal, voice isolation).</value>
   </data>
   <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
     <value>Sube o baja el tono del audio por semitonos (desplazamiento de tono, transposición / pitch shifter, transpose).</value>

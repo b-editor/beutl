@@ -318,6 +318,7 @@ internal sealed partial class ExportPanelViewModel
         AddLengthNotice(notices, controller);
         AddEmptyEndNotice(notices);
         if (await FindAnalysisAsync(draft, range, version) is { } pending) notices.Add(CreateAnalysisNotice(pending));
+        if (FindVoiceNotice(draft, range) is { } voices) notices.Add(voices);
         if (bytes is { } needed && needed > free)
             notices.Add(new ExportNoticeViewModel(string.Format(ExportStrings.NotEnoughSpace, ExportFormat.Size(needed), ExportFormat.Size(free.Value))));
         // An export that runs now keeps its place, and its file is replaced like any other.
