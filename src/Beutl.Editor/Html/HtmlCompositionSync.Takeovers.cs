@@ -55,6 +55,7 @@ internal sealed partial class HtmlCompositionSync
             }
 
             placement.HasChangedElements = true;
+            placement.NoteReplay();
             if (!isGone)
             {
                 placement.Undone.Remove(element.Id.Value);

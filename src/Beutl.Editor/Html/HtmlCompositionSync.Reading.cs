@@ -166,10 +166,11 @@ internal sealed partial class HtmlCompositionSync
 
     // textPlan is the plan of the text, where the caller has just made it.
     private HtmlCompositionChanges ReconcileText(
-        Placement placement, string text, string? historyName, HtmlCompositionPlan? beforeWrite = null, HtmlCompositionPlan? textPlan = null)
+        Placement placement, string text, string? historyName, HtmlCompositionPlan? beforeWrite = null, HtmlCompositionPlan? textPlan = null,
+        bool arranges = true)
     {
         HtmlCompositionChanges changes = HtmlCompositionChanges.None(placement.Path);
-        void Apply() => changes = ApplyText(placement, text, beforeWrite: beforeWrite, textPlan: textPlan);
+        void Apply() => changes = ApplyText(placement, text, beforeWrite: beforeWrite, textPlan: textPlan, arranges: arranges);
         if (historyName is null)
         {
             // What follows from what the person did to the file is not a step of its own: undoing what they did brings it back. Nor is
@@ -333,8 +334,10 @@ internal sealed partial class HtmlCompositionSync
 
     // makesRoom says whether the other elements of the scene make room for the clips. For a page that an agent adds they do not: the agent has
     // said which layer it goes on, and its clips may share theirs with what is there, as any element that an agent adds may.
+    // arranges says whether clips can go to other layers at all, which is not so where undo has put them where they were.
     private HtmlCompositionChanges ApplyText(
-        Placement placement, string text, bool makesRoom = true, HtmlCompositionPlan? beforeWrite = null, HtmlCompositionPlan? textPlan = null)
+        Placement placement, string text, bool makesRoom = true, HtmlCompositionPlan? beforeWrite = null, HtmlCompositionPlan? textPlan = null,
+        bool arranges = true)
     {
         string path = placement.Path;
         HtmlCompositionPlan? prepared = null;
@@ -609,7 +612,9 @@ internal sealed partial class HtmlCompositionSync
                 leaving.Add(gone);
             }
 
-            HtmlLayerRoom room = ArrangeLayers(path, clips, leaving, pageLayer, makesRoom);
+            HtmlLayerRoom room = arranges
+                ? ArrangeLayers(path, clips, leaving, pageLayer, makesRoom)
+                : new HtmlLayerRoom(new Dictionary<string, int>(), new Dictionary<int, int>(), new HashSet<string>(), pageLayer);
             ShiftLayers(
                 room.Shifts,
                 new HashSet<Element>(
@@ -774,6 +779,10 @@ internal sealed partial class HtmlCompositionSync
 
             RememberPlaces(placement, plan, unsettled: dirty.Keys);
             RememberReading(placement);
+            if (isStep && placement is { LastText: { } textBefore, ReadAnyway: false } && !string.Equals(textBefore, text, StringComparison.Ordinal))
+            {
+                RememberFileChange(placement, textBefore, plan);
+            }
         }
 
         if (placement.AwaitsLayout && (given.Count > 0 || placement.LastText != text))
