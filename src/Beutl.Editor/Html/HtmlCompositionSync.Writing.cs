@@ -393,8 +393,39 @@ internal sealed partial class HtmlCompositionSync
             }
         }
 
+        KeepFollowersOfCuts(placement, plan, tied, primaries, edits);
         AddLayerEdits(plan, primaries, FindPageLayer(placement, tied), dirty, edits);
         return [.. edits.Values];
+    }
+
+    // A clip that starts after another one follows the end of that one. A cut moves the end in the file to the end of the front piece, and what
+    // plays when does not change with it: the following clips get another distance, and the one that they had when the cut is undone.
+    private static void KeepFollowersOfCuts(
+        Placement placement,
+        HtmlCompositionPlan plan,
+        List<HtmlCompositionElements.TiedElement> tied,
+        Dictionary<string, HtmlCompositionElements.TiedElement> primaries,
+        Dictionary<string, HtmlClipEdit> edits)
+    {
+        foreach (HtmlClipEdit edit in edits.Values.Where(edit => edit.Duration is not null).ToArray())
+        {
+            if (plan.Elements.FirstOrDefault(p => p.ClipId == edit.ClipId && p.Role == HtmlElementRole.Clip) is not { } planned) continue;
+
+            TimeRange front = primaries[edit.ClipId].Element.Range;
+            MediaTime end = planned.Start + planned.Length;
+            bool isCut = front.End < end && tied.Any(t => t.ClipId == edit.ClipId && SameTime(t.Element.Start.Value, front.End));
+            if (isCut) placement.Cuts.Add((edit.ClipId, front.End, end));
+            else if (!placement.Cuts.Any(cut => cut.ClipId == edit.ClipId && SameTime(cut.Cut, end) && SameTime(cut.End, front.End))) continue;
+
+            foreach (HtmlClipInfo follower in plan.Composition.Clips.Where(clip => clip.ReferenceId == edit.ClipId))
+            {
+                if (primaries.TryGetValue(follower.Id, out HtmlCompositionElements.TiedElement? own)
+                    && (!edits.TryGetValue(follower.Id, out HtmlClipEdit? known) || known.Start is null))
+                {
+                    edits[follower.Id] = (known ?? new HtmlClipEdit(follower.Id)) with { Start = own.Element.Start.Value.ToSeconds() };
+                }
+            }
+        }
     }
 
     // Whether the element is as long as its clip is without saying so, from where the element starts. A composition that says no length ends with its clips,

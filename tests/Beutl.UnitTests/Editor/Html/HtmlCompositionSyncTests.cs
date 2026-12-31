@@ -4622,6 +4622,31 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(TimeOf(back), Is.EqualTo((2d, 3d)));
     }
 
+    [Test]
+    public void Splitting_a_clip_and_undoing_it_keep_the_time_of_the_clip_that_follows_it()
+    {
+        HtmlCompositionSync sync = Place();
+        using var history = new HistoryHarness(_scene);
+        Element intro = At("intro");
+        (double, double, int) next = (3.5, 3, At("next").ZIndex.Value);
+        (double, double, int) Next() => (TimeOf(At("next")).Start, TimeOf(At("next")).Length, At("next").ZIndex.Value);
+
+        Split(intro, 1);
+        history.History.Commit();
+        sync.Flush();
+        Assert.That(Next(), Is.EqualTo(next), "after the split");
+        Assert.That(Text, Is.EqualTo(Edit(Edit(Composition, "data-start=\"0\"   data-duration=\"3\"", "data-start=\"0\"   data-duration=\"1\""),
+            "intro + 0.5", "intro + 2.5")));
+
+        history.History.Undo();
+        sync.Flush();
+        Assert.That((Next(), Text), Is.EqualTo((next, Composition)), "after undo");
+
+        intro.Length.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        Assert.That(TimeOf(At("next")), Is.EqualTo((2.5, 3d)), "a trim moves it as before");
+    }
+
     [TestCase("demo (audio)")]
     [TestCase("logo")]
     [TestCase("title")]

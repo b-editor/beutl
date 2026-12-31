@@ -313,6 +313,9 @@ internal sealed partial class HtmlCompositionSync
         /// </summary>
         public Dictionary<string, Guid> PutAway { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>Where a cut has ended a clip, and where the clip ended before it, by the id of the clip. Undo takes the cut back.</summary>
+        public HashSet<(string ClipId, MediaTime Cut, MediaTime End)> Cuts { get; } = [];
+
         /// <summary>The variables whose values were changed since the file was written, in the order they were changed.</summary>
         public List<DirtyVariable> DirtyVariables { get; } = [];
 
