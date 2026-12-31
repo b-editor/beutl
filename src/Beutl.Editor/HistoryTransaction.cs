@@ -101,7 +101,8 @@ public sealed class HistoryTransaction
 
     // Taking out what the change of a list before put in leaves nothing of the two, as when an edit takes back a keyframe
     // it added, so the insertion goes and the removal is not kept. Both stay when what was recorded between them edits the
-    // items, or does not say what it edits.
+    // items, or does not say what it edits. An edit of what is inside an item goes with it, or an undo would change something
+    // that is no longer there.
     private bool CancelsInsertion(ChangeOperation operation)
     {
         if (operation is not ICollectionChangeOperation change) return false;
@@ -113,10 +114,21 @@ public sealed class HistoryTransaction
 
         int index = _operations.LastIndexOf(last);
         if (index < 0 || !_applied[index]) return false;
+        List<int>? inside = null;
         for (int i = index + 1; i < _operations.Count; i++)
         {
             object? target = ChangeOperationTargets.Find(_operations[i]).Target;
             if (target is null || change.Items.Any(item => ReferenceEquals(item, target))) return false;
+            if (IsInside(target, change.Items)) (inside ??= []).Add(i);
+        }
+
+        if (inside is not null && !WereElsewhere(change.Items, index))
+        {
+            for (int i = inside.Count - 1; i >= 0; i--)
+            {
+                _operations.RemoveAt(inside[i]);
+                _applied.RemoveAt(inside[i]);
+            }
         }
 
         _operations.RemoveAt(index);
@@ -125,6 +137,22 @@ public sealed class HistoryTransaction
         if (!_hasCustomMerges) RebuildMergeCandidates();
         return true;
     }
+
+    private static bool IsInside(object target, IEnumerable<object?> items)
+    {
+        for (IHierarchical? holder = (target as IHierarchical)?.HierarchicalParent; holder is not null; holder = holder.HierarchicalParent)
+        {
+            if (items.Any(item => ReferenceEquals(item, holder))) return true;
+        }
+
+        return false;
+    }
+
+    // Whether an operation before that at index can have taken one of the items out of another place, where an undo puts it back
+    // with what it held then.
+    private bool WereElsewhere(IEnumerable<object?> items, int index)
+        => _operations.Take(index).Any(operation => ChangeOperationTargets.RetainedValues(operation) is not { } values
+                                                     || values.Any(value => value is not null && items.Any(item => ReferenceEquals(item, value))));
 
     // The built-in setters merge only writes of the same type to the same object and property.
     // Indexing their merge candidates avoids scanning prior operations for every step of a bulk edit.

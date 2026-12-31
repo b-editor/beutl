@@ -3,6 +3,9 @@ using Beutl.Animation.Easings;
 using Beutl.Editor;
 using Beutl.Editor.Observers;
 using Beutl.Editor.Operations;
+using Beutl.Graphics;
+using Beutl.Graphics.Shapes;
+using Beutl.Media;
 using Beutl.ProjectSystem;
 
 namespace Beutl.UnitTests.Editor;
@@ -86,6 +89,39 @@ public class HistoryTransactionTests
         Assert.That(scope.Added.Value.Value, Is.Zero);
         scope.History.Redo();
         Assert.That(scope.Animation.KeyFrames, Is.EqualTo(edited));
+    }
+
+    // A later undo would change something that is no longer there, such as the value that a panel still shows.
+    [Test]
+    public void TakingOutWhatWasPutInTakesTheEditsInsideItToo()
+    {
+        var group = new DrawableGroup();
+        var brush = new SolidColorBrush();
+        var shape = new RectShape { Fill = { Value = brush } };
+        var sequence = new OperationSequenceGenerator();
+        using var history = new HistoryManager(sequence);
+        using var observer = new CoreObjectOperationObserver(null, group, sequence);
+        using IDisposable subscription = history.Subscribe(observer);
+
+        group.Children.Add(shape);
+        brush.Opacity.Value = 40;
+        group.Children.Remove(shape);
+        Assert.That(history.HasPendingOperations, Is.False);
+
+        // One that was there before gets back what it held.
+        group.Children.Add(shape);
+        history.Commit();
+        group.Children.Remove(shape);
+        group.Children.Add(shape);
+        brush.Opacity.Value = 70;
+        group.Children.Remove(shape);
+        history.Commit();
+        history.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(group.Children, Is.EqualTo(new[] { shape }));
+            Assert.That(brush.Opacity.Value, Is.EqualTo(40));
+        });
     }
 
     [Test]

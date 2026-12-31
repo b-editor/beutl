@@ -210,7 +210,7 @@ public sealed class SeveralPlacementsInputTests
         // As each placement shows them.
         public float[] Widths => [.. Placements.Select((_, i) => (ValueOf(i, "Width") ?? (RectShape)Scene.Inputs[0].Holder.Value!).Width.Value)];
 
-        public string?[] Names => [.. Fields.Select(field => field.RowName)];
+        public string?[] Names => [.. Fields.Select(item => item.RowName)];
 
         private IEnumerable<PropertyEditorViewModel> Fields
             => _tab!.Items[0].Fields.Sections.OfType<PlacedSceneInputsSectionViewModel>().SelectMany(section => section.Fields).Cast<PropertyEditorViewModel>();

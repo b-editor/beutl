@@ -170,6 +170,7 @@ public sealed class PlacedSceneInputTests
             Assert.That(host.Placement.InputValues, Is.Empty);
             Assert.That(host.IsMarked("Bar width"), Is.False);
             Assert.That(host.History.UndoCount, Is.EqualTo(steps));
+            Assert.That(host.History.HasPendingOperations, Is.False, "The undo of the next edit would bring the preview back.");
             Assert.That(host.NumberOf("Bar width"), Is.SameAs(field));
         });
 
