@@ -5581,6 +5581,21 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void The_volume_of_a_sound_pasted_with_a_picture_that_shows_another_part_leaves_the_picture_alone()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] original = [At("demo"), At("demo (audio)")];
+        Array.ForEach(original, element => _scene.RemoveChild(element));
+        SetOffset(original[0], 3);
+        Element[] pasted = [.. original.Select(element => Paste(element, 0))];
+        SoundOf(pasted[1]).Gain.Value = 30;
+        sync.Flush();
+
+        Assert.That(OffsetOf(pasted[0]), Is.EqualTo(3d));
+        Assert.That(File.ReadAllText(_media), Does.Contain("data-media-start=\"3\""));
+    }
+
+    [Test]
     public void The_sound_pasted_with_a_picture_follows_it_after_its_volume_was_changed()
     {
         HtmlCompositionSync sync = PlaceMedia();
