@@ -166,6 +166,16 @@ public partial class GraphModel : EngineObject
         return disconnected;
     }
 
+    // Takes a port that was added at run time off node, one of this graph, with its links. A port at the boundary of a group also
+    // goes from the outside of the group, with the links there.
+    internal void RemovePort(GraphNode node, INodeMember port)
+    {
+        if (HierarchicalParent is GroupNode group && group.FindOuterPort(node, port) is { } outer)
+            group.FindHierarchicalParent<GraphModel>()?.DisconnectPort(outer);
+        DisconnectPort(port);
+        node.Items.Remove(port);
+    }
+
     protected void RaiseTopologyChanged()
     {
         // Shared properties can invalidate connections in another group. Clear every cache

@@ -843,6 +843,32 @@ public class NodeGraphMutationServiceTests
         });
     }
 
+    // #6735: the link stayed in the graph, to a port that no node had any more.
+    [Test]
+    public void RemovePort_AtTheBoundaryOfAGroup_RemovesTheLinksOutsideToo([Values] bool isInput)
+    {
+        // A group follows its boundary in a hierarchy with a root.
+        ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(_graph);
+        var group = new GroupNode();
+        var other = new RandomSingleNode();
+        _graph.Nodes.AddRange([group, other]);
+        GraphNode boundary = isInput ? new GroupInput() : new GroupOutput();
+        group.Group.Value.Nodes.Add(boundary);
+        boundary.Items.Add(isInput ? new GroupInput.GroupInputPort<float>() : new GroupOutput.GroupOutputPort<float>());
+        Connection link = isInput
+            ? _graph.Connect((IInputPort)group.Items.Single(), other.Value)
+            : _graph.Connect(other.Items.OfType<IInputPort>().First(), (IOutputPort)group.Items.Single());
+        _history.Commit("Test setup");
+
+        Assert.That(_service.RemovePort(boundary, (INodePort)boundary.Items.Single()), Is.True);
+        Assert.That(group.Items, Is.Empty);
+        Assert.That(_graph.AllConnections, Is.Empty);
+
+        _history.Undo();
+        Assert.That(_graph.AllConnections.Single(), Is.SameAs(link));
+        Assert.That(GraphModel.GetPortConnections(group.Items.Single()).Single().Value, Is.SameAs(link));
+    }
+
     // A keyframe whose easing could not be read is the one thing in a node that protects its clip, so removing that
     // node repairs the clip; any other node stays as it is while the clip is protected.
     [Test]

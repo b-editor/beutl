@@ -15,6 +15,7 @@ using Beutl.JsonConverters;
 using Beutl.Media;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes.Group;
+using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -632,6 +633,21 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             {
                 if (value is JsonArray or JsonObject && JsonNode.DeepEquals(value, payload[key]))
                     payload.Remove(key);
+            }
+
+            // A node reads the ports that it is given and keeps the others.
+            if (payload[nameof(GraphNode.Items)] is JsonArray ports && target.FindHierarchicalParent<GraphModel>() is { } owner)
+            {
+                ShaderLoopBoundary.KeepsPartners = true;
+                try
+                {
+                    foreach (IDynamicPort port in Reconciler.FindRemovedPorts((GraphNode)target, ports))
+                        owner.RemovePort((GraphNode)target, port);
+                }
+                finally
+                {
+                    ShaderLoopBoundary.KeepsPartners = false;
+                }
             }
         }
 

@@ -484,13 +484,29 @@ internal static class ShaderLoopBoundary
         partner.Items.Add(port);
     }
 
+    // Set while a document is applied, which names the ports of both nodes itself.
+    [ThreadStatic]
+    internal static bool KeepsPartners;
+
+    // The port that goes with port, one of node, when that is removed.
+    public static INodeMember? FindPartner(GraphNode node, INodeMember port)
+    {
+        GraphGroup? group = node.FindHierarchicalParent<GraphGroup>();
+        GraphNode? partner = node switch
+        {
+            ShaderLoopInput => group?.Output.Value as ShaderLoopOutput,
+            ShaderLoopOutput => group?.Input.Value as ShaderLoopInput,
+            _ => null,
+        };
+        int index = node.Items.IndexOf(port);
+        return partner?.Items.Count == node.Items.Count && index >= 0 ? partner.Items[index] : null;
+    }
+
     // The partner holds one more port than the node that lost one, unless it is the partner following.
     public static void RemovePartner(GraphGroup group, GraphNode partner, int remaining, int index)
     {
-        if (partner.Items.Count != remaining + 1 || index >= partner.Items.Count) return;
-        INodeMember port = partner.Items[index];
-        group.DisconnectPort(port);
-        partner.Items.Remove(port);
+        if (KeepsPartners || partner.Items.Count != remaining + 1 || index >= partner.Items.Count) return;
+        group.RemovePort(partner, partner.Items[index]);
     }
 }
 

@@ -111,6 +111,12 @@ public partial class GroupNode : GraphNode
     internal IOutputPort? FindOuterOutput(IInputPort input)
         => FindMirror(input, outputSide: true) as IOutputPort;
 
+    /// <summary>Finds the port on the outside that mirrors a port of <paramref name="boundary"/>, a node inside.</summary>
+    internal INodeMember? FindOuterPort(GraphNode boundary, INodeMember port)
+        => ReferenceEquals(boundary, Group.Value.Output.Value) ? FindMirror(port, outputSide: true)
+            : ReferenceEquals(boundary, Group.Value.Input.Value) ? FindMirror(port, outputSide: false)
+            : null;
+
     /// <summary>Ports a subclass adds of its own, after the ones mirroring the group's boundary.</summary>
     private protected virtual int FixedPortCount => 0;
 
