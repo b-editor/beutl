@@ -1,4 +1,5 @@
-﻿using Beutl.Agents;
+﻿using System.Text.Json.Nodes;
+using Beutl.Agents;
 using Beutl.RemoteControl;
 using Beutl.Services.ProjectSync;
 using SkiaSharp;
@@ -573,27 +574,312 @@ public sealed class ProjectThreadSyncTests
         Assert.That((await AttachmentsAsync(_all.Laptop, here, thread)).Single().Path, Is.EqualTo(picture));
     }
 
+    // How the tablet comes to know nothing any more of pictures that it has missed.
+    public enum Forgetting
+    {
+        // Sharing ends and begins again.
+        SharingAgain,
+        // Its Beutl is one from before it kept what did not come.
+        OlderBeutl,
+        // It is started once while the project file is not at its place.
+        NoProjectFile,
+    }
+
+    // Whatever has become of what the tablet knows, what it says next leaves the pictures to those that have them.
+    [Test]
+    public async Task A_reply_takes_no_picture_from_those_that_have_it([Values] Forgetting how, [Values] bool hasStudioGotIt, [Values(1, 2)] int count)
+    {
+        SyncedComputer tablet = await _all.AddAsync("Tablet");
+        (string file, string there, Guid thread, string[] pictures) = await ShareWithoutPicturesAsync(count);
+        Guid id = ProjectReader.ReadId(there)!.Value;
+        string third = await CopyAsync(tablet, _all.Studio, id);
+        await UntilAskedAsync(tablet, third, _all.Studio, there);
+        switch (how)
+        {
+            case Forgetting.SharingAgain:
+                await tablet.Sync.LeaveAsync(id, _all.Studio.Key);
+                await SyncedComputer.UntilAsync(() => !_all.Studio.Sync.Find(there)!.Partners.ContainsKey(tablet.Key.Value), () => "The studio did not hear of the end.");
+                break;
+            case Forgetting.OlderBeutl:
+                await tablet.StopAsync();
+                EditPartners(tablet, partner => partner.Remove("missed"));
+                await tablet.StartAsync();
+                break;
+            default:
+                await StartOnceWithoutAsync(tablet, Unread.ProjectFile, third);
+                break;
+        }
+
+        async Task GiveStudioThePicturesAsync()
+        {
+            await GiveRoomAsync(_all.Studio, id, _all.Laptop);
+            await UntilStudioHasAllAsync(there);
+        }
+
+        if (hasStudioGotIt) await GiveStudioThePicturesAsync();
+        await SayAsync(tablet, third, thread, "Nice");
+        await CloseAsync(tablet, third);
+        if (how == Forgetting.SharingAgain) await _all.Studio.Sync.SendAsync(there, tablet.Key, CancellationToken.None);
+        await UntilAskedAsync(tablet, third, _all.Studio, there);
+        await UntilSameAsync(file, there);
+        if (!hasStudioGotIt) await GiveStudioThePicturesAsync();
+
+        string[] laptop = [.. (await AttachmentsAsync(_all.Laptop, file, thread)).Select(attachment => attachment.Path)];
+        string[] studio = [.. (await AttachmentsAsync(_all.Studio, there, thread)).Select(attachment => attachment.Path)];
+        Assert.That(laptop, Is.EqualTo(pictures), "The laptop has lost its own pictures.");
+        Assert.That(studio.Where(path => !File.Exists(path)), Is.Empty, "The studio names pictures that are not there.");
+        Assert.That(studio.Select(File.ReadAllBytes), Is.EqualTo(pictures.Select(File.ReadAllBytes)));
+        (SyncedComputer Computer, string File)[] all = [(_all.Laptop, file), (_all.Studio, there), (tablet, third)];
+        foreach ((SyncedComputer computer, string own) in all)
+            Assert.That(await Threads(computer).ListAsync(own), Has.Count.EqualTo(1), $"{computer.Name} has two conversations.");
+        await AssertNotChangedAsync(_all.Laptop.Sync.Find(file)!.Threads[thread].Changes, all);
+    }
+
+    // The tablet no longer knows of the picture, and it and the studio, which still awaits it, both go on with the conversation before either
+    // has heard of the other. Both conversations that there are then have the picture, whichever of the two the first one was begun on, and
+    // whichever of the two has split it.
+    [Test]
+    public async Task A_reply_written_meanwhile_leaves_the_picture_to_both_conversations([Values] bool isBegunOnTheTablet, [Values] bool isSplitByTheTablet)
+    {
+        SyncedComputer tablet = await _all.AddAsync("Tablet");
+        string file = await _all.Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
+        (_, string there) = await ShareAsync(file);
+        Guid id = ProjectReader.ReadId(there)!.Value;
+        string third = await CopyAsync(tablet, _all.Studio, id);
+        (SyncedComputer first, string its) = isBegunOnTheTablet ? (tablet, third) : (_all.Studio, there);
+        Guid thread = await BeginAsync(first, its, "Pictures", "Hello");
+        await CloseAsync(first, its);
+        await UntilAskedAsync(tablet, third, _all.Studio, there);
+        await UntilSameAsync(file, there);
+        string sea = _all.Laptop.Drive.WriteImage("desktop/sea.png", SKColors.Blue);
+        _all.Studio.Drive.Services.FreeSpace = ProjectSynchronizer.ReservedSpace;
+        Task failed = _all.Studio.PauseAsync();
+        await SayAsync(_all.Laptop, file, thread, "Look", Attach(sea));
+        await CloseAsync(_all.Laptop, file);
+        await failed;
+        await UntilSameAsync(file, there);
+        await UntilAskedAsync(tablet, third, _all.Studio, there);
+        await tablet.StopAsync();
+        EditPartners(tablet, partner => Assert.That(partner.Remove("missed"), Is.True));
+        await tablet.StartAsync();
+
+        (SyncedComputer splitter, string splitting) = isSplitByTheTablet ? (tablet, third) : (_all.Studio, there);
+        (SyncedComputer other, string another) = isSplitByTheTablet ? (_all.Studio, there) : (tablet, third);
+        await splitter.OpenAsync(splitting);
+        // The other one gets nothing from it until it has split the conversation by itself.
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        splitter.Hold = method => method == RemoteComputerProjectMethods.Get ? done.Task : Task.CompletedTask;
+        await SayAsync(other, another, thread, "there");
+        await CloseAsync(other, another);
+        await SayAsync(splitter, splitting, thread, "here");
+        await TestGit.CloseAsync(splitter, splitting);
+        await SyncedComputer.UntilAsync(() => splitter.Sync.Find(splitting)!.Threads.Count == 2, () => Describe(splitter, splitting));
+        done.SetResult();
+        await GiveRoomAsync(_all.Studio, id, _all.Laptop);
+        await AssertAllHaveThePictureAsync();
+
+        await SayAsync(_all.Studio, there, thread, "again");
+        await CloseAsync(_all.Studio, there);
+        await AssertAllHaveThePictureAsync();
+
+        // Every computer comes to have both conversations, and the picture in each of them.
+        async Task AssertAllHaveThePictureAsync()
+        {
+            // The laptop hears from the studio only, which has to have what the tablet has first.
+            await UntilAskedAsync(tablet, third, _all.Studio, there);
+            await UntilSameAsync(file, there);
+            foreach ((SyncedComputer computer, string own) in new[] { (_all.Laptop, file), (_all.Studio, there), (tablet, third) })
+            {
+                await SyncedComputer.UntilAsync(
+                    () => computer.Sync.Find(own)!.Partners.Values.All(partner => partner.Media.Count + partner.Missed.Count == 0),
+                    () => $"{computer.Name} did not get the picture.");
+                AgentThreadMetadata[] threads = [.. await Threads(computer).ListAsync(own)];
+                Assert.That(threads, Has.Length.EqualTo(2), computer.Name);
+                foreach (AgentThreadMetadata known in threads)
+                {
+                    string path = (await AttachmentsAsync(computer, own, known.Id)).Single().Path;
+                    Assert.That(File.Exists(path) ? File.ReadAllBytes(path) : null, Is.EqualTo(File.ReadAllBytes(sea)), $"{computer.Name}: {known.Title} names {path}.");
+                }
+            }
+
+            Assert.That((await AttachmentsAsync(_all.Laptop, file, thread)).Single().Path, Is.EqualTo(sea), "The laptop has lost its own picture.");
+        }
+    }
+
+    // What the conversations of a project are read with, when that says nothing or not all of it.
+    public enum Unread
+    {
+        ProjectFile,
+        ThreadList,
+        DamagedThreadList,
+        Transcript,
+    }
+
+    // Nobody else has to be there for that, as when the drive with the project is not plugged in while Beutl starts.
+    [Test]
+    public async Task What_a_computer_has_missed_stays_while_its_conversations_cannot_be_read([Values] Unread what)
+    {
+        SyncedComputer tablet = await _all.AddAsync("Tablet");
+        (_, string there, Guid thread, string picture) = await ShareWithoutPictureAsync();
+        Guid id = ProjectReader.ReadId(there)!.Value;
+        string third = await CopyAsync(tablet, _all.Studio, id);
+        await UntilAskedAsync(tablet, third, _all.Studio, there);
+        await _all.Studio.StopAsync();
+
+        Assert.That(await StartOnceWithoutAsync(tablet, what, third), Is.EqualTo(1), "The tablet forgot the picture.");
+
+        _all.Studio.Drive.Services.FreeSpace = null;
+        await _all.Studio.StartAsync();
+        await UntilStudioHasAllAsync(there);
+        string named = (await AttachmentsAsync(tablet, third, thread)).Single().Path;
+        await UntilHasAsync(tablet, third, named);
+        Assert.That(File.ReadAllBytes(named), Is.EqualTo(File.ReadAllBytes(picture)));
+    }
+
+    // The phone gets the project from the tablet. Both miss the picture, and the phone, which is older, forgets that.
+    [Test]
+    public async Task A_reply_leaves_the_picture_to_the_computer_that_still_misses_it()
+    {
+        SyncedComputer tablet = await _all.AddAsync("Tablet"), phone = await _all.AddAsync("Phone");
+        (_, string there, Guid thread, string picture) = await ShareWithoutPictureAsync();
+        Guid id = ProjectReader.ReadId(there)!.Value;
+        string third = await CopyAsync(tablet, _all.Studio, id);
+        await UntilAskedAsync(tablet, third, _all.Studio, there);
+        string named = (await AttachmentsAsync(tablet, third, thread)).Single().Path;
+        string fourth = await CopyAsync(phone, tablet, id);
+        await UntilAskedAsync(phone, fourth, tablet, third);
+        await phone.StopAsync();
+        EditPartners(phone, partner => partner.Remove("missed"));
+        await phone.StartAsync();
+
+        await SayAsync(phone, fourth, thread, "Nice");
+        await CloseAsync(phone, fourth);
+        await UntilAskedAsync(phone, fourth, tablet, third);
+
+        Assert.That((await AttachmentsAsync(tablet, third, thread)).Single().Path, Is.EqualTo(named), "The tablet has lost the name that it finds the picture by.");
+        await GiveRoomAsync(_all.Studio, id, _all.Laptop);
+        await UntilHasAsync(tablet, third, named);
+        Assert.That(File.ReadAllBytes(named), Is.EqualTo(File.ReadAllBytes(picture)));
+    }
+
+    // A computer can run another system, with other separators in the paths that it tells.
+    [Test]
+    public async Task A_name_of_another_system_for_a_picture_of_the_conversation_keeps_the_picture_here([Values('/', '\\')] char separator)
+    {
+        string file = await _all.Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
+        AgentThreadMetadata thread = await Threads(_all.Laptop).CreateAsync(file, "claude-code", "Pictures", AgentPermissionMode.Auto);
+        string sea = _all.Laptop.Drive.WriteImage("desktop/sea.png", SKColors.Blue);
+        await SayAsync(_all.Laptop, file, thread.Id, "Look", Attach(sea));
+        (_, string there) = await ShareAsync(file);
+        await UntilStudioHasAllAsync(there);
+        string arrived = (await AttachmentsAsync(_all.Studio, there, thread.Id)).Single().Path;
+
+        // What a computer calls it that has got it and no longer knows that.
+        string name = string.Join(separator, separator == '/' ? "/home/someone" : @"C:\Users\someone", "attachments", Path.GetFileName(arrived));
+        await SayAsync(_all.Studio, there, thread.Id, "Nice", Attach(name));
+        await CloseAsync(_all.Studio, there);
+        await UntilSameAsync(file, there);
+
+        Assert.That((await AttachmentsAsync(_all.Laptop, file, thread.Id)).Select(attachment => attachment.Path), Is.EqualTo(new[] { sea, sea }));
+    }
+
+    // Also when the attachments folder here has a file by that name, of another conversation.
+    [Test]
+    public async Task A_name_for_no_picture_of_the_conversation_stays_elsewhere()
+    {
+        string file = await _all.Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
+        AgentThreadMetadata pictures = await Threads(_all.Laptop).CreateAsync(file, "claude-code", "Pictures", AgentPermissionMode.Auto);
+        string sea = _all.Laptop.Drive.WriteImage("desktop/sea.png", SKColors.Blue);
+        await SayAsync(_all.Laptop, file, pictures.Id, "Look", Attach(sea));
+        Guid other = await BeginAsync(_all.Laptop, file, "Other", "Hello");
+        (_, string there) = await ShareAsync(file);
+        await UntilStudioHasAllAsync(there);
+        string arrived = (await AttachmentsAsync(_all.Studio, there, pictures.Id)).Single().Path;
+
+        // Both go on, so that the studio reads both of them.
+        string name = $"/home/someone/attachments/{Path.GetFileName(arrived)}";
+        await SayAsync(_all.Laptop, file, pictures.Id, "More");
+        await SayAsync(_all.Laptop, file, other, "See", Attach(name));
+        await CloseAsync(_all.Laptop, file);
+        await UntilSameAsync(file, there);
+
+        Assert.That(File.Exists(arrived), Is.True);
+        Assert.That((await AttachmentsAsync(_all.Studio, there, other)).Single().Path, Is.EqualTo($"beutl-sync:elsewhere/{name}"));
+    }
+
     // The studio takes in a conversation with a picture, and has no room for the picture yet.
     private async Task<(string Here, string There, Guid Thread, string Picture)> ShareWithoutPictureAsync()
     {
+        (string file, string there, Guid thread, string[] pictures) = await ShareWithoutPicturesAsync(1);
+        return (file, there, thread, pictures[0]);
+    }
+
+    private async Task<(string Here, string There, Guid Thread, string[] Pictures)> ShareWithoutPicturesAsync(int count)
+    {
         string file = await _all.Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
         (_, string there) = await ShareAsync(file);
-        (Guid thread, string picture) = await SayWithPictureAsync(file, there);
-        return (file, there, thread, picture);
+        (Guid thread, string[] pictures) = await SayWithPicturesAsync(file, there, count);
+        return (file, there, thread, pictures);
     }
 
     // The laptop begins a conversation with a picture once the studio has no room for that.
     private async Task<(Guid Thread, string Picture)> SayWithPictureAsync(string file, string there)
     {
+        (Guid thread, string[] pictures) = await SayWithPicturesAsync(file, there, 1);
+        return (thread, pictures[0]);
+    }
+
+    private async Task<(Guid Thread, string[] Pictures)> SayWithPicturesAsync(string file, string there, int count)
+    {
         AgentThreadMetadata thread = await Threads(_all.Laptop).CreateAsync(file, "claude-code", "Pictures", AgentPermissionMode.Auto);
-        string picture = _all.Laptop.Drive.WriteImage("desktop/sea.png", SKColors.Blue);
-        await SayAsync(_all.Laptop, file, thread.Id, "Look", Attach(picture));
+        string[] pictures =
+            [.. new[] { ("sea", SKColors.Blue), ("hill", SKColors.Green) }.Take(count).Select(picture => _all.Laptop.Drive.WriteImage($"desktop/{picture.Item1}.png", picture.Item2))];
+        await SayAsync(_all.Laptop, file, thread.Id, "Look", [.. pictures.Select(Attach)]);
         _all.Studio.Drive.Services.FreeSpace = ProjectSynchronizer.ReservedSpace;
         Task failed = _all.Studio.PauseAsync();
         await CloseAsync(_all.Laptop, file);
         await failed;
         await UntilSameAsync(file, there);
-        return (thread.Id, picture);
+        return (thread.Id, pictures);
+    }
+
+    // Starts the tablet once while that is so, until it has looked at what it has missed, and returns how many files it misses then. It is
+    // stopped after that, and started again with everything as it was.
+    private async Task<int> StartOnceWithoutAsync(SyncedComputer tablet, Unread what, string copy)
+    {
+        await tablet.StopAsync();
+        string read = what switch
+        {
+            Unread.ProjectFile => copy,
+            Unread.Transcript => Directory.EnumerateFiles(tablet.Drive.Get("beutl"), "*.jsonl", SearchOption.AllDirectories).Single(),
+            _ => Directory.EnumerateFiles(tablet.Drive.Get("beutl"), "index.json", SearchOption.AllDirectories).Single(),
+        };
+        byte[] before = File.ReadAllBytes(read);
+        if (what == Unread.DamagedThreadList) File.WriteAllText(read, "[");
+        else File.Delete(read);
+
+        // A file that is here after all is forgotten at the same time as those that nothing names.
+        string here = tablet.Drive.Write("here.png");
+        EditPartners(tablet, partner => ((JsonObject)partner["missed"]!)[here] = ((JsonObject)partner["missed"]!).First().Value!.DeepClone());
+        tablet.Drive.Services.ForgetThreads();
+        await tablet.StartAsync();
+        IReadOnlyDictionary<string, MissedFile> Missed() => tablet.Sync.Projects.Single().Partners[_all.Studio.Key.Value].Missed;
+        await SyncedComputer.UntilAsync(() => !Missed().ContainsKey(here), () => "The tablet did not look at what it has missed.");
+        int count = Missed().Count;
+
+        await tablet.StopAsync();
+        File.WriteAllBytes(read, before);
+        await tablet.StartAsync();
+        return count;
+    }
+
+    // Changes what a computer that is stopped knows of those that share its project.
+    private static void EditPartners(SyncedComputer computer, Action<JsonObject> change)
+    {
+        string file = Directory.EnumerateFiles(computer.Drive.Get("home"), "project.json", SearchOption.AllDirectories).Single();
+        var project = (JsonObject)JsonNode.Parse(File.ReadAllText(file))!;
+        foreach ((_, JsonNode? partner) in project["partners"]!.AsObject()) change((JsonObject)partner!);
+        File.WriteAllText(file, project.ToJsonString());
     }
 
     // The studio waits for nothing from the laptop.

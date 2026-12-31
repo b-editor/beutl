@@ -275,8 +275,13 @@ internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncService
         return await history.Git.HasCommittedAsync([.. ProjectReader.FindDocuments(file, this).Select(document => Path.GetRelativePath(root, document))], cancellationToken);
     }
 
+    private AgentThreadStore _threads = new(folder.Get("beutl"));
+
     // The conversations of the computer.
-    public override AgentThreadStore Threads { get; } = new(folder.Get("beutl"));
+    public override AgentThreadStore Threads => _threads;
+
+    // As in a new process, which finds the conversations of a project by its file, and does not remember where they were.
+    public void ForgetThreads() => _threads = new(folder.Get("beutl"));
 
     // Git is installed on the computer.
     public bool HasGit { get; set; }

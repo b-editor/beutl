@@ -947,7 +947,10 @@ one gets what it lacks by itself. Only a linked computer gets the capability.
   of the project by its place in the folder. Any other file stays on its computer, and the message says where it was
   (`beutl-sync:elsewhere/`). A project can be on more than two computers, so a computer names a file that is still on its
   way to it by its contents, too, and offers it once it has it. A computer that does not get such a file keeps it, and
-  asks for it again once the other one tells another `messageFilesStamp`, which it does when it has got files.
+  asks for it again once the other one tells another `messageFilesStamp`, which it does when it has got files. A computer
+  that has forgotten a file that it did not get, as after the two stopped sharing and began again, names it by the place
+  that it chose for it, whose last part comes from its contents. A computer that has the file in that conversation, or
+  still expects it there, takes that name for its own.
 - **Documents** go as text and are the same files on both computers, except for files that are not in the folder of the
   project. Those have an ID that is the same everywhere (`beutl-sync:` in a document), and each computer knows where it keeps
   them. A computer that does not have such a file puts it into `resources/` in the folder of the project. It never writes over a

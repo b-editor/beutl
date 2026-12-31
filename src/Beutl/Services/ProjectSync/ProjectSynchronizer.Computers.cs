@@ -977,7 +977,18 @@ internal sealed partial class ProjectSynchronizer
         {
             if (entry.Info.Partners.GetValueOrDefault(computer.Value) is not { Missed.Count: > 0 } partner) continue;
 
-            IReadOnlySet<string>? named = await FindNamedFilesAsync(entry.Info).ConfigureAwait(false);
+            IReadOnlySet<string>? named;
+            // Nothing is taken in meanwhile, which can move messages from one conversation to another.
+            await entry.Files.WaitAsync(_closing.Token).ConfigureAwait(false);
+            try
+            {
+                named = await FindNamedFilesAsync(entry.Info).ConfigureAwait(false);
+            }
+            finally
+            {
+                entry.Files.Release();
+            }
+
             HashSet<string> here = [.. partner.Missed.Keys.Where(File.Exists)];
             HashSet<string> over = [.. here, .. partner.Missed.Keys.Where(place => named?.Contains(place) == false)];
             if (over.Count == 0) continue;
