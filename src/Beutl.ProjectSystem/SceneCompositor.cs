@@ -39,6 +39,7 @@ public sealed partial class SceneCompositor : ICompositor
     private int _participantsVersion;
     private volatile AudioEligibilitySnapshot? _audioEligibility;
     private int _audioEligibilityVersion;
+    private volatile bool _hadAudioExpressions;
     private int _audioPlaybackVersion;
 
     public SceneCompositor(Scene scene, SceneRenderServices services)
@@ -339,8 +340,8 @@ public sealed partial class SceneCompositor : ICompositor
         return frame;
     }
 
-    // Whether a sound that was evaluated follows an expression.
-    internal bool HasAudioExpressions => _audioEligibility?.HasAudioExpressions == true;
+    // Whether a sound follows an expression, as the sounds were last looked at: an edit does not change it before they are again.
+    internal bool HasAudioExpressions => _hadAudioExpressions;
 
     internal int AudioEligibilityVersion => Volatile.Read(ref _audioEligibilityVersion);
 
@@ -437,6 +438,7 @@ public sealed partial class SceneCompositor : ICompositor
                     hasPotentialFixedLatency = true;
             }
         }
+        _hadAudioExpressions = hasAudioExpressions;
         return _audioEligibility = new AudioEligibilitySnapshot(
             version,
             new CompositionEligibility(allObjects),

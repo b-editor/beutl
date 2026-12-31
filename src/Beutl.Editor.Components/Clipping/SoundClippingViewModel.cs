@@ -23,14 +23,16 @@ internal sealed class SoundClippingViewModel : IPropertyRowContext, IOptionalEdi
     private readonly ReactivePropertySlim<string?> _text = new();
     private readonly ReactivePropertySlim<string?> _linkText = new();
     private float _peak;
+    // The volume was lowered, and what is known is still from before.
+    private bool _isLowered;
 
     public SoundClippingViewModel(Sound sound, IServiceProvider services)
     {
         _sound = sound;
         _services = services;
         _monitor = services.GetService<ClippingMonitor>();
-        _monitor?.Changed += OnChanged;
-        sound.Gain.Edited += OnChanged;
+        _monitor?.Changed += OnMeasured;
+        sound.Gain.Edited += OnGainEdited;
         Update();
     }
 
@@ -38,7 +40,7 @@ internal sealed class SoundClippingViewModel : IPropertyRowContext, IOptionalEdi
 
     public IReadOnlyReactiveProperty<string?> Text => _text;
 
-    // Null where the volume follows an expression, which has no value to lower.
+    // Null where the volume follows an expression, which has no value to lower, and until it was measured again after it was lowered.
     public IReadOnlyReactiveProperty<string?> LinkText => _linkText;
 
     public PropertyEditorExtension Extension => PropertyEditorExtension.Instance;
@@ -64,6 +66,8 @@ internal sealed class SoundClippingViewModel : IPropertyRowContext, IOptionalEdi
         }
 
         history.Commit(CommandNames.LowerVolume);
+        _isLowered = true;
+        Update();
     }
 
     public void Accept(IPropertyEditorContextVisitor visitor) => visitor.Visit(this);
@@ -78,8 +82,8 @@ internal sealed class SoundClippingViewModel : IPropertyRowContext, IOptionalEdi
 
     public void Dispose()
     {
-        _monitor?.Changed -= OnChanged;
-        _sound.Gain.Edited -= OnChanged;
+        _monitor?.Changed -= OnMeasured;
+        _sound.Gain.Edited -= OnGainEdited;
         _hasContent.Dispose();
         _text.Dispose();
         _linkText.Dispose();
@@ -94,7 +98,18 @@ internal sealed class SoundClippingViewModel : IPropertyRowContext, IOptionalEdi
         return (float)(gain >= 1 ? Math.Floor(gain) : gain);
     }
 
-    private void OnChanged(object? sender, EventArgs e) => Update();
+    private void OnMeasured(object? sender, EventArgs e)
+    {
+        _isLowered = false;
+        Update();
+    }
+
+    // An undo, for one, brings back the volume that was measured.
+    private void OnGainEdited(object? sender, EventArgs e)
+    {
+        _isLowered = false;
+        Update();
+    }
 
     private void Update()
     {
@@ -106,7 +121,7 @@ internal sealed class SoundClippingViewModel : IPropertyRowContext, IOptionalEdi
             1 => Strings.Clipping_CountOne,
             int count => string.Format(CultureInfo.CurrentCulture, Strings.Clipping_Count, count),
         };
-        _linkText.Value = ranges.Count == 0 || !float.IsFinite(_peak) ? null
+        _linkText.Value = ranges.Count == 0 || _isLowered || !float.IsFinite(_peak) ? null
             : _sound.Gain.Expression is null ? string.Format(CultureInfo.CurrentCulture, Strings.Clipping_LowerTo, $"{LoweredGain():0.##}%")
             : _sound.Gain.Expression == KeyFrames ? Strings.Clipping_Lower
             : null;

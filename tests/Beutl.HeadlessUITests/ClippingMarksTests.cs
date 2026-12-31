@@ -64,7 +64,10 @@ public class ClippingMarksTests
         });
         shown.Capture("too-loud");
         SoundClippingRow row = shown.Window.GetVisualDescendants().OfType<SoundClippingRow>().Single();
-        HeadlessTestHelpers.Click(row.GetVisualDescendants().OfType<Button>().Single(), move: true);
+        Button link = row.GetVisualDescendants().OfType<Button>().Single();
+        HeadlessTestHelpers.Click(link, move: true);
+        // A second click would lower it again by what was measured before.
+        Assert.That(link.IsEffectivelyVisible, Is.False);
         // The highest sample is 1 dB below full scale then.
         Assert.That(sound.Gain.Value, Is.EqualTo(MathF.Floor((float)(Math.Pow(10, -1 / 20d) / 0.8 * 100))).Within(1));
         await shown.SettleAsync();

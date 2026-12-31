@@ -3,6 +3,8 @@ using System.Reactive.Linq;
 using Avalonia.Threading;
 using Beutl.Audio;
 using Beutl.Audio.Composing;
+using Beutl.Audio.Effects;
+using Beutl.Audio.Graph.Nodes;
 using Beutl.Composition;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -27,8 +29,9 @@ internal sealed class ClippingMonitor : IDisposable
     private const int MaxSeconds = 100 * 60 * 60;
     private static readonly TimeSpan s_debounce = TimeSpan.FromMilliseconds(300);
     private static readonly TimeSpan s_showInterval = TimeSpan.FromMilliseconds(500);
-    // Ducking still changes a sound for a moment after the one that it makes room for.
     private static readonly MediaTime s_tail = MediaTime.FromSeconds(1);
+    // Ducking still changes a sound for a while after the one that it makes room for.
+    private static readonly MediaTime s_duckingTail = MediaTime.FromSeconds(DuckingNode.MaxReleaseMs / 1000);
     private static readonly ILogger s_logger = Log.CreateLogger<ClippingMonitor>();
 
     private readonly Scene _scene;
@@ -197,10 +200,11 @@ internal sealed class ClippingMonitor : IDisposable
             }
             else
             {
+                MediaTime tail = HasDucking() ? s_duckingTail : s_tail;
                 foreach (TimeRange range in _editedRanges)
                 {
                     long first = Math.Max(0, (range.Start - _origin).Flicks / blockLength);
-                    long last = Math.Min(_isMeasured.Length - 1, (range.End + s_tail - _origin).Flicks / blockLength);
+                    long last = Math.Min(_isMeasured.Length - 1, (range.End + tail - _origin).Flicks / blockLength);
                     for (long i = first; i <= last; i++)
                         _isMeasured[i] = false;
                 }
@@ -214,6 +218,14 @@ internal sealed class ClippingMonitor : IDisposable
         _editedRanges.Clear();
         _isAllEdited = false;
         _isForced = false;
+    }
+
+    private bool HasDucking()
+    {
+        return _scene.Children.SelectMany(element => element.Objects).OfType<Sound>().Any(sound => Ducks(sound.Effect.Value));
+
+        static bool Ducks(AudioEffect? effect)
+            => effect is DuckingEffect || (effect is AudioEffectGroup group && group.Children.Any(Ducks));
     }
 
     // A second without an element that can be heard needs no composer to say so.
