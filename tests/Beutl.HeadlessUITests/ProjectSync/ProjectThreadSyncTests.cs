@@ -171,9 +171,10 @@ public sealed class ProjectThreadSyncTests
         Guid thread = await BeginAsync(_all.Laptop, file, title, "Add");
         (string here, string there) = await ShareAsync(file);
         await _all.Laptop.OpenAsync(here);
+        await _all.Studio.OpenAsync(there);
         await SayAsync(_all.Studio, there, thread, "there");
         await SayAsync(_all.Laptop, here, thread, "here");
-        await CloseAsync(_all.Studio, there);
+        await TestGit.CloseAsync(_all.Studio, there);
         await TestGit.CloseAsync(_all.Laptop, here);
         await UntilSameAsync(here, there);
 
@@ -318,6 +319,39 @@ public sealed class ProjectThreadSyncTests
             Assert.That(here[id].Transcript, Is.EqualTo("first\nof a\n"), "It stays with the one that began it.");
             Assert.That(here.Values.Select(thread => thread.Transcript), Is.EquivalentTo(new[] { "first\nof a\n", "first\nof b\n", "first\nof c\n" }));
             Assert.That(here.Values.Select(thread => thread.Details!.Title), Is.EquivalentTo(new[] { "Title", "Title (B)", "Title (C)" }));
+        }
+    }
+
+    // #6726: the studio goes on with its half before it has heard that there are two, as while it is offline.
+    [TestCase("there\nmore\n", new[] { "first\nhere\n", "first\nthere\nmore\n" })]
+    [TestCase("another\n", new[] { "first\nhere\n", "first\nthere\n", "first\nanother\n" }, TestName = "What_went_another_way_stays")]
+    public async Task A_half_that_somebody_goes_on_with_stays_one(string next, string[] expected)
+    {
+        Guid id = Guid.NewGuid();
+        var details = new AgentThreadMetadata(id, "claude", "Title", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, AgentPermissionMode.Auto);
+        Dictionary<string, string> names = new() { ["laptop"] = "Laptop", ["studio"] = "Studio" };
+        SharedThread Say(string copy, long change, string text) => new(
+            new SyncedThread("laptop", copy, copy == "laptop" ? new Dictionary<string, long> { [copy] = change } : new Dictionary<string, long> { ["laptop"] = 1, [copy] = change }, $"hash of {text}"), details, $"first\n{text}");
+        Dictionary<Guid, SharedThread> laptop = new() { [id] = Say("laptop", 2, "here\n") }, studio = new() { [id] = Say("studio", 1, "there\n") };
+        await TakeInAsync(laptop, studio);
+        studio[id] = Say("studio", 2, next);
+        Dictionary<Guid, SharedThread> before = new(laptop);
+        await TakeInAsync(laptop, studio);
+        await TakeInAsync(studio, before);
+        await TakeInAsync(laptop, studio);
+        await TakeInAsync(studio, laptop);
+
+        foreach (Dictionary<Guid, SharedThread> here in new[] { laptop, studio })
+        {
+            Assert.That(here[id].Transcript, Is.EqualTo(expected[0]));
+            Assert.That(here.Values.Select(thread => thread.Transcript), Is.EquivalentTo(expected));
+        }
+
+        async Task TakeInAsync(Dictionary<Guid, SharedThread> here, Dictionary<Guid, SharedThread> there)
+        {
+            foreach (ThreadChange change in await ThreadMerge.MergeAsync(
+                         here.ToDictionary(thread => thread.Key, thread => thread.Value.State), there, known => Task.FromResult(here.GetValueOrDefault(known)), names))
+                here[change.Id] = change.Thread.Transcript is null ? here[change.Former ?? change.Id] with { State = change.Thread.State } : change.Thread;
         }
     }
 

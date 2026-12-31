@@ -41,6 +41,7 @@ internal static class ThreadMerge
         IReadOnlyDictionary<string, string> computers)
     {
         var changes = new List<ThreadChange>();
+        var halves = new List<ThreadChange>();
         foreach ((Guid id, SharedThread theirs) in there)
         {
             if (!here.TryGetValue(id, out SyncedThread? known))
@@ -77,15 +78,16 @@ internal static class ThreadMerge
                 }
                 else
                 {
-                    Split(id, mine with { State = known }, theirs, merged);
+                    await SplitAsync(id, mine with { State = known }, theirs, merged).ConfigureAwait(false);
                 }
             }
         }
 
-        return changes;
+        // What is still under an ID is read before it changes.
+        return [.. halves, .. changes.Where(change => !halves.Any(half => half.Id == change.Id))];
 
         // Both computers have gone on with the conversation. The one that began it goes on with the thread, and the other one gets a new thread.
-        void Split(Guid id, SharedThread mine, SharedThread theirs, Dictionary<string, long> merged)
+        async Task SplitAsync(Guid id, SharedThread mine, SharedThread theirs, Dictionary<string, long> merged)
         {
             string myCopy = mine.State.Owner, theirCopy = theirs.State.Owner;
             bool isMine = myCopy != theirCopy
@@ -93,15 +95,34 @@ internal static class ThreadMerge
                 // It went another way on the same computer, as when somebody went back in it.
                 : mine.State.Changes[myCopy] > theirs.State.Changes[myCopy];
             (SharedThread stays, SharedThread goes, string copy) = isMine ? (mine, theirs, theirCopy) : (theirs, mine, myCopy);
-            Guid other = CreateId(id, copy, goes.State.Changes[copy]);
+            Guid? earlier = await FindHalfAsync(id, copy, goes.Transcript!).ConfigureAwait(false);
+            Guid other = earlier ?? CreateId(id, copy, goes.State.Changes[copy]);
             string title = goes.Details!.Title, computer = computers.GetValueOrDefault(copy, copy);
             var moved = new SharedThread(
                 new SyncedThread(copy, copy, merged, Hash($"{goes.State.Hash}:{other}")),
                 goes.Details with { Id = other, Title = title.Any(IsWide) ? $"{title}（{computer}）" : $"{title} ({computer})", HasAutomaticTitle = false, HasPlaceholderTitle = false },
                 AgentSharedTranscript.Reassign(goes.Transcript!, id, other));
-            // What is still under the ID is read before it changes.
-            if (!here.ContainsKey(other) && !there.ContainsKey(other)) changes.Add(new ThreadChange(other, moved, IsOwn: !isMine, Former: isMine ? null : id, From: id));
+            if (earlier is not null || (!here.ContainsKey(other) && !there.ContainsKey(other))) halves.Add(new ThreadChange(other, moved, IsOwn: !isMine, Former: isMine ? null : id, From: id));
             changes.Add(isMine ? new ThreadChange(id, new SharedThread(mine.State with { Changes = merged }), IsOwn: true) : new ThreadChange(id, With(theirs, merged)));
+        }
+
+        // The copy can have gone on with its half before it heard that there are two. The half that it got then is this one, unless somebody
+        // has changed it since, or the conversation went another way.
+        async Task<Guid?> FindHalfAsync(Guid id, string copy, string transcript)
+        {
+            foreach (Guid half in here.Keys.Union(there.Keys))
+            {
+                SharedThread? theirs = there.GetValueOrDefault(half);
+                if (IsHalf(half, here.GetValueOrDefault(half)) && IsHalf(half, theirs?.State)
+                    && (theirs?.Transcript ?? (await own(half).ConfigureAwait(false))?.Transcript) is { } known
+                    && AgentSharedTranscript.Reassign(transcript, id, half).StartsWith(known, StringComparison.Ordinal))
+                    return half;
+            }
+
+            return null;
+
+            bool IsHalf(Guid half, SyncedThread? state) => state is null
+                || (!state.IsDeleted && state.Owner == copy && state.Changes.TryGetValue(copy, out long change) && CreateId(id, copy, change) == half);
         }
     }
 
