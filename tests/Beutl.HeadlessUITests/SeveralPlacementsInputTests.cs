@@ -96,23 +96,26 @@ public sealed class SeveralPlacementsInputTests
     }
 
     [AvaloniaTest]
-    public async Task A_preview_that_ends_where_it_began_leaves_each_placement_as_it_was()
+    public async Task A_preview_that_ends_where_it_began_leaves_each_placement_as_it_was([Values(0, 1)] int changed, [Values(100f, 150f)] float value)
     {
         using Host host = await Host.OpenAsync(3);
         host.AddInput("Width", host.Bar.Width);
-        host.Give(1, "Width", bar => bar.Width.Value = 100);
+        host.Give(changed, "Width", bar => bar.Width.Value = value);
         host.Select();
         int steps = host.Editor.HistoryManager.UndoCount;
+        float[] widths = host.Widths;
+        float shown = widths[0];
 
         NumberEditorViewModel<float> field = host.Field("Width");
         field.SetCurrentValueAndGetCoerced(180);
-        field.SetValue(100, 100);
+        field.SetCurrentValueAndGetCoerced(190);
+        field.SetValue(shown, shown);
         HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
         {
-            Assert.That(host.Placements.Select(placement => placement.InputValues.Count), Is.EqualTo(new[] { 0, 1, 0 }));
-            Assert.That(host.Widths, Is.EqualTo(new[] { 100f, 100f, 100f }));
+            Assert.That(host.Placements.Select(placement => placement.InputValues.Count), Is.EqualTo(new[] { 1 - changed, changed, 0 }));
+            Assert.That(host.Widths, Is.EqualTo(widths));
             Assert.That(host.Editor.HistoryManager.UndoCount, Is.EqualTo(steps));
         });
     }
