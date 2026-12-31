@@ -29,8 +29,8 @@ public sealed partial class PropertyEditorMenu
     private readonly BehaviorSubject<string?> _markerTip = new(null);
     // What RefreshMarkerItems put after addMarkerItem, which the next opening replaces.
     private readonly List<object> _markerItems = [];
+    // What FollowMarkers follows for the editor the menu has now.
     private IDisposable? _markerSubscription;
-    private IDisposable? _placedSubscription;
     private ElementMarker[] _markers = [];
 
     // The element whose markers the menu shows. None where the editor edits no element, or edits the copy that stands for
@@ -48,25 +48,42 @@ public sealed partial class PropertyEditorMenu
         return properties.Any(SceneInputValue.IsDraft) ? [] : properties;
     }
 
-    private void SubscribeMarkers(PropertyEditorViewModel? dataContextModel)
+    // Shows the markers of the editor the menu is given, until it is given another one or that one is disposed.
+    private void FollowMarkers(PropertyEditorViewModel? dataContextModel)
     {
         _markerSubscription?.Dispose();
         _markerSubscription = null;
-        _placedSubscription?.Dispose();
-        _placedSubscription = null;
-        PropertyEditorViewModel? model = dataContextModel is not null ? RowEditor(dataContextModel) : null;
-        if (model is { IsDisposed: false } && model.GetService<IPlacedSceneInputCommands>() is { } placed)
-        {
-            // The same editor stays when the value becomes the placement's, which a marker can be on.
-            _placedSubscription = placed.IsChanged.Skip(1).Subscribe(_ => SubscribeMarkers(dataContextModel));
-            dataContextModel!.Own(_placedSubscription);
-        }
-
-        if (model is null || MarkedElement(model) is not { } element
-            || MarkedProperties(model) is not { Length: > 0 } properties)
+        if (dataContextModel is null)
         {
             ShowMarkers([]);
             return;
+        }
+
+        var following = new SerialDisposable();
+        var subscriptions = new CompositeDisposable(following);
+        _markerSubscription = subscriptions;
+        dataContextModel.Own(subscriptions);
+        PropertyEditorViewModel model = RowEditor(dataContextModel);
+        if (model is { IsDisposed: false } && model.GetService<IPlacedSceneInputCommands>() is { } placed)
+        {
+            // The same editor stays when the value becomes the placement's, which a marker can be on. Only the markers are
+            // followed anew then: a subscription to IsChanged made while its change is told is told of it as well, so where
+            // two menus renewed theirs like that, telling it never ended.
+            subscriptions.Add(placed.IsChanged.Skip(1).Subscribe(_ => following.Disposable = SubscribeMarkers(dataContextModel)));
+        }
+
+        following.Disposable = SubscribeMarkers(dataContextModel);
+    }
+
+    // Shows the markers on what the row edits now and follows them until the result is disposed.
+    private IDisposable? SubscribeMarkers(PropertyEditorViewModel dataContextModel)
+    {
+        PropertyEditorViewModel model = RowEditor(dataContextModel);
+        if (MarkedElement(model) is not { } element
+            || MarkedProperties(model) is not { Length: > 0 } properties)
+        {
+            ShowMarkers([]);
+            return null;
         }
 
         Dictionary<ElementMarker, IDisposable>? watched = null;
@@ -127,7 +144,7 @@ public sealed partial class PropertyEditorMenu
         {
             ShowMarkers([]);
         }
-        _markerSubscription = Disposable.Create(() =>
+        return Disposable.Create(() =>
         {
             markers.CollectionChanged -= OnMarkersChanged;
             if (watched is not null)
@@ -136,7 +153,6 @@ public sealed partial class PropertyEditorMenu
                 watched.Clear();
             }
         });
-        dataContextModel!.Own(_markerSubscription);
     }
 
     private void ShowMarkers(ElementMarker[] markers)

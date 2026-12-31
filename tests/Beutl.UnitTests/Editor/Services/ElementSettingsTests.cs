@@ -248,6 +248,32 @@ public sealed class ElementSettingsTests
         });
     }
 
+    // #6749: how much of the media was played before a piece of a split element, and how much of it follows, is not that of another element.
+    [TestCase(typeof(Echo))]
+    [TestCase(typeof(MotionBlur))]
+    public void Where_a_split_element_was_cut_stays_with_it(Type type)
+    {
+        SourceVideo Create(double continued, double uncut)
+        {
+            var effect = (IUncutEndInput)Activator.CreateInstance(type)!;
+            effect.ContinuedDuration.Value = MediaTime.FromSeconds(continued);
+            effect.UncutDuration.Value = MediaTime.FromSeconds(uncut);
+            return new SourceVideo { FilterEffect = { Value = Group((FilterEffect)effect) } };
+        }
+
+        Element front = Copy(Create(0, 4)), back = Copy(Create(0.8, 0));
+        var pieces = new[] { Create(1.5, 3), new SourceVideo() };
+
+        foreach (Element source in new[] { front, back })
+        {
+            ElementSettings.Paste(source, pieces.Select(Add).ToArray(), [SettingKind.Effects]);
+
+            Assert.That(pieces.Select(video => (IUncutEndInput)((FilterEffectGroup)video.FilterEffect.Value!).Children.Single())
+                    .Select(effect => (effect.ContinuedDuration.Value.ToSeconds(), effect.UncutDuration.Value.ToSeconds())),
+                Is.EqualTo(new[] { (1.5, 3.0), (0.0, 0.0) }));
+        }
+    }
+
     [Test]
     public void Undo_takes_all_of_it_back_in_one_step()
     {

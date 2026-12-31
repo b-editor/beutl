@@ -28,7 +28,7 @@ public sealed class PeopleFinder : IDisposable
     private readonly ModelInstallation? _installation;
     private readonly Func<IPersonDetector>? _createDetector;
 
-    private PeopleFinder(Func<DecoderRegistry> decoders, ModelInstallation? installation, Func<IPersonDetector>? createDetector)
+    internal PeopleFinder(Func<DecoderRegistry> decoders, ModelInstallation? installation, Func<IPersonDetector>? createDetector)
     {
         _decoders = decoders;
         _installation = installation;

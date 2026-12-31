@@ -9,20 +9,24 @@ public partial class GroupOutput : GraphNode, IDynamicPortNode
 
     public class GroupOutputPort<T> : InputPort<T>, IDynamicPort, IGroupPort
     {
+        public GroupOutputPort()
+        {
+            Name.ValueChanged += (_, _) => GroupPortLabel.Update(this, [FindInner()]);
+        }
+
         private protected override void OnConnectionChanged()
         {
             base.OnConnectionChanged();
-            if (Connection.Value.Value?.Output.Value.Value is OutputPort<T> outputNodePort)
-            {
-                ReflectDisplay(outputNodePort);
-            }
+            GroupPortLabel.Restore(this, FindInner());
         }
 
-        private void ReflectDisplay(OutputPort<T> outputNodePort)
+        public override void NotifyConnected(Connection connection)
         {
-            Name.Value = outputNodePort.Name.Value;
-            Display.Value = outputNodePort.Display.Value;
+            base.NotifyConnected(connection);
+            GroupPortLabel.Take(this, FindInner());
         }
+
+        private OutputPort<T>? FindInner() => Connection.Value.Value?.Output.Value.Value as OutputPort<T>;
     }
 
     public virtual bool AddNodePort(INodePort port, [NotNullWhen(true)] out Connection? connection)

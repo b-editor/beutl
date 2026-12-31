@@ -325,6 +325,12 @@ internal static partial class SlippableMedia
                 {
                     foreach (var child in PaintInputs.Children(obj))
                         CollectFrom(child, referenced: referenced, portalInput: portalInput);
+                    // Only a split, as with the sound of a visualizer.
+                    if (_forSplit && obj is IScenePlacement placement)
+                    {
+                        foreach (EngineObject child in placement.GetOwnedInputs())
+                            CollectFrom(child, referenced: referenced, portalInput: portalInput);
+                    }
                 }
                 finally
                 {

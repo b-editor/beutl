@@ -148,7 +148,10 @@ internal sealed class ProjectReader
             try
             {
                 texts[i] = new RemoteComputerProjectDocument(
-                    document.Path, Encoding.UTF8.GetString(JsonStrings.Replace(document.Text, text => Translate(text, uri, document.Path, folders))));
+                    document.Path, Encoding.UTF8.GetString(
+                        // What somebody says can be the name of a file or a font.
+                        ProjectTranscriptFiles.IsTranscript(document.Path) ? document.Text
+                            : JsonStrings.Replace(document.Text, text => Translate(text, uri, document.Path, folders))));
             }
             catch (JsonException ex)
             {
@@ -264,6 +267,7 @@ internal sealed class ProjectReader
                 documents.Add(Read(path, GetPath(path)));
         }
 
+        documents.AddRange(ProjectTranscriptFiles.Find(_folder).Select(transcript => ReadTranscript(transcript.File)).OfType<Document>());
         _folded.Clear();
         return documents.Find(document => !IsDistinct(document.Path)) is { } other ? throw new ProjectNotSyncableException(other.File, ProjectNotSyncableReason.Name) : documents;
     }
@@ -293,6 +297,10 @@ internal sealed class ProjectReader
             throw new ProjectNotSyncableException(file, ProjectNotSyncableReason.Unreadable, ex);
         }
     }
+
+    // The project can do without one that is damaged.
+    private Document? ReadTranscript(string file)
+        => Read(file, GetPath(file)) is var transcript && ProjectVersionFile.IsObject(Encoding.UTF8.GetString(transcript.Text)) ? transcript : null;
 
     // A window can save the document meanwhile.
     private static byte[] ReadBytes(string file)
@@ -466,7 +474,8 @@ internal sealed class ProjectReader
         => Path.GetExtension(file).TrimStart('.').ToLowerInvariant()
                 is EditorConstants.ProjectFileExtension or EditorConstants.SceneFileExtension or EditorConstants.ElementFileExtension
             || Path.GetFileName(file) == MediaFingerprintFile.FileName
-            || file.EndsWith(ProjectColorPaletteFile.Suffix, StringComparison.OrdinalIgnoreCase);
+            || file.EndsWith(ProjectColorPaletteFile.Suffix, StringComparison.OrdinalIgnoreCase)
+            || ProjectTranscriptFiles.IsTranscript(file);
 
     private void AddShared(string reference, Uri document, string path)
     {

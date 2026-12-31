@@ -8,13 +8,16 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.Views;
+using Beutl.Editor.Services;
 using Beutl.Language;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes.Group;
+using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.HeadlessUITests;
 
@@ -38,6 +41,48 @@ public class NodeGraphNavigationLayoutTests
         Assert.That(model.Items.Select(item => item.NodeGraph), Is.EqualTo(new GraphModel[] { graph, outer.Group.Value, inner.Group.Value }));
         model.NavigateTo(1);
         Assert.That(model.NodeGraph.Value!.NodeGraph, Is.SameAs(outer.Group.Value));
+    }
+
+    // #6767: the label of the inner port hid the name that the user gave a port, on the group as well as inside it.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_renamed_port_of_a_group_shows_its_name(bool inside)
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("node-port-name");
+        var graph = new GraphModel();
+        var drawable = new NodeGraphDrawable();
+        drawable.Model.Value = graph;
+        await TestShell.AddElementAsync(editor, () => drawable, MediaTime.Zero, MediaTime.FromSeconds(1));
+        var group = new GroupNode { Position = { Value = (40, 20) } };
+        graph.Nodes.Add(group);
+        var input = new GroupInput { Position = { Value = (20, 20) } };
+        var random = new RandomSingleNode { Position = { Value = (280, 20) } };
+        group.Group.Value.Nodes.Add(input);
+        group.Group.Value.Nodes.Add(random);
+        input.AddNodePort(random.Maximum, out _);
+        using var model = new NodeGraphTabViewModel(editor);
+        model.Model.Value = graph;
+        if (inside) model.NavigateTo(group.Group.Value);
+        var view = new NodeGraphTabView { DataContext = model };
+        var window = new Window { Content = view, Width = 560, Height = 300, RequestedThemeVariant = ThemeVariant.Dark };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(window, "GroupPortName", inside ? "inside" : "outside");
+            editor.GetRequiredService<INodeGraphMutationService>().RenamePort((INodePort)input.Items.Single(), "Speed");
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(window, "GroupPortName", inside ? "inside-renamed" : "outside-renamed");
+
+            GraphNodeView node = view.GetVisualDescendants().OfType<GraphNodeView>()
+                .Single(item => item.DataContext is GraphNodeViewModel { GraphNode: var shown } && shown == (inside ? (GraphNode)input : group));
+            Assert.That(node.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Speed"), Is.True);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]

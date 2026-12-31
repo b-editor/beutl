@@ -1,4 +1,7 @@
-﻿using Beutl.Speech;
+﻿using System.Text;
+using Beutl.Editor;
+using Beutl.RuntimeComponents;
+using Beutl.Speech;
 
 namespace Beutl.UnitTests.Speech;
 
@@ -218,17 +221,17 @@ public class SpeechTests
         string project = Directory.CreateTempSubdirectory("beutl_transcript_").FullName;
         try
         {
-            string folder = Directory.CreateDirectory(Path.Combine(project, ".beutl", "transcripts")).FullName;
+            string folder = Directory.CreateDirectory(Path.Combine(project, "transcripts")).FullName;
             string other = Path.Combine(project, "other.txt");
             const string Other = """{"ranges": [], "words": []}""";
             File.WriteAllText(other, Other);
-            File.CreateSymbolicLink(Path.Combine(folder, "key.json"), other);
-            Assert.That(TranscriptFiles.Read(project, "key"), Is.Null);
+            File.CreateSymbolicLink(Path.Combine(folder, "key.transcript.json"), other);
+            Assert.That(TranscriptFiles.Read(project, "key")?.Transcript, Is.Null);
 
             TranscriptFiles.Write(project, "key", Transcript.Empty.With(new SpeechRange(0, 1), []));
 
             Assert.That(File.ReadAllText(other), Is.EqualTo(Other));
-            Assert.That(TranscriptFiles.Read(project, "key")?.Ranges, Has.Length.EqualTo(1));
+            Assert.That(TranscriptFiles.Read(project, "key")?.Transcript?.Ranges, Has.Length.EqualTo(1));
             Assert.That(Directory.GetFiles(folder), Has.Length.EqualTo(1));
         }
         finally
@@ -249,14 +252,15 @@ public class SpeechTests
             transcript = transcript with { Subtitles = [subtitle] };
             TranscriptFiles.Write(project, "key", transcript);
 
-            Transcript read = TranscriptFiles.Read(project, "key")!;
+            Transcript read = TranscriptFiles.Read(project, "key")!.Value.Transcript!;
             Assert.That(read.Words, Is.EqualTo(transcript.Words));
             Assert.That(read.Ranges, Is.EqualTo(transcript.Ranges));
             Assert.That(read.Cuts, Is.EqualTo(transcript.Cuts));
             Assert.That(read.Subtitles.Single() with { Elements = subtitle.Elements }, Is.EqualTo(subtitle));
             Assert.That(read.Subtitles.Single().Elements, Is.EqualTo(subtitle.Elements));
 
-            string file = Directory.GetFiles(Path.Combine(project, ".beutl", "transcripts")).Single();
+            string file = Directory.GetFiles(Path.Combine(project, "transcripts")).Single();
+            Assert.That(File.ReadAllLines(file), Has.One.Contains("晴れ").And.Contains("\"start\":1,\"end\":2}"), "each word has a line, which the history can show");
             foreach (string damaged in new[]
                      {
                          """{"words": [""", """{"words": []}""",
@@ -266,8 +270,54 @@ public class SpeechTests
                      })
             {
                 File.WriteAllText(file, damaged);
-                Assert.That(TranscriptFiles.Read(project, "key"), Is.Null, damaged);
+                Assert.That(TranscriptFiles.Read(project, "key")?.Transcript, Is.Null, damaged);
             }
+        }
+        finally
+        {
+            Directory.Delete(project, recursive: true);
+        }
+    }
+
+    // The version history puts back an earlier file, and another computer can send one.
+    [Test]
+    public async Task File_ThatSomebodyElseWrites_IsReadAgain_AndALaterVersionStays()
+    {
+        string project = Directory.CreateTempSubdirectory("beutl_transcript_").FullName;
+        try
+        {
+            string media = Path.Combine(project, "talk.wav");
+            File.WriteAllText(media, "speech");
+            using var components = new RuntimeComponentManager(project, static () => throw new InvalidOperationException());
+            using TranscriptionService service = TranscriptionService.Create(components, static () => throw new InvalidOperationException(), project);
+            service.Update(project, media, static known => known.With(new SpeechRange(0, 3), [new("suny", 1, 2)]));
+            (_, string file) = ProjectTranscriptFiles.Find(project).Single();
+            string first = File.ReadAllText(file);
+            service.Update(project, media, static known => known.Replace(known.Words, [new("sunny", 1, 2)]));
+            Assert.That(service.TryFind(project, media, out Transcript? known), Is.True);
+            Assert.That(known!.Words.Single().Text, Is.EqualTo("sunny"));
+
+            var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            service.Changed += _ => changed.TrySetResult();
+            File.WriteAllText(file, first);
+            service.TryFind(project, media, out _);
+            await changed.Task.WaitAsync(TestLimits.Hang);
+            service.TryFind(project, media, out known);
+            Assert.That(known!.Words.Single().Text, Is.EqualTo("suny"));
+
+            // While another program has it open, such as a backup.
+            string other = Encoding.UTF8.GetString(Encoding.UTF8.Preamble) + first;
+            File.WriteAllText(file, other);
+            using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                service.Update(project, media, static known => known.With(new SpeechRange(0, 3), [new("snow", 1, 2)]));
+            Assert.That(File.ReadAllBytes(file), Is.EqualTo(Encoding.UTF8.GetBytes(other)));
+            Assert.That(service.Find(project, media)!.Words.Single().Text, Is.EqualTo("suny"));
+
+            string later = first.Replace("\"version\": 1", "\"version\": 2", StringComparison.Ordinal);
+            File.WriteAllText(file, later);
+            service.Update(project, media, static known => known.With(new SpeechRange(0, 3), [new("rain", 1, 2)]));
+            Assert.That(service.Find(project, media)!.Words.Single().Text, Is.EqualTo("rain"));
+            Assert.That(File.ReadAllText(file), Is.EqualTo(later));
         }
         finally
         {
