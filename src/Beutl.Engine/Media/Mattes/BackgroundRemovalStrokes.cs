@@ -49,6 +49,7 @@ public sealed class BackgroundRemovalStroke : IEquatable<BackgroundRemovalStroke
             throw new ArgumentOutOfRangeException(nameof(radiusY), radiusY, "A brush has a size, and none is larger than the picture.");
         if (Points.Length is 0 or > MaxPoints || !Points.All(IsNear))
             throw new ArgumentOutOfRangeException(nameof(points), "A stroke has points on the picture or near it.");
+        Cost = MeasureCost();
     }
 
     public int Frame { get; }
@@ -75,8 +76,24 @@ public sealed class BackgroundRemovalStroke : IEquatable<BackgroundRemovalStroke
 
     public override int GetHashCode() => HashCode.Combine(Frame, Keeps, RadiusX, Reach, Points.Length, Points[0], Points[^1]);
 
-    // What it takes to draw the stroke, in pictures of the size of the matte, and at the least what it takes to keep a point.
-    internal double Cost => Points.Length * Math.Clamp(4.0 * RadiusX * RadiusY, 1.0 / 32, 1);
+    // What it takes to draw the stroke, in pictures of the size of the matte. See MeasureCost.
+    internal double Cost { get; }
+
+    // StrokeRaster looks at every pixel of the box around each piece of a stroke, which is large where two points are far apart. A piece
+    // costs at the least what it takes to keep a point.
+    private double MeasureCost()
+    {
+        double cost = 0;
+        for (int i = 0; i < Points.Length; i++)
+        {
+            Point from = Points[Math.Max(0, i - 1)], to = Points[i];
+            double width = Math.Min(1, Math.Abs(to.X - from.X) + (2 * RadiusX));
+            double height = Math.Min(1, Math.Abs(to.Y - from.Y) + (2 * RadiusY));
+            cost += Math.Max(1.0 / 32, width * height);
+        }
+
+        return cost;
+    }
 
     private static float Round(float value) => MathF.Round(value, Digits);
 

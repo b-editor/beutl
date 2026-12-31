@@ -50,11 +50,12 @@ public sealed class BackgroundRemovalStrokesTests
     }
 
     // A project can come from anyone.
-    [Test]
-    public void A_file_with_more_than_a_hand_paints_is_read_in_part()
+    [TestCase("1", "0.5,0.5,0.6,0.5", TestName = "A_file_with_more_of_a_large_brush_than_a_hand_paints_is_read_in_part")]
+    [TestCase("0.001", "0,0,1,1", TestName = "A_file_with_more_leaps_of_a_small_brush_than_a_hand_paints_is_read_in_part")]
+    public void A_file_with_more_than_a_hand_paints_is_read_in_part(string radius, string pair)
     {
-        string points = string.Join(',', Enumerable.Range(0, BackgroundRemovalStroke.MaxPoints).Select(i => $"0.{i % 10},0.{i / 10 % 10}"));
-        string json = $"[{string.Join(',', Enumerable.Repeat($$"""{"Frame":1,"Keeps":true,"RadiusX":1,"RadiusY":1,"Points":[{{points}}]}""", 3))}]";
+        string points = string.Join(',', Enumerable.Repeat(pair, BackgroundRemovalStroke.MaxPoints / 2));
+        string json = $"[{string.Join(',', Enumerable.Repeat($$"""{"Frame":1,"Keeps":true,"RadiusX":{{radius}},"RadiusY":{{radius}},"Points":[{{points}}]}""", 3))}]";
 
         var strokes = JsonSerializer.Deserialize<BackgroundRemovalStrokes>(json)!;
 
