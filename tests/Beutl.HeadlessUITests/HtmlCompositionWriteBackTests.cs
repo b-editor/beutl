@@ -185,6 +185,24 @@ public sealed class HtmlCompositionWriteBackTests
             => [.. editor.Scene.Children.Select(element => (element.Name.Value, element.Start.Value, element.Length.Value)).Order()];
     }
 
+    [AvaloniaTest]
+    [Platform(Exclude = "Win", Reason = "A file is made unreadable by its mode.")]
+    public async Task A_duplicate_whose_page_cannot_be_copied_leaves_nothing_behind()
+    {
+        if (Environment.IsPrivilegedProcess) Assert.Ignore("Every file can be read.");
+        string image = Path.Combine(_folder, "logo.svg");
+        File.WriteAllText(image, "");
+        EditViewModel editor = await OpenAsync("html-duplicate-fails");
+        string folder = Path.GetDirectoryName(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!)!;
+        string[] before = Directory.GetDirectories(folder);
+        File.SetUnixFileMode(image, UnixFileMode.None);
+
+        await new SceneShapeCopier(TestShell.Editor).CopyAsync(editor.Scene, new Beutl.Media.PixelSize(1080, 1920), "9:16");
+
+        Assert.That(TestShell.Editor.SelectedTabItem.Value!.Context.Value, Is.SameAs(editor));
+        Assert.That(Directory.GetDirectories(folder), Is.EquivalentTo(before));
+    }
+
     // The page lies in the folder of the project, beside other things. Its video is an element of Beutl's own.
     [AvaloniaTest]
     public async Task A_page_beside_a_project_is_copied_with_the_files_that_it_names()

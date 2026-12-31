@@ -30,7 +30,7 @@ internal static class ScenePageCopier
         }
         catch
         {
-            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+            if (Directory.Exists(sceneFolder)) Directory.Delete(sceneFolder, recursive: true);
             throw;
         }
 
@@ -52,7 +52,7 @@ internal static class ScenePageCopier
         if (files.Any(static file => s_documents.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)))
             files = [.. WebPageFiles.FindNamed(page)];
 
-        string name = Path.GetFileName(from) is { Length: > 0 } own ? own : FolderName, to = Path.Combine(folder, name);
+        string name = Path.GetFileName(from), to = Path.Combine(folder, name);
         for (int number = 2; Path.Exists(to); number++) to = Path.Combine(folder, $"{name} {number}");
         foreach (string file in files.Append(page).Distinct(HtmlCompositionElements.PathComparer))
         {
