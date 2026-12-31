@@ -70,12 +70,12 @@ public sealed class App : Application
     private readonly DecoderRegistry _decoders;
     // The software that is installed while Beutl runs, such as the browser that draws HTML clips.
     private readonly RuntimeComponentManager _components = new();
+    // Tells of the exports that end while the user is in another app.
+    private readonly ExportNotifier _exportNotifier;
     private readonly RuntimeComponentNotifier _componentNotifier;
     private readonly ExtensionComponentRecorder _componentRecorder;
     // Those of the application, which show in the window used last. Each main window has its own.
     private readonly INotificationService _notifications;
-    // Those of the system, for the exports that end while the user is in another app.
-    private readonly ExportNotifier _exportNotifier;
     private readonly AppUpdateController _appUpdateController;
     private readonly ColorPaletteService _colorPalettes = new(Preferences.Default, Preferences.DefaultStore.CanSave);
     private readonly EditorServiceRegistry _appServices;
