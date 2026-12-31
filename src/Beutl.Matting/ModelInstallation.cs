@@ -104,7 +104,12 @@ internal sealed class ModelInstallation
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return GetStatus().State == ModelState.Ready;
+        ModelState state = GetStatus().State;
+        // What had started the download has stopped it, and this still needs it.
+        if (state == ModelState.Missing && (isModelShared || isRuntimeShared))
+            return await InstallAsync(cancellationToken).ConfigureAwait(false);
+
+        return state == ModelState.Ready;
     }
 
     // Loads ONNX Runtime, and gives the folder of the models.

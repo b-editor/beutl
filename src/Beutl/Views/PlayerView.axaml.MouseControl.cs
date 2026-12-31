@@ -3,6 +3,7 @@ using Beutl.Animation;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors;
+using Beutl.Editor.Components.SubjectFraming;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -312,10 +313,11 @@ public partial class PlayerView
 
     private void OnFramePointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        bool isClick = _mouseState is { IsDragging: false };
+        // The end of the press gives the capture back, which forgets the person.
+        PickablePerson? person = _mouseState is { IsDragging: false } ? _pressedPerson : null;
         _mouseState?.OnReleased(e);
         _mouseState = null;
-        PickPressedPerson(isClick);
+        PickPressedPerson(person);
         UpdateSelectionBar();
 
         if (_temporaryHandPlayer is not null && !e.GetCurrentPoint(null).Properties.IsMiddleButtonPressed)

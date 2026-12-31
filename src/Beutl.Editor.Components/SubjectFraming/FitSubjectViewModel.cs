@@ -60,6 +60,7 @@ internal sealed class FitSubjectViewModel : IDisposable
     // Several that are selected are edited through a copy, which is in no scene.
     private Element[] FindElements()
         => _drawable.FindHierarchicalParent<Element>() is not { } element ? []
-            : _scene.Children.Contains(element) ? [element]
+            // In an element with several pictures it is the first one that is moved.
+            : _scene.Children.Contains(element) ? FramedMedia.Find(_scene, element)?.Drawable == _drawable ? [element] : []
             : [.. _selection?.SelectedElements.AsEnumerable() ?? []];
 }

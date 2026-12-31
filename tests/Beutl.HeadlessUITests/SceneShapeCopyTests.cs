@@ -40,6 +40,8 @@ public sealed class SceneShapeCopyTests
     // The person who takes the most of the picture stands at the left, and another one at the right.
     private static readonly PersonBox s_large = new(0.1f, 0.1f, 0.3f, 0.9f, 0.9f);
     private static readonly PersonBox s_small = new(0.7f, 0.4f, 0.1f, 0.5f, 0.8f);
+    // So near to the first one that a square frame shows both.
+    private static readonly PersonBox s_near = new(0.42f, 0.3f, 0.1f, 0.6f, 0.8f);
 
     [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task The_menu_of_the_scene_opens_an_upright_copy_that_follows_the_person()
@@ -116,6 +118,23 @@ public sealed class SceneShapeCopyTests
         host.Element.IsLocked.Value = false;
         Translate(host.Video).X.Value += 10;
         Assert.That(host.Session.FindPeople(host.Element, MediaTime.Zero), Is.Empty, "What was moved by hand is not replaced.");
+    }
+
+    [AvaloniaTest]
+    public async Task A_click_on_somebody_else_in_the_frame_follows_them()
+    {
+        using Host host = await Host.CreateAsync("shape-click", [s_large, s_near], upright: true);
+        host.Editor.Scene.FrameSize.Value = new PixelSize(1080, 1080);
+        host.Choose(await host.WaitForButtonAsync(), FramingWay.WhenNeeded);
+        await host.Session.Running;
+        HeadlessTestHelpers.Render(3);
+
+        AvaPoint at = host.ToWindow(host.Session.FindPeople(host.Element, MediaTime.Zero).Single());
+        host.Window.MouseMove(at);
+        host.Window.MouseDown(at, MouseButton.Left);
+        host.Window.MouseUp(at, MouseButton.Left);
+
+        Assert.That(Translate(host.Video).X.Value, Is.EqualTo((0.5f - s_near.CenterX) * 1920).Within(1));
     }
 
     [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]

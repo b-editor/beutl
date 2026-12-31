@@ -124,7 +124,7 @@ internal sealed class SceneReframer
     private void Place(List<Item> cluster)
     {
         // A band from one side of the frame to the other goes on to reach both, and follows what lies on it.
-        Item[] bands = [.. cluster.Where(item => IsBand(item.Box))];
+        Item[] bands = [.. cluster.Where(item => !item.HasText && IsBand(item.Box))];
         Item[] core = [.. cluster.Except(bands)];
         if (core.Length == 0) core = bands;
 
@@ -232,8 +232,8 @@ internal sealed class SceneReframer
 
         length.SetKeyFrameAnimation(null);
         // The scale of the text applies to its lines too.
-        double scale = GetLayout(text, item.Middle).Scale.CreateMatrix(CreateContext(item.Middle)).M11;
-        length.Value = MathF.Floor((float)(limit / Math.Max(Math.Abs(scale), 0.01)));
+        Matrix matrix = GetLayout(text, item.Middle).Scale.CreateMatrix(CreateContext(item.Middle));
+        length.Value = MathF.Floor((float)(limit / Math.Max(Math.Abs(isVertical ? matrix.M22 : matrix.M11), 0.01)));
     }
 
     // What is seen at the same time and lies on each other, or right below.

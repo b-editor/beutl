@@ -71,11 +71,13 @@ public sealed class PictureFramingTests
         {
             KeyFrames = { Key(0, 120), Key(4, 100) },
         });
+        layout.Translate.Y.Value = 100;
         PictureFraming framing = PictureFraming.Create(element, video, video.FrameFit, s_wide, s_upright)!;
 
         List<WindowKnot> path = keysAtLeast == 2 ? [new(0, 0.02)] : [new(0, 0.02), new(1, 0.4, IsJump: true), new(2, 0.4), new(2.5, 0.02)];
         framing.Write(path, FramingWay.WhenNeeded, s_rate);
 
+        Assert.That(layout.Translate.Y.Value, Is.Zero, "At its smallest the picture is as high as the frame.");
         Assert.That(layout.Translate.X.GetKeyFrameAnimation()!.KeyFrames, keysAtLeast == 2 ? Has.Count.EqualTo(2) : Has.Count.AtLeast(keysAtLeast));
         for (int frame = 0; frame < 120; frame++)
         {

@@ -62,6 +62,12 @@ public partial class PlayerView
         Disposable.Create(() =>
         {
             ShowFraming(null);
+            if (_showsAllPeople)
+            {
+                session.EndPicking();
+                ShowPicking(viewModel, null);
+            }
+
             ShowPersonAt(null);
         }).DisposeWith(_disposables);
     }
@@ -178,12 +184,11 @@ public partial class PlayerView
                 ? viewModel.EditViewModel.GetRequiredService<SubjectFramingSession>().FindPeople(element, viewModel.DisplayedTime)
                 : [];
 
-    // Whom a press was on, once it ends where it began.
-    private void PickPressedPerson(bool isClick)
+    // Whom a press was on that has ended where it began.
+    private void PickPressedPerson(PickablePerson? pressed)
     {
-        PickablePerson? pressed = _pressedPerson;
         _pressedPerson = null;
-        if (!isClick || pressed is null || DataContext is not PlayerViewModel viewModel) return;
+        if (pressed is null || DataContext is not PlayerViewModel viewModel) return;
 
         viewModel.EditViewModel.GetRequiredService<SubjectFramingSession>().Pick(pressed);
         ShowPersonAt(null);

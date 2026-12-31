@@ -173,9 +173,15 @@ internal sealed class PictureFraming
     {
         if (other.HasExpression || other.GetKeyFrameAnimation() != null) return;
 
-        (double start, double length) = Measure(CreateContext(MediaTime.Zero), !IsVertical);
-        double low = Length(_frame, !IsVertical) - Math.Max(start, start + length);
-        double high = -Math.Min(start, start + length);
+        double low = double.MinValue;
+        double high = double.MaxValue;
+        foreach (MediaTime time in FindScaleTimes().Prepend(MediaTime.Zero))
+        {
+            (double start, double length) = Measure(CreateContext(time), !IsVertical);
+            low = Math.Max(low, Length(_frame, !IsVertical) - Math.Max(start, start + length));
+            high = Math.Min(high, -Math.Min(start, start + length));
+        }
+
         if (low <= high) other.Value = (float)Math.Clamp(other.Value, low, high);
     }
 

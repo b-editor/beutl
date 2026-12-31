@@ -669,6 +669,29 @@ public class TranscriptTabTests
         await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus().State == SpeechModelState.Missing);
     }
 
+    [AvaloniaTest]
+    public async Task CanceledDownload_GoesOnForAnotherThatNeedsIt()
+    {
+        await using Host host = await Host.OpenAsync();
+        int requests = 0;
+        using TranscriptionService service = host.CreateService(() => new Silent(() => Interlocked.Increment(ref requests)));
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        Task<bool> stopped = service.InstallModelAsync(first.Token);
+        Task<bool> needed = service.InstallModelAsync(second.Token);
+        // ONNX Runtime and the model.
+        await HeadlessTestHelpers.WaitUntilAsync(() => Volatile.Read(ref requests) == 2);
+
+        first.Cancel();
+        await HeadlessTestHelpers.WaitUntilAsync(() => stopped.IsCanceled);
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => needed.IsCompleted || Volatile.Read(ref requests) == 4);
+        Assert.That(needed.IsCompleted, Is.False);
+        second.Cancel();
+        await HeadlessTestHelpers.WaitUntilAsync(() => needed.IsCanceled);
+        await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus().State == SpeechModelState.Missing);
+    }
+
     private sealed class Broken : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -676,10 +699,11 @@ public class TranscriptTabTests
     }
 
     // A server that never answers.
-    private sealed class Silent : HttpMessageHandler
+    private sealed class Silent(Action? onRequest = null) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            onRequest?.Invoke();
             await Task.Delay(Timeout.Infinite, cancellationToken);
             throw new InvalidOperationException();
         }

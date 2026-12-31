@@ -45,7 +45,10 @@ public sealed class SceneReframerTests
     [Test]
     public void A_text_goes_to_where_no_app_covers_it_and_wraps_there()
     {
+        // As wide as the frame.
         TextBlock title = Text("The people who cross the border", 104, y: -380);
+        title.LetterSpacing.Value = 20;
+        Assert.That(Box(title).Width, Is.GreaterThan(1900));
         TextBlock line = Text("Short", 60, y: 400, layer: 1);
 
         Reframe();

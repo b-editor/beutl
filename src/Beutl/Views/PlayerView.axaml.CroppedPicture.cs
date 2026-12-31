@@ -49,6 +49,7 @@ public partial class PlayerView
         // Reading a picture is not for every step while one looks for a place.
         changes.Merge(viewModel.AfterRendered.Select(static _ => 0))
             .Merge(viewModel.IsPlaying.Select(static _ => 0))
+            .Merge(viewModel.AreEditingHandlesShown.Select(static _ => 0))
             .Throttle(s_croppedPictureDelay)
             .ObserveOnUIDispatcher()
             .Subscribe(_ => ShowCroppedPicture(viewModel))
