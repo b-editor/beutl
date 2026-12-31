@@ -10,6 +10,7 @@ namespace Beutl.Media;
 public sealed class SpeedIntegrator : IDisposable
 {
     private static readonly double s_relativeTolerance = Math.ScaleB(1d, -20);
+    private static readonly double s_farthest = long.MaxValue / 2d / MediaTime.FlicksPerSecond;
 
     private readonly Action? _invalidateCallback;
     private KeyFrameAnimation<float>? _trackedAnimation;
@@ -127,7 +128,8 @@ public sealed class SpeedIntegrator : IDisposable
         double area = from < to
             ? curve.Integrate(from.Flicks, to.Flicks)
             : -curve.Integrate(to.Flicks, from.Flicks);
-        return MediaTime.FromSeconds(area / MediaTime.FlicksPerSecond);
+        // The longest times there are, at more than 100 %, reach further than a time can say.
+        return MediaTime.FromSeconds(Math.Clamp(area / MediaTime.FlicksPerSecond, -s_farthest, s_farthest));
     }
 
     private Curve BuildCurve(KeyFrameAnimation<float> animation, KeySnapshot[] keys)
