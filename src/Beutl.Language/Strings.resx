@@ -1892,6 +1892,30 @@
   <data name="PlayPause_Description" xml:space="preserve">
     <value>Switches between play and pause.</value>
   </data>
+  <data name="RenderAndPlay" xml:space="preserve">
+    <value>Render and Play</value>
+  </data>
+  <data name="RenderAndPlay_Description" xml:space="preserve">
+    <value>Render the selected range, the time of the selected elements, or the rest of the scene first, and then play it without skipping frames</value>
+  </data>
+  <data name="RenderAndPlay_Progress" xml:space="preserve">
+    <value>Rendering {0}/{1}</value>
+  </data>
+  <data name="RenderAndPlay_SecondsLeft" xml:space="preserve">
+    <value>{0} s left</value>
+  </data>
+  <data name="RenderAndPlay_MinutesLeft" xml:space="preserve">
+    <value>{0} min left</value>
+  </data>
+  <data name="RenderAndPlay_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="RenderAndPlay_PlaysUntil" xml:space="preserve">
+    <value>Plays up to {0}</value>
+  </data>
+  <data name="RenderAndPlay_MemoryLimit" xml:space="preserve">
+    <value>Memory limit reached</value>
+  </data>
   <data name="MoveToNext" xml:space="preserve">
     <value>Move to Next Frame</value>
   </data>

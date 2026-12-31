@@ -23,6 +23,7 @@ public partial class PlayerViewModel
 
     internal void BeginReview(Review review)
     {
+        CancelRendering();
         EndEffectComparison();
         StopPuppetPinPlacement();
         FinishMatteTools();

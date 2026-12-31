@@ -1892,6 +1892,30 @@
   <data name="PlayPause_Description" xml:space="preserve">
     <value>Oynatma ile duraklatma arasında geçiş yapar.</value>
   </data>
+  <data name="RenderAndPlay" xml:space="preserve">
+    <value>İşle ve Oynat</value>
+  </data>
+  <data name="RenderAndPlay_Description" xml:space="preserve">
+    <value>Önce seçili aralığı, seçili öğelerin süresini veya sahnenin geri kalanını işler, sonra kare atlamadan oynatır</value>
+  </data>
+  <data name="RenderAndPlay_Progress" xml:space="preserve">
+    <value>İşleniyor {0}/{1}</value>
+  </data>
+  <data name="RenderAndPlay_SecondsLeft" xml:space="preserve">
+    <value>{0} sn kaldı</value>
+  </data>
+  <data name="RenderAndPlay_MinutesLeft" xml:space="preserve">
+    <value>{0} dk kaldı</value>
+  </data>
+  <data name="RenderAndPlay_Cancel" xml:space="preserve">
+    <value>İptal</value>
+  </data>
+  <data name="RenderAndPlay_PlaysUntil" xml:space="preserve">
+    <value>{0} konumuna kadar oynatılır</value>
+  </data>
+  <data name="RenderAndPlay_MemoryLimit" xml:space="preserve">
+    <value>Bellek sınırına ulaşıldı</value>
+  </data>
   <data name="MoveToNext" xml:space="preserve">
     <value>Sonraki kareye git</value>
   </data>

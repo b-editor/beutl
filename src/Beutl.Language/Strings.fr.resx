@@ -1892,6 +1892,30 @@
   <data name="PlayPause_Description" xml:space="preserve">
     <value>Bascule entre lecture et pause.</value>
   </data>
+  <data name="RenderAndPlay" xml:space="preserve">
+    <value>Effectuer le rendu et lire</value>
+  </data>
+  <data name="RenderAndPlay_Description" xml:space="preserve">
+    <value>Effectue d’abord le rendu de la plage sélectionnée, de la durée des éléments sélectionnés ou du reste de la scène, puis le lit sans sauter d’images</value>
+  </data>
+  <data name="RenderAndPlay_Progress" xml:space="preserve">
+    <value>Rendu {0}/{1}</value>
+  </data>
+  <data name="RenderAndPlay_SecondsLeft" xml:space="preserve">
+    <value>{0} s restantes</value>
+  </data>
+  <data name="RenderAndPlay_MinutesLeft" xml:space="preserve">
+    <value>{0} min restantes</value>
+  </data>
+  <data name="RenderAndPlay_Cancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="RenderAndPlay_PlaysUntil" xml:space="preserve">
+    <value>Lecture jusqu’à {0}</value>
+  </data>
+  <data name="RenderAndPlay_MemoryLimit" xml:space="preserve">
+    <value>Limite de mémoire atteinte</value>
+  </data>
   <data name="MoveToNext" xml:space="preserve">
     <value>Aller à l'image suivante</value>
   </data>

@@ -1887,6 +1887,30 @@
   <data name="PlayPause_Description" xml:space="preserve">
     <value>再生/一時停止を切り替えます。</value>
   </data>
+  <data name="RenderAndPlay" xml:space="preserve">
+    <value>レンダリングして再生</value>
+  </data>
+  <data name="RenderAndPlay_Description" xml:space="preserve">
+    <value>選んだ範囲、選んだ要素の時間、または再生ヘッドから後ろを先にレンダリングし、コマを飛ばさずに再生します</value>
+  </data>
+  <data name="RenderAndPlay_Progress" xml:space="preserve">
+    <value>レンダリング中 {0}/{1}</value>
+  </data>
+  <data name="RenderAndPlay_SecondsLeft" xml:space="preserve">
+    <value>あと{0}秒</value>
+  </data>
+  <data name="RenderAndPlay_MinutesLeft" xml:space="preserve">
+    <value>あと{0}分</value>
+  </data>
+  <data name="RenderAndPlay_Cancel" xml:space="preserve">
+    <value>中止</value>
+  </data>
+  <data name="RenderAndPlay_PlaysUntil" xml:space="preserve">
+    <value>{0} まで再生できます</value>
+  </data>
+  <data name="RenderAndPlay_MemoryLimit" xml:space="preserve">
+    <value>メモリの上限です</value>
+  </data>
   <data name="MoveToNext" xml:space="preserve">
     <value>次のフレームへ移動</value>
   </data>

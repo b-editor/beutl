@@ -2795,6 +2795,7 @@ editor.previousKeyFrame
 editor.previousMarker
 editor.recordNarration
 editor.renameMarker
+editor.renderAndPlay
 editor.seekEnd
 editor.seekStart
 editor.selectPreviewCameraTool

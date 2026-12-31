@@ -1742,6 +1742,30 @@
   <data name="PlayPause_Description" xml:space="preserve">
     <value>Alterna entre reproducir y pausar.</value>
   </data>
+  <data name="RenderAndPlay" xml:space="preserve">
+    <value>Renderizar y reproducir</value>
+  </data>
+  <data name="RenderAndPlay_Description" xml:space="preserve">
+    <value>Renderiza primero el rango seleccionado, el tiempo de los elementos seleccionados o el resto de la escena, y después lo reproduce sin saltar fotogramas</value>
+  </data>
+  <data name="RenderAndPlay_Progress" xml:space="preserve">
+    <value>Renderizando {0}/{1}</value>
+  </data>
+  <data name="RenderAndPlay_SecondsLeft" xml:space="preserve">
+    <value>Quedan {0} s</value>
+  </data>
+  <data name="RenderAndPlay_MinutesLeft" xml:space="preserve">
+    <value>Quedan {0} min</value>
+  </data>
+  <data name="RenderAndPlay_Cancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="RenderAndPlay_PlaysUntil" xml:space="preserve">
+    <value>Se reproduce hasta {0}</value>
+  </data>
+  <data name="RenderAndPlay_MemoryLimit" xml:space="preserve">
+    <value>Límite de memoria alcanzado</value>
+  </data>
   <data name="MoveToNext" xml:space="preserve">
     <value>Mover al fotograma siguiente</value>
   </data>

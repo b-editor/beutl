@@ -94,6 +94,7 @@ public sealed partial class FrameCacheManager : IDisposable
     // 再生中のフレーム
     public int CurrentFrame { get; set; }
 
+    // Whether frames are kept as they are shown. Those that Keep was asked for are kept, and given, either way.
     public bool IsEnabled { get; set; }
 
     public PixelSize FrameSize { get; }
@@ -123,14 +124,21 @@ public sealed partial class FrameCacheManager : IDisposable
     // this frame, it may show what that one replaced and is not added. Invalidations of other frames do not keep it out,
     // here or while it is encoded.
     internal void Add(int frame, Ref<Bitmap> bitmap, PreviewRenderDiagnostics diagnostics, int? invalidations = null)
+        => Add(frame, bitmap, diagnostics, invalidations, always: false);
+
+    // Adds a frame that was rendered to be played later, also while frames are not kept as they are shown.
+    internal void Keep(int frame, Ref<Bitmap> bitmap, PreviewRenderDiagnostics diagnostics, int invalidations)
+        => Add(frame, bitmap, diagnostics, invalidations, always: true);
+
+    private void Add(int frame, Ref<Bitmap> bitmap, PreviewRenderDiagnostics diagnostics, int? invalidations, bool always)
     {
-        if (!IsEnabled || _isDisposed) return;
+        if (!(IsEnabled || always) || _isDisposed) return;
 
         FrameCacheOptions options;
         int expectedInvalidations;
         lock (_lock)
         {
-            if (_isDisposed || !IsEnabled) return;
+            if (_isDisposed || !(IsEnabled || always)) return;
             if (invalidations.HasValue && IsInvalidatedSince(frame, invalidations.Value)) return;
             expectedInvalidations = invalidations ?? _invalidations;
             options = _options;
@@ -144,7 +152,7 @@ public sealed partial class FrameCacheManager : IDisposable
         lock (_lock)
         {
             if (_isDisposed
-                || !IsEnabled
+                || !(IsEnabled || always)
                 || !_options.ProducesSameCacheData(options)
                 || IsInvalidatedSince(frame, expectedInvalidations))
             {
@@ -310,7 +318,7 @@ public sealed partial class FrameCacheManager : IDisposable
         int frame, [MaybeNullWhen(false)] out Ref<Bitmap> bitmap, out PreviewRenderDiagnostics diagnostics)
     {
         diagnostics = default;
-        if (!IsEnabled || _isDisposed)
+        if (_isDisposed)
         {
             bitmap = null;
             return false;
@@ -350,6 +358,58 @@ public sealed partial class FrameCacheManager : IDisposable
         finally
         {
             payload.Release();
+        }
+    }
+
+    // Whether the frame can be shown without rendering it.
+    internal bool Contains(int frame)
+    {
+        lock (_lock)
+            return _entries.TryGetValue(frame, out CacheEntry? entry) && !entry.IsStale;
+    }
+
+    internal int CountMissing(int start, int end)
+    {
+        lock (_lock)
+            return end - start - GetRange(_entries, start, end).Count(static item => !item.Value.IsStale);
+    }
+
+    // Makes the kept frames of the range the last ones that go when something needs room, and of these the first one goes last.
+    internal void Refresh(int start, int end)
+    {
+        lock (_lock)
+        {
+            foreach ((int frame, CacheEntry entry) in GetRange(_entries, start, end).Reverse())
+            {
+                if (entry.IsLocked)
+                    continue;
+
+                _evictionOrder.Remove((entry.AccessSequence, frame));
+                entry.Refresh();
+                _evictionOrder.Add((entry.AccessSequence, frame));
+            }
+        }
+    }
+
+    // Whether the frame, which takes so many bytes, fits without dropping one of those from start up to it. All others go for it,
+    // but not the locked ones.
+    internal bool HasRoomFor(int start, int frame, long bytes)
+        => _budget?.HasRoomFor(this, start, frame, bytes) ?? CalculateByteCountBeside(start, frame) + bytes <= _maxSize.Value;
+
+    internal long CalculateLockedByteCount()
+    {
+        lock (_lock)
+            return _totalSize - _size;
+    }
+
+    // What the locked frames and those from start up to the frame take, without what the frame itself has now.
+    internal long CalculateByteCountBeside(int start, int frame)
+    {
+        lock (_lock)
+        {
+            long replaced = _entries.TryGetValue(frame, out CacheEntry? entry) && entry.IsLocked ? entry.ByteCount : 0;
+            return _totalSize - _size - replaced
+                + GetRange(_entries, start, frame).Where(static item => !item.Value.IsLocked).Sum(static item => (long)item.Value.ByteCount);
         }
     }
 

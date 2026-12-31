@@ -176,6 +176,9 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         IsRippleEnabled.Subscribe(b => editorConfig.IsRippleEnabled.Value = b)
             .DisposeWith(_disposables);
 
+        RenderAndPlay = new ReactiveCommandSlim()
+            .WithSubscribe(() => EditorContext.GetService<IPreviewPlayer>()?.RenderAndPlay());
+
         DeleteAllFrameCache = new ReactiveCommandSlim()
             .WithSubscribe(() =>
             {
@@ -418,6 +421,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     public ReactiveCommandSlim GoToPreviousGap { get; }
 
     public IListProperty<SceneMarker> Markers => Scene.Markers;
+
+    internal ReactiveCommandSlim RenderAndPlay { get; }
 
     public ReactiveCommandSlim DeleteAllFrameCache { get; }
 

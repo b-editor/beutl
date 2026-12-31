@@ -296,6 +296,20 @@ public class FrameCacheManagerTests
     }
 
     [Test]
+    public void ALockedFrame_NeedsNoMoreRoomToBeRenderedAgain()
+    {
+        using FrameCacheManager manager = NewManager(
+            new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA), EntryBytes * 2);
+
+        Add(manager, 0);
+        Add(manager, 1);
+        manager.Lock(0, 2);
+
+        Assert.That(manager.HasRoomFor(0, 1, EntryBytes), Is.True);
+        Assert.That(manager.HasRoomFor(0, 2, EntryBytes), Is.False);
+    }
+
+    [Test]
     public void ReRenderingALockedFrame_RefreshesThePicture([Values] bool invalidate)
     {
         using FrameCacheManager manager = NewManager(

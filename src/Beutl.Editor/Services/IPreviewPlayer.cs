@@ -50,6 +50,11 @@ public interface IPreviewPlayer
     {
     }
 
+    // Renders the selected range before it is played, or the time of the selected elements, or the scene from the playhead on.
+    internal void RenderAndPlay()
+    {
+    }
+
     // Plays from the playhead to end, neither within the range that is looped nor again from the start, and says once it is over
     // whether it got there: not when it was paused on the way.
     internal Task<bool> PlayUntilAsync(MediaTime end)

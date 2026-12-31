@@ -21,6 +21,7 @@ public partial class PlayerViewModel
 
     public void ShuttleStop()
     {
+        CancelRendering();
         _isShuttling = false;
         if (IsPlaying.Value)
         {
@@ -176,7 +177,7 @@ public partial class PlayerViewModel
             bool forward = direction == ViewModels.PlaybackDirection.Forward;
             bool looping = IsLoopEnabled.Value;
             if (!looping) selectedPass = null;
-            else if (firstTick) selectedPass = GetSelectedLoopRange(scene, rate);
+            else if (firstTick) selectedPass = GetSelectedRange(scene, rate);
             bool firstStep = firstTick;
             firstTick = false;
 
@@ -213,7 +214,7 @@ public partial class PlayerViewModel
                 }
                 else
                 {
-                    selectedPass = GetSelectedLoopRange(scene, rate);
+                    selectedPass = GetSelectedRange(scene, rate);
                     range = GetBounds();
                     next = forward ? range.Start : range.Last;
                 }

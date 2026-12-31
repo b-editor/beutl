@@ -1892,6 +1892,30 @@
   <data name="PlayPause_Description" xml:space="preserve">
     <value>Переключает между воспроизведением и паузой.</value>
   </data>
+  <data name="RenderAndPlay" xml:space="preserve">
+    <value>Отрендерить и воспроизвести</value>
+  </data>
+  <data name="RenderAndPlay_Description" xml:space="preserve">
+    <value>Сначала рендерит выбранный диапазон, время выбранных элементов или остаток сцены, а затем воспроизводит без пропуска кадров</value>
+  </data>
+  <data name="RenderAndPlay_Progress" xml:space="preserve">
+    <value>Рендеринг {0}/{1}</value>
+  </data>
+  <data name="RenderAndPlay_SecondsLeft" xml:space="preserve">
+    <value>Осталось {0} с</value>
+  </data>
+  <data name="RenderAndPlay_MinutesLeft" xml:space="preserve">
+    <value>Осталось {0} мин</value>
+  </data>
+  <data name="RenderAndPlay_Cancel" xml:space="preserve">
+    <value>Отмена</value>
+  </data>
+  <data name="RenderAndPlay_PlaysUntil" xml:space="preserve">
+    <value>Воспроизведение до {0}</value>
+  </data>
+  <data name="RenderAndPlay_MemoryLimit" xml:space="preserve">
+    <value>Достигнут предел памяти</value>
+  </data>
   <data name="MoveToNext" xml:space="preserve">
     <value>К следующему кадру</value>
   </data>

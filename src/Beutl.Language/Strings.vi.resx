@@ -1892,6 +1892,30 @@
   <data name="PlayPause_Description" xml:space="preserve">
     <value>Chuyển đổi giữa phát và tạm dừng.</value>
   </data>
+  <data name="RenderAndPlay" xml:space="preserve">
+    <value>Kết xuất và phát</value>
+  </data>
+  <data name="RenderAndPlay_Description" xml:space="preserve">
+    <value>Kết xuất trước phạm vi đã chọn, khoảng thời gian của các phần tử đã chọn hoặc phần còn lại của cảnh, rồi phát mà không bỏ khung hình</value>
+  </data>
+  <data name="RenderAndPlay_Progress" xml:space="preserve">
+    <value>Đang kết xuất {0}/{1}</value>
+  </data>
+  <data name="RenderAndPlay_SecondsLeft" xml:space="preserve">
+    <value>Còn {0} giây</value>
+  </data>
+  <data name="RenderAndPlay_MinutesLeft" xml:space="preserve">
+    <value>Còn {0} phút</value>
+  </data>
+  <data name="RenderAndPlay_Cancel" xml:space="preserve">
+    <value>Hủy</value>
+  </data>
+  <data name="RenderAndPlay_PlaysUntil" xml:space="preserve">
+    <value>Phát đến {0}</value>
+  </data>
+  <data name="RenderAndPlay_MemoryLimit" xml:space="preserve">
+    <value>Đã đạt giới hạn bộ nhớ</value>
+  </data>
   <data name="MoveToNext" xml:space="preserve">
     <value>Đến khung hình tiếp theo</value>
   </data>

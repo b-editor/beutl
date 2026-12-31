@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Beutl.Controls;
 using Beutl.ViewModels;
 using Dock.Avalonia.Controls;
@@ -11,6 +12,7 @@ public sealed partial class EditView : UserControl
     public EditView()
     {
         InitializeComponent();
+        AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
         DockControl.PropertyChanged += (_, e) =>
         {
             // Another layout is in place at once and fades in there.
@@ -21,6 +23,16 @@ public sealed partial class EditView : UserControl
                 UiMotion.FadeIn(DockControl, UiMotion.Fast);
             }
         };
+    }
+
+    // Before the parts of the editor, which have uses of their own for Escape.
+    private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None
+            && DataContext is EditViewModel editor && editor.Player.TryCancelRendering())
+        {
+            e.Handled = true;
+        }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

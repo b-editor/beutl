@@ -1892,6 +1892,30 @@
   <data name="PlayPause_Description" xml:space="preserve">
     <value>Przełącza między odtwarzaniem a wstrzymaniem.</value>
   </data>
+  <data name="RenderAndPlay" xml:space="preserve">
+    <value>Renderuj i odtwórz</value>
+  </data>
+  <data name="RenderAndPlay_Description" xml:space="preserve">
+    <value>Najpierw renderuje zaznaczony zakres, czas zaznaczonych elementów lub resztę sceny, a potem odtwarza bez pomijania klatek</value>
+  </data>
+  <data name="RenderAndPlay_Progress" xml:space="preserve">
+    <value>Renderowanie {0}/{1}</value>
+  </data>
+  <data name="RenderAndPlay_SecondsLeft" xml:space="preserve">
+    <value>Pozostało {0} s</value>
+  </data>
+  <data name="RenderAndPlay_MinutesLeft" xml:space="preserve">
+    <value>Pozostało {0} min</value>
+  </data>
+  <data name="RenderAndPlay_Cancel" xml:space="preserve">
+    <value>Anuluj</value>
+  </data>
+  <data name="RenderAndPlay_PlaysUntil" xml:space="preserve">
+    <value>Odtwarzanie do {0}</value>
+  </data>
+  <data name="RenderAndPlay_MemoryLimit" xml:space="preserve">
+    <value>Osiągnięto limit pamięci</value>
+  </data>
   <data name="MoveToNext" xml:space="preserve">
     <value>Przejdź do następnej klatki</value>
   </data>

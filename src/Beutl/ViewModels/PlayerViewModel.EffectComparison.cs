@@ -90,6 +90,12 @@ public partial class PlayerViewModel : IEffectComparisonSelection
     internal void HandleEscape(KeyEventArgs e)
     {
         if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None) return;
+        if (TryCancelRendering())
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (_review is { } review)
             review.Exit();
         else if (IsEffectComparisonActive.Value)

@@ -35,12 +35,12 @@ internal sealed partial class AppRuntime
             _ = PauseAsync(editor);
     }
 
-    // Not by IsPlaying, which is false for a moment between two rounds of a loop.
+    // Not by IsPlaying, which is false for a moment between two rounds of a loop. One that renders is about to play.
     private EditViewModel[] FindPlaying()
         => [.. _windows.SelectMany(static window => window.EditorService.AllTabItems)
             .Select(static tab => tab.Context.Value)
             .OfType<EditViewModel>()
-            .Where(static editor => !editor.IsDisposingOrDisposed && editor.Player.IsPlaybackActive)];
+            .Where(static editor => !editor.IsDisposingOrDisposed && (editor.Player.IsPlaybackActive || editor.Player.IsRendering))];
 
     // Every editor of a main window is in that window, also one whose scene it does not show now, except for those of scenes in
     // windows of their own.

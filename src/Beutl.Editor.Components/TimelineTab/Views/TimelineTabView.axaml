@@ -72,6 +72,11 @@
                                Offset="{Binding #ContentScroll.Offset, Mode=OneWay}">
                 <ecv:TimelineScale.ContextFlyout>
                     <ui:FAMenuFlyout>
+                        <ui:FAMenuFlyoutItem x:Name="RenderAndPlayItem"
+                                             usage:UsageTracking.Feature="Timeline.RenderAndPlay"
+                                             Command="{Binding RenderAndPlay}"
+                                             Text="{x:Static lang:Strings.RenderAndPlay}" />
+                        <ui:FAMenuFlyoutSeparator />
                         <ui:FAMenuFlyoutItem Click="SearchMarkers_Click"
                                              Text="{x:Static lang:Strings.MarkerSearch_Title}" />
                         <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.DeleteAllFrameCache"

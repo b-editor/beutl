@@ -35,6 +35,7 @@ public sealed partial class SceneEditorExtension
     internal const string CompareFilterEffectCommandId = "editor.compareFilterEffect";
     internal const string TogglePreviewFrameOnlyCommandId = "editor.togglePreviewFrameOnly";
     internal const string ExportCommandId = "editor.export";
+    internal const string RenderAndPlayCommandId = "editor.renderAndPlay";
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
     [
@@ -44,6 +45,8 @@ public sealed partial class SceneEditorExtension
             CanExecuteOn = (editor, execution) => !execution.IsFromTextInput && CanRun(editor.Player.PlayPause),
             ExecuteOnAsync = (editor, _) => editor.Player.PlayPause.ExecuteAsync()
         },
+        PlayerCommand(RenderAndPlayCommandId, Strings.RenderAndPlay, Strings.RenderAndPlay_Description,
+            [new("Shift+Space")], player => player.RenderAndPlay),
         new ContextCommandDefinition<EditViewModel>(ExportCommandId, ExportStrings.Command, ExportStrings.Command_Description,
             [new("Ctrl+E"), new("Cmd+E", OSPlatform.OSX)])
         {

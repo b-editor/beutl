@@ -561,7 +561,8 @@ public partial class PlayerViewModel
         using var placement = stage is not null && FindEditingGraph(stage) is { } graph
             ? EffectEditingPlacement.Begin(stage, graph)
             : null;
-        useCache &= placement is null;
+        // What was only rendered to be played can be smaller than the frame, so it does not take its place in a paused preview.
+        useCache &= placement is null && cacheManager.IsEnabled;
         int invalidations = cacheManager.Invalidations;
         CompositionFrame compositionFrame = EvaluatePreviewFrame(renderer, time, disabledEffects);
         if (useCache && cacheManager.TryGetWithDiagnostics(frame, out var cache, out diagnostics))
@@ -584,7 +585,7 @@ public partial class PlayerViewModel
             graphEditingFrame = new GraphEditingFrame(stage!, time, placement.GetTransform());
         using var bitmap = Ref<Bitmap>.Create(renderer.Snapshot());
         // Onion skin, comparison and an editing stage bypass the normal frame cache.
-        if (useCache && cacheManager.IsEnabled)
+        if (useCache)
         {
             // An edit during the render asks for another one, which must not find this frame.
             cacheManager.Add(frame, bitmap, diagnostics, invalidations);

@@ -1892,6 +1892,30 @@
   <data name="PlayPause_Description" xml:space="preserve">
     <value>Wechselt zwischen Wiedergabe und Pause.</value>
   </data>
+  <data name="RenderAndPlay" xml:space="preserve">
+    <value>Rendern und wiedergeben</value>
+  </data>
+  <data name="RenderAndPlay_Description" xml:space="preserve">
+    <value>Rendert zuerst den ausgewählten Bereich, die Zeit der ausgewählten Elemente oder den Rest der Szene und gibt ihn dann ohne ausgelassene Bilder wieder</value>
+  </data>
+  <data name="RenderAndPlay_Progress" xml:space="preserve">
+    <value>Rendern {0}/{1}</value>
+  </data>
+  <data name="RenderAndPlay_SecondsLeft" xml:space="preserve">
+    <value>Noch {0} s</value>
+  </data>
+  <data name="RenderAndPlay_MinutesLeft" xml:space="preserve">
+    <value>Noch {0} min</value>
+  </data>
+  <data name="RenderAndPlay_Cancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="RenderAndPlay_PlaysUntil" xml:space="preserve">
+    <value>Wiedergabe bis {0}</value>
+  </data>
+  <data name="RenderAndPlay_MemoryLimit" xml:space="preserve">
+    <value>Speichergrenze erreicht</value>
+  </data>
   <data name="MoveToNext" xml:space="preserve">
     <value>Zum nächsten Frame</value>
   </data>
