@@ -51,7 +51,7 @@ internal static partial class SlippableMedia
         {
             (int First, int Last)[] spans = [.. element.Objects.OfType<PortalObject>().Where(static portal => portal.IsEnabled.Value)
                 .Select(portal => portal.GetInputLayerSpan(portal.Count.Evaluate(_context)))];
-            return _scene.Children.Any(other => other != played && other != element && other.IsEnabled.Value
+            return _scene.Children.Any(other => other != played && other != element && other.IsEnabled.Value && other.IsVisibleInOutput.Value
                 && spans.Any(span => other.ZIndex.Value >= span.First && other.ZIndex.Value <= span.Last)
                 && other.Range.Intersect(range) is { IsEmpty: false } shown
                 && (other.ZIndex.Value < played.ZIndex.Value || shown.Start < played.Range.Start || shown.End > played.Range.End)
@@ -61,6 +61,7 @@ internal static partial class SlippableMedia
         private List<Node> Evaluate(Element element, IList<Element> elements)
         {
             var flow = new List<Node>();
+            if (!element.IsVisibleInOutput.Value) return flow;
             foreach (EngineObject obj in element.Objects)
             {
                 if (!obj.IsEnabled.Value) continue;

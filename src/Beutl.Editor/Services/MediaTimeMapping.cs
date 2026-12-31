@@ -618,10 +618,12 @@ internal sealed partial class MediaTimeMapping
             MediaTime durationFront = moved is null ? _targetClock.GetRange(front).Duration
                 : moved > MediaTime.Zero ? moved.Value : target.Duration;
 
-            // The clip as it is now, told as one that plays on: nothing changes when these three are written into it.
-            MediaTime played = PlaysOn ? _played : _reverse ? MediaTime.Zero : _gridOffset;
+            // The clip as it is now, told as one that plays on: nothing changes when these three are written into it. A loop and a held
+            // first frame count from where this clip starts, so what an earlier cut left for the frame rate is no part of them.
+            MediaTime grid = !PlaysOn && (_loop || _holdFirst) ? MediaTime.Zero : _gridOffset;
+            MediaTime played = PlaysOn ? _played : _reverse ? MediaTime.Zero : grid;
             MediaTime duration = _uncutDuration > MediaTime.Zero ? _uncutDuration
-                : PlaysOn ? target.Duration : target.Duration + _gridOffset;
+                : PlaysOn ? target.Duration : target.Duration + grid;
             MediaTime toElapsed = _offset - (_adjust ? target.Start : owner.Start);
             MediaTime toElapsedBack = _offset - (_adjust ? target.Start + targetMove : ownerBack);
             Interval Whole(Interval times) => Play(times.Shift(toElapsed), owner.Start).Shift(played - _played);
@@ -638,7 +640,7 @@ internal sealed partial class MediaTimeMapping
                     : uncut - Speed(elapsedBack, ownerBack);
             MediaTime position = WithinTarget(new Interval(uncut, uncut), duration).Min;
             MediaTime restarted = WithinTarget(new Interval(uncut - playedBack, uncut - playedBack), durationBack).Min;
-            MediaTime plainMove = position - _gridOffset - restarted;
+            MediaTime plainMove = position - grid - restarted;
 
             bool dependsOnLength = _reverse || _loop || _holdFirst || _holdLast || _controller.Reverse.HasExpression
                 || _controller.Loop.HasExpression || _controller.HoldFirstFrame.HasExpression || _controller.HoldLastFrame.HasExpression;
@@ -653,7 +655,7 @@ internal sealed partial class MediaTimeMapping
             bool changesFront = dependsOnLength && durationFront != target.Duration && !StaysInside(frontTimes, played, durationFront)
                 && !hasOthers(front);
             if (changesFront && (_played, _uncutDuration) != (played, duration))
-                cuts.Add(new ControllerCut(_controller, IsFront: true, played, duration, _gridOffset));
+                cuts.Add(new ControllerCut(_controller, IsFront: true, played, duration, grid));
 
             bool keepsSceneTime = _link.KeepsSceneTime || _link.IsOther;
             bool playsOn = PlaysOn || _link.IsFixed
@@ -669,7 +671,7 @@ internal sealed partial class MediaTimeMapping
             {
                 bool keepsLength = _link.IsOther && targetMove == MediaTime.Zero;
                 cuts.Add(new ControllerCut(_controller, IsFront: false, playedBack, keepsLength ? _uncutDuration : duration,
-                    Add(_gridOffset, move), waits ? behind : null));
+                    Add(grid, move), waits ? behind : null));
             }
             else if (waits)
             {

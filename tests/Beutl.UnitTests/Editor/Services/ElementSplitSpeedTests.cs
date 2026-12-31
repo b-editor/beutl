@@ -1546,9 +1546,29 @@ public sealed class ElementSplitSpeedTests
         Assert.That(ComposedPosition(later).ToSeconds(), Is.EqualTo(uncut.ToSeconds()).Within(0.01));
     }
 
-    // A portal can bring in one clip after the other. Those that were not cut play as before (#6601).
+    // What a cut leaves for the frame rate is no part of a loop or a hold that the piece gets afterwards.
     [Test]
-    public void Split_ControllerOfClipsInARow_LeavesTheOthersAsTheyAre([Values("reverse", "last", "speed 50")] string kind)
+    public void Split_PieceThatWasGivenALoopOrAHold_PlaysOnAsItWas([Values] bool loops)
+    {
+        var controller = new DrawableTimeController { FrameRate = { Value = 4 } };
+        Element element = AddVideoUnder(controller);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 0, 120, new Rational(30));
+        _service.Split(_harness.Scene, [element], times[45]);
+        DrawableTimeController back = BackObject<DrawableTimeController>(Back());
+        back.OffsetPosition.Value = MediaTime.FromSeconds(loops ? 0 : -1);
+        back.Speed.Value = loops ? 200 : 100;
+        back.Loop.Value = loops;
+        back.HoldFirstFrame.Value = !loops;
+        double[] before = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [Back()], times[90]);
+
+        Assert.That(VideoPositions(times), Is.EqualTo(before).Within(1e-6));
+    }
+
+    // A portal can bring in one clip after the other. Those that were not cut play as before (#6601). One that is hidden is not played.
+    [Test]
+    public void Split_ControllerOfClipsInARow_LeavesTheOthersAsTheyAre([Values("reverse", "last", "speed 50")] string kind, [Values] bool hidden)
     {
         PutSceneInAProject();
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(8));
@@ -1563,10 +1583,21 @@ public sealed class ElementSplitSpeedTests
         Element[] clips = [.. new[] { (1, 1), (2, 4), (6, 3) }.Select(clip =>
             _harness.AddElement(MediaTime.FromSeconds(clip.Item1), MediaTime.FromSeconds(clip.Item2), 1))];
         foreach (Element clip in clips) clip.AddObject(CreateGroupedVideo(offset: 5));
+        Element cut = clips[1];
         MediaTime[] times = [.. FramesFrom(MediaTime.FromSeconds(1), 0, 30, new Rational(30)), .. FramesFrom(MediaTime.FromSeconds(6), 0, 90, new Rational(30))];
+        if (hidden)
+        {
+            foreach (Element clip in clips[1..]) _harness.Scene.Children.Remove(clip);
+            clips[0].Length.Value = MediaTime.FromSeconds(6);
+            clips[0].ZIndex.Value = 2;
+            cut = _harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(4), 1);
+            cut.AddObject(CreateGroupedVideo());
+            cut.IsVisibleInOutput.Value = false;
+            times = FramesFrom(MediaTime.FromSeconds(1), 0, 90, new Rational(30));
+        }
         double[] uncut = VideoPositions(times);
 
-        _service.Split(_harness.Scene, [element, clips[1]], MediaTime.FromSeconds(4));
+        _service.Split(_harness.Scene, [element, cut], MediaTime.FromSeconds(4));
 
         Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
     }
