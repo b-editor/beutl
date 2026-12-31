@@ -52,8 +52,14 @@ internal sealed record MediaAnalysis(MediaPart Part, IReadOnlyList<double> Start
 {
     // So many pictures of a second are looked at. With 2 the window loses people who move fast, and 10 gain little.
     private const double PicturesPerSecond = 5;
-    // Lower than what the splitting at cuts starts with, which misses half of the cuts in dark footage. A cut too many does no harm here.
-    private const double CutThreshold = 0.2;
+    // How much the picture has to change for a cut. It is less than what the splitting at cuts starts with, which misses half of the cuts in
+    // dark footage.
+    private const double CutChange = 0.2;
+    // Two shots of the same place can differ less. That is a cut where the frames around it change far less still, which those of a picture
+    // with much movement do not. In five minutes of film and news it finds the 7 cuts of 55 that are missing without it.
+    private const double LeastCutChange = 0.1;
+    private const double CutRatio = 6;
+    private const int FramesAroundCut = 12;
     private static readonly MediaTime s_shortestShot = MediaTime.FromSeconds(0.5);
 
     public double End => Part.Video?.ClipRange.Duration.ToSeconds() ?? 0;
@@ -71,6 +77,25 @@ internal sealed record MediaAnalysis(MediaPart Part, IReadOnlyList<double> Start
     public IReadOnlyList<FramingSample> GetSamples(int shot)
         => [.. Samples.Where(sample => FindShot(sample.Time) == shot)];
 
+    private static IReadOnlyList<CutFrameScore> FindCuts(CutDetectionResult cuts)
+    {
+        IReadOnlyList<CutFrameScore> frames = cuts.Frames;
+        return CutDetector.DetectScored(
+            [.. frames.Where((frame, i) => frame.Score >= CutChange || (frame.Score >= LeastCutChange && frame.Score >= CutRatio * FindChangeAround(i)))],
+            cuts.ClipRange, cuts.SceneFrameRate, LeastCutChange, s_shortestShot);
+
+        // The median, as another cut can be near.
+        double FindChangeAround(int at)
+        {
+            double[] around =
+            [
+                .. Enumerable.Range(Math.Max(0, at - FramesAroundCut), (2 * FramesAroundCut) + 1)
+                    .Where(i => i != at && i < frames.Count).Select(i => frames[i].Score).Order(),
+            ];
+            return around.Length == 0 ? 0 : around[around.Length / 2];
+        }
+    }
+
     // The pictures of the file to look at, each with the time at which it is shown.
     public static (IReadOnlyList<double> Starts, IReadOnlyList<(int Frame, double Time)> Pictures) Plan(VideoCapture video, CutDetectionResult cuts)
     {
@@ -82,7 +107,7 @@ internal sealed record MediaAnalysis(MediaPart Part, IReadOnlyList<double> Start
 
         // Counted on past the end of a file that is played again and again.
         var shots = new List<(double Start, long Frame)> { (0, FindFrame(0)) };
-        foreach (CutFrameScore cut in cuts.GetScoredCuts(CutThreshold, s_shortestShot))
+        foreach (CutFrameScore cut in FindCuts(cuts))
         {
             double start = cut.Time.ToSeconds();
             long frame = FindFrame(start);

@@ -10,6 +10,27 @@ namespace Beutl.UnitTests.Editor.SubjectFraming;
 [TestFixture]
 public sealed class MediaAnalysisTests
 {
+    // The share of white is how bright the picture is.
+    [TestCase(0.02, 0.14, 2, TestName = "A cut between two shots that look alike")]
+    [TestCase(0.13, 0, 1, TestName = "A picture that changes all the time")]
+    public async Task A_small_change_is_a_cut_only_where_little_else_changes(double movement, double change, int shots)
+    {
+        var decoders = new DecoderRegistry(new Beutl.Configuration.ExtensionConfig());
+        decoders.Register(new CutTestDecoderInfo
+        {
+            ReaderFactory = () => new CutTestReader(whiteShare: frame => 0.3 + (frame % 2 * movement) + (frame >= 45 ? change : 0)),
+        });
+        string file = Path.Combine(Directory.CreateTempSubdirectory("beutl_framing_").FullName, "a.testcuts");
+        File.WriteAllText(file, "a");
+        var video = new VideoCapture(
+            file, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(3)), MediaTime.Zero, 1, false, default, new Rational(30, 1));
+
+        (IReadOnlyList<double> starts, _) = MediaAnalysis.Plan(video, await new CutAnalyzer(decoders).AnalyzeClipAsync(video, CancellationToken.None));
+
+        Assert.That(starts, Has.Count.EqualTo(shots));
+        Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+    }
+
     [TestCase(100, 0, 1, TestName = "All of it")]
     [TestCase(100, 0.45, 1, TestName = "From the middle of a shot")]
     [TestCase(200, 0, 0.5, TestName = "Twice as fast")]
