@@ -488,7 +488,10 @@ public sealed class ExportPanelQueueTests
         ExportJobViewModel second;
         using (HoldRenderThread())
         {
+            TypeSize(panel, "90 × 160");
+            Assert.That(panel.Thumbnail.Take(), Is.Null, "While it is drawn.");
             TypeSize(panel, "100 × 100");
+            Assert.That(panel.Thumbnail.Take(), Is.Null, "While it waits.");
             panel.AddToQueue();
             second = panel.ActiveJobs[^1];
             Assert.That(second.Image.Value, Is.Null);
@@ -498,6 +501,43 @@ public sealed class ExportPanelQueueTests
             () => second.Image.Value is { Size: { Width: 100, Height: 100 } }, TestLimits.Hang, "The entry has no picture of its shape.");
         // The first entry keeps its own.
         Assert.That((first.Image.Value, shown.PixelSize), Is.EqualTo((shown, new Avalonia.PixelSize(160, 90))));
+    }
+
+    // For sound alone the panel shows no picture and asks for none, also where the name makes the file a video (#6345).
+    [AvaloniaTest]
+    public async Task A_hidden_picture_is_never_given_to_a_video_entry([Values("add", "export", "replace")] string action)
+    {
+        TestGpu.RequireAnyDevice();
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("hidden-picture", 160, 90, filled: 5);
+        ExportPanelViewModel panel = harness.Panel;
+        // Taken, so that it is still whole when it is compared with.
+        await HeadlessTestHelpers.WaitUntilAsync(() => panel.Thumbnail.Take() is not null, TestLimits.Hang);
+        var before = panel.Thumbnail.Image.Value!;
+        if (action == "replace")
+        {
+            panel.FileName.Value = "movie.mp4";
+            panel.AddToQueue();
+            panel.ShowExport();
+        }
+
+        await harness.SelectAsync(ExportPurpose.Audio);
+        panel.FileName.Value = "movie.mp4";
+        panel.RangeStart.Value = 0.75;
+        await harness.SettleAsync();
+        Assert.That(panel.ShowsPicture.Value, Is.False);
+        if (action == "export")
+        {
+            panel.Export();
+            await harness.WaitUntilIdleAsync();
+            await harness.OpenPanelAsync();
+            panel.ShowQueue();
+        }
+        else panel.AddToQueue();
+
+        ExportJobViewModel job = panel.ActiveJobs.Concat(panel.PastJobs).Single();
+        Assert.That(job.HasPicture.Value, Is.True);
+        await HeadlessTestHelpers.WaitUntilAsync(() => job.Image.Value is not null, TestLimits.Hang);
+        Assert.That(Pixels(job.Image.Value!), Is.Not.EqualTo(Pixels(before)));
     }
 
     // Whatever was changed just before, an entry has the picture of what it exports, added to the queue or exported at once.

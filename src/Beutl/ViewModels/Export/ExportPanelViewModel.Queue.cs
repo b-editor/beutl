@@ -234,7 +234,7 @@ internal sealed partial class ExportPanelViewModel
             Remove(other);
         }
 
-        if (item.Context is OutputViewModel && FindJob(item) is { HasPicture.Value: true } job) job.Image.Value = Thumbnail.Take();
+        if (ShowsPicture.Value && item.Context is OutputViewModel && FindJob(item) is { HasPicture.Value: true } job) job.Image.Value = Thumbnail.Take();
         SaveEntries(_service.SaveItems);
     }
 
@@ -466,7 +466,14 @@ internal sealed partial class ExportPanelViewModel
             job.IsDrawn = true;
             TimeRange range = output.Range.Value ?? SceneRange;
             PixelSize size = output.Controller.Value?.VideoSettings.DestinationSize.Value ?? Scene.FrameSize.Value;
+            string? file = _elsewhere?.Picture.Value;
             job.Image.Value = await Thumbnail.RenderAsync(ExportPicture.GetTime(range, output.Range.Value is not null), size, output.FrameFit.Value);
+            if (_isDisposed || job.Image.Value is not null) continue;
+
+            // One that could not be drawn gets another try on the next occasion.
+            job.IsDrawn = false;
+            // A newer file can have come while this one was read, and the try for it passed the entry over.
+            if (file != _elsewhere?.Picture.Value) DrawJobs();
         }
     }
 }

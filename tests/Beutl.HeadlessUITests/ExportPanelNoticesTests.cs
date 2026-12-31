@@ -418,7 +418,7 @@ public sealed class ExportPanelNoticesTests
 
     // What nobody changed is what a choice gives once FFmpeg is there, also for a preset, which was applied without it.
     [AvaloniaTest]
-    public async Task What_was_left_alone_is_as_a_choice_gives_it_once_FFmpeg_is_installed()
+    public async Task What_was_left_alone_is_as_a_choice_gives_it_once_FFmpeg_is_installed([Values] bool incomplete)
     {
         using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-ffmpeg-fresh");
         using SavedPreset preset = await SavedPreset.CreateAsync(harness);
@@ -429,7 +429,7 @@ public sealed class ExportPanelNoticesTests
             // Of the user's own, and not what a choice gives.
             harness.Panel.Draft.Value.SupersampleFactor.Value = 4;
             await harness.ActOnAsync(ExportStrings.Install);
-            computer.Succeed();
+            computer.Succeed(incomplete);
             await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.CanExport.Value, TestLimits.Hang, purpose);
             await harness.SettleAsync();
             Assert.That(harness.Panel.Draft.Value.SupersampleFactor.Value, Is.EqualTo(4), purpose);
@@ -656,9 +656,12 @@ public sealed class ExportPanelNoticesTests
             FFmpegWorkerCodecCache.Set([CodecRecord.Default], [CodecRecord.Default]);
         }
 
-        public void Succeed()
+        public void Succeed(bool incomplete = false)
         {
-            ExportPanelHarness.ListCodecs();
+            if (incomplete)
+                FFmpegWorkerCodecCache.Set([CodecRecord.Default, new CodecRecord("libx264", "H.264")], [CodecRecord.Default, new CodecRecord("aac", "AAC")]);
+            else
+                ExportPanelHarness.ListCodecs();
             _installation.SetResult();
         }
 

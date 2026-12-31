@@ -344,6 +344,29 @@ public sealed class OtherProjectExportTests
         await HeadlessTestHelpers.WaitUntilAsync(() => thumbnail.Image.Value is not null, TestLimits.Hang, "The newer picture does not show.");
     }
 
+    // The file with the picture can come after the entry: where there was none, where the one that there was has gone, and
+    // while the entry still reads that one (#6345).
+    [AvaloniaTest]
+    public async Task A_remote_entry_gets_its_picture_when_the_file_arrives([Values("missing", "gone", "replaced")] string first)
+    {
+        await using OtherProjectStage stage = await StartAsync();
+        var editor = (OtherProjectEditor)OtherProjectStage.Shown!.Timeline.EditorContext;
+        string arrived = stage.StudioDrive.WriteImage("arrived.png", SkiaSharp.SKColors.Red);
+        editor.ShowPicture(first == "missing" ? null! : stage.StudioDrive.Get("gone.png"));
+        Panel.AddToQueue();
+        ExportJobViewModel job = Panel.ActiveJobs.Single();
+        Assert.That(job.HasPicture.Value, Is.True);
+        // Without a wait, the newer file is there before the entry has heard that the first one cannot be read.
+        if (first != "replaced")
+        {
+            await stage.UntilAsync(() => !job.IsDrawn, "The failed drawing prevented another try.");
+            Assert.That(job.Image.Value, Is.Null);
+        }
+
+        editor.ShowPicture(arrived);
+        await stage.UntilAsync(() => job.Image.Value is not null, "The entry stayed blank.");
+    }
+
     // An entry of the queue keeps the picture that it is handed, so it gets none while another is on its way (#6345).
     [AvaloniaTest]
     public async Task Only_the_picture_that_was_asked_for_last_is_handed_out()
@@ -360,12 +383,7 @@ public sealed class OtherProjectExportTests
         Avalonia.Media.IImage first = await DrawAsync(160, 90);
         Assert.That(thumbnail.Take(), Is.SameAs(first));
 
-        // One is drawn, and another waits behind it.
-        thumbnail.Show(MediaTime.Zero, new PixelSize(90, 160), FrameFitMode.Letterbox);
-        Assert.That(thumbnail.Take(), Is.Null, "While it is drawn.");
-        thumbnail.Show(MediaTime.Zero, new PixelSize(120, 100), FrameFitMode.Letterbox);
-        Assert.That(thumbnail.Take(), Is.Null, "While it waits.");
-        Avalonia.Media.IImage second = await WaitForAsync(120, 100);
+        Avalonia.Media.IImage second = await DrawAsync(120, 100);
         Assert.That(thumbnail.Take(), Is.SameAs(second));
         // The one that was handed out is left whole.
         Assert.That(SizeOf(first), Is.EqualTo(new Avalonia.PixelSize(160, 90)));
@@ -378,9 +396,11 @@ public sealed class OtherProjectExportTests
         // One that was not handed out stays the panel's, which disposes of it when another takes its place.
         editor.ShowPicture(picture);
         Avalonia.Media.IImage third = await DrawAsync(200, 100);
+        editor.ShowPicture(null!);
         thumbnail.Show(MediaTime.Zero, new PixelSize(100, 200), FrameFitMode.Letterbox);
         Assert.That(thumbnail.Take(), Is.Null);
-        await WaitForAsync(100, 200);
+        editor.ShowPicture(picture);
+        await DrawAsync(100, 200);
         Assert.That(() => SizeOf(third), Throws.InstanceOf<ObjectDisposedException>());
         Assert.That(SizeOf(second), Is.EqualTo(new Avalonia.PixelSize(120, 100)));
 
