@@ -68,6 +68,15 @@
   <data name="GroupElements" xml:space="preserve">
     <value>Grupuj elementy</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Połącz w scenę</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Rozwiń scenę</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Zamień teksty na wejścia</value>
+  </data>
   <data name="UngroupElements" xml:space="preserve">
     <value>Rozgrupuj elementy</value>
   </data>

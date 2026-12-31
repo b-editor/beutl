@@ -95,6 +95,36 @@
   <data name="OpenScene" xml:space="preserve">
     <value>Sahneyi Aç</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Sahnede birleştir</value>
+  </data>
+  <data name="CollectIntoScene_Done" xml:space="preserve">
+    <value>“{0}” içinde birleştirildi</value>
+  </data>
+  <data name="CollectIntoScene_OrderChanged" xml:space="preserve">
+    <value>Artık “{0}” öğesinin önünde</value>
+  </data>
+  <data name="CollectIntoScene_Locked" xml:space="preserve">
+    <value>Kilitli {0} öğe olduğu gibi bırakıldı</value>
+  </data>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>Diğer öğelerle artık karışmadığı için görünümü değişti</value>
+  </data>
+  <data name="CollectIntoScene_Failed" xml:space="preserve">
+    <value>Öğeler bir sahnede birleştirilemedi</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Sahneyi genişlet</value>
+  </data>
+  <data name="ExpandScene_SettingsLost" xml:space="preserve">
+    <value>Sahnenin konumu ve efektleri aktarılmadı</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Metinleri girdi yap</value>
+  </data>
+  <data name="MakeTextsInputs_Done" xml:space="preserve">
+    <value>{0} metin girdi yapıldı</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Kapat</value>
   </data>

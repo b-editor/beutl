@@ -95,6 +95,36 @@
   <data name="OpenScene" xml:space="preserve">
     <value>Open Scene</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Combine into Scene</value>
+  </data>
+  <data name="CollectIntoScene_Done" xml:space="preserve">
+    <value>Combined into “{0}”</value>
+  </data>
+  <data name="CollectIntoScene_OrderChanged" xml:space="preserve">
+    <value>It is now in front of “{0}”</value>
+  </data>
+  <data name="CollectIntoScene_Locked" xml:space="preserve">
+    <value>{0} locked left as they were</value>
+  </data>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>It looks different without the elements it was mixed with</value>
+  </data>
+  <data name="CollectIntoScene_Failed" xml:space="preserve">
+    <value>The elements could not be combined into a scene</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Expand Scene</value>
+  </data>
+  <data name="ExpandScene_SettingsLost" xml:space="preserve">
+    <value>The position and effects of the scene were left out</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Make Texts Inputs</value>
+  </data>
+  <data name="MakeTextsInputs_Done" xml:space="preserve">
+    <value>{0} texts are now inputs</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Close</value>
   </data>

@@ -68,6 +68,15 @@
   <data name="GroupElements" xml:space="preserve">
     <value>Nhóm các phần tử</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Gộp thành cảnh</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Mở rộng cảnh</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Biến văn bản thành đầu vào</value>
+  </data>
   <data name="UngroupElements" xml:space="preserve">
     <value>Bỏ nhóm các phần tử</value>
   </data>
