@@ -1,4 +1,5 @@
 ﻿using System.Buffers.Text;
+using System.Collections;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -17,6 +18,16 @@ internal static class ObjectRegeneration
 
     internal static object? CopyOwnedValue(object? value)
     {
+        // A list that a property holds as its value, such as the dashes of a pen, is edited in place.
+        if (value is IList { IsFixedSize: false, IsReadOnly: false } list and not CoreObject
+            && value.GetType().GetConstructor(Type.EmptyTypes) is { } constructor)
+        {
+            var items = (IList)constructor.Invoke(null);
+            foreach (object? item in list)
+                items.Add(CopyOwnedValue(item));
+            return items;
+        }
+
         if (value is not CoreObject source || IsReferencedProjectItem(source))
             return value;
 
