@@ -230,9 +230,9 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
         bool hasInstanceId = arguments is not null && arguments.TryGetValue(InstanceIdArgument, out id);
         if (!hasInstanceId)
         {
-            // remove_scene takes a project member's ID directly in both hosts.
+            // remove_scene takes a project member's ID directly in both hosts, and open_project the scene of a file session.
             if (arguments is not null && arguments.ContainsKey(AgentHostSceneRouting.SceneIdArgument)
-                && request.Name != SceneTools.RemoveSceneToolName)
+                && request.Name is not (SceneTools.RemoveSceneToolName or SessionTools.OpenProjectToolName))
                 return SceneWithoutInstance();
             if (!IsLocalTool(context.Server, request.Name))
                 return LiveOnly(request.Name);
@@ -412,7 +412,7 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
     private static CallToolResult SceneWithoutInstance()
         => LiveToolResults.Error(ErrorCode.ValidationRejected,
             "sceneId targets a scene in a running Beutl instance; pass instanceId as well.", InstanceIdArgument,
-            "Call list_instances for the instanceId, or omit sceneId and use a headless session from open_project/create_project.");
+            "Call list_instances for the instanceId, or omit sceneId and use a headless session from open_project/create_project. Such a session edits one scene at a time: save_project, then open_project with sceneId, goes to another scene of the project.");
 
     private static CallToolResult InstanceWithoutScene()
         => LiveToolResults.Error(ErrorCode.ValidationRejected,

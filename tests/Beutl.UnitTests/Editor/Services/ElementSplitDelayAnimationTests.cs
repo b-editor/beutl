@@ -386,6 +386,83 @@ public sealed class ElementSplitDelayAnimationTests
             Is.EqualTo(MediaTime.FromSeconds(0.8)));
     }
 
+    // A placement gives the scene the Delay Animation's child, or only the video in its brush. Those run on the
+    // placement's clock, on which a cut in the scene moves nothing.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_DelayedContentFromAPlacement_ReadsWhatTheUncutElementRead(bool onlyTheVideo)
+    {
+        var video = new SourceVideo
+        {
+            Source = { Value = TrimTestMedia.CreateVideoSource(30) },
+            OffsetPosition = { Value = MediaTime.FromSeconds(1.5) },
+        };
+        var delay = new DelayAnimationEffect { Delay = { Value = 500 } };
+        EngineObject sceneHolder;
+        EngineObject placedHolder;
+        string property;
+        if (onlyTheVideo)
+        {
+            property = nameof(DrawableBrush.Drawable);
+            sceneHolder = new DrawableBrush(new RectShape());
+            placedHolder = new DrawableBrush(video);
+            var brush = new DrawableBrush();
+            brush.Drawable.Expression = new ReferenceExpression<Drawable?>(sceneHolder.Id.Value, property);
+            delay.Effect.Value = new BlendEffect { Brush = { Value = brush } };
+        }
+        else
+        {
+            property = nameof(RectShape.FilterEffect);
+            sceneHolder = new RectShape { FilterEffect = { Value = new FilterEffectGroup() } };
+            placedHolder = new RectShape
+            {
+                FilterEffect = { Value = new BlendEffect { Brush = { Value = new DrawableBrush(video) } } },
+            };
+            delay.Effect.Expression = new ReferenceExpression<FilterEffect?>(sceneHolder.Id.Value, property);
+        }
+
+        var input = new SceneInput { Name = { Value = "Given" } };
+        input.PropertyNames.Add(property);
+        input.Holder.Value = sceneHolder;
+        _harness.Scene.Inputs.Add(input);
+        Element element = _harness.AddElement(s_start, MediaTime.FromSeconds(3));
+        element.AddObject(new RectShape { FilterEffect = { Value = delay } });
+        _harness.History.Commit("Setup");
+
+        var outer = new Scene(100, 100, "outer")
+        {
+            Uri = new Uri(Path.Combine(_harness.BasePath, "outer.scene")),
+            Duration = { Value = MediaTime.FromSeconds(10) },
+        };
+        _harness.Scene.FindHierarchicalParent<Project>()!.Items.Add(outer);
+        var placed = new SceneDrawable { OffsetPosition = { Value = MediaTime.FromSeconds(0.7) } };
+        placed.ReferencedScene.Expression = SceneReferenceTestHelper.Create(outer, _harness.Scene);
+        var given = new SceneInputValue { InputId = { Value = input.Id.Value } };
+        given.PropertyNames.Add(property);
+        given.Holder.Value = placedHolder;
+        placed.InputValues.Add(given);
+        var placement = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(2) },
+            Length = { Value = MediaTime.FromSeconds(8) },
+            Uri = new Uri(Path.Combine(_harness.BasePath, "placement.belm")),
+        };
+        placement.AddObject(placed);
+        outer.Children.Add(placement);
+
+        // The scene's time t is shown at t + 1.3 s, where the video is at t - 0.7 s plus its 1.5 s offset.
+        MediaTime[] times = [.. new[] { 1.79, 1.8, 1.9, 2.5, 3.5 }.Select(time => MediaTime.FromSeconds(time + 1.3))];
+        double[][] uncut = ReadPlacedParts(outer, times);
+        Assert.That(uncut[3], Is.EqualTo(new[] { 3.3, 2.8, 2.3 }).Within(1e-6), "uncut, at the scene's 2.5 s");
+
+        _service.Split(_harness.Scene, [element], s_start + MediaTime.FromSeconds(0.8));
+
+        Element back = _harness.Scene.Children.Single(e => e != element);
+        var split = (DelayAnimationEffect)((RectShape)back.Objects.Single()).FilterEffect.Value!;
+        Assert.That(split.ContinuedDuration.Value, Is.EqualTo(MediaTime.FromSeconds(0.8)), "history");
+        Assert.That(ReadPlacedParts(outer, times), Is.EqualTo(uncut).Within(1e-6), "after the split");
+    }
+
     private static IEnumerable<(Case Value, double[][] Cuts)> Cases()
     {
         int index = 0;
@@ -589,6 +666,14 @@ public sealed class ElementSplitDelayAnimationTests
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
         return [.. times.Select(time => ReadParts(FindHost(compositor.EvaluateGraphics(time))))];
+    }
+
+    // The same as a placement of the scene in outer shows it, at outer's times.
+    private static double[][] ReadPlacedParts(Scene outer, MediaTime[] times)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(outer);
+        return [.. times.Select(time => ReadParts(FindHost(
+            compositor.EvaluateGraphics(time).Objects.OfType<SceneDrawable.Resource>().Single().Frame!.Value)))];
     }
 
     private static double[] ReadParts(Drawable.Resource host)

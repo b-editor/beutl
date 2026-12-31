@@ -31,14 +31,17 @@ public sealed class FileSessionSource : ISessionSource, IDisposable
 
     public IEditingSession? CurrentSession => _currentSession;
 
-    public FileEditingSession OpenProject(string projectPath)
+    // The session edits the scene with sceneId, or the project's first.
+    public FileEditingSession OpenProject(string projectPath, Guid? sceneId = null)
     {
         string fullPath = Path.GetFullPath(projectPath);
         Project project;
         using (SharedMediaFolders.Use(CurrentSharedMediaFolders()))
             project = CoreSerializer.RestoreFromUri<Project>(CreateFileUri(fullPath));
-        Scene scene = project.Items.OfType<Scene>().FirstOrDefault()
-                      ?? throw new InvalidOperationException("The project does not contain a scene.");
+        Scene scene = sceneId is { } id
+            ? ProjectOperations.FindScene(project, id)
+            : project.Items.OfType<Scene>().FirstOrDefault()
+              ?? throw new InvalidOperationException("The project does not contain a scene.");
 
         var session = new FileEditingSession(
             _fonts,

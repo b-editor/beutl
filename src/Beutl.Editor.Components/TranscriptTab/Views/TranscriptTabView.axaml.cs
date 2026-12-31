@@ -6,6 +6,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.Helpers;
@@ -133,7 +134,14 @@ public sealed partial class TranscriptTabView : UserControl
                 ? Strings.Transcript_Empty_Description
                 : $"{Strings.Transcript_Empty_Description}\n{string.Format(Strings.Transcript_ModelSize, megabytes)}"),
         };
-        EmptyButton.IsVisible = model.State is TranscriptTabState.Empty or TranscriptTabState.Failed || model.CanStopDownload;
+        // With sound on one layer there is nothing to choose.
+        bool choosesLayers = model.State == TranscriptTabState.Empty && model.SoundLayers.Count > 1;
+        TargetText.IsVisible = FirstButton.IsVisible = choosesLayers;
+        if (choosesLayers)
+            UpdateLayers(model);
+        else
+            FirstButton.Flyout?.Hide();
+        EmptyButton.IsVisible = !choosesLayers && model.State is TranscriptTabState.Empty or TranscriptTabState.Failed || model.CanStopDownload;
         EmptyButton.Classes.Set("accent", model.State != TranscriptTabState.Downloading);
         EmptyButton.Content = model.State switch
         {
@@ -143,6 +151,42 @@ public sealed partial class TranscriptTabView : UserControl
         };
         UpdateFoot();
     }
+
+    private void UpdateLayers(TranscriptTabViewModel model)
+    {
+        string[] wanted = [.. model.SoundLayers.Where(model.IsWanted).Select(model.GetLayerLabel)];
+        TargetText.Text = string.Format(Strings.Transcript_Target, wanted.Length == model.SoundLayers.Count ? Strings.Transcript_AllLayers : wanted switch
+        {
+            [] => Strings.Transcript_NoLayer,
+            [var one] => one,
+            [var one, var two] => string.Format(Strings.Transcript_TwoLayers, one, two),
+            [var one, var two, ..] => string.Format(Strings.Transcript_MoreLayers, one, two, wanted.Length - 2),
+        });
+        FirstButton.Classes.Set("primaryDisabled", wanted.Length == 0);
+        AllLayersBox.IsChecked = wanted.Length == model.SoundLayers.Count ? true : wanted.Length == 0 ? false : null;
+        foreach (CheckBox box in LayerBoxes.Children.OfType<CheckBox>())
+            box.IsChecked = model.IsWanted((int)box.Tag!);
+    }
+
+    private void OnLayersOpening(object? sender, EventArgs e)
+    {
+        LayerBoxes.Children.Clear();
+        if (_viewModel is not { } model)
+            return;
+        foreach (int layer in model.SoundLayers)
+        {
+            var box = new CheckBox
+            {
+                Tag = layer,
+                IsChecked = model.IsWanted(layer),
+                Content = new TextBlock { Text = model.GetLayerLabel(layer), MaxWidth = 240, TextTrimming = TextTrimming.CharacterEllipsis },
+            };
+            box.Click += (_, _) => _viewModel?.ChooseLayer(layer);
+            LayerBoxes.Children.Add(box);
+        }
+    }
+
+    private void OnAllLayersClick(object? sender, RoutedEventArgs e) => _viewModel?.ChooseLayer(null);
 
     private void UpdateFoot()
     {
@@ -348,8 +392,8 @@ public sealed partial class TranscriptTabView : UserControl
         {
             var item = new FAToggleMenuFlyoutItem
             {
-                Text = string.Format(Strings.VersionChange_LayerFormat, layer),
-                IsChecked = _viewModel!.Layers?.Contains(layer) != false,
+                Text = _viewModel!.GetLayerLabel(layer),
+                IsChecked = _viewModel.IsWanted(layer),
             };
             item.Click += (_, _) => _viewModel?.ToggleLayer(layer);
             LayersItem.Items.Add(item);

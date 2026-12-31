@@ -126,7 +126,10 @@ public abstract partial class Drawable : EngineObject
                 return false;
             }
 
-            var prefix = FilterEffectInputChain.EvaluatePrefix(this, context.Get(sampledDrawable.FilterEffect), context, field);
+            FilterEffect? effect = ResourceReconciler.EvaluateValue(context, sampledDrawable.FilterEffect, out StandInClock? standInClock);
+            FilterEffectGroup.Resource prefix;
+            using (ResourceReconciler.StandInClockScope.Enter(context, standInClock, keepInputBoundaries: true))
+                prefix = FilterEffectInputChain.EvaluatePrefix(this, effect, context, field);
             if (!ReferenceEquals(field, prefix)) field?.Dispose();
             field = prefix;
             return true;

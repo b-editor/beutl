@@ -1871,6 +1871,30 @@
   <data name="Paste_Description" xml:space="preserve">
     <value>Вставить скопированные данные.</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Вставить настройки</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Передать выбранным элементам настройки скопированного элемента тех видов, которые вставлялись в последний раз.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Все</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Выбрать настройки…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>Из: {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Символ</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Заблокированные элементы не изменены.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Сначала скопируйте элемент, настройки которого нужно вставить.</value>
+  </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Переименовать выбранный объект.</value>
   </data>
@@ -5225,6 +5249,21 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>Слои для расшифровки</value>
+  </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>Расшифровать: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>Все слои</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>Нет</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} и ещё {2}</value>
   </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} с</value>

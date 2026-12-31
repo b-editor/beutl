@@ -233,6 +233,14 @@
     <Style Selector="TextBlock.shortcut, :is(ui|FAMenuFlyoutItem) /template/ TextBlock#KeyboardAcceleratorTextBlock, MenuItem /template/ TextBlock#PART_InputGestureText">
         <Setter Property="FontFamily" Value="{DynamicResource BeutlShortcutFontFamily}" />
     </Style>
+    <!--  An item has no shortcut besides a detail (ItemDetail), which stands in its place.  -->
+    <Style Selector=":is(ui|FAMenuFlyoutItem).detail /template/ TextBlock#KeyboardAcceleratorTextBlock">
+        <Setter Property="IsVisible" Value="True" />
+        <Setter Property="MaxWidth" Value="240" />
+        <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
+        <Setter Property="Text" Value="{CompiledBinding (local:ItemDetail.Text), RelativeSource={RelativeSource TemplatedParent}}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
 
     <Style Selector=":is(Control).size-24x24">
         <Setter Property="Width" Value="24" />

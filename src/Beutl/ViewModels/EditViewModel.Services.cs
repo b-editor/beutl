@@ -53,6 +53,7 @@ public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
         .Add<ObjectTemplateService>(() => EditorService.AppServices.GetRequiredService<ObjectTemplateService>())
         .Add<Beutl.Services.Tutorials.ITutorialService>(() => EditorService.AppServices.GetRequiredService<Beutl.Services.Tutorials.ITutorialService>())
         .Add<Beutl.Controls.PropertyEditors.ColorPaletteService>(() => EditorService.AppServices.GetRequiredService<Beutl.Controls.PropertyEditors.ColorPaletteService>())
+        .Add<CopiedElement>(() => EditorService.AppServices.GetService<CopiedElement>())
         .Add<Beutl.Api.BeutlApiApplication>(() => EditorService.ApiApplication)
         .Add<IEditorFileUsage>(() => EditorService)
         .Add<Beutl.Editor.Components.WebBrowserTab.IBrowserSettingsHost>(() => EditorService.BrowserSettingsHost)
@@ -139,7 +140,8 @@ public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
                 (IElementDuplicateService)GetService(typeof(IElementDuplicateService))!,
                 static () => ElementAccentColorGenerator.GenerateColor(typeof(Beutl.Graphics.SourceImage).FullName!),
                 this.GetRequiredService<SceneFileImporter>(),
-                new CaptionTemplateChooser(this).ChooseForPasteAsync, editor: this), _autoSaveCancellation.Token))
+                new CaptionTemplateChooser(this).ChooseForPasteAsync, editor: this,
+                copied: this.GetService<CopiedElement>()), _autoSaveCancellation.Token))
         .AddOwned<IElementStructureService>(() => new ElementStructureService(HistoryManager, this.GetRequiredService<GlobalConfiguration>().EditorConfig, this.GetRequiredService<DecoderRegistry>()))
         .AddOwned<IElementAlignmentService>(() => new ElementAlignmentService(HistoryManager, this.GetRequiredService<GlobalConfiguration>().EditorConfig))
         .AddOwned<IElementGroupService>(() => new ElementGroupService(HistoryManager, this.GetRequiredService<GlobalConfiguration>().EditorConfig))

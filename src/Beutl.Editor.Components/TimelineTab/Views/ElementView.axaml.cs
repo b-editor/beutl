@@ -182,6 +182,7 @@ public sealed partial class ElementView : UserControl
         unlinkSelectedElements.InputGesture = toggleLinkAction is { IsUngroup: true } ? toggleLinkGesture : null;
         alignMenu.IsVisible = several && timeline.CanAlignSelection();
         transitionMenu.IsVisible = editable && !several;
+        PopulatePasteSettingsMenu(viewModel);
         PopulateTrackMatteMenu(viewModel, editable);
         PopulateAnimationMenu(viewModel, editable && !several);
         PopulateFollowMenu(viewModel);
@@ -229,6 +230,27 @@ public sealed partial class ElementView : UserControl
         followMenu.Items.Add(new FAMenuFlyoutItem { Text = Strings.FollowNearestBeat, Command = viewModel.FollowNearestBeat });
         if (targets.Any(element => element.FollowMarker.Value is not null || element.FollowBeat.Value is not null))
             followMenu.Items.Add(new FAMenuFlyoutItem { Text = Strings.StopFollowing, Command = viewModel.StopFollowing });
+    }
+
+    // The list that was opened last, for tests.
+    internal PasteSettingsFlyout? OpenedPasteSettings { get; private set; }
+
+    private void PopulatePasteSettingsMenu(ElementViewModel viewModel)
+    {
+        TimelineTabViewModel timeline = viewModel.Timeline;
+        IReadOnlyCollection<SettingKind>? last = timeline.EditorContext.GetService<CopiedElement>()?.LastKinds;
+        PasteSettingsMenu.Populate(
+            pasteSettingsMenu, timeline, timeline.FindPastedSettings([.. viewModel.SelectionOrSelf()]), last,
+            settings =>
+            {
+                timeline.FlushPendingNudgeCommit();
+                var flyout = new PasteSettingsFlyout(
+                    settings, timeline.EditorContext.GetRequiredService<HistoryManager>(), last,
+                    kinds => timeline.RememberPastedSettings(settings, kinds));
+                OpenedPasteSettings = flyout;
+                flyout.ShowAt(border, true);
+                KeepRealizedWhileOpen(flyout);
+            });
     }
 
     private void Align_Click(object? sender, RoutedEventArgs e)

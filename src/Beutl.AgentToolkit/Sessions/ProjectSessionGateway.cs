@@ -70,12 +70,16 @@ public sealed class FileProjectSessionGateway(
     AgentSessionManager sessions,
     ILoadedProjectLocator? liveProjects = null) : IProjectSessionGateway, IProjectSceneRemovalGateway
 {
-    public async ValueTask<ProjectSessionResult> OpenProjectAsync(string fullPath, CancellationToken cancellationToken = default)
+    public ValueTask<ProjectSessionResult> OpenProjectAsync(string fullPath, CancellationToken cancellationToken = default)
+        => OpenProjectAsync(fullPath, null, cancellationToken);
+
+    // The session edits the scene with sceneId, or the project's first.
+    internal async ValueTask<ProjectSessionResult> OpenProjectAsync(string fullPath, Guid? sceneId, CancellationToken cancellationToken)
     {
         // The session saves back to this path, so bind it to the file a symlink names.
         string resolved = FilePathComparison.ResolveCanonicalPath(fullPath);
         IReadOnlyList<string> warnings = await WarnIfLoadedLiveAsync(resolved, cancellationToken).ConfigureAwait(false);
-        FileEditingSession session = fileSessions.OpenProject(resolved);
+        FileEditingSession session = fileSessions.OpenProject(resolved, sceneId);
         sessions.UseSource(fileSessions);
         return new ProjectSessionResult(session, session.Project) { Warnings = warnings };
     }

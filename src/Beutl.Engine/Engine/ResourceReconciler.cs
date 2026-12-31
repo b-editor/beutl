@@ -1,10 +1,119 @@
 ﻿using Beutl.Collections.Pooled;
 using Beutl.Composition;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 
 namespace Beutl.Engine;
 
 public static class ResourceReconciler
 {
+    // Evaluates property and reports the clock and substitution of the stand-in that gave its value, if any.
+    internal static TValue EvaluateValue<TValue>(
+        CompositionContext context, IProperty<TValue> property, out StandInClock? standInClock)
+    {
+        Dictionary<object, StandInClock>? previous = context.ExchangeStandInClocks(null);
+        try
+        {
+            TValue value = context.Get(property);
+            standInClock = context.GetStandInClock(value);
+            return value;
+        }
+        finally
+        {
+            context.ExchangeStandInClocks(previous);
+        }
+    }
+
+    // Reconciles an object with the clock and substitution that the stand-in giving it was read with, leaving the
+    // rest of the context as it was. The members that hold inner-scene time or targets are cleared while the outer
+    // object is reconciled, so they cannot make it act as part of the inner scene.
+    internal readonly struct StandInClockScope : IDisposable
+    {
+        private readonly CompositionContext? _context;
+        private readonly MediaTime _time;
+        private readonly ObjectSubstitution? _substitution;
+        private readonly MediaTime? _standInTimeOffset;
+        private readonly bool _keepInputBoundaries;
+        private readonly MediaTime? _displayTime;
+        private readonly bool _continuesBeforeStart;
+        private readonly Drawable? _timeRemappedTarget;
+        private readonly Drawable? _controllerTarget;
+        private readonly IList<EngineObject.Resource>? _flow;
+        private readonly EngineObject? _flowOwner;
+        private readonly FlowNode? _replayedFlow;
+        private readonly Drawable? _sampledDrawable;
+        private readonly IReadOnlyList<FilterEffectInputBoundary> _inputBoundaries;
+        private readonly bool _isContinuedInputSample;
+        private readonly bool _controllerStartsBeforeTarget;
+        private readonly Drawable? _filterEffectHost;
+        private readonly (Drawable Owner, MediaTime Time)? _uncutStart;
+
+        private StandInClockScope(CompositionContext context, StandInClock clock, bool keepInputBoundaries)
+        {
+            _context = context;
+            _time = context.Time;
+            _substitution = context.Substitution;
+            _standInTimeOffset = context.StandInTimeOffset;
+            _keepInputBoundaries = keepInputBoundaries;
+            _displayTime = context.DisplayTime;
+            _continuesBeforeStart = context.ContinuesBeforeStart;
+            _timeRemappedTarget = context.TimeRemappedTarget;
+            _controllerTarget = context.ControllerTarget;
+            _flow = context.Flow;
+            _flowOwner = context.FlowOwner;
+            _replayedFlow = context.ReplayedFlow;
+            _sampledDrawable = context.SampledDrawable;
+            _inputBoundaries = context.InputBoundaries;
+            _isContinuedInputSample = context.IsContinuedInputSample;
+            _controllerStartsBeforeTarget = context.ControllerStartsBeforeTarget;
+            _filterEffectHost = context.FilterEffectHost;
+            _uncutStart = context.UncutStart;
+
+            context.Time = clock.Time;
+            context.Substitution = clock.Substitution;
+            context.StandInTimeOffset = (_standInTimeOffset ?? MediaTime.Zero) + (clock.Time - _time);
+            context.DisplayTime = null;
+            context.ContinuesBeforeStart = false;
+            context.TimeRemappedTarget = null;
+            context.ControllerTarget = null;
+            context.Flow = null;
+            context.FlowOwner = null;
+            context.ReplayedFlow = null;
+            context.SampledDrawable = null;
+            if (!keepInputBoundaries)
+                context.InputBoundaries = [];
+            context.IsContinuedInputSample = false;
+            context.ControllerStartsBeforeTarget = false;
+            context.FilterEffectHost = null;
+            context.UncutStart = null;
+        }
+
+        internal static StandInClockScope Enter(CompositionContext context, StandInClock? clock,
+            bool keepInputBoundaries = false)
+            => clock is { } value ? new StandInClockScope(context, value, keepInputBoundaries) : default;
+
+        public void Dispose()
+        {
+            if (_context is null) return;
+            _context.Time = _time;
+            _context.Substitution = _substitution;
+            _context.StandInTimeOffset = _standInTimeOffset;
+            _context.DisplayTime = _displayTime;
+            _context.ContinuesBeforeStart = _continuesBeforeStart;
+            _context.TimeRemappedTarget = _timeRemappedTarget;
+            _context.ControllerTarget = _controllerTarget;
+            _context.Flow = _flow;
+            _context.FlowOwner = _flowOwner;
+            _context.ReplayedFlow = _replayedFlow;
+            _context.SampledDrawable = _sampledDrawable;
+            _context.InputBoundaries = _inputBoundaries;
+            _context.IsContinuedInputSample = _isContinuedInputSample;
+            _context.ControllerStartsBeforeTarget = _controllerStartsBeforeTarget;
+            _context.FilterEffectHost = _filterEffectHost;
+            _context.UncutStart = _uncutStart;
+        }
+    }
+
     /// <summary>
     /// Copies the current value of <paramref name="property"/> into <paramref name="field"/>, stepping
     /// <paramref name="owner"/>'s <see cref="EngineObject.Resource.Version"/> when the value changed.
@@ -13,7 +122,7 @@ public static class ResourceReconciler
         EngineObject.Resource owner, CompositionContext context, IProperty<TValue> property,
         ref TValue field, ref bool versionBumped)
     {
-        TValue newValue = context.Get(property);
+        TValue newValue = EvaluateValue(context, property, out _);
         TValue oldValue = field;
         field = newValue;
         if (versionBumped)
@@ -37,6 +146,22 @@ public static class ResourceReconciler
         ref TResource? field, ref bool versionBumped)
         where TObject : EngineObject? where TResource : EngineObject.Resource
     {
+        ReconcileChildCore(owner, context, property, ref field, ref versionBumped, out _);
+    }
+
+    internal static void ReconcileChildWithClock<TObject, TResource>(
+        EngineObject.Resource owner, CompositionContext context, IProperty<TObject> property,
+        ref TResource? field, ref bool versionBumped, out StandInClock? standInClock)
+        where TObject : EngineObject? where TResource : EngineObject.Resource
+    {
+        ReconcileChildCore(owner, context, property, ref field, ref versionBumped, out standInClock);
+    }
+
+    private static void ReconcileChildCore<TObject, TResource>(
+        EngineObject.Resource owner, CompositionContext context, IProperty<TObject> property,
+        ref TResource? field, ref bool versionBumped, out StandInClock? standInClock)
+        where TObject : EngineObject? where TResource : EngineObject.Resource
+    {
         if (context.SampledDrawable is not null)
         {
             EngineObject.Resource? sampled = field;
@@ -44,18 +169,22 @@ public static class ResourceReconciler
             {
                 field = (TResource?)sampled;
                 owner.BumpVersion(ref versionBumped);
+                standInClock = null;
                 return;
             }
         }
         bool changed = false;
-        TObject value = context.Get(property);
-        if (context.Conditions.BypassedFilterEffect is not null && property is IExpressionProperty { IsReference: true })
+        TObject value = EvaluateValue(context, property, out standInClock);
+        using (StandInClockScope.Enter(context, standInClock))
         {
-            ReconcileComparisonReference(context, value, ref field, ref changed);
-        }
-        else
-        {
-            ReconcileResource(context, value, ref field, ref changed);
+            if (context.Conditions.BypassedFilterEffect is not null && property is IExpressionProperty { IsReference: true })
+            {
+                ReconcileComparisonReference(context, value, ref field, ref changed);
+            }
+            else
+            {
+                ReconcileResource(context, value, ref field, ref changed);
+            }
         }
         if (changed)
         {

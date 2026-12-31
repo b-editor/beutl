@@ -21,6 +21,7 @@ public sealed partial class SourceSound : Sound, IOriginalDurationProvider, ITim
 
     [Display(Name = nameof(AudioStrings.SourceSound_ChannelMap),
         Description = nameof(AudioStrings.SourceSound_ChannelMap_Description), ResourceType = typeof(AudioStrings))]
+    [SettingKind(SettingKind.Content)]
     public IExpressionProperty<AudioChannelMap> ChannelMap { get; } = Property.CreateExpression(AudioChannelMap.Auto);
 
     public override AudioChannelLayout GetClipLayout(AudioChannelLayout projectLayout, MediaTime time, DecoderRegistry decoders)
