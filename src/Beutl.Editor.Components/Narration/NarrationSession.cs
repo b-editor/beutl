@@ -164,8 +164,8 @@ internal sealed class NarrationSession : IDisposable
         State.Value = NarrationState.Ready;
         Look();
         bool isAllowed = await RequestAccessAsync();
-        // It can have been closed while the system asked the user.
-        if (opening != _opening || State.Value != NarrationState.Ready) return;
+        // It can have been closed while the system asked the user, and the scene too.
+        if (_isDisposed || opening != _opening || State.Value != NarrationState.Ready) return;
 
         if (!isAllowed) Problem.Value = NarrationProblem.AccessDenied;
         else Listen();

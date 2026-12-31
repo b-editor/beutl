@@ -38,7 +38,9 @@ public sealed partial class TimelineTabView
         narrationTrack.Show(
             track,
             track is null ? default : new Rect(track.Start.TimeToPixel(scale), viewModel.CalculateLayerTop(track.Layer), 0, viewModel.LayerRowHeight.Value),
-            MediaTime.FromSeconds(1).TimeToPixel(scale));
+            MediaTime.FromSeconds(1).TimeToPixel(scale),
+            ContentScroll.Offset.X,
+            ContentScroll.Offset.X + ContentScroll.Viewport.Width);
     }
 
     // From the menu it starts where it was opened.

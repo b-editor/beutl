@@ -17,6 +17,8 @@ internal sealed class NarrationTrackView : Control
     private static readonly IImmutableBrush s_wave = new ImmutableSolidColorBrush(Color.FromArgb(150, 0, 0, 0));
     private readonly List<float> _peaks = [];
     private double _pixelsPerSecond = 1;
+    private double _viewStart;
+    private double _viewEnd;
 
     public NarrationTrackView()
     {
@@ -27,8 +29,9 @@ internal sealed class NarrationTrackView : Control
         ZIndex = 5;
     }
 
-    // Null when nothing is recorded. The rectangle is that of the element, without its width.
-    public void Show(NarrationTrack? track, Rect place, double pixelsPerSecond)
+    // Null when nothing is recorded. The rectangle is that of the element, without its width. Of the waveform, only the part between
+    // viewStart and viewEnd of the timeline is drawn, as this is done again with every tick of a long recording.
+    public void Show(NarrationTrack? track, Rect place, double pixelsPerSecond, double viewStart, double viewEnd)
     {
         IsVisible = track is not null;
         _peaks.Clear();
@@ -36,6 +39,8 @@ internal sealed class NarrationTrackView : Control
 
         _peaks.AddRange(track.Peaks);
         _pixelsPerSecond = pixelsPerSecond;
+        _viewStart = viewStart - place.X;
+        _viewEnd = viewEnd - place.X;
         Margin = new Thickness(place.X, place.Y, 0, 0);
         Height = place.Height;
         Width = Math.Max(2, _peaks.Count / 100d * pixelsPerSecond);
@@ -50,11 +55,11 @@ internal sealed class NarrationTrackView : Control
         {
             context.FillRectangle(s_fill, bounds);
             // A column for each pixel, with the loudest hundredth of a second in it.
-            double middle = bounds.Height / 2, perPixel = 100 / _pixelsPerSecond;
+            double middle = bounds.Height / 2, perPixel = 100 / _pixelsPerSecond, end = Math.Min(bounds.Width, _viewEnd);
             var geometry = new StreamGeometry();
             using (StreamGeometryContext shape = geometry.Open())
             {
-                for (int x = 0; x < bounds.Width; x++)
+                for (int x = (int)Math.Max(0, _viewStart); x < end; x++)
                 {
                     int from = (int)(x * perPixel), to = Math.Min(_peaks.Count, Math.Max(from + 1, (int)((x + 1) * perPixel)));
                     float peak = 0;

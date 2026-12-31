@@ -234,6 +234,18 @@ public sealed class NarrationSessionTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task A_scene_that_closes_while_the_system_asks_for_the_microphone_leaves_it_closed()
+    {
+        using Stage stage = await Stage.CreateAsync("narration-asked");
+        stage.Microphones.Asking = new TaskCompletionSource();
+        Task opening = stage.Session.OpenAsync();
+        stage.Session.Dispose();
+        stage.Microphones.Asking.SetResult();
+        await opening;
+        Assert.That(stage.Microphones.Input, Is.Null);
+    }
+
     private sealed class Stage : IDisposable
     {
         private TaskCompletionSource<NarrationResult> _ended = new();
@@ -367,7 +379,14 @@ public sealed class NarrationSessionTests
 
         public IReadOnlyList<string> GetNames() => [.. Names];
 
-        public Task<bool> RequestAccessAsync() => Task.FromResult(!IsAccessDenied);
+        // The question of the system, or null when it has been answered before.
+        public TaskCompletionSource? Asking { get; set; }
+
+        public async Task<bool> RequestAccessAsync()
+        {
+            if (Asking is { } asking) await asking.Task;
+            return !IsAccessDenied;
+        }
 
         public void OpenAccessSettings()
         {
