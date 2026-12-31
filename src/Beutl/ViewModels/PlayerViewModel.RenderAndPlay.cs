@@ -153,7 +153,7 @@ public partial class PlayerViewModel
     {
         (int start, int end) = rendering.Range;
         FrameCacheManager cache = rendering.Cache;
-        // Frames of other places go first when something needs room.
+        // Frames of other places go first when something needs room, and then those at the end of the range.
         cache.Refresh(start, end);
         rendering.Missing = cache.CountMissing(start, end);
         long frameBytes = 0;
@@ -162,7 +162,7 @@ public partial class PlayerViewModel
         {
             int frame = rendering.Next;
             if (cache.Contains(frame)) continue;
-            if (!cache.HasRoomFor(start, end, frameBytes))
+            if (!cache.HasRoomFor(start, frame, frameBytes))
             {
                 rendering.IsFull = true;
                 return;
@@ -191,7 +191,8 @@ public partial class PlayerViewModel
             }
 
             frameBytes = Math.Max(frameBytes, bytes);
-            rendering.Missing--;
+            // Counted again, as frames at the end of the range can have gone for this one.
+            rendering.Missing = cache.CountMissing(start, end);
             rendering.Drawn++;
             if (sinceUpdate.Elapsed >= s_renderedBlocksInterval)
             {

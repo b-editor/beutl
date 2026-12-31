@@ -132,7 +132,9 @@ public sealed class RenderAndPlayTests
     }
 
     [AvaloniaTest]
-    public async Task When_memory_is_full_the_start_of_the_range_stays_and_plays()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task When_memory_is_full_the_start_of_the_range_stays_and_plays(bool hasPartsReady)
     {
         EditViewModel editor = await OpenEditor(18);
         FrameCacheManager cache = editor.FrameCacheManager.Value;
@@ -145,6 +147,18 @@ public sealed class RenderAndPlayTests
             long frame = cache.CalculateByteCount(14, 15);
             Assert.That(frame, Is.GreaterThan(0));
             budget.MaxSize = (frame * 5) + (frame / 2);
+            if (hasPartsReady)
+            {
+                // They fill the memory. The part at the end goes for what is missing before it, and the one at the start stays.
+                foreach ((int first, int end) in new[] { (2, 4), (9, 12) })
+                {
+                    SelectRange(editor, first, end);
+                    await editor.Player.RenderAndPlayAsync().WaitAsync(s_timeout);
+                }
+
+                Assert.That(GetKept(editor), Is.EqualTo(new[] { (2, 2), (9, 3) }));
+            }
+
             var limits = new List<MediaTime>();
             using IDisposable subscription = editor.Player.Rendering
                 .Subscribe(status =>

@@ -374,12 +374,12 @@ public sealed partial class FrameCacheManager : IDisposable
             return end - start - GetRange(_entries, start, end).Count(static item => !item.Value.IsStale);
     }
 
-    // Makes the kept frames of the range the last ones that go when something needs room.
+    // Makes the kept frames of the range the last ones that go when something needs room, and of these the first one goes last.
     internal void Refresh(int start, int end)
     {
         lock (_lock)
         {
-            foreach ((int frame, CacheEntry entry) in GetRange(_entries, start, end))
+            foreach ((int frame, CacheEntry entry) in GetRange(_entries, start, end).Reverse())
             {
                 if (entry.IsLocked)
                     continue;
@@ -391,17 +391,25 @@ public sealed partial class FrameCacheManager : IDisposable
         }
     }
 
-    // Whether so many bytes more fit without dropping a frame of the range. All other frames go for them, but not the locked ones.
-    internal bool HasRoomFor(int start, int end, long bytes)
-        => _budget?.HasRoomFor(this, start, end, bytes) ?? CalculateFixedByteCount(start, end) + bytes <= _maxSize.Value;
+    // Whether the frame, which takes so many bytes, fits without dropping one of those from start up to it. All others go for it,
+    // but not the locked ones.
+    internal bool HasRoomFor(int start, int frame, long bytes)
+        => _budget?.HasRoomFor(this, start, frame, bytes) ?? CalculateByteCountBeside(start, frame) + bytes <= _maxSize.Value;
 
-    // What the locked frames and those of the range take.
-    internal long CalculateFixedByteCount(int start, int end)
+    internal long CalculateLockedByteCount()
+    {
+        lock (_lock)
+            return _totalSize - _size;
+    }
+
+    // What the locked frames and those from start up to the frame take, without what the frame itself has now.
+    internal long CalculateByteCountBeside(int start, int frame)
     {
         lock (_lock)
         {
-            return _totalSize - _size
-                + GetRange(_entries, start, end).Where(static item => !item.Value.IsLocked).Sum(static item => (long)item.Value.ByteCount);
+            long replaced = _entries.TryGetValue(frame, out CacheEntry? entry) && entry.IsLocked ? entry.ByteCount : 0;
+            return _totalSize - _size - replaced
+                + GetRange(_entries, start, frame).Where(static item => !item.Value.IsLocked).Sum(static item => (long)item.Value.ByteCount);
         }
     }
 
