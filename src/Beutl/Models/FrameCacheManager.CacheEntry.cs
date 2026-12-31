@@ -133,6 +133,12 @@ public partial class FrameCacheManager
             return old;
         }
 
+        public void Refresh()
+        {
+            LastAccessTime = DateTime.UtcNow;
+            AccessSequence = Interlocked.Increment(ref s_nextAccessSequence);
+        }
+
         public CachePayload? AcquirePayload()
         {
             LastAccessTime = DateTime.UtcNow;

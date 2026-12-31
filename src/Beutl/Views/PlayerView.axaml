@@ -755,6 +755,40 @@
                     </WrapPanel>
                 </Border>
 
+                <!--  How far a range is that is rendered before it is played, or how much of it fits in memory. A rendering that is over
+                      soon shows only in the ruler.  -->
+                <Border Name="renderingCard"
+                        Height="36"
+                        Margin="12"
+                        Padding="12,0,4,0"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Bottom"
+                        Classes="OverlayCard"
+                        controls:RevealMotion.IsShown="False"
+                        controls:RevealMotion.From="0,12"
+                        controls:RevealMotion.Mode="Slide">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Name="renderingText" VerticalAlignment="Center" FontFeatures="+tnum" />
+                        <TextBlock Name="renderingDetail"
+                                   VerticalAlignment="Center"
+                                   FontFeatures="+tnum"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <Button Name="renderingCancelButton"
+                                Padding="8,4"
+                                Click="OnRenderingCancelClick"
+                                Focusable="False"
+                                Theme="{StaticResource TransparentButton}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.RenderAndPlay_Cancel}" />
+                                <TextBlock VerticalAlignment="Center"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Text="Esc" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
                 <!--  The brush that corrects a cutout, and what ends the painting. Where the preview is narrow it takes more lines.  -->
                 <Border Name="cutoutBrushBar"
                         Padding="6"

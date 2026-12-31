@@ -211,6 +211,9 @@ public sealed class ShortcutClashTests
         // Space starts a Space-drag pan in these canvases, as before the key map made them commands.
         new("editor.playPause", "graphEditor.pan", null),
         new("editor.playPause", "pathEditor.pan", null),
+        // They pan with Shift held too, and hand a tap on to the editor as they do for Space.
+        new("editor.renderAndPlay", "graphEditor.pan", null),
+        new("editor.renderAndPlay", "pathEditor.pan", null),
         // The path editor's arrows move the selected anchors, the reason for the tab's own nudge keys.
         new("editor.previous", "pathEditor.nudgeLeft", null),
         new("editor.next", "pathEditor.nudgeRight", null),

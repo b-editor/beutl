@@ -1688,6 +1688,30 @@
   <data name="PlayPause_Description" xml:space="preserve">
     <value>在播放和暂停之间切换。</value>
   </data>
+  <data name="RenderAndPlay" xml:space="preserve">
+    <value>渲染并播放</value>
+  </data>
+  <data name="RenderAndPlay_Description" xml:space="preserve">
+    <value>先渲染所选范围、所选元素的时间或场景的剩余部分，然后不跳帧地播放</value>
+  </data>
+  <data name="RenderAndPlay_Progress" xml:space="preserve">
+    <value>正在渲染 {0}/{1}</value>
+  </data>
+  <data name="RenderAndPlay_SecondsLeft" xml:space="preserve">
+    <value>剩余 {0} 秒</value>
+  </data>
+  <data name="RenderAndPlay_MinutesLeft" xml:space="preserve">
+    <value>剩余 {0} 分钟</value>
+  </data>
+  <data name="RenderAndPlay_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="RenderAndPlay_PlaysUntil" xml:space="preserve">
+    <value>可播放到 {0}</value>
+  </data>
+  <data name="RenderAndPlay_MemoryLimit" xml:space="preserve">
+    <value>已达到内存上限</value>
+  </data>
   <data name="MoveToNext" xml:space="preserve">
     <value>移到下一帧</value>
   </data>

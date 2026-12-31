@@ -129,6 +129,10 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 {
                     review.PlayPause();
                 }
+                else if (_rendering is { } rendering)
+                {
+                    rendering.PlayReady();
+                }
                 else if (IsPlaying.Value)
                 {
                     await Pause();
@@ -262,6 +266,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         InitializeFrameOnlyView();
         InitializeNoteTool();
         InitializeSelection();
+        InitializeRenderAndPlay();
 
         IsCameraMode.Subscribe(isCameraMode =>
             {
@@ -592,8 +597,10 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         return part.IsPlayed;
     }
 
-    private void Play(PartPlayback? part)
+    // loopedRange is what a loop repeats instead of the range that is selected on the timeline.
+    private void Play(PartPlayback? part, PlaybackRange? loopedRange = null)
     {
+        CancelRendering();
         if (_isDisposing || _isPausing || IsPlaying.Value) return;
         if (!_isEnabled.Value || Scene == null) return;
 
@@ -609,6 +616,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         {
             _stopRequested = false;
             _part = part;
+            _loopedRange = loopedRange;
             IsPlaying.Value = true;
         });
 
@@ -679,7 +687,9 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         }
     }
 
-    private PlaybackRange? GetSelectedLoopRange(Scene scene, Rational rate)
+    private PlaybackRange? GetLoopedRange(Scene scene, Rational rate) => _loopedRange ?? GetSelectedRange(scene, rate);
+
+    private PlaybackRange? GetSelectedRange(Scene scene, Rational rate)
     {
         if (EditViewModel.FindToolTab<TimelineTabViewModel>()?.FrameSelection.Value is not FrameSelectionRange selection)
             return null;
@@ -732,7 +742,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             range = PlaybackRange.From(startTime, scene.Start.Value, GetPlaybackEnd(scene) - scene.Start.Value, rate);
             if (Loops)
             {
-                PlaybackRange? selected = GetSelectedLoopRange(scene, rate);
+                PlaybackRange? selected = GetLoopedRange(scene, rate);
                 if (selected is { } selection)
                 {
                     MediaTime firstTime = MediaTime.FromFrames(selection.StartFrame, rate);
@@ -862,7 +872,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         {
             return await TryApplyOnUIThreadAsync(generation, () =>
             {
-                MediaTime rewind = GetSelectedLoopRange(loopScene, rate) is { } selection
+                MediaTime rewind = GetLoopedRange(loopScene, rate) is { } selection
                     ? MediaTime.FromFrames(selection.StartFrame, rate)
                     : loopScene.Start.Value;
                 _editorClock.Seek(rewind);
@@ -940,7 +950,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             if (!Loops || _stopRequested || !_sessionGuard.Owns(generation))
                 return (PlaybackRange?)null;
 
-            PlaybackRange? selection = GetSelectedLoopRange(scene, rate);
+            PlaybackRange? selection = GetLoopedRange(scene, rate);
             // Without a selection on either side, use the existing whole-scene restart.
             // Joining either side of a selected wrap keeps the audio device running.
             if (!selectedPass && !selection.HasValue) return null;
@@ -1053,6 +1063,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
 
         try
         {
+            CancelRendering();
             _stopRequested = true;
             _isShuttling = false;
             // Retire before waiting, so late/queued callbacks cannot enter behind a drain barrier.

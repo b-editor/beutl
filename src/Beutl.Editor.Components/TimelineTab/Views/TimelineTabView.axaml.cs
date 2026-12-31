@@ -113,6 +113,14 @@ public sealed partial class TimelineTabView : UserControl
 
         this.SubscribeDataContextChange<TimelineTabViewModel>(OnDataContextAttached, OnDataContextDetached);
 
+        if (Scale.ContextFlyout is FAMenuFlyout scaleFlyout)
+        {
+            // The command is one of the editor, whose key can be changed while the timeline is open.
+            scaleFlyout.Opening += (_, _) => RenderAndPlayItem.InputGesture = ViewModel?.EditorContext.Extension.GetType() is { } editor
+                ? GetCommandGestureExtension.GetKeyGesture(editor, "editor.renderAndPlay")
+                : null;
+        }
+
         if (TimelinePanel.ContextFlyout is FAMenuFlyout contextFlyout)
         {
             contextFlyout.Opening += (_, _) =>

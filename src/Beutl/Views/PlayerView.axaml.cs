@@ -431,6 +431,7 @@ public partial class PlayerView : UserControl
             SubscribeSceneInputs(vm);
             SubscribeSubjectPicking(vm);
             SubscribeCutoutBrush(vm);
+            SubscribeRendering(vm);
             SubscribeAgentMarks(vm);
             SubscribeTurnPlayback(vm);
             SubscribeArrivals(vm);

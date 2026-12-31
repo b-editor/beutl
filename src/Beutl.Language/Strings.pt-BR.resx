@@ -1838,6 +1838,30 @@
   <data name="PlayPause_Description" xml:space="preserve">
     <value>Alterna entre reproduzir e pausar.</value>
   </data>
+  <data name="RenderAndPlay" xml:space="preserve">
+    <value>Renderizar e reproduzir</value>
+  </data>
+  <data name="RenderAndPlay_Description" xml:space="preserve">
+    <value>Renderiza primeiro o intervalo selecionado, o tempo dos elementos selecionados ou o restante da cena e depois reproduz sem pular quadros</value>
+  </data>
+  <data name="RenderAndPlay_Progress" xml:space="preserve">
+    <value>Renderizando {0}/{1}</value>
+  </data>
+  <data name="RenderAndPlay_SecondsLeft" xml:space="preserve">
+    <value>Restam {0} s</value>
+  </data>
+  <data name="RenderAndPlay_MinutesLeft" xml:space="preserve">
+    <value>Restam {0} min</value>
+  </data>
+  <data name="RenderAndPlay_Cancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="RenderAndPlay_PlaysUntil" xml:space="preserve">
+    <value>Reproduz até {0}</value>
+  </data>
+  <data name="RenderAndPlay_MemoryLimit" xml:space="preserve">
+    <value>Limite de memória atingido</value>
+  </data>
   <data name="MoveToNext" xml:space="preserve">
     <value>Ir para o próximo quadro</value>
   </data>

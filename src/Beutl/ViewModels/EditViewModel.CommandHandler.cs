@@ -32,7 +32,7 @@ public partial class EditViewModel : IContextCommandStateNotifier
 
     private System.Windows.Input.ICommand[] PlayerCommands()
     {
-        return [Player.PlayPause, Player.Next, Player.Previous, Player.Start, Player.End];
+        return [Player.PlayPause, Player.RenderAndPlay, Player.Next, Player.Previous, Player.Start, Player.End];
     }
 
     private void OnPlayerCanExecuteChanged(object? sender, EventArgs e)

@@ -89,8 +89,8 @@ public partial class PlayerViewModel
 
     private void UpdatePreviewSurfaceSize()
     {
-        // Resizing a window must not replace the renderer/cache underneath active playback.
-        if (_isDisposing || IsPlaybackActive || Scene is null)
+        // Resizing a window must not replace the renderer/cache underneath active playback, nor drop what is rendered for it.
+        if (_isDisposing || IsPlaybackActive || IsRendering || Scene is null)
             return;
 
         var frame = Scene.FrameSize.Value;

@@ -325,6 +325,7 @@ internal sealed partial class WindowCommands
                 Items =
                 [
                     CreateSceneEditorItem("editor.playPause"),
+                    CreateSceneEditorItem(SceneEditorExtension.RenderAndPlayCommandId),
                     CreateSceneEditorItem("editor.toggleLoop"),
                     MainMenuItem.Separator,
                     CreateSceneEditorItem("editor.seekStart"),

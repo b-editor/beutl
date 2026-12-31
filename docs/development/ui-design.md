@@ -14,6 +14,7 @@ Values are given with the key or file that holds them. If the two differ, the co
 
 - Name and group things by what people do with them, not by the types and properties behind them. Do not show a C# name, an enum member, a package ID, or the raw text of an exception as a name or a message: give each property and each enum value a display name. `ChoiceNameTests` finds the choices of the property panel that have none.
 - Use the terms of video editing, such as **Linear**, **Ease Out**, and **Group**, and the word that Beutl's resources already have. Do not replace a term with a casual phrase. Headings are short and plain, such as **Details** or **Other**. Items on the timeline are elements, not clips. [UI text conventions](ui-text-conventions.md) covers menus.
+- Do not add a button that is always there for what a key and a menu that exists can hold. A command gets its key, which puts it into the command palette too, and an item, with that key in it, in the menu of what it acts on. A card that comes up for a moment has only the buttons for what nothing else there does.
 - Put the explanation of a choice into its tooltip, not into a line of text below the control. A value, an estimate, a limit, and an error stay visible.
 - Leave out what does not help in that place, such as the number of items in a group or the shortcut of a button. A tooltip has room for a shortcut.
 - What another computer does starts with its name, such as **Studio PC · 43%**. While nothing is heard of it, that text has the color of a warning and not that of a failure, as the work goes on there.
@@ -220,6 +221,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 ## The preview
 
 - What one can see is edited where it is: a drag moves an object, a double click edits its text or its path or opens the scene that it shows, and a gradient whose window is open has its line and its colors over what it fills. Only one of these is there at a time. While a gradient or a text is edited, the handles and the bar of the object are away.
+- **Render and Play** renders the selected range, or the time of the selected elements, before it plays it. The green line of the ruler says how far it is. Only when it takes more than a second does a card at the lower edge of the preview tell the count and the time left, with **Cancel** as its only button. Space plays what is ready, and what is ready stays after a cancel or an edit.
 - The bar beside what was selected in the preview (`PreviewSelectionBar`) has a few buttons for what is done most often. Nothing is only in it: the menu of the preview has the same actions with their names, and more. A selection made on the timeline does not bring it up, a drag and the playback take it away, and it can be switched off.
 - What the bar offers follows from the properties of the object, such as a fill or a source (`PreviewSelectionViewModel`), so an object of an extension has it too.
 - The bar is above the object, below it where the preview ends, or over its top where the object fills the preview.

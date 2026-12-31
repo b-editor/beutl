@@ -174,8 +174,8 @@
                                       Classes="left sectionSwitch"
                                       IsChecked="{CompiledBinding IsFrameCacheEnabled.Value}" />
                     </Grid>
+                    <!--  They are also for what is rendered before it is played, which does not need the cache to be on.  -->
                     <ItemsControl Classes="rows"
-                                  IsEnabled="{CompiledBinding IsFrameCacheEnabled.Value}"
                                   ItemTemplate="{StaticResource FieldTemplate}"
                                   ItemsSource="{CompiledBinding FrameCacheProperties}" />
                 </StackPanel>
