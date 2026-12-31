@@ -4,18 +4,6 @@ using FluentIcons.Common;
 
 namespace Beutl.ViewModels;
 
-// An action that the Edit menu can send to the focused control.
-public enum StandardEditAction
-{
-    Undo,
-    Redo,
-    Cut,
-    Copy,
-    Paste,
-    SelectAll,
-    Delete
-}
-
 // An entry of the main menu. MainView shows the entries as a Menu, and MacWindow and the floating tool windows as a
 // NativeMenu.
 public sealed class MainMenuItem(string? header)

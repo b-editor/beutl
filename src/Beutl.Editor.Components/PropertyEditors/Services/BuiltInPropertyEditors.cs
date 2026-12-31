@@ -191,6 +191,17 @@ internal static class BuiltInPropertyEditors
         Add<MeshWarpGrid>(registry, p => new MeshWarpGridEditorViewModel(p), () => new MeshWarpGridEditor());
         Add<ICoreList<GradientStop>>(registry, p => new GradientStopsEditorViewModel(p), () => new GradientStopsEditor());
         Add<ICoreList<PuppetPin>>(registry, p => new ListEditorViewModel<PuppetPin>(p), () => new PuppetPinsEditor());
+        registry.Add(new PropertyEditorRegistration
+        {
+            ValueType = typeof(ICoreList<ScriptParameter>),
+            CreateContext = properties => properties[0] is IPropertyAdapter<ICoreList<ScriptParameter>> property
+                ? new ScriptParametersEditorViewModel(property)
+                : null,
+            CreateControl = (_, surface) => new ScriptParametersEditor(surface),
+            Connect = Connect,
+            IsStandard = true,
+            Owner = registry.Owner,
+        });
         Add(registry, typeof(ICoreList<Reference<TimelineLayer>>),
             p => p.GetEngineProperty() is IListProperty<Reference<TimelineLayer>> sources
                 ? new DuckingSourceLayersEditorViewModel(p, sources)

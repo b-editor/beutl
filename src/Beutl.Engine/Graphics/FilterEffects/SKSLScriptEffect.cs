@@ -17,6 +17,10 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
 {
     private static readonly ILogger s_logger = Log.CreateLogger<SKSLScriptEffect>();
 
+    // What the effect gives every script, before any parameter.
+    private static readonly HashSet<string> s_ownUniforms =
+        ["progress", "duration", "time", "width", "height", "iResolution", "iScale", "iTime"];
+
     public SKSLScriptEffect()
     {
         ScanProperties<SKSLScriptEffect>();
@@ -25,6 +29,10 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
     [Display(Name = nameof(GraphicsStrings.Script), ResourceType = typeof(GraphicsStrings))]
     [DataType(CustomDataTypes.Code)]
     public IExpressionProperty<string> Script { get; } = Property.CreateExpression(GetDefaultScript());
+
+    [Display(Name = nameof(GraphicsStrings.ScriptParameters), ResourceType = typeof(GraphicsStrings))]
+    [ScriptParameters(ScriptLanguage.Sksl)]
+    public IListProperty<ScriptParameter> Parameters { get; } = Property.CreateList<ScriptParameter>();
 
     private static string GetDefaultScript()
     {
@@ -39,6 +47,8 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
                // uniform float2 iResolution;  // (width, height) in device px
                // uniform float  iScale;       // working density (device px per logical px)
                // uniform float  iTime;
+               // A uniform with the name of a parameter has its value:
+               // float for a number, half4 for a color, float2 for a point, float (1 or 0) for a yes or no.
 
                half4 main(float2 fragCoord) {
                    half4 c = src.eval(fragCoord);
@@ -88,7 +98,7 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
     }
 
     private static void OnApplyTo(
-        (float progress, float duration, float time, SKSLShader shader) data,
+        (float progress, float duration, float time, SKSLShader shader, (string Name, float[] Values, bool IsInteger)[] parameters) data,
         CustomFilterEffectContext c)
     {
         for (int i = 0; i < c.Targets.Count; i++)
@@ -126,6 +136,16 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
                     builder.Uniforms["iScale"] = w;
                 if (builder.Uniforms.Contains("iTime"))
                     builder.Uniforms["iTime"] = data.time;
+
+                foreach ((string name, float[] values, bool isInteger) in data.parameters)
+                {
+                    builder.Uniforms[name] = values switch
+                    {
+                        [var number] when isInteger => (int)MathF.Round(number),
+                        [var number] => number,
+                        _ => values,
+                    };
+                }
 
                 if (builder.Children.Contains("src"))
                 {
@@ -312,7 +332,10 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
                         builder.Uniform(name, 0f, BindScale);
                         break;
                     default:
-                        BindZero(builder, name, declaration);
+                        if (FindParameter(state.Parameters ?? [], name, declaration) is { } values)
+                            BindParameter(builder, name, declaration, values);
+                        else
+                            BindZero(builder, name, declaration);
                         break;
                 }
             }
@@ -367,7 +390,39 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
             }
         }
 
-        internal readonly record struct ScriptUniformState(float Progress, float Duration, float Time);
+        private static void BindParameter(
+            ShaderBindingBuilder builder, string name, SkslUniformDeclaration declaration, float[] values)
+        {
+            switch (declaration.Type)
+            {
+                case "int":
+                    builder.Uniform(name, (int)MathF.Round(values[0]));
+                    break;
+                case "bool":
+                    builder.Uniform(name, values[0] != 0);
+                    break;
+                default:
+                    builder.Uniform(name, values);
+                    break;
+            }
+        }
+
+        // Parameters is null while only the source is checked.
+        internal readonly record struct ScriptUniformState(
+            float Progress, float Duration, float Time, IReadOnlyList<ScriptParameter.Resource>? Parameters);
+
+        // Those that the script has a uniform for. It runs later, when the parameters may hold what another frame shows.
+        private (string, float[], bool)[] CopyParameters()
+        {
+            var copied = new List<(string, float[], bool)>();
+            foreach ((string name, SkslUniformDeclaration declaration) in SkslSource.FindUniforms(_compiledScript!))
+            {
+                if (!s_ownUniforms.Contains(name) && FindParameter(Parameters, name, declaration) is { } values)
+                    copied.Add((name, values, declaration.Type is "int" or "bool"));
+            }
+
+            return [.. copied];
+        }
 
         protected override void ApplyTo(FilterEffectContext context)
         {
@@ -375,18 +430,33 @@ public sealed partial class SKSLScriptEffect : FilterEffect, IScriptCompilableEf
             {
                 context.Shader(Resource.CreateDescription(
                     source,
-                    new Resource.ScriptUniformState(Progress, Duration, Time)));
+                    new Resource.ScriptUniformState(Progress, Duration, Time, Parameters)));
                 return;
             }
 
             if (_shader is not null)
             {
                 context.CustomEffect(
-                    (Resource: Progress, duration: Duration, time: Time, shader: _shader),
+                    (Resource: Progress, duration: Duration, time: Time, shader: _shader, parameters: CopyParameters()),
                     OnApplyTo,
                     static (_, r) => r);
             }
         }
+    }
+
+    // The numbers that a uniform takes from the parameter with its name, or null.
+    private static float[]? FindParameter(
+        IReadOnlyList<ScriptParameter.Resource> parameters, string name, SkslUniformDeclaration declaration)
+    {
+        int count = declaration.ArrayExtent is not null ? 0 : declaration.Type switch
+        {
+            "float" or "half" or "int" or "bool" => 1,
+            "float2" or "half2" or "vec2" => 2,
+            "float3" or "half3" or "vec3" => 3,
+            "float4" or "half4" or "vec4" => 4,
+            _ => 0,
+        };
+        return ScriptParameterUniforms.Find(parameters, name, count);
     }
 
     private static void ValidateDeclarativeUniforms(SkslSource source, ShaderDescriptionKind kind)

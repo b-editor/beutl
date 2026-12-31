@@ -27,6 +27,7 @@ public sealed partial class CSharpScriptDrawable : Drawable, IScriptCompilable
     private const string DefaultScript = """
         // Draw in logical pixels. Width and Height default to the scene size.
         // Use Time, Duration, and Progress to animate the drawing.
+        // Read the parameters by name: GetNumber("name"), GetColor, GetPoint, GetFlag, GetText, GetImage.
         Canvas.FillStyle = Colors.CornflowerBlue;
         Canvas.FillRect(Width / 4, Height / 4, Width / 2, Height / 2);
         """;

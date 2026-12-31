@@ -49,6 +49,7 @@ public sealed class ScriptDrawableTests
                 Does.Contain("Canvas").And.Contain("MeasureText"));
             Assert.That(parameters.ElementType, Is.EqualTo(typeof(ScriptParameter).FullName));
             Assert.That(parameters.ConcreteTypes, Is.EquivalentTo(s_parameterTypes.Select(type => type.Name)));
+            Assert.That(parameters.UsageHint, Does.Contain("ImageScriptParameter"));
             Assert.That(schema.Examples.Select(example => example.Name), Does.Contain("insert-script-drawable"));
             foreach (Type parameterType in s_parameterTypes)
             {
