@@ -1,6 +1,7 @@
 ﻿using System.Runtime.CompilerServices;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Shaders;
 using Beutl.Media;
 using Beutl.UnitTests.Engine.Graphics.Rendering;
 using SkiaSharp;
@@ -181,5 +182,21 @@ public sealed class RuntimeEffectExtensionsTests
             new[] { actual.Red, actual.Green, actual.Blue, actual.Alpha },
             Is.EqualTo(new[] { red, green, blue, (byte)255 }).Within(1),
             $"drew {actual}");
+    }
+
+    // Where the allocator hands out freed memory as it was, a uniform that nobody sets had what was there before (#6744).
+    [Test]
+    public void A_uniform_of_a_builder_is_zero_until_it_is_set()
+    {
+        using SKSLShader shader = SKSLShader.Create("uniform float4 a, b, c, d; half4 main(float2 p) { return half4(a + b + c + d); }");
+        for (int i = 0; i < 64; i++)
+        {
+            using (SKData used = SKData.Create(64))
+                used.Span.Fill(0xFF);
+
+            using SKSLShaderBuilder builder = shader.CreateBuilder();
+            using SKData data = builder.Uniforms.ToData();
+            Assert.That(data.ToArray(), Is.EqualTo(new byte[64]));
+        }
     }
 }
