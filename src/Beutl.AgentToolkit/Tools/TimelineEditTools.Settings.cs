@@ -33,7 +33,7 @@ public sealed partial class TimelineEditTools
     private static readonly string s_settingKindNames = string.Join(", ", s_settingKinds.Keys);
 
     [McpServerTool(Name = "copy_element_settings")]
-    [Description("Gives elements the settings of another one, as Paste Settings on the timeline does: values, keyframes and expressions go along, while what each element shows, says or plays, its timing and its layer stay. An effect replaces the one of its kind on the target, and the target's other effects stay, so copying again after a change does not pile them up. Objects are matched by type, so a text gives a text its look and a video gives a picture its placement. Returns the kinds that were copied. One undo step.")]
+    [Description("Gives elements the settings of another one, as Paste Settings on the timeline does: values, keyframes and expressions go along, while what each element shows, says or plays, its timing and its layer stay. An effect replaces the one of its kind on the target, and the target's other effects stay, so copying again after a change does not pile them up. Objects are matched by type, so a text gives a text its look and a video gives a picture its placement. Returns the kinds that were copied and the elements that took some of them. One undo step.")]
     public ValueTask<ToolResult<CopyElementSettingsResponse>> CopyElementSettings(
         [Description("ID of the element to take the settings from.")]
         string sourceElementId,
@@ -69,10 +69,14 @@ public sealed partial class TimelineEditTools
                     found.Length == 0 ? nameof(sourceElementId) : nameof(kinds));
             }
 
-            ElementSettings.Paste(source, targets, copied);
+            Element[] changed =
+            [
+                .. targets.Where(target => ElementSettings.GetParts(source, [target]).Any(part => copied.Contains(part.Kind))),
+            ];
+            ElementSettings.Paste(source, changed, copied);
             return new CopyElementSettingsResponse(
                 [.. copied.Select(NameOf)],
-                ElementIds(targets),
+                ElementIds(changed),
                 targets.Length < selected.Length ? ElementIds(selected.Except(targets)) : null);
         }, cancellationToken);
 

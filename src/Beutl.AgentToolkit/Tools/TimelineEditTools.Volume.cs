@@ -47,7 +47,7 @@ public sealed partial class TimelineEditTools
             try
             {
                 // A copy is measured, as the scene can be edited meanwhile, and so that a file session is not held up.
-                (Scene copy, Guid[] ids, Guid? reference) = session.ReadOnSession(() =>
+                (Scene copy, Guid[] ids, HashSet<Guid> locked, Guid? reference) = session.ReadOnSession(() =>
                 {
                     Scene scene = RequireSceneRoot(session);
                     Element[] targets = VolumeLevels.FindTargets(scene, ReadElements(scene, elementIds));
@@ -62,7 +62,9 @@ public sealed partial class TimelineEditTools
                         : VolumeLevels.FindTargets(scene, [ReadElement(scene, referenceElementId)]).FirstOrDefault(targets.Contains)
                           ?? throw ReconcileException.Rejected("The reference must be one of the elements, with a sound.", nameof(referenceElementId));
                     guard = new SceneAnalysisGuard(session, scene, "level_element_volumes", "loudness measurement");
-                    return (SceneSnapshot.Create(scene), targets.Select(element => element.Id.Value).ToArray(), chosen?.Id.Value);
+                    // Asked here, as the copy does not know which elements are kept for recovery.
+                    return (SceneSnapshot.Create(scene), targets.Select(element => element.Id.Value).ToArray(),
+                        targets.Where(scene.IsElementLocked).Select(element => element.Id.Value).ToHashSet(), chosen?.Id.Value);
                 });
 
                 Element[] measured = [.. ids.Select(id => RequireElement(copy.Children.Where(element => element.Id.Value == id), id))];
@@ -74,11 +76,22 @@ public sealed partial class TimelineEditTools
                     ?? throw ReconcileException.Rejected(
                         reference is null ? "These elements are silent, or heard for less than 0.4 seconds." : "The reference is silent, or heard for less than 0.4 seconds.",
                         reference is null ? nameof(elementIds) : nameof(referenceElementId));
+                result = result with
+                {
+                    Changes = result.Changes.Where(change => !locked.Contains(change.Key.Id.Value)).ToDictionary(),
+                    Loud = [.. result.Loud.Where(element => !locked.Contains(element.Id.Value))],
+                };
                 (IReadOnlyList<VolumeChange> plan, double? reached) = levels.Plan(groups, target);
                 LeveledElement[] reports = [.. measured.Select(Describe)];
                 string[] limited = ElementIds(result.Loud);
                 if (result.Changes.Count == 0)
-                    return new LevelElementVolumesResponse(false, reached!.Value, reports);
+                {
+                    return session.ReadOnSession(() =>
+                    {
+                        guard!.Check(RequireSceneRoot(session));
+                        return new LevelElementVolumesResponse(false, reached!.Value, reports);
+                    });
+                }
 
                 return await MutateSceneAsync(session, (scene, history) =>
                 {
@@ -105,7 +118,7 @@ public sealed partial class TimelineEditTools
                     string status = result.Changes.ContainsKey(element) ? "changed"
                         : change.Lufs is null ? "silent"
                         : !change.IsNeeded ? "even"
-                        : copy.IsElementLocked(element) ? "locked"
+                        : locked.Contains(element.Id.Value) ? "locked"
                         : "driven_by_expression";
                     return new LeveledElement(
                         element.Id.Value.ToString(), change.Lufs, result.Changes.GetValueOrDefault(element), status);

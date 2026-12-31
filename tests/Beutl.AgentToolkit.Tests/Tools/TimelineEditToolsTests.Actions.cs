@@ -121,6 +121,13 @@ public sealed partial class TimelineEditToolsTests
         Assert.That(text.Size.Value, Is.EqualTo(20f));
         Assert.That(EffectsOf(text), Is.Empty);
 
+        // A target that takes none of it is not among the changed ones.
+        Element picture = AddElement(scene, 3, 1);
+        picture.AddObject(new SourceVideo());
+        var some = await CallAsync<CopyElementSettingsResponse>(server.Client, "copy_element_settings",
+            ("sourceElementId", Id(source)), ("targetElementIds", new[] { Id(target), Id(picture) }), ("kinds", new[] { "text" }));
+        Assert.That(some.Value?.ChangedElementIds, Is.EqualTo(new[] { Id(target) }), some.Error?.Message);
+
         var unknown = await CallAsync<CopyElementSettingsResponse>(server.Client, "copy_element_settings",
             ("sourceElementId", Id(source)), ("targetElementIds", new[] { Id(target) }), ("kinds", new[] { "content" }));
         var missing = await CallAsync<CopyElementSettingsResponse>(server.Client, "copy_element_settings",
@@ -218,9 +225,12 @@ public sealed partial class TimelineEditToolsTests
         Element loud = AddTone(scene, "loud.wav", -12, start: 0);
         Element quiet = AddTone(scene, "quiet.wav", -24, start: 2);
         Element silent = AddTone(scene, "silent.wav", -200, start: 4);
+        // Kept for recovery, which a copy of the scene does not tell.
+        Element kept = AddTone(scene, "kept.wav", -24, start: 6);
+        kept.SuppressedStorageSource = new SuppressedStorageSource([], kept.Uri!);
         using var session = new AgentToolkitTestSession(scene);
         await using InProcessAgentToolkitServer server = await StartAsync(session);
-        string[] ids = [Id(loud), Id(quiet), Id(silent)];
+        string[] ids = [Id(loud), Id(quiet), Id(silent), Id(kept)];
 
         var byReference = await CallAsync<LevelElementVolumesResponse>(server.Client, "level_element_volumes",
             ("elementIds", ids), ("referenceElementId", Id(loud)));
@@ -230,10 +240,11 @@ public sealed partial class TimelineEditToolsTests
         {
             Assert.That(byReference.Value!.TargetLufs, Is.EqualTo(-12).Within(0.2));
             Assert.That(byReference.Value.Elements.Select(element => element.ElementId), Is.EqualTo(ids));
-            Assert.That(byReference.Value.Elements.Select(element => element.Status), Is.EqualTo(new[] { "even", "changed", "silent" }));
+            Assert.That(byReference.Value.Elements.Select(element => element.Status), Is.EqualTo(new[] { "even", "changed", "silent", "locked" }));
             Assert.That(byReference.Value.Elements[1].GainDb, Is.EqualTo(12).Within(0.2));
             Assert.That(GainOf(quiet), Is.EqualTo(398).Within(8));
             Assert.That(GainOf(loud), Is.EqualTo(100));
+            Assert.That(GainOf(kept), Is.EqualTo(100));
         });
         await UndoOnlyEditAsync(server.Client);
         Assert.That(GainOf(quiet), Is.EqualTo(100));
