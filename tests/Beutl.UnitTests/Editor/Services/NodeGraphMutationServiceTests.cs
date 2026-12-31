@@ -843,6 +843,37 @@ public class NodeGraphMutationServiceTests
         });
     }
 
+    // #6735: the link stayed in the graph, to a port that no node had any more.
+    [Test]
+    public void RemovePort_AtTheBoundaryOfAGroup_RemovesTheLinksOutsideToo(
+        [Values(typeof(GroupNode), typeof(ShaderRepeatNode), typeof(ShaderReplayNode))] Type type, [Values] bool isInput)
+    {
+        // A group follows its boundary in a hierarchy with a root.
+        ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(_graph);
+        var group = (GroupNode)Activator.CreateInstance(type)!;
+        var other = new RandomSingleNode();
+        _graph.Nodes.AddRange([group, other]);
+        GraphGroup inner = group.Group.Value;
+        if (inner.Input.Value is null) inner.Nodes.Add(new GroupInput());
+        if (inner.Output.Value is null) inner.Nodes.Add(new GroupOutput());
+        inner.Input.Value!.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = "State" } });
+        inner.Output.Value!.Items.Add(new GroupOutput.GroupOutputPort<float> { Name = { Value = "State" } });
+        INodeMember Outer(bool input) => group.Items.Single(port => port.Name.Value == "State" && port is IInputPort == input);
+        _graph.Connect((IInputPort)Outer(input: true), other.Value);
+        _graph.Connect(other.Items.OfType<IInputPort>().First(), (IOutputPort)Outer(input: false));
+        Connection[] links = [.. _graph.AllConnections];
+        _history.Commit("Test setup");
+
+        GraphNode boundary = isInput ? inner.Input.Value! : inner.Output.Value!;
+        Assert.That(_service.RemovePort(boundary, (INodePort)boundary.Items[^1]), Is.True);
+        // The way in and the way out of a loop's state go together.
+        Assert.That(_graph.AllConnections, Is.EqualTo(group is ShaderLoopNode ? [] : isInput ? links[1..] : links[..1]));
+
+        _history.Undo();
+        Assert.That(_graph.AllConnections, Is.EqualTo(links));
+        Assert.That(new[] { true, false }.Select(input => GraphModel.GetPortConnections(Outer(input)).Single().Value), Is.EqualTo(links));
+    }
+
     // A keyframe whose easing could not be read is the one thing in a node that protects its clip, so removing that
     // node repairs the clip; any other node stays as it is while the clip is protected.
     [Test]
