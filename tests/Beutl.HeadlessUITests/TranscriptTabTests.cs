@@ -674,7 +674,12 @@ public class TranscriptTabTests
     {
         await using Host host = await Host.OpenAsync();
         int requests = 0;
-        using TranscriptionService service = host.CreateService(() => new Silent(() => Interlocked.Increment(ref requests)));
+        int stoppedRequests = 0;
+        using TranscriptionService service = host.CreateService(() => new Silent(token =>
+        {
+            Interlocked.Increment(ref requests);
+            token.Register(() => Interlocked.Increment(ref stoppedRequests));
+        }));
         using var first = new CancellationTokenSource();
         using var second = new CancellationTokenSource();
         Task<bool> stopped = service.InstallModelAsync(first.Token);
@@ -685,10 +690,10 @@ public class TranscriptTabTests
         first.Cancel();
         await HeadlessTestHelpers.WaitUntilAsync(() => stopped.IsCanceled);
 
-        await HeadlessTestHelpers.WaitUntilAsync(() => needed.IsCompleted || Volatile.Read(ref requests) == 4);
-        Assert.That(needed.IsCompleted, Is.False);
+        Assert.That((Volatile.Read(ref stoppedRequests), needed.IsCompleted), Is.EqualTo((0, false)));
+
         second.Cancel();
-        await HeadlessTestHelpers.WaitUntilAsync(() => needed.IsCanceled);
+        await HeadlessTestHelpers.WaitUntilAsync(() => needed.IsCanceled && Volatile.Read(ref stoppedRequests) == 2);
         await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus().State == SpeechModelState.Missing);
     }
 
@@ -699,11 +704,11 @@ public class TranscriptTabTests
     }
 
     // A server that never answers.
-    private sealed class Silent(Action? onRequest = null) : HttpMessageHandler
+    private sealed class Silent(Action<CancellationToken>? onRequest = null) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            onRequest?.Invoke();
+            onRequest?.Invoke(cancellationToken);
             await Task.Delay(Timeout.Infinite, cancellationToken);
             throw new InvalidOperationException();
         }

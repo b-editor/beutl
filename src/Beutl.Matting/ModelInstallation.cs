@@ -29,6 +29,11 @@ internal sealed class ModelInstallation
     private readonly OnnxRuntimeComponent _runtime;
     private readonly long _modelSize;
     private readonly Func<string?> _findModel;
+    private readonly Lock _lock = new();
+    // How many wait for the downloads, and which of these the first of them started.
+    private int _waiting;
+    private bool _hasStartedModel;
+    private bool _hasStartedRuntime;
 
     private ModelInstallation(
         RuntimeComponentInstaller runtimeInstaller, OnnxRuntimeComponent runtime, RuntimeComponentInstaller modelInstaller, long modelSize, Func<string?> findModel)
@@ -79,12 +84,16 @@ internal sealed class ModelInstallation
             done, total, failure);
     }
 
-    // Returns whether everything is there. Canceling it stops the downloads that it started.
+    // Returns whether everything is there. When the last that waits for it is canceled, the downloads that were started for them stop.
     public async Task<bool> InstallAsync(CancellationToken cancellationToken)
     {
-        // Either may be on its way already for something that goes on needing it, such as another scene or the removal of a background.
-        bool isModelShared = _modelInstaller.IsRunning;
-        bool isRuntimeShared = _runtimeInstaller.IsRunning;
+        lock (_lock)
+        {
+            // Either may be on its way already for something that goes on needing it, such as the user or the removal of a background.
+            if (_waiting++ == 0)
+                (_hasStartedModel, _hasStartedRuntime) = (!_modelInstaller.IsRunning, !_runtimeInstaller.IsRunning);
+        }
+
         try
         {
             // Both at once, so that the size of the download is known from the start.
@@ -92,24 +101,24 @@ internal sealed class ModelInstallation
                 _runtimeInstaller.InstallAsync(reinstall: false, cancellationToken),
                 _modelInstaller.InstallAsync(reinstall: false, cancellationToken)).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        finally
         {
-            // Only the waiting has ended. This is not registered with the token: the waits are registered later and so end first, which could
-            // take the registration back before its turn.
-            if (!isModelShared)
-                _modelInstaller.Cancel();
-            if (!isRuntimeShared)
-                _runtimeInstaller.Cancel();
-            throw;
+            lock (_lock)
+            {
+                // Only the waiting has ended. This is not registered with the token: the waits are registered later and so end first, which
+                // could take the registration back before its turn.
+                if (--_waiting == 0 && cancellationToken.IsCancellationRequested)
+                {
+                    if (_hasStartedModel)
+                        _modelInstaller.Cancel();
+                    if (_hasStartedRuntime)
+                        _runtimeInstaller.Cancel();
+                }
+            }
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        ModelState state = GetStatus().State;
-        // What had started the download has stopped it, and this still needs it.
-        if (state == ModelState.Missing && (isModelShared || isRuntimeShared))
-            return await InstallAsync(cancellationToken).ConfigureAwait(false);
-
-        return state == ModelState.Ready;
+        return GetStatus().State == ModelState.Ready;
     }
 
     // Loads ONNX Runtime, and gives the folder of the models.

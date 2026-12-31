@@ -229,7 +229,7 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
 
     private async Task RunAsync(PeopleFinder people, Element[] elements, FramingWay way)
     {
-        _running?.Cancel();
+        CancellationTokenSource? replaced = _running;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_disposed.Token);
         _running = cancellation;
         using IDisposable? activity = IToolActivityHost.Begin(editor);
@@ -237,7 +237,10 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
         Element[] locked = [.. elements.Where(IsLocked)];
         try
         {
-            if (!await InstallAsync(people, cancellation))
+            Task<bool> installing = InstallAsync(people, cancellation);
+            // Only now, so that a download goes on that both need.
+            replaced?.Cancel();
+            if (!await installing)
             {
                 Finish(cancellation, new FramingStatus(FramingState.DownloadFailed));
                 return;
