@@ -170,8 +170,8 @@ internal sealed partial class TranscriptJson : JsonSerializerContext;
 
 internal sealed record TranscriptFileVersion(int Version);
 
-// What a file says. Nobody writes over one that a later version of Beutl has made.
-internal readonly record struct TranscriptFile(Transcript? Transcript, bool IsLater = false);
+// What a file says. Nobody writes over one that is kept: a later version of Beutl has made it, or it cannot be read right now.
+internal readonly record struct TranscriptFile(Transcript? Transcript, bool IsKept = false);
 
 // The transcripts of the media of a project, one file for each, named by what is in the media. A moved file keeps its own. They come with
 // projects that others made, so nothing in them is taken for granted.
@@ -209,13 +209,15 @@ internal static class TranscriptFiles
                 stream.ReadExactly(text);
             }
 
-            if (JsonSerializer.Deserialize(text, s_json.TranscriptFileVersion) is { Version: > CurrentVersion })
+            // Some editors begin a file with a byte order mark.
+            ReadOnlySpan<byte> json = text.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? text.AsSpan(Encoding.UTF8.Preamble.Length) : text;
+            if (JsonSerializer.Deserialize(json, s_json.TranscriptFileVersion) is { Version: > CurrentVersion })
             {
                 s_logger.LogWarning("A transcript is from a later version of Beutl, so it is left as it is");
-                return new TranscriptFile(null, IsLater: true);
+                return new TranscriptFile(null, IsKept: true);
             }
 
-            Transcript? read = JsonSerializer.Deserialize(text, s_json.Transcript);
+            Transcript? read = JsonSerializer.Deserialize(json, s_json.Transcript);
             if (read is { Cuts.IsDefault: true })
                 read = read with { Cuts = [] };
             if (read is { Subtitles.IsDefault: true })

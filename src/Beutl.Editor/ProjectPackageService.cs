@@ -581,8 +581,8 @@ public sealed class ProjectPackageService
             // Linked worktrees and submodules use a .git file rather than a directory.
             if (string.Equals(Path.GetFileName(file), ".git", StringComparison.OrdinalIgnoreCase))
                 continue;
-            // CopyTranscriptsAsync takes those that are for others.
-            if (ProjectTranscriptFiles.IsTranscript(file))
+            // CopyTranscriptsAsync takes those that are for others. What a crash has left of one has its name, too.
+            if (Path.GetFileName(file).Contains(ProjectTranscriptFiles.Suffix, StringComparison.OrdinalIgnoreCase))
                 continue;
             // Replacing a package inside the project must not embed its previous contents,
             // including assets the user has since removed. Resolve aliases of the output too.

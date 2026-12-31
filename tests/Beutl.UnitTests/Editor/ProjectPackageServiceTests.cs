@@ -936,6 +936,7 @@ public class ProjectPackageServiceTests
         Directory.CreateDirectory(Path.Combine(_projectDir, ProjectTranscriptFiles.FolderName));
         File.WriteAllText(ProjectTranscriptFiles.GetPath(_projectDir, transcript)!, "{}");
         File.WriteAllText(ProjectTranscriptFiles.GetPath(_projectDir, new string('0', transcript.Length))!, "{}");
+        File.WriteAllText(ProjectTranscriptFiles.GetPath(_projectDir, new string('0', transcript.Length)) + ".left.tmp", "{}");
         string outputPath = Path.Combine(_exportDir, "template.beutl");
 
         ExportResult result = await ProjectPackageService.Current.ExportAsync(
@@ -947,7 +948,7 @@ public class ProjectPackageServiceTests
             archive.Entries.Select(entry => entry.FullName).Where(name => name.StartsWith(".beutl/", StringComparison.Ordinal)),
             Is.EquivalentTo(new[] { ".beutl/thumbnails/test_with_items.bep.png", ".beutl/view-state/test_scene.config" }));
         Assert.That(
-            archive.Entries.Select(entry => entry.FullName).Where(ProjectTranscriptFiles.IsTranscript),
+            archive.Entries.Select(entry => entry.FullName).Where(name => name.StartsWith("transcripts/", StringComparison.Ordinal)),
             Is.EqualTo(new[] { $"transcripts/{transcript}.transcript.json" }));
         using var reader = new StreamReader(archive.GetEntry(".beutl/view-state/test_scene.config")!.Open());
         var layout = (JsonObject)JsonNode.Parse(reader.ReadToEnd())!;

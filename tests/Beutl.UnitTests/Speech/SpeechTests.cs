@@ -1,4 +1,5 @@
-﻿using Beutl.Editor;
+﻿using System.Text;
+using Beutl.Editor;
 using Beutl.RuntimeComponents;
 using Beutl.Speech;
 
@@ -303,6 +304,14 @@ public class SpeechTests
             await changed.Task.WaitAsync(TestLimits.Hang);
             service.TryFind(project, media, out known);
             Assert.That(known!.Words.Single().Text, Is.EqualTo("suny"));
+
+            // While another program has it open, such as a backup.
+            string other = Encoding.UTF8.GetString(Encoding.UTF8.Preamble) + first;
+            File.WriteAllText(file, other);
+            using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                service.Update(project, media, static known => known.With(new SpeechRange(0, 3), [new("snow", 1, 2)]));
+            Assert.That(File.ReadAllBytes(file), Is.EqualTo(Encoding.UTF8.GetBytes(other)));
+            Assert.That(service.Find(project, media)!.Words.Single().Text, Is.EqualTo("suny"));
 
             string later = first.Replace("\"version\": 1", "\"version\": 2", StringComparison.Ordinal);
             File.WriteAllText(file, later);

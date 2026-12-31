@@ -52,6 +52,9 @@ public sealed class TranscriptionService : IDisposable
     // With how its file was when it was read or written last.
     private sealed record KnownTranscript(TranscriptFile File, FileStamp Stamp);
 
+    // No file has it, so one that could not be read is read the next time.
+    private static readonly FileStamp s_unread = new(-1, default);
+
     private TranscriptionService(RuntimeComponentManager components, Func<DecoderRegistry> decoders, string homeDirectory)
     {
         _decoders = decoders;
@@ -173,7 +176,7 @@ public sealed class TranscriptionService : IDisposable
                 return known;
             FileStamp stamp = TranscriptFiles.GetStamp(project, key);
             return TranscriptFiles.Read(project, key) is { } file ? _transcripts[(project, key)] = new KnownTranscript(file, stamp)
-                : known ?? new KnownTranscript(default, default);
+                : new KnownTranscript(new TranscriptFile(known?.File.Transcript, IsKept: true), s_unread);
         }
 
         bool IsCurrent([NotNullWhen(true)] out KnownTranscript? there)
@@ -192,14 +195,18 @@ public sealed class TranscriptionService : IDisposable
             return;
         lock (_writing)
         {
-            TranscriptFile file = Read(project, key).File;
+            (TranscriptFile file, FileStamp stamp) = Read(project, key);
             Transcript before = file.Transcript ?? Transcript.Empty;
             Transcript after = change(before);
             if (ReferenceEquals(before, after))
                 return;
-            if (!file.IsLater)
+            if (!file.IsKept)
+            {
                 TranscriptFiles.Write(project, key, after);
-            _transcripts[(project, key)] = new KnownTranscript(file with { Transcript = after }, TranscriptFiles.GetStamp(project, key));
+                stamp = TranscriptFiles.GetStamp(project, key);
+            }
+
+            _transcripts[(project, key)] = new KnownTranscript(file with { Transcript = after }, stamp);
             _known[(project, media)] = key;
         }
 
