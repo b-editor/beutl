@@ -1,6 +1,6 @@
 ﻿using Avalonia.Data.Converters;
 using Avalonia.Styling;
-using FluentAvalonia.Styling;
+using Beutl.Controls.Styling;
 using LiveMarkdown.Avalonia;
 using Markdig;
 using Markdig.Syntax;
@@ -22,9 +22,7 @@ public static class MarkdownConverters
         });
 
     public static readonly IValueConverter CodeBlockTheme = new FuncValueConverter<ThemeVariant?, ThemeName>(
-        theme => theme == ThemeVariant.Light || theme == FluentAvaloniaTheme.HighContrastTheme
-            ? ThemeName.LightPlus
-            : ThemeName.DarkPlus);
+        theme => theme is null || HighContrast.HasDarkWindow(theme) ? ThemeName.DarkPlus : ThemeName.LightPlus);
 
     private static MarkdownPipeline CreatePackagePipeline()
     {

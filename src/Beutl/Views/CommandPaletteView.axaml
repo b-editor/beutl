@@ -23,11 +23,6 @@
         <Style Selector=":is(Control).secondary.faint">
             <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFaintBrush}" />
         </Style>
-        <!-- High contrast fills a row that is selected or pointed at with a color that only the text color of the
-             selection can be read on, which the name inherits from the row. -->
-        <Style Selector="views|CommandPaletteView.highContrast ListBoxItem:selected :is(Control).secondary, views|CommandPaletteView.highContrast ListBoxItem:pointerover :is(Control).secondary, views|CommandPaletteView.highContrast ListBoxItem:pressed :is(Control).secondary">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
-        </Style>
     </UserControl.Styles>
 
     <Panel>

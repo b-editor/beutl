@@ -99,7 +99,7 @@ public class PackageDetailsMarkdownTests
                 Assert.That(description.GetVisualDescendants().OfType<MarkdownHeading>().Any(control => control.Classes.Contains("Heading2Block")), Is.True);
                 Assert.That(notes.GetVisualDescendants().OfType<MarkdownHeading>().Any(control => control.Classes.Contains("Heading3Block")), Is.True);
                 Assert.That(description.GetVisualDescendants().OfType<LiveMarkdown.Avalonia.CodeBlock>().Single().Language, Is.EqualTo("json"));
-                Assert.That(description.CodeBlockColorTheme, Is.EqualTo(theme == "dark" ? ThemeName.DarkPlus : ThemeName.LightPlus));
+                Assert.That(description.CodeBlockColorTheme, Is.EqualTo(theme == "light" ? ThemeName.LightPlus : ThemeName.DarkPlus));
                 Assert.That(description.Bounds.Width, Is.GreaterThan(0));
                 Assert.That(description.TranslatePoint(new Point(description.Bounds.Width, 0), window)!.Value.X, Is.LessThanOrEqualTo(width),
                     "The description must wrap inside the window instead of running past its edge.");

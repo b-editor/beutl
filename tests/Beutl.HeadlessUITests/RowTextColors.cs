@@ -64,7 +64,7 @@ internal static class RowTextColors
                         continue;
 
                     Put(list, row, other, state);
-                    Check(row, theme, state, highContrast && fills && state != RowState.None);
+                    Check(row, theme, state, highContrast, highContrast && fills && state != RowState.None);
                 }
             }
         }
@@ -75,7 +75,7 @@ internal static class RowTextColors
             TestContext.Out.WriteLine(line);
         Assert.That(wrong, Is.Empty, string.Join(Environment.NewLine, wrong.Distinct()));
 
-        void Check(ListBoxItem row, ThemeVariant theme, RowState state, bool filled)
+        void Check(ListBoxItem row, ThemeVariant theme, RowState state, bool highContrast, bool filled)
         {
             Control[] marks = Marks(row);
             Assert.That(marks, Is.Not.Empty, $"{theme} {state}");
@@ -93,8 +93,8 @@ internal static class RowTextColors
 
                 if (mark is FAProgressRing)
                 {
-                    // Neither a text nor an icon: it keeps its color, which has to show on the fill.
-                    Color ring = Resource(topLevel, theme, "AccentFillColorDefaultBrush");
+                    // The color that FluentAvalonia gives it is that of the window in high contrast.
+                    Color ring = Resource(topLevel, theme, !highContrast ? "AccentFillColorDefaultBrush" : filled ? "OnAccentBrush" : "AccentBrush");
                     if (color != ring)
                         wrong.Add($"{theme.Key} {state}: {what} is {color}, not {ring}");
                     if (filled && color == fill)
