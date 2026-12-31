@@ -72,7 +72,7 @@ public sealed class FilterEffectInputContext
     private readonly FlowNode _flow;
     private readonly FilterEffectInputBoundary _boundary;
     private readonly FilterEffectInputChain _suffix;
-    private readonly Dictionary<(MediaTime Time, bool? Continue, bool ContinuedInput, bool? OutsideRange), FilterEffectInputSample> _samples = [];
+    private readonly Dictionary<(MediaTime Time, bool? Continue, bool? OutsideRange), FilterEffectInputSample> _samples = [];
     // The previous reconciliation's sessions and sources. Reusing them keeps each sample's media readers
     // and caches open across frames instead of reopening them for every sample of every frame.
     private readonly List<FilterEffectInputSlot>? _recycled;
@@ -122,7 +122,7 @@ public sealed class FilterEffectInputContext
         if (time >= InputStart) return Evaluate(time);
         // Before the start there is an answer exactly when something was played before it.
         if (EvaluationContext.ContinuesInputAt(time, InputStart, continuedDuration) is { } continues)
-            return EvaluateCore(time, continues, continuedInput: true);
+            return EvaluateCore(time, continues);
         // With nothing before the start, an enclosing sample past the end must not show it; one that continues before
         // the start still does.
         return EvaluateCore(time, null, showsOutsideRange: EvaluationContext.ContinuesBeforeStart ? null : false);
@@ -133,12 +133,11 @@ public sealed class FilterEffectInputContext
         => EvaluateCore(time, continuesBeforeStart ? true : null);
 
     // null inherits the enclosing sample's or controller's answer. An earlier or later sample can need to change it.
-    private FilterEffectInputSample EvaluateCore(MediaTime time, bool? continuesBeforeStart, bool continuedInput = false,
-        bool? showsOutsideRange = null)
+    private FilterEffectInputSample EvaluateCore(MediaTime time, bool? continuesBeforeStart, bool? showsOutsideRange = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EvaluationContext.CancellationToken.ThrowIfCancellationRequested();
-        var key = (time, continuesBeforeStart, continuedInput, showsOutsideRange);
+        var key = (time, continuesBeforeStart, showsOutsideRange);
         if (_samples.TryGetValue(key, out var ready) && !ready.IsDisposed) return ready;
 
         MediaTime offset = time - EvaluationContext.Time;
@@ -155,8 +154,7 @@ public sealed class FilterEffectInputContext
             // An answer for a time before the start replaces this one.
             if (showsOutsideRange is { } shows)
                 context.TimeRemappedTarget = shows ? sampled : context.ControllerTarget;
-            context.ContinueInput(sampled, continuesBeforeStart,
-                continuedInput || EvaluationContext.IsContinuedInputSample);
+            context.ContinueInput(sampled, continuesBeforeStart);
             context.InputBoundaries = [.. EvaluationContext.InputBoundaries, _boundary];
             bool visible = _flow.IsVisibleAt(context);
             if (visible)

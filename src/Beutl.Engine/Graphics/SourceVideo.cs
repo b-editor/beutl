@@ -331,13 +331,12 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         {
             MediaTime time = context.Time;
             bool continuesBeforeStart = context.ContinuesBefore(obj, start);
-            bool integrateBeforeStart = continuesBeforeStart && context.IsContinuedInputSample
-                && !context.ControllerStartsBeforeTarget;
+            bool integrateBeforeStart = continuesBeforeStart;
             // A time before the start that the uncut element showed is read from the offset; every other negative time
             // is read back from the end of the file.
             bool normalizeReverse = !continuesBeforeStart || time >= start;
             // Before the uncut element began, a keyed speed stays where it started, which the cut moved before this start.
-            if (context.UncutStartAhead(obj) is { } uncutStart && !context.ControllerStartsBeforeTarget
+            if (context.UncutStartAhead(obj) is { } uncutStart
                 && obj.Speed.GetKeyFrameAnimation() is KeyFrameAnimation<float> { UseGlobalClock.Value: false, KeyFrames.Count: > 0 })
             {
                 (time, integrateBeforeStart, normalizeReverse) = (uncutStart, true, false);

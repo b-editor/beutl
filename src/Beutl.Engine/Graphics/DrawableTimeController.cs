@@ -204,7 +204,6 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
             Drawable? previousControllerTarget = context.ControllerTarget;
             Drawable? previousRemappedTarget = context.TimeRemappedTarget;
             bool previousContinuesBeforeStart = context.ContinuesBeforeStart;
-            bool previousWait = context.ControllerStartsBeforeTarget;
             (Drawable Owner, MediaTime Time)? previousUncutStart = context.UncutStart;
             ObjectSubstitution? previousSubstitution = context.Substitution;
             MediaTime? previousStandInTimeOffset = context.StandInTimeOffset;
@@ -218,11 +217,6 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                     context.Substitution = clock.Substitution;
                     context.StandInTimeOffset =
                         (previousStandInTimeOffset ?? MediaTime.Zero) + (clock.Time - originalContextTime);
-                }
-                if (GridOffset > MediaTime.Zero)
-                {
-                    obj.CalculateTargetTime(obj.Start, this, targetDrawable, out _, out bool startsBeforeTarget);
-                    context.ControllerStartsBeforeTarget |= startsBeforeTarget;
                 }
                 bool hasTargetClock = targetClock is not null && targetDrawable is not null;
                 // The elapsed time off the controller's own start is on the controller's clock; only
@@ -246,6 +240,9 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                     context.ContinuesBeforeStart = continuesBeforeStart;
                 else
                     context.ContinuesBeforeStart |= continuesBeforeStart;
+                // Before it, the uncut clip was still waiting for its start.
+                if (GridOffset > MediaTime.Zero && targetDrawable != null)
+                    context.UncutStart = (targetDrawable, targetDrawable.TimeRange.Value.Start - GridOffset);
                 bool changed = false;
                 if (_flowTarget != null)
                     _flowTarget.Reconcile(context, ref _target, ref changed);
@@ -265,7 +262,6 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                 context.ControllerTarget = previousControllerTarget;
                 context.TimeRemappedTarget = previousRemappedTarget;
                 context.ContinuesBeforeStart = previousContinuesBeforeStart;
-                context.ControllerStartsBeforeTarget = previousWait;
                 context.UncutStart = previousUncutStart;
                 context.Substitution = previousSubstitution;
                 context.StandInTimeOffset = previousStandInTimeOffset;

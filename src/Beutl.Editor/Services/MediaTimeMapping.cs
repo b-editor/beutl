@@ -226,18 +226,29 @@ internal sealed partial class MediaTimeMapping
         MediaTime offset = default, bool plainOnly = false)
     {
         bool continuesBeforeStart = false;
+        bool waits = false;
         foreach (Controller controller in _controllers)
         {
             range = controller.Map(range, elementRange, out bool continued, out bool replaces);
             continuesBeforeStart = replaces ? continued : continuesBeforeStart | continued;
+            waits = replaces && !continued;
         }
 
         TimeRange sourceRange = _sourceClock.GetRange(elementRange);
         Interval sourceTime = range;
         // Playback checks the innermost remapped target, even when an outer controller set the flag.
-        continuesBeforeStart = continuesBeforeStart && _sharesTargetClock && range.Min < sourceRange.Start
+        bool isBeforeTarget = _sharesTargetClock && range.Min < sourceRange.Start
             && _controllers[^1].TargetStart(elementRange) == sourceRange.Start;
-        range = _speed.Map(range.Shift(-sourceRange.Start), sourceRange.Start, extrapolate, conservative);
+        continuesBeforeStart &= isBeforeTarget;
+        range = range.Shift(-sourceRange.Start);
+        if (waits && isBeforeTarget && _speed.HasLocalKeys)
+        {
+            // Until the uncut clip begins, a keyed speed stays where it started, which the cut moved before this start.
+            MediaTime uncutStart = -_controllers[^1].GridOffset;
+            range = new Interval(Max(range.Min, uncutStart), Max(range.Max, uncutStart));
+            continuesBeforeStart = true;
+        }
+        range = _speed.Map(range, sourceRange.Start, extrapolate || (continuesBeforeStart && _speed.HasLocalKeys), conservative);
         // Offset writes use the speed integral, while bounds use the positions SourceVideo reads:
         // a loop wraps the position with OffsetPosition added, and plain playback adds it last.
         if (sourceOffset) return range;
