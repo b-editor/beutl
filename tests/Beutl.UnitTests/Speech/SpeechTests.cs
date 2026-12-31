@@ -294,16 +294,15 @@ public class SpeechTests
             (_, string file) = ProjectTranscriptFiles.Find(project).Single();
             string first = File.ReadAllText(file);
             service.Update(project, media, static known => known.Replace(known.Words, [new("sunny", 1, 2)]));
-            Assert.That(service.TryFind(project, media, out Transcript? known), Is.True);
-            Assert.That(known!.Words.Single().Text, Is.EqualTo("sunny"));
 
             var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             service.Changed += _ => changed.TrySetResult();
             File.WriteAllText(file, first);
-            service.TryFind(project, media, out _);
+            // Looks at the file meanwhile, so the test does not write it before that is over: the look would read a part of it.
+            Assert.That(service.TryFind(project, media, out Transcript? known), Is.True);
+            Assert.That(known!.Words.Single().Text, Is.EqualTo("sunny"));
             await changed.Task.WaitAsync(TestLimits.Hang);
-            service.TryFind(project, media, out known);
-            Assert.That(known!.Words.Single().Text, Is.EqualTo("suny"));
+            Assert.That(service.Find(project, media)!.Words.Single().Text, Is.EqualTo("suny"));
 
             // While another program has it open, such as a backup.
             string other = Encoding.UTF8.GetString(Encoding.UTF8.Preamble) + first;
