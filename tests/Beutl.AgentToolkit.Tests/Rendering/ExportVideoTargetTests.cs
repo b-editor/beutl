@@ -161,6 +161,22 @@ public sealed class ExportVideoTargetTests
         });
     }
 
+    [TestCase(null, 2)]
+    [TestCase(1f, 1)]
+    public async Task The_supersampling_of_a_preset_can_be_turned_off(float? renderScale, int width)
+    {
+        new ProfileExportPresets(PresetFile).Save(new ExportPreset("Fine", new JsonObject
+        {
+            [ExportPresetFormat.Encoder] = TypeFormat.ToString(typeof(ToneEncoder)),
+            [ExportPresetFormat.Supersampling] = 2,
+        }));
+        using var host = new Host(CreateScene(), PresetFile, new ToneEncoder());
+
+        Value(await host.Tools.ExportVideo(host.Output, preset: "Fine", renderScale: renderScale, savePresetAs: "Used"));
+
+        Assert.That(host.Presets.List().Single(preset => preset.Name == "Used").Supersampling, Is.EqualTo(width));
+    }
+
     // The panel names the encoder of the editor, which the installed server does not have.
     [Test]
     public void A_preset_for_FFmpeg_sets_up_the_encoder_that_needs_no_editor()

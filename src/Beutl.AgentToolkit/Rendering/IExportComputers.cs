@@ -62,4 +62,5 @@ public sealed class ComputerExportRequest
     internal bool KeepsExistingFiles { get; init; }
 }
 
-public sealed record ComputerExportResult(string File);
+// File is the first of FileCount files.
+public sealed record ComputerExportResult(string File, int FileCount = 1);

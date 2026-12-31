@@ -169,6 +169,36 @@ public sealed class AgentExportTargetTests
         }
     }
 
+    // The host of the agents ends before the exports on other computers do, as when Beutl closes.
+    [AvaloniaTest]
+    public async Task The_end_of_the_host_leaves_the_export_to_the_other_computer()
+    {
+        await using AppWithComputers app = await AppWithComputers.StartAsync();
+        var release = new TaskCompletionSource();
+        var there = new FrameEncoder { Release = release.Task };
+        await app.AddAsync("Studio PC", there);
+        (_, Scene scene, _) = await TestShell.OpenNewSceneAsync("agent-closing", duration: MediaTime.FromSeconds(1));
+        TestShell.Extensions.AddExtensions(int.MaxValue - 73, [new FrameEncoder()]);
+        try
+        {
+            string output = Path.Combine(_folder, "movie.frames");
+            await using (var host = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, new AiAgentConfig()))
+            {
+                await host.StartAsync();
+                await using McpClient client = await ConnectAsync(host);
+                Success(await client.CallToolAsync("export_video", Target(scene, ("outputPath", output), ("computer", "Studio PC"), ("background", true))));
+                await HeadlessTestHelpers.WaitUntilAsync(() => there.Started == 1, TestLimits.Hang, "The export did not start.");
+            }
+
+            release.SetResult();
+            await HeadlessTestHelpers.WaitUntilAsync(() => File.Exists(output), TestLimits.Hang, "The file did not come back.");
+        }
+        finally
+        {
+            TestShell.Extensions.RemoveExtensions(int.MaxValue - 73);
+        }
+    }
+
     private static async Task<JsonObject> WaitForJobAsync(McpClient client, string jobId)
     {
         JsonObject job = null!;

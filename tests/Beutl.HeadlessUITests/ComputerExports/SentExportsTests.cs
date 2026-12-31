@@ -66,6 +66,13 @@ public sealed class SentExportsTests
 
         Assert.That(failure.Detail, Is.EqualTo(Path.Combine(Destination, existing)));
         Assert.That(Directory.GetFiles(Destination).Select(path => $"{Path.GetFileName(path)}: {File.ReadAllText(path)}"), Is.EqualTo(new[] { $"{existing}: earlier" }));
+
+        // Where nothing is, the file gets its name, and nothing else stays there.
+        File.Delete(Path.Combine(Destination, existing));
+        SentExport again = app.Exports.Start(request with { Output = Guid.NewGuid(), KeepsExistingFiles = true });
+        (string file, _) = await again.Completion.WaitAsync(TestLimits.Hang);
+        Assert.That(File.Exists(file), Is.True);
+        Assert.That(Directory.GetFiles(Destination), Has.Length.EqualTo(again.FileCount).And.Length.EqualTo(requested == "clip.parts" ? 3 : 1));
     }
 
     [AvaloniaTest]

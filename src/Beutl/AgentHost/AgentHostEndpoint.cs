@@ -30,6 +30,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 using Reactive.Bindings;
@@ -478,7 +479,8 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddScoped<IExportObserver>(services => services.GetRequiredService<AgentOutputHost>())
             .AddSingleton<IExtensionEncoders>(new EditorExtensionEncoders(_editorService.ExtensionProvider))
             .AddSingleton<IExportPresets>(new EditorExportPresets(Presets))
-            .AddSingleton<IExportComputers>(new AgentExportComputers(_editorService))
+            .AddSingleton<IExportComputers>(services => new AgentExportComputers(
+                _editorService, services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping))
             .AddAgentToolkitRendering()
             .AddSingleton<ProxyTools.JobHistory>()
             .AddSingleton<Beutl.AgentToolkit.Browser.IBrowserDriver>(new EditorBrowserDriver(_editorService));

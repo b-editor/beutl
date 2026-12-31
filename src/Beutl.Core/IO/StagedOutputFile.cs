@@ -53,7 +53,7 @@ internal sealed class StagedOutputFile : IDisposable
                 File.SetUnixFileMode(TemporaryPath, File.GetUnixFileMode(DestinationPath));
             }
 
-            File.Move(TemporaryPath, DestinationPath, overwrite: true);
+            Move(TemporaryPath, DestinationPath);
         }
         catch (Exception ex) when (KeepsUnpublishedOutput && ex is (IOException or UnauthorizedAccessException)
                                    && File.Exists(TemporaryPath))
@@ -96,7 +96,7 @@ internal sealed class StagedOutputFile : IDisposable
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var existing = new FileInfo(destination);
-                if (existing.Exists || existing.LinkTarget != null)
+                if (!KeepsExistingFiles && (existing.Exists || existing.LinkTarget != null))
                 {
                     if (!OperatingSystem.IsWindows() && existing.LinkTarget == null)
                         File.SetUnixFileMode(source, File.GetUnixFileMode(destination));
@@ -108,7 +108,8 @@ internal sealed class StagedOutputFile : IDisposable
                 }
                 else
                 {
-                    File.Move(source, destination);
+                    if (KeepsExistingFiles) Move(source, destination);
+                    else File.Move(source, destination);
                     // Only now is the file there this one: a file that appeared since the check is not ours to delete.
                     started.Push((source, destination, null));
                 }
@@ -146,6 +147,19 @@ internal sealed class StagedOutputFile : IDisposable
 
         var failure = new ExistingOutputException(existing);
         throw KeepsUnpublishedOutput ? KeepOutput(failure, output) : failure;
+    }
+
+    // A file can appear after the check.
+    private void Move(string source, string destination)
+    {
+        try
+        {
+            File.Move(source, destination, overwrite: !KeepsExistingFiles);
+        }
+        catch (IOException) when (KeepsExistingFiles && Path.Exists(destination) && File.Exists(source))
+        {
+            throw new ExistingOutputException(destination);
+        }
     }
 
     private (string Source, string Destination) GetMove(string file)

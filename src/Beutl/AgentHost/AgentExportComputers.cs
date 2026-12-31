@@ -16,8 +16,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Beutl.AgentHost;
 
 // Has the user's other computers export for agents, as the export panel does. Such an export is listed with the running ones, goes
-// on without its project, and also after Beutl was started again.
-internal sealed class AgentExportComputers(EditorService editors) : IExportComputers
+// on without its project, and also after Beutl was started again. closing is canceled when the host ends, before its jobs are: the
+// agent hears no more then, and the export goes on.
+internal sealed class AgentExportComputers(EditorService editors, CancellationToken closing) : IExportComputers
 {
     // The list of the account's computers is known mostly. Beutl Web may not answer, and those that are online are known without it.
     private static readonly TimeSpan s_refreshLimit = TimeSpan.FromSeconds(5);
@@ -69,13 +70,16 @@ internal sealed class AgentExportComputers(EditorService editors) : IExportCompu
         // As every other subscriber of a running export, on the UI thread.
         IDisposable progress = await Dispatcher.UIThread.InvokeAsync(
             () => export.Progress.Subscribe(now => onProgress(DescribeStep(now), now.Ratio ?? 0)));
-        using CancellationTokenRegistration stop = cancellationToken.Register(export.Stop);
+        using CancellationTokenRegistration stop = cancellationToken.Register(() =>
+        {
+            if (!closing.IsCancellationRequested) export.Stop();
+        });
         try
         {
-            (string file, _) = await export.Completion.ConfigureAwait(false);
-            return new ComputerExportResult(file);
+            (string file, _) = await export.Completion.WaitAsync(closing).ConfigureAwait(false);
+            return new ComputerExportResult(file, export.FileCount);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && export.WasStopped)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && !closing.IsCancellationRequested && export.WasStopped)
         {
             throw new ReconcileException(new ToolError(
                 ErrorCode.StoppedByUser, "The user stopped this export in Beutl.", request.OutputPath, "Do not start it again unless the user asks for it."));

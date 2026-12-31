@@ -199,7 +199,7 @@ public sealed partial class RenderTools
         {
             ComputerExportResult result = await owner.ExportAsync(
                 request, (stage, ratio) => progress.Report((int)(Math.Clamp(ratio, 0, 1) * 100), 100, stage), token).ConfigureAwait(false);
-            return complete(result.File, token) with { Computer = request.Computer };
+            return complete(result.File, token) with { Computer = request.Computer, FileCount = result.FileCount > 1 ? result.FileCount : null };
         }
     }
 }

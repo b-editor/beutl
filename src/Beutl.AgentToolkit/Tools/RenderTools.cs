@@ -276,8 +276,8 @@ public sealed partial class RenderTools(
         int frameRateDenominator = 1,
         [Description("Audio sample rate. Defaults to the scene sample rate, or 44100 without a scene rate.")]
         int? sampleRate = null,
-        [Description(RenderScaleDescription)]
-        float renderScale = 1,
+        [Description(RenderScaleDescription + " Omit for that of the preset, or 1.")]
+        float? renderScale = null,
         [Description("Constant Rate Factor for the FFmpeg H.264/x265 encoder (0-51, lower is higher quality/larger file; libx264 default is 23). Mutually exclusive with bitrate. AVFoundation has no CRF control; when it is selected, the successful result contains a warning that crf was ignored. Raise it (e.g. 28-30) to shrink hard-to-compress content such as full-frame grain.")]
         int? crf = null,
         [Description("Target average video bitrate in bits per second (e.g. 4000000). Mutually exclusive with crf; forces ABR by dropping the crf option. AVFoundation treats this as a target; the successful result includes a warning when the estimated video bitrate is below 50% of the request. The estimate subtracts configured audio bitrate when known and otherwise identifies its container-wide audio/muxing approximation.")]
@@ -342,8 +342,7 @@ public sealed partial class RenderTools(
             ExportPreset? usedPreset = preset is null ? null : RequirePreset(preset, nameof(preset));
             string? newPreset = NormalizeName(savePresetAs, nameof(savePresetAs));
             if (newPreset is not null) RequirePresets(nameof(savePresetAs));
-            if (usedPreset is not null && renderScale == 1) renderScale = usedPreset.Supersampling;
-            renderScale = ValidateRenderScale(scene, renderScale, "export_video");
+            float scale = ValidateRenderScale(scene, renderScale ?? usedPreset?.Supersampling ?? 1, "export_video");
             ExportEncoderSettings? encoderSettings = CreateExportEncoderSettings(
                 videoCodec, pixelFormat, colorPrimaries, colorTransfer, colorMatrix, colorRange,
                 encoderOptions, audioCodec, audioBitrate, containerOptions, crf);
@@ -391,7 +390,10 @@ public sealed partial class RenderTools(
                 if (encoderSettings?.PixelFormat is { } format && VideoExporter.FindPixelFormat(format) is null)
                     throw ReconcileException.Rejected($"The pixel format '{format}' cannot be sent to another computer.", nameof(pixelFormat));
 
-                ControllableEncodingExtension sent = outputOptions.Encoder ?? FindFirst(resolvedPath)
+                // The settings of FFmpeg go with its encoder, also when it cannot run here.
+                ControllableEncodingExtension sent = outputOptions.Encoder
+                    ?? (encoderSettings is null ? FindFirst(resolvedPath)
+                        : videoExporter.Encoders.FindAllForOutput(resolvedPath).OfType<FFmpegHeadlessEncodingExtension>().FirstOrDefault())
                     ?? throw new CodecUnavailableException($"No encoder is registered for '{Path.GetExtension(resolvedPath)}'.");
                 EncodingController controller = SetUp(sent);
                 IEditingSession session = sessions.RequireSession();
@@ -411,13 +413,14 @@ public sealed partial class RenderTools(
                     Video = EncoderSettingsJson.Serialize(controller.VideoSettings),
                     Audio = EncoderSettingsJson.Serialize(controller.AudioSettings),
                     Fit = outputOptions.Fit,
-                    Supersampling = Math.Max(1, (int)Math.Round(renderScale)),
+                    Supersampling = Math.Max(1, (int)Math.Round(scale)),
                     Loudness = outputOptions.Loudness,
                     KeepsExistingFiles = outputOptions.KeepsExistingFiles,
                 };
                 outputOperation.Dispose();
                 return await ExportOnComputerAsync(
-                    request, (file, token) => SavePreset(videoExporter.DescribeReceived(scene, file, sent, controller, token), sent), background, cancellationToken)
+                    request, (file, token) => SavePreset(WarnOfOptions(videoExporter.DescribeReceived(scene, file, sent, controller, token)), sent),
+                    background, cancellationToken)
                     .ConfigureAwait(false);
             }
 
@@ -441,7 +444,7 @@ public sealed partial class RenderTools(
                     resolvedPath,
                     frameRate,
                     resolvedSampleRate,
-                    renderScale,
+                    scale,
                     token,
                     fonts,
                     crf,
@@ -472,6 +475,11 @@ public sealed partial class RenderTools(
                 return controller;
             }
 
+            // It does not say which names it did not know.
+            ExportVideoResponse WarnOfOptions(ExportVideoResponse exported) => encoderOptions is { Count: > 0 } || containerOptions is { Count: > 0 }
+                ? exported with { Warnings = [.. exported.Warnings, "The other computer leaves out encoderOptions and containerOptions that its FFmpeg does not know, without an error."] }
+                : exported;
+
             // The export is done, so a preset that cannot be saved is only told of.
             ExportVideoResponse SavePreset(ExportVideoResponse exported, ControllableEncodingExtension encoder)
             {
@@ -479,8 +487,11 @@ public sealed partial class RenderTools(
 
                 try
                 {
-                    presets!.Save(CreatePreset(newPreset, scene, encoder, SetUp(encoder), outputOptions, renderScale));
-                    return exported with { SavedPreset = newPreset };
+                    presets!.Save(CreatePreset(newPreset, scene, encoder, SetUp(encoder), outputOptions, scale));
+                    exported = exported with { SavedPreset = newPreset };
+                    return encoderSettings?.PixelFormat is { } format && VideoExporter.FindPixelFormat(format) is null
+                        ? exported with { Warnings = [.. exported.Warnings, $"The preset '{newPreset}' does not keep the pixel format '{format}', which has to be passed with it."] }
+                        : exported;
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
