@@ -175,7 +175,7 @@ internal sealed class AgentToolkitInstallationManager
                     [
                         .. manifest.Installations!.Select(other =>
                             AgentToolkitInstallManifestStore.PathComparer.Equals(other.McpLocation, mcp.Location)
-                                ? other with { McpLocation = null } : other)
+                                ? other with { McpLocation = null, McpPending = false } : other)
                     ],
                 };
             }
@@ -277,7 +277,7 @@ internal sealed class AgentToolkitInstallationManager
 
     public Task<AgentToolkitInstallReport> UpdateAsync(
         AgentToolkitInstallationStatus status, AgentToolkitMcpServerCommand? mcpServer, IReadOnlySet<string> optionalGroups)
-        => InstallAsync(CreateUpdate(status, status.Installation, mcpServer, optionalGroups));
+        => ChangeAsync(() => InstallCoreAsync(CreateUpdate(status, status.Installation, mcpServer, optionalGroups)));
 
     public Task<AgentToolkitInstallReport> InstallAsync(AgentToolkitInstallRequest request)
         => ChangeAsync(() => InstallCoreAsync(request));
@@ -296,14 +296,21 @@ internal sealed class AgentToolkitInstallationManager
 
     private AgentToolkitInstallRequest CreateUpdate(
         AgentToolkitInstallationStatus status, AgentToolkitInstallation installation,
-        AgentToolkitMcpServerCommand? mcpServer, IReadOnlySet<string> optionalGroups) => new(GetTarget(installation))
+        AgentToolkitMcpServerCommand? mcpServer, IReadOnlySet<string> optionalGroups)
+    {
+        AgentToolkitTarget target = GetTarget(installation);
+        // Another profile can have installed since the status was read.
+        bool isReplaced = installation.McpLocation is { } location
+                          && IsReplaced(new InstalledMcpTarget(location, !target.UseCliForMcp, 0), target);
+        return new AgentToolkitInstallRequest(target)
         {
             InstallSkills = status.HasSkills,
             InstallSubagents = status.HasSubagents,
-            InstallMcp = status.HasMcp || status.Installation.McpPending,
+            InstallMcp = !isReplaced && (status.HasMcp || status.Installation.McpPending),
             McpServer = mcpServer,
             OptionalGroups = optionalGroups,
         };
+    }
 
     private static async Task<T> ChangeAsync<T>(Func<Task<T>> change)
     {

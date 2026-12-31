@@ -795,10 +795,17 @@ public sealed class AgentToolkitInstallationManagerTests
         AgentToolkitInstallRequest request = Request(agentId, isProject ? root : null);
         AgentToolkitInstallationManager first = Profile("first"), second = Profile("second");
         await first.InstallAsync(request);
+        // Without a server the update stays pending, which is no claim to what another profile installs meanwhile.
+        await first.UpdateAsync(first.List(groups).Single(), null, groups);
+        AgentToolkitInstallationStatus stale = first.List(groups).Single();
+        Assert.That((stale.HasMcp, stale.Installation.McpPending), Is.EqualTo((true, true)));
         await second.InstallAsync(request with { InstallSkills = false, InstallSubagents = false });
 
+        await first.UpdateAsync(stale, s_server, groups);
+        Assert.That(Registered(), Is.EqualTo("second"));
         AgentToolkitInstallationStatus status = first.List(groups).Single();
-        Assert.That((status.HasSkills, status.HasMcp), Is.EqualTo((true, false)));
+        Assert.That((status.HasSkills, status.HasMcp, status.State),
+            Is.EqualTo((true, false, AgentToolkitInstallationState.UpToDate)));
         await first.UpdateAsync(status, s_server, groups);
         Assert.That(Registered(), Is.EqualTo("second"));
         AgentToolkitUninstallReport? report = await first.UninstallAsync(first.List(groups).Single().Installation, destinations =>
