@@ -1,4 +1,5 @@
-﻿using Beutl.Animation;
+﻿using System.Globalization;
+using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -35,6 +36,12 @@ public sealed class HandleDragKeyFrameTests
         // A mesh of 2 by 3 cells, with keyframes of 1 by 2 and 2 by 1 on the pair.
         MeshPointOtherSizes,
         PuppetPin,
+        // Meshes of the default 4 by 4 cells and of more, whose points all move between the keyframes, alike or each its
+        // own way. The handle is on the point in the middle.
+        MovingMesh,
+        ScatteringMesh,
+        LargeMovingMesh,
+        LargeScatteringMesh,
     }
 
     // A handle that is dragged away and back changes nothing at any frame: the parts on both sides of the keyframe that the
@@ -204,46 +211,62 @@ public sealed class HandleDragKeyFrameTests
     }
 
     // #6485: an overshooting spline passes the value of one of its keyframes, where a part of the split hardly rises, and its
-    // shares are huge until they are fitted to the value written.
+    // shares are huge until they are fitted to the value written. The numbers of a mesh share that easing: a point that is
+    // dragged must not swing where many others move between the keyframes (#6486).
     [Test]
     public void AnEditOnAnOvershootingSpline_DoesNotSwingAndMovesAsThePanelDoes()
     {
         // The first passes its end, the second its start and the last both.
         SplineEasing[] splines = [EaseOutBack(), EaseInBack(), EaseInOutBack()];
+        // The frames around where they pass a keyframe.
+        int[] passing = [.. Enumerable.Range(First + 20, 5), .. Enumerable.Range(First + 37, 4)];
+        // A small and a large move of the handle, each way. A mesh is also dragged along X alone, which changes one of
+        // its many numbers.
+        Point[] moves = [new(4, 4), new(-4, -4), new(40, 40), new(-40, -40), new(4, 0), new(-4, 0), new(40, 0), new(-40, 0)];
         var failures = new List<string>();
         (double Share, string Combination) furthest = (0, "none");
         double furthestOfMove = 0;
-        foreach ((Target target, bool separate) in Handles())
+        (Target, bool)[] meshes =
+        [
+            (Target.MovingMesh, false), (Target.ScatteringMesh, false),
+            (Target.LargeMovingMesh, false), (Target.LargeScatteringMesh, false),
+        ];
+        foreach ((Target target, bool separate) in Handles().Concat(meshes))
         {
+            bool isMesh = target is not (Target.CornerRelative or Target.CornerAbsolute or Target.PuppetPin);
+            // Sampling every point of a mesh takes long, so one whose points all move is dragged on those frames alone.
+            bool allMove = target >= Target.MovingMesh;
             foreach (SplineEasing spline in splines)
             {
                 float[][] before = new Rig(target, separate, spline.Copy(), s_rate).SamplePair();
                 // Beyond what it covered before and what is written, the value may go only as far as it went past its
                 // keyframes before.
                 double allowed = Overshoot(before);
-                for (int frame = First + 1; frame < Next; frame++)
+                foreach (int frame in allMove ? passing : Enumerable.Range(First + 1, Next - First - 1))
                 {
                     string combination = $"{target}{(separate ? ", separated" : "")}, {Describe(spline)}, "
                         + $"frame {frame - First} of 60";
 
-                    // A small and a large move of the handle, each way.
-                    foreach (int move in new[] { 4, -4, 40, -40 })
+                    foreach (Point move in moves)
                     {
+                        if (move.Y == 0 && !(isMesh && passing.Contains(frame))) continue;
+
                         var rig = new Rig(target, separate, spline.Copy(), s_rate);
-                        rig.BeginDrag(frame)(rig.Handle(frame) + new Point(move, move));
-                        float[][] after = Check(rig, before, allowed, frame, $"{combination}, moved by {move}");
+                        rig.BeginDrag(frame)(rig.Handle(frame) + move);
+                        string moved = $"{combination}, moved by ({move.X}, {move.Y})";
+                        float[][] after = Check(rig, before, allowed, frame, moved);
 
                         // The panel writes through the same code, so the small moves are enough to compare with it.
-                        if (Math.Abs(move) > 4) continue;
+                        if (allMove || Math.Abs(move.X) > 4) continue;
 
                         var panel = new Rig(target, separate, spline.Copy(), s_rate);
                         panel.TypeAsThePanel(rig, frame);
                         double apart = Deviation(panel.SamplePair(), after);
-                        if (apart > rig.Tolerance) failures.Add($"{combination}, moved by {move}: {apart} off the panel");
+                        if (apart > rig.Tolerance) failures.Add($"{moved}: {apart} off the panel");
                     }
 
                     // The reset button of a mesh writes its value too.
-                    if (target is Target.MeshPoint or Target.MeshPointOtherSizes)
+                    if (isMesh)
                     {
                         var rig = new Rig(target, separate, spline.Copy(), s_rate);
                         ((MeshWarp)rig.Effect).ResetMesh(rig.At(frame));
@@ -409,9 +432,10 @@ public sealed class HandleDragKeyFrameTests
         }
     }
 
+    // Each handle whose keyframes move one of its points.
     private static IEnumerable<(Target Target, bool Separate)> Handles()
     {
-        foreach (Target target in Enum.GetValues<Target>())
+        foreach (Target target in Enum.GetValues<Target>().Where(target => target <= Target.PuppetPin))
         {
             yield return (target, false);
             // A mesh has no X and Y to separate.
@@ -426,6 +450,11 @@ public sealed class HandleDragKeyFrameTests
     private static SplineEasing EaseInBack() => new(0.36f, 0, 0.66f, -0.56f);
 
     private static SplineEasing EaseInOutBack() => new(0.68f, -0.6f, 0.32f, 1.6f);
+
+    // A mesh of cells by cells, each of whose points moves by its share of value.
+    private static MeshWarpGrid MovedMesh(int cells, Point[] shares, Point value)
+        => new(cells, cells, MeshWarpGrid.CreateIdentity(cells, cells).Points
+            .Select((point, i) => point + new Point(value.X * shares[i].X, value.Y * shares[i].Y)));
 
     // The two keyframes of the pair have sizes of their own, 1 by 2 and 2 by 1.
     private static MeshWarpGrid MeshOfOtherSizes(int frame, Point value)
@@ -504,10 +533,24 @@ public sealed class HandleDragKeyFrameTests
                         ? MeshOfOtherSizes(frame, value)
                         : MeshWarpGrid.CreateIdentity(rows, columns).WithPoint(0, value)));
                     (Effect, _id, Property) = (mesh, "0", mesh.Mesh);
-                    // In the effect's size: before the first keyframe the property makes that keyframe's own.
-                    _read = time => [.. mesh.Mesh.Evaluate(new EvaluationContext(time))!
-                        .Resample(rows, columns, mesh.Interpolation.Value).Points
-                        .SelectMany(point => new[] { point.X, point.Y })];
+                    _read = MeshReader(mesh, rows, columns);
+                    Move = 0.4;
+                    break;
+                case Target.MovingMesh:
+                case Target.ScatteringMesh:
+                case Target.LargeMovingMesh:
+                case Target.LargeScatteringMesh:
+                    int cells = target is Target.MovingMesh or Target.ScatteringMesh ? 4 : 8;
+                    bool scatters = target is Target.ScatteringMesh or Target.LargeScatteringMesh;
+                    var random = new Random(6486);
+                    Point[] shares = [.. Enumerable.Range(0, (cells + 1) * (cells + 1)).Select(_ => scatters
+                        ? new Point((random.NextSingle() * 2) - 1, (random.NextSingle() * 2) - 1)
+                        : new Point(1, 1))];
+                    var whole = new MeshWarp { Rows = { Value = cells }, Columns = { Value = cells } };
+                    whole.Mesh.SetKeyFrameAnimation(Animate(rate, easing, (_, value) => MovedMesh(cells, shares, value)));
+                    int middle = (cells / 2 * (cells + 1)) + (cells / 2);
+                    (Effect, _id, Property) = (whole, middle.ToString(CultureInfo.InvariantCulture), whole.Mesh);
+                    _read = MeshReader(whole, cells, cells);
                     Move = 0.4;
                     break;
                 default:
@@ -595,6 +638,12 @@ public sealed class HandleDragKeyFrameTests
         private void SetAsThePanel<T>(IExpressionProperty<T> property, T value, int frame)
             => AnimationOperations.SetEditingValue(
                 property.GetPropertyAnimation()!, value, At(frame), new AddedKeyFrames(), NullLogger.Instance, NewScene());
+
+        // In the effect's size: before the first keyframe the property makes that keyframe's own.
+        private static Func<MediaTime, float[]> MeshReader(MeshWarp mesh, int rows, int columns)
+            => time => [.. mesh.Mesh.Evaluate(new EvaluationContext(time))!
+                .Resample(rows, columns, mesh.Interpolation.Value).Points
+                .SelectMany(point => new[] { point.X, point.Y })];
 
         // A scene gives the panel the frame rate.
         private Scene NewScene() => new(100, 100, string.Empty) { FrameRate = { Value = _rate } };
