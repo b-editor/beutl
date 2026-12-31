@@ -68,7 +68,7 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
 
     public void Keep()
     {
-        if (All.All(each => each.IsChanged)) return;
+        if (All.All(each => each.IsKept)) return;
 
         KeepForEdit();
         _services.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
@@ -76,7 +76,7 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
 
     public void KeepForEdit()
     {
-        if (!All.All(each => each.IsChanged)) OnEach(static each => each.Keep());
+        if (!All.All(each => each.IsKept)) OnEach(static each => each.Keep());
     }
 
     public void Revert()
@@ -189,11 +189,13 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
     private void OnIsChangedChanged(object? sender, EventArgs e)
     {
         var changed = (PlacedSceneInput)sender!;
-        if (_isPreviewing && changed.IsChanged)
+        if (_isPreviewing && changed.IsKept)
             _keptByPreview.Add(changed);
         else
             _keptByPreview.Remove(changed);
-        UpdateIsChanged();
+        // Some of the value can have been the placement's already, and what follows the value has to know that it is another one.
+        if (_isChanged.Value == All.Any(each => each.IsChanged)) _isChanged.ForceNotify();
+        else UpdateIsChanged();
     }
 
     private void OnReplaced(object? sender, EventArgs e)

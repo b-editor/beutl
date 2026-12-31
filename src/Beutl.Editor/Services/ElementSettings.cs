@@ -125,7 +125,7 @@ internal static class ElementSettings
     }
 
     // With the keyframes, at their times, and the expression.
-    private static void Copy(IProperty from, IProperty to)
+    internal static void Copy(IProperty from, IProperty to)
     {
         if (from is IListProperty items && to is IListProperty list)
         {
