@@ -173,14 +173,15 @@
                     <ctrls:OptionsGroupPanel>
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.NotifiesExportEnd_Description}" Header="{x:Static lang:SettingsStrings.NotifiesExportEnd}" local:SettingsSyncRow.Keys="Editor.NotifiesExportEnd">
                             <ctrls:OptionsDisplayItem.DescriptionLine>
-                                <WrapPanel IsVisible="{CompiledBinding ShowsNotificationsTurnedOff.Value}" ItemSpacing="8">
+                                <WrapPanel IsVisible="{CompiledBinding ShowsNotificationsTurnedOff.Value}" ItemSpacing="12">
                                     <TextBlock VerticalAlignment="Center"
                                                Foreground="{DynamicResource WarningBrush}"
                                                Text="{x:Static lang:SettingsStrings.NotifiesExportEnd_TurnedOff}"
                                                TextWrapping="Wrap" />
-                                    <HyperlinkButton Padding="4,0"
+                                    <HyperlinkButton Padding="0"
                                                      FontSize="12"
                                                      VerticalAlignment="Center"
+                                                     BorderThickness="0"
                                                      Command="{CompiledBinding OpenSystemSettings}"
                                                      Content="{x:Static lang:SettingsStrings.OpenSystemSettings}" />
                                 </WrapPanel>
