@@ -37,9 +37,13 @@ internal sealed class StagedOutputFile : IDisposable
     // An export may have taken long to encode, so its whole output stays where the failure says when it cannot be published.
     internal bool KeepsUnpublishedOutput { get; init; }
 
+    // Nobody allowed to replace a file, so publishing fails where one is, also under the names an encoder made up.
+    internal bool KeepsExistingFiles { get; init; }
+
     public void Commit(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        RefuseExisting([DestinationPath], TemporaryPath);
         try
         {
             if (!OperatingSystem.IsWindows() && File.Exists(DestinationPath))
@@ -82,6 +86,7 @@ internal sealed class StagedOutputFile : IDisposable
             return [DestinationPath];
         }
 
+        RefuseExisting(moves.Select(move => move.Destination), _directory);
         string backups = Path.Combine(_directory, $".previous-{Guid.NewGuid():N}");
         var started = new Stack<(string Source, string Destination, string? Backup)>();
         try
@@ -135,6 +140,14 @@ internal sealed class StagedOutputFile : IDisposable
         return [.. moves.Select(move => move.Destination)];
     }
 
+    private void RefuseExisting(IEnumerable<string> destinations, string output)
+    {
+        if (!KeepsExistingFiles || destinations.FirstOrDefault(Path.Exists) is not { } existing) return;
+
+        var failure = new ExistingOutputException(existing);
+        throw KeepsUnpublishedOutput ? KeepOutput(failure, output) : failure;
+    }
+
     private (string Source, string Destination) GetMove(string file)
     {
         string source = Path.GetFullPath(file);
@@ -186,6 +199,11 @@ internal sealed class StagedOutputFile : IDisposable
         : IOException($"The output could not be published and is kept in '{keptPath}'. {failure.Message}", failure)
     {
         public string KeptPath { get; } = keptPath;
+    }
+
+    internal sealed class ExistingOutputException(string path) : IOException($"'{path}' exists already.")
+    {
+        public string ExistingPath { get; } = path;
     }
 
     public void Dispose()

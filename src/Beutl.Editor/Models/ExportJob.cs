@@ -38,6 +38,9 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
     /// <summary>Told how much of the mix is measured, from 0 to 1.</summary>
     public IProgress<double>? LoudnessProgress { get; init; }
 
+    /// <summary>Fails the export in place of replacing a file, when nobody allowed that. An encoder can write more than one.</summary>
+    public bool KeepsExistingFiles { get; init; }
+
     /// <summary>Called with the rendered scene after each frame; see <see cref="ExportMediaProviders"/>.</summary>
     public Action<Scene>? OnFrameRendered { get; init; }
 
@@ -70,7 +73,7 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
         ArgumentNullException.ThrowIfNull(encoder);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
 
-        using var output = new StagedOutputFile(destinationPath) { KeepsUnpublishedOutput = true };
+        using var output = new StagedOutputFile(destinationPath) { KeepsUnpublishedOutput = true, KeepsExistingFiles = KeepsExistingFiles };
         EncodingController controller = encoder.CreateController(output.TemporaryPath);
         if (PrepareAsync is not null)
         {

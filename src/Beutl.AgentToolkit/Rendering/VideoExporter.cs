@@ -29,6 +29,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
     private static readonly ILogger s_logger = Log.CreateLogger<VideoExporter>();
     private readonly AudioLoudnessAnalyzer _loudnessAnalyzer = new(decoders);
 
+    internal EncoderRegistration Encoders => encoders;
+
     // True only when FFmpeg is the sole encoder for this container, so a missing worker leaves no
     // fallback. AVFoundation (macOS .mp4/.mov) makes this false and the export must not preflight-reject.
     public bool RequiresFFmpegWorker(string outputPath)
@@ -56,7 +58,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
-        IReadOnlyList<ControllableEncodingExtension> candidates = encoders.FindAllForOutput(outputPath);
+        IReadOnlyList<ControllableEncodingExtension> candidates = output?.Encoder is { } chosen ? [chosen] : encoders.FindAllForOutput(outputPath);
         if (candidates.Count == 0)
         {
             throw new CodecUnavailableException(
@@ -108,10 +110,11 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 RenderScale = normalizedScale,
                 FrameFit = output?.Fit ?? FrameFitMode.Letterbox,
                 Loudness = output?.Loudness,
+                KeepsExistingFiles = output?.KeepsExistingFiles == true,
                 PrepareAsync = async (controller, token) =>
                 {
                     warnings = ConfigureController(
-                        controller, scene, frameRate, normalizedSampleRate, crf, bitrate, settings, output?.Size);
+                        controller, scene, frameRate, normalizedSampleRate, crf, bitrate, settings, output);
                     requestedAudioBitrate = controller.AudioSettings.Bitrate.Value;
                     // The first frame is rendered after this returns, and only a clip that it draws may report why it failed.
                     HtmlClipDiagnostics.ForgetRenderReports(scene);
@@ -189,17 +192,19 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             onProgress?.Invoke(totalProgress, totalProgress);
             AddIgnoredOptionWarnings(warnings, output, result);
             PixelSize? written = result.VideoEnabled ? result.Controller.VideoSettings.DestinationSize.Value : null;
+            string file = result.PublishedFiles is [{ } first, ..] ? first : outputPath;
             AudioLoudnessReadings? audio = result.AudioEnabled && result.SampleCount > 0
-                ? MeasureExportedAudio(outputPath, warnings, cancellationToken)
+                ? MeasureExportedAudio(file, warnings, cancellationToken)
                 : null;
             return new ExportVideoResponse(
-                outputPath,
+                file,
                 result.FrameCount,
                 result.SampleCount,
                 range.Duration.ToTimeSpan().ToString("c"),
-                GetEncoderName(encoder),
+                EncoderRegistration.GetName(encoder),
                 warnings)
             {
+                FileCount = result.PublishedFiles.Count is > 1 and var count ? count : null,
                 Width = written?.Width,
                 Height = written?.Height,
                 AudioChannels = result.Controller.AudioSettings.Channels.Value,
@@ -242,6 +247,30 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         throw ffmpegFailure ?? new CodecUnavailableException("FFmpeg libraries are not available.");
     }
 
+    // What there is to say of a file that another computer has made for this one.
+    internal ExportVideoResponse DescribeReceived(
+        Scene scene, string file, ControllableEncodingExtension encoder, EncodingController controller, CancellationToken cancellationToken)
+    {
+        TimeRange range = ExportRange.From(scene);
+        PixelSize? size = controller.IsVideoEnabled ? controller.VideoSettings.DestinationSize.Value : null;
+        List<string> warnings = [];
+        AudioLoudnessReadings? audio = controller.IsAudioEnabled ? MeasureExportedAudio(file, warnings, cancellationToken) : null;
+        return new ExportVideoResponse(
+            file,
+            controller.IsVideoEnabled ? ExportRange.FrameCount(scene, range, controller.VideoSettings.FrameRate.Value) : 0,
+            controller.IsAudioEnabled ? (long)(range.Duration.ToSeconds() * controller.AudioSettings.SampleRate.Value) : 0,
+            range.Duration.ToTimeSpan().ToString("c"),
+            EncoderRegistration.GetName(encoder),
+            warnings)
+        {
+            Width = size?.Width,
+            Height = size?.Height,
+            AudioChannels = controller.AudioSettings.Channels.Value,
+            AudioIntegratedLufs = audio?.IntegratedLufs,
+            AudioTruePeakDbtp = audio?.TruePeakDbtp,
+        };
+    }
+
     // What was asked for and did not come out as asked.
     private static void AddIgnoredOptionWarnings(List<string> warnings, ExportOutputOptions? output, ExportJobResult result)
     {
@@ -280,13 +309,17 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         int? crf,
         int? bitrate,
         ExportEncoderSettings? settings = null,
-        PixelSize? outputSize = null)
+        ExportOutputOptions? output = null)
     {
         controller.VideoSettings.SourceSize.Value = scene.FrameSize.Value;
-        controller.VideoSettings.DestinationSize.Value = outputSize ?? scene.FrameSize.Value;
+        controller.AudioSettings.SetChannels(scene.GetChannelLayout().ChannelCount);
+        output?.Preset?.ApplyTo(controller);
+        // The size and the rates are worked out with the preset already.
+        controller.VideoSettings.DestinationSize.Value = output?.Size ?? scene.FrameSize.Value;
         controller.VideoSettings.FrameRate.Value = frameRate;
         controller.AudioSettings.SampleRate.Value = sampleRate;
-        controller.AudioSettings.SetChannels(scene.GetChannelLayout().ChannelCount);
+        if (output?.VideoSettings is { } video) EncoderSettingValues.Apply(controller.VideoSettings, video, "videoSettings");
+        if (output?.AudioSettings is { } audio) EncoderSettingValues.Apply(controller.AudioSettings, audio, "audioSettings");
         if (settings is not null)
         {
             ApplyEncoderSettings(controller, settings);
@@ -355,6 +388,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             if (settings.PixelFormat is { } pixelFormat)
             {
                 proxy.PixelFormatName = pixelFormat;
+                // The settings, which a preset keeps and another computer gets, have the number.
+                proxy.VideoSettings.Format.Value = FindPixelFormat(pixelFormat) ?? proxy.VideoSettings.Format.Value;
             }
 
             proxy.RejectUnknownOptions = settings.HasAnySettings;
@@ -363,6 +398,15 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 : [];
         }
     }
+
+    // The number of the pixel formats that Beutl knows by theirs. FFmpeg finds every other one by its name.
+    internal static int? FindPixelFormat(string name) => name.ToLowerInvariant() switch
+    {
+        "yuv420p" => FFPixelFormat.YUV420P,
+        "yuv420p10le" => FFPixelFormat.YUV420P10LE,
+        "yuva444p10le" => FFPixelFormat.YUVA444P10LE,
+        _ => null,
+    };
 
     internal static ExportedEncoderSettings CreateExportedEncoderSettings(FFmpegEncodingControllerProxy proxy)
     {
@@ -538,16 +582,6 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             warnings.Add("The exported audio could not be measured, so the result has no audioIntegratedLufs and audioTruePeakDbtp.");
             return null;
         }
-    }
-
-    private static string GetEncoderName(ControllableEncodingExtension encoder)
-    {
-        return encoder switch
-        {
-            FFmpegHeadlessEncodingExtension => "FFmpeg",
-            AVFEncodingExtension => "AVFoundation",
-            _ => encoder.GetType().Name,
-        };
     }
 
     private static void SetOption(CoreList<AdditionalOption> options, string name, string value)

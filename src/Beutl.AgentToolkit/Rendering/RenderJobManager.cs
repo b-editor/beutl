@@ -58,6 +58,7 @@ public sealed class RenderJobManager : IDisposable
         public required DateTimeOffset StartedAt { get; init; }
         public required CancellationTokenSource Cts { get; init; }
         public required IDisposable OutputOperationLease { get; init; }
+        public required bool UsesRenderSlot { get; init; }
         public object Sync { get; } = new();
         public RenderJobState State { get; set; } = RenderJobState.Running;
         public RenderJobProgress? Progress { get; set; }
@@ -85,11 +86,15 @@ public sealed class RenderJobManager : IDisposable
     /// The lease to hold through the terminal path. The caller retains ownership when this method
     /// throws; after a successful return, the job owns and releases it exactly once.
     /// </param>
+    /// <param name="usesRenderSlot">
+    /// Whether the job waits for the others and keeps them waiting. False for one that another computer renders.
+    /// </param>
     /// <returns>The generated job identifier.</returns>
     public string Enqueue(
         string kind,
         Func<RenderJobProgressReporter, CancellationToken, Task<JsonNode>> work,
-        IDisposable outputOperationLease)
+        IDisposable outputOperationLease,
+        bool usesRenderSlot = true)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(kind);
         ArgumentNullException.ThrowIfNull(work);
@@ -105,7 +110,8 @@ public sealed class RenderJobManager : IDisposable
                 Kind = kind,
                 StartedAt = DateTimeOffset.UtcNow,
                 Cts = new CancellationTokenSource(),
-                OutputOperationLease = outputOperationLease
+                OutputOperationLease = outputOperationLease,
+                UsesRenderSlot = usesRenderSlot
             };
             // Every accepted job must be visible to Dispose before it can close the gate.
             _jobs[jobId] = record;
@@ -208,10 +214,14 @@ public sealed class RenderJobManager : IDisposable
         Exception? failure = null;
         try
         {
-            // Queued behind another job is still "not hung", so say so before the gate.
-            reporter.Report(0, 0, "queued");
-            await _gate.WaitAsync(record.Cts.Token).ConfigureAwait(false);
-            acquired = true;
+            if (record.UsesRenderSlot)
+            {
+                // Queued behind another job is still "not hung", so say so before the gate.
+                reporter.Report(0, 0, "queued");
+                await _gate.WaitAsync(record.Cts.Token).ConfigureAwait(false);
+                acquired = true;
+            }
+
             reporter.Report(0, 0, "starting");
             Task<JsonNode> workTask = work(reporter, record.Cts.Token);
             _ = workTask.ContinueWith(
