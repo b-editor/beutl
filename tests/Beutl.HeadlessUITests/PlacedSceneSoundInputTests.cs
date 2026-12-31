@@ -10,7 +10,9 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Graphics.AudioVisualizers;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transitions;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -62,6 +64,30 @@ public sealed class PlacedSceneSoundInputTests
         host.Text.Opacity.Expression = new ReferenceExpression<float>(host.Music.Id.Value, nameof(Sound.Gain));
         HeadlessTestHelpers.Render(3);
         Assert.That(host.Picture.Names, Is.EqualTo(new[] { "Title", "Volume", "Speed" }));
+    }
+
+    [AvaloniaTest]
+    public async Task A_picture_has_the_inputs_of_a_sound_that_it_shows_and_those_of_its_transitions()
+    {
+        using Host host = await Host.OpenAsync();
+        host.AddInput("Music", [host.Music.Source]);
+        SceneInput volume = host.AddInput("Volume", [host.Music.Gain]);
+        host.AddInput("Pan", [host.Music.Pan]);
+        Assert.That(host.Picture.Names, Is.Empty);
+
+        host.Scene.Children[0].EnterTransition.Value = new GlitchTransition
+        {
+            Strength = { Expression = new ReferenceExpression<float>(volume.Holder.Value!.Id.Value, nameof(Sound.Gain)) }
+        };
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Picture.Names, Is.EqualTo(new[] { "Volume" }));
+
+        host.Scene.Children[1].AddObject(new AudioWaveformDrawable
+        {
+            Source = { Expression = new ReferenceExpression<Sound?>(host.Music.Id.Value) }
+        });
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Picture.Names, Is.EqualTo(new[] { "Music", "Volume", "Pan" }));
     }
 
     [AvaloniaTest]

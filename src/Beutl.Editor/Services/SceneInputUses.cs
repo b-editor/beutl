@@ -1,6 +1,7 @@
 ﻿using Beutl.Composition;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
@@ -11,11 +12,13 @@ internal sealed class SceneInputUses
 {
     private readonly Dictionary<Guid, SceneInput> _inputs = [];
     private readonly Dictionary<IProperty, SceneInput> _links = new(ReferenceEqualityComparer.Instance);
-    private readonly HashSet<SceneInput> _pictures = [];
-    private readonly HashSet<SceneInput> _sounds = [];
+    private readonly Scene _scene;
+    private readonly Users _pictures = new();
+    private readonly Users _sounds = new();
 
     public SceneInputUses(Scene scene)
     {
+        _scene = scene;
         foreach (SceneInput input in scene.Inputs)
         {
             if (input.Holder.Value is { } holder) _inputs.TryAdd(holder.Id.Value, input);
@@ -23,17 +26,22 @@ internal sealed class SceneInputUses
 
         if (_inputs.Count == 0) return;
 
-        foreach (EngineObject content in scene.Children.SelectMany(element => element.Objects))
+        foreach (Element element in scene.Children)
         {
-            CompositionTarget target = content.GetCompositionTarget();
-            if (target != CompositionTarget.Audio) Add(content, _pictures);
-            if (target != CompositionTarget.Graphics) Add(content, _sounds);
+            Add(element.EnterTransition.Value, _pictures);
+            Add(element.ExitTransition.Value, _pictures);
+            foreach (EngineObject content in element.Objects)
+            {
+                CompositionTarget target = content.GetCompositionTarget();
+                if (target != CompositionTarget.Audio) Add(content, _pictures);
+                if (target != CompositionTarget.Graphics) Add(content, _sounds);
+            }
         }
     }
 
-    public bool IsUsedByPictures(SceneInput input) => _pictures.Contains(input);
+    public bool IsUsedByPictures(SceneInput input) => _pictures.Inputs.Contains(input);
 
-    public bool IsUsedBySounds(SceneInput input) => _sounds.Contains(input);
+    public bool IsUsedBySounds(SceneInput input) => _sounds.Inputs.Contains(input);
 
     // Whether an edit of the scene can have changed the uses. The links are expressions, and they come and go with the objects that
     // hold them. A value or a time that changes, as all the while something is dragged, says nothing about them.
@@ -65,15 +73,31 @@ internal sealed class SceneInputUses
         return null;
     }
 
-    private void Add(CoreObject content, HashSet<SceneInput> used)
+    private void Add(CoreObject? content, Users users)
     {
+        if (content is null || !users.Contents.Add(content)) return;
+
         foreach (IProperty property in ChildObjects.Walk(content, static obj => obj is ProjectItem)
                      .OfType<CoreObject>().SelectMany(obj => obj.Properties))
         {
-            if (FindInput(property) is not { } input) continue;
-
-            _links[property] = input;
-            if (used.Add(input)) Add(input.Holder.Value!, used);
+            if (FindInput(property) is { } input)
+            {
+                _links[property] = input;
+                users.Inputs.Add(input);
+                Add(input.Holder.Value, users);
+            }
+            else if (property is IExpressionProperty { Expression: IReferenceExpression { HasPropertyPath: false } reference })
+            {
+                // Another object as a whole, as a waveform shows a sound of the scene.
+                Add(_scene.FindById(reference.ObjectId) as EngineObject, users);
+            }
         }
+    }
+
+    private sealed class Users
+    {
+        public HashSet<SceneInput> Inputs { get; } = [];
+
+        public HashSet<CoreObject> Contents { get; } = new(ReferenceEqualityComparer.Instance);
     }
 }
