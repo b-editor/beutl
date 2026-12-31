@@ -133,6 +133,11 @@ internal sealed partial class HtmlCompositionSync
         }
 
         Placement placement = existing;
+        if (HoldsOnlyCopies(placement))
+        {
+            return HtmlCompositionChanges.None(path);
+        }
+
         Rewatch(placement);
         if (!TryReadText(placement, out string text))
         {
@@ -147,6 +152,12 @@ internal sealed partial class HtmlCompositionSync
 
         return ReconcileText(placement, text, historyName);
     }
+
+    // Whether clips were pasted from another scene, or from a composition that is gone, without their page. They stay as they are, like any other copy
+    // of a clip: the file is of the scene that has the page, or has had it.
+    private bool HoldsOnlyCopies(Placement placement)
+        => !_scene.SourceParts.Contains(placement.Path, PartOf(string.Empty, sound: false))
+           && !HtmlCompositionElements.Find(_scene, placement.Path).Any(t => t.Content == HtmlElementContent.Page);
 
     // For a text that has been read: lays out the pictures that got another file in it, once the page has been asked about them.
     private HtmlCompositionChanges LayOutPrepared(Placement placement, string text, string? historyName)
