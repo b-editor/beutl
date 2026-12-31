@@ -139,17 +139,19 @@ public sealed partial class SourceSound
                 yield return new WaveformChunk(index, peak.Value.Min, peak.Value.Max);
             }
 
+            // Before the file starts there is no last block.
             (long First, long Last) GetBlocks(int index)
             {
                 long first = origin + ChunkSamplePosition(index, total, chunkCount);
                 long end = Math.Max(first + 1, origin + ChunkSamplePosition(index + 1, total, chunkCount));
-                return (Math.Max(0, first) / blockSize, Math.Max(0, end - 1) / blockSize);
+                return (Math.Max(0, first) / blockSize, end <= 0 ? -1 : (end - 1) / blockSize);
             }
 
             (float Min, float Max)? Measure(int index, out long missing)
             {
                 (long first, long last) = GetBlocks(index);
-                return known.Measure(first, last, out missing);
+                missing = -1;
+                return last < 0 ? (0, 0) : known.Measure(first, last, out missing);
             }
 
             void Compute(long first, int count)

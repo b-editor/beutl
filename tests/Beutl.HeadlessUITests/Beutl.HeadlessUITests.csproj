@@ -58,6 +58,8 @@
     <!-- Software to install, and the server it comes from, of the unit tests. -->
     <Compile Include="..\Beutl.UnitTests\Core\RuntimeComponents\FakeComponent.cs" Link="RuntimeComponents\FakeComponent.cs" />
     <Compile Include="..\Beutl.UnitTests\Core\RuntimeComponents\FakeServer.cs" Link="RuntimeComponents\FakeServer.cs" />
+    <!-- Stands in for the model that isolates voices. -->
+    <Compile Include="..\Beutl.UnitTests\Engine\Audio\TestVoiceIsolation.cs" Link="VoiceIsolation\TestVoiceIsolation.cs" />
   </ItemGroup>
 
   <ItemGroup>

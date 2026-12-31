@@ -246,6 +246,10 @@ public class VoiceNoiseReductionTests
             sound.OffsetPosition.Value = MediaTime.FromSeconds(1);
             sound.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(5), MediaTime.FromSeconds(1));
             WaveformChunk[] second = Read(sound, decoders);
+            // One that starts a second before the file does.
+            sound.OffsetPosition.Value = MediaTime.FromSeconds(-1);
+            sound.TimeRange.Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(2));
+            WaveformChunk[] early = Read(sound, decoders);
 
             Assert.Multiple(() =>
             {
@@ -255,6 +259,8 @@ public class VoiceNoiseReductionTests
                 Assert.That(shared, Is.EqualTo(blocks), "Both waveforms are made once.");
                 Assert.That(second.Select(chunk => chunk.Index), Is.EqualTo(Enumerable.Range(0, 20)));
                 Assert.That(second.Select(chunk => chunk.MaxValue), Is.All.EqualTo(0.4f * TestVoiceIsolation.Voice).Within(0.01));
+                Assert.That(early.Take(10).Select(chunk => (chunk.MinValue, chunk.MaxValue)), Is.All.EqualTo((0f, 0f)));
+                Assert.That(early.Skip(10).Select(chunk => chunk.MaxValue), Is.All.EqualTo(0.4f * TestVoiceIsolation.Voice).Within(0.01));
                 Assert.That(_voices.Isolators.Sum(isolator => isolator.Blocks), Is.EqualTo(blocks), "Nothing goes through the model again.");
             });
         });

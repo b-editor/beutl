@@ -183,7 +183,9 @@ internal sealed class MediaFieldPreview
         var drawing = new SerialDisposable();
         loading.Add(drawing);
         bool isDrawn = false;
+        // An effect can sound another way without an edit, as once the model that isolates voices has come.
         loading.Add(Observable.FromEventPattern(h => sound.ThumbnailsInvalidated += h, h => sound.ThumbnailsInvalidated -= h)
+            .Merge(Observable.FromEventPattern(h => decoders.DecodersChanged += h, h => decoders.DecodersChanged -= h))
             .Throttle(TimeSpan.FromMilliseconds(200))
             .ObserveOnUIDispatcher()
             .Select(_ => Unit.Default)
