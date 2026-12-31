@@ -45,18 +45,16 @@ internal sealed class ExportNotifier : IDisposable
     private readonly EditorConfig _config;
     private readonly Func<bool> _isInFront;
     private readonly Action _bringToFront;
-    private readonly string _pictures;
     private readonly ConcurrentQueue<string> _order = [];
     private readonly ConcurrentDictionary<string, ExportNotice> _notices = new();
 
     // system is null where Beutl cannot show any. isInFront tells whether the user is in a window of Beutl.
-    public ExportNotifier(ISystemNotifier? system, EditorConfig config, Func<bool> isInFront, Action bringToFront, string? pictures = null)
+    public ExportNotifier(ISystemNotifier? system, EditorConfig config, Func<bool> isInFront, Action bringToFront)
     {
         _system = system;
         _config = config;
         _isInFront = isInFront;
         _bringToFront = bringToFront;
-        _pictures = pictures ?? Path.Combine(Path.GetTempPath(), "beutl-notifications");
         if (_system is not null) _system.Clicked += OnClicked;
     }
 
@@ -148,11 +146,12 @@ internal sealed class ExportNotifier : IDisposable
 
         try
         {
-            Directory.CreateDirectory(_pictures);
-            foreach (FileInfo old in new DirectoryInfo(_pictures).GetFiles("*.png").OrderByDescending(file => file.LastWriteTimeUtc).Skip(MaxKept - 1))
+            // Not in the folder for temporary files, which can be one for all users of the computer.
+            DirectoryInfo pictures = Directory.CreateDirectory(HomeLayout.GetPath(HomeLayout.ExportNotifications));
+            foreach (FileInfo old in pictures.GetFiles("*.png").OrderByDescending(file => file.LastWriteTimeUtc).Skip(MaxKept - 1))
                 old.Delete();
 
-            string file = Path.Combine(_pictures, id + ".png");
+            string file = Path.Combine(pictures.FullName, id + ".png");
             bitmap.Save(file);
             return file;
         }
