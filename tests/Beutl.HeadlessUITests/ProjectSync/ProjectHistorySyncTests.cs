@@ -355,10 +355,10 @@ public sealed class ProjectHistorySyncTests
         await WriteLargeAsync(Path.Combine(Path.GetDirectoryName(here)!, "notes.bin"));
         await TestGit.CommitAsync(_all.Laptop, here, "Large");
         TaskCompletionSource reached = new(TaskCreationOptions.RunContinuationsAsynchronously), goesOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _all.Laptop.Wrap = way => new HeldStream(way, () =>
+        _all.Laptop.Wrap = way => new HeldStream(way, token =>
         {
             reached.TrySetResult();
-            return goesOn.Task;
+            return goesOn.Task.WaitAsync(token);
         });
         string there = await SendAsync(here);
         await reached.Task.WaitAsync(TestLimits.Hang);
@@ -377,7 +377,7 @@ public sealed class ProjectHistorySyncTests
     }
 
     // Holds up what is large once a part of it is over.
-    private sealed class HeldStream(Stream way, Func<Task> hold) : Stream
+    private sealed class HeldStream(Stream way, Func<CancellationToken, Task> hold) : Stream
     {
         private long _written;
 
@@ -395,7 +395,7 @@ public sealed class ProjectHistorySyncTests
 
         public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            if ((_written += buffer.Length) > 1_000_000) await hold();
+            if ((_written += buffer.Length) > 1_000_000) await hold(cancellationToken);
             await way.WriteAsync(buffer, cancellationToken);
         }
 

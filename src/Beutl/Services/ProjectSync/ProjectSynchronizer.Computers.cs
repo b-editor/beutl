@@ -881,16 +881,11 @@ internal sealed partial class ProjectSynchronizer
                 isAny = true;
             }
 
-            if (media.Length > 0)
+            // The project is complete without them. Those of messages can go to another drive, so the room is looked for before each of the two.
+            foreach (IGrouping<bool, KeyValuePair<string, RemoteContent>> places in media.GroupBy(place => IsSentFile(place.Key)).OrderByDescending(places => places.Key))
             {
-                // The project is complete without them.
-                foreach (IGrouping<bool, KeyValuePair<string, RemoteContent>> places in media.ToLookup(place => IsSentFile(place.Key)))
-                {
-                    // Those of messages can be on another drive.
-                    EnsureRoom(places.Key ? places.First().Key : file, places.Sum(place => GetMissing(new RemoteContentFile(place.Value, place.Key))));
-                }
-
-                await FetchMediaAsync(connection, entry, partner.Key, media, known, offer.State.MessageFilesStamp, Show, size => done += size).ConfigureAwait(false);
+                EnsureRoom(places.Key ? places.First().Key : file, places.Sum(place => GetMissing(new RemoteContentFile(place.Value, place.Key))));
+                await FetchMediaAsync(connection, entry, partner.Key, [.. places], known, offer.State.MessageFilesStamp, Show, size => done += size).ConfigureAwait(false);
                 isAny = true;
             }
 
