@@ -41,6 +41,7 @@ public sealed class TranscriptionService : IDisposable
     // The key of each media file when it was last looked at, empty for one that cannot be read.
     private readonly ConcurrentDictionary<(string Project, string Media), string> _known = new();
     private readonly ConcurrentDictionary<(string Project, string Media), byte> _looking = new();
+    private readonly Lock _writing = new();
     private readonly Func<DecoderRegistry> _decoders;
     private readonly SpeechModelComponent _model;
     private readonly RuntimeComponentInstaller? _runtimeInstaller;
@@ -179,15 +180,27 @@ public sealed class TranscriptionService : IDisposable
         return transcript;
     }
 
-    /// <summary>Puts another transcript in the place of the one of a media file, such as after a correction.</summary>
-    public void Set(string project, string media, Transcript transcript)
+    /// <summary>
+    /// Changes what is known of a media file. Someone may correct a word while more of the file is being written down, so say what is to
+    /// change, and not how all of it is to be.
+    /// </summary>
+    public void Update(string project, string media, Func<Transcript, Transcript> change)
     {
+        ArgumentNullException.ThrowIfNull(change);
         string key = _known.GetValueOrDefault((project, media)) is { Length: > 0 } known ? known : GetKey(media) ?? "";
         if (key.Length == 0)
             return;
-        _transcripts[(project, key)] = transcript;
-        _known[(project, media)] = key;
-        TranscriptFiles.Write(project, key, transcript);
+        lock (_writing)
+        {
+            Transcript before = _transcripts.GetValueOrDefault((project, key)) ?? TranscriptFiles.Read(project, key) ?? Transcript.Empty;
+            Transcript after = change(before);
+            if (ReferenceEquals(before, after))
+                return;
+            _transcripts[(project, key)] = after;
+            _known[(project, media)] = key;
+            TranscriptFiles.Write(project, key, after);
+        }
+
         Changed?.Invoke(media);
     }
 
@@ -248,8 +261,7 @@ public sealed class TranscriptionService : IDisposable
             {
                 foreach ((SpeechRange range, IReadOnlyList<SpeechWord> words) in Listen(reader, request.Range, transcriber, cancellationToken))
                 {
-                    Transcript known = Find(project, request.Media) ?? Transcript.Empty;
-                    Set(project, request.Media, known.With(range, words));
+                    Update(project, request.Media, known => known.With(range, words));
                     progress?.Report(Math.Min(1, (before + range.End - request.Range.Start) / total));
                 }
             }

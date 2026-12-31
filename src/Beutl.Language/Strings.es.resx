@@ -5134,6 +5134,9 @@ cuando el registro del historial está activado.</value>
   <data name="Transcript_Restore" xml:space="preserve">
     <value>Restaurar</value>
   </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Estas palabras no se pueden restaurar aquí. Use Deshacer en su lugar.</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

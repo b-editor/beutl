@@ -388,9 +388,9 @@ public sealed class ProjectPackageService
             File.Move(source, EditorConstants.GetProjectSidecarPath(renamed, folder, extension));
     }
 
-    // A package keeps what makes the project a template: its picture, and each scene's dock layout. The rest of the
-    // .beutl folders stays out, as this machine's view of the project. Neither is needed to open the project, so a
-    // file that cannot be read leaves only itself out.
+    // A package keeps what makes the project a template, its picture and each scene's dock layout, and the transcripts, whose words may
+    // have been corrected by hand. The rest of the .beutl folders stays out, as this machine's view of the project. None of it is needed
+    // to open the project, so a file that cannot be read leaves only itself out.
     private async Task CopyTemplateSidecarsAsync(
         Project project, string projectDir, string tempProjectDir, CancellationToken cancellationToken)
     {
@@ -409,6 +409,7 @@ public sealed class ProjectPackageService
             _logger.LogWarning(ex, "Failed to keep the project's picture in the package");
         }
 
+        await CopyTranscriptsAsync(projectDir, tempProjectDir, cancellationToken);
         foreach (ProjectItem item in project.Items)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -439,6 +440,25 @@ public sealed class ProjectPackageService
             {
                 _logger.LogWarning(ex, "Failed to keep the dock layout of {Scene} in the package", uri.LocalPath);
             }
+        }
+    }
+
+    private async Task CopyTranscriptsAsync(string projectDir, string tempProjectDir, CancellationToken cancellationToken)
+    {
+        string own = Path.Combine(EditorConstants.BeutlFolder, EditorConstants.TranscriptFolder);
+        var folder = new DirectoryInfo(Path.Combine(projectDir, own));
+        try
+        {
+            // What a link leads to is not a part of the project.
+            if (!folder.Exists || folder.LinkTarget != null || folder.Parent!.LinkTarget != null)
+                return;
+            string target = Directory.CreateDirectory(Path.Combine(tempProjectDir, own)).FullName;
+            foreach (FileInfo file in folder.EnumerateFiles("*.json").Where(static file => file.LinkTarget == null))
+                await ResourceRelocationService.CopyFileAsync(file.FullName, Path.Combine(target, file.Name), cancellationToken);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Failed to keep the transcripts in the package");
         }
     }
 

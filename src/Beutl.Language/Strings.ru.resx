@@ -5133,6 +5133,9 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Transcript_Restore" xml:space="preserve">
     <value>Восстановить</value>
   </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Эти слова нельзя восстановить здесь. Используйте отмену действия.</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} с</value>
   </data>

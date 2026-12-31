@@ -19,6 +19,9 @@ public static class EditorConstants
     // The folder under .beutl that holds the picture the start page shows for a project.
     public const string ThumbnailFolder = "thumbnails";
 
+    // The folder under .beutl beside the project that holds what is said in its media, with what was corrected by hand. Beutl.Speech writes it.
+    internal const string TranscriptFolder = "transcripts";
+
     public const string ProjectPackageExtension = "beutl";
 
     // The keys of a scene's view state that hold its dock layout: the layout itself, or the built-in layout a new

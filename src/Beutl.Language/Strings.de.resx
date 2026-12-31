@@ -5133,6 +5133,9 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="Transcript_Restore" xml:space="preserve">
     <value>Wiederherstellen</value>
   </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Diese Wörter können hier nicht wiederhergestellt werden. Verwenden Sie stattdessen „Rückgängig“.</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

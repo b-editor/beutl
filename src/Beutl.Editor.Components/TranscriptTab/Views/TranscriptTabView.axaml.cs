@@ -241,10 +241,13 @@ public sealed partial class TranscriptTabView : UserControl
         if (_viewModel is not { CanCorrect: true } model)
             return;
         TranscriptItem[] items = [.. model.Selection.OrderBy(static item => item.SceneStart)];
+        // The words may be scrolled away, where there is no view of them.
+        BringIntoView(items[0]);
+        Scroll.UpdateLayout();
         TranscriptParagraphView? view = TextList.Children.OfType<TranscriptParagraphView>()
             .FirstOrDefault(view => view.Paragraph.Items.Contains(items[0]));
-        TranscriptItem last = items.Last(item => view?.Paragraph.Items.Contains(item) == true);
-        if (view?.GetBounds(items[0], last) is not { } bounds || view.TranslatePoint(bounds.TopLeft, TextPanel) is not { } place)
+        TranscriptItem? last = items.LastOrDefault(item => view?.Paragraph.Items.Contains(item) == true);
+        if (view == null || last == null || view.GetBounds(items[0], last) is not { } bounds || view.TranslatePoint(bounds.TopLeft, TextPanel) is not { } place)
             return;
         _isCorrecting = true;
         CorrectionBox.Text = string.Concat(items.Select(static item => item.Text));

@@ -5134,6 +5134,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Transcript_Restore" xml:space="preserve">
     <value>恢复</value>
   </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>无法在此处恢复这些词。请改用“撤销”。</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} 秒</value>
   </data>

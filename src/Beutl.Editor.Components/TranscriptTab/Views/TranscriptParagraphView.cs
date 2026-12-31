@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
@@ -167,6 +168,8 @@ internal sealed class TranscriptParagraphView : Control
         base.OnDetachedFromVisualTree(e);
     }
 
+    protected override AutomationPeer OnCreateAutomationPeer() => new ParagraphPeer(this);
+
     private int IndexOf(TranscriptItem item)
     {
         for (int i = 0; i < Paragraph.Items.Count; i++)
@@ -241,5 +244,21 @@ internal sealed class TranscriptParagraphView : Control
     {
         var time = TimeSpan.FromSeconds(Math.Max(0, seconds));
         return time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : $"{time.Minutes}:{time.Seconds:00}";
+    }
+
+    // The words are drawn and not controls, so this is all that a screen reader has of them.
+    private sealed class ParagraphPeer(TranscriptParagraphView owner) : ControlAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Text;
+
+        protected override string GetNameCore()
+        {
+            string text = string.Concat(owner.Paragraph.Items.Where(static item => item is { IsCut: false, IsSilence: false }).Select(static item => item.Text));
+            return owner.Paragraph.SceneStart is { } start ? $"{Format(start)} {text}" : text;
+        }
+
+        protected override bool IsContentElementCore() => true;
+
+        protected override bool IsControlElementCore() => true;
     }
 }

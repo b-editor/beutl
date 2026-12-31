@@ -5133,6 +5133,9 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="Transcript_Restore" xml:space="preserve">
     <value>Przywróć</value>
   </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Tych słów nie można tu przywrócić. Użyj zamiast tego polecenia Cofnij.</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

@@ -5129,6 +5129,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="Transcript_Restore" xml:space="preserve">
     <value>元に戻す</value>
   </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>この言葉はここでは復元できません。編集メニューの「元に戻す」を使ってください。</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0}秒</value>
   </data>

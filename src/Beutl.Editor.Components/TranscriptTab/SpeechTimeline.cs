@@ -15,13 +15,25 @@ internal sealed record SpeechClip(
 
     public double ToScene(double media) => SceneStart + (media - MediaStart) / Speed;
 
-    // Whether this goes on with the same recording right where the other one ends, with a part of it missing.
-    public bool Continues(SpeechClip other)
+    public double ToMedia(double scene) => MediaStart + (scene - SceneStart) * Speed;
+
+    // Whether this goes on with the same recording right where the other one ends.
+    public bool Follows(SpeechClip other)
         => other.Media == Media && other.Element.ZIndex.Value == Element.ZIndex.Value && other.Speed == Speed
-            && Math.Abs(SceneStart - other.SceneEnd) < 0.05 && MediaStart > other.MediaEnd && MediaStart - other.MediaEnd < 300;
+            && Math.Abs(SceneStart - other.SceneEnd) < CutPlace.Tolerance && MediaStart > other.MediaEnd - CutPlace.Tolerance
+            && MediaStart - other.MediaEnd < 300;
 }
 
-// A word or a silence of the text. What was cut stands where the cut is, and belongs to the clip before it.
+// A part of the recording that was cut out right after a clip, or before one that nothing goes on to. Media times.
+internal sealed record CutPlace(SpeechClip Clip, bool IsBefore, double Start, double End)
+{
+    // More than a frame, as cuts are on frames and words are not.
+    public const double Tolerance = 0.05;
+
+    public double SceneTime => IsBefore ? Clip.SceneStart : Clip.SceneEnd;
+}
+
+// A word or a silence of the text. What was cut stands where the cut is.
 internal sealed class TranscriptItem(SpeechClip clip, double mediaStart, double mediaEnd)
 {
     public SpeechClip Clip { get; } = clip;
@@ -33,7 +45,10 @@ internal sealed class TranscriptItem(SpeechClip clip, double mediaStart, double 
     // Null for a silence.
     public SpeechWord? Word { get; init; }
 
-    public bool IsCut { get; init; }
+    // Null for what is in the scene.
+    public CutPlace? Cut { get; init; }
+
+    public bool IsCut => Cut != null;
 
     public bool IsSilence => Word == null;
 
@@ -41,9 +56,9 @@ internal sealed class TranscriptItem(SpeechClip clip, double mediaStart, double 
 
     public string Text => Word?.Text ?? string.Format(Strings.Transcript_Seconds, MediaEnd - MediaStart);
 
-    public double SceneStart => IsCut ? Clip.SceneEnd : Clip.ToScene(MediaStart);
+    public double SceneStart => Cut?.SceneTime ?? Clip.ToScene(MediaStart);
 
-    public double SceneEnd => IsCut ? Clip.SceneEnd : Clip.ToScene(MediaEnd);
+    public double SceneEnd => Cut?.SceneTime ?? Clip.ToScene(MediaEnd);
 }
 
 internal sealed record TranscriptParagraph(int Index, IReadOnlyList<TranscriptItem> Items)
@@ -78,7 +93,7 @@ internal sealed record SpeechTimeline(
     {
         var all = new List<TranscriptionRequest>();
         foreach (SpeechClip clip in Clips)
-            AddMissing(all, clip.Media, new SpeechRange(clip.MediaStart, clip.MediaEnd));
+            AddMissing(all, clip.Media, GetHeard(clip));
         return all;
     }
 
@@ -92,15 +107,30 @@ internal sealed record SpeechTimeline(
         {
             if (!transcripts.TryGetValue(clip.Media, out Transcript? transcript))
                 transcripts[clip.Media] = transcript = find(clip.Media) ?? Transcript.Empty;
-            foreach (SpeechRange range in transcript.FindMissing(new SpeechRange(clip.MediaStart, clip.MediaEnd)))
+            foreach (SpeechRange range in transcript.FindMissing(GetHeard(clip)))
                 AddMissing(missing, clip.Media, range);
-            AddItems(items, clip, transcript, clip.MediaStart, clip.MediaEnd, isCut: false);
-            if (clips.FirstOrDefault(next => next.Continues(clip)) is { } next)
-                AddItems(items, clip, transcript, clip.MediaEnd, next.MediaStart, isCut: true);
+            // Between two pieces of a recording the part that is missing was cut out. At the other edges only what the cuts say: there the
+            // rest of a long recording may simply not have been used.
+            if (!clips.Exists(clip.Follows))
+            {
+                double start = transcript.Cuts.Where(cut => cut.Start < clip.MediaStart && cut.End > clip.MediaStart - CutPlace.Tolerance)
+                    .Select(static cut => cut.Start).DefaultIfEmpty(clip.MediaStart).Min();
+                AddItems(items, clip, transcript, start, clip.MediaStart, new CutPlace(clip, IsBefore: true, start, clip.MediaStart));
+            }
+
+            AddItems(items, clip, transcript, clip.MediaStart, clip.MediaEnd, cut: null);
+            double end = clips.Find(next => next.Follows(clip)) is { } next
+                ? next.MediaStart
+                : transcript.Cuts.Where(cut => cut.End > clip.MediaEnd && cut.Start < clip.MediaEnd + CutPlace.Tolerance)
+                    .Select(static cut => cut.End).DefaultIfEmpty(clip.MediaEnd).Max();
+            AddItems(items, clip, transcript, clip.MediaEnd, end, new CutPlace(clip, IsBefore: false, clip.MediaEnd, end));
         }
 
         return new SpeechTimeline(clips, Divide(items), missing);
     }
+
+    // An element may start before its recording does, with an offset below zero.
+    private static SpeechRange GetHeard(SpeechClip clip) => new(Math.Max(0, clip.MediaStart), Math.Max(0, clip.MediaEnd));
 
     private static IEnumerable<SpeechClip> FindClips(Scene scene)
     {
@@ -115,15 +145,16 @@ internal sealed record SpeechTimeline(
     {
         foreach (SourceSound sound in element.Objects.OfType<SourceSound>())
         {
-            // A speed that changes would need the words to be placed along its curve.
-            if (!sound.IsEnabled.Value || sound.Source.Value is not { HasUri: true, Uri: { IsFile: true } uri }
+            // A speed that changes would need the words to be placed along its curve, and what an expression gives is not known here.
+            if (!sound.IsEnabled.Value || sound.Source.HasExpression || sound.OffsetPosition.HasExpression
+                || sound.Source.Value is not { HasUri: true, Uri: { IsFile: true } uri }
                 || sound.Speed.GetKeyFrameAnimation() != null || sound.Speed.HasExpression || sound.Speed.Value <= 0)
             {
                 continue;
             }
 
             double speed = sound.Speed.Value / 100;
-            double start = Math.Max(0, sound.OffsetPosition.Value.ToSeconds());
+            double start = sound.OffsetPosition.Value.ToSeconds();
             return new SpeechClip(
                 element, uri.LocalPath, start, start + element.Length.Value.ToSeconds() * speed, element.Start.Value.ToSeconds(), speed, isLocked);
         }
@@ -146,10 +177,12 @@ internal sealed record SpeechTimeline(
         missing[at] = missing[at] with { Range = new SpeechRange(Math.Min(known.Start, range.Start), Math.Max(known.End, range.End)) };
     }
 
-    private static void AddItems(List<TranscriptItem> items, SpeechClip clip, Transcript transcript, double from, double to, bool isCut)
+    private static void AddItems(List<TranscriptItem> items, SpeechClip clip, Transcript transcript, double from, double to, CutPlace? cut)
     {
+        if (to <= from)
+            return;
         double at = from;
-        bool isKnown = transcript.FindMissing(new SpeechRange(from, to)).Count == 0;
+        bool isKnown = transcript.FindMissing(new SpeechRange(Math.Max(0, from), Math.Max(0, to))).Count == 0;
         bool hasWords = false;
         foreach (SpeechWord word in transcript.Words)
         {
@@ -159,7 +192,7 @@ internal sealed record SpeechTimeline(
             if (middle >= to)
                 break;
             AddSilence(word.Start);
-            items.Add(new TranscriptItem(clip, Math.Max(from, word.Start), Math.Min(to, word.End)) { Word = word, IsCut = isCut });
+            items.Add(new TranscriptItem(clip, Math.Max(from, word.Start), Math.Min(to, word.End)) { Word = word, Cut = cut });
             at = word.End;
             hasWords = true;
         }
@@ -169,9 +202,9 @@ internal sealed record SpeechTimeline(
         void AddSilence(double end)
         {
             // What was cut out of a silence is shorter than it was, and cuts are on frames.
-            double shown = isCut && !hasWords ? ShownSilence - 2 * Breath - 0.05 : ShownSilence;
+            double shown = cut != null && !hasWords ? ShownSilence - 2 * Breath - 0.05 : ShownSilence;
             if (isKnown && end - at >= shown)
-                items.Add(new TranscriptItem(clip, at, end) { IsCut = isCut });
+                items.Add(new TranscriptItem(clip, at, end) { Cut = cut });
         }
     }
 

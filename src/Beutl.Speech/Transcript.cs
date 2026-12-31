@@ -19,6 +19,9 @@ public sealed record Transcript(ImmutableArray<SpeechRange> Ranges, ImmutableArr
     // Parts that nearly touch are one: a frame between two elements holds no word.
     private const double Tolerance = 0.25;
 
+    /// <summary>What was cut out of the scene by its words. An element whose edge is at such a part shows its words there.</summary>
+    public ImmutableArray<SpeechRange> Cuts { get; init; } = [];
+
     /// <summary>One of nothing.</summary>
     public static Transcript Empty { get; } = new([], []);
 
@@ -57,19 +60,41 @@ public sealed record Transcript(ImmutableArray<SpeechRange> Ranges, ImmutableArr
                 ranges.Add(next);
         }
 
-        return new Transcript([.. ranges], all);
+        return this with { Ranges = [.. ranges], Words = all };
     }
 
-    /// <summary>The same with other letters for some words, which were heard wrong. The sound stays theirs.</summary>
-    public Transcript Correct(SpeechWord first, SpeechWord last, string text)
+    /// <summary>
+    /// The same with other words in the place of some that follow each other, such as after a correction. Nothing changes where those are not
+    /// there any more.
+    /// </summary>
+    public Transcript Replace(IReadOnlyList<SpeechWord> words, IReadOnlyList<SpeechWord> others)
     {
-        int from = Words.IndexOf(first);
-        int to = Words.IndexOf(last);
-        if (from < 0 || to < from)
-            return this;
-        var corrected = new SpeechWord(text, first.Start, last.End);
-        return this with { Words = Words.RemoveRange(from, to - from + 1).Insert(from, corrected) };
+        int from = words.Count == 0 ? -1 : Words.IndexOf(words[0]);
+        return from >= 0 && from + words.Count <= Words.Length && Words.Skip(from).Take(words.Count).SequenceEqual(words)
+            ? this with { Words = Words.RemoveRange(from, words.Count).InsertRange(from, others) }
+            : this;
     }
+
+    /// <summary>The same with another part that was cut out of the scene.</summary>
+    public Transcript WithCut(SpeechRange cut)
+    {
+        SpeechRange[] near = [.. Cuts.Where(known => known.Start <= cut.End && known.End >= cut.Start)];
+        var whole = new SpeechRange(near.Append(cut).Min(static part => part.Start), near.Append(cut).Max(static part => part.End));
+        return this with { Cuts = [.. Cuts.Except(near).Append(whole).OrderBy(static part => part.Start)] };
+    }
+
+    /// <summary>The same with a part that is in the scene again.</summary>
+    public Transcript WithoutCut(SpeechRange back)
+        => this with
+        {
+            Cuts =
+            [
+                .. Cuts.SelectMany(cut => cut.End <= back.Start || cut.Start >= back.End
+                        ? [cut]
+                        : new[] { cut with { End = back.Start }, cut with { Start = back.End } })
+                    .Where(static cut => cut.End - cut.Start > 0.001),
+            ],
+        };
 }
 
 [JsonSerializable(typeof(Transcript))]
@@ -102,7 +127,10 @@ internal static class TranscriptFiles
             if (GetPath(project, key) is not { } path || new FileInfo(path) is not { Exists: true, LinkTarget: null, Length: <= MaxLength })
                 return null;
             using FileStream stream = File.OpenRead(path);
-            return JsonSerializer.Deserialize(stream, TranscriptJson.Default.Transcript) is { } read && IsValid(read) ? read : null;
+            Transcript? read = JsonSerializer.Deserialize(stream, TranscriptJson.Default.Transcript);
+            if (read is { Cuts.IsDefault: true })
+                read = read with { Cuts = [] };
+            return read != null && IsValid(read) ? read : null;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -164,8 +192,13 @@ internal static class TranscriptFiles
             last = word.Start;
         }
 
-        last = double.NegativeInfinity;
-        foreach (SpeechRange range in transcript.Ranges)
+        return IsInOrder(transcript.Ranges) && IsInOrder(transcript.Cuts);
+    }
+
+    private static bool IsInOrder(ImmutableArray<SpeechRange> ranges)
+    {
+        double last = double.NegativeInfinity;
+        foreach (SpeechRange range in ranges)
         {
             if (range.Start < last || range.End < range.Start || !double.IsFinite(range.End))
                 return false;

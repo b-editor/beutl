@@ -52,14 +52,16 @@ public sealed class TranscriptTabViewModel : IToolContext
     private readonly SceneRangeCutService _cuts;
     private readonly CompositeDisposable _disposables = [];
     private readonly HashSet<TranscriptItem> _selection = new(ReferenceEqualityComparer.Instance);
-    // The next item of the same element, also where that is one which is not shown.
+    // The next item of the same element or cut, and the items that are one.
     private readonly Dictionary<TranscriptItem, TranscriptItem> _following = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<TranscriptItem> _preceded = new(ReferenceEqualityComparer.Instance);
     private List<TranscriptItem> _shown = [];
     private TranscriptItem? _anchor;
     private TranscriptItem? _playing;
     private CancellationTokenSource? _running;
     private bool _isRefreshPending;
     private bool _isLoading;
+    private bool _isListeningAgain;
     private bool _listensOnceLoaded;
     private bool _disposed;
 
@@ -136,8 +138,9 @@ public sealed class TranscriptTabViewModel : IToolContext
 
     internal bool CanRestore => _selection.Count > 0 && _selection.All(static item => item is { IsCut: true, Clip.IsLocked: false });
 
+    // Not a word that is about to be heard anew.
     internal bool CanCorrect
-        => _selection.Count > 0 && _selection.All(static item => item is { IsCut: false, IsSilence: false }) && GetRuns().Count == 1;
+        => _selection.Count > 0 && !_isListeningAgain && _selection.All(static item => item is { IsCut: false, IsSilence: false }) && GetRuns().Count == 1;
 
     public object? GetService(Type serviceType) => _editor.GetService(serviceType);
 
@@ -184,6 +187,7 @@ public sealed class TranscriptTabViewModel : IToolContext
             return;
         using var running = new CancellationTokenSource();
         _running = running;
+        _isListeningAgain = again;
         Progress = 0;
         (string Media, Transcript? Transcript)[] before = [];
         try
@@ -218,6 +222,7 @@ public sealed class TranscriptTabViewModel : IToolContext
         finally
         {
             _running = null;
+            _isListeningAgain = false;
             if (!_disposed)
             {
                 RecordAgain(project, before);
@@ -239,9 +244,12 @@ public sealed class TranscriptTabViewModel : IToolContext
         if (changes.Length == 0)
             return;
         _history.Record(
-            () => Array.ForEach(changes, change => _service.Set(project, change.Media, change.After)),
-            () => Array.ForEach(changes, change => _service.Set(project, change.Media, change.Before)));
+            () => Array.ForEach(changes, change => PutBack(change.Media, change.After)),
+            () => Array.ForEach(changes, change => PutBack(change.Media, change.Before)));
         _history.Commit(CommandNames.TranscribeAgain);
+
+        void PutBack(string media, Transcript transcript)
+            => _service.Update(project, media, known => known with { Ranges = transcript.Ranges, Words = transcript.Words });
     }
 
     private void ListenOnceLoaded()
@@ -351,52 +359,74 @@ public sealed class TranscriptTabViewModel : IToolContext
     {
         if (!CanCut)
             return;
-        SceneRangeCut[] cuts =
+        if (GetProjectFolder() is not { } project)
+            return;
+        // On frames, so that what is kept of the cuts is what is missing afterwards.
+        (SpeechClip Clip, IReadOnlyList<TimeRange> Ranges)[] cuts =
         [
             .. GetRuns().Where(static run => !run[0].IsCut).Select(run => (run[0].Clip, Range: GetRange(run)))
                 .Where(static cut => cut.Range.End > cut.Range.Start)
                 .GroupBy(static cut => cut.Clip)
-                .Select(static group => new SceneRangeCut(group.Key.Element, [.. group.Select(cut => TimeRange.FromRange(
-                    MediaTime.FromSeconds(cut.Clip.ToScene(cut.Range.Start)), MediaTime.FromSeconds(cut.Clip.ToScene(cut.Range.End))))])),
+                .Select(group => (group.Key, SceneRangeCutService.Plan(_scene, group.Key.Element, group.Select(cut => TimeRange.FromRange(
+                    MediaTime.FromSeconds(cut.Clip.ToScene(cut.Range.Start)), MediaTime.FromSeconds(cut.Clip.ToScene(cut.Range.End))))))),
         ];
-        Apply(() => _cuts.Cut(_scene, cuts, CommandNames.CutWords));
+        Apply(() =>
+        {
+            if (!_cuts.Cut(_scene, [.. cuts.Select(static cut => new SceneRangeCut(cut.Clip.Element, cut.Ranges))], CommandNames.CutWords))
+                return;
+            foreach ((SpeechClip clip, IReadOnlyList<TimeRange> ranges) in cuts)
+            {
+                ChangeCuts(project, clip.Media, transcript => ranges.Aggregate(transcript, (known, range) => known.WithCut(new SpeechRange(
+                    clip.ToMedia(range.Start.ToSeconds()), clip.ToMedia(range.End.ToSeconds())))));
+            }
+        }, CommandNames.CutWords);
     }
 
     internal void RestoreSelection()
     {
-        if (!CanRestore)
+        if (!CanRestore || GetProjectFolder() is not { } project)
             return;
         // From the last cut on, as each one that comes back moves what follows it.
-        (SpeechClip Clip, SpeechRange[] Ranges)[] cuts =
+        (CutPlace Place, SpeechRange[] Ranges)[] cuts =
         [
-            .. GetRuns().GroupBy(static run => run[0].Clip).OrderByDescending(static group => group.Key.SceneStart)
+            .. GetRuns().GroupBy(static run => run[0].Cut!)
+                .OrderByDescending(static group => group.Key.Clip.SceneStart).ThenBy(static group => group.Key.IsBefore)
                 .Select(group => (group.Key, group.Select(GetRange).OrderBy(static range => range.Start).ToArray())),
         ];
         Apply(() =>
         {
-            bool changed = false;
-            foreach ((SpeechClip clip, SpeechRange[] ranges) in cuts)
+            foreach ((CutPlace place, SpeechRange[] ranges) in cuts)
             {
-                if (Timeline.Clips.FirstOrDefault(next => next.Continues(clip)) is not { } next)
-                    continue;
                 var stillOut = new List<TimeRange>();
-                double at = clip.MediaEnd;
-                foreach (SpeechRange range in ranges.Append(new SpeechRange(next.MediaStart, next.MediaStart)))
+                double at = place.Start;
+                foreach (SpeechRange range in ranges.Append(new SpeechRange(place.End, place.End)))
                 {
                     if (range.Start > at)
-                        stillOut.Add(ToTime(clip, at, range.Start));
+                        stillOut.Add(TimeRange.FromRange(ToTime(at), ToTime(range.Start)));
                     at = Math.Max(at, range.End);
                 }
 
-                changed |= _cuts.Restore(
-                    _scene, clip.Element, MediaTime.FromSeconds((next.MediaStart - clip.MediaEnd) / clip.Speed), stillOut, CommandNames.RestoreWords);
+                if (place.IsBefore
+                    ? _cuts.RestoreBefore(_scene, place.Clip.Element, ToTime(place.End), stillOut, CommandNames.RestoreWords)
+                    : _cuts.Restore(_scene, place.Clip.Element, ToTime(place.End), stillOut, CommandNames.RestoreWords))
+                {
+                    ChangeCuts(project, place.Clip.Media, transcript => ranges.Aggregate(transcript, static (known, range) => known.WithoutCut(range)));
+                }
+
+                MediaTime ToTime(double media) => MediaTime.FromSeconds((media - place.Start) / place.Clip.Speed);
             }
+        }, CommandNames.RestoreWords);
+    }
 
-            return changed;
-        });
-
-        static TimeRange ToTime(SpeechClip clip, double start, double end) => TimeRange.FromRange(
-            MediaTime.FromSeconds((start - clip.MediaEnd) / clip.Speed), MediaTime.FromSeconds((end - clip.MediaEnd) / clip.Speed));
+    // Goes back with the edit of the scene that it belongs to.
+    private void ChangeCuts(string project, string media, Func<Transcript, Transcript> change)
+    {
+        ImmutableArray<SpeechRange> before = Find(project, media)?.Cuts ?? [];
+        _service.Update(project, media, change);
+        ImmutableArray<SpeechRange> after = Find(project, media)?.Cuts ?? [];
+        _history.Record(
+            () => _service.Update(project, media, transcript => transcript with { Cuts = after }),
+            () => _service.Update(project, media, transcript => transcript with { Cuts = before }));
     }
 
     // Other letters for the selected words. Picture and sound stay as they are.
@@ -407,12 +437,16 @@ public sealed class TranscriptTabViewModel : IToolContext
             return;
         TranscriptItem[] run = GetRuns()[0];
         string media = run[0].Clip.Media;
-        if (string.Concat(run.Select(static item => item.Text)) == text || Find(project, media) is not { } before)
+        if (string.Concat(run.Select(static item => item.Text)) == text)
             return;
-        Transcript after = before.Correct(run[0].Word!, run[^1].Word!, text);
+        // Only these words, as more of the file may be written down before this is undone.
+        SpeechWord[] heard = [.. run.Select(static item => item.Word!)];
+        SpeechWord[] corrected = [new SpeechWord(text, heard[0].Start, heard[^1].End)];
         ClearSelection();
-        _service.Set(project, media, after);
-        _history.Record(() => _service.Set(project, media, after), () => _service.Set(project, media, before));
+        _service.Update(project, media, transcript => transcript.Replace(heard, corrected));
+        _history.Record(
+            () => _service.Update(project, media, transcript => transcript.Replace(heard, corrected)),
+            () => _service.Update(project, media, transcript => transcript.Replace(corrected, heard)));
         _history.Commit(CommandNames.CorrectWords);
     }
 
@@ -424,12 +458,13 @@ public sealed class TranscriptTabViewModel : IToolContext
 
     internal string SelectedText => string.Concat(_shown.Where(_selection.Contains).Where(static item => !item.IsSilence).Select(static item => item.Text));
 
-    private void Apply(Func<bool> edit)
+    // One step of the history, or none when a part of it cannot be done.
+    private void Apply(Action edit, string name)
     {
         try
         {
-            if (edit())
-                ClearSelection();
+            _history.ExecuteInTransaction(edit, name);
+            ClearSelection();
         }
         catch (InvalidOperationException ex)
         {
@@ -448,7 +483,7 @@ public sealed class TranscriptTabViewModel : IToolContext
         foreach (TranscriptItem item in _shown)
         {
             if (current.Count > 0
-                && (!_selection.Contains(item) || current[^1].Clip != item.Clip || current[^1].IsCut != item.IsCut))
+                && (!_selection.Contains(item) || current[^1].Clip != item.Clip || current[^1].Cut != item.Cut))
             {
                 runs.Add([.. current]);
                 current.Clear();
@@ -467,12 +502,15 @@ public sealed class TranscriptTabViewModel : IToolContext
     private SpeechRange GetRange(TranscriptItem[] run)
     {
         (TranscriptItem first, TranscriptItem last) = (run[0], run[^1]);
+        (double least, double most) = first.Cut is { } cut ? (cut.Start, cut.End) : (first.Clip.MediaStart, first.Clip.MediaEnd);
         double start = first.MediaStart + (first is { IsSilence: true, IsCut: false } ? SpeechTimeline.Breath : 0);
         double end = last.MediaEnd - (last is { IsSilence: true, IsCut: false } ? SpeechTimeline.Breath : 0);
+        // Nor does a moment stay in front of the first word.
+        if (!first.IsSilence && start - least < 0.25 && !_preceded.Contains(first))
+            start = least;
         if (!last.IsSilence)
         {
-            double next = _following.TryGetValue(last, out TranscriptItem? following) ? following.MediaStart
-                : last.IsCut ? double.MaxValue : last.Clip.MediaEnd;
+            double next = _following.TryGetValue(last, out TranscriptItem? following) ? Math.Min(following.MediaStart, most) : most;
             if (next - end < 0.25)
                 end = Math.Max(end, next);
         }
@@ -529,11 +567,16 @@ public sealed class TranscriptTabViewModel : IToolContext
             ];
         _shown = [.. Paragraphs.SelectMany(static paragraph => paragraph.Items)];
         _following.Clear();
+        _preceded.Clear();
         TranscriptItem? previous = null;
         foreach (TranscriptItem item in Timeline.Items)
         {
-            if (previous != null && previous.Clip == item.Clip)
+            if (previous != null && previous.Clip == item.Clip && previous.Cut == item.Cut)
+            {
                 _following[previous] = item;
+                _preceded.Add(item);
+            }
+
             previous = item;
         }
 
@@ -541,8 +584,8 @@ public sealed class TranscriptTabViewModel : IToolContext
         State = GetState();
 
         // The items are new ones, so the same words are found again by where they are.
-        ImmutableHashSet<(string, double, bool)> selected = [.. _selection.Select(GetKey)];
-        (string, double, bool)? anchor = _anchor is { } known ? GetKey(known) : null;
+        ImmutableHashSet<(Guid, double, bool)> selected = [.. _selection.Select(GetKey)];
+        (Guid, double, bool)? anchor = _anchor is { } known ? GetKey(known) : null;
         _selection.Clear();
         _selection.UnionWith(_shown.Where(item => selected.Contains(GetKey(item))));
         _anchor = _shown.FirstOrDefault(item => anchor == GetKey(item));
@@ -555,7 +598,7 @@ public sealed class TranscriptTabViewModel : IToolContext
             OnTimeChanged(clock.CurrentTime.Value);
         ListenOnceLoaded();
 
-        static (string, double, bool) GetKey(TranscriptItem item) => (item.Clip.Media, item.MediaStart, item.IsCut);
+        static (Guid, double, bool) GetKey(TranscriptItem item) => (item.Clip.Element.Id.Value, item.MediaStart, item.IsCut);
     }
 
     private TranscriptTabState GetState()

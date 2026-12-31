@@ -5134,6 +5134,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Transcript_Restore" xml:space="preserve">
     <value>되돌리기</value>
   </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>이 말은 여기에 되돌릴 수 없습니다. 대신 실행 취소를 사용하세요.</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0}초</value>
   </data>

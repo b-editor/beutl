@@ -48,12 +48,27 @@ public class SpeechTests
     }
 
     [Test]
-    public void Correction_KeepsTheSoundOfTheWords()
+    public void Correction_CanBeUndone_AfterMoreWasWrittenDown()
     {
         SpeechWord[] words = [new("今日", 0, 1), new("と", 1, 2), new("はれ", 2, 3)];
-        Transcript transcript = Transcript.Empty.With(new SpeechRange(0, 3), words);
+        SpeechWord[] corrected = [new("京都", 0, 2)];
+        Transcript transcript = Transcript.Empty.With(new SpeechRange(0, 3), words).Replace(words[..2], corrected);
+        Assert.That(transcript.Words, Is.EqualTo(new[] { corrected[0], words[2] }));
 
-        Assert.That(transcript.Correct(words[0], words[1], "京都").Words, Is.EqualTo(new[] { new SpeechWord("京都", 0, 2), words[2] }));
+        SpeechWord later = new("です", 4, 5);
+        transcript = transcript.With(new SpeechRange(3, 6), [later]).Replace(corrected, words[..2]);
+
+        Assert.That(transcript.Words, Is.EqualTo(words.Append(later)));
+        Assert.That(transcript.Replace(corrected, []), Is.SameAs(transcript), "words that are not there any more");
+    }
+
+    [Test]
+    public void Cuts_AreJoined_AndGoWhereWordsComeBack()
+    {
+        Transcript transcript = Transcript.Empty.WithCut(new SpeechRange(1, 2)).WithCut(new SpeechRange(5, 6)).WithCut(new SpeechRange(2, 4));
+        Assert.That(transcript.Cuts, Is.EqualTo(new[] { new SpeechRange(1, 4), new SpeechRange(5, 6) }));
+
+        Assert.That(transcript.WithoutCut(new SpeechRange(2, 5.5)).Cuts, Is.EqualTo(new[] { new SpeechRange(1, 2), new SpeechRange(5.5, 6) }));
     }
 
     // A project that somebody else made can have links in it.
@@ -89,12 +104,14 @@ public class SpeechTests
         string project = Directory.CreateTempSubdirectory("beutl_transcript_").FullName;
         try
         {
-            Transcript transcript = Transcript.Empty.With(new SpeechRange(0, 3.5), [new("えーと、", 0, 0.5, IsFiller: true), new("晴れ", 1, 2)]);
+            Transcript transcript = Transcript.Empty.With(new SpeechRange(0, 3.5), [new("えーと、", 0, 0.5, IsFiller: true), new("晴れ", 1, 2)])
+                .WithCut(new SpeechRange(0, 1));
             TranscriptFiles.Write(project, "key", transcript);
 
             Transcript read = TranscriptFiles.Read(project, "key")!;
             Assert.That(read.Words, Is.EqualTo(transcript.Words));
             Assert.That(read.Ranges, Is.EqualTo(transcript.Ranges));
+            Assert.That(read.Cuts, Is.EqualTo(transcript.Cuts));
 
             string file = Directory.GetFiles(Path.Combine(project, ".beutl", "transcripts")).Single();
             foreach (string damaged in new[]

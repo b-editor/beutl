@@ -5134,6 +5134,9 @@ when history recording is enabled.</value>
   <data name="Transcript_Restore" xml:space="preserve">
     <value>Restore</value>
   </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>These words cannot be put back here. Use Undo instead.</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

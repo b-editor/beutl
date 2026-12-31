@@ -78,6 +78,67 @@ public class TranscriptTabTests
     }
 
     [AvaloniaTest]
+    [TestCase("最初", 1)]
+    [TestCase("最後", 0)]
+    public async Task WordAtAnEdge_StaysInTheText_AndComesBack(string word, double offset)
+    {
+        await using Host host = await Host.OpenAsync([new("最初", 0, 1), new("途中", 1, 9), new("最後", 9, 10)]);
+
+        host.Click(host.PointAt(word));
+        host.Window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(host.Text, Is.EqualTo("最初途中最後"));
+        Assert.That(host.CutWords, Is.EqualTo(word));
+        Assert.That(host.Sounds.Single().Length.Value.ToSeconds(), Is.EqualTo(9).Within(0.01));
+        Assert.That(GetOffset(), Is.EqualTo(offset).Within(0.01));
+
+        host.Click(host.PointAt(word));
+        host.Click(host.Find<Button>("MainButton"));
+
+        Assert.That(host.CutWords, Is.Empty);
+        Assert.That(host.Sounds.Single().Range, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(10))));
+        Assert.That(host.Pictures.Single().Range, Is.EqualTo(host.Sounds.Single().Range));
+        Assert.That(GetOffset(), Is.Zero);
+
+        double GetOffset() => host.Sounds.Single().Objects.OfType<SourceSound>().Single().OffsetPosition.Value.ToSeconds();
+    }
+
+    [AvaloniaTest]
+    public async Task Correcting_AWordThatWasScrolledAway_BringsItBack()
+    {
+        await using Host host = await Host.OpenAsync([.. Enumerable.Range(0, 900).Select(static i => new SpeechWord($"言葉{i}。", i * 0.01, (i + 1) * 0.01))]);
+        host.Click(host.PointAt("言葉0。"));
+        ScrollViewer scroll = host.Find<ScrollViewer>("Scroll");
+        scroll.Offset = scroll.Offset.WithY(scroll.Extent.Height);
+        HeadlessTestHelpers.Render(3);
+
+        host.Click(host.Find<Button>("CorrectButton"));
+
+        Assert.That(host.Find<TextBox>("CorrectionBox").IsEffectivelyVisible, Is.True);
+        Assert.That(host.Find<TextBox>("CorrectionBox").Text, Is.EqualTo("言葉0。"));
+        Assert.That(scroll.Offset.Y, Is.LessThan(50));
+    }
+
+    [AvaloniaTest]
+    public async Task Words_AreWhereTheyAreHeard_InEveryPlaceOfTheRecording()
+    {
+        await using Host host = await Host.OpenAsync();
+        SourceSound first = host.Sounds[0].Objects.OfType<SourceSound>().Single();
+        // The recording starts two seconds into this element, which plays it a second time.
+        Element second = host.AddSound(first.Source.Value!, offset: -2);
+        HeadlessTestHelpers.Render(3);
+
+        TranscriptItem[] twice = [.. host.Model.Timeline.Items.Where(static item => item.Text == "今日は")];
+        Assert.That(twice.Select(static item => item.SceneStart), Is.EqualTo(new[] { 1, second.Start.Value.ToSeconds() + 3 }).Within(0.001));
+
+        host.Click(host.PointAt("今日は"));
+        host.Editor.HistoryManager.ExecuteInTransaction(() => second.Length.Value -= MediaTime.FromSeconds(1), "Something else");
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Model.Selection, Has.Count.EqualTo(1), "the same word of the other element is not selected");
+    }
+
+    [AvaloniaTest]
     public async Task DeletingASilence_LeavesABreath()
     {
         await using Host host = await Host.OpenAsync();
@@ -239,7 +300,7 @@ public class TranscriptTabTests
         private IEnumerable<TranscriptParagraphView> Views
             => View.GetVisualDescendants().OfType<TranscriptParagraphView>().Where(static view => view.IsVisible).OrderBy(static view => view.Paragraph.Index);
 
-        public static async Task<Host> OpenAsync()
+        public static async Task<Host> OpenAsync(SpeechWord[]? words = null)
         {
             var host = new Host();
             ((TestApp)Application.Current!).Transcription = host._service;
@@ -262,7 +323,7 @@ public class TranscriptTabTests
             editor.HistoryManager.Commit("Setup");
 
             (host.Editor, host.Title) = (editor, title);
-            host._service.Set(folder, media, Transcript.Empty.With(new SpeechRange(0, 10), s_words));
+            host._service.Update(folder, media, known => known.With(new SpeechRange(0, 10), words ?? s_words));
             host.Model = new TranscriptTabViewModel(editor);
             host.View = new TranscriptTabView { DataContext = host.Model };
             host.Window = new Window { Content = host.View, Width = 400, Height = 480 };
@@ -285,14 +346,20 @@ public class TranscriptTabTests
         {
             string media = Path.Combine(TestShell.ProjectRoot(Editor), "other.wav");
             File.WriteAllText(media, "another speech");
+            AddSound(SoundSource.Open(media));
+        }
+
+        public Element AddSound(SoundSource source, double offset = 0)
+        {
             var element = new Element
             {
                 Start = { Value = MediaTime.FromSeconds(20) },
-                Length = { Value = MediaTime.FromSeconds(5) },
-                Objects = { new SourceSound { Source = { Value = SoundSource.Open(media) } } },
+                Length = { Value = MediaTime.FromSeconds(12) },
+                Objects = { new SourceSound { Source = { Value = source }, OffsetPosition = { Value = MediaTime.FromSeconds(offset) } } },
             };
             Editor.Scene.AddChild(element, ElementOverlapHandling.Auto, true);
             Editor.HistoryManager.Commit("Add");
+            return element;
         }
 
         public T Find<T>(string name) where T : Control => View.FindControl<T>(name)!;

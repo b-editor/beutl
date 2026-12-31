@@ -5133,6 +5133,9 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="Transcript_Restore" xml:space="preserve">
     <value>Ripristina</value>
   </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Queste parole non possono essere ripristinate qui. Usa invece Annulla.</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

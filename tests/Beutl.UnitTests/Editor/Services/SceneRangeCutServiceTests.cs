@@ -90,8 +90,58 @@ public class SceneRangeCutServiceTests
     }
 
     [Test]
-    public void A_rest_shorter_than_a_frame_goes_with_the_cut()
+    public void What_was_cut_at_the_start_comes_back()
     {
+        Cut(Range(0, 6));
+        Element rest = _harness.Scene.Children.Single(element => element.ZIndex.Value == 0);
+
+        // Of the six seconds the first two stay out.
+        bool restored = _service.RestoreBefore(_harness.Scene, rest, Seconds(6), [Range(0, 2)], "Restore");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(restored, Is.True);
+            Assert.That(Pieces(0), Is.EqualTo(new[] { (0.0, 18.0) }));
+            Assert.That(Pieces(1), Is.EqualTo(Pieces(0)));
+            Assert.That(_title.Start.Value, Is.EqualTo(Seconds(10)));
+        });
+    }
+
+    [Test]
+    public void Nothing_comes_back_onto_a_locked_element()
+    {
+        Cut(Range(4, 10));
+        _harness.Scene.Children.Single(element => element.ZIndex.Value == 0 && element.Start.Value == Seconds(4)).IsLocked.Value = true;
+        _harness.History.Commit("Lock");
+
+        Assert.Throws<InvalidOperationException>(() => _service.Restore(_harness.Scene, _voice, Seconds(6), [], "Restore"));
+
+        Assert.That(Pieces(0), Is.EqualTo(new[] { (0.0, 4.0), (4.0, 14.0) }));
+        Assert.That(Pieces(1), Is.EqualTo(Pieces(0)));
+    }
+
+    [Test]
+    public void Linked_elements_move_together_where_one_of_them_has_less_room()
+    {
+        Element sound = _harness.AddElement(Seconds(21), Seconds(5));
+        Element picture = _harness.AddElement(Seconds(21), Seconds(5), 2);
+        _harness.Scene.Groups.Add([sound.Id.Value, picture.Id.Value]);
+        _harness.History.Commit("Setup");
+
+        Cut(Range(3, 6));
+
+        Assert.That(picture.Start.Value, Is.EqualTo(_music.Range.End));
+        Assert.That(sound.Start.Value, Is.EqualTo(picture.Start.Value));
+    }
+
+    [Test]
+    public void Cuts_are_on_frames_and_a_rest_shorter_than_one_goes_with_the_cut()
+    {
+        double frame = SceneTimeRangeService.GetFrameDuration(_harness.Scene).ToSeconds();
+        TimeRange between = SceneRangeCutService.Plan(_harness.Scene, _voice, [Range(frame * 30.4, frame * 40.6)]).Single();
+        Assert.That(between.Start.ToSeconds() / frame, Is.EqualTo(30).Within(0.001));
+        Assert.That(between.End.ToSeconds() / frame, Is.EqualTo(41).Within(0.001));
+
         IReadOnlyList<TimeRange> plan = SceneRangeCutService.Plan(_harness.Scene, _voice, [Range(0.01, 1), Range(1.01, 2), Range(5, 5.005)]);
 
         Assert.That(plan, Is.EqualTo(new[] { Range(0, 2) }));
