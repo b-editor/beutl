@@ -45,7 +45,7 @@ internal sealed class MultiElementCorrespondence(Element copy)
 
         if (_found.TryGetValue((obj, target), out CoreObject? found)
             && IsUnder(found, target)
-            && SameVariableIdentity(obj, found))
+            && SameNameWhereRead(obj, found))
             return found;
 
         found = FindCore(obj, target, null);
@@ -122,8 +122,8 @@ internal sealed class MultiElementCorrespondence(Element copy)
     {
         var pairs = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
         List<CoreObject> left = [.. target.OfType<CoreObject>().Where(item => item is not IKeyFrame)];
-        PairInOrder(source, left, pairs, (a, b) => _paired.Contains((a, b)) && SameVariableIdentity(a, b));
-        PairInOrder(source, left, pairs, (a, b) => a.GetType() == b.GetType() && SameVariableIdentity(a, b));
+        PairInOrder(source, left, pairs, (a, b) => _paired.Contains((a, b)) && SameNameWhereRead(a, b));
+        PairInOrder(source, left, pairs, (a, b) => a.GetType() == b.GetType() && SameNameWhereRead(a, b));
         if (byKind) PairInOrder(source, left, pairs, EngineObjectKinds.Same);
         foreach (KeyValuePair<object, object> pair in pairs)
         {
@@ -133,9 +133,11 @@ internal sealed class MultiElementCorrespondence(Element copy)
         return pairs;
     }
 
-    private static bool SameVariableIdentity(CoreObject a, CoreObject b)
-        => a is not HtmlVariable varA
-           || (b is HtmlVariable varB && string.Equals(varA.Name.Value, varB.Name.Value, StringComparison.Ordinal));
+    // What a page or a script reads by its name, which its field shows, is found by that in each element.
+    public static bool IsFoundByName(CoreObject obj) => obj is HtmlVariable or ScriptParameter;
+
+    private static bool SameNameWhereRead(CoreObject a, CoreObject b)
+        => !IsFoundByName(a) || (IsFoundByName(b) && string.Equals(a.Name.Value, b.Name.Value, StringComparison.Ordinal));
 
     // Pairs each item of source not paired yet with the first item of left that matches it, which then leaves left.
     private static void PairInOrder(

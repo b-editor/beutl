@@ -68,7 +68,11 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         InitializeSettings();
         InitializePresets();
         Page.Skip(1).Subscribe(_ => OnPageChanged()).DisposeWith(_disposables);
-        _elsewhere?.Picture.Skip(1).Subscribe(_ => RenewThumbnail()).DisposeWith(_disposables);
+        _elsewhere?.Picture.Skip(1).Subscribe(_ =>
+        {
+            RenewThumbnail();
+            DrawJobs();
+        }).DisposeWith(_disposables);
         // Once the scene is there, as its queue is read for them.
         if (SentExports?.HasExportOf(Scene.Id.Value) == true) Dispatcher.UIThread.Post(ResumeExports);
 

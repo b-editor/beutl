@@ -12,7 +12,7 @@ using Beutl.Serialization;
 namespace Beutl.ProjectSystem;
 
 [Display(Name = nameof(GraphicsStrings.SceneDrawable), ResourceType = typeof(GraphicsStrings))]
-public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
+public sealed partial class SceneDrawable : Drawable, ITimeMappedSource, IScenePlacement
 {
     public SceneDrawable()
     {
@@ -50,53 +50,20 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
     public override void Serialize(ICoreSerializationContext context)
     {
         base.Serialize(context);
-        if (InputValues.Count > 0)
-        {
-            context.SetValue(nameof(InputValues), InputValues);
-        }
+        this.SerializeInputValues(context);
     }
 
     public override void Deserialize(ICoreSerializationContext context)
     {
         base.Deserialize(context);
-        if (context.GetValue<SceneInputValue[]>(nameof(InputValues)) is { } values)
-        {
-            InputValues.Replace(values);
-        }
+        this.DeserializeInputValues(context);
     }
 
-    // The values that the scene has inputs for, each with the name of its input, in the order of the scene.
-    internal IEnumerable<(SceneInputValue Value, string Name)> GetNamedInputValues()
-        => InputValues.Count == 0 || SceneReference.Find(this, ReferencedScene) is not { } scene
-            ? []
-            : scene.Inputs.SelectMany(input => InputValues
-                .Where(value => value.InputId.Value == input.Id.Value)
-                .Take(1)
-                .Select(value => (value, input.Name.Value)));
+    IReadOnlyList<IProperty> IScenePlacement.TimeMapping => [OffsetPosition];
 
-    // What the inputs of scene, which this placement draws, are read with while it shows time.
-    internal EvaluationContext CreateInputContext(Scene scene, MediaTime time)
-    {
-        MediaTime sceneTime = scene.FromWindowTime(time - Start + OffsetPosition.Evaluate(new EvaluationContext(time)));
-        return new EvaluationContext(sceneTime) { Substitution = CreateSubstitution(scene, time - sceneTime, null) };
-    }
-
-    // What stands in for the inputs of scene while this placement draws it. timeOffset leads from a time of scene to the one of the
-    // scene that the placement is in, for which outer stands in.
-    internal ObjectSubstitution? CreateSubstitution(Scene scene, MediaTime timeOffset, ObjectSubstitution? outer)
-    {
-        if (InputValues.Count == 0) return null;
-
-        Dictionary<Guid, IReadOnlyList<IProperty>>? standIns = null;
-        foreach (SceneInputValue value in InputValues)
-        {
-            // The scene's own value shows where it has no such input, and while the type of this holder is missing.
-            if (value.GetValueProperties() is { Count: > 0 } properties && value.FindInput(scene)?.Holder.Value is { } holder)
-                (standIns ??= []).TryAdd(holder.Id.Value, properties);
-        }
-
-        return standIns is null ? null : new ObjectSubstitution(standIns, timeOffset, outer);
-    }
+    SceneClock IScenePlacement.CreateClock(Scene scene, MediaTime time)
+        => SceneClock.CreateShifted(
+            time - scene.FromWindowTime(time - Start + OffsetPosition.Evaluate(new EvaluationContext(time))));
 
     // The scenes that scene references are drawing on the current flow. A filter effect's graph runs when the frame
     // renders, after the evaluation that built it has returned, so it takes the path along and resumes it there: a Scene

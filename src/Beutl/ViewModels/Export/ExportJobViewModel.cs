@@ -45,7 +45,7 @@ internal sealed class ExportJobViewModel(OutputProfileItem item, ExportPanelView
 
     public Icon Icon => item.Context is OutputViewModel ? Icon.MusicNote2 : Icon.PuzzlePiece;
 
-    // Its picture was asked for, whether there was one or not.
+    // Its picture is being drawn or has been. False again where it could not be drawn.
     internal bool IsDrawn { get; set; }
 
     public ReactivePropertySlim<bool> IsRunning { get; } = new();

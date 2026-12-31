@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
+    <InternalsVisibleTo Include="Beutl.Speech" />
     <InternalsVisibleTo Include="Beutl.UnitTests" />
   </ItemGroup>
 

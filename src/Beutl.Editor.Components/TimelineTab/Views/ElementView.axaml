@@ -157,6 +157,10 @@
                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
                                      Text="{x:Static lang:Strings.Delete}" />
                 <ui:FAMenuFlyoutSeparator />
+                <ui:FAMenuFlyoutItem x:Name="transcribe"
+                                     usage:UsageTracking.Feature="Timeline.Transcript"
+                                     Click="Transcribe_Click"
+                                     Text="{x:Static lang:Strings.Transcript_Transcribe}" />
                 <ui:FAMenuFlyoutItem x:Name="autoSplitBySilence"
                                      usage:UsageTracking.Feature="Timeline.AutoSplitBySilence"
                                      Click="AutoSplitBySilence_Click"

@@ -305,4 +305,16 @@
   <data name="AddTransform" xml:space="preserve">
     <value>변형 추가</value>
   </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>다시 받아쓰기</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>말 삭제</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>말 되돌리기</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>말 수정</value>
+  </data>
 </root>

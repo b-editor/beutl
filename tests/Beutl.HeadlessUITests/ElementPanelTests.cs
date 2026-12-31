@@ -603,7 +603,7 @@ public sealed partial class ElementPanelTests
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new HtmlClip { Variables = { new HtmlTextVariable { Name = { Value = "words" } } } });
         await panel.RestAsync();
-        AssertOpensBelow(panel, panel.View.GetVisualDescendants().OfType<PropertyEditor>().Single(field => field.Header == "words"), "renameHtmlVariableItem");
+        AssertOpensBelow(panel, panel.View.GetVisualDescendants().OfType<PropertyEditor>().Single(field => field.Header == "words"), "renameNamedValueItem");
     }
 
     // The button of a field is hidden while it has nothing to say, and no window opens at it then.

@@ -7,7 +7,6 @@ using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.TerminalTab.Views;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
 using ObjCRuntime = Beutl.Controls.ObjCRuntime;
@@ -138,27 +137,9 @@ internal sealed class FocusedEditCommand(StandardEditAction action, ICommand fal
                     return;
             }
         }
-        else if (target.FindAncestorOfType<ShellTerminalControl>(includeSelf: true) is { } terminal)
+        else if (target.FindAncestorOfType<IStandardEditTarget>(includeSelf: true)?.TryExecuteEditAction(action) == true)
         {
-            // The terminal can deliver these keyboard chords to the shell as input.
-            Func<Task>? clipboardAction = action switch
-            {
-                StandardEditAction.Cut => terminal.CutSelectionAsync,
-                StandardEditAction.Copy => terminal.CopySelectionAsync,
-                StandardEditAction.Paste => terminal.PasteAsync,
-                _ => null
-            };
-            if (clipboardAction is not null)
-            {
-                _ = ShellTerminalControl.RunClipboardActionAsync(clipboardAction);
-                return;
-            }
-
-            if (action == StandardEditAction.SelectAll)
-            {
-                terminal.SelectAll();
-                return;
-            }
+            return;
         }
 
         // TextBox handles forward Delete through its key handler, including deletion at the caret.

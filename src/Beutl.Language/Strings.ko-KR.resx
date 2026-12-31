@@ -5119,4 +5119,94 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>검색 지우기</value>
   </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>받아쓰기</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>받아쓰기</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>다시 받아쓰기</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>군말</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>‘음’, ‘어’ 같은 말을 모두 선택합니다. 남길 말을 누르면 선택에서 빠집니다.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>무음</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>긴 무음을 모두 선택합니다. 삭제해도 0.3초가 남습니다.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>삭제한 말 표시</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>텍스트 복사</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>수정</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>잘못 알아들은 글자를 고칩니다. 영상과 소리는 그대로입니다.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>말을 영상, 소리와 함께 삭제하고 뒤를 당깁니다.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>되돌리기</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>이 말은 여기에 되돌릴 수 없습니다. 대신 실행 취소를 사용하세요.</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0}초</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0}곳</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>요소가 잠겨 있습니다</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>받아쓰는 중 {0}%</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>아직 받아쓰지 않은 음성 {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>받아쓴 내용이 없습니다</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>일본어 음성을 이 컴퓨터에서 글로 옮깁니다.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>먼저 모델을 다운로드합니다(약 {0} MB).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>모델 다운로드 중</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>모델을 다운로드할 수 없습니다</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>네트워크 연결을 확인하고 다시 시도하세요.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>음성이 없습니다</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>소리가 있는 동영상이나 오디오 파일을 타임라인에 추가하세요.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>사용할 수 없음</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>이 종류의 컴퓨터에서는 받아쓰기를 사용할 수 없습니다.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>받아쓰기에 실패했습니다. 자세한 내용은 로그를 확인하세요.</value>
+  </data>
 </root>

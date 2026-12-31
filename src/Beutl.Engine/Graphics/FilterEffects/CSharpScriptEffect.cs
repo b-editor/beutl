@@ -26,6 +26,9 @@ public sealed partial class CSharpScriptEffect : FilterEffect, IScriptCompilable
     [DataType(CustomDataTypes.Code)]
     public IExpressionProperty<string> Script { get; } = Property.CreateExpression(GetDefaultScript());
 
+    [Display(Name = nameof(GraphicsStrings.ScriptParameters), ResourceType = typeof(GraphicsStrings))]
+    public IListProperty<ScriptParameter> Parameters { get; } = Property.CreateList<ScriptParameter>();
+
     private static string GetDefaultScript()
     {
         return """
@@ -34,6 +37,7 @@ public sealed partial class CSharpScriptEffect : FilterEffect, IScriptCompilable
                // Progress - 0.0 to 1.0
                // Duration - total duration in seconds
                // Time - current time in seconds
+               // GetNumber("name"), GetColor, GetPoint, GetFlag, GetText, GetImage - values of the parameters
 
                // Scripts run synchronously: await, await using, and await foreach are not supported.
 
@@ -111,6 +115,7 @@ public sealed partial class CSharpScriptEffect : FilterEffect, IScriptCompilable
         internal ScriptGlslProgramCache GlslPrograms { get; } = new();
 
         private ScriptTimeline _timeline;
+        private string? _missingParameter;
 
         public float Progress => _timeline.Progress;
 
@@ -139,6 +144,7 @@ public sealed partial class CSharpScriptEffect : FilterEffect, IScriptCompilable
                 return;
 
             _scriptRunner = null;
+            _missingParameter = null;
             _compiledScript = script;
 
             if (string.IsNullOrWhiteSpace(script))
@@ -169,8 +175,27 @@ public sealed partial class CSharpScriptEffect : FilterEffect, IScriptCompilable
             if (_scriptRunner == null)
                 return;
 
-            var globals = new CSharpScriptEffectGlobals(context, Progress, Duration, Time, GlslPrograms);
-            _scriptRunner(globals).GetAwaiter().GetResult();
+            var globals = new CSharpScriptEffectGlobals(context, Progress, Duration, Time, GlslPrograms, Parameters);
+            try
+            {
+                // What the script applied before it stopped must not stay.
+                context.ApplyTransactional(() => _scriptRunner(globals).GetAwaiter().GetResult());
+                globals.ReportMissing = ReportMissing;
+            }
+            catch (ScriptParameterNotFoundException ex)
+            {
+                // As with a script that does not compile, the picture stays as it was.
+                ReportMissing(ex.Message);
+            }
+        }
+
+        // Once, not for every frame.
+        private void ReportMissing(string message)
+        {
+            if (_missingParameter == message) return;
+
+            _missingParameter = message;
+            s_logger.LogError("A C# script effect lacks a parameter: {ErrorText}", message);
         }
     }
 }
