@@ -194,9 +194,26 @@ public sealed class SceneInputNodeTests
 
         SceneInput outer = AddInput(Scene, "Outer", 44);
         SceneInputOperations.Connect((IInputPort)InputPorts(node)[0], outer.GetValueProperties()[0]);
-        Assert.That(Draw(node), Is.EqualTo((44, 20)), "What the wire gives.");
+        using var snapshot = new GraphSnapshot();
+        Assert.That(Draw(node, snapshot: snapshot), Is.EqualTo((44, 20)), "What the wire gives.");
         outer.GetValueProperties()[0].Value = 55f;
-        Assert.That(Draw(node), Is.EqualTo((55, 20)));
+        Assert.That(Draw(node, snapshot: snapshot), Is.EqualTo((55, 20)), "The same moment of the scene with another value.");
+    }
+
+    [Test]
+    public void The_node_works_in_a_group()
+    {
+        SceneInput input = AddInput(Scene, "Width", 10);
+        var group = new Beutl.NodeGraph.Nodes.Group.GroupNode();
+        _graph.Nodes.Add(group);
+        var rect = new RectGeometryNode();
+        group.Group.Value.Nodes.Add(rect);
+
+        SceneInputOperations.Connect(Port(rect, nameof(RectShape.Width)), input.GetValueProperties()[0]);
+        Evaluate(_graph, MediaTime.Zero);
+
+        Assert.That(group.Group.Value.Nodes.OfType<SceneInputsNode>().Count(), Is.EqualTo(1));
+        Assert.That(Received(Port(rect, nameof(RectShape.Width))), Is.EqualTo(10));
     }
 
     // Keyframes of the node's own values count from the start of the element, as those of its other fields do.
@@ -260,9 +277,14 @@ public sealed class SceneInputNodeTests
     }
 
     // The width and the height of the card that the node draws.
-    private (float Width, float Height) Draw(SceneNode node, MediaTime? time = null)
+    private (float Width, float Height) Draw(SceneNode node, MediaTime? time = null, GraphSnapshot? snapshot = null)
     {
-        using var snapshot = new GraphSnapshot();
+        if (snapshot is null)
+        {
+            using var own = new GraphSnapshot();
+            return Draw(node, time, own);
+        }
+
         var context = new CompositionContext(time ?? MediaTime.FromSeconds(2)) { Fonts = TestFonts.Manager };
         snapshot.Build(_graph, context);
         snapshot.Evaluate(context);
