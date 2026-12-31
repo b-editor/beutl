@@ -39,6 +39,9 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
     // How loud the sound is to be, or null for as it is mixed.
     public LoudnessTarget? Loudness { get; init; }
 
+    // What the finished file gets as its chapters, by their times.
+    public IReadOnlyList<ExportChapter> Chapters { get; init; } = [];
+
     // Called on a worker once the settings are in place, and before anything renders.
     public Action<EncodingController>? Prepared { get; init; }
 
@@ -51,6 +54,9 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
 
     // The loudness that the last run gave the sound, or null when it left it alone.
     public double? WrittenLoudness { get; private set; }
+
+    // The chapters that the last run could not put into its file. It has everything else.
+    public bool LacksChapters { get; private set; }
 
     // How loud the mix is, which does not change when the scene is encoded again.
     private MixLoudness? _mixLoudness;
@@ -107,6 +113,7 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
             },
             AfterEncode = (_, stagedFile) =>
             {
+                LacksChapters = Chapters.Count > 0 && !AddChapters(stagedFile, Chapters, scene, cancellationToken);
                 // Before anything is published, so that a file above the limit never takes the place of an earlier one.
                 if (SizeLimit is { } limit && GetFileSize(stagedFile) is var bytes && bytes > limit)
                 {
@@ -136,6 +143,19 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
             IReadOnlyList<string> files = done.PublishedFiles.Count > 0 ? done.PublishedFiles : [Path.GetFullPath(destinationFile)];
             return (files, files.Sum(GetFileSize));
         });
+    }
+
+    // False when the file has no place for them, or the disk has none. It has everything else then. Canceling spoils the file.
+    internal static bool AddChapters(string file, IReadOnlyList<ExportChapter> chapters, Scene scene, CancellationToken cancellationToken)
+        => AddChapters(file, chapters, scene.Uri is { } uri ? Path.GetFileNameWithoutExtension(uri.LocalPath) : scene.Name.Value, cancellationToken);
+
+    // opening names what comes before the first chapter.
+    internal static bool AddChapters(string file, IReadOnlyList<ExportChapter> chapters, string opening, CancellationToken cancellationToken = default)
+    {
+        if (Mp4ChapterWriter.TryWrite(file, chapters, opening, cancellationToken)) return true;
+
+        s_logger.LogWarning("The chapters could not be put into {File}.", file);
+        return false;
     }
 
     // Runs on the export's worker once the providers exist; the result is disposed when encoding ends.

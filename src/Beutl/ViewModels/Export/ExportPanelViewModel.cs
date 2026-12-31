@@ -142,6 +142,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
             .Select(_ => Unit.Default)
             .Merge(ChangesOf(Scene.Start)).Merge(ChangesOf(Scene.Duration)).Merge(ChangesOf(Scene.FrameSize))
             .Merge(ChangesOf(Scene.FrameRate)).Merge(ChangesOf(Scene.SampleRate)).Merge(ChangesOf(Scene.ChannelLayout))
+            .Merge(FindMarkerChanges())
             .Throttle(s_editDelay)
             .ObserveOnUIDispatcher()
             .Subscribe(_ => ShowScene());
@@ -180,6 +181,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         _isRestored = true;
         _service.RestoreItems();
         foreach (OutputProfileItem item in _service.Items.OrderBy(item => item.Result?.At)) LearnSpeed(item);
+        RestoreChapterMarkers();
         UpdateJobs();
     }
 
@@ -190,6 +192,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         ShowRange();
         UpdateThumbnail();
         Describe();
+        ShowChapters();
         Check(atOnce: true);
     }
 

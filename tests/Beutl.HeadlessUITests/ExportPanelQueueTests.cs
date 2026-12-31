@@ -270,7 +270,7 @@ public sealed class ExportPanelQueueTests
         await harness.SettleAsync();
 
         Assert.That(harness.Panel.Choices.Select(choice => choice.Options.SingleOrDefault(option => option.IsSelected.Value)?.Text),
-            Is.EqualTo(new[] { "MP3", ExportStrings.Standard, ExportStrings.Loudness_Unchanged }));
+            Is.EqualTo(new[] { "MP3", ExportStrings.Standard, ExportStrings.Loudness_Unchanged, ExportStrings.Chapters_None }));
     }
 
     [AvaloniaTest]

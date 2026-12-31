@@ -623,7 +623,7 @@ public sealed class ExportPanelSettingsTests
         {
             Assert.That(video.Options.Value.Select(option => option.Value.Value), Is.EqualTo(new[] { "slow", "high", "17" }));
             Assert.That(harness.Panel.Summary.Value, Does.Contain("CRF"));
-            Assert.That(harness.Panel.Choices.Where(choice => !choice.IsUsed.Value).Select(choice => choice.Name), Is.EqualTo(new[] { ExportStrings.Quality }));
+            Assert.That(harness.Panel.Choices.Where(choice => !choice.IsUsed.Value).Select(choice => choice.Name), Is.EqualTo(new[] { ExportStrings.Quality, ExportStrings.Chapters }), "the scene has no markers");
         }
     }
 

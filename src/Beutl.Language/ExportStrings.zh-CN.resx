@@ -51,6 +51,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>正在测量… {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>没有声音</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>峰值最多降低 {0}</value></data>
+  <data name="Chapters" xml:space="preserve"><value>章节</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>无</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>标记</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>场景中的标记会成为文件的章节，播放器会在进度条上显示。</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>该范围内没有可用作章节的标记。</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>YouTube 章节必须从 0:00 开始。</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>在 0:00 添加</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>开场</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>YouTube 至少需要 {0} 个章节。</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>“{0}”短于 YouTube 要求的 {1} 秒。</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>文件已导出，但无法添加章节。</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>复制章节</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>复制时间和名称，可粘贴到 YouTube 视频说明中。</value></data>
+  <data name="Copied" xml:space="preserve"><value>已复制</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>峰值上限</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>更改响度时，将峰值限制在此值以下。</value></data>
   <data name="FrameRate" xml:space="preserve"><value>帧率</value></data>

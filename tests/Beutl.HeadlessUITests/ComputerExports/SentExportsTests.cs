@@ -260,6 +260,20 @@ public sealed class SentExportsTests
         Assert.That(OutputResult.FromJson(export.Info.Result)?.Loudness, Is.EqualTo(export.Loudness));
     }
 
+    [AvaloniaTest]
+    public async Task It_says_when_its_file_could_not_take_the_chapters()
+    {
+        await using AppWithComputers app = await AppWithComputers.StartAsync();
+        var encoder = new FrameEncoder();
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+        SentExportRequest request = await CreateRequestAsync(studio, encoder, "song.samples");
+
+        SentExport export = app.Exports.Start(request with { Chapters = new SentExportChapters([new ExportChapter(0, "Intro")], "Scene") });
+        await export.Completion.WaitAsync(TestLimits.Hang);
+
+        Assert.That((export.LacksChapters, export.Chapters), Is.EqualTo((true, (string?)null)));
+    }
+
     // As with an export on this computer, nothing is left half new.
     [AvaloniaTest]
     public async Task A_sequence_that_cannot_be_put_in_place_changes_nothing()

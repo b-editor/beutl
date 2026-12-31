@@ -56,6 +56,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     private (string File, long Bytes)? _written;
     private TimeSpan _preparation;
     private double? _writtenLoudness;
+    private string? _writtenChapters;
     // Of the run on another computer.
     private TaskCompletionSource _sent = new();
     private TaskCompletionSource _left = new();
@@ -165,6 +166,12 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     /// <summary>What no peak of a sound with a <see cref="Loudness"/> goes above, in dBTP.</summary>
     internal ReactivePropertySlim<double> PeakLimit { get; } = new(Editor.Services.LoudnessTarget.DefaultPeakLimitDb);
 
+    /// <summary>
+    /// What the user chose for markers of the scene that are to be chapters, by the IDs of the markers, or null when the file is to
+    /// have no chapters.
+    /// </summary>
+    internal ReactivePropertySlim<IReadOnlyDictionary<Guid, bool>?> ChapterMarkers { get; } = new();
+
     internal LoudnessTarget? LoudnessTarget => Loudness.Value is { } lufs ? new LoudnessTarget(lufs, PeakLimit.Value) : null;
 
     /// <summary>The computer that exports, or null for this one. A scene of another computer is exported there.</summary>
@@ -209,6 +216,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
     double? IOutputRunReport.Loudness => _writtenLoudness;
 
+    string? IOutputRunReport.Chapters => _writtenChapters;
+
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         using UsageTelemetry.Operation? usage = UsageTelemetry.Current?.Begin("export");
@@ -229,6 +238,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         _written = null;
         _preparation = TimeSpan.Zero;
         _writtenLoudness = null;
+        _writtenChapters = null;
         _progress.Start();
         cancellationToken.ThrowIfCancellationRequested();
         if (Computer is { } computer)
@@ -248,6 +258,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
         EnsureHasSettings(destinationFile, selectedEncoder, settingsController);
 
+        ExportChapter[] chapters = CollectChapters();
         // The export renders this copy, taken on the UI thread, so edits made while it runs do not reach it.
         Scene scene = SceneSnapshot.Create(Model);
         if (Range.Value is { } range)
@@ -277,6 +288,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             Audio = EncoderSettingsJson.Serialize(settingsController.AudioSettings),
             SizeLimit = SizeLimit,
             Loudness = LoudnessTarget,
+            Chapters = chapters,
             Prepared = controller =>
             {
                 if (controller.IsVideoEnabled) ClearEditViewModelCaches();
@@ -294,6 +306,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             _written = (files[0], bytes);
             _preparation = export.Preparation;
             _writtenLoudness = export.WrittenLoudness;
+            ReportChapters(chapters, export.LacksChapters);
             _logger.LogInformation("Encoding process completed successfully.");
             ExportNotices.ShowCompleted(Notifications, _written.Value.File);
         }
@@ -333,6 +346,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             {
                 _written = await export.Completion;
                 _writtenLoudness = export.Loudness;
+                _writtenChapters = export.Chapters;
             }
             finally
             {
@@ -376,8 +390,9 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             Path.GetFileName(file), ComputerExportFormats.Describe(encoder, controller),
             EncoderSettingsJson.Serialize(controller.VideoSettings), EncoderSettingsJson.Serialize(controller.AudioSettings),
             FrameFit.Value, Math.Max(1, SupersampleFactor.Value), SizeLimit, LoudnessTarget);
+        var chapters = new SentExportChapters(CollectChapters(), SceneName);
         if (_editor.Elsewhere is { } elsewhere)
-            return new SentExportRequest(Id, computer, file, Model.Id.Value, new SceneThere(elsewhere.Describe(Range.Value)), settings);
+            return new SentExportRequest(Id, computer, file, Model.Id.Value, new SceneThere(elsewhere.Describe(Range.Value)), settings, chapters);
 
         IReadOnlySet<string> sources = ExportSourceValidator.CollectRenderableSources(
             Model, Range.Value is { } range ? ExportRange.From(Model, range) : ExportRange.From(Model), controller.IsVideoEnabled, controller.IsAudioEnabled, controller.VideoSettings.FrameRate.Value);
@@ -385,7 +400,20 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             SceneSnapshot.Capture(Model), Range.Value, _editor.GetRequiredService<Beutl.Media.FontManager>(),
             Model.FindHierarchicalParent<Project>()?.MinAppVersion ?? FileFormat.Floor);
         EnsureNoSourceIsMissing(await Task.Run(() => ExportSourceValidator.GetMissingPaths(sources), cancellationToken));
-        return new SentExportRequest(Id, computer, file, Model.Id.Value, scene, settings);
+        return new SentExportRequest(Id, computer, file, Model.Id.Value, scene, settings, chapters);
+    }
+
+    private string SceneName => Model.Uri is { } uri ? Path.GetFileNameWithoutExtension(uri.LocalPath) : Model.Name.Value;
+
+    // Those of the scene as it is now, as the export takes a copy of the rest too.
+    private ExportChapter[] CollectChapters() => ChapterMarkers.Value is { } choices
+        ? ExportChapter.FromMarkers(Model, Range.Value is { } range ? ExportRange.From(Model, range) : ExportRange.From(Model), choices)
+        : [];
+
+    private void ReportChapters(ExportChapter[] chapters, bool areMissing)
+    {
+        if (areMissing) Notifications.ShowWarning(ExportStrings.Title, ExportStrings.Chapters_NotAdded);
+        else if (chapters.Length > 0) _writtenChapters = ExportChapter.ToList(chapters);
     }
 
     // An output that an earlier version saved can lack some.
@@ -558,6 +586,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
         if (PanelState is not null) json[nameof(PanelState)] = PanelState.DeepClone();
         if (SizeLimit is { } limit) json[nameof(SizeLimit)] = limit;
+        WriteChapterMarkers(json);
         if (Computer is { } computer)
         {
             json[nameof(Computer)] = new JsonObject
@@ -588,6 +617,24 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         if (FrameFit.Value != FrameFitMode.Letterbox) json[nameof(FrameFit)] = FrameFit.Value.ToString();
         if (Loudness.Value is { } loudness) json[nameof(Loudness)] = loudness;
         if (PeakLimit.Value != Editor.Services.LoudnessTarget.DefaultPeakLimitDb) json[nameof(PeakLimit)] = PeakLimit.Value;
+    }
+
+    // Of the markers of this scene, so a preset does not have it.
+    private void WriteChapterMarkers(JsonObject json)
+    {
+        if (ChapterMarkers.Value is not { } choices) return;
+
+        json[nameof(ChapterMarkers)] = new JsonObject(choices.Select(choice => KeyValuePair.Create(choice.Key.ToString(), (JsonNode?)choice.Value)));
+    }
+
+    private static Dictionary<Guid, bool>? ReadChapterMarkers(JsonObject json)
+    {
+        if (json[nameof(ChapterMarkers)] is not JsonObject choices) return null;
+
+        var read = new Dictionary<Guid, bool>();
+        foreach ((string id, JsonNode? isChosen) in choices)
+            if (Guid.TryParse(id, out Guid marker) && isChosen is JsonValue value && value.TryGetValue(out bool chosen)) read[marker] = chosen;
+        return read;
     }
 
     public void ReadFromJson(JsonObject json)
@@ -639,6 +686,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
                 : null;
             PanelState = json[nameof(PanelState)]?.DeepClone() as JsonObject;
             SizeLimit = json.TryGetPropertyValueAsJsonValue(nameof(SizeLimit), out long limit) ? limit : null;
+            ChapterMarkers.Value = ReadChapterMarkers(json);
             Computer = null;
             if (json[nameof(Computer)] is JsonObject computer
                 && computer.TryGetPropertyValueAsJsonValue(nameof(ExportComputer.Key), out string? value) && RemotePublicKey.TryParse(value, out RemotePublicKey? key)

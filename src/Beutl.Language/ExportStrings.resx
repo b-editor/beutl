@@ -51,6 +51,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>Measuring… {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>No sound</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>Lowers peaks by up to {0}</value></data>
+  <data name="Chapters" xml:space="preserve"><value>Chapters</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>None</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>Markers</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>The markers of the scene become chapters of the file, which players show on their seek bar.</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>There is no marker in the range to make a chapter of.</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>YouTube chapters have to start at 0:00.</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>Add at 0:00</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>Intro</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>YouTube needs at least {0} chapters.</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>“{0}” is shorter than the {1} seconds that YouTube needs.</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>The file was exported, but the chapters could not be added to it.</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>Copy Chapters</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>Copies the times and names, to paste them into the description of the video on YouTube.</value></data>
+  <data name="Copied" xml:space="preserve"><value>Copied</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>Peak Limit</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>The highest peak that the sound may have when its loudness is changed.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Frame Rate</value></data>

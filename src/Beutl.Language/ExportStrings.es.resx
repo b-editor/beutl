@@ -51,6 +51,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>Midiendo… {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>Sin sonido</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>Reduce los picos hasta {0}</value></data>
+  <data name="Chapters" xml:space="preserve"><value>Capítulos</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>Ninguno</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>Marcadores</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>Los marcadores de la escena se convierten en capítulos del archivo, que los reproductores muestran en su barra de progreso.</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>No hay ningún marcador en el intervalo para crear un capítulo.</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>Los capítulos de YouTube deben empezar en 0:00.</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>Añadir en 0:00</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>Introducción</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>YouTube necesita al menos {0} capítulos.</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>«{0}» dura menos de los {1} segundos que exige YouTube.</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>El archivo se exportó, pero no se pudieron añadir los capítulos.</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>Copiar capítulos</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>Copia los tiempos y los nombres para pegarlos en la descripción del vídeo en YouTube.</value></data>
+  <data name="Copied" xml:space="preserve"><value>Copiado</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>Límite de picos</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>El pico más alto que puede tener el sonido al cambiar su sonoridad.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Velocidad de fotogramas</value></data>

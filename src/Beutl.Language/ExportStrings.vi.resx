@@ -51,6 +51,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>Đang đo… {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>Không có âm thanh</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>Giảm đỉnh tối đa {0}</value></data>
+  <data name="Chapters" xml:space="preserve"><value>Chương</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>Không có</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>Điểm đánh dấu</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>Các điểm đánh dấu của cảnh trở thành chương của tệp, được trình phát hiển thị trên thanh tua.</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>Không có điểm đánh dấu nào trong phạm vi để tạo chương.</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>Chương trên YouTube phải bắt đầu từ 0:00.</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>Thêm tại 0:00</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>Mở đầu</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>YouTube cần ít nhất {0} chương.</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>“{0}” ngắn hơn {1} giây mà YouTube yêu cầu.</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>Đã xuất tệp nhưng không thể thêm chương.</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>Sao chép chương</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>Sao chép thời gian và tên để dán vào phần mô tả video trên YouTube.</value></data>
+  <data name="Copied" xml:space="preserve"><value>Đã sao chép</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>Giới hạn đỉnh</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>Đỉnh cao nhất mà âm thanh có thể có khi độ to được thay đổi.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Tốc độ khung hình</value></data>

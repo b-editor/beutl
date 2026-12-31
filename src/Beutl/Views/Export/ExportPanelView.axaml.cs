@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Platform.Storage;
@@ -17,6 +18,9 @@ namespace Beutl.Views.Export;
 
 internal sealed partial class ExportPanelView : UserControl
 {
+    // How long a button says that it has copied something.
+    private static readonly TimeSpan s_copied = TimeSpan.FromSeconds(2);
+
     private readonly ILogger _logger = Log.CreateLogger<ExportPanelView>();
     private readonly SerialDisposable _pages = new();
     private TopLevel? _window;
@@ -207,6 +211,26 @@ internal sealed partial class ExportPanelView : UserControl
         {
             _logger.LogWarning(ex, "The exported file could not be opened.");
         }
+    }
+
+    // For the description of a video, where the sites read the chapters.
+    private async void CopyChaptersClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || JobOf(sender)?.Item.Result?.Chapters is not { } chapters || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+
+        try
+        {
+            await clipboard.SetTextAsync(chapters);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "The chapters could not be copied.");
+            return;
+        }
+
+        button.Content = ExportStrings.Copied;
+        await Task.Delay(s_copied);
+        button.Content = ExportStrings.CopyChapters;
     }
 
     private async void CopyFileClick(object? sender, RoutedEventArgs e)

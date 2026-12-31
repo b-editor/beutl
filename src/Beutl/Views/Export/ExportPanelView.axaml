@@ -147,7 +147,9 @@
             </TextBox>
         </DataTemplate>
         <DataTemplate x:DataType="vm:ExportLoudnessViewModel">
-            <StackPanel Margin="11,-3,12,1" Spacing="3">
+            <StackPanel Margin="11,-3,12,1"
+                        IsVisible="{Binding IsVisible.Value}"
+                        Spacing="3">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBlock Classes="small" Text="{Binding Current.Value}" />
                     <TextBlock Grid.Column="1" FontSize="12" Text="{Binding Change.Value}" />
@@ -164,6 +166,65 @@
                 </StackPanel>
             </StackPanel>
         </DataTemplate>
+        <DataTemplate x:DataType="vm:ExportChaptersViewModel">
+            <StackPanel Margin="3,-4,3,0" IsVisible="{Binding IsVisible.Value}">
+                <!--  The panel does not grow with the markers of a long scene.  -->
+                <ScrollViewer MaxHeight="174">
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ExportChapterRow">
+                                <ToggleButton Height="28"
+                                              AutomationProperties.Name="{Binding Name}"
+                                              Classes="box chapter"
+                                              IsChecked="{Binding IsChosen}"
+                                              Theme="{StaticResource PropertyListToggleButton}">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                                        <TextBlock MinWidth="32"
+                                                   VerticalAlignment="Center"
+                                                   Classes="time"
+                                                   FontFeatures="+tnum"
+                                                   Text="{Binding Time}" />
+                                        <controls:TrimmedTextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding Name}" />
+                                    </Grid>
+                                </ToggleButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <TextBlock Margin="8,4,9,4"
+                           Classes="small"
+                           IsVisible="{Binding IsEmpty.Value}"
+                           Text="{x:Static lang:ExportStrings.Chapters_Empty}"
+                           TextWrapping="Wrap" />
+                <ContentControl HorizontalContentAlignment="Stretch" Content="{Binding Notice.Value}">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:ExportNoticeViewModel">
+                            <Grid Margin="8,5,3,2"
+                                  ColumnDefinitions="Auto,*,Auto"
+                                  ColumnSpacing="8">
+                                <icons:FluentIcon Margin="0,1,0,0"
+                                                  VerticalAlignment="Top"
+                                                  FontSize="16"
+                                                  Foreground="{DynamicResource WarningBrush}"
+                                                  Icon="Warning"
+                                                  IconVariant="Filled" />
+                                <TextBlock Grid.Column="1"
+                                           VerticalAlignment="Center"
+                                           Classes="small"
+                                           Text="{Binding Text}"
+                                           TextWrapping="Wrap" />
+                                <Button Grid.Column="2"
+                                        VerticalAlignment="Center"
+                                        Classes="act"
+                                        Command="{Binding Act}"
+                                        Content="{Binding Action}"
+                                        IsVisible="{Binding Action, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate x:DataType="vm:ExportEditorFieldViewModel">
             <local:ExportEditorHost Editor="{Binding Editor}" />
         </DataTemplate>
@@ -178,6 +239,12 @@
         </Style>
         <Style Selector="TextBlock.caution">
             <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.chapter TextBlock.time">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.chapter:not(:checked) TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
         </Style>
         <Style Selector="TextBlock.title">
             <Setter Property="Height" Value="20" />
@@ -450,6 +517,7 @@
                                                       Height="30"
                                                       End="{Binding RangeEnd.Value}"
                                                       IsEndDragged="{Binding IsEndDragged.Value}"
+                                                      Marks="{Binding ChapterMarks.Value}"
                                                       Scene="{Binding Scene}"
                                                       SceneVersion="{Binding SceneVersion.Value}"
                                                       Start="{Binding RangeStart.Value}" />
@@ -517,8 +585,8 @@
                                                                 Content="{Binding Custom}"
                                                                 IsVisible="{Binding IsCustom.Value}" />
                                                 <ContentControl HorizontalContentAlignment="Stretch"
-                                                                Content="{Binding Loudness}"
-                                                                IsVisible="{Binding Loudness.IsVisible.Value, FallbackValue=False}" />
+                                                                Content="{Binding Below}"
+                                                                IsVisible="{Binding Below, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -712,6 +780,11 @@
                                             Click="CopyFileClick"
                                             Content="{x:Static lang:ExportStrings.CopyFile}"
                                             IsVisible="{Binding HasFile.Value, FallbackValue=False}" />
+                                    <Button Classes="wide"
+                                            Click="CopyChaptersClick"
+                                            Content="{x:Static lang:ExportStrings.CopyChapters}"
+                                            IsVisible="{Binding HasChapters.Value, FallbackValue=False}"
+                                            ToolTip.Tip="{x:Static lang:ExportStrings.CopyChapters_Tip}" />
                                     <Button Classes="wide" Command="{Binding Panel.ExportOtherFormat}" Content="{x:Static lang:ExportStrings.OtherFormat}" />
                                     <Button Classes="wide" Command="{Binding Panel.ShowQueue}" Content="{x:Static lang:ExportStrings.ShowQueue}" />
                                 </UniformGrid>

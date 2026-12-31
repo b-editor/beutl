@@ -373,19 +373,19 @@ internal sealed partial class ExportPanelViewModel
         _standards.Clear();
         return Purpose.Value switch
         {
-            ExportPurpose.Mp4 or ExportPurpose.X => [Size(s_heights), Quality(), Loudness()],
-            ExportPurpose.YouTube => [Size(s_youTubeHeights, custom: false), Rate(), Loudness()],
+            ExportPurpose.Mp4 or ExportPurpose.X => [Size(s_heights), Quality(), Loudness(), .. Purpose.Value == ExportPurpose.Mp4 ? [Chapters()] : (ExportChoiceViewModel[])[]],
+            ExportPurpose.YouTube => [Size(s_youTubeHeights, custom: false), Rate(), Loudness(), Chapters()],
             ExportPurpose.Vertical => [Aspect(), Fit(), Quality(), Loudness()],
             ExportPurpose.Discord => [Limit(), Loudness()],
-            ExportPurpose.Audio => [Type(), AudioQuality(), Loudness()],
+            ExportPurpose.Audio => [Type(), AudioQuality(), Loudness(), Chapters()],
             ExportPurpose.Gif => [GifSize(), GifRate()],
-            ExportPurpose.Editing => [Size(s_heights), Background()],
-            ExportPurpose.Preset when ShowsPicture.Value => [Size(s_heights), Loudness()],
-            ExportPurpose.Preset => [Loudness()],
+            ExportPurpose.Editing => [Size(s_heights), Background(), Chapters()],
+            ExportPurpose.Preset when ShowsPicture.Value => [Size(s_heights), Loudness(), Chapters()],
+            ExportPurpose.Preset => [Loudness(), Chapters()],
             _ => [],
         };
 
-        ExportChoiceViewModel Choice(string id, string name, IReadOnlyList<(string, string?)> options, int standard, ExportFieldViewModel? custom = null, ExportLoudnessViewModel? loudness = null)
+        ExportChoiceViewModel Choice(string id, string name, IReadOnlyList<(string, string?)> options, int standard, ExportFieldViewModel? custom = null, object? below = null)
         {
             _standards[id] = standard;
             // An entry of another version can have an option that is not there.
@@ -396,8 +396,9 @@ internal sealed partial class ExportPanelViewModel
                 Release(id);
                 if (id == TypeChoice) SetName();
                 if (id == LoudnessChoice) RememberLoudness();
+                if (id == ChaptersChoice) RememberChapters();
                 ApplyChoices();
-            }, custom, loudness);
+            }, custom, below);
         }
 
         ExportChoiceViewModel Size(int[] heights, bool custom = true)
@@ -459,6 +460,9 @@ internal sealed partial class ExportPanelViewModel
             .. s_loudness.Zip([ExportStrings.Loudness_Video_Tip, ExportStrings.Loudness_Podcast_Tip], (lufs, tip) => (ExportFormat.Number(lufs), (string?)tip)),
             (ExportStrings.Custom, null),
         ], FindLoudnessOption(), CustomLoudnessField, _loudness);
+
+        ExportChoiceViewModel Chapters() => Choice(ChaptersChoice, ExportStrings.Chapters,
+            [(ExportStrings.Chapters_None, null), (ExportStrings.Chapters_Markers, ExportStrings.Chapters_Markers_Tip)], RememberedChapters, below: _chapters);
 
         ExportChoiceViewModel GifSize() => Choice(SizeChoice, ExportStrings.FrameSize,
         [

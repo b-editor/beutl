@@ -7,6 +7,7 @@ using Beutl.Editor.Components.OutputTab;
 using Beutl.IO;
 using Beutl.Logging;
 using Beutl.Media;
+using Beutl.Models;
 using Beutl.RemoteControl;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -18,7 +19,8 @@ internal sealed record ExportComputer(RemotePublicKey Key, string Name);
 
 // What another computer is to export. Output is the entry of the queue that it is for, and SceneId the scene that has the queue.
 internal sealed record SentExportRequest(
-    Guid Output, ExportComputer Computer, string Destination, Guid SceneId, SentExportSource Source, ComputerExportSettings Settings)
+    Guid Output, ExportComputer Computer, string Destination, Guid SceneId, SentExportSource Source, ComputerExportSettings Settings,
+    SentExportChapters? Chapters = null)
 {
     // An agent asked for it, in this thread of the Agent tab if any. No queue has its output then.
     public bool IsByAgent { get; init; }
@@ -28,6 +30,9 @@ internal sealed record SentExportRequest(
     // Nobody allowed to replace a file, so the export fails where one is when it comes back.
     public bool KeepsExistingFiles { get; init; }
 }
+
+// They are put into the file here, once it is back. Opening names what comes before the first one.
+internal sealed record SentExportChapters(IReadOnlyList<ExportChapter> Items, string Opening);
 
 internal abstract record SentExportSource;
 
@@ -104,6 +109,7 @@ internal sealed class SentExport : IRunningOutput
     private void Complete(OutputResult result)
     {
         Loudness = result.Loudness;
+        Chapters = result.Chapters;
         if (result.File is { } file) _completion.TrySetResult((file, result.Bytes));
         else _completion.TrySetException(new SentExportException(result.Error ?? ExportStrings.Failed, result.Detail));
     }
@@ -113,7 +119,7 @@ internal sealed class SentExport : IRunningOutput
     internal sealed record Record(
         Guid Id, Guid Output, Guid Scene, string Computer, string ComputerName, string Destination, DateTimeOffset StartedAt,
         IReadOnlyDictionary<string, string>? Media = null, bool IsStopped = false, JsonObject? Result = null, bool IsSceneThere = false,
-        bool IsByAgent = false, bool KeepsExistingFiles = false);
+        bool IsByAgent = false, bool KeepsExistingFiles = false, SentExportChapters? Chapters = null);
 
     public Record Info { get; private set; }
 
@@ -128,6 +134,12 @@ internal sealed class SentExport : IRunningOutput
 
     // How loud the sound came out, once it is completed, when a loudness was asked for.
     public double? Loudness { get; private set; }
+
+    // The list of the chapters that the file got, once it is completed, when it was to have any.
+    public string? Chapters { get; private set; }
+
+    // It has just been completed, and its file could not take the chapters.
+    public bool LacksChapters { get; private set; }
 
     // How many files came back, once it is completed.
     public int FileCount { get; private set; } = 1;
@@ -185,7 +197,7 @@ internal sealed class SentExport : IRunningOutput
         {
             if (_request is not null) await SendAsync(_request).ConfigureAwait(false);
             (string file, long bytes) = await ReceiveAsync(await FollowAsync().ConfigureAwait(false)).ConfigureAwait(false);
-            End(new OutputResult(OutputEnd.Finished, DateTimeOffset.Now, GetTime(), file, bytes) { Loudness = Loudness });
+            End(new OutputResult(OutputEnd.Finished, DateTimeOffset.Now, GetTime(), file, bytes) { Loudness = Loudness, Chapters = Chapters });
             _completion.TrySetResult((file, bytes));
         }
         // The next start goes on with it.
@@ -432,6 +444,13 @@ internal sealed class SentExport : IRunningOutput
             throw new SentExportException(MessageStrings.AlreadyExists, Info.Destination);
         }
 
+        if (names is null && Info.Chapters is { Items.Count: > 0 } chapters)
+        {
+            // The file is in its place already, so stopping the export does not reach this.
+            LacksChapters = !SceneExport.AddChapters(first, chapters.Items, chapters.Opening);
+            if (!LacksChapters) Chapters = ExportChapter.ToList(chapters.Items);
+        }
+
         FileCount = here.Length;
         try
         {
@@ -443,7 +462,8 @@ internal sealed class SentExport : IRunningOutput
             _logger.LogInformation(ex, "An export on another computer could not be removed there.");
         }
 
-        return (first, here.Sum(file => file.Content.Size));
+        long added = Chapters is null ? 0 : new FileInfo(first).Length - here[0].Content.Size;
+        return (first, here.Sum(file => file.Content.Size) + added);
     });
 
     private StagedOutputFile Stage()

@@ -51,6 +51,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>측정 중… {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>소리가 없습니다</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>피크를 최대 {0} 낮춥니다</value></data>
+  <data name="Chapters" xml:space="preserve"><value>챕터</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>없음</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>마커</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>장면의 마커를 파일의 챕터로 만듭니다. 플레이어의 탐색 막대에 표시됩니다.</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>범위 안에 챕터로 만들 마커가 없습니다.</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>YouTube 챕터는 0:00에서 시작해야 합니다.</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>0:00에 추가</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>인트로</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>YouTube에는 챕터가 {0}개 이상 필요합니다.</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>“{0}”이(가) YouTube에 필요한 {1}초보다 짧습니다.</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>파일을 내보냈지만 챕터를 추가하지 못했습니다.</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>챕터 복사</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>시간과 이름을 복사합니다. YouTube 동영상 설명에 붙여넣으면 챕터가 됩니다.</value></data>
+  <data name="Copied" xml:space="preserve"><value>복사됨</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>피크 상한</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>라우드니스를 변경할 때 피크를 이 값 이하로 낮춥니다.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>프레임 속도</value></data>
