@@ -611,6 +611,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     {
         if (FindEditingKeyFrame(property) is { } keyFrame)
         {
+            if (FindAnimation(property) is { } found) AddedKeyFrames.Hold(found, keyFrame);
             keyFrame.Value.Value = value;
             // That can be the one this edit added with an earlier value.
             AddedKeyFrames.FitEasings();

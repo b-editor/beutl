@@ -14,6 +14,7 @@ using SkiaSharp;
 namespace Beutl.Graphics.Shapes;
 
 [Display(Name = nameof(GraphicsStrings.TextBlock), ResourceType = typeof(GraphicsStrings))]
+[SettingKind(SettingKind.Text)]
 public partial class TextBlock : Drawable
 {
     // The space between letters in pixels, which preview.24 and earlier wrote.
@@ -103,6 +104,7 @@ public partial class TextBlock : Drawable
     /// that is not listed stays where the font has it, and one that the font lacks changes nothing.
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.TextBlock_FontVariations), ResourceType = typeof(GraphicsStrings))]
+    [SettingKind(SettingKind.Text)]
     public IListProperty<FontVariation> FontVariations { get; } = Property.CreateList<FontVariation>();
 
     /// <summary>
@@ -119,9 +121,11 @@ public partial class TextBlock : Drawable
 
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.Stroke), GroupName = nameof(GraphicsStrings.Stroke), ResourceType = typeof(GraphicsStrings))]
+    [SettingKind(SettingKind.Text)]
     public IExpressionProperty<Pen?> Pen { get; } = Property.CreateExpression<Pen?>();
 
     [Display(Name = nameof(GraphicsStrings.Fill), ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.Fill))]
+    [SettingKind(SettingKind.Text)]
     public IExpressionProperty<Brush?> Fill { get; } = Property.CreateExpression<Brush?>();
 
     public override void Deserialize(ICoreSerializationContext context)

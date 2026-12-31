@@ -26,6 +26,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
     string IFlowInputOperator.MissingInputMessage => MessageStrings.FlowInputMissingDrawable;
 
     [Display(Name = nameof(GraphicsStrings.DrawableTimeController_OffsetPosition), ResourceType = typeof(GraphicsStrings))]
+    [SettingKind(SettingKind.Content)]
     public IExpressionProperty<MediaTime> OffsetPosition { get; } = Property.CreateExpression<MediaTime>();
 
     [Display(Name = nameof(GraphicsStrings.Speed), ResourceType = typeof(GraphicsStrings))]
@@ -72,7 +73,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
 
         MediaTime baseTime = currentTime - TimeRange.Value.Start;
 
-        // 1. AdjustTimeRange: baseTime = currentTime - Target's Start
+        // 1. AdjustTimeRange: baseTime = currentTime - Target's Start, on the target's clock.
         if (resource.AdjustTimeRange)
         {
             baseTime = currentTime - targetStart;
@@ -168,6 +169,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
             _flowOwner = FlowNode.ConsumeOwner(context);
             Drawable? targetDrawable = null;
             FlowNode? flowTarget = null;
+            StandInClock? targetClock = null;
             if (context.ReplayedFlow is { } replay && ReferenceEquals(replay.Object, obj))
             {
                 _flowOwner = replay.FlowOwner;
@@ -189,7 +191,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
             }
             else
             {
-                targetDrawable = context.Get(obj.Target);
+                targetDrawable = ResourceReconciler.EvaluateValue(context, obj.Target, out targetClock);
             }
             if (!ReferenceEquals(flowTarget, _flowTarget))
             {
@@ -203,15 +205,29 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
             Drawable? previousRemappedTarget = context.TimeRemappedTarget;
             bool previousContinuesBeforeStart = context.ContinuesBeforeStart;
             bool previousWait = context.ControllerStartsBeforeTarget;
+            ObjectSubstitution? previousSubstitution = context.Substitution;
+            MediaTime? previousStandInTimeOffset = context.StandInTimeOffset;
             try
             {
                 context.DisplayTime ??= originalContextTime;
+                if (targetClock is { } clock)
+                {
+                    context.Substitution = clock.Substitution;
+                    context.StandInTimeOffset =
+                        (previousStandInTimeOffset ?? MediaTime.Zero) + (clock.Time - originalContextTime);
+                }
                 if (GridOffset > MediaTime.Zero)
                 {
                     obj.CalculateTargetTime(obj.Start, this, targetDrawable, out _, out bool startsBeforeTarget);
                     context.ControllerStartsBeforeTarget |= startsBeforeTarget;
                 }
-                context.Time = obj.CalculateTargetTime(context.Time, this, targetDrawable,
+                bool hasTargetClock = targetClock is not null && targetDrawable is not null;
+                // The elapsed time off the controller's own start is on the controller's clock; only
+                // AdjustTimeRange counts from the target's start, which is on the target's clock.
+                MediaTime calculationTime = hasTargetClock && AdjustTimeRange
+                    ? targetClock!.Value.Time
+                    : context.Time;
+                context.Time = obj.CalculateTargetTime(calculationTime, this, targetDrawable,
                     out bool continuesBeforeStart, out bool beforeTargetStart);
                 context.ControllerTarget = context.TimeRemappedTarget = targetDrawable;
                 // Counted from the target's own start, what another element holds runs on that element's clock, which
@@ -247,6 +263,8 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                 context.TimeRemappedTarget = previousRemappedTarget;
                 context.ContinuesBeforeStart = previousContinuesBeforeStart;
                 context.ControllerStartsBeforeTarget = previousWait;
+                context.Substitution = previousSubstitution;
+                context.StandInTimeOffset = previousStandInTimeOffset;
             }
         }
 

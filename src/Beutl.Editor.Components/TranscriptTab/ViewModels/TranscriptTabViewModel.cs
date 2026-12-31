@@ -118,7 +118,8 @@ public sealed class TranscriptTabViewModel : IToolContext
 
     internal SpeechModelStatus ModelStatus { get; private set; }
 
-    // The layers with sound from a file, and those whose words are wanted, or null for all of them.
+    // The layers with sound from a file, and those whose words are wanted, or null for all of them. None are wanted only for a moment, while
+    // they are chosen for the first transcription.
     internal IReadOnlyList<int> SoundLayers { get; private set; } = [];
 
     internal ImmutableHashSet<int>? Layers { get; private set; }
@@ -173,7 +174,7 @@ public sealed class TranscriptTabViewModel : IToolContext
     public void WriteToJson(JsonObject json)
     {
         json["showsCutWords"] = ShowsCutWords;
-        if (Layers != null)
+        if (Layers is { IsEmpty: false })
             json["layers"] = new JsonArray([.. Layers.Order().Select(static layer => (JsonNode)layer)]);
         else
             json.Remove("layers");
@@ -212,7 +213,7 @@ public sealed class TranscriptTabViewModel : IToolContext
     // Downloads the models where they are missing, and then writes down what is not written down yet, or everything again.
     internal async Task ListenAsync(bool again = false)
     {
-        if (_running != null || _isLoading || !_service.IsAvailable || GetProjectFolder() is not { } project)
+        if (_running != null || _isLoading || !_service.IsAvailable || Layers is { IsEmpty: true } || GetProjectFolder() is not { } project)
             return;
         using var running = new CancellationTokenSource();
         _running = running;
@@ -312,6 +313,32 @@ public sealed class TranscriptTabViewModel : IToolContext
         ImmutableHashSet<int> next = now.Contains(layer) ? now.Remove(layer) : now.Add(layer);
         if (!next.IsEmpty)
             SetLayers(next);
+    }
+
+    // As above, but for the first transcription, where they can all be left out to pick a few. All of them at once without a layer.
+    internal void ChooseLayer(int? layer)
+    {
+        ImmutableHashSet<int> now = Layers ?? [.. SoundLayers];
+        ImmutableHashSet<int> next = layer is { } one
+            ? now.Contains(one) ? now.Remove(one) : now.Add(one)
+            : Layers == null ? [] : [.. SoundLayers];
+        Layers = next.IsSupersetOf(SoundLayers) ? null : next;
+        Refresh();
+    }
+
+    internal bool IsWanted(int layer) => Layers?.Contains(layer) != false;
+
+    // Its number does not say what one hears there, so with its name, or that of the first element with sound.
+    internal string GetLayerLabel(int layer)
+    {
+        string? name = _scene.Layers.FirstOrDefault(known => known.ZIndex.Value == layer)?.Name.Value;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            name = _scene.Children.Where(element => element.ZIndex.Value == layer && element.IsEnabled.Value && SpeechTimeline.FindClip(element, isLocked: false) != null)
+                .MinBy(static element => element.Start.Value)?.Name.Value;
+        }
+
+        return string.IsNullOrWhiteSpace(name) ? string.Format(Strings.VersionChange_LayerFormat, layer) : $"{layer} · {name.Trim()}";
     }
 
     internal void SetShowsCutWords(bool shows)
@@ -680,9 +707,15 @@ public sealed class TranscriptTabViewModel : IToolContext
         string? project = GetProjectFolder();
         bool isLoading = false;
         SoundLayers = SpeechTimeline.FindLayers(_scene);
-        // The footage may have been moved to another layer.
-        if (Layers?.Overlaps(SoundLayers) == false && SoundLayers.Count > 0)
+        ModelStatus = _service.GetModelStatus();
+        // The footage may have been moved to another layer. None are wanted only where one can choose them, or the button would do nothing.
+        if (Layers is { IsEmpty: true }
+            ? SoundLayers.Count < 2 || ModelStatus.State == SpeechModelState.Failed
+            : SoundLayers.Count > 0 && Layers?.Overlaps(SoundLayers) == false)
+        {
             Layers = null;
+        }
+
         SpeechTimeline whole = project == null ? SpeechTimeline.Empty : SpeechTimeline.Create(_scene, FindLater);
         Timeline = Layers == null || project == null ? whole : SpeechTimeline.Create(_scene, FindLater, Layers);
         _isLoading = isLoading;
@@ -710,7 +743,6 @@ public sealed class TranscriptTabViewModel : IToolContext
             previous = item;
         }
 
-        ModelStatus = _service.GetModelStatus();
         State = GetState();
 
         // The items are new ones, so the same words are found again by where they are.
@@ -747,7 +779,7 @@ public sealed class TranscriptTabViewModel : IToolContext
             return TranscriptTabState.Downloading;
         if (_running != null || Timeline.Paragraphs.Count > 0)
             return TranscriptTabState.Text;
-        if (Timeline.Clips.Count == 0)
+        if (Timeline.Clips.Count == 0 && Layers is not { IsEmpty: true })
             return TranscriptTabState.NoSound;
         if (_isLoading)
             return TranscriptTabState.Loading;

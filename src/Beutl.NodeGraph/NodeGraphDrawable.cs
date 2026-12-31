@@ -21,6 +21,7 @@ public sealed partial class NodeGraphDrawable : Drawable, INodeGraphHost
     }
 
     [Display(Name = nameof(Strings.NodeGraph), ResourceType = typeof(Strings))]
+    [SettingKind(SettingKind.Content)]
     public IExpressionProperty<GraphModel?> Model { get; } = Property.CreateExpression<GraphModel?>();
 
     public override Resource ToResource(CompositionContext context)

@@ -44,6 +44,30 @@ public sealed class HandleDragKeyFrameTests
         LargeScatteringMesh,
     }
 
+    [Test]
+    public void SecondDragBesideOvershoot_StaysWithinTheOriginalOvershoot()
+    {
+        const int Frame = First + 22;
+        using var scope = Assert.EnterMultipleScope();
+        foreach ((Target target, bool separate) in Handles())
+        {
+            var rig = new Rig(target, separate, EaseOutBack(), s_rate);
+            Point home = rig.Handle(Frame);
+            Action<Point> first = rig.BeginDrag(Frame);
+            first(home + new Point(12, -9));
+            first(home);
+            float[][] before = rig.SamplePair();
+
+            Point moved = home + new Point(10, 5);
+            rig.BeginDrag(Frame)(moved);
+            string combination = $"{target}, separate={separate}";
+            AssertAt(rig.Handle(Frame), moved, combination);
+            double excess = Excess(before, rig.Read(rig.At(Frame)), rig.SamplePair());
+            TestContext.Out.WriteLine($"{combination}: {excess}");
+            Assert.That(excess, Is.LessThanOrEqualTo(Overshoot(before) + rig.Tolerance), combination);
+        }
+    }
+
     // A handle that is dragged away and back changes nothing at any frame: the parts on both sides of the keyframe that the
     // drag adds move as the whole did.
     [Test]

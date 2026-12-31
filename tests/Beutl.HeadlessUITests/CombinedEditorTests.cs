@@ -645,6 +645,80 @@ public sealed class CombinedEditorTests
         }
     }
 
+    // #6685: a later edit finds the keyframes there, and the easings they share still have control points far outside 0 to 1.
+    // They are fitted again, to what both properties rise by.
+    [AvaloniaTest]
+    public void A_second_edit_of_one_property_of_a_row_keeps_it_one_row_without_the_swing()
+    {
+        static KeyFrameAnimation<float> Overshooting() => new()
+        {
+            KeyFrames =
+            {
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero } },
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(2) },
+                    Value = { Value = 100 },
+                    Easing = { Value = new SplineEasing(0.34f, 1.56f, 0.64f, 1f) },
+                },
+            },
+        };
+        var transform = new TranslateTransform();
+        transform.X.SetKeyFrameAnimation(Overshooting());
+        transform.Y.SetKeyFrameAnimation(Overshooting());
+        using var scope = new AnimatedScope(transform);
+        using var combined = CreateCombined(transform);
+        combined.Accept(Services(scope.History.History, scope.Time));
+        scope.Time.Value = MediaTime.FromFrames(22, new Rational(30, 1));
+        (float X, float Y) shown = default;
+        using IDisposable subscription = combined.EditValue.Subscribe(value => shown = value);
+        (float x, float y) = shown;
+
+        var request = new ValueEditRequest { EditedComponents = 0b01 };
+        combined.PreviewEdit((100.5f, y), request);
+        combined.ConfirmEdit((x, y), (100.5f, y));
+        Easing[] easings = [.. Keys(transform.X).Concat(Keys(transform.Y)).Select(key => key.Easing.Value)];
+        float[] beforeX = Sample(transform.X), beforeY = Sample(transform.Y);
+        int undoCount = scope.History.History.UndoCount;
+
+        combined.PreviewEdit((130, y), request);
+        combined.PreviewEdit((110, y), request);
+        combined.ConfirmEdit((100.5f, y), (110, y));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Values(transform.X), Is.EqualTo(new[] { 0f, 110, 100 }));
+            Assert.That(Values(transform.Y), Is.EqualTo(new[] { 0f, y, 100 }));
+            foreach ((IKeyFrame first, IKeyFrame second) in Keys(transform.X).Zip(Keys(transform.Y)).Skip(1))
+                Assert.That(second.Easing.Value.ValuesEqual(first.Easing.Value), Is.True, "One row shares its easings.");
+
+            Assert.That(Sample(transform.X).Min(), Is.GreaterThanOrEqualTo(beforeX.Min() - 9.5f));
+            Assert.That(Sample(transform.X).Max(), Is.LessThanOrEqualTo(beforeX.Max() + 9.5f));
+            Assert.That(Sample(transform.Y).Min(), Is.GreaterThanOrEqualTo(beforeY.Min() - 0.01f));
+            Assert.That(Sample(transform.Y).Max(), Is.LessThanOrEqualTo(beforeY.Max() + 0.01f));
+            Assert.That(scope.History.History.UndoCount, Is.EqualTo(undoCount + 1));
+            Assert.That(IsSeparated(combined), Is.False);
+        });
+
+        scope.History.History.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Keys(transform.X).Concat(Keys(transform.Y)).Select(key => key.Easing.Value), Is.EqualTo(easings));
+            Assert.That(Sample(transform.X), Is.EqualTo(beforeX));
+            Assert.That(Sample(transform.Y), Is.EqualTo(beforeY));
+        });
+
+        static IEnumerable<IKeyFrame> Keys(IProperty<float> property) => property.GetKeyFrameAnimation()!.KeyFrames;
+
+        static float[] Values(IProperty<float> property) => [.. Keys(property).Select(key => ((KeyFrame<float>)key).Value.Value)];
+
+        static float[] Sample(IProperty<float> property)
+        {
+            var animation = (KeyFrameAnimation<float>)property.GetKeyFrameAnimation()!;
+            return [.. Enumerable.Range(0, 601).Select(i => animation.Interpolate(MediaTime.FromSeconds(i / 300.0)))];
+        }
+    }
+
     [AvaloniaTest]
     public void Removing_the_only_keyframe_of_the_row_ends_the_animation_of_each_property()
     {

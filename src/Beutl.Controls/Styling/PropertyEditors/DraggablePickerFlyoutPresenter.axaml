@@ -58,7 +58,9 @@
                                         Theme="{StaticResource PropertyActionButton}" />
                                 <Button Name="AcceptButton"
                                         Classes="accent"
-                                        Content="{x:Static lang:Strings.OK}"
+                                        Content="{Binding AcceptText,
+                                                          RelativeSource={RelativeSource TemplatedParent},
+                                                          TargetNullValue={x:Static lang:Strings.OK}}"
                                         Theme="{StaticResource PropertyActionButton}" />
                             </UniformGrid>
                         </Border>

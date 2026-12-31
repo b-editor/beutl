@@ -74,6 +74,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     /// </para>
     /// </remarks>
     [Display(Name = nameof(GraphicsStrings.HtmlClip_ClipId), ResourceType = typeof(GraphicsStrings))]
+    [SettingKind(SettingKind.Content)]
     public IProperty<string?> ClipId { get; } = Property.CreateValue<string?>(null);
 
     /// <summary>

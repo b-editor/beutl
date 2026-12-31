@@ -32,6 +32,7 @@ public class CompositionEvaluationSession(CompositionContext context) : IDisposa
         Context.ContainsScene3D = false;
         Context.DisableResourceShare = true;
         Context.Conditions = source.Conditions;
+        Context.StandInTimeOffset = source.StandInTimeOffset;
     }
 
     // Scene hosts can rebuild authored flow when the sample's inputs differ from the captured frame.

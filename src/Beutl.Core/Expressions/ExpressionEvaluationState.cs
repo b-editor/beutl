@@ -1,4 +1,5 @@
-﻿using Beutl.Logging;
+﻿using System.Runtime.CompilerServices;
+using Beutl.Logging;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl;
@@ -25,6 +26,7 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
             owner as IHierarchical);
 
         ExpressionContext expressionContext;
+        bool created = false;
         if (context is ExpressionContext ec)
         {
             if (ec.IsEvaluating(property))
@@ -42,6 +44,7 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
                 PreviewTimeRange = context.PreviewTimeRange,
                 Substitution = context.Substitution
             };
+            created = true;
         }
 
         IProperty previousProperty = expressionContext.CurrentProperty;
@@ -52,6 +55,11 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
             T result = RequireFinite(Expression.Evaluate(expressionContext));
             ClearError();
             value = coerce(property, result);
+            if (created && EvaluationContext.IsStandInClockValue(value)
+                && expressionContext.GetStandInClock(value) is { } clock)
+            {
+                context.SetStandInClock(value!, clock);
+            }
             return true;
         }
         catch (ExpressionException ex)
@@ -73,12 +81,23 @@ internal sealed class ExpressionEvaluationState<T>(IExpression<T> expression)
     // property can mean, and a range validator would turn infinity into a bound that looks valid.
     public static T RequireFinite(T value)
     {
-        if (value is float single && !float.IsFinite(single) || value is double number && !double.IsFinite(number))
-        {
+        if (!IsFinite(value))
             throw new ExpressionException($"The expression returned {value}, which is not a finite number.");
-        }
 
         return value;
+    }
+
+    // float and double are read in place, which boxes nothing. Otherwise only a nullable or a reference type, whose
+    // default is null, can hold one of them.
+    private static bool IsFinite(T value)
+    {
+        if (typeof(T) == typeof(float))
+            return float.IsFinite(Unsafe.As<T, float>(ref value));
+        if (typeof(T) == typeof(double))
+            return double.IsFinite(Unsafe.As<T, double>(ref value));
+
+        return default(T) is not null
+            || !(value is float single && !float.IsFinite(single) || value is double number && !double.IsFinite(number));
     }
 
     private void ReportFailure(string? propertyName, CoreObject? owner, ExpressionException exception)

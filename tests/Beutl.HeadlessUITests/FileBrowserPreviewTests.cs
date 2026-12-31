@@ -369,8 +369,9 @@ public sealed class FileBrowserPreviewTests
         var sinks = new ConcurrentQueue<Sink>();
         var player = new SoundFilePlayer(CreateDecoders(), open: () =>
         {
-            sinks.Enqueue(new Sink());
-            return new PreviewSoundDevice(sinks.Last());
+            var sink = new Sink();
+            sinks.Enqueue(sink);
+            return new PreviewSoundDevice(sink);
         });
         ISoundFilePlayback first = player.Play(path);
         Assert.That(await TestLimits.UntilAsync(() => sinks.Count == 1), Is.True);

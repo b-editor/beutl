@@ -140,6 +140,7 @@ public sealed class App : Application
             .AddOwned(() => new FileThumbnailService(_decoders, _objectTemplateService))
             .Add<ITutorialService>(() => _tutorialService)
             .Add(() => _colorPalettes)
+            .AddOwned(() => new CopiedElement())
             .Add<ProxyMediaServices>(() => _proxyMediaServices)
             // Created with the runtime's API application, for the Account settings page and the Settings dialog.
             .Add<SettingsSyncService>(() => _runtime?.SettingsSync)

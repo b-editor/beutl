@@ -19,7 +19,11 @@ public sealed partial class TransformPresenter : Transform, IPresenter<Transform
     // A disabled target applies nothing here either, as a drawable's or a filter effect's presenter draws nothing for one.
     public override Matrix CreateMatrix(CompositionContext context)
     {
-        var target = context.Get(Target);
-        return target != null && target.IsEnabled.Value ? target.CreateMatrix(context) : Matrix.Identity;
+        var target = ResourceReconciler.EvaluateValue(context, Target, out StandInClock? standInClock);
+        if (target == null || !target.IsEnabled.Value)
+            return Matrix.Identity;
+
+        using (ResourceReconciler.StandInClockScope.Enter(context, standInClock))
+            return target.CreateMatrix(context);
     }
 }

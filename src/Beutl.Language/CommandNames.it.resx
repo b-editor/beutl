@@ -29,6 +29,9 @@
   <data name="PasteElement" xml:space="preserve">
     <value>Incolla elemento</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Incolla impostazioni</value>
+  </data>
   <data name="MoveElement" xml:space="preserve">
     <value>Sposta elemento</value>
   </data>
