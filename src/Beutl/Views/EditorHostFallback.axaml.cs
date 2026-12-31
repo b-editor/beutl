@@ -91,6 +91,7 @@ public partial class EditorHostFallback : UserControl
 
         OnActualThemeVariantChanged(null, EventArgs.Empty);
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        HighContrastClass.Follow(this);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)

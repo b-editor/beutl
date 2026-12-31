@@ -4,10 +4,23 @@
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
+             xmlns:views="using:Beutl.Editor.Components.VersionControl.Views"
              xmlns:vm="using:Beutl.Editor.Components.VersionControl.ViewModels"
              x:Class="Beutl.Editor.Components.VersionControl.Views.HostedRepositoryPicker"
              x:CompileBindings="True"
              x:DataType="vm:HostedRepositoryPickerViewModel">
+    <UserControl.Styles>
+        <!-- The mark of a repository and when it was made. -->
+        <Style Selector=":is(Control).secondary">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        </Style>
+        <!-- High contrast fills a row that is selected or pointed at with a color that only the text color of the
+             selection can be read on, which the name inherits from the row. -->
+        <Style Selector="views|HostedRepositoryPicker.highContrast ListBoxItem:selected :is(Control).secondary, views|HostedRepositoryPicker.highContrast ListBoxItem:pointerover :is(Control).secondary, views|HostedRepositoryPicker.highContrast ListBoxItem:pressed :is(Control).secondary">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
+        </Style>
+    </UserControl.Styles>
+
     <StackPanel Spacing="6">
         <StackPanel IsVisible="{Binding NeedsSignIn.Value}" Spacing="8">
             <TextBlock Text="{x:Static lang:Strings.HostedGit_AuthenticationRequired}" TextWrapping="Wrap"
@@ -50,14 +63,12 @@
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="api:GitRepositorySummary">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                            <icons:FluentIcon Icon="BranchFork" FontSize="16" VerticalAlignment="Center"
-                                              Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <icons:FluentIcon Classes="secondary" Icon="BranchFork" FontSize="16" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                                        FontWeight="SemiBold" VerticalAlignment="Center"
                                        ToolTip.Tip="{Binding Name}" />
-                            <TextBlock Grid.Column="2" Text="{Binding CreatedAt, StringFormat={}{0:d}}"
-                                       FontSize="12" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding CreatedAt, StringFormat={}{0:d}}"
+                                       FontSize="12" VerticalAlignment="Center" />
                         </Grid>
                     </DataTemplate>
                 </ListBox.ItemTemplate>

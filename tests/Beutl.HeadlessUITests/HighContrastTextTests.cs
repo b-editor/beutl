@@ -14,6 +14,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Configuration;
 using Beutl.Controls.Styling;
 using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Editor.Components.GraphEditorTab.Views;
@@ -23,11 +24,14 @@ using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Components.Views;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Media.Decoding;
+using Beutl.Pages.SettingsPages;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Beutl.ViewModels.SettingsPages;
 using Beutl.Views;
 using Beutl.Views.Export;
 using Dock.Avalonia.Controls;
@@ -149,6 +153,42 @@ public class HighContrastTextTests
                 Assert.That(ColorOf(Brush(probe, key)), Is.EqualTo(ColorOf(Brush(probe, expected))),
                     $"{key} in {probe.ActualThemeVariant}");
             }
+        }
+    }
+
+    // #6681: the extensions below a decoder's name have a color of their own, on which high contrast fills a row that is
+    // selected or pointed at.
+    [AvaloniaTest]
+    public void The_texts_of_a_decoder_follow_its_row_in_high_contrast()
+    {
+        using ThemeVariantScope scope = ThemeVariantScope.Use(FluentAvaloniaTheme.HighContrastTheme);
+        var config = new ExtensionConfig();
+        var registry = new DecoderRegistry(config);
+        registry.Register(new ListedDecoder("First decoder", [".mp4", ".mov"], [".m4a"]));
+        registry.Register(new ListedDecoder("Second decoder", [], [".wav", ".flac"]));
+        registry.Register(new ListedDecoder("Third decoder", [".webm"], []));
+        using var viewModel = new DecoderPriorityPageViewModel(config, registry);
+        var view = new DecoderPriorityPage { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 480, Height = 400 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            ListBox list = view.FindControl<ListBox>("listBox")!;
+            ListBoxItem[] rows = RowTextColors.Rows(list);
+            Assert.That(rows, Has.Length.EqualTo(3));
+            RowTextColors.Capture(list, rows[0], rows[1], nameof(HighContrastTextTests), "decoder-priority");
+
+            RowTextColors.AssertColors(list, rows, (row, mark) =>
+                mark is TextBlock text && row.DataContext is DecoderPriorityPageViewModel.DecoderDetailViewModel decoder
+                    && (text.Text == decoder.VideoExtensions || text.Text == decoder.AudioExtensions)
+                    ? "TextSecondaryBrush"
+                    : null);
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
         }
     }
 
@@ -712,4 +752,15 @@ public class HighContrastTextTests
     }
 
     private static Color ColorOf(IBrush? brush) => ((ISolidColorBrush)brush!).Color;
+
+    private sealed class ListedDecoder(string name, string[] video, string[] audio) : IDecoderInfo
+    {
+        public string Name => name;
+
+        public MediaReader? Open(string file, MediaOptions options) => null;
+
+        public IEnumerable<string> VideoExtensions() => video;
+
+        public IEnumerable<string> AudioExtensions() => audio;
+    }
 }

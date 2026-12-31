@@ -13,6 +13,7 @@ using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor.Components.VersionControl.ViewModels;
+using Beutl.Editor.Components.VersionControl.Views;
 using Beutl.Editor.VersionControl;
 using Beutl.Language;
 using Beutl.Services;
@@ -20,6 +21,7 @@ using Beutl.Testing.Headless;
 using Beutl.ViewModels.Dialogs;
 using Beutl.Views;
 using Beutl.Views.Dialogs;
+using FluentAvalonia.Styling;
 using FluentAvalonia.UI.Controls;
 
 namespace Beutl.HeadlessUITests;
@@ -325,6 +327,43 @@ public sealed class HostedGitDialogsTests
                 dialog.Hide();
             window.Close();
             CultureInfo.CurrentUICulture = previousCulture;
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // #6681: the mark and the date of a repository have a color of their own, on which high contrast fills a row that is
+    // selected or pointed at.
+    [AvaloniaTest]
+    public async Task The_texts_of_a_repository_follow_its_row_in_high_contrast()
+    {
+        const string id = "a3a8927c-bcf4-4f6e-91f4-64897320378e";
+        using ThemeVariantScope scope = ThemeVariantScope.Use(FluentAvaloniaTheme.HighContrastTheme);
+        using var http = new HttpClient(new RepositoryListHandler(id));
+        await using var api = new BeutlApiApplication(http, new ExtensionProvider(new ExtensionConfig()),
+            new ViewConfig(), new UpdateConfig(), static () => new HttpClient(), persistAuthenticatedUser: _ => { });
+        await api.RunInteractiveAuthenticationAsync(_ => Task.FromResult(CreateUser(api)), CancellationToken.None);
+        using var picker = new HostedRepositoryPickerViewModel(api, CancellationToken.None);
+        await picker.RefreshAsync();
+        var view = new HostedRepositoryPicker { DataContext = picker };
+        var window = new Window { Content = view, Width = 420, Height = 240 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            ListBox list = view.GetVisualDescendants().OfType<ListBox>().Single();
+            ListBoxItem[] rows = RowTextColors.Rows(list);
+            Assert.That(rows, Has.Length.EqualTo(2));
+            RowTextColors.Capture(list, rows[0], rows[1], nameof(HostedGitDialogsTests), "repository-picker");
+
+            RowTextColors.AssertColors(list, rows, (row, mark) =>
+                mark is TextBlock text && text.Text == ((GitRepositorySummary)row.DataContext!).Name
+                    ? null
+                    // The mark of a repository and when it was made.
+                    : "TextSecondaryBrush");
+        }
+        finally
+        {
+            window.Close();
             HeadlessTestHelpers.Settle();
         }
     }

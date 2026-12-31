@@ -9,18 +9,23 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Agents;
+using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
+using FluentAvalonia.Styling;
+using FluentIcons.Avalonia.Fluent;
 using Moq;
+using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.HeadlessUITests;
 
@@ -402,6 +407,111 @@ public sealed class AgentTabPolishViewTests
             HeadlessTestHelpers.Settle();
         }
     }
+
+    // #6681: the name of a model and the level of an effort have colors of their own, on which high contrast fills a row
+    // that is selected or pointed at.
+    [AvaloniaTest]
+    public async Task TheRowsOfTheComposersModelPickerFollowTheirRowInHighContrast()
+    {
+        using var theme = ThemeVariantScope.Use(FluentAvaloniaTheme.HighContrastTheme);
+        await using var workspace = CreateWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        var view = new AgentTabView { DataContext = viewModel };
+        var window = new Window { Content = view, Width = 550, Height = 586 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(4);
+            var trigger = Composer(view).FindControl<Button>("ModelButton")!;
+            var picker = (AgentModelPickerView)((Flyout)trigger.Flyout!).Content!;
+            Click(trigger);
+            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.ModelRows.Any(row => row.Model.Id == "gpt-5.4-pro"));
+            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(TopLevel.GetTopLevel(picker)!);
+            var models = picker.FindControl<ListBox>("ModelRows")!;
+            var efforts = picker.FindControl<ListBox>("EffortRows")!;
+
+            using (Assert.EnterMultipleScope())
+            {
+                RowTextColors.AssertColors(models, RowTextColors.Rows(models), ModelBrush);
+                RowTextColors.AssertColors(efforts, RowTextColors.Rows(efforts), EffortBrush);
+            }
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // The settings show the row that leaves the model open, and an ACP provider has no mark of its own.
+    [AvaloniaTest]
+    public async Task TheRowsOfTheSettingsModelPickerFollowTheirRowInHighContrast()
+    {
+        using var theme = ThemeVariantScope.Use(FluentAvaloniaTheme.HighContrastTheme);
+        var bridge = new AgentTabTestBridge
+        {
+            ModelCatalog = request =>
+            [
+                new("local-large", "Local large", "Large", request.ProviderId, ["low", "medium", "high"], "medium"),
+                new("local-small", "Local small", "Small", request.ProviderId, []),
+            ],
+        };
+        await using var runtime = new AgentRuntimeManager(
+            bridge, new AgentThreadStore(BeutlHomeIsolation.CurrentHome!), new AgentBinaryLocator(probeVersions: false));
+        using var model = new AgentDefaultModelViewModel(new AiAgentConfig(), runtime);
+        var provider = new AgentProviderDescriptor("local", AgentProviderKind.Acp, "Local agent", Environment.ProcessPath!, []);
+        await model.SetProvidersAsync([new AgentProviderChoice(provider, true, null, null)], isProbed: true);
+        await model.OpenAsync();
+        await model.ChooseModelAsync(model.ModelRows.Single(row => row.Model.Id == "local-large"));
+        var view = new AgentModelPickerView { DataContext = model };
+        view.Resize(516, 362);
+        var window = new Window { Content = view, Width = 500, Height = 320 };
+        // As both that show the picker do.
+        window.Styles.Add(new StyleInclude((Uri?)null)
+        {
+            Source = new Uri("avares://Beutl.Editor.Components/AgentTab/Views/AgentTabStyles.axaml"),
+        });
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(4);
+            var models = view.FindControl<ListBox>("ModelRows")!;
+            var efforts = view.FindControl<ListBox>("EffortRows")!;
+            ListBoxItem[] modelRows = RowTextColors.Rows(models), effortRows = RowTextColors.Rows(efforts);
+            Assert.That(modelRows.Select(row => ((AgentModelRow)row.DataContext!).IsAutomatic), Does.Contain(true));
+            Assert.That(effortRows.Select(row => ((AgentEffortRow)row.DataContext!).ShowDefaultBadge), Does.Contain(true));
+            RowTextColors.Capture(models, modelRows[0], modelRows[1], nameof(AgentTabPolishViewTests), "model-picker");
+            RowTextColors.Capture(efforts, effortRows[0], effortRows[1], nameof(AgentTabPolishViewTests), "model-picker-efforts");
+
+            using (Assert.EnterMultipleScope())
+            {
+                RowTextColors.AssertColors(models, modelRows, ModelBrush);
+                RowTextColors.AssertColors(efforts, effortRows, EffortBrush);
+            }
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // The mark of a provider that has no picture of its own takes the color of its row, as the rest of the picker does not.
+    private static string? ModelBrush(ListBoxItem row, Control mark) => mark switch
+    {
+        FluentIcon { Icon: Icon.Sparkle } => "TextSecondaryBrush",
+        TextBlock => "TextPrimaryBrush",
+        _ => null,
+    };
+
+    private static string? EffortBrush(ListBoxItem row, Control mark)
+        => mark is TextBlock { Text: var text } && text == AgentStrings.EffortDefault
+            && ((AgentEffortRow)row.DataContext!).ShowDefaultBadge
+            // The badge that marks the model's own default.
+            ? "TextSecondaryBrush"
+            : "TextPrimaryBrush";
 
     [AvaloniaTest]
     public async Task ModelPickerSearchesProvidersSavesFavoritesAndSelectsEffort()
