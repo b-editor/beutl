@@ -116,10 +116,10 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
         _status.Value = null;
     }
 
-    // Everybody that a video shows at a time but the one that the window follows. Nobody where it was not looked at, or was moved since by hand.
+    // Everybody that a picture shows at a time but the one that the window follows. Nobody where it was not looked at, or was moved since by hand.
     public IReadOnlyList<PickablePerson> FindPeople(Element element, MediaTime sceneTime)
     {
-        if (!_framed.TryGetValue(element, out Framed? framed) || !framed.IsUnchanged || IsLocked(element)
+        if (!element.Range.Contains(sceneTime) || !_framed.TryGetValue(element, out Framed? framed) || !framed.IsUnchanged || IsLocked(element)
             || FramedMedia.Find(Scene, element) is not { } media || media.Part != framed.Analysis.Part
             || FindFraming(media) is not { } framing)
         {
@@ -249,6 +249,9 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
         Element[] locked = [.. elements.Where(IsLocked)];
         try
         {
+            // Before the download, which can take minutes: a picture that is moved by hand meanwhile stays there.
+            Dictionary<Element, (MediaTime?, float)[]> positions = elements.Select(element => FramedMedia.Find(Scene, element)).OfType<FramedMedia>()
+                .ToDictionary(static item => item.Element, ReadPosition);
             Task<bool> installing = InstallAsync(people, cancellation);
             // Only now, so that a download goes on that both need.
             replaced?.Cancel();
@@ -259,15 +262,14 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
             }
 
             Show(cancellation, new FramingStatus(FramingState.Analyzing));
-            FramedMedia[] media = [.. elements.Select(element => FramedMedia.Find(Scene, element)).OfType<FramedMedia>()];
-            (MediaTime?, float)[][] positions = [.. media.Select(ReadPosition)];
+            FramedMedia[] media = [.. positions.Keys.Select(element => FramedMedia.Find(Scene, element)).OfType<FramedMedia>()];
             MediaAnalysis[] analyses = await AnalyzeAsync(people, media, cancellation);
             cancellation.Token.ThrowIfCancellationRequested();
             // What was edited meanwhile shows another part of the file, or has a place that the user gave it, or is gone, or locked.
             (FramedMedia, Framed)[] results =
             [
-                .. media.Zip(analyses).Where((item, i) => Scene.Children.Contains(item.First.Element) && (!IsLocked(item.First.Element) || locked.Contains(item.First.Element))
-                        && FramedMedia.Find(Scene, item.First.Element)?.Part == item.First.Part && ReadPosition(item.First).SequenceEqual(positions[i]))
+                .. media.Zip(analyses).Where(item => Scene.Children.Contains(item.First.Element) && (!IsLocked(item.First.Element) || locked.Contains(item.First.Element))
+                        && FramedMedia.Find(Scene, item.First.Element)?.Part == item.First.Part && ReadPosition(item.First).SequenceEqual(positions[item.First.Element]))
                     .Select(item => (item.First, new Framed(item.Second, way))),
             ];
             bool isAnyoneThere = Apply(results);
