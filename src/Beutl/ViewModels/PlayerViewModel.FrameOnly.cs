@@ -59,4 +59,13 @@ public partial class PlayerViewModel
 
         IsFrameOnlyView.Value = frameOnly;
     }
+
+    // Takes back a zoom that was only for a while, also where the frame-only view keeps it for the editor. One that was changed since stays.
+    internal void EndTemporaryZoom(Matrix temporary, Matrix before)
+    {
+        if (FrameMatrix.Value == temporary)
+            FrameMatrix.Value = before;
+        else if (IsFrameOnlyView.Value && _frameMatrixBeforeFrameOnly == temporary)
+            _frameMatrixBeforeFrameOnly = before;
+    }
 }
