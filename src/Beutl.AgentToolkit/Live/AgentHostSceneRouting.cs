@@ -27,7 +27,7 @@ public static class AgentHostSceneRouting
         "save_element_template", "add_element_from_template", "save_object_template", "apply_object_template",
         "read_version_control_status", "read_version_control_history", "commit_project",
         "read_node_graph", "edit_node_graph", "read_scene3d",
-        "generate_proxies", "read_proxy_status", "remove_proxies", "scan_missing_media", "relink_missing_media",
+        "show_in_editor", "generate_proxies", "read_proxy_status", "remove_proxies", "scan_missing_media", "relink_missing_media",
         "import_subtitles", "list_subtitles", "export_subtitles",
         "transcribe_scene", "read_transcript", "cut_transcript_words", "restore_transcript_words", "correct_transcript_words",
         "add_transcript_subtitles",
