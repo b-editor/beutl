@@ -15,6 +15,8 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
     {
         ScanProperties<DrawableTimeController>();
         HideProperty(GridOffset);
+        HideProperty(PlayedDuration);
+        HideProperty(UncutDuration);
     }
 
     [Display(Name = nameof(GraphicsStrings.Target), ResourceType = typeof(GraphicsStrings))]
@@ -45,6 +47,15 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
     [Browsable(false)]
     public IProperty<MediaTime> GridOffset { get; } = Property.CreateValue<MediaTime>();
 
+    // How much the clip this one was split from had played at the cut, and how long its target was then. A split writes them where the
+    // length decides what plays, as for Reverse and Loop, and where the target is another element's. The piece then plays on as the uncut
+    // clip did, and GridOffset is how far the cut moved the target (#6320, #6352, #6562, #6601).
+    [Browsable(false)]
+    public IProperty<MediaTime> PlayedDuration { get; } = Property.CreateValue<MediaTime>();
+
+    [Browsable(false)]
+    public IProperty<MediaTime> UncutDuration { get; } = Property.CreateValue<MediaTime>();
+
     [Display(Name = nameof(GraphicsStrings.DrawableTimeController_Loop), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> Loop { get; } = Property.CreateExpression<bool>();
 
@@ -71,6 +82,10 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
         if (targetDuration <= MediaTime.Zero)
             return currentTime;
 
+        bool playsOn = resource.PlayedDuration != MediaTime.Zero || resource.UncutDuration > MediaTime.Zero;
+        if (resource.UncutDuration > MediaTime.Zero)
+            targetDuration = resource.UncutDuration;
+
         MediaTime baseTime = currentTime - TimeRange.Value.Start;
 
         // 1. AdjustTimeRange: baseTime = currentTime - Target's Start, on the target's clock.
@@ -87,12 +102,15 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
         if (anm is KeyFrameAnimation<float> keyFrameAnimation && keyFrameAnimation.KeyFrames.Count > 0)
         {
             MediaTime start = keyFrameAnimation.UseGlobalClock.Value ? TimeRange.Value.Start : MediaTime.Zero;
-            baseTime = SpeedAdjustedTime.Map(Speed, resource.Speed, resource.SpeedIntegrator, start, start + baseTime);
+            baseTime = SpeedAdjustedTime.Map(Speed, resource.Speed, resource.SpeedIntegrator, start, start + baseTime,
+                playsBeforeZero: resource.PlayedDuration > MediaTime.Zero);
         }
         else
         {
             baseTime = new MediaTime((long)(baseTime.Flicks * (resource.Speed / 100.0)));
         }
+
+        baseTime += resource.PlayedDuration;
 
         // 4. Reverse: time = targetDuration - time
         if (resource.Reverse)
@@ -120,9 +138,13 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
         // 7. FrameRate: quantize (0 = disabled), on the grid of the clip this one was split from
         if (resource.FrameRate > 0)
         {
-            double frameNum = (baseTime + resource.GridOffset).ToSeconds() * resource.FrameRate;
-            baseTime = MediaTime.FromSeconds(Math.Floor(frameNum) / resource.FrameRate) - resource.GridOffset;
+            MediaTime gridOffset = playsOn ? MediaTime.Zero : resource.GridOffset;
+            double frameNum = (baseTime + gridOffset).ToSeconds() * resource.FrameRate;
+            baseTime = MediaTime.FromSeconds(Math.Floor(frameNum) / resource.FrameRate) - gridOffset;
         }
+
+        if (playsOn)
+            baseTime -= resource.GridOffset;
 
         beforeTargetStart = baseTime < MediaTime.Zero;
         continuesBeforeStart = ContinuesTargetBeforeStart(baseTime, resource.GridOffset);

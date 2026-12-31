@@ -57,6 +57,9 @@ public class ControllerTimeParityTests
     [TestCase("frame rate on a split grid")]
     [TestCase("negative offset on a split grid")]
     [TestCase("offset, reverse and loop")]
+    [TestCase("plays on in a loop")]
+    [TestCase("plays on reversed at a frame rate")]
+    [TestCase("plays on at a keyed speed")]
     public void TheEditorMapsAControllersTimeAsTheEngineDoes(string rule)
     {
         var video = CreateVideo(durationSeconds: 20);
@@ -113,6 +116,25 @@ public class ControllerTimeParityTests
                 controller.OffsetPosition.Value = Seconds(1.5);
                 controller.Reverse.Value = true;
                 controller.Loop.Value = true;
+                break;
+            case "plays on in a loop":
+                controller.Speed.Value = 200;
+                controller.Loop.Value = true;
+                controller.PlayedDuration.Value = Seconds(3);
+                controller.UncutDuration.Value = Seconds(8);
+                controller.GridOffset.Value = Seconds(1);
+                break;
+            case "plays on reversed at a frame rate":
+                controller.Reverse.Value = true;
+                controller.FrameRate.Value = 4;
+                controller.PlayedDuration.Value = Seconds(3.1);
+                controller.UncutDuration.Value = Seconds(12);
+                controller.GridOffset.Value = Seconds(0.1);
+                break;
+            case "plays on at a keyed speed":
+                controller.Speed.SetKeyFrameAnimation(CreateSpeedRamp(useGlobalClock: false));
+                controller.OffsetPosition.Value = Seconds(-1);
+                controller.PlayedDuration.Value = Seconds(2);
                 break;
         }
 

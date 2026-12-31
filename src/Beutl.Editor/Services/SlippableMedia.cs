@@ -1,4 +1,6 @@
-﻿using Beutl.Engine;
+﻿using Beutl.Animation;
+using Beutl.Engine;
+using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
@@ -7,7 +9,16 @@ namespace Beutl.Editor.Services;
 
 internal static partial class SlippableMedia
 {
-    private sealed record Node(EngineObject Object, IReadOnlyList<Node> Inputs, bool Opaque = false, bool FlowResolved = false, bool PortalInput = false);
+    internal sealed record Node(EngineObject Object, IReadOnlyList<Node> Inputs, bool Opaque = false, bool FlowResolved = false, bool PortalInput = false);
+
+    // What the last of Links plays: the objects of the element that are on the clock it gives, which can hold further controllers.
+    internal sealed class Content(Element element, IReadOnlyList<MediaTimeMapping.ControllerLink> links, IReadOnlyList<EngineObject> objects)
+    {
+        public IReadOnlyList<EngineObject> Objects { get; } = objects;
+
+        // As the controllers are now.
+        public MediaTimeMapping CreateMapping() => new(element, links[^1].Target, Property.CreateValue(100f), links, 60);
+    }
 
     internal sealed class Target(IProperty<MediaTime> offset, MediaTime? total, MediaTimeMapping mapping, MediaTime length)
     {
@@ -20,12 +31,15 @@ internal static partial class SlippableMedia
 
         public bool IsSupported => SampleMappings.All(m => m.IsSupported);
         public bool IsMappingSupported => SampleMappings.All(m => m.IsMappingSupported);
+        // Whether the time controllers over the source tell its clock, even where the source itself plays by an expression.
+        public bool HasClock => SampleMappings.All(m => m.AreControllersSupported);
         public bool CanWriteOffsets => IsSupported && Mapping.CanWriteOffsets;
         public bool HasVariableDuration => SampleMappings.Any(m => m.HasVariableDuration);
         public bool HasSharedClock => SampleMappings.Any(m => m.HasSharedClock);
 
+        // A trim that keeps the pictures in place does so in the time controller where that one plays on after a cut.
         public MediaTime SourceDelta(MediaTime delta, bool trim)
-            => Mapping.Range(delta, delta, extrapolate: delta < MediaTime.Zero, conservative: false, sourceOffset: true).Min
+            => trim && Mapping.PlaysOn(delta) != null ? MediaTime.Zero : Mapping.Range(delta, delta, extrapolate: delta < MediaTime.Zero, conservative: false, sourceOffset: true).Min
                 - Mapping.Range(MediaTime.Zero, MediaTime.Zero, trim ? delta : MediaTime.Zero,
                     trim ? -delta : MediaTime.Zero, conservative: false, sourceOffset: true).Min;
 
@@ -49,7 +63,7 @@ internal static partial class SlippableMedia
         }
 
         public bool CanTrim(MediaTime delta, bool clampEnd)
-            => IsSupported && Fits(Length - delta, delta, SourceDelta(delta, trim: true), clampEnd, allowRecovery: true);
+            => IsSupported && Fits(Length - delta, delta, SourceDelta(delta, trim: true), clampEnd, allowRecovery: true, keepsPictures: true);
 
         public MediaTime ClampSlip(MediaTime requested)
         {
@@ -94,7 +108,7 @@ internal static partial class SlippableMedia
         }
 
         public bool Fits(MediaTime length, MediaTime startDelta = default, MediaTime offsetDelta = default,
-            bool clampEnd = true, bool allowRecovery = false, bool forwardOnly = false)
+            bool clampEnd = true, bool allowRecovery = false, bool forwardOnly = false, bool keepsPictures = false)
         {
             if (!IsSupported) return false;
             MediaTime offset = InitialOffset + offsetDelta;
@@ -102,11 +116,15 @@ internal static partial class SlippableMedia
             if (offset < MediaTime.Zero && (offset < InitialOffset || !SampleMappings.All(m => m.LoopsThrough(MediaTime.Zero, length)))) return false;
             foreach (MediaTimeMapping sampleMapping in SampleMappings)
             {
-                if (sampleMapping.SampledRange(MediaTime.Zero, length, startDelta, length - Length, offset: offset, forwardOnly: forwardOnly) is not { } range) continue;
+                // Where the controller plays on, a trim leaves what the rest of the clip reads as it is.
+                bool isWindow = keepsPictures && sampleMapping.PlaysOn(startDelta) != null;
+                (MediaTime from, MediaTime move, MediaTime growth) = isWindow
+                    ? (startDelta, MediaTime.Zero, MediaTime.Zero) : (MediaTime.Zero, startDelta, length - Length);
+                if (sampleMapping.SampledRange(from, from + length, move, growth, offset: offset, forwardOnly: forwardOnly) is not { } range) continue;
                 if (allowRecovery)
                 {
-                    MediaTimeMapping.Interval nominal = sampleMapping.SampledRange(MediaTime.Zero, length, startDelta,
-                        length - Length, conservative: false, offset: offset, forwardOnly: forwardOnly)!.Value;
+                    MediaTimeMapping.Interval nominal = sampleMapping.SampledRange(from, from + length, move,
+                        growth, conservative: false, offset: offset, forwardOnly: forwardOnly)!.Value;
                     MediaTimeMapping.Interval before = InitialWindow(sampleMapping, conservative: false, forwardOnly: forwardOnly);
                     MediaTime minimum = before.Min < MediaTime.Zero ? before.Min : MediaTime.Zero;
                     MediaTime? maximum = clampEnd ? Total : null;
@@ -150,6 +168,13 @@ internal static partial class SlippableMedia
         List<Target>? followers = null)
         => new TargetCollector(element, decoders, timingPeers, ignoreLoops, timingRoles, batch: batch, forSplit: forSplit, followers: followers).Collect();
 
+    // For a split at time, with what the element's time controllers play, the outer ones first. portals tells what its portals bring in then.
+    public static List<Target> CollectForSplit(
+        Element element, DecoderRegistry decoders, SplitBatch? batch, Dictionary<ITimeMappedSource, MediaTime?>? durations,
+        PortalInputs? portals, MediaTime time, out List<Content> contents)
+        => new TargetCollector(element, decoders, null, false, null, sourceDurations: durations, batch: batch, forSplit: true, portals: portals,
+            contents: contents = [], contentTime: time).Collect();
+
     public static MediaTime ClampSharedDelta(IReadOnlyList<Target> targets, MediaTime delta)
     {
         if (targets.Count == 0 || targets.Any(t => !t.CanWriteOffsets)) return MediaTime.Zero;
@@ -191,6 +216,17 @@ internal static partial class SlippableMedia
             MediaTime change = follower.SourceDelta(delta, trim);
             if (change < MediaTime.Zero && change < -follower.InitialOffset) change = -follower.InitialOffset;
             changes.TryAdd(follower.Offset, change);
+        }
+    }
+
+    // The start of an element moves by delta while its pictures stay: its time controllers that play on have played by so much more.
+    public static void KeepPlayingOn(IEnumerable<Target> targets, MediaTime delta)
+    {
+        foreach ((DrawableTimeController controller, MediaTime played) in targets.Select(target => target.Mapping.PlaysOn(delta))
+                     .OfType<(DrawableTimeController, MediaTime)>().DistinctBy(static entry => entry.Item1))
+        {
+            controller.PlayedDuration.Value += played;
+            if (controller.Speed.GetKeyFrameAnimation() is { } speed) ElementStructureService.ShiftLocalKeyFrames(speed, -delta);
         }
     }
 
