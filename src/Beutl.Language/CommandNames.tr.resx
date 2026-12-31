@@ -284,6 +284,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>Ses düzeyini düşür</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Ses düzeyini eşitle</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>İz maskesini değiştir</value>
   </data>
@@ -304,6 +307,12 @@
   </data>
   <data name="TranscribeAgain" xml:space="preserve">
     <value>Yeniden yazıya dök</value>
+  </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>Altyazı ekle</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>Altyazı şablonunu değiştir</value>
   </data>
   <data name="CutWords" xml:space="preserve">
     <value>Sözcükleri sil</value>

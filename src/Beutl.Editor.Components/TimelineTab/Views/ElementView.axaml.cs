@@ -161,6 +161,7 @@ public sealed partial class ElementView : UserControl
         transcribe.IsVisible = TranscriptTabViewModel.CanOpen(timeline.EditorContext, model);
         autoSplitBySilence.IsVisible = editable && SilenceSplitViewModel.CanAnalyze(viewModel.Scene, model);
         estimateBpm.IsVisible = editable && BpmEstimateService.CanAnalyze(model);
+        levelVolumeMenu.IsVisible = timeline.CanLevelVolume(model);
         detectCuts.IsVisible = editable && CutDetectionViewModel.CanAnalyze(viewModel.Scene, model);
         change2OriginalDuration.IsVisible = editable && viewModel.HasOriginalDuration();
         addMarker.IsVisible = editable && !several;
@@ -250,13 +251,28 @@ public sealed partial class ElementView : UserControl
     private void Transcribe_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is ElementViewModel viewModel)
-            TranscriptTabViewModel.Open(viewModel.Timeline.EditorContext);
+            TranscriptTabViewModel.Open(viewModel.Timeline.EditorContext, viewModel.Model);
     }
 
     private void AutoSplitBySilence_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is ElementViewModel { IsEditable.Value: true } viewModel)
             SilenceSplitTabViewModel.Open(viewModel.Timeline.EditorContext, viewModel.Model);
+    }
+
+    private void LevelVolumeToElement_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel) viewModel.Timeline.LevelVolume(viewModel.Model, toAverage: false);
+    }
+
+    private void LevelVolumeToAverage_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel) viewModel.Timeline.LevelVolume(viewModel.Model, toAverage: true);
+    }
+
+    private void OpenVolumeLevels_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel) viewModel.Timeline.OpenVolumeLevels(viewModel.Model, toValue: true);
     }
 
     private void DetectCuts_Click(object? sender, RoutedEventArgs e)

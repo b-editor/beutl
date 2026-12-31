@@ -153,6 +153,16 @@ public sealed partial class SchemaGenerator
                 ExampleTypes(typeof(LinearGradientBrush), typeof(GradientStop), typeof(FilterEffectGroup), typeof(Blur), typeof(Brightness)),
                 ["targeted", "gradient", "effect"]),
             new ExampleSpec(
+                CreateSceneInputsExample(),
+                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject],
+                ExampleTypes(typeof(Element), typeof(SceneInput), typeof(TextBlock), typeof(RectShape), typeof(SolidColorBrush)),
+                ["targeted", "scene", "inputs", "link", "reuse", "new-object"]),
+            new ExampleSpec(
+                CreatePlacedSceneExample(),
+                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject],
+                ExampleTypes(typeof(Element), typeof(SceneDrawable), typeof(SceneSound), typeof(SceneInputValue)),
+                ["targeted", "scene", "inputs", "placement", "reuse", "new-object"]),
+            new ExampleSpec(
                 CreateHtmlClipExample(),
                 [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject],
                 ExampleTypes(typeof(Element), typeof(HtmlClip)),

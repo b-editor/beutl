@@ -2060,6 +2060,84 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="EstimateBpmMenu" xml:space="preserve">
     <value>估算 BPM…</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>统一音量</value>
+  </data>
+  <data name="LevelVolume_ToElement" xml:space="preserve">
+    <value>匹配此元素</value>
+  </data>
+  <data name="LevelVolume_ToAverage" xml:space="preserve">
+    <value>匹配平均值</value>
+  </data>
+  <data name="LevelVolume_ToValue" xml:space="preserve">
+    <value>指定数值…</value>
+  </data>
+  <data name="LevelVolume_Measuring" xml:space="preserve">
+    <value>正在测量音量 {0}</value>
+  </data>
+  <data name="LevelVolume_Done" xml:space="preserve">
+    <value>已统一音量</value>
+  </data>
+  <data name="LevelVolume_DoneWithLimiter" xml:space="preserve">
+    <value>已统一音量（为 {0} 个元素添加了限制器）</value>
+  </data>
+  <data name="LevelVolume_Skipped" xml:space="preserve">
+    <value>{0}。{1} 个未更改</value>
+  </data>
+  <data name="LevelVolume_Even" xml:space="preserve">
+    <value>音量已经一致</value>
+  </data>
+  <data name="LevelVolume_Failed" xml:space="preserve">
+    <value>无法统一音量</value>
+  </data>
+  <data name="LevelVolume_List" xml:space="preserve">
+    <value>列表</value>
+  </data>
+  <data name="LevelVolume_Basis" xml:space="preserve">
+    <value>基准</value>
+  </data>
+  <data name="LevelVolume_Average" xml:space="preserve">
+    <value>平均</value>
+  </data>
+  <data name="LevelVolume_Value" xml:space="preserve">
+    <value>数值</value>
+  </data>
+  <data name="LevelVolume_Element_Tip" xml:space="preserve">
+    <value>匹配右键单击的元素</value>
+  </data>
+  <data name="LevelVolume_Average_Tip" xml:space="preserve">
+    <value>匹配所选元素的平均值</value>
+  </data>
+  <data name="LevelVolume_Value_Tip" xml:space="preserve">
+    <value>匹配 LUFS 数值</value>
+  </data>
+  <data name="LevelVolume_Target" xml:space="preserve">
+    <value>目标</value>
+  </data>
+  <data name="LevelVolume_Media" xml:space="preserve">
+    <value>素材</value>
+  </data>
+  <data name="LevelVolume_Elements" xml:space="preserve">
+    <value>元素</value>
+  </data>
+  <data name="LevelVolume_Current" xml:space="preserve">
+    <value>当前</value>
+  </data>
+  <data name="LevelVolume_Change" xml:space="preserve">
+    <value>更改</value>
+  </data>
+  <data name="LevelVolume_ElementCount" xml:space="preserve">
+    <value>{0} 个元素</value>
+  </data>
+  <data name="LevelVolume_AddsLimiter" xml:space="preserve">
+    <value>为超过 0 dB 的元素添加限制器</value>
+  </data>
+  <data name="LevelVolume_Apply" xml:space="preserve">
+    <value>应用</value>
+  </data>
+  <data name="LevelVolume_Select" xml:space="preserve">
+    <value>请在时间轴上选择两个或更多有声音的元素，然后从右键菜单中选择“统一音量”</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>正在分析元素的音频…</value>
   </data>
@@ -5136,6 +5214,18 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>无法在此处恢复这些词。请改用“撤销”。</value>
+  </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>添加字幕</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>为每句话添加一个文本。之后删除或修改词语时，字幕也会随之更改。</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>字幕模板</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>要转录的图层</value>
   </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} 秒</value>

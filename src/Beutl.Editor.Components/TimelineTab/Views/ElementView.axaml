@@ -168,6 +168,19 @@
                                      usage:UsageTracking.Feature="Timeline.EstimateBpm"
                                      Click="EstimateBpm_Click"
                                      Text="{x:Static lang:Strings.EstimateBpmMenu}" />
+                <!--  To the loudness of the element that was clicked, or of all that are selected.  -->
+                <ui:FAMenuFlyoutSubItem x:Name="levelVolumeMenu" Text="{x:Static lang:Strings.LevelVolume}">
+                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.LevelVolumeToElement"
+                                         Click="LevelVolumeToElement_Click"
+                                         Text="{x:Static lang:Strings.LevelVolume_ToElement}" />
+                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.LevelVolumeToAverage"
+                                         Click="LevelVolumeToAverage_Click"
+                                         Text="{x:Static lang:Strings.LevelVolume_ToAverage}" />
+                    <ui:FAMenuFlyoutSeparator />
+                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.OpenVolumeLevels"
+                                         Click="OpenVolumeLevels_Click"
+                                         Text="{x:Static lang:Strings.LevelVolume_ToValue}" />
+                </ui:FAMenuFlyoutSubItem>
                 <ui:FAMenuFlyoutItem x:Name="detectCuts"
                                      usage:UsageTracking.Feature="Timeline.DetectCuts"
                                      Click="DetectCuts_Click"
@@ -574,6 +587,23 @@
                          Fill="{Binding AgentMark.Value.Brush}"
                          IsVisible="{Binding !AgentMark.Value.IsLatest, FallbackValue=False}" />
             </Panel>
+
+            <!--  What the notice of the timeline says of this element, over its waveform.  -->
+            <Border x:Name="noticeLabel"
+                    Height="21"
+                    Padding="7,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Background="#F2F2F2"
+                    CornerRadius="3"
+                    IsHitTestVisible="False"
+                    IsVisible="{Binding NoticeLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock VerticalAlignment="Center"
+                           FontSize="12"
+                           FontWeight="Medium"
+                           Foreground="#111111"
+                           Text="{Binding NoticeLabel.Value}" />
+            </Border>
 
             <!--  The edges that the chosen edit point moves, over the border.  -->
             <v:ElementEdgeMarks x:Name="edgeMarks"

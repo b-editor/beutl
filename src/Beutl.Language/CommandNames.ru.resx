@@ -284,6 +284,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>Снизить громкость</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Выровнять громкость</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Изменить трекинг-маску</value>
   </data>
@@ -304,6 +307,12 @@
   </data>
   <data name="TranscribeAgain" xml:space="preserve">
     <value>Расшифровать заново</value>
+  </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>Добавить субтитры</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>Изменить шаблон субтитров</value>
   </data>
   <data name="CutWords" xml:space="preserve">
     <value>Удалить слова</value>

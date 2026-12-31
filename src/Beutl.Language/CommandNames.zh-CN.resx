@@ -284,6 +284,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>降低音量</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>统一音量</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>更改轨道遮罩</value>
   </data>
@@ -304,6 +307,12 @@
   </data>
   <data name="TranscribeAgain" xml:space="preserve">
     <value>重新转录</value>
+  </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>添加字幕</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>更改字幕模板</value>
   </data>
   <data name="CutWords" xml:space="preserve">
     <value>删除词语</value>

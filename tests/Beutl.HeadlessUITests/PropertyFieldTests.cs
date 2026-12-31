@@ -132,9 +132,15 @@ public sealed class PropertyFieldTests
     }
 
     [AvaloniaTest]
-    public void A_text_stands_for_values_that_differ_until_the_field_is_edited()
+    [TestCase("")]
+    [TestCase("multiline")]
+    [TestCase("multiline named")]
+    public void A_text_stands_for_values_that_differ_until_the_field_is_edited(string classes)
     {
-        var editor = new NumberEditor<float> { Header = "Width", Value = 100 };
+        StringEditorBase editor = classes == ""
+            ? new NumberEditor<float> { Header = "Width", Value = 100 }
+            : new StringEditor { Header = "Name", Text = "Hanako", EditorStyle = PropertyEditorStyle.Field };
+        editor.Classes.AddRange(classes.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         PropertyFieldPanel.SetMixedText(editor, "Mixed");
         using var host = new FieldHost(editor, 200);
         TextBox box = Boxes(editor).Single();

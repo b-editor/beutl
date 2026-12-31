@@ -284,6 +284,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>Abbassa volume</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Uniforma volume</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Cambia track matte</value>
   </data>
@@ -304,6 +307,12 @@
   </data>
   <data name="TranscribeAgain" xml:space="preserve">
     <value>Trascrivi di nuovo</value>
+  </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>Aggiungi sottotitoli</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>Cambia modello di sottotitoli</value>
   </data>
   <data name="CutWords" xml:space="preserve">
     <value>Elimina parole</value>

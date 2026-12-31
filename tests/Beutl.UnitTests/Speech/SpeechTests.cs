@@ -22,6 +22,37 @@ public class SpeechTests
         => Assert.That(string.Join(' ', JapanesePhonemes.FromKana(kana).Select(static id => JapanesePhonemes.Names[id])), Is.EqualTo(sounds));
 
     [Test]
+    public void Resampling_KeepsWhatTheModelsHear_AndLeavesOutWhatWouldFoldIntoIt()
+    {
+        float[] heard = SpeechResampler.Resample(CreateTone(1000, 48000, 0.5), 48000);
+        float[] tooHigh = SpeechResampler.Resample(CreateTone(12000, 48000, 0.5), 48000);
+
+        float[] expected = CreateTone(1000, SpeechFeatures.SampleRate, 0.5);
+        Assert.That(heard, Has.Length.EqualTo(expected.Length));
+        // The ends have nothing on their other side.
+        Assert.That(heard[100..^100], Is.EqualTo(expected[100..^100]).Within(0.01f));
+        Assert.That(tooHigh[100..^100].Max(MathF.Abs), Is.LessThan(0.01f));
+    }
+
+    [Test]
+    public void Features_TellLowFromHigh_InEveryTenMilliseconds()
+    {
+        float[] features = SpeechFeatures.Compute(
+            [.. CreateTone(400, SpeechFeatures.SampleRate, 0.5), .. CreateTone(3000, SpeechFeatures.SampleRate, 0.5)], out int frames);
+
+        Assert.That(frames, Is.EqualTo(100));
+        float[] first = [.. Enumerable.Range(0, SpeechFeatures.Bands).Select(band => features.AsSpan(band * frames + 5, 40).ToArray().Average())];
+        int low = Array.IndexOf(first, first.Max());
+        int high = Array.IndexOf(first, first.Min());
+        Assert.That(low, Is.LessThan(high), "the band of the first tone is below that of the second one");
+        // Each band is measured against itself.
+        Assert.That(features.AsSpan(low * frames, frames).ToArray().Average(), Is.Zero.Within(0.001));
+    }
+
+    private static float[] CreateTone(double frequency, int rate, double seconds)
+        => [.. Enumerable.Range(0, (int)(rate * seconds)).Select(i => (float)Math.Sin(2 * Math.PI * frequency * i / rate) * 0.5f)];
+
+    [Test]
     public void Path_FindsWhereEachSoundIs_AlsoTheSameOneTwice()
     {
         // No sound, 1, 1, no sound, 1, 2, and no sound again.
@@ -106,12 +137,16 @@ public class SpeechTests
         {
             Transcript transcript = Transcript.Empty.With(new SpeechRange(0, 3.5), [new("えーと、", 0, 0.5, IsFiller: true), new("晴れ", 1, 2)])
                 .WithCut(new SpeechRange(0, 1));
+            var subtitle = new SpeechSubtitle(Guid.NewGuid(), [Guid.NewGuid()], 1, 2, "晴れ", 1.2, 5, "template");
+            transcript = transcript with { Subtitles = [subtitle] };
             TranscriptFiles.Write(project, "key", transcript);
 
             Transcript read = TranscriptFiles.Read(project, "key")!;
             Assert.That(read.Words, Is.EqualTo(transcript.Words));
             Assert.That(read.Ranges, Is.EqualTo(transcript.Ranges));
             Assert.That(read.Cuts, Is.EqualTo(transcript.Cuts));
+            Assert.That(read.Subtitles.Single() with { Elements = subtitle.Elements }, Is.EqualTo(subtitle));
+            Assert.That(read.Subtitles.Single().Elements, Is.EqualTo(subtitle.Elements));
 
             string file = Directory.GetFiles(Path.Combine(project, ".beutl", "transcripts")).Single();
             foreach (string damaged in new[]

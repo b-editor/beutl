@@ -284,6 +284,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>Giảm âm lượng</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Cân bằng âm lượng</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Đổi track matte</value>
   </data>
@@ -304,6 +307,12 @@
   </data>
   <data name="TranscribeAgain" xml:space="preserve">
     <value>Chép lời lại</value>
+  </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>Thêm phụ đề</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>Đổi mẫu phụ đề</value>
   </data>
   <data name="CutWords" xml:space="preserve">
     <value>Xóa từ</value>

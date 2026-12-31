@@ -284,6 +284,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>음량 낮추기</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>음량 맞추기</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>트랙 매트 변경</value>
   </data>
@@ -304,6 +307,12 @@
   </data>
   <data name="TranscribeAgain" xml:space="preserve">
     <value>다시 받아쓰기</value>
+  </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>자막 추가</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>자막 템플릿 변경</value>
   </data>
   <data name="CutWords" xml:space="preserve">
     <value>말 삭제</value>

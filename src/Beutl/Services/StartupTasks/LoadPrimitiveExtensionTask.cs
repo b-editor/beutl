@@ -32,6 +32,7 @@ using Beutl.Editor.Components.TranscriptTab;
 using Beutl.Editor.Components.TransitionTab;
 using Beutl.Editor.Components.UndisplayableDataTab;
 using Beutl.Editor.Components.VersionControlTab;
+using Beutl.Editor.Components.VolumeLevelsTab;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Logging;
 using Beutl.Services.PrimitiveImpls;
@@ -85,6 +86,7 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         TransitionTabExtension.Instance,
         SilenceSplitTabExtension.Instance,
         CutDetectionTabExtension.Instance,
+        VolumeLevelsTabExtension.Instance,
         TranscriptTabExtension.Instance,
         VersionControlTabExtension.Instance,
         MissingMediaTabExtension.Instance,
