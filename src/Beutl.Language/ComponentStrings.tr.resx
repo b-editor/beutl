@@ -43,6 +43,7 @@
   <data name="Node_Purpose" xml:space="preserve"><value>Yapay zekâ ajanlarını çalıştırır</value></data>
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Arka planı kaldıran ve konuşmayı yazıya döken modelleri çalıştırır</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Arka planı kaldırmak için kişileri ve nesneleri bulur</value></data>
+  <data name="Rife_Purpose" xml:space="preserve"><value>Yavaş bir videonun ara karelerini oluşturur</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Arka plan kaldırılırken seçtiğiniz nesneleri takip eder</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>Metinle kurgu için Japoncayı yazıya döker</value></data>
   <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>Metinle kurgu için Japonca dışındaki 13 dili yazıya döker</value></data>

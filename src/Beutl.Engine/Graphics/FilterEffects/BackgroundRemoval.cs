@@ -166,26 +166,13 @@ public sealed partial class BackgroundRemoval : FilterEffect
         {
             _cancellationToken = context.CancellationToken;
             IBackgroundMatteProvider? provider = context.Decoders?.BackgroundMattes;
-            string? folder = FindProjectFolder(obj);
+            string? folder = Media.ProjectFolder.Find(obj);
             if (!ReferenceEquals(provider, _provider) || folder != _folder)
             {
                 _provider = provider;
                 _folder = folder;
                 Version++;
             }
-        }
-
-        // The folder of the outermost file that the effect is saved in, which is the project's, or a scene's that is open on its own.
-        private static string? FindProjectFolder(BackgroundRemoval effect)
-        {
-            string? folder = null;
-            for (IHierarchical? item = effect; item != null; item = item.HierarchicalParent)
-            {
-                if (item is CoreObject { Uri: { IsFile: true } uri })
-                    folder = Path.GetDirectoryName(uri.LocalPath);
-            }
-
-            return folder;
         }
 
         // The folder that the mattes are kept with.
@@ -218,7 +205,7 @@ public sealed partial class BackgroundRemoval : FilterEffect
             BackgroundMatte? matte = null;
             if (_picture is { } picture)
             {
-                matte = provider.FindForFile(picture.Frame, request);
+                matte = Find(provider, picture, request);
                 if (matte == null)
                     return;
             }
@@ -228,6 +215,21 @@ public sealed partial class BackgroundRemoval : FilterEffect
                 Apply,
                 static (_, bounds) => bounds,
                 CustomFilterEffectOptions.KeepsPlacement);
+        }
+
+        private static BackgroundMatte? Find(
+            IBackgroundMatteProvider provider, in BackgroundRemovalRenderNode.Picture picture, in BackgroundMatteRequest request)
+        {
+            // A picture that is made of two frames has a matte that is made of theirs, in the same way.
+            if (picture is { Interpolation: { Moment: { Phase: > 0 } moment } interpolation, Video: { } video }
+                && provider.FindForFile(picture.Frame with { Index = moment.Frame }, request) is { } before
+                && provider.FindForFile(picture.Frame with { Index = moment.Frame + 1 }, request) is { } after
+                && video.InterpolateMatte(interpolation, request.Waits, before, after) is { } between)
+            {
+                return between;
+            }
+
+            return provider.FindForFile(picture.Frame, request);
         }
     }
 }

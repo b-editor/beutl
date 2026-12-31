@@ -58,6 +58,9 @@
   <data name="BackgroundRemovalRow" xml:space="preserve">
     <value>Xóa nền: {0}</value>
   </data>
+  <data name="FrameInterpolationRow" xml:space="preserve">
+    <value>Nội suy khung hình: {0}</value>
+  </data>
   <data name="QueuedAnalysis" xml:space="preserve">
     <value>Đang xếp hàng</value>
   </data>

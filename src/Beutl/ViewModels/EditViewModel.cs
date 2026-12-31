@@ -6,6 +6,7 @@ using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.BackgroundMattes;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.MediaAnalysis;
 using Beutl.Editor.Components.MissingMediaTab;
 using Beutl.Editor.Observers;
 using Beutl.Graphics.Rendering;
@@ -42,6 +43,7 @@ public sealed partial class EditViewModel
     private readonly HistoryMutationPlaybackGuard _historyMutationPlaybackGuard = new();
     // Null where the host has no model that removes backgrounds.
     private readonly BackgroundRemovalSession? _backgroundRemoval;
+    private readonly FrameInterpolationSession? _frameInterpolation;
 
     private readonly CompositeDisposable _disposables = [];
     private readonly Beutl.Media.FontManager _fonts;
@@ -218,6 +220,15 @@ public sealed partial class EditViewModel
                 .Sample(TimeSpan.FromMilliseconds(250)));
         }
 
+        // The same for the frames between those of a slow video.
+        if (decoders.FrameInterpolation is { } interpolation)
+        {
+            drawAgain = drawAgain.Merge(Observable
+                .FromEventPattern(handler => interpolation.FrameAdded += handler, handler => interpolation.FrameAdded -= handler)
+                .Select(_ => System.Reactive.Unit.Default)
+                .Sample(TimeSpan.FromMilliseconds(250)));
+        }
+
         drawAgain
             .ObserveOnUIDispatcher()
             .Subscribe(_ =>
@@ -261,6 +272,14 @@ public sealed partial class EditViewModel
         {
             _backgroundRemoval = new BackgroundRemovalSession(
                     Scene, analyzer, this.GetRequiredService<SceneRenderServices>(), observer.Operations, _editorClock.CurrentTime)
+                .DisposeWith(_disposables);
+        }
+
+        // And the slow videos whose frames are interpolated.
+        if (decoders.FrameInterpolation is Beutl.Matting.Interpolation.FrameInterpolationService slow)
+        {
+            _frameInterpolation = new FrameInterpolationSession(
+                    Scene, slow, this.GetRequiredService<SceneRenderServices>(), observer.Operations, _editorClock.CurrentTime)
                 .DisposeWith(_disposables);
         }
         HistoryManager = new HistoryManager(sequenceGenerator);

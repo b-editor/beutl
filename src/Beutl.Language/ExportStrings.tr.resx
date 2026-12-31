@@ -263,6 +263,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>Arka planlar analiz ediliyor {0}</value>
   </data>
+  <data name="AnalyzingMotion" xml:space="preserve">
+    <value>Hareket analiz ediliyor {0}</value>
+  </data>
   <data name="MeasuringSound" xml:space="preserve">
     <value>Ses ölçülüyor {0}</value>
   </data>
@@ -271,6 +274,12 @@
   </data>
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>“{0}” ve diğerlerinin arka plan kaldırma analizi tamamlanmadı. Dışa aktarmadan önce analiz edilir.</value>
+  </data>
+  <data name="FrameInterpolationPending" xml:space="preserve">
+    <value>“{0}” öğesinin kare enterpolasyonu analizi tamamlanmadı. Dışa aktarmadan önce analiz edilir.</value>
+  </data>
+  <data name="FrameInterpolationPendingMany" xml:space="preserve">
+    <value>“{0}” ve diğerlerinin kare enterpolasyonu analizi tamamlanmadı. Dışa aktarmadan önce analiz edilir.</value>
   </data>
   <data name="VoiceModelPending" xml:space="preserve">
     <value>“{0}” öğesinin gürültü azaltma modeli henüz yok. Dışa aktarmadan önce indirilir.</value>

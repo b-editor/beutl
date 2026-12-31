@@ -1063,7 +1063,7 @@ public sealed partial class ElementPanelTests
                 AvaPoint? now = Avalonia.VisualExtensions.TranslatePoint(item, default, Panel.Window);
                 bool isQuiet = Session(Panel).IsSettled && Model(Panel).Row.Value?.Action != BackgroundRemovalAction.Stop
                     && Session(Panel).GetActivities().All(activity
-                        => activity.Status.State is not (BackgroundMatteAnalysisState.Running or BackgroundMatteAnalysisState.Waiting));
+                        => activity.State is not (MediaAnalysisState.Running or MediaAnalysisState.Waiting));
                 still = isQuiet && now == place ? still + 1 : 0;
                 place = now;
                 return still >= 2;

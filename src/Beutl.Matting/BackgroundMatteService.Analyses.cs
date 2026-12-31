@@ -100,7 +100,7 @@ public sealed partial class BackgroundMatteService
         // The content of the file as whoever draws it or exports it has seen it last.
         public string? SeenSource { get; set; }
 
-        public BackgroundMatteFailure? Failure { get; set; }
+        public MediaAnalysisFailure? Failure { get; set; }
 
         // The missing frames as the status gives them, until they change.
         public MatteFrameSet? MissingSet { get; set; }
@@ -510,7 +510,7 @@ public sealed partial class BackgroundMatteService
 
     // Under _lock.
     private static void Fail(Analysis analysis, in MatteModelDownload download)
-        => analysis.Failure = new BackgroundMatteFailure(
+        => analysis.Failure = new MediaAnalysisFailure(
             download.Failure, download.Failure?.Message ?? "The model that finds the subjects could not be installed.");
 
     private void OnDownloadChanged()
@@ -550,18 +550,18 @@ public sealed partial class BackgroundMatteService
             TimeSpan? remaining = step is { } following && (each ?? (uncorrected == count ? 0 : null)) is { } making
                 ? TimeSpan.FromSeconds((making * (count - uncorrected)) + (following * uncorrected))
                 : null;
-            BackgroundMatteAnalysisState state = analysis switch
+            MediaAnalysisState state = analysis switch
             {
-                { Failure: not null } => BackgroundMatteAnalysisState.Failed,
-                { IsPrepared: true } when count == 0 && analysis.Unexamined.Count == 0 => BackgroundMatteAnalysisState.Done,
-                { IsStopped: true } when !analysis.IsUrgent => BackgroundMatteAnalysisState.Stopped,
-                _ when analysis == _current => BackgroundMatteAnalysisState.Running,
-                _ when analysis == _installing => BackgroundMatteAnalysisState.Installing,
+                { Failure: not null } => MediaAnalysisState.Failed,
+                { IsPrepared: true } when count == 0 && analysis.Unexamined.Count == 0 => MediaAnalysisState.Done,
+                { IsStopped: true } when !analysis.IsUrgent => MediaAnalysisState.Stopped,
+                _ when analysis == _current => MediaAnalysisState.Running,
+                _ when analysis == _installing => MediaAnalysisState.Installing,
                 // The preview's requests come first, so the one that is next may not have been looked at yet.
-                _ when _current == null && _installing == null && analysis == FindNext() => BackgroundMatteAnalysisState.Running,
-                _ => BackgroundMatteAnalysisState.Waiting,
+                _ when _current == null && _installing == null && analysis == FindNext() => MediaAnalysisState.Running,
+                _ => MediaAnalysisState.Waiting,
             };
-            MatteModelDownload download = state == BackgroundMatteAnalysisState.Installing && analysis.Needed is { } installing
+            MatteModelDownload download = state == MediaAnalysisState.Installing && analysis.Needed is { } installing
                 ? _models.GetDownload(installing)
                 : MatteModelDownload.Ready;
             return new BackgroundMatteAnalysisStatus(
@@ -679,7 +679,7 @@ public sealed partial class BackgroundMatteService
         if (sources == null)
         {
             lock (_lock)
-                analysis.Failure = new BackgroundMatteFailure(null, "The subjects of a file cannot be looked for.");
+                analysis.Failure = new MediaAnalysisFailure(null, "The subjects of a file cannot be looked for.");
             Changed();
             return true;
         }
@@ -1000,7 +1000,7 @@ public sealed partial class BackgroundMatteService
         if (analysis.Sources!.Anchors != null && !_models.HasTracker)
         {
             lock (_lock)
-                analysis.Failure = new BackgroundMatteFailure(null, "This computer cannot follow picked subjects.");
+                analysis.Failure = new MediaAnalysisFailure(null, "This computer cannot follow picked subjects.");
             changed = true;
             return false;
         }
@@ -1193,7 +1193,7 @@ public sealed partial class BackgroundMatteService
             if (analysis.Sources?.Own(frame) != file)
                 return;
 
-            analysis.Failure = new BackgroundMatteFailure(null, message);
+            analysis.Failure = new MediaAnalysisFailure(null, message);
             if (_current == analysis)
                 _current = null;
         }

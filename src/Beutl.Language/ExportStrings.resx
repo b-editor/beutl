@@ -263,6 +263,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>Analyzing backgrounds {0}</value>
   </data>
+  <data name="AnalyzingMotion" xml:space="preserve">
+    <value>Analyzing motion {0}</value>
+  </data>
   <data name="MeasuringSound" xml:space="preserve">
     <value>Measuring the sound {0}</value>
   </data>
@@ -271,6 +274,12 @@
   </data>
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>Background removal of “{0}” and others has not finished analyzing. They are analyzed before the export.</value>
+  </data>
+  <data name="FrameInterpolationPending" xml:space="preserve">
+    <value>Frame interpolation of “{0}” has not finished analyzing. It is analyzed before the export.</value>
+  </data>
+  <data name="FrameInterpolationPendingMany" xml:space="preserve">
+    <value>Frame interpolation of “{0}” and others has not finished analyzing. They are analyzed before the export.</value>
   </data>
   <data name="VoiceModelPending" xml:space="preserve">
     <value>The model for the noise reduction of “{0}” is not there yet. It is downloaded before the export.</value>

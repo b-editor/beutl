@@ -31,7 +31,11 @@ public readonly record struct BackgroundMatteWanted(BackgroundMatteSubject Subje
 /// <param name="DownloadedBytes">What has arrived of the model that is downloaded first.</param>
 /// <param name="DownloadSize">The size of that download, or <see langword="null"/> while nothing is downloaded.</param>
 public readonly record struct BackgroundMattePreparationProgress(
-    int MadeFrames, int WantedFrames, TimeSpan? Remaining = null, long DownloadedBytes = 0, long? DownloadSize = null);
+    int MadeFrames, int WantedFrames, TimeSpan? Remaining = null, long DownloadedBytes = 0, long? DownloadSize = null)
+{
+    // Whether the motion in slow videos is meant, which is prepared before a render as well, and not mattes.
+    internal bool IsMotion { get; init; }
+}
 
 /// <summary>
 /// A <see cref="IBackgroundMatteProvider"/> that can make the mattes of a render that writes its output before the render draws, so that

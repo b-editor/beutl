@@ -24,6 +24,9 @@
   <data name="BackgroundRemovalRow" xml:space="preserve">
     <value>背景除去　{0}</value>
   </data>
+  <data name="FrameInterpolationRow" xml:space="preserve">
+    <value>フレーム補間　{0}</value>
+  </data>
   <data name="QueuedAnalysis" xml:space="preserve">
     <value>順番待ち</value>
   </data>

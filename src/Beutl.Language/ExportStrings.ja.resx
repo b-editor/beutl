@@ -263,6 +263,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>背景を解析中 {0}</value>
   </data>
+  <data name="AnalyzingMotion" xml:space="preserve">
+    <value>動きを解析中 {0}</value>
+  </data>
   <data name="MeasuringSound" xml:space="preserve">
     <value>音声を測定中 {0}</value>
   </data>
@@ -271,6 +274,12 @@
   </data>
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>「{0}」などの背景除去の解析が残っています。書き出しの前に解析します。</value>
+  </data>
+  <data name="FrameInterpolationPending" xml:space="preserve">
+    <value>「{0}」のフレーム補間の解析が残っています。書き出しの前に解析します。</value>
+  </data>
+  <data name="FrameInterpolationPendingMany" xml:space="preserve">
+    <value>「{0}」などのフレーム補間の解析が残っています。書き出しの前に解析します。</value>
   </data>
   <data name="VoiceModelPending" xml:space="preserve">
     <value>「{0}」のノイズ除去のモデルがまだありません。書き出しの前にダウンロードします。</value>

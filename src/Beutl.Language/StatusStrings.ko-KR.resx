@@ -24,6 +24,9 @@
   <data name="BackgroundRemovalRow" xml:space="preserve">
     <value>배경 제거: {0}</value>
   </data>
+  <data name="FrameInterpolationRow" xml:space="preserve">
+    <value>프레임 보간: {0}</value>
+  </data>
   <data name="QueuedAnalysis" xml:space="preserve">
     <value>대기 중</value>
   </data>

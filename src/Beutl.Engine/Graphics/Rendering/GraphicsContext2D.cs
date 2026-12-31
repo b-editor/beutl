@@ -4,6 +4,7 @@ using Beutl.Graphics.Effects;
 using Beutl.Graphics.Transformation;
 using Beutl.Logging;
 using Beutl.Media;
+using Beutl.Media.Interpolation;
 using Beutl.Media.Source;
 using Beutl.Media.TextFormatting;
 using Microsoft.Extensions.Logging;
@@ -294,17 +295,22 @@ public sealed class GraphicsContext2D(
 
     public void DrawVideoSource(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen,
         VideoTransferInterpretation interpretation)
+        => DrawVideoSource(source, frame, null, fill, pen, interpretation);
+
+    // frame is the one nearest to the moment of interpolation.
+    internal void DrawVideoSource(VideoSource.Resource source, int frame, VideoInterpolation? interpolation, Brush.Resource? fill,
+        Pen.Resource? pen, VideoTransferInterpretation interpretation)
         => DrawNode(
-            (Source: source, Frame: frame, Fill: fill, Pen: pen, Interpretation: interpretation),
+            (Source: source, Frame: frame, Interpolation: interpolation, Fill: fill, Pen: pen, Interpretation: interpretation),
             static p =>
             {
                 ThrowIfUnusable(p.Source, p.Fill, p.Pen, nameof(source));
-                return new VideoSourceRenderNode(p.Source, p.Frame, p.Fill, p.Pen, p.Interpretation);
+                return new VideoSourceRenderNode(p.Source, p.Frame, p.Fill, p.Pen, p.Interpretation) { Interpolation = p.Interpolation };
             },
             static (node, p) =>
             {
                 ThrowIfUnusable(p.Source, p.Fill, p.Pen, nameof(source));
-                return node.Update(p.Source, p.Frame, p.Fill, p.Pen, p.Interpretation);
+                return node.Update(p.Source, p.Frame, p.Interpolation, p.Fill, p.Pen, p.Interpretation);
             });
 
     public void DrawEllipse(Rect rect, Brush.Resource? fill, Pen.Resource? pen)

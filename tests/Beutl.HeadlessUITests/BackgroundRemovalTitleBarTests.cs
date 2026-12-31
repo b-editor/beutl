@@ -28,8 +28,8 @@ public sealed class BackgroundRemovalTitleBarTests
         TitleBarStatusViewModel status = TestShell.MainViewModel.Status;
         // Part of the first one. The preview asks for the frames at the playhead of both before the analyses go on.
         host.Models.Allow(33);
-        await WaitAsync(() => status.BackgroundRemovals is [{ Status.Value: var first }, _] && first.Contains("・残り約")
-            && status.BackgroundRemovals[0].Ratio.Value > 0.3);
+        await WaitAsync(() => status.Analyses is [{ Status.Value: var first }, _] && first.Contains("・残り約")
+            && status.Analyses[0].Ratio.Value > 0.3);
 
         var view = new TitleBarStatusView { DataContext = status };
         var window = new Window { Content = view, Width = 400, Height = 800 };
@@ -43,20 +43,20 @@ public sealed class BackgroundRemovalTitleBarTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(status.BackgroundRemovals.Select(row => row.Title.Value),
+                Assert.That(status.Analyses.Select(row => row.Title.Value),
                     Is.EqualTo(new[] { "背景除去　猫とコーヒー", "背景除去　ロゴ" }));
-                Assert.That(status.BackgroundRemovals[0].Status.Value, Does.Match("^[0-9]+%・残り約[0-9]+分$"));
-                Assert.That(status.BackgroundRemovals[1].Status.Value, Is.EqualTo("順番待ち"));
-                Assert.That(status.BackgroundRemovals[0].ShowsProgress.Value, Is.True);
-                Assert.That(status.BackgroundRemovals[1].ShowsProgress.Value, Is.False);
+                Assert.That(status.Analyses[0].Status.Value, Does.Match("^[0-9]+%・残り約[0-9]+分$"));
+                Assert.That(status.Analyses[1].Status.Value, Is.EqualTo("順番待ち"));
+                Assert.That(status.Analyses[0].ShowsProgress.Value, Is.True);
+                Assert.That(status.Analyses[1].ShowsProgress.Value, Is.False);
                 Assert.That(status.Activities.Value.HasFlag(TitleBarActivities.Analysis), Is.True);
                 Assert.That(status.ToolTip.Value, Does.Contain("背景除去　ロゴ: 順番待ち"));
             });
 
-            status.BackgroundRemovals[0].Stop();
-            await WaitAsync(() => status.BackgroundRemovals is [{ Title.Value: "背景除去　ロゴ" }]);
-            status.BackgroundRemovals[0].Stop();
-            await WaitAsync(() => status.BackgroundRemovals.Count == 0);
+            status.Analyses[0].Stop();
+            await WaitAsync(() => status.Analyses is [{ Title.Value: "背景除去　ロゴ" }]);
+            status.Analyses[0].Stop();
+            await WaitAsync(() => status.Analyses.Count == 0);
             Assert.That(status.Activities.Value.HasFlag(TitleBarActivities.Analysis), Is.False);
         }
         finally

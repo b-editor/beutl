@@ -202,8 +202,10 @@ public sealed partial class PropertyFieldsPanel : Panel
         return _nameWidths[name] = PropertyFieldPanel.MeasureName(this, name);
     }
 
-    // A field with nothing to show hides itself, and not the presenter around it.
-    private static bool IsShown(Control child) => child.IsVisible && Content(child).IsVisible;
+    // A field with nothing to show hides itself, and not what is around it.
+    private static bool IsShown(Control child)
+        => child.IsVisible && Content(child) is { IsVisible: true } content
+            && content is not PropertyLinkRow { PresentedControl.IsVisible: false };
 
     // The items control puts each field in a presenter, which makes it the first time it is measured.
     private static Control Content(Control child)

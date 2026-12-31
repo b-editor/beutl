@@ -1,9 +1,7 @@
 ﻿using Beutl.Editor.Services;
-using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Mattes;
-using Beutl.Models;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor;
@@ -17,9 +15,6 @@ internal readonly record struct BackgroundRemovalNeed(BackgroundMatteWanted Want
 /// </summary>
 internal static class BackgroundRemovalPreparation
 {
-    // The frames that are looked at in one go on the render thread, so that the preview is drawn in between.
-    private const int BatchSize = 120;
-
     /// <summary>Makes the mattes of what is rendered, if the host can make them ahead.</summary>
     /// <param name="scene">The scene that is rendered.</param>
     /// <param name="range">The part of the scene that is rendered, in the scene's time; empty for the frame at its start.</param>
@@ -51,64 +46,17 @@ internal static class BackgroundRemovalPreparation
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(services);
 
-        // The scene is walked on the thread that owns it, as the checks of what an export reads are.
-        var mayShow = new Dictionary<Element, bool>(ReferenceEqualityComparer.Instance);
-        bool isAny = await RenderThread.Dispatcher.InvokeAsync(
-            () =>
-            {
-                foreach (Element element in scene.Children)
-                    mayShow[element] = BackgroundRemovalFinder.MayShow(element);
-                return mayShow.ContainsValue(true);
-            },
-            ct: cancellationToken).ConfigureAwait(false);
-        if (!isAny)
-            return [];
-
         Rational rate = frameRate ?? scene.GetFrameRate();
-        var frames = new ExportFrames(scene, range.Start, rate);
-        long count = range.Duration > MediaTime.Zero ? Math.Max(1, ExportRange.FrameCount(scene, range, rate)) : 1;
         var wanted = new Dictionary<BackgroundMatteSubject, (HashSet<int> Frames, Element Element)>();
-        var finder = new BackgroundRemovalFinder(scene, services);
-        try
-        {
-            var elements = new List<Element>();
-            var shots = new List<BackgroundRemovalShot>();
-            for (long batch = 0; batch < count; batch += BatchSize)
+        await ElementShotScan.RunAsync(
+            scene, range, rate, BackgroundRemovalFinder.MayShow, () => new BackgroundRemovalFinder(scene, services, rate),
+            (element, shot) =>
             {
-                long from = batch;
-                long to = Math.Min(count, batch + BatchSize);
-                await RenderThread.Dispatcher.InvokeAsync(
-                    () =>
-                    {
-                        for (long i = from; i < to; i++)
-                        {
-                            // A single frame is at the time that it was asked for.
-                            MediaTime time = range.Duration > MediaTime.Zero ? frames.TimeOf(i) : range.Start;
-                            elements.Clear();
-                            finder.GetDrawnElements(time, elements);
-                            foreach (Element element in elements)
-                            {
-                                if (!mayShow.GetValueOrDefault(element))
-                                    continue;
-
-                                shots.Clear();
-                                finder.Find(element, time, shots, cancellationToken);
-                                foreach (BackgroundRemovalShot shot in shots)
-                                {
-                                    if (!wanted.TryGetValue(shot.Subject, out (HashSet<int> Frames, Element Element) set))
-                                        wanted[shot.Subject] = set = ([], element);
-                                    shot.AddWanted(set.Frames);
-                                }
-                            }
-                        }
-                    },
-                    ct: cancellationToken).ConfigureAwait(false);
-            }
-        }
-        finally
-        {
-            RenderThread.Dispatcher.Dispatch(finder.Dispose);
-        }
+                if (!wanted.TryGetValue(shot.Subject, out (HashSet<int> Frames, Element Element) set))
+                    wanted[shot.Subject] = set = ([], element);
+                shot.AddWanted(set.Frames);
+            },
+            cancellationToken).ConfigureAwait(false);
 
         return
         [

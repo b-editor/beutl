@@ -24,6 +24,7 @@ public sealed class DecoderRegistry
     private Html.IHtmlPageProvider? _htmlPages;
     private Mattes.IBackgroundMatteProvider? _backgroundMattes;
     private Audio.VoiceIsolation.IVoiceIsolationProvider? _voiceIsolation;
+    private Interpolation.IFrameInterpolationProvider? _frameInterpolation;
 
     // Written from the UI thread (ProxyMediaServices construction / ReinitializeStore) and read
     // unsynchronized on background decode threads. Volatile access gives the store-root swap prompt
@@ -60,6 +61,13 @@ public sealed class DecoderRegistry
     {
         get => Volatile.Read(ref _voiceIsolation);
         set => Volatile.Write(ref _voiceIsolation, value);
+    }
+
+    // Makes frames from the motion between those of a video. Null where the host cannot; the video then shows the nearest one.
+    internal Interpolation.IFrameInterpolationProvider? FrameInterpolation
+    {
+        get => Volatile.Read(ref _frameInterpolation);
+        set => Volatile.Write(ref _frameInterpolation, value);
     }
 
     /// <summary>

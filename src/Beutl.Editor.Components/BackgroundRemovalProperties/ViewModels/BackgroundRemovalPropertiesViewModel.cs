@@ -331,7 +331,7 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
         if (status is null) return null;
         if (Describe(status) is { } row) return row;
 
-        return isPicked && status.State == BackgroundMatteAnalysisState.Done && _session.FindFirstHidden(_effect!) is { } time
+        return isPicked && status.State == MediaAnalysisState.Done && _session.FindFirstHidden(_effect!) is { } time
             ? new BackgroundRemovalRow(
                 Format(GraphicsStrings.BackgroundRemoval_Hidden, FormatTime(time)), Mark: BackgroundRemovalMark.Warning,
                 Action: BackgroundRemovalAction.GoToHidden, Target: time)
@@ -367,26 +367,26 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
         double ratio = status.WantedFrames > 0 ? (double)status.MadeFrames / status.WantedFrames : 0;
         return status.State switch
         {
-            BackgroundMatteAnalysisState.Installing => new BackgroundRemovalRow(
+            MediaAnalysisState.Installing => new BackgroundRemovalRow(
                 GraphicsStrings.BackgroundRemoval_Downloading,
                 status.DownloadSize is { } size ? RuntimeComponentText.FormatAmount(status.DownloadedBytes, size) : null,
                 Action: BackgroundRemovalAction.Stop,
                 Progress: status.DownloadSize is > 0 and var total ? Math.Clamp((double)status.DownloadedBytes / total, 0, 1) : null,
                 IsIndeterminate: status.DownloadSize is null or 0),
             // An image takes a few seconds: it has neither a time nor a button to stop it.
-            BackgroundMatteAnalysisState.Running when status.IsStill => new BackgroundRemovalRow(
+            MediaAnalysisState.Running when status.IsStill => new BackgroundRemovalRow(
                 GraphicsStrings.BackgroundRemoval_Analyzing, IsIndeterminate: true),
-            BackgroundMatteAnalysisState.Running => new BackgroundRemovalRow(
+            MediaAnalysisState.Running => new BackgroundRemovalRow(
                 Format(GraphicsStrings.BackgroundRemoval_AnalyzingPercent, percent),
                 status.Remaining is { } remaining ? DescribeRemaining(remaining) : null,
                 Action: BackgroundRemovalAction.Stop,
                 Progress: ratio),
-            BackgroundMatteAnalysisState.Waiting => new BackgroundRemovalRow(
+            MediaAnalysisState.Waiting => new BackgroundRemovalRow(
                 GraphicsStrings.BackgroundRemoval_Waiting, Mark: BackgroundRemovalMark.Waiting),
-            BackgroundMatteAnalysisState.Stopped => new BackgroundRemovalRow(
+            MediaAnalysisState.Stopped => new BackgroundRemovalRow(
                 GraphicsStrings.BackgroundRemoval_Stopped, status.IsStill ? null : $"{percent}%",
                 BackgroundRemovalMark.Stopped, BackgroundRemovalAction.Resume),
-            BackgroundMatteAnalysisState.Failed => status.Failure?.Download is { } download
+            MediaAnalysisState.Failed => status.Failure?.Download is { } download
                 ? new BackgroundRemovalRow(
                     GraphicsStrings.BackgroundRemoval_DownloadFailed, Mark: BackgroundRemovalMark.Failed,
                     Action: BackgroundRemovalAction.Retry, ToolTip: RuntimeComponentText.DescribeFailure(download))

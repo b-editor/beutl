@@ -18,16 +18,19 @@ internal static class ExportFormat
     {
         { Elsewhere: { } step } => Step(step, progress.Remaining),
         { Stage: OutputStage.Waiting } => ExportStrings.Waiting,
-        { Stage: OutputStage.Analyzing } => progress.Remaining is { } left
-            ? string.Format(ExportStrings.PercentAndRemaining, Analyzing(progress.Ratio ?? 0), Time(left))
-            : Analyzing(progress.Ratio ?? 0),
+        { Stage: OutputStage.Analyzing } => Analyzing(ExportStrings.AnalyzingBackgrounds, progress),
+        { Stage: OutputStage.AnalyzingMotion } => Analyzing(ExportStrings.AnalyzingMotion, progress),
         { Stage: OutputStage.Downloading } => $"{GraphicsStrings.BackgroundRemoval_Downloading} {Percent(progress.Ratio ?? 0)}",
         { Stage: OutputStage.Measuring } => string.Format(ExportStrings.MeasuringSound, Percent(progress.Ratio ?? 0)),
         { Stage: OutputStage.Publishing or OutputStage.Published } => ExportStrings.Finishing,
         _ => PercentAndRemaining(progress.Ratio ?? 0, progress.Remaining),
     };
 
-    private static string Analyzing(double ratio) => string.Format(ExportStrings.AnalyzingBackgrounds, Percent(ratio));
+    private static string Analyzing(string format, OutputProgress progress)
+    {
+        string done = string.Format(format, Percent(progress.Ratio ?? 0));
+        return progress.Remaining is { } left ? string.Format(ExportStrings.PercentAndRemaining, done, Time(left)) : done;
+    }
 
     private static string PercentAndRemaining(double ratio, TimeSpan? remaining)
         => remaining is { } time ? string.Format(ExportStrings.PercentAndRemaining, Percent(ratio), Time(time)) : Percent(ratio);

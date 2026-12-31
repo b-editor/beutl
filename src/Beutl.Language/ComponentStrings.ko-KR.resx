@@ -43,6 +43,7 @@
   <data name="Node_Purpose" xml:space="preserve"><value>AI 에이전트 실행</value></data>
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>배경 제거와 받아쓰기 모델을 실행합니다</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>배경 제거를 위해 사람과 사물을 찾습니다</value></data>
+  <data name="Rife_Purpose" xml:space="preserve"><value>느린 동영상의 사이 프레임을 만듭니다</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>배경을 제거할 때 선택한 피사체를 추적합니다</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>일본어를 텍스트로 받아써 텍스트로 편집할 수 있게 합니다</value></data>
   <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>일본어를 제외한 13개 언어를 텍스트로 받아써 텍스트로 편집할 수 있게 합니다</value></data>

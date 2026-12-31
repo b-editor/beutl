@@ -24,6 +24,9 @@
   <data name="BackgroundRemovalRow" xml:space="preserve">
     <value>Eliminación del fondo: {0}</value>
   </data>
+  <data name="FrameInterpolationRow" xml:space="preserve">
+    <value>Interpolación de fotogramas: {0}</value>
+  </data>
   <data name="QueuedAnalysis" xml:space="preserve">
     <value>En cola</value>
   </data>

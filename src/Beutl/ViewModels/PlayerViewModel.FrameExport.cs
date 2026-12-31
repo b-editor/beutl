@@ -228,14 +228,13 @@ public partial class PlayerViewModel
             EditViewModel.GetRequiredService<DecoderRegistry>(),
             CancellationToken.None);
         // The mattes of removed backgrounds are made here as well, as for an export.
+        var services = new SceneRenderServices(
+            EditViewModel.GetRequiredService<Beutl.Media.FontManager>(), EditViewModel.GetRequiredService<DecoderRegistry>());
         using IDisposable? mattes = await BackgroundRemovalPreparation.PrepareAsync(
-            scene,
-            new TimeRange(time, MediaTime.Zero),
-            frameRate: null,
-            new SceneRenderServices(
-                EditViewModel.GetRequiredService<Beutl.Media.FontManager>(), EditViewModel.GetRequiredService<DecoderRegistry>()),
-            progress: null,
-            CancellationToken.None);
+            scene, new TimeRange(time, MediaTime.Zero), frameRate: null, services, progress: null, CancellationToken.None);
+        // And the motion of a slow video is followed.
+        using IDisposable? motion = await FrameInterpolationPreparation.PrepareAsync(
+            scene, new TimeRange(time, MediaTime.Zero), frameRate: null, services, progress: null, CancellationToken.None);
 
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {

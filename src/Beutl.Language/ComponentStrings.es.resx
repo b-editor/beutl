@@ -43,6 +43,7 @@
   <data name="Node_Purpose" xml:space="preserve"><value>Ejecuta los agentes de IA</value></data>
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Ejecuta los modelos que eliminan fondos y transcriben el habla</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Encuentra personas y objetos para eliminar el fondo</value></data>
+  <data name="Rife_Purpose" xml:space="preserve"><value>Crea los fotogramas intermedios de un vídeo lento</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Sigue los sujetos que elige al eliminar el fondo</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>Transcribe el japonés para editar por texto</value></data>
   <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>Transcribe otros 13 idiomas distintos del japonés para editar por texto</value></data>

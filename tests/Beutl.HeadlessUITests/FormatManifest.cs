@@ -11,7 +11,9 @@ using Beutl.Animation;
 using Beutl.Api.Services;
 using Beutl.Engine;
 using Beutl.Extensibility;
+using Beutl.Graphics;
 using Beutl.Graphics.Effects;
+using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Mattes;
 using Beutl.Serialization;
@@ -248,6 +250,8 @@ internal static partial class FormatManifest
                     removal.Subjects.Value = BackgroundRemovalSubjects.Picked;
                     removal.Picks.Value = BackgroundRemovalPicks.Empty.Add(new BackgroundRemovalPick(0, 0.5f, 0.5f, true, 0));
                 }
+                // What a slow video shows between its frames is saved only once it is chosen.
+                if (instance is SourceVideo video) video.FrameInterpolation.Value = FrameInterpolation.Blend;
                 json = CoreSerializer.SerializeToJsonObject((ICoreSerializable)instance);
             }
             catch (Exception ex)

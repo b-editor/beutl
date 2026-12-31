@@ -43,6 +43,7 @@
   <data name="Node_Purpose" xml:space="preserve"><value>Uruchamia agentów AI</value></data>
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Uruchamia modele usuwające tło i transkrybujące mowę</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Znajduje osoby i przedmioty, aby usunąć tło</value></data>
+  <data name="Rife_Purpose" xml:space="preserve"><value>Tworzy klatki pośrednie wolnego wideo</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Śledzi obiekty wybrane przy usuwaniu tła</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>Zapisuje mowę po japońsku, aby montować według tekstu</value></data>
   <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>Zapisuje mowę w 13 językach innych niż japoński, aby montować według tekstu</value></data>

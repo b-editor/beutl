@@ -263,6 +263,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>배경 분석 중 {0}</value>
   </data>
+  <data name="AnalyzingMotion" xml:space="preserve">
+    <value>움직임 분석 중 {0}</value>
+  </data>
   <data name="MeasuringSound" xml:space="preserve">
     <value>소리 측정 중 {0}</value>
   </data>
@@ -271,6 +274,12 @@
   </data>
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>‘{0}’ 등의 배경 제거 분석이 남아 있습니다. 내보내기 전에 분석합니다.</value>
+  </data>
+  <data name="FrameInterpolationPending" xml:space="preserve">
+    <value>‘{0}’의 프레임 보간 분석이 남아 있습니다. 내보내기 전에 분석합니다.</value>
+  </data>
+  <data name="FrameInterpolationPendingMany" xml:space="preserve">
+    <value>‘{0}’ 등의 프레임 보간 분석이 남아 있습니다. 내보내기 전에 분석합니다.</value>
   </data>
   <data name="VoiceModelPending" xml:space="preserve">
     <value>‘{0}’의 노이즈 제거에 필요한 모델이 아직 없습니다. 내보내기 전에 다운로드합니다.</value>

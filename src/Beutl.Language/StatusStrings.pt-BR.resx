@@ -58,6 +58,9 @@
   <data name="BackgroundRemovalRow" xml:space="preserve">
     <value>Remoção de fundo: {0}</value>
   </data>
+  <data name="FrameInterpolationRow" xml:space="preserve">
+    <value>Interpolação de quadros: {0}</value>
+  </data>
   <data name="QueuedAnalysis" xml:space="preserve">
     <value>Na fila</value>
   </data>

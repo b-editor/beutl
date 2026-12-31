@@ -263,6 +263,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>Hintergründe werden analysiert {0}</value>
   </data>
+  <data name="AnalyzingMotion" xml:space="preserve">
+    <value>Bewegung wird analysiert {0}</value>
+  </data>
   <data name="MeasuringSound" xml:space="preserve">
     <value>Ton wird gemessen {0}</value>
   </data>
@@ -271,6 +274,12 @@
   </data>
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>Die Analyse der Hintergrundentfernung für „{0}“ und weitere ist noch nicht abgeschlossen. Sie wird vor dem Export durchgeführt.</value>
+  </data>
+  <data name="FrameInterpolationPending" xml:space="preserve">
+    <value>Die Analyse der Frame-Interpolation für „{0}“ ist noch nicht abgeschlossen. Sie wird vor dem Export durchgeführt.</value>
+  </data>
+  <data name="FrameInterpolationPendingMany" xml:space="preserve">
+    <value>Die Analyse der Frame-Interpolation für „{0}“ und weitere ist noch nicht abgeschlossen. Sie wird vor dem Export durchgeführt.</value>
   </data>
   <data name="VoiceModelPending" xml:space="preserve">
     <value>Das Modell für die Rauschminderung von „{0}“ fehlt noch. Es wird vor dem Export heruntergeladen.</value>

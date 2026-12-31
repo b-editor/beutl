@@ -43,6 +43,7 @@
   <data name="Node_Purpose" xml:space="preserve"><value>运行 AI 代理</value></data>
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>运行移除背景和转录语音的模型</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>查找人物和物体以移除背景</value></data>
+  <data name="Rife_Purpose" xml:space="preserve"><value>生成慢速视频的中间帧</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>跟踪移除背景时选定的主体</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>将日语语音转写为文字，以便按文字剪辑</value></data>
   <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>将日语以外的 13 种语言的语音转写为文字，以便按文字剪辑</value></data>

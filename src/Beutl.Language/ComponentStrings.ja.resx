@@ -43,6 +43,7 @@
   <data name="Node_Purpose" xml:space="preserve"><value>AI エージェントの実行</value></data>
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>背景の除去と文字起こしのモデルを動かします</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>背景除去のために人物や物を見つけます</value></data>
+  <data name="Rife_Purpose" xml:space="preserve"><value>遅い動画のフレームの間を作ります</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>背景除去で選んだ被写体を追いかけます</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>日本語の音声を文字起こしします</value></data>
   <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>日本語以外の13言語の音声を文字起こしします</value></data>

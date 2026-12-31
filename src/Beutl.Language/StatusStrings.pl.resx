@@ -58,6 +58,9 @@
   <data name="BackgroundRemovalRow" xml:space="preserve">
     <value>Usuwanie tła: {0}</value>
   </data>
+  <data name="FrameInterpolationRow" xml:space="preserve">
+    <value>Interpolacja klatek: {0}</value>
+  </data>
   <data name="QueuedAnalysis" xml:space="preserve">
     <value>W kolejce</value>
   </data>

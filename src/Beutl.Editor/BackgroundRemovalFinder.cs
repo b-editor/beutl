@@ -12,22 +12,19 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor;
 
-// A picture of a video, or an image, that an element shows with its background removed.
+// A picture of a video, or an image, that an element shows with its background removed. IsBetween is whether it can be made of two frames,
+// of which Frame is the nearest one.
 internal readonly record struct BackgroundRemovalShot(
-    BackgroundMatteSubject Subject, BackgroundRemoval Effect, bool ReducesFlicker, int Frame)
+    BackgroundMatteSubject Subject, BackgroundRemoval Effect, bool ReducesFlicker, bool IsBetween, int Frame)
 {
     // The frames around a frame of a video have a say in its matte where it reduces flicker, so they are wanted as well.
     private const int Around = 2;
 
     public void AddWanted(ICollection<int> frames)
     {
-        if (!ReducesFlicker || Subject.IsStill)
-        {
-            frames.Add(Frame);
-            return;
-        }
-
-        for (int frame = Math.Max(0, Frame - Around); frame <= Frame + Around; frame++)
+        // The other of the two is the one before or the one after.
+        int around = (ReducesFlicker && !Subject.IsStill ? Around : 0) + (IsBetween ? 1 : 0);
+        for (int frame = Math.Max(0, Frame - around); frame <= Frame + around; frame++)
             frames.Add(frame);
     }
 }
@@ -37,84 +34,16 @@ internal readonly record struct BackgroundRemovalShot(
 internal sealed record BackgroundRemovalPicture(BackgroundRemovalShot Shot, PixelSize Size, Bitmap? Picture);
 
 // Finds the frames of files whose mattes a scene needs: those of the videos and images that the effect is on directly, before every
-// other effect. It evaluates elements as a frame does, so that speed, offsets, loops and time controllers map to the frames that are
-// drawn. Behind another effect, or on anything else, a matte belongs to what is drawn, which is not found here.
-//
-// It evaluates on the render thread, and belongs to it.
-internal sealed class BackgroundRemovalFinder(Scene scene, SceneRenderServices services) : IDisposable
+// other effect. Behind another effect, or on anything else, a matte belongs to what is drawn, which is not found here.
+internal sealed class BackgroundRemovalFinder(Scene scene, SceneRenderServices services, Rational? frameRate = null)
+    : ElementShotFinder<BackgroundRemovalShot>(scene, services, frameRate)
 {
-    private SceneCompositor? _compositor;
-
-    private SceneCompositor Compositor => _compositor ??= new SceneCompositor(scene, services) { ForceOriginalSource = true };
-
-    public void Dispose() => _compositor?.Dispose();
-
-    // Whether anything in element, or in a scene that it shows, may remove a background. Only such elements are evaluated. This is asked
-    // for at every edit, so nothing is searched for in the project.
+    // Whether anything in element, or in a scene that it shows, may remove a background. Only such elements are evaluated.
     public static bool MayShow(Element element) => MayShow(element, null);
 
     // With scenes, they are given every scene that element shows, also through another one.
     public static bool MayShow(Element element, ISet<Scene>? scenes)
-    {
-        bool mayShow = false;
-        var visited = new HashSet<IHierarchical>(ReferenceEqualityComparer.Instance);
-        var pending = new Stack<IHierarchical>();
-        pending.Push(element);
-        while (pending.TryPop(out IHierarchical? current))
-        {
-            if (!visited.Add(current))
-                continue;
-            if (current is BackgroundRemoval { IsEnabled.Value: true })
-            {
-                if (scenes == null)
-                    return true;
-                mayShow = true;
-            }
-
-            foreach (IHierarchical child in current.HierarchicalChildren)
-                pending.Push(child);
-            if (current is not EngineObject owner)
-                continue;
-
-            // What is shown by its name is no child.
-            foreach (IProperty property in owner.Properties)
-            {
-                if (property is IExpressionProperty<Scene?> shown)
-                {
-                    mayShow |= SceneReference.IsDynamic(shown);
-                    if (SceneReference.Find(owner, shown) is { } scene)
-                    {
-                        scenes?.Add(scene);
-                        pending.Push(scene);
-                    }
-                }
-                // A presenter names any drawable of the project, which only looking at what it shows finds.
-                else if (property is IExpressionProperty<Drawable?> { Expression: { } target }
-                         && (target as IReferenceExpression)?.ObjectId != Guid.Empty)
-                {
-                    mayShow = true;
-                }
-            }
-
-            if (mayShow && scenes == null)
-                return true;
-        }
-
-        return mayShow;
-    }
-
-    public TimeRange GetDrawnRange(Element element) => Compositor.GetDrawnRange(element);
-
-    public void GetDrawnElements(MediaTime time, ICollection<Element> elements) => Compositor.GetDrawnElements(time, elements);
-
-    // What element shows in the frame at time.
-    public void Find(Element element, MediaTime time, List<BackgroundRemovalShot> shots, CancellationToken cancellationToken = default)
-    {
-        using var resources = new PooledList<EngineObject.Resource>();
-        Compositor.EvaluateElement(element, Compositor.GetElementTime(element, time), resources, cancellationToken);
-        foreach (EngineObject.Resource resource in resources)
-            Find(resource, (shot, _) => shots.Add(shot));
-    }
+        => ElementContents.MayHave(element, static item => item is BackgroundRemoval { IsEnabled.Value: true }, scenes);
 
     // The frame that effect has at time, or null where element draws none with it then, or where it cannot be read. The picture is not
     // read again where it is the known one.
@@ -122,20 +51,19 @@ internal sealed class BackgroundRemovalFinder(Scene scene, SceneRenderServices s
         Element element, MediaTime time, BackgroundRemoval effect, (BackgroundMatteSubject Subject, int Frame)? known,
         CancellationToken cancellationToken = default)
     {
-        using var resources = new PooledList<EngineObject.Resource>();
-        Compositor.EvaluateElement(element, Compositor.GetElementTime(element, time), resources, cancellationToken);
         BackgroundRemovalPicture? picture = null;
-        foreach (EngineObject.Resource resource in resources)
-        {
-            Find(resource, (shot, source) =>
+        Visit(
+            element, time,
+            media => Find(media, (shot, source) =>
             {
                 if (picture == null && ReferenceEquals(shot.Effect, effect))
                     picture = Read(shot, source, known);
-            });
-        }
-
+            }),
+            cancellationToken);
         return picture;
     }
+
+    protected override void Find(Drawable.Resource media, List<BackgroundRemovalShot> shots) => Find(media, (shot, _) => shots.Add(shot));
 
     private static BackgroundRemovalPicture? Read(
         BackgroundRemovalShot shot, EngineObject.Resource resource, (BackgroundMatteSubject Subject, int Frame)? known)
@@ -160,72 +88,40 @@ internal sealed class BackgroundRemovalFinder(Scene scene, SceneRenderServices s
         }
     }
 
-    private static void Find(EngineObject.Resource? resource, Action<BackgroundRemovalShot, EngineObject.Resource> found)
+    private static void Find(Drawable.Resource media, Action<BackgroundRemovalShot, EngineObject.Resource> found)
     {
-        if (resource is not { IsEnabled: true })
-            return;
-
-        switch (resource)
+        switch (media)
         {
             case SourceVideo.Resource { Source: { IsOffline: false, IsDisposed: false } video } clip
                 when video.GetOriginal() is VideoSource { HasUri: true, Uri: { IsFile: true } uri }
                      && FindFirst(clip.FilterEffect) is { } removal:
-                Add(found, clip, removal, new BackgroundMatteSubject(
-                    uri.LocalPath, video.LoadedDeinterlace, false, removal.ProjectFolder, removal.Accuracy, removal.KeptPicks,
-                    removal.PaintedStrokes),
-                    video.GetFrameIndex(clip.SourcePosition));
+                Add(
+                    found, clip, removal,
+                    new BackgroundMatteSubject(
+                        uri.LocalPath, video.LoadedDeinterlace, false, removal.ProjectFolder, removal.Accuracy, removal.KeptPicks,
+                        removal.PaintedStrokes),
+                    video.GetFrameIndex(clip.SourcePosition), clip.GetInterpolation() != null);
                 break;
 
             // An SVG is drawn again at every size, so it has no pixels that a matte could belong to.
             case SourceImage.Resource { Source: { IsOffline: false, Picture: null } image } picture
                 when image.GetOriginal() is ImageSource { HasUri: true, Uri: { IsFile: true } uri }
                      && FindFirst(picture.FilterEffect) is { } removal:
-                Add(found, picture, removal, new BackgroundMatteSubject(uri.LocalPath, default, true, removal.ProjectFolder, removal.Accuracy, removal.KeptPicks,
-                    removal.PaintedStrokes), 0);
-                break;
-
-            case DrawableGroup.Resource group:
-                foreach (Drawable.Resource child in group.Children)
-                    Find(child, found);
-                break;
-
-            case DrawableDecorator.Resource decorator:
-                foreach (Drawable.Resource child in decorator.Children)
-                    Find(child, found);
-                break;
-
-            case DrawablePresenter.Resource presenter:
-                Find(presenter.Target, found);
-                break;
-
-            case DrawableTimeController.Resource controller:
-                Find(controller.Target, found);
-                break;
-
-            // A scene that is shown draws its transitions and track mattes with these.
-            case ClipTransitionPresenter.Resource transition:
-                foreach (Drawable.Resource child in transition.From.Concat(transition.To))
-                    Find(child, found);
-                break;
-
-            case TrackMattePresenter.Resource masked:
-                foreach (Drawable.Resource child in masked.Content.Drawables.Concat(masked.Matte?.Drawables ?? []))
-                    Find(child, found);
-                break;
-
-            case SceneDrawable.Resource { Frame: { } frame }:
-                foreach (EngineObject.Resource child in frame.Objects)
-                    Find(child, found);
+                Add(
+                    found, picture, removal,
+                    new BackgroundMatteSubject(
+                        uri.LocalPath, default, true, removal.ProjectFolder, removal.Accuracy, removal.KeptPicks, removal.PaintedStrokes),
+                    0, isBetween: false);
                 break;
         }
     }
 
     private static void Add(
         Action<BackgroundRemovalShot, EngineObject.Resource> found, EngineObject.Resource resource, BackgroundRemoval.Resource removal,
-        BackgroundMatteSubject subject, int frame)
+        BackgroundMatteSubject subject, int frame, bool isBetween)
     {
         if (removal.GetOriginal() is BackgroundRemoval effect && frame >= 0)
-            found(new BackgroundRemovalShot(subject, effect, removal.ReduceFlicker, frame), resource);
+            found(new BackgroundRemovalShot(subject, effect, removal.ReduceFlicker, isBetween, frame), resource);
     }
 
     // Whether a click on the preview can pick subjects for effect: it is on a video or an image, before every other effect. An effect

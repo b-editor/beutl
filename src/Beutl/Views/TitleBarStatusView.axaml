@@ -195,17 +195,17 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <ItemsControl x:Name="BackgroundRemovalRows"
+                            <ItemsControl x:Name="AnalysisRows"
                                           Margin="0,4,0,8"
-                                          IsVisible="{Binding HasBackgroundRemovals.Value}"
-                                          ItemsSource="{Binding BackgroundRemovals}">
+                                          IsVisible="{Binding HasAnalyses.Value}"
+                                          ItemsSource="{Binding Analyses}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <StackPanel Spacing="12" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:BackgroundRemovalRowViewModel">
+                                    <DataTemplate x:DataType="vm:MediaAnalysisRowViewModel">
                                         <Grid ColumnDefinitions="*,Auto,Auto"
                                               ColumnSpacing="8"
                                               RowDefinitions="Auto,Auto"
@@ -374,7 +374,7 @@
                                          AccentLine="{DynamicResource AccentTextBrush}"
                                          Activities="{Binding Activities.Value}"
                                          IsUpdateInstalling="{Binding IsUpdateInstalling.Value}"
-                                         AnalysisProgress="{Binding BackgroundRemovalProgress.Value}"
+                                         AnalysisProgress="{Binding AnalysisProgress.Value}"
                                          InstallProgress="{Binding InstallProgress.Value}"
                                          OutputProgress="{Binding OutputProgress.Value}"
                                          UpdateProgress="{Binding UpdateProgress.Value}" />

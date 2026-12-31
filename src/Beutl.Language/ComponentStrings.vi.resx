@@ -43,6 +43,7 @@
   <data name="Node_Purpose" xml:space="preserve"><value>Chạy các tác nhân AI</value></data>
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Chạy các mô hình xóa nền và chép lời</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Tìm người và vật thể để xóa nền</value></data>
+  <data name="Rife_Purpose" xml:space="preserve"><value>Tạo các khung hình ở giữa của video chậm</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Theo dõi chủ thể bạn chọn khi xóa nền</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>Chép lại tiếng Nhật để dựng phim theo văn bản</value></data>
   <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>Chép lại 13 ngôn ngữ ngoài tiếng Nhật để dựng phim theo văn bản</value></data>

@@ -130,6 +130,19 @@ internal static class BuiltInPropertyEditors
         Add<NoiseReductionKeep>(
             registry, p => new ValueEditorViewModel<NoiseReductionKeep>(p), () => new NoiseReductionKeepEditor(),
             surface => !surface.IsInNode());
+        registry.Add(new PropertyEditorRegistration
+        {
+            ValueType = typeof(FrameInterpolation),
+            CreateContext = properties => properties[0] is IPropertyAdapter<FrameInterpolation> property
+                ? new FrameInterpolationEditorViewModel(property)
+                : null,
+            CreateControl = (context, surface) => surface.ShowsFields() && !surface.IsInNode() && context is FrameInterpolationEditorViewModel interpolation
+                ? new FrameInterpolationField(interpolation)
+                : new EnumEditor(),
+            Connect = Connect,
+            IsStandard = true,
+            Owner = registry.Owner,
+        });
         Add(registry, typeof(Enum), p => Create(typeof(EnumEditorViewModel<>), p.PropertyType, p), _ => new EnumEditor());
         registry.RegisterValue<FontFamily?, FontFamily?>(p => new FontFamilyEditorViewModel(p), () => new FontFamilyEditor());
         registry.Add(new PropertyEditorRegistration

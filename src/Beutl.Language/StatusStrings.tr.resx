@@ -58,6 +58,9 @@
   <data name="BackgroundRemovalRow" xml:space="preserve">
     <value>Arka plan kaldırma: {0}</value>
   </data>
+  <data name="FrameInterpolationRow" xml:space="preserve">
+    <value>Kare enterpolasyonu: {0}</value>
+  </data>
   <data name="QueuedAnalysis" xml:space="preserve">
     <value>Sırada</value>
   </data>

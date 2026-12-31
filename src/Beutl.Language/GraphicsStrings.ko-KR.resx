@@ -746,6 +746,36 @@
   <data name="FrameFit_None_Description" xml:space="preserve">
     <value>소재의 픽셀 수 그대로 표시합니다.</value>
   </data>
+  <data name="FrameInterpolation" xml:space="preserve">
+    <value>프레임 보간</value>
+  </data>
+  <data name="FrameInterpolation_Description" xml:space="preserve">
+    <value>느린 동영상에서 프레임 사이에 표시할 내용입니다.</value>
+  </data>
+  <data name="FrameInterpolation_None" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="FrameInterpolation_None_Description" xml:space="preserve">
+    <value>가장 가까운 프레임을 그대로 표시합니다.</value>
+  </data>
+  <data name="FrameInterpolation_Blend" xml:space="preserve">
+    <value>프레임 혼합</value>
+  </data>
+  <data name="FrameInterpolation_Blend_Description" xml:space="preserve">
+    <value>앞뒤 프레임을 겹칩니다. 빠른 움직임은 이중으로 보입니다.</value>
+  </data>
+  <data name="FrameInterpolation_OpticalFlow" xml:space="preserve">
+    <value>광학 흐름</value>
+  </data>
+  <data name="FrameInterpolation_OpticalFlow_Description" xml:space="preserve">
+    <value>움직임을 분석하여 사이 프레임을 만듭니다.</value>
+  </data>
+  <data name="FrameInterpolation_Preparing" xml:space="preserve">
+    <value>준비 중</value>
+  </data>
+  <data name="FrameInterpolation_Unavailable" xml:space="preserve">
+    <value>이 컴퓨터에서는 사용할 수 없습니다</value>
+  </data>
   <data name="Drawable_BlendMode" xml:space="preserve">
     <value>혼합 모드</value>
   </data>

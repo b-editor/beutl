@@ -18,7 +18,7 @@ public sealed partial class BackgroundMatteSubjectTests
         using IBackgroundMatteAnalysis analysis = service.Open(Painted(strokes));
 
         analysis.Want(MatteFrameSet.Range(0, 10));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
         Assert.Multiple(() =>
         {
@@ -44,7 +44,7 @@ public sealed partial class BackgroundMatteSubjectTests
             var two = new BackgroundRemovalStrokes([Dot(0, true, 0.5f, 3), Dot(0, true, 0.55f, 3)]);
             using IBackgroundMatteAnalysis analysis = service.Open(Painted(two));
             analysis.Want(MatteFrameSet.Range(0, 10));
-            WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+            WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
             Assert.That(models.Tracker.Followed, Is.EqualTo(new[] { 1, 2, 3 }));
         }
 
@@ -54,7 +54,7 @@ public sealed partial class BackgroundMatteSubjectTests
         var further = new BackgroundRemovalStrokes([Dot(0, true, 0.5f, 5), Dot(0, true, 0.55f, 5)]);
         using IBackgroundMatteAnalysis reopened = again.Open(Painted(further));
         reopened.Want(MatteFrameSet.Range(0, 10));
-        WaitFor(again, () => reopened.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(again, () => reopened.Status.State == MediaAnalysisState.Done);
 
         Assert.Multiple(() =>
         {
@@ -74,7 +74,7 @@ public sealed partial class BackgroundMatteSubjectTests
         using IBackgroundMatteAnalysis analysis = service.Open(Painted(strokes));
 
         analysis.Want(MatteFrameSet.Range(0, 10));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
         byte[] left = [.. Enumerable.Range(0, 10).Select(i => At(service.FindForFile(new MediaFrame(VideoPath, i), Asked(strokes))!, 0.46f, 0.5f))];
         byte[] right = [.. Enumerable.Range(0, 10).Select(i => At(service.FindForFile(new MediaFrame(VideoPath, i), Asked(strokes))!, 0.53f, 0.5f))];
@@ -99,7 +99,7 @@ public sealed partial class BackgroundMatteSubjectTests
         // The mattes are there before anything is painted.
         using IBackgroundMatteAnalysis before = service.Open(Painted(null));
         before.Want(MatteFrameSet.Range(0, 5));
-        WaitFor(service, () => before.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => before.Status.State == MediaAnalysisState.Done);
         using var added = new ManualResetEventSlim();
         service.MatteAdded += (_, _) => added.Set();
 
@@ -108,7 +108,7 @@ public sealed partial class BackgroundMatteSubjectTests
         using IBackgroundMatteAnalysis analysis = service.Open(Painted(strokes));
         analysis.Want(MatteFrameSet.Range(0, 5));
         Assert.That(added.Wait(s_limit), Is.True);
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
         Assert.Multiple(() =>
         {
@@ -150,7 +150,7 @@ public sealed partial class BackgroundMatteSubjectTests
         using IBackgroundMatteAnalysis analysis = service.Open(Painted(strokes));
 
         analysis.Want(MatteFrameSet.Range(0, 3));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
         Assert.Multiple(() =>
         {
@@ -169,7 +169,7 @@ public sealed partial class BackgroundMatteSubjectTests
         using IBackgroundMatteAnalysis analysis = service.Open(Painted(strokes));
 
         analysis.Want(MatteFrameSet.Range(0, 3));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
         BackgroundMatte matte = service.FindForFile(new MediaFrame(VideoPath, 1), Asked(strokes))!;
 
         Assert.Multiple(() =>

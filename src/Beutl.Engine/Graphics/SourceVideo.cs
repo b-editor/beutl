@@ -6,6 +6,7 @@ using Beutl.Graphics.Rendering;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
+using Beutl.Media.Interpolation;
 using Beutl.Media.Source;
 
 namespace Beutl.Graphics;
@@ -18,7 +19,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     public SourceVideo()
     {
         ScanProperties<SourceVideo>();
-        ReorderProperties(Source, Speed, IsLoop, OffsetPosition);
+        ReorderProperties(Source, Speed, FrameInterpolation, IsLoop, OffsetPosition);
         MovePropertyBefore(FrameFit, Transform);
         HideProperties(TransferInterpretation, DeinterlaceMode, DeinterlaceFieldOrder, DeinterlaceMethod, DeinterlaceFrameRateMode);
     }
@@ -31,6 +32,10 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     [Range(0, float.MaxValue)]
     [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(100f);
+
+    [Display(Name = nameof(GraphicsStrings.FrameInterpolation), Description = nameof(GraphicsStrings.FrameInterpolation_Description),
+        ResourceType = typeof(GraphicsStrings))]
+    public IProperty<FrameInterpolation> FrameInterpolation { get; } = Property.CreateValue(Media.FrameInterpolation.None);
 
     [Display(Name = nameof(GraphicsStrings.Source), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<VideoSource?> Source { get; } = Property.CreateAnimatable<VideoSource?>();
@@ -61,6 +66,22 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     [Display(Name = nameof(GraphicsStrings.FrameFit), Description = nameof(GraphicsStrings.FrameFit_Description),
         ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.Transform))]
     public IExpressionProperty<FrameFit> FrameFit { get; } = Property.CreateExpression(Media.FrameFit.None);
+
+    // A project without it is saved as before.
+    internal override bool SavesProperty(IProperty property)
+        => (!ReferenceEquals(property, FrameInterpolation) || FrameInterpolation.Value != Media.FrameInterpolation.None)
+            && base.SavesProperty(property);
+
+    // Whether the interpolation has anything to do somewhere in a scene of sceneRate, for a video of videoRate.
+    internal bool CanInterpolate(Rational videoRate, Rational sceneRate)
+    {
+        bool HasEffect(float speed, bool isAnimated)
+            => VideoInterpolation.HasEffect(VideoInterpolation.GetStep(videoRate, sceneRate, speed), isAnimated);
+
+        return Speed.HasExpression || (Speed.GetKeyFrameAnimation() is KeyFrameAnimation<float> { KeyFrames.Count: > 0 } animation
+            ? animation.KeyFrames.Any(frame => frame is KeyFrame<float> key && HasEffect(key.Value.Value, isAnimated: true))
+            : HasEffect(Speed.Value, isAnimated: false));
+    }
 
     public VideoDeinterlaceOptions GetDeinterlaceOptions()
         => new VideoDeinterlaceOptions(DeinterlaceMode.Value, DeinterlaceFieldOrder.Value,
@@ -228,6 +249,13 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         private VideoTransferInterpretation _transferInterpretation;
         private bool _isLoop;
         private FrameFit _frameFit;
+        private FrameInterpolation _frameInterpolation;
+        // What the interpolation goes by: how many frames of the video pass from one frame of the scene to the next, whether the speed
+        // changes, and the folder of the project.
+        private Rational _sceneRate;
+        private bool _isSpeedAnimated;
+        private string? _folder;
+        private bool _isThumbnail;
 
         public MediaTime OffsetPosition { get => _offsetPosition; set => _offsetPosition = value; }
 
@@ -241,6 +269,8 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
 
         public FrameFit FrameFit { get => _frameFit; set => _frameFit = value; }
 
+        public FrameInterpolation FrameInterpolation { get => _frameInterpolation; set => _frameInterpolation = value; }
+
         public new SourceVideo? GetOriginal() => (SourceVideo?)base.GetOriginal();
 
         public new SourceVideo RequireOriginal() => (SourceVideo)base.RequireOriginal();
@@ -251,6 +281,20 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
 
         // Where in the file the picture that is drawn is.
         internal MediaTime SourcePosition => RequestedPosition + OffsetPosition;
+
+        // How what is drawn comes about where the video is slow enough to have something between its frames, or null for the nearest one.
+        internal VideoInterpolation? GetInterpolation()
+        {
+            // A thumbnail shows the frame itself.
+            if (FrameInterpolation == FrameInterpolation.None || _isThumbnail || Source is not { IsDisposed: false, IsOffline: false } source)
+                return null;
+
+            double step = VideoInterpolation.GetStep(source.FrameRate, _sceneRate, Speed);
+            return VideoInterpolation.HasEffect(step, _isSpeedAnimated)
+                ? new VideoInterpolation(
+                    FrameInterpolation, source.GetMoment(SourcePosition), (int)Math.Round(step * FrameMoment.Phases), _folder)
+                : null;
+        }
 
         protected override Size MeasureCore(Size availableSize)
         {
@@ -275,7 +319,8 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
                 int frame = Source.GetFrameIndex(sourcePosition);
                 using (context.PushFrameFit(FrameFit, Source.LogicalFrameSize.ToSize(1)))
                 {
-                    context.DrawVideoSource(Source, frame, Brushes.Resource.White, null, TransferInterpretation);
+                    context.DrawVideoSource(
+                        Source, frame, previewSourcePosition.HasValue ? null : GetInterpolation(), Brushes.Resource.White, null, TransferInterpretation);
                 }
 
                 RenderedPosition = previewSourcePosition.HasValue ? sourcePosition - OffsetPosition : RequestedPosition;
@@ -303,6 +348,10 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
             ResourceReconciler.ReconcileValue(this, context, video.TransferInterpretation, ref _transferInterpretation, ref versionBumped);
             ResourceReconciler.ReconcileValue(this, context, video.IsLoop, ref _isLoop, ref versionBumped);
             ResourceReconciler.ReconcileValue(this, context, video.FrameFit, ref _frameFit, ref versionBumped);
+            ResourceReconciler.ReconcileValue(this, context, video.FrameInterpolation, ref _frameInterpolation, ref versionBumped);
+            _isThumbnail = context.IsThumbnail;
+            if (_frameInterpolation != FrameInterpolation.None)
+                ReconcileInterpolation(video, context, ref versionBumped);
 
             var source = context.Get(video.Source);
             VideoDeinterlaceOptions deinterlace = video.GetDeinterlaceOptions();
@@ -325,6 +374,17 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
             UpdatePosition(video, context, start);
             if (GetType() == typeof(Resource))
                 CompleteReconciliation(context);
+        }
+
+        private void ReconcileInterpolation(SourceVideo video, CompositionContext context, ref bool versionBumped)
+        {
+            string? folder = ProjectFolder.Find(video);
+            bool isSpeedAnimated = video.Speed.GetKeyFrameAnimation() is { KeyFrames.Count: > 0 } || video.Speed.HasExpression;
+            if (_sceneRate == context.FrameRate && _isSpeedAnimated == isSpeedAnimated && _folder == folder)
+                return;
+
+            (_sceneRate, _isSpeedAnimated, _folder) = (context.FrameRate, isSpeedAnimated, folder);
+            BumpVersion(ref versionBumped);
         }
 
         private void UpdatePosition(SourceVideo obj, CompositionContext context, MediaTime start)
