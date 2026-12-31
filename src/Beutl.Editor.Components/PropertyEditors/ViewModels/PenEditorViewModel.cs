@@ -2,6 +2,7 @@
 using Avalonia.Input;
 using Beutl.Collections.Pooled;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -192,6 +193,7 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
         if (!CanReplace(oldValue, newValue)) return;
         if (!EqualityComparer<Pen>.Default.Equals(oldValue, newValue))
         {
+            PlacedSceneInputEdits.Prepare(this);
             PropertyAdapter.SetValue(newValue);
             CompleteElementRepair();
             Commit(commandName);

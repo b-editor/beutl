@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia.Input;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Graphics.Effects;
 using Beutl.Serialization;
 using Reactive.Bindings;
@@ -134,6 +135,7 @@ public sealed class DisplacementMapTransformEditorViewModel : ValueEditorViewMod
         if (!CoreObjectClipboard.TryDeserializeJson<DisplacementMapTransform>(json, out var pasted)) return false;
 
         IsExpanded.Value = true;
+        PlacedSceneInputEdits.Prepare(this);
         WriteValue(pasted);
         Commit(CommandNames.PasteObject);
         return true;

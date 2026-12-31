@@ -9,8 +9,10 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -226,6 +228,51 @@ public sealed class SeveralPlacementsInputTests
         Assert.That(host.Widths, Is.EqualTo(new[] { 100f, 250f, 250f }));
     }
 
+    // The fields of these write to what they show, which the other placements take from there. None has a value of its own yet.
+    [AvaloniaTest]
+    public async Task A_list_and_a_file_of_a_library_reach_every_placement()
+    {
+        using Host host = await Host.OpenAsync(2);
+        var pen = new Pen { DashArray = { Value = [2, 1] } };
+        var lut = new LutEffect();
+        host.Bar.Pen.Value = pen;
+        host.Bar.FilterEffect.Value = lut;
+        host.AddInput("Dashes", pen.DashArray);
+        host.AddInput("LUT", lut.Source);
+        host.Select();
+
+        host.FieldOf<ListEditorViewModel<float>>("Dashes").AddItem(5);
+        HeadlessTestHelpers.Settle();
+        Assert.That(Dashes(), Is.All.EqualTo(new[] { 2f, 1f, 5f }));
+        Assert.That(((Pen)host.Scene.Inputs[0].Holder.Value!).DashArray.Value, Is.EqualTo(new[] { 2f, 1f }), "The scene keeps its own list.");
+
+        host.Editor.HistoryManager.Undo();
+        host.Editor.HistoryManager.Redo();
+        Assert.That(Dashes(), Is.All.EqualTo(new[] { 2f, 1f, 5f }));
+        host.Editor.HistoryManager.Undo();
+        HeadlessTestHelpers.Settle();
+        Assert.That(host.Placements.Select(placement => placement.InputValues.Count), Is.All.Zero);
+
+        ListEditorViewModel<float> list = host.FieldOf<ListEditorViewModel<float>>("Dashes");
+        list.IsExpanded.Value = true;
+        ((NumberEditorViewModel<float>)list.Items[0].Context!).SetValue(2, 7);
+        HeadlessTestHelpers.Settle();
+        Assert.That(Dashes(), Is.All.EqualTo(new[] { 7f, 1f }));
+
+        string path = Path.ChangeExtension(host.Scene.Uri!.LocalPath, ".cube");
+        await File.WriteAllTextAsync(path, "LUT_1D_SIZE 2\n0 0 0\n1 1 1\n");
+        var file = new CubeSource();
+        file.ReadFrom(new Uri(path));
+        host.FieldOf<CubeSourceEditorViewModel>("LUT").SetValueAndCommit(null, file);
+        HeadlessTestHelpers.Settle();
+        Assert.That(
+            host.Placements.Select(placement => placement.InputValues.Select(value => value.Holder.Value).OfType<LutEffect>().Single().Source.Value?.Uri),
+            Is.All.EqualTo(file.Uri));
+
+        float[][] Dashes() => [.. host.Placements.Select(
+            placement => placement.InputValues.Select(value => value.Holder.Value).OfType<Pen>().Single().DashArray.Value!.ToArray())];
+    }
+
     [AvaloniaTest]
     public async Task Placed_sounds_are_edited_together_too()
     {
@@ -351,6 +398,8 @@ public sealed class SeveralPlacementsInputTests
 
         // The panel makes its fields anew when what it shows changes, so this looks each time.
         public NumberEditorViewModel<float> Field(string name) => (NumberEditorViewModel<float>)Fields.Single(field => field.RowName == name);
+
+        public T FieldOf<T>(string name) => (T)(object)Fields.Single(field => field.RowName == name);
 
         public ColorEditorViewModel ColorField => (ColorEditorViewModel)Fields.Single(item => item.RowName == "Color");
 

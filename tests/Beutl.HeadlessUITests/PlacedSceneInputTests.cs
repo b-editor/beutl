@@ -497,12 +497,14 @@ public sealed class PlacedSceneInputTests
     }
 
     [AvaloniaTest]
-    public async Task Two_placements_take_a_drag_in_the_brush_window_together([Values] bool shownHasColor)
+    public async Task Two_placements_take_a_drag_in_the_brush_window_together([Values] bool isGradient, [Values] bool shownHasColor)
     {
         using Host host = await Host.OpenAsync();
+        if (isGradient) host.Bar.Fill.Value = GradientOf(Colors.White, Colors.Black);
         SceneInput input = host.AddInput("Fill", host.Bar.Fill);
         SceneDrawable other = await host.PlaceAgainAsync();
-        Give(input, shownHasColor ? host.Placement : other, new SolidColorBrush(Colors.Lime));
+        Give(input, shownHasColor ? host.Placement : other,
+            isGradient ? GradientOf(Colors.Lime, Colors.Red) : new SolidColorBrush(Colors.Lime));
         await host.SelectTogetherAsync(other);
         host.GuardChanges("Fill");
         var scene = (RectShape)input.Holder.Value!;
@@ -518,7 +520,10 @@ public sealed class PlacedSceneInputTests
             Assert.Multiple(() =>
             {
                 Assert.That(now, Is.Not.EqualTo(previous), "The shown placement's color follows the drag.");
-                Assert.That(ColorsOf(FillOf(other)), Is.EqualTo(now), "Both take the drag, with or without a value before.");
+                // The other color of a gradient is not dragged, and stays that of each.
+                Assert.That(ColorsOf(FillOf(other))[0], Is.EqualTo(now[0]), "Both take the drag, with or without a value before.");
+                if (isGradient)
+                    Assert.That((now[1], ColorsOf(FillOf(other))[1]), Is.EqualTo(shownHasColor ? (Colors.Red, Colors.Black) : (Colors.Black, Colors.Red)));
                 Assert.That(ColorsOf(scene.Fill.Value), Is.EqualTo(sceneColors), "The scene keeps its color.");
                 Assert.That(host.IsChanged("Fill"), Is.True);
             });
@@ -568,11 +573,11 @@ public sealed class PlacedSceneInputTests
     }
 
     [AvaloniaTest]
-    public async Task A_drag_that_ends_where_it_began_gives_none_of_two_placements_a_color()
+    public async Task A_drag_that_ends_where_it_began_gives_none_of_two_placements_a_color([Values] bool isGradient)
     {
         using Host host = await Host.OpenAsync();
         // White is in the top left corner of the picker, so that a drag to there ends at the scene's color.
-        host.Bar.Fill.Value = new SolidColorBrush(Colors.White);
+        host.Bar.Fill.Value = isGradient ? GradientOf(Colors.White, Colors.Black) : new SolidColorBrush(Colors.White);
         host.AddInput("Fill", host.Bar.Fill);
         SceneDrawable other = await host.PlaceAgainAsync();
         await host.SelectTogetherAsync(other);
@@ -592,6 +597,46 @@ public sealed class PlacedSceneInputTests
             Assert.That(host.IsChanged("Fill"), Is.False);
             Assert.That(host.History.UndoCount, Is.EqualTo(steps));
         });
+    }
+
+    // These write to the brush that the field shows, which the other placement takes from there.
+    [AvaloniaTest]
+    public async Task Two_placements_take_each_command_of_the_brush_window([Values] bool shownHasGradient)
+    {
+        using Host host = await Host.OpenAsync();
+        host.Bar.Fill.Value = GradientOf(Colors.White, Colors.Black);
+        SceneInput input = host.AddInput("Fill", host.Bar.Fill);
+        SceneDrawable other = await host.PlaceAgainAsync();
+        Give(input, shownHasGradient ? host.Placement : other, GradientOf(Colors.Lime, Colors.Red));
+        await host.SelectTogetherAsync(other);
+        int steps = host.History.UndoCount;
+        (string Name, Action<BrushEditorViewModel> Run, Func<Brush?, bool> IsDone)[] commands =
+        [
+            ("Another type", brush => brush.SetValue(brush.Value.Value, new SolidColorBrush(Colors.Blue)),
+                fill => fill is SolidColorBrush { Color.Value: var color } && color == Colors.Blue),
+            ("A new color", brush => brush.InsertGradientStop(1, new GradientStop(Colors.Blue, 0.5f)),
+                fill => ColorsOf(fill) is [_, var color, _] && color == Colors.Blue),
+            ("A color less", brush => brush.RemoveGradientStop(1), fill => ColorsOf(fill).Length == 1),
+            ("The other way around", brush => brush.FlipGradient(),
+                fill => ColorsOf(fill) is [var color, _] && (color == Colors.Black || color == Colors.Red)),
+        ];
+
+        foreach ((string name, Action<BrushEditorViewModel> run, Func<Brush?, bool> isDone) in commands)
+        {
+            run((BrushEditorViewModel)host.Field("Fill"));
+            host.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(isDone(FillOf(host.Placement)), Is.True, $"{name}: the placement shown");
+                Assert.That(other.InputValues.Count == 1 && isDone(FillOf(other)), Is.True, $"{name}: the other one");
+                Assert.That(host.History.UndoCount, Is.EqualTo(steps + 1), $"{name}: one step");
+            });
+
+            host.History.Undo();
+            host.Render();
+            Assert.That(
+                (host.Placement.InputValues.Count, other.InputValues.Count), Is.EqualTo(shownHasGradient ? (1, 0) : (0, 1)), $"{name}: taken back");
+        }
     }
 
     [AvaloniaTest]
@@ -957,6 +1002,9 @@ public sealed class PlacedSceneInputTests
         placement.InputValues.Add(value);
     }
 
+    private static LinearGradientBrush GradientOf(Color first, Color last)
+        => new() { GradientStops = { new GradientStop(first, 0), new GradientStop(last, 1) } };
+
     // The brush that the placement has of its own.
     private static Brush? FillOf(SceneDrawable placement)
         => ((RectShape)placement.InputValues.Single().Holder.Value!).Fill.Value;
@@ -1034,6 +1082,8 @@ public sealed class PlacedSceneInputTests
         }
 
         public void Keep() => throw new NotSupportedException();
+
+        public void KeepForEdit() => throw new NotSupportedException();
 
         public void Revert() => throw new NotSupportedException();
 

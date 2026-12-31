@@ -68,8 +68,13 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
     {
         if (All.All(each => each.IsChanged)) return;
 
-        OnEach(static each => each.Keep());
+        KeepForEdit();
         _services.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
+    }
+
+    public void KeepForEdit()
+    {
+        if (!All.All(each => each.IsChanged)) OnEach(static each => each.Keep());
     }
 
     public void Revert()

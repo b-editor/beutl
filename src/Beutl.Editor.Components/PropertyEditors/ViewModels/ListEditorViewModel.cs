@@ -4,6 +4,7 @@ using Beutl.Animation;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Services;
@@ -44,6 +45,9 @@ public sealed class ListItemAccessorImpl<T> : IPropertyAdapter<T>, IListItemAcce
 
     public int Index { get; set; }
 
+    // Runs before the item is set in the list.
+    internal Action? BeforeWrite { get; init; }
+
     public string? Description => null;
 
     public object? GetDefaultValue()
@@ -63,6 +67,7 @@ public sealed class ListItemAccessorImpl<T> : IPropertyAdapter<T>, IListItemAcce
 
     public void SetValue(T? value)
     {
+        BeforeWrite?.Invoke();
         List[Index] = value;
     }
 
@@ -211,7 +216,10 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
         void Added(int index, TItem? obj)
         {
             var visitor = new ChildVisitor(this);
-            var itemAccessor = new ListItemAccessorImpl<TItem?>(index, obj, List.Value!);
+            var itemAccessor = new ListItemAccessorImpl<TItem?>(index, obj, List.Value!)
+            {
+                BeforeWrite = () => PlacedSceneInputEdits.Prepare(this),
+            };
             var item = new ListItemEditorViewModel<TItem>(this, itemAccessor, this.GetRequiredService<IPropertyEditorFactory>());
 
             item.Context?.Accept(visitor);
@@ -308,10 +316,12 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
 
             IPropertyAdapter prop = PropertyAdapter;
 
+            PlacedSceneInputEdits.Prepare(this);
             prop.SetValue(list);
         }
         else
         {
+            PlacedSceneInputEdits.Prepare(this);
             List.Value.Clear();
         }
 
@@ -327,6 +337,7 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
             if (PropertyAdapter.IsReadOnly)
                 throw new InvalidOperationException("読み取り専用です。");
 
+            PlacedSceneInputEdits.Prepare(this);
             PropertyAdapter.SetValue(null);
             CompleteElementRepair();
             Commit();
@@ -360,6 +371,7 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
     public void AddItem(TItem? item)
     {
         if (!IsElementEditable) return;
+        PlacedSceneInputEdits.Prepare(this);
         List.Value!.Add(item);
         Commit();
     }
@@ -373,6 +385,7 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
             return;
         }
 
+        PlacedSceneInputEdits.Prepare(this);
         List.Value!.RemoveAt(index);
         CompleteElementRepair();
         Commit();
@@ -381,6 +394,7 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
     public void MoveItem(int oldIndex, int newIndex)
     {
         if (!IsElementEditable) return;
+        PlacedSceneInputEdits.Prepare(this);
         if (List.Value is ICoreList<TItem> coreList)
         {
             coreList.Move(oldIndex, newIndex);

@@ -1,4 +1,5 @@
 ﻿using Beutl.Controls;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Media;
 using AM = Avalonia.Media;
@@ -14,6 +15,7 @@ internal static class GradientStopEdits
         if (!editor.IsElementEditable) return;
         if (list != null)
         {
+            PlacedSceneInputEdits.Prepare(editor);
             list.Insert(index, item);
             editor.Commit();
         }
@@ -24,6 +26,7 @@ internal static class GradientStopEdits
         if (!editor.IsElementEditable) return;
         if (list != null)
         {
+            PlacedSceneInputEdits.Prepare(editor);
             list.RemoveAt(index);
             editor.Commit();
         }
@@ -46,6 +49,8 @@ internal static class GradientStopEdits
     {
         if (!Contains(list, oldIndex) || !Contains(list, newIndex)) return;
 
+        editor.BeginPreview();
+        PlacedSceneInputEdits.Prepare(editor);
         GradientStop obj = list[oldIndex];
         obj.Offset.Value = (float)stop.Offset;
         obj.Color.Value = stop.Color.ToBtlColor();

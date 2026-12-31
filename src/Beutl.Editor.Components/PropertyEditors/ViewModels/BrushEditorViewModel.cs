@@ -5,6 +5,7 @@ using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -288,6 +289,7 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
         if (!CanReplace(oldValue, newValue)) return;
         if (!EqualityComparer<Brush>.Default.Equals(oldValue, newValue))
         {
+            PlacedSceneInputEdits.Prepare(this);
             WriteEditingValue((IPropertyAdapter<Brush?>)PropertyAdapter, newValue);
             CompleteElementRepair();
             Commit(commandName);
@@ -490,6 +492,7 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
     {
         if (IsDisposed || Value.Value is not DrawableBrush brush || !CanReplace(brush.Drawable.Value)) return;
 
+        PlacedSceneInputEdits.Prepare(this);
         switch (brush.Drawable.Value)
         {
             case SourceImage image when !isVideo:
@@ -520,6 +523,7 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
         if (!CanReplace(drawable.Drawable.Value)) return;
         if (LibraryItemFactory.CreateInstance(this.GetService<LibraryService>(), libraryItemId, type) is Drawable instance)
         {
+            PlacedSceneInputEdits.Prepare(this);
             drawable.Drawable.Value = instance;
             CompleteElementRepair();
             Commit();
@@ -530,6 +534,7 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
     {
         if (IsDisposed || Value.Value is not IPresenter<Brush> presenter) return;
         if (!CanReplace(presenter.Target.Value)) return;
+        PlacedSceneInputEdits.Prepare(this);
         PresenterEditorHelper.AssignTarget(presenter, target);
         CompleteElementRepair();
         Commit();
@@ -549,6 +554,7 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
         };
         if (!CanReplace(replaced)) return;
 
+        PlacedSceneInputEdits.Prepare(this);
         if (Value.Value is not DrawableBrush drawableBrush)
         {
             drawableBrush = new DrawableBrush();

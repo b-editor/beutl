@@ -11,6 +11,7 @@ using Beutl.Controls.Converters;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Media;
 using AM = Avalonia.Media;
 
@@ -94,7 +95,11 @@ public sealed partial class GradientStopsEditor : UserControl, IFieldView
     private void OnSliderChanged(object? sender, (int OldIndex, int NewIndex, AM.GradientStop Object) e)
     {
         if (DataContext is GradientStopsEditorViewModel { IsElementEditable: true, Value.Value: { } list } viewModel)
-            _drag.Write(viewModel, slider, slider.StopDrag, () => GradientStopEdits.Drag(viewModel, list, e.OldIndex, e.NewIndex, e.Object));
+        {
+            _drag.Write(
+                viewModel, slider, slider.StopDrag,
+                () => GradientStopEdits.Drag(viewModel, list, e.OldIndex, e.NewIndex, e.Object), viewModel.EndPreview);
+        }
     }
 
     private void Delete_Click(object? sender, RoutedEventArgs e)
@@ -109,6 +114,7 @@ public sealed partial class GradientStopsEditor : UserControl, IFieldView
         {
             int index = viewModel.Stops.Value.IndexOf(astop);
             var bstop = viewModel.Value.Value[index];
+            PlacedSceneInputEdits.Prepare(viewModel);
             bstop.Color.Value = args.NewValue.ToBtlColor();
             viewModel.ConfirmeGradientStop(index, index);
         }
