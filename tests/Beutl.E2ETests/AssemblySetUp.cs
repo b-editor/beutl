@@ -1,4 +1,5 @@
 ﻿using Beutl.Testing.Headless;
+using SkiaSharp;
 
 namespace Beutl.E2ETests;
 
@@ -9,6 +10,8 @@ public sealed class AssemblySetUp
     public void SetUp()
     {
         BeutlHomeIsolation.Begin("beutl-e2e");
+        // As the app does at its start, so that the tests run the same pixel code.
+        SKGraphics.Init();
     }
 
     [OneTimeTearDown]
