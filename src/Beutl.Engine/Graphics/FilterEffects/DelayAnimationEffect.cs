@@ -201,6 +201,9 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
             context.ControllerStartsBeforeTarget = clock.ControllerStartsBeforeTarget;
             bool? continues = context.ContinuesInputAt(delayedTime, clock.HostStart, clock.ContinuedDuration);
             context.ContinueInput(host, continues, continues == true || clock.IsContinuedInputSample);
+            // From the start of the piece on it continues nothing, as in the uncut element. An outer controller that does would
+            // go on into a brush that follows another element, whose video would then not wait for its own start.
+            context.ContinuesBeforeStart = continues == true;
             if (continues == false)
                 context.UncutStart = (host, clock.HostStart - clock.ContinuedDuration);
         }
