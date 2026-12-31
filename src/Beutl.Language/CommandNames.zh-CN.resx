@@ -68,6 +68,15 @@
   <data name="GroupElements" xml:space="preserve">
     <value>元素分组</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>合并为场景</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>展开场景</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>将文本设为输入</value>
+  </data>
   <data name="UngroupElements" xml:space="preserve">
     <value>取消元素分组</value>
   </data>

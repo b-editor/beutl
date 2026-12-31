@@ -31,6 +31,10 @@ internal static class ObjectRegeneration
         return copy;
     }
 
+    // A copy with the Ids of the original, to take its place elsewhere. What refers to the original by its Id finds the copy then.
+    internal static T CopyForMove<T>(T obj) where T : ICoreSerializable
+        => (T)CreateCopy(obj, obj.GetType(), renewsIds: false);
+
     internal static ICoreSerializable Copy(ICoreSerializable obj, Type actualType)
     {
         var copy = CreateCopy(obj, actualType);
@@ -45,17 +49,17 @@ internal static class ObjectRegeneration
         return Encoding.UTF8.GetString(GetWrittenSpan(output));
     }
 
-    private static ICoreSerializable CreateCopy(ICoreSerializable obj, Type actualType)
+    private static ICoreSerializable CreateCopy(ICoreSerializable obj, Type actualType, bool renewsIds = true)
     {
         using var output = new PooledArrayBufferWriter<byte>(BufferSizeDefault);
-        Write(obj, output);
+        Write(obj, output, renewsIds);
         JsonObject json = JsonNode.Parse(GetWrittenSpan(output))!.AsObject();
         var copy = (ICoreSerializable)Activator.CreateInstance(actualType)!;
         CoreSerializer.PopulateFromJsonObject(copy, actualType, json);
         return copy;
     }
 
-    private static void Write(ICoreSerializable obj, PooledArrayBufferWriter<byte> output)
+    private static void Write(ICoreSerializable obj, PooledArrayBufferWriter<byte> output, bool renewsIds = true)
     {
         // The copy holds its file-backed objects itself, so their Ids are in the JSON; a scene stays a reference.
         JsonObject jsonObject = CoreSerializer.SerializeToJsonObject(obj, new CoreSerializerOptions
@@ -75,8 +79,11 @@ internal static class ObjectRegeneration
 
         // Inline reference values keep their format, but only owned objects contribute Ids to renew.
         var newIds = new Dictionary<Guid, Guid>();
-        foreach (Guid id in CollectSerializedIds(jsonObject, referenceMembers))
-            newIds.TryAdd(id, Guid.NewGuid());
+        if (renewsIds)
+        {
+            foreach (Guid id in CollectSerializedIds(jsonObject, referenceMembers))
+                newIds.TryAdd(id, Guid.NewGuid());
+        }
 
         JsonSerializerOptions options = JsonHelper.SerializerOptions;
         var writerOptions = new JsonWriterOptions

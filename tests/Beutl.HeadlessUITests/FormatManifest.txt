@@ -2900,6 +2900,7 @@ sceneSettings.changeSceneSize
 sceneSettings.changeSceneStart
 timeline.closeAllGaps
 timeline.closeGap
+timeline.collectIntoScene
 timeline.copy
 timeline.cut
 timeline.delete
@@ -2910,6 +2911,7 @@ timeline.exitRazorMode
 timeline.exitRollMode
 timeline.exitSlideMode
 timeline.exitSlipMode
+timeline.expandScene
 timeline.fitAll
 timeline.fitSelection
 timeline.freezeToEnd

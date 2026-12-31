@@ -131,6 +131,25 @@ public sealed class ExportPanelViewTests
             && button.DataContext is ExportOptionViewModel option && option == setup.Panel.Choices.Single(choice => choice.Name == row).Options[^1]);
     }
 
+    // Clicked, as a call of the method would not show which one the command is bound to.
+    [AvaloniaTest]
+    public async Task The_export_button_exports_what_the_panel_is_set_to()
+    {
+        using Setup setup = await Setup.StartAsync("view-export");
+        await setup.OpenAsync();
+        await setup.Harness.NameSoundAsync("song.mp3");
+        await setup.RenderAsync();
+
+        setup.Click(setup.FindButton(ExportStrings.Export, footer: true));
+        await setup.Harness.WaitUntilIdleAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(setup.Harness.Encoder.Encoded.Select(encoded => encoded.File), Is.EqualTo(new[] { "song.mp3" }));
+            Assert.That(setup.Panel.IsOpen.Value, Is.False);
+        }
+    }
+
     // The rest of the page scrolls, and exporting is always in sight.
     [AvaloniaTest]
     [TestCase(1300, 480)]

@@ -149,6 +149,7 @@ public sealed partial class ElementView : UserControl
         bool actsOnSelection = editable || several;
 
         openScene.IsVisible = !several && FindPlacement(viewModel) is not null;
+        expandScene.IsVisible = !several && timeline.CanExpandScene(model);
         closeInlines.IsVisible = editable && viewModel.HasInlines;
         split.IsVisible = editable;
         splitByCurrent.IsVisible = editable
@@ -176,6 +177,7 @@ public sealed partial class ElementView : UserControl
         ungroupSelectedElements.IsVisible = canUngroup;
         linkSelectedElements.IsVisible = viewModel.CanGroupSelectedElements();
         unlinkSelectedElements.IsVisible = viewModel.CanUngroupSelectedElements();
+        collectIntoScene.IsVisible = actsOnSelection && timeline.CanCollectSelection();
         var toggleLinkAction = TimelineTabExtension.GetGroupToggleAction(timeline);
         KeyGesture? toggleLinkGesture = GetCommandGestureExtension.GetKeyGesture(
             typeof(TimelineTabExtension), TimelineTabExtension.ToggleGroupCommandId);
@@ -282,6 +284,13 @@ public sealed partial class ElementView : UserControl
         if (DataContext is ElementViewModel { IsEditable.Value: true } viewModel)
             SilenceSplitTabViewModel.Open(viewModel.Timeline.EditorContext, viewModel.Model);
     }
+
+    private void ExpandScene_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel) viewModel.Timeline.ExpandScene(viewModel.Model);
+    }
+
+    private void CollectIntoScene_Click(object? sender, RoutedEventArgs e) => (DataContext as ElementViewModel)?.Timeline.CollectSelection();
 
     private void InsertFreezeFrame_Click(object? sender, RoutedEventArgs e)
     {
