@@ -72,6 +72,7 @@ internal sealed class SoundSyncer(
         => history.ExecuteInTransaction(() =>
         {
             foreach (SyncPlacement placement in placements) PlaceAgain(placement);
+            Cover(placements);
         }, CommandNames.CorrectSpeed);
 
     private void PlaceAgain(SyncPlacement placement)
@@ -173,8 +174,7 @@ internal sealed class SoundSyncer(
 
             if (moving.Length > 0)
             {
-                scene.ExtendDurationToCover(
-                    moving.SelectMany(static placement => placement.Block.Elements).Max(static element => element.Range.End), configuration.AutoAdjustSceneDuration.Value);
+                Cover(moving);
                 boxes?.Apply();
             }
 
@@ -191,18 +191,22 @@ internal sealed class SoundSyncer(
             [.. unmatched.Where(static block => !block.IsLocked).Concat(silent).Select(static block => block.Lead)],
             [.. withoutRoom.Select(static block => block.Lead)],
             [.. matched.Where(static group => group.Placements.Exists(static placement => placement.IsDrifting)).SelectMany(static group => group.Placements).Where(placement => !withoutRoom.Contains(placement.Block))],
-            [.. matched.SelectMany(static group => FindCameraSounds(group.Blocks))]);
+            [.. matched.SelectMany(group => FindCameraSounds(group.Blocks.Except(withoutRoom)))]);
     }
 
-    // What can be heard of the cameras, where something else than a camera has recorded the same.
-    private static IEnumerable<Element> FindCameraSounds(IReadOnlyList<SyncBlock> blocks)
+    private void Cover(IEnumerable<SyncPlacement> placements)
+        => scene.ExtendDurationToCover(
+            placements.SelectMany(static placement => placement.Block.Elements).Max(static element => element.Range.End), configuration.AutoAdjustSceneDuration.Value);
+
+    // What can be heard of the cameras, where something else than a camera can be heard at the same time.
+    private static IEnumerable<Element> FindCameraSounds(IEnumerable<SyncBlock> blocks)
     {
         SyncSource[] sources = [.. blocks.SelectMany(static block => block.Sources)];
         HashSet<string> pictures = [.. sources.Where(static source => source.IsPicture).Select(static source => source.Path)];
-        return sources.Any(source => !pictures.Contains(source.Path) && source.Element.IsEnabled.Value)
-            ? sources.Where(source => pictures.Contains(source.Path) && source.Element.IsEnabled.Value && source.Element.Objects.All(static content => content is Sound))
-                .Select(static source => source.Element).Distinct()
-            : [];
+        Element[] recordings = [.. sources.Where(source => !pictures.Contains(source.Path) && source.Element.IsEnabled.Value).Select(static source => source.Element)];
+        return sources.Where(source => pictures.Contains(source.Path) && source.Element.IsEnabled.Value && source.Element.Objects.All(static content => content is Sound))
+            .Select(static source => source.Element).Distinct()
+            .Where(sound => Array.Exists(recordings, recording => recording.Range.Intersects(sound.Range)));
     }
 
     // So that a later move does not take them apart. What is in a group goes along with it.
@@ -274,6 +278,9 @@ internal sealed class SoundSyncer(
             if (other.Start.Value < element.Start.Value && other.Range.End > start) start = other.Range.End;
             if (other.Start.Value > element.Start.Value && other.Start.Value < end) end = other.Start.Value;
         }
+
+        // Nothing would be left of a cut of one frame.
+        if (end <= start) return;
 
         element.Start.Value = start;
         element.Length.Value = end - start;

@@ -117,21 +117,40 @@ public sealed class SoundSyncerTests
     }
 
     [Test]
+    public async Task The_camera_stays_audible_when_the_recorder_finds_no_room()
+    {
+        string camera = Record("camera", from: 4, seconds: 12);
+        Element picture = AddVideo(camera, 0, 0, 12), sound = AddSound(camera, 1, 0, 12);
+        // Only what was recorded before the camera began.
+        Element voice = AddSound(Record("recorder", from: 0, seconds: 16), 2, 5, 3);
+        Commit();
+
+        SyncResult result = await SyncAsync(picture, sound, voice);
+
+        Assert.That(result.WithoutRoom, Is.EqualTo(new[] { voice }));
+        Assert.That(result.CameraSounds, Is.Empty);
+    }
+
+    [Test]
     public void Correcting_the_speed_of_a_recorder_keeps_the_later_takes_at_it()
     {
         // The clock of the recorder runs fast by 40 millionths. The second take is far from the first one, by which the recorder is corrected.
         string first = Path.Combine(_folder, "take 1.wav"), second = Path.Combine(_folder, "take 2.wav"), recorder = Path.Combine(_folder, "recorder.wav");
+        string third = Path.Combine(_folder, "take 3.wav");
         Element take1 = AddVideo(first, 0, 10, 600), take2 = AddVideo(second, 0, 3010, 60), voice = AddSound(recorder, 1, 15, 3590);
+        Element cut = AddVideo(third, 0, 3081, 1 / 30d);
+        MediaTime frame = cut.Length.Value;
         Commit();
         var recorderOfTake1 = new SoundMatch(5, 300, -40e-6);
         var take2OfRecorder = new SoundMatch(2995.02, 3020, null);
-        List<SyncPlacement> placements = SyncPlan.Create(SyncBlock.Create(_scene.Scene, [take1, take2, voice]), (one, other) => (one, other) switch
+        List<SyncPlacement> placements = SyncPlan.Create(SyncBlock.Create(_scene.Scene, [take1, take2, voice, cut]), (one, other) => (one, other) switch
         {
             _ when one == first && other == recorder => recorderOfTake1,
             _ when one == recorder && other == second => take2OfRecorder,
+            _ when one == recorder && other == third => new SoundMatch(3066, 3066, null),
             _ => null,
         }).Single().Placements;
-        Assert.That(placements.Select(placement => placement.IsDrifting), Is.EqualTo(new[] { true, false }));
+        Assert.That(placements.Select(placement => placement.IsDrifting), Is.EqualTo(new[] { true, false, false }));
 
         CreateSyncer().CorrectSpeed(placements);
 
@@ -143,6 +162,8 @@ public sealed class SoundSyncerTests
             double middle = later.Start + 30;
             Assert.That(TimeOf(later, middle) + take2OfRecorder.Shift, Is.EqualTo(TimeOf(heard, middle)).Within(0.001));
             Assert.That(placements.Exists(placement => placement.IsDrifting), Is.False);
+            Assert.That(cut.Length.Value, Is.EqualTo(frame), "A cut of one frame is still there.");
+            Assert.That(_scene.Scene.Start.Value + _scene.Scene.Duration.Value, Is.GreaterThanOrEqualTo(voice.Range.End));
         });
 
         static double TimeOf(SyncSource source, double at) => source.Offset + ((at - source.Start) * source.Speed);
