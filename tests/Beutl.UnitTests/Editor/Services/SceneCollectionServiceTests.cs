@@ -274,6 +274,21 @@ public sealed class SceneCollectionServiceTests
         Assert.That(Scene.Children, Is.EquivalentTo(new[] { _video, placed }));
     }
 
+    // The group ends where the placement does, and what is in it goes on. It cannot be cut there, and is not to be lost.
+    [Test]
+    public void What_is_in_a_locked_group_that_ends_with_the_placement_stays()
+    {
+        Element group = Add("グループ", new PortalObject { Count = { Value = 1 } }, 2, 3, 4);
+        group.Objects.Add(new DrawableGroup());
+        Element inside = Add("中", new RectShape(), 2, 5, 5);
+        Element placed = _service.Collect(Scene, [group, inside]).Placed.Single();
+        PlacedScene.Find(placed.Objects[0])!.Children.Single(element => element.Name.Value == "グループ").IsLocked.Value = true;
+        placed.Length.Value = Seconds(3);
+        _harness.History.Commit("Setup");
+
+        Assert.That(_service.Expand(Scene, placed).Elements.Select(element => element.Name.Value), Is.EquivalentTo(new[] { "グループ", "中" }));
+    }
+
     // #6758: as when it only serves as a matte. The sound is played on.
     [Test]
     public void What_a_placement_hides_in_the_output_stays_hidden()

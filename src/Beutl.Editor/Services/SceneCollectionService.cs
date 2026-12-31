@@ -293,10 +293,13 @@ internal sealed class SceneCollectionService(
             range.Start, element => SceneTimeRangeService.SnapToFrame(scene, element.Range.End) - range.Start >= frame);
         Remove(elements.Where(element => element.Start.Value < range.Start));
         elements = [.. elements.Where(element => element.Start.Value >= range.Start), .. backs];
-        Remove(Split(range.End, element => range.End - SceneTimeRangeService.SnapToFrame(scene, element.Start.Value) >= frame));
-        Element[] late = [.. elements.Where(element => element.Range.End > range.End)];
+        Remove(Split(range.End, IsShownBeforeEnd));
+        // What could not be cut for another reason, such as the lock of the group that it is in, stays whole.
+        Element[] late = [.. elements.Where(element => element.Range.End > range.End && !IsShownBeforeEnd(element))];
         Remove(late);
         return [.. elements.Except(late)];
+
+        bool IsShownBeforeEnd(Element element) => range.End - SceneTimeRangeService.SnapToFrame(scene, element.Start.Value) >= frame;
 
         IReadOnlyList<Element> Split(MediaTime at, Func<Element, bool> leavesAFrame)
         {
