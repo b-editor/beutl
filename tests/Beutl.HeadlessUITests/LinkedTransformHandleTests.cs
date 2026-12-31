@@ -5,6 +5,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
+using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics;
@@ -137,6 +138,106 @@ public sealed class LinkedTransformHandleTests
                 notifications.All.Select(notification => (notification.Type, notification.Title, notification.Message)),
                 Is.EqualTo(new[] { (NotificationType.Warning, Strings.Lock, Strings.LayerIsLocked) }));
         });
+    }
+
+    // A link leads nowhere once the element it followed is deleted, or where it goes round to itself. A drag writes the
+    // other values of the transform as it does without the link, and leaves that one as it was.
+    [AvaloniaTest]
+    public async Task A_drag_leaves_a_value_whose_link_leads_nowhere_and_writes_the_others()
+    {
+        using PreviewHost host = await PreviewHost.OpenAsync();
+        var (editor, view, window, _, target, _, targetElement, translate, _, rotation, _, scale) = host;
+        string deleted = PropertyPaths.GetPropertyCode(target, target.Width);
+        editor.Scene.RemoveChild(targetElement);
+        editor.HistoryManager.Commit("delete the linked element");
+        HeadlessTestHelpers.Settle();
+        await RenderPreviewAsync(editor);
+
+        TransformHandlesOverlay overlay = view.transformHandlesOverlay;
+        IExpressionProperty<float>[] values = [translate.X, translate.Y, scale.ScaleX, scale.ScaleY, rotation.Rotation];
+        (string Name, int Linked, TransformHandlesOverlay.HandleKind Kind)[] cases =
+        [
+            ("X of a move", 0, TransformHandlesOverlay.HandleKind.None),
+            ("Y of a move", 1, TransformHandlesOverlay.HandleKind.None),
+            ("scale X of a corner", 2, TransformHandlesOverlay.HandleKind.BottomRight),
+            ("scale Y of a corner", 3, TransformHandlesOverlay.HandleKind.BottomRight),
+            ("the rotation of a turn", 4, TransformHandlesOverlay.HandleKind.Rotate),
+        ];
+        foreach ((string name, int linked, TransformHandlesOverlay.HandleKind kind) in cases)
+        {
+            float[] start = Read();
+            await DragHandleAsync(kind, name);
+            float[] free = Read();
+            Assert.That(free[linked], Is.Not.EqualTo(start[linked]), $"{name}: the drag writes it without the link");
+            editor.HistoryManager.Undo();
+            // A deleted element gives 0, which would hide a scaled object and its handles. A scale that follows itself gives
+            // its default, 100.
+            string link = kind == TransformHandlesOverlay.HandleKind.BottomRight
+                ? PropertyPaths.GetPropertyCode(scale, values[linked])
+                : deleted;
+            values[linked].Expression = new StringExpression<float>(link);
+            editor.HistoryManager.Commit("link");
+            HeadlessTestHelpers.Settle();
+            await RenderPreviewAsync(editor);
+            int count = editor.HistoryManager.UndoCount;
+            AvaPoint opposite = Corners(overlay)[0];
+
+            await DragHandleAsync(kind, name);
+
+            float[] after = Read();
+            // A turn writes the rotation alone.
+            int entries = kind == TransformHandlesOverlay.HandleKind.Rotate ? 0 : 1;
+            Assert.Multiple(() =>
+            {
+                Assert.That(after[linked], Is.EqualTo(start[linked]), name);
+                Assert.That(values[linked].Expression?.ExpressionString, Is.EqualTo(link), name);
+                for (int i = 0; i < values.Length; i++)
+                {
+                    // How far a corner moves the object, to keep the opposite one, depends on both scales.
+                    if (i == linked || (kind == TransformHandlesOverlay.HandleKind.BottomRight && i < 2)) continue;
+                    Assert.That(after[i], Is.EqualTo(free[i]).Within(0.001), $"{name}, value {i}");
+                }
+
+                if (kind == TransformHandlesOverlay.HandleKind.BottomRight)
+                {
+                    Assert.That(Avalonia.Point.Distance(Corners(overlay)[0], opposite), Is.LessThan(0.5),
+                        $"{name}: the opposite corner stays");
+                }
+
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(count + entries), name);
+            });
+            for (int i = 0; i < entries; i++) editor.HistoryManager.Undo();
+            Assert.That(Read(), Is.EqualTo(start), $"{name}: undo gives it back");
+            editor.HistoryManager.Undo();
+            Assert.That(values[linked].Expression, Is.Null, name);
+            HeadlessTestHelpers.Settle();
+            await RenderPreviewAsync(editor);
+        }
+
+        float[] Read() => [.. values.Select(value => value.Value)];
+
+        async Task DragHandleAsync(TransformHandlesOverlay.HandleKind kind, string name)
+        {
+            AvaPoint pivot = overlay.PivotImage;
+            AvaPoint[] corners = Corners(overlay);
+            Avalonia.Vector radial = corners[0] - pivot;
+            AvaPoint from = kind switch
+            {
+                TransformHandlesOverlay.HandleKind.None => Midpoint(pivot, corners[0]),
+                TransformHandlesOverlay.HandleKind.BottomRight => corners[2],
+                _ => corners[0] + radial / radial.Length * 12,
+            };
+            Assert.That(overlay.HitTest(from), Is.EqualTo(kind), name);
+            double radians = 20 * Math.PI / 180;
+            Avalonia.Vector arm = from - pivot;
+            AvaPoint to = kind == TransformHandlesOverlay.HandleKind.Rotate
+                ? pivot + new Avalonia.Vector(
+                    arm.X * Math.Cos(radians) - arm.Y * Math.Sin(radians),
+                    arm.X * Math.Sin(radians) + arm.Y * Math.Cos(radians))
+                : from + new Avalonia.Vector(40, 25);
+            Drag(view, window, from, to);
+            await RenderPreviewAsync(editor);
+        }
     }
 
     [AvaloniaTest]

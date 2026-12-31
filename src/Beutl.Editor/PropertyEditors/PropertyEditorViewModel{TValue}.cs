@@ -330,12 +330,17 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
     }
 
     // Adds the keyframe that an edit adds, with the value shown there, for a row whose properties have their keyframes at
-    // the same times, when the edit changes another of them.
+    // the same times, when the edit changes another of them. Where the keyframe is there already, holds what is beside it,
+    // so that the row's easings are fitted together.
     internal void AddEditedKeyFrame()
     {
         BeginValuePreview();
-        if (IsElementEditable && NewKeyTime.Value is not null && GetAnimation() is { } animation)
+        if (!IsElementEditable || GetAnimation() is not { } animation) return;
+
+        if (NewKeyTime.Value is not null)
             AddedKeyFrames.Add(animation, CurrentTimeValue, Logger, EditingScene, AnimationOwner);
+        else if (base.EditingKeyFrame.Value is { } keyFrame)
+            AddedKeyFrames.Hold(animation, keyFrame);
     }
 
     protected virtual TValue OffsetValue(TValue value, TValue from, TValue to)

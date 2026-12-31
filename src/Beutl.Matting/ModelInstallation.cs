@@ -85,17 +85,24 @@ internal sealed class ModelInstallation
         // Either may be on its way already for something that goes on needing it, such as another scene or the removal of a background.
         bool isModelShared = _modelInstaller.IsRunning;
         bool isRuntimeShared = _runtimeInstaller.IsRunning;
-        using CancellationTokenRegistration registration = cancellationToken.Register(() =>
+        try
         {
+            // Both at once, so that the size of the download is known from the start.
+            await Task.WhenAll(
+                _runtimeInstaller.InstallAsync(reinstall: false, cancellationToken),
+                _modelInstaller.InstallAsync(reinstall: false, cancellationToken)).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Only the waiting has ended. This is not registered with the token: the waits are registered later and so end first, which could
+            // take the registration back before its turn.
             if (!isModelShared)
                 _modelInstaller.Cancel();
             if (!isRuntimeShared)
                 _runtimeInstaller.Cancel();
-        });
-        // Both at once, so that the size of the download is known from the start.
-        await Task.WhenAll(
-            _runtimeInstaller.InstallAsync(reinstall: false, cancellationToken),
-            _modelInstaller.InstallAsync(reinstall: false, cancellationToken)).ConfigureAwait(false);
+            throw;
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         return GetStatus().State == ModelState.Ready;
     }

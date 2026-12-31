@@ -50,12 +50,7 @@ internal sealed class FilterEffectInputChain : IDisposable
     internal static FilterEffectGroup.Resource EvaluatePrefix(Drawable.Resource source,
         FilterEffect? effect, CompositionContext context, EngineObject.Resource? previous)
     {
-        var locations = Locate(effect, static current => (current, current.IsEnabled.Value), current => current switch
-        {
-            FilterEffectGroup group => group.Children,
-            FilterEffectPresenter presenter => new[] { context.Get(presenter.Target) },
-            _ => null,
-        });
+        var locations = LocateForEvaluation(effect, context);
         var paths = locations.Select(static item => item.Location).ToArray();
         int end = paths.Length;
         foreach (var boundary in context.InputBoundaries)
@@ -77,20 +72,23 @@ internal sealed class FilterEffectInputChain : IDisposable
             for (int i = 0; i < end; i++)
             {
                 context.CancellationToken.ThrowIfCancellationRequested();
-                var (_, location, enabled) = locations[i];
+                var (_, location, enabled, clock) = locations[i];
                 if (!enabled) continue;
                 int match = reusable?.FindIndex(entry => entry.Location.SameAs(location)) ?? -1;
                 FilterEffect.Resource resource;
-                if (match >= 0)
+                using (ResourceReconciler.StandInClockScope.Enter(context, clock, keepInputBoundaries: true))
                 {
-                    resource = reusable![match].Resource;
-                    reusable.RemoveAt(match);
-                    ResourceReconciler.ReconcileInPlace(resource, location.Original, context);
-                }
-                else
-                {
-                    resource = location.Original.ToResource(context);
-                    created.Add(resource);
+                    if (match >= 0)
+                    {
+                        resource = reusable![match].Resource;
+                        reusable.RemoveAt(match);
+                        ResourceReconciler.ReconcileInPlace(resource, location.Original, context);
+                    }
+                    else
+                    {
+                        resource = location.Original.ToResource(context);
+                        created.Add(resource);
+                    }
                 }
                 entries.Add(new(resource, location, true));
             }
@@ -112,6 +110,48 @@ internal sealed class FilterEffectInputChain : IDisposable
         prefix.Version++;
         source.EvaluatedInputChain = entries;
         return prefix;
+    }
+
+    // Walks the evaluated effect tree, resolving presenters at the stand-in clock their target was read with.
+    private static List<(FilterEffect Effect, Location Location, bool Enabled, StandInClock? Clock)> LocateForEvaluation(
+        FilterEffect? root, CompositionContext context)
+    {
+        var leaves = new List<(FilterEffect Effect, Location Location, bool Enabled, StandInClock? Clock)>();
+        var occurrences = new Dictionary<FilterEffect, List<FilterEffect[]>>();
+        Collect(root, [], true, null);
+        return leaves;
+
+        void Collect(FilterEffect? current, FilterEffect[] path, bool enabled, StandInClock? clock)
+        {
+            if (current == null) return;
+            bool currentEnabled = current.IsEnabled.Value;
+            path = [.. path, current];
+            if (current is FilterEffectGroup group)
+            {
+                foreach (FilterEffect child in group.Children)
+                    Collect(child, path, enabled && currentEnabled, clock);
+            }
+            else if (current is FilterEffectPresenter presenter)
+            {
+                FilterEffect? target = ResourceReconciler.EvaluateValue(context, presenter.Target, out StandInClock? targetClock);
+                if (target == null) return;
+                StandInClock? childClock = targetClock ?? clock;
+                if (targetClock is { } resolved)
+                {
+                    using (ResourceReconciler.StandInClockScope.Enter(context, resolved, keepInputBoundaries: true))
+                        Collect(target, path, enabled && currentEnabled, childClock);
+                }
+                else
+                {
+                    Collect(target, path, enabled && currentEnabled, childClock);
+                }
+            }
+            else
+            {
+                int occurrence = NextOccurrence(occurrences, current, path);
+                leaves.Add((current, new(current, path, occurrence), enabled, clock));
+            }
+        }
     }
 
     // Walks the evaluated and the authored effect trees alike, so a location found in one matches the other.

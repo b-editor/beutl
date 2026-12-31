@@ -121,9 +121,9 @@ public partial class PlayerView
 
         private Control Image => View.image;
 
-        private KeyFrameState<Vector3>? FindKeyFramePairOrNull(IProperty<Vector3> property)
+        private KeyFrameState<Vector3>? FindKeyFramePairOrNull(IProperty<Vector3> property, AddedKeyFrames? edit = null)
         {
-            return FindKeyFramePair(property, Clock, EditViewModel.Scene);
+            return FindKeyFramePair(property, Clock, EditViewModel.Scene, edit);
         }
 
         private IProperty<T>? ResolveEdited<T>(IProperty<T> property, HashSet<IProperty>? claimed = null)
@@ -176,6 +176,7 @@ public partial class PlayerView
 
             if (previous is not null) previous.Value.Value = add(previous.Value.Value!);
             if (next is not null) next.Value.Value = add(next.Value.Value!);
+            keyframes!.Easings.FitEasings();
             return true;
         }
 
@@ -1250,6 +1251,8 @@ public partial class PlayerView
 
             // An overriding camera is not the document's, so it has nothing to record.
             using IDisposable? step = _isCameraOverride ? null : View._cameraWheelEdit.Enter(EditViewModel.HistoryManager);
+            // A step that is an entry of its own holds what it writes itself.
+            AddedKeyFrames? entry = step is null ? null : View._cameraWheelEdit.Easings;
 
             // Orthographic cameras zoom by scaling their view width rather than dollying along forward.
             if (_camera is OrthographicCamera ortho)
@@ -1270,7 +1273,7 @@ public partial class PlayerView
                         IProperty<float>? editedWidth = ResolveEdited(ortho.Width);
                         KeyFrameState<float>? widthKf = editedWidth is null
                             ? null
-                            : FindKeyFramePair(editedWidth, Clock, EditViewModel.Scene);
+                            : FindKeyFramePair(editedWidth, Clock, EditViewModel.Scene, entry);
                         if (WriteValue(editedWidth, widthKf, value => value + widthDelta, newWidth) && step is null)
                             CommitEdit();
                     }
@@ -1282,8 +1285,8 @@ public partial class PlayerView
 
             IProperty<Vector3>? editedPosition = _isCameraOverride ? null : ResolveEdited(_camera.Position);
             IProperty<Vector3>? editedTarget = _isCameraOverride ? null : ResolveEdited(_camera.Target);
-            var posKeyFrame = editedPosition is null ? null : FindKeyFramePairOrNull(editedPosition);
-            var targetKeyFrame = editedTarget is null ? null : FindKeyFramePairOrNull(editedTarget);
+            var posKeyFrame = editedPosition is null ? null : FindKeyFramePairOrNull(editedPosition, entry);
+            var targetKeyFrame = editedTarget is null ? null : FindKeyFramePairOrNull(editedTarget, entry);
 
             var position = _camera.Position.Evaluate(CompositionContext);
             var target = _camera.Target.Evaluate(CompositionContext);

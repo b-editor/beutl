@@ -5250,6 +5250,21 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>Calques à transcrire</value>
   </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>À transcrire : {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>Tous les calques</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>Aucun</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} et {2} de plus</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

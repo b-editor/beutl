@@ -94,7 +94,7 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
         // reached (#4207).
         partial void PostReconcile(AudioSpectrumDrawable obj, CompositionContext context)
         {
-            UpdateBars(context.Time, context.FrameRate);
+            UpdateBars(SampleClockTime, context.FrameRate);
         }
 
         protected override (MediaTime Start, MediaTime Duration) ComputeSampleWindow(MediaTime currentTime)

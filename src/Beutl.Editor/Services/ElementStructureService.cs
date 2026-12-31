@@ -143,8 +143,14 @@ internal sealed class ElementStructureService : IElementStructureService
             scene.AddChild(backward, ElementOverlapHandling.Auto, autoAdjustDuration);
         }
         ApplySplitSourceDeltas(backward, sources, forwardDuration, batch, decoders);
+        // Both pieces' effects keep showing the later pictures of the element as it was.
         foreach (SplitSource source in sources)
+        {
             source.Source.NotifySplitted(false, MediaTime.Zero, -backwardDuration);
+            if (source.Source is IContinuedInput front) front.KeepUncutEnd(forwardDuration + backwardDuration);
+        }
+        foreach (IContinuedInput back in OwnedSplittables(backward).OfType<IContinuedInput>())
+            back.CarryUncutEnd(forwardDuration, backwardDuration);
         return backward;
     }
 
