@@ -74,15 +74,16 @@ internal sealed class ElementStructureService : IElementStructureService
         }
     }
 
-    // Shared by single-cut Razor and batch edits; the caller owns the history transaction.
+    // Shared by single-cut Razor and batch edits; the caller owns the history transaction. With allowsShortParts it takes away a part that is
+    // shorter than a frame.
     internal static IReadOnlyList<Element> SplitCore(Scene scene, IReadOnlyList<Element> targets, MediaTime at,
-        DecoderRegistry decoders, SplitBatch? batch = null, bool autoAdjustDuration = true)
+        DecoderRegistry decoders, SplitBatch? batch = null, bool autoAdjustDuration = true, bool allowsShortParts = false)
     {
         var groupUpdates = new Dictionary<ImmutableHashSet<Guid>, List<Guid>>(ReferenceEqualityComparer.Instance);
         var added = new List<Element>();
         foreach (Element target in targets)
         {
-            if (scene.IsElementLocked(target) || !LeavesAFrameOnEachSide(scene, target, at)) continue;
+            if (scene.IsElementLocked(target) || (!allowsShortParts && !LeavesAFrameOnEachSide(scene, target, at))) continue;
 
             Element backward = SplitElement(scene, target, at, decoders, batch, autoAdjustDuration);
             added.Add(backward);
