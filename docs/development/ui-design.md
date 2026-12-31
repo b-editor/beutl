@@ -175,6 +175,14 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - What changes at once needs no buttons to confirm it. A popup that does has a foot like that of the export panel: **Cancel**, and then the main action in the accent color. Such a popup has no close button in its head.
 - One with many things to pick one from, such as an effect or a font, looks like the library tab, with the same headings, tiles, and rows (`LibraryItemPickerFlyoutPresenter`). A search field that has the focus takes the place of the title. A click or Enter picks a thing and closes the popup, so it has no foot. Its size stays while one searches.
 
+## The transcript
+
+- What is said in the scene is running text, one paragraph after another with the time of its first word before it (`TranscriptTabView`). It is made from the elements as they are now, so an edit on the timeline changes the text, and an edit of the text the timeline.
+- Words are selected as in a text: with a click, by dragging, with Shift, and with the arrow keys. A click also moves the playhead there. **Delete** cuts them out of the picture and the sound that are linked, and what comes later moves up on every layer.
+- What was cut stays in the text, struck through, and comes back alone with **Restore**. The menu of the bar hides it.
+- Filler words have a dotted line below them, and a long silence is a small fill with its length. The buttons of the bar select all of a kind, and a click on one of them leaves it out.
+- The foot has what can be done with the selection. Without one it shows how long the speech is, or how far the transcription is.
+
 ## The property panel
 
 - While nothing is selected, it shows the scene (`ScenePanelView`), with the head and the fields that an element has. A scene without elements starts with the first steps, such as importing media.
@@ -185,7 +193,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - What is typed or chosen applies at once and is one step of the history. There is no button to apply it. A value that is not possible, such as a duration of zero, goes back to the one before, and a text that is no value stays to be corrected, as in every field.
 - The curve behind the name of a field says how its value gets from key to key, or how a loop repeats that (`MovementButton`). A loop is an expression that the window of the menu's **Loop…** reads and writes (`KeyFrameLoop`), so the diamond does not mark it as one.
 - A click on that curve opens a window for what is changed most often: the values, the easing, and the loop, whose field leads to its window. Both windows have the two ways to all of the keyframes (`KeyFrameEditingButtons`), which are the graph editor and the inline view on the timeline. The window of the easing goes when one of them is taken. That of the loop stays, so that the curve can be watched there.
-- An element that shows another scene has a field for each input of that scene (`PlacedSceneInputsSectionViewModel`), right after the choice of the scene. It shows the scene's value until an edit gives this element one of its own. Without inputs there is no section.
+- An element that shows another scene has a field for each input of that scene (`PlacedSceneInputsSectionViewModel`), after the fields that say which scene it is and how it plays. A sound has those that the sounds of the scene use, a picture the others, and one that both use is in both, each with its own value. A field shows the scene's value until an edit gives this element one of its own. Without inputs there is no section.
 - The parameters of a script (`ScriptParametersEditor`) look like those inputs: a section with a field for each, which has the name of the parameter and the editor of its value. The button in the title adds one and asks for its name at once, and the menu of the field renames, moves, and deletes it. In a script effect the same title and fields come below the script.
 - A dot in the accent color right behind the name of a field (`PropertyEditor.NameMark`) says that its value is not the one it would have without a change here, and the tooltip says which that is. The menu then has the way back, such as **Revert to Scene Value**, in the place of **Reset**.
 - The field of a file that a person has named, as an input of a scene, has that name first and the name of the file below it.

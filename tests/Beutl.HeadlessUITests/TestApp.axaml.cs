@@ -42,6 +42,9 @@ public sealed class TestApp : Application
     // None, unless a test sets its own: a computer that runs the tests has no sound device.
     internal Beutl.Editor.Components.FileBrowserTab.Services.ISoundFilePlayer? SoundPlayer { get; set; }
 
+    // None unless a test gives one: it would list its models among the components.
+    internal Beutl.Speech.TranscriptionService? Transcription { get; set; }
+
     private readonly Beutl.Services.SharedMediaFolderService _sharedMediaFolders;
     private readonly Beutl.Services.SharedMediaRepositoryService _sharedMediaRepositories;
 
@@ -61,6 +64,7 @@ public sealed class TestApp : Application
             .Add(() => Fonts)
             .Add(() => Decoders)
             .Add(() => Components)
+            .Add<Beutl.Speech.TranscriptionService>(() => Transcription)
             .Add(() => _sharedMediaFolders)
             .Add(() => _sharedMediaRepositories)
             .AddOwned(() => new Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService(Decoders, Templates))

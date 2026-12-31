@@ -8,23 +8,26 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 
 // The inputs of the scene that a placement shows, in the order of the scene, each with the value it has in this placement.
-// Without a scene or without inputs it has no fields.
+// A placed sound has those that the sounds of the scene use, and a placed picture the others and those that both use. An input
+// that the placement has a value for stays in any case, so that it can be reverted. Without any it has no fields.
 internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
 {
-    private readonly SceneDrawable _placement;
+    private readonly IScenePlacement _placement;
     private readonly IServiceProvider _services;
     private readonly List<PlacedSceneInputViewModel> _inputs = [];
     private readonly SerialDisposable _clock = new();
     private readonly Project? _project;
     private Scene? _scene;
+    private SceneInputUses? _uses;
 
-    public PlacedSceneInputsSectionViewModel(SceneDrawable placement, IServiceProvider services) : base(Strings.SceneInputs, [])
+    public PlacedSceneInputsSectionViewModel(IScenePlacement placement, IServiceProvider services) : base(Strings.SceneInputs, [])
     {
         _placement = placement;
         _services = services;
         _project = placement.FindHierarchicalParent<Project>();
         placement.ReferencedScene.Edited += OnReferenceChanged;
-        placement.OffsetPosition.Edited += OnTimingEdited;
+        foreach (IProperty property in placement.TimeMapping)
+            property.Edited += OnTimingEdited;
         placement.InputValues.CollectionChanged += OnValuesChanged;
         placement.InputValues.Edited += OnValuesEdited;
         if (_project is not null) _project.Items.CollectionChanged += OnReferenceChanged;
@@ -50,7 +53,8 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
     public override void Dispose()
     {
         _placement.ReferencedScene.Edited -= OnReferenceChanged;
-        _placement.OffsetPosition.Edited -= OnTimingEdited;
+        foreach (IProperty property in _placement.TimeMapping)
+            property.Edited -= OnTimingEdited;
         _placement.InputValues.CollectionChanged -= OnValuesChanged;
         _placement.InputValues.Edited -= OnValuesEdited;
         if (_project is not null) _project.Items.CollectionChanged -= OnReferenceChanged;
@@ -89,6 +93,8 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
         {
             _scene.Inputs.CollectionChanged += OnInputsChanged;
             _scene.Start.Edited += OnTimingEdited;
+            _scene.Edited += OnSceneEdited;
+            _uses = new SceneInputUses(_scene);
         }
 
         UpdateInputs();
@@ -100,10 +106,31 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
 
         _scene.Inputs.CollectionChanged -= OnInputsChanged;
         _scene.Start.Edited -= OnTimingEdited;
+        _scene.Edited -= OnSceneEdited;
         _scene = null;
+        _uses = null;
     }
 
-    private void OnInputsChanged(object? sender, EventArgs e) => UpdateInputs();
+    private void OnInputsChanged(object? sender, EventArgs e) => UpdateUses();
+
+    private void OnSceneEdited(object? sender, EventArgs e)
+    {
+        if (_uses?.CanChangeWith(sender, e) == true) UpdateUses();
+    }
+
+    private void UpdateUses()
+    {
+        if (_scene is null) return;
+
+        _uses = new SceneInputUses(_scene);
+        UpdateInputs();
+    }
+
+    private bool Shows(SceneInput input)
+        => _uses is { } uses && (_placement is SceneSound
+                ? uses.IsUsedBySounds(input)
+                : uses.IsUsedByPictures(input) || !uses.IsUsedBySounds(input))
+            || _placement.InputValues.Any(value => value.InputId.Value == input.Id.Value);
 
     // The field of an input that stays is kept, with what is being edited in it.
     private void UpdateInputs()
@@ -111,7 +138,7 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
         PlacedSceneInputViewModel[] previous = [.. _inputs];
         PlacedSceneInputViewModel[] current = _scene is not { } scene
             ? []
-            : [.. scene.Inputs.Select(input => Array.Find(previous, item => ReferenceEquals(item.Input, input)) ?? Create(scene, input))];
+            : [.. scene.Inputs.Where(Shows).Select(input => Array.Find(previous, item => ReferenceEquals(item.Input, input)) ?? Create(scene, input))];
         _inputs.Clear();
         _inputs.AddRange(current);
         UpdateFields();
@@ -149,6 +176,7 @@ internal sealed class PlacedSceneInputsSectionViewModel : FieldsSectionViewModel
     {
         foreach (PlacedSceneInputViewModel input in _inputs.ToArray())
             input.Update();
+        UpdateInputs();
     }
 
     private void OnTimingEdited(object? sender, EventArgs e)

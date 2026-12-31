@@ -305,4 +305,16 @@
   <data name="AddTransform" xml:space="preserve">
     <value>Add Transform</value>
   </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>Transcribe Again</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>Delete Words</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>Restore Words</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>Correct Words</value>
+  </data>
 </root>

@@ -5172,4 +5172,94 @@ indirilen medya burada görünür.</value>
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>Aramayı temizle</value>
   </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>Döküm</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>Yazıya dök</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>Yeniden yazıya dök</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>Dolgu sözcükler</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>“Iıı” gibi olanların tümünü seçer. Dışarıda bırakmak için bir sözcüğe basın.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>Sessizlikler</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>Tüm uzun sessizlikleri seçer. Silinenden 0,3 saniye kalır.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>Silinen sözcükleri göster</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>Metni kopyala</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>Düzelt</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>Yanlış duyulan metni değiştirir. Görüntü ve ses aynı kalır.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>Sözcükleri görüntüsü ve sesiyle siler, arkasını öne çeker.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>Geri getir</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Bu sözcükler buraya geri getirilemiyor. Bunun yerine Geri Al’ı kullanın.</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0} sn</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0} yer</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>Öğe kilitli</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>Yazıya dökülüyor: %{0}</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>Henüz yazıya dökülmedi: {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>Döküm yok</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>Japonca konuşmayı bu bilgisayarda yazıya döker.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>Önce modeller indirilir (yaklaşık {0} MB).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>Modeller indiriliyor</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>Modeller indirilemedi</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>Ağ bağlantısını denetleyip yeniden deneyin.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>Ses yok</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>Zaman çizelgesine sesli bir video veya ses dosyası ekleyin.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>Kullanılamıyor</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>Bu tür bir bilgisayarda döküm yapılamaz.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>Yazıya dökme başarısız oldu. Ayrıntılar için günlüğe bakın.</value>
+  </data>
 </root>

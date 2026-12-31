@@ -50,7 +50,12 @@ internal sealed partial class ElementResizeService
         return true;
     }
 
-    private MediaTime ApplyStartTrim(Scene scene, Element element, MediaTime delta)
+    // How far the start could go, which is less where the media ends or another element is.
+    internal MediaTime ClampStartTrim(Scene scene, Element element, MediaTime delta)
+        => CreateStartTrimConstraints(scene, element, _configuration, _decoders).Clamp(delta);
+
+    // Returns how far the start went. The caller owns the history.
+    internal MediaTime ApplyStartTrim(Scene scene, Element element, MediaTime delta)
     {
         if (scene.IsElementLocked(element) || !scene.Children.Contains(element)) return MediaTime.Zero;
 

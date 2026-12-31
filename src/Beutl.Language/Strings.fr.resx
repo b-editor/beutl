@@ -5172,4 +5172,94 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>Effacer la recherche</value>
   </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>Transcription</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>Transcrire</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>Transcrire à nouveau</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>Mots de remplissage</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>Les sélectionne tous, comme « euh ». Cliquez sur un mot pour l’exclure.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>Silences</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>Sélectionne tous les longs silences. La suppression en laisse 0,3 seconde.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>Afficher les mots supprimés</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>Copier le texte</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>Corriger</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>Modifie le texte là où il a été mal compris. L’image et le son ne changent pas.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>Supprime les mots avec leur image et leur son, et avance la suite.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>Restaurer</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Ces mots ne peuvent pas être restaurés ici. Utilisez plutôt Annuler.</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0} s</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0} endroits</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>L’élément est verrouillé</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>Transcription en cours : {0} %</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>Pas encore transcrit : {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>Aucune transcription</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>Transcrit la parole en japonais, sur cet ordinateur.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>Les modèles sont d’abord téléchargés (environ {0} Mo).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>Téléchargement des modèles</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>Impossible de télécharger les modèles</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>Vérifiez la connexion réseau et réessayez.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>Aucun son</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>Ajoutez à la timeline une vidéo avec du son ou un fichier audio.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>Non disponible</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>La transcription n’est pas possible sur ce type d’ordinateur.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>La transcription a échoué. Consultez le journal pour plus de détails.</value>
+  </data>
 </root>

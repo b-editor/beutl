@@ -1,0 +1,470 @@
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
+using Beutl.Audio;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.TimelineTab.Views;
+using Beutl.Editor.Components.TranscriptTab;
+using Beutl.Editor.Components.TranscriptTab.ViewModels;
+using Beutl.Editor.Components.TranscriptTab.Views;
+using Beutl.Editor.Services;
+using Beutl.Graphics.Shapes;
+using Beutl.Matting;
+using Beutl.Media;
+using Beutl.Media.Source;
+using Beutl.ProjectSystem;
+using Beutl.RuntimeComponents;
+using Beutl.Speech;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using FluentAvalonia.UI.Controls;
+
+namespace Beutl.HeadlessUITests;
+
+// Words with known times in place of the models, which are too large for a test.
+[TestFixture]
+public class TranscriptTabTests
+{
+    private static readonly SpeechWord[] s_words =
+    [
+        new("えーと、", 0.5, 1, IsFiller: true), new("今日は", 1, 2), new("晴れです。", 2, 3), new("あの、", 5, 5.5, IsFiller: true),
+        new("明日も", 5.5, 6.5), new("晴れです。", 6.5, 8),
+    ];
+
+    [AvaloniaTest]
+    public async Task DeletingFillers_CutsPictureAndSound_AndStrikesTheWords()
+    {
+        await using Host host = await Host.OpenAsync();
+
+        host.Click(host.Find<Control>("FillersButton"));
+        Assert.That(host.Selected, Is.EqualTo("えーと、あの、"));
+        host.Window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(host.CutWords, Is.EqualTo("えーと、あの、"));
+        Assert.That(host.Sounds.Select(static element => element.Range), Is.EqualTo(host.Pictures.Select(static element => element.Range)));
+        Assert.That(host.Sounds.Sum(static element => element.Length.Value.ToSeconds()), Is.EqualTo(9).Within(0.05));
+        Assert.That(host.Title.Start.Value.ToSeconds(), Is.EqualTo(7).Within(0.05), "what comes later moves up on every layer");
+        HeadlessCapture.SaveIfRequested(host.View, nameof(TranscriptTabTests), "fillers-deleted");
+
+        host.Editor.HistoryManager.Undo();
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.CutWords, Is.Empty);
+        Assert.That(host.Sounds, Has.Length.EqualTo(1));
+    }
+
+    [AvaloniaTest]
+    public async Task DraggingAndDelete_CutWords_AndOneOfThemComesBack()
+    {
+        await using Host host = await Host.OpenAsync();
+
+        host.Window.MouseDown(host.PointAt("今日は"), MouseButton.Left);
+        host.Window.MouseMove(host.PointAt("晴れです。"), RawInputModifiers.LeftMouseButton);
+        host.Window.MouseUp(host.PointAt("晴れです。"), MouseButton.Left);
+        Assert.That(host.Selected, Is.EqualTo("今日は晴れです。"));
+        host.Window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.CutWords, Is.EqualTo("今日は晴れです。"));
+
+        // The list has put the new text into the views that it had.
+        host.Click(host.PointAt("今日は"));
+        host.Click(host.Find<Button>("MainButton"));
+
+        Assert.That(host.CutWords, Is.EqualTo("晴れです。"));
+        Assert.That(host.Sounds.Sum(static element => element.Length.Value.ToSeconds()), Is.EqualTo(9).Within(0.05));
+    }
+
+    [AvaloniaTest]
+    [TestCase("最初", 1)]
+    [TestCase("最後", 0)]
+    public async Task WordAtAnEdge_StaysInTheText_AndComesBack(string word, double offset)
+    {
+        await using Host host = await Host.OpenAsync([new("最初", 0, 1), new("途中", 1, 9), new("最後", 9, 10)]);
+
+        host.Click(host.PointAt(word));
+        host.Window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(host.Text, Is.EqualTo("最初途中最後"));
+        Assert.That(host.CutWords, Is.EqualTo(word));
+        Assert.That(host.Sounds.Single().Length.Value.ToSeconds(), Is.EqualTo(9).Within(0.01));
+        Assert.That(GetOffset(), Is.EqualTo(offset).Within(0.01));
+
+        host.Click(host.PointAt(word));
+        host.Click(host.Find<Button>("MainButton"));
+
+        Assert.That(host.CutWords, Is.Empty);
+        Assert.That(host.Sounds.Single().Range, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(10))));
+        Assert.That(host.Pictures.Single().Range, Is.EqualTo(host.Sounds.Single().Range));
+        Assert.That(GetOffset(), Is.Zero);
+
+        double GetOffset() => host.Sounds.Single().Objects.OfType<SourceSound>().Single().OffsetPosition.Value.ToSeconds();
+    }
+
+    [AvaloniaTest]
+    public async Task RestoringAWord_LeavesItCut_InTheOtherPlaceOfTheRecording()
+    {
+        await using Host host = await Host.OpenAsync([new("最初", 0, 1), new("途中", 1, 9), new("最後", 9, 10)]);
+        host.AddSound(host.Sounds[0].Objects.OfType<SourceSound>().Single().Source.Value!);
+        HeadlessTestHelpers.Render(3);
+        host.Model.Select(host.Model.Timeline.Items.Where(static item => item.Text == "最初"));
+        host.Model.CutSelection();
+        Assert.That(host.CutWords, Is.EqualTo("最初最初"));
+
+        host.Model.Select([host.Model.Timeline.Items.First(static item => item.IsCut)]);
+        host.Model.RestoreSelection();
+
+        Assert.That(host.CutWords, Is.EqualTo("最初"));
+        Assert.That(host.Sounds[0].Length.Value.ToSeconds(), Is.EqualTo(10).Within(0.01));
+    }
+
+    [AvaloniaTest]
+    public async Task ShiftAndArrows_MoveTheEndOfTheSelection()
+    {
+        await using Host host = await Host.OpenAsync();
+        host.Click(host.PointAt("今日は"));
+
+        host.Window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        host.Window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        Assert.That(host.Model.Selection, Has.Count.EqualTo(3));
+        host.Window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+
+        Assert.That(host.Selected, Is.EqualTo("今日は晴れです。"));
+    }
+
+    [AvaloniaTest]
+    public async Task Search_KeepsTheFocus_AndItsWordInANewView()
+    {
+        await using Host host = await Host.OpenAsync();
+        Point word = host.PointAt("明日も");
+        host.Click(word);
+        host.Click(word);
+        host.Window.KeyTextInput("あさっても");
+        TextBox search = host.Find<TextBox>("SearchBox");
+        host.Click(search);
+        Assert.That(host.Text, Does.Contain("あさっても"), "leaving the box keeps the correction");
+        Assert.That(search.IsFocused, Is.True);
+        host.Window.KeyTextInput("晴れ");
+        HeadlessTestHelpers.Render(3);
+
+        var view = new TranscriptTabView { DataContext = host.Model };
+        host.Window.Content = view;
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(view.FindControl<TextBox>("SearchBox")!.Text, Is.EqualTo("晴れ"));
+    }
+
+    [AvaloniaTest]
+    public async Task WhatIsKnown_IsNotHeardAgain_WithWhatIsMissingAroundIt()
+    {
+        await using Host host = await Host.OpenAsync();
+        Transcript known = Transcript.Empty.With(new SpeechRange(4, 6), [new("直した", 4.5, 5)]);
+
+        SpeechTimeline timeline = SpeechTimeline.Create(host.Editor.Scene, _ => known);
+
+        Assert.That(timeline.Missing.Select(static request => request.Range), Is.EqualTo(new[] { new SpeechRange(0, 4), new SpeechRange(6, 10) }));
+    }
+
+    [AvaloniaTest]
+    public async Task Correcting_AWordThatWasScrolledAway_BringsItBack()
+    {
+        await using Host host = await Host.OpenAsync([.. Enumerable.Range(0, 900).Select(static i => new SpeechWord($"言葉{i}。", i * 0.01, (i + 1) * 0.01))]);
+        host.Click(host.PointAt("言葉0。"));
+        ScrollViewer scroll = host.Find<ScrollViewer>("Scroll");
+        scroll.Offset = scroll.Offset.WithY(scroll.Extent.Height);
+        HeadlessTestHelpers.Render(3);
+
+        host.Click(host.Find<Button>("CorrectButton"));
+
+        Assert.That(host.Find<TextBox>("CorrectionBox").IsEffectivelyVisible, Is.True);
+        Assert.That(host.Find<TextBox>("CorrectionBox").Text, Is.EqualTo("言葉0。"));
+        Assert.That(scroll.Offset.Y, Is.LessThan(50));
+    }
+
+    [AvaloniaTest]
+    public async Task Words_AreWhereTheyAreHeard_InEveryPlaceOfTheRecording()
+    {
+        await using Host host = await Host.OpenAsync();
+        SourceSound first = host.Sounds[0].Objects.OfType<SourceSound>().Single();
+        // The recording starts two seconds into this element, which plays it a second time.
+        Element second = host.AddSound(first.Source.Value!, offset: -2);
+        HeadlessTestHelpers.Render(3);
+
+        TranscriptItem[] twice = [.. host.Model.Timeline.Items.Where(static item => item.Text == "今日は")];
+        Assert.That(twice.Select(static item => item.SceneStart), Is.EqualTo(new[] { 1, second.Start.Value.ToSeconds() + 3 }).Within(0.001));
+
+        host.Click(host.PointAt("今日は"));
+        host.Editor.HistoryManager.ExecuteInTransaction(() => second.Length.Value -= MediaTime.FromSeconds(1), "Something else");
+        HeadlessTestHelpers.Render(3);
+        TranscriptItem selected = host.Model.Selection.Single();
+        Assert.That(selected.Clip.Element, Is.SameAs(host.Sounds[0]), "the same word of the other element is not selected");
+    }
+
+    [AvaloniaTest]
+    public async Task DeletingASilence_LeavesABreath()
+    {
+        await using Host host = await Host.OpenAsync();
+
+        host.Click(host.Find<Control>("SilencesButton"));
+        host.Click(host.Find<Button>("MainButton"));
+
+        // The two seconds between the sentences and the two at the end.
+        Assert.That(host.Sounds.Sum(static element => element.Length.Value.ToSeconds()), Is.EqualTo(10 - 2 * 1.7).Within(0.1));
+    }
+
+    [AvaloniaTest]
+    public async Task DoubleClick_CorrectsAWord_WhichCanBeUndone()
+    {
+        await using Host host = await Host.OpenAsync();
+
+        Point word = host.PointAt("明日も");
+        host.Click(word);
+        host.Click(word);
+        Assert.That(host.Find<TextBox>("CorrectionBox").IsEffectivelyVisible, Is.True);
+        host.Window.KeyTextInput("あさっても");
+        host.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(host.Text, Does.Contain("あさっても晴れです。"));
+        Assert.That(host.Sounds, Has.Length.EqualTo(1), "picture and sound stay as they are");
+
+        host.Editor.HistoryManager.Undo();
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Text, Does.Contain("明日も晴れです。"));
+    }
+
+    [AvaloniaTest]
+    public async Task HiddenWords_ComeBackIntoTheText()
+    {
+        await using Host host = await Host.OpenAsync();
+        host.Model.ToggleGroup(TranscriptGroup.Fillers);
+        host.Model.CutSelection();
+
+        host.Model.SetShowsCutWords(false);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Text, Does.Contain("今日は").And.Not.Contain("えーと"));
+        host.Model.SetShowsCutWords(true);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Text, Does.Contain("えーと、今日は"));
+    }
+
+    [AvaloniaTest]
+    public async Task SavedText_IsReadFromTheProject_WithoutHoldingUpTheEditor()
+    {
+        await using Host host = await Host.OpenAsync();
+        using TranscriptionService later = host.CreateService();
+        using var tab = new TranscriptTabViewModel(host.Editor, later);
+        Assert.That(tab.State, Is.EqualTo(TranscriptTabState.Loading));
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.State != TranscriptTabState.Loading);
+
+        Assert.That(tab.State, Is.EqualTo(TranscriptTabState.Text));
+        Assert.That(tab.Timeline.Items.Count(static item => !item.IsSilence), Is.EqualTo(s_words.Length));
+    }
+
+    [AvaloniaTest]
+    public async Task CancelingTheDownload_StopsAllOfIt()
+    {
+        await using Host host = await Host.OpenAsync();
+        // The words of the saved text are all there is, so an element with another file is needed for something to listen to.
+        host.AddSoundWithoutText();
+        using TranscriptionService service = host.CreateService(static () => new Silent());
+        using var tab = new TranscriptTabViewModel(host.Editor, service);
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.State != TranscriptTabState.Loading);
+
+        Task listening = tab.ListenAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.CanStopDownload && service.GetModelStatus().State == SpeechModelState.Downloading);
+        tab.StopListening();
+        await listening;
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus().State == SpeechModelState.Missing);
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Text);
+    }
+
+    // A server that never answers.
+    private sealed class Silent : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            throw new InvalidOperationException();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ElementMenu_OpensTheTab_ForSoundOnly()
+    {
+        await using Host host = await Host.OpenAsync();
+        using var timeline = new TimelineTabViewModel(host.Editor);
+        var view = new TimelineTabView { DataContext = timeline };
+        var window = new Window { Content = view, Width = 1000, Height = 420 };
+        window.Show();
+        try
+        {
+            Assert.That(Offers(host.Pictures[0]), Is.Null);
+            FAMenuFlyoutItem item = Offers(host.Sounds[0])!;
+            item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            HeadlessTestHelpers.Render(3);
+            TranscriptTabViewModel? tab = host.Editor.FindToolTab<TranscriptTabViewModel>();
+            Assert.That(tab?.State, Is.EqualTo(TranscriptTabState.Text));
+            host.Editor.CloseToolTab(tab!);
+        }
+        finally
+        {
+            TimelineTestHost.Close(view, window);
+        }
+
+        FAMenuFlyoutItem? Offers(Element target)
+        {
+            HeadlessTestHelpers.Render();
+            ElementView element = view.GetVisualDescendants().OfType<ElementView>()
+                .Single(view => view.DataContext is ElementViewModel model && model.Model == target);
+            var menu = (FAMenuFlyout)element.FindControl<Border>("border")!.ContextFlyout!;
+            menu.ShowAt(element);
+            HeadlessTestHelpers.Render(3);
+            FAMenuFlyoutItem item = element.FindControl<FAMenuFlyoutItem>("transcribe")!;
+            bool isOffered = menu.Items.Contains(item);
+            menu.Hide();
+            return isOffered ? item : null;
+        }
+    }
+
+    // Ten seconds of a picture and its sound, which are linked, and a title after eight.
+    private sealed class Host : IAsyncDisposable
+    {
+        private readonly string _home = Directory.CreateTempSubdirectory("beutl_transcript_").FullName;
+        private readonly List<RuntimeComponentManager> _components = [];
+        private readonly TranscriptionService _service;
+
+        private Host() => _service = CreateService();
+
+        public EditViewModel Editor { get; private set; } = null!;
+
+        public TranscriptTabViewModel Model { get; private set; } = null!;
+
+        public TranscriptTabView View { get; private set; } = null!;
+
+        public Window Window { get; private set; } = null!;
+
+        public Element Title { get; private set; } = null!;
+
+        public Element[] Sounds => GetLayer(1);
+
+        public Element[] Pictures => GetLayer(0);
+
+        public string Selected => Join(static (host, item) => host.Model.Selection.Contains(item));
+
+        public string CutWords => Join(static (_, item) => item.IsCut);
+
+        // As the views on the screen have it.
+        public string Text => string.Concat(Views.SelectMany(static view => view.Paragraph.Items).Select(static item => item.Text));
+
+        private IEnumerable<TranscriptParagraphView> Views
+            => View.GetVisualDescendants().OfType<TranscriptParagraphView>().Where(static view => view.IsVisible).OrderBy(static view => view.Paragraph.Index);
+
+        public static async Task<Host> OpenAsync(SpeechWord[]? words = null)
+        {
+            var host = new Host();
+            ((TestApp)Application.Current!).Transcription = host._service;
+            (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("transcript");
+            string folder = Path.GetDirectoryName(project.Uri!.LocalPath)!;
+            string media = Path.Combine(folder, "talk.wav");
+            await File.WriteAllTextAsync(media, "speech");
+            var length = MediaTime.FromSeconds(10);
+            var picture = new Element { Length = { Value = length }, Objects = { new RectShape() } };
+            var sound = new Element
+            {
+                Length = { Value = length },
+                ZIndex = { Value = 1 },
+                Objects = { new SourceSound { Source = { Value = SoundSource.Open(media) } } },
+            };
+            var title = new Element { Start = { Value = MediaTime.FromSeconds(8) }, Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 3 } };
+            foreach (Element element in new[] { picture, sound, title })
+                scene.AddChild(element, ElementOverlapHandling.Auto, true);
+            scene.Groups.Add([picture.Id.Value, sound.Id.Value]);
+            editor.HistoryManager.Commit("Setup");
+
+            (host.Editor, host.Title) = (editor, title);
+            host._service.Update(folder, media, known => known.With(new SpeechRange(0, 10), words ?? s_words));
+            host.Model = new TranscriptTabViewModel(editor);
+            host.View = new TranscriptTabView { DataContext = host.Model };
+            host.Window = new Window { Content = host.View, Width = 400, Height = 480 };
+            host.Window.Show();
+            HeadlessTestHelpers.Render(3);
+            return host;
+        }
+
+        // As after a restart, with nothing in memory.
+        public TranscriptionService CreateService(Func<HttpMessageHandler>? server = null)
+        {
+            var components = new RuntimeComponentManager(
+                _home, server ?? (static () => throw new InvalidOperationException("Nothing is to be downloaded.")));
+            _components.Add(components);
+            components.Register(new OnnxRuntimeComponent(_home, OnnxRuntimeDistribution.Current));
+            return TranscriptionService.Create(components, () => TestShell.Decoders, new SpeechModelComponent(_home));
+        }
+
+        public void AddSoundWithoutText()
+        {
+            string media = Path.Combine(TestShell.ProjectRoot(Editor), "other.wav");
+            File.WriteAllText(media, "another speech");
+            AddSound(SoundSource.Open(media));
+        }
+
+        public Element AddSound(SoundSource source, double offset = 0)
+        {
+            var element = new Element
+            {
+                Start = { Value = MediaTime.FromSeconds(20) },
+                Length = { Value = MediaTime.FromSeconds(12) },
+                Objects = { new SourceSound { Source = { Value = source }, OffsetPosition = { Value = MediaTime.FromSeconds(offset) } } },
+            };
+            Editor.Scene.AddChild(element, ElementOverlapHandling.Auto, true);
+            Editor.HistoryManager.Commit("Add");
+            return element;
+        }
+
+        public T Find<T>(string name) where T : Control => View.FindControl<T>(name)!;
+
+        public void Click(Control control)
+            => Click(control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), Window)!.Value);
+
+        public void Click(Point point)
+        {
+            Window.MouseDown(point, MouseButton.Left);
+            Window.MouseUp(point, MouseButton.Left);
+            HeadlessTestHelpers.Render(3);
+        }
+
+        public Point PointAt(string word)
+        {
+            foreach (TranscriptParagraphView view in Views)
+            {
+                if (view.Paragraph.Items.FirstOrDefault(item => item.Text == word) is { } item && view.GetBounds(item, item) is { } bounds)
+                    return view.TranslatePoint(bounds.Center, Window)!.Value;
+            }
+
+            throw new InvalidOperationException($"{word} is not in the text.");
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Window.Close();
+            Model.Dispose();
+            ((TestApp)Application.Current!).Transcription = null;
+            _service.Dispose();
+            _components.ForEach(static components => components.Dispose());
+            Directory.Delete(_home, recursive: true);
+            return ValueTask.CompletedTask;
+        }
+
+        private Element[] GetLayer(int layer)
+            => [.. Editor.Scene.Children.Where(element => element.ZIndex.Value == layer).OrderBy(static element => element.Start.Value)];
+
+        private string Join(Func<Host, TranscriptItem, bool> takes)
+            => string.Concat(Model.Timeline.Items.Where(item => takes(this, item)).Select(static item => item.Text));
+    }
+}

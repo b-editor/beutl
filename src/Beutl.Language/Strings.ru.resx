@@ -5172,4 +5172,94 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>Очистить поиск</value>
   </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>Расшифровка</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>Расшифровать</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>Расшифровать заново</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>Слова-паразиты</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>Выделяет их все, например «э-э». Нажмите на слово, чтобы исключить его.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>Паузы</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>Выделяет все длинные паузы. После удаления остаётся 0,3 секунды.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>Показывать удалённые слова</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>Копировать текст</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>Исправить</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>Меняет текст там, где слова распознаны неверно. Изображение и звук не меняются.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>Удаляет слова вместе с изображением и звуком и сдвигает следующее.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>Восстановить</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Эти слова нельзя восстановить здесь. Используйте отмену действия.</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0} с</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>Мест: {0}</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>Элемент заблокирован</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>Расшифровка: {0} %</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>Ещё не расшифровано: {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>Нет расшифровки</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>Записывает японскую речь текстом на этом компьютере.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>Сначала загружаются модели (около {0} МБ).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>Загрузка моделей</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>Не удалось загрузить модели</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>Проверьте сетевое подключение и повторите попытку.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>Нет звука</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>Добавьте на таймлайн видео со звуком или аудиофайл.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>Недоступно</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>На компьютерах этого типа расшифровка невозможна.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>Не удалось выполнить расшифровку. Подробности смотрите в журнале.</value>
+  </data>
 </root>

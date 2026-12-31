@@ -5172,4 +5172,94 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>Suche löschen</value>
   </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>Transkript</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>Transkribieren</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>Erneut transkribieren</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>Füllwörter</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>Wählt alle aus, zum Beispiel „ähm“. Klicken Sie auf ein Wort, um es auszunehmen.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>Stille</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>Wählt alle langen Pausen aus. Beim Löschen bleiben 0,3 Sekunden übrig.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>Gelöschte Wörter anzeigen</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>Text kopieren</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>Korrigieren</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>Ändert den Text, wo etwas falsch verstanden wurde. Bild und Ton bleiben unverändert.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>Löscht die Wörter mit Bild und Ton und rückt das Folgende auf.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>Wiederherstellen</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Diese Wörter können hier nicht wiederhergestellt werden. Verwenden Sie stattdessen „Rückgängig“.</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0} s</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0} Stellen</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>Das Element ist gesperrt</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>Wird transkribiert: {0} %</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>Noch nicht transkribiert: {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>Kein Transkript</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>Schreibt gesprochenes Japanisch auf, auf diesem Computer.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>Zuerst werden die Modelle heruntergeladen (etwa {0} MB).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>Modelle werden heruntergeladen</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>Die Modelle konnten nicht heruntergeladen werden</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>Prüfen Sie die Netzwerkverbindung und versuchen Sie es erneut.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>Kein Ton</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>Fügen Sie der Timeline ein Video mit Ton oder eine Audiodatei hinzu.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>Nicht verfügbar</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>Auf dieser Art von Computer sind keine Transkripte möglich.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>Die Transkription ist fehlgeschlagen. Einzelheiten stehen im Protokoll.</value>
+  </data>
 </root>

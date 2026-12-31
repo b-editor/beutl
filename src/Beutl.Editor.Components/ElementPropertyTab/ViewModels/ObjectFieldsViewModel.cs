@@ -178,7 +178,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
         }
 
         // What a placed scene is given comes right after which scene it is. Several placements have no values in common yet.
-        if (Target is SceneDrawable placed && this.GetService<IPropertyEditorMirror>() is null)
+        if (Target is IScenePlacement placed && this.GetService<IPropertyEditorMirror>() is null)
         {
             var inputs = new PlacedSceneInputsSectionViewModel(placed, this);
             inputs.FieldsChanged += (_, _) =>

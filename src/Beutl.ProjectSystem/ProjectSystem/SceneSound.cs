@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Animation;
 using Beutl.Audio;
 using Beutl.Audio.Graph;
 using Beutl.Composition;
@@ -7,23 +8,59 @@ using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
+using Beutl.Serialization;
 
 namespace Beutl.ProjectSystem;
 
 [Display(Name = nameof(AudioStrings.SceneSound), ResourceType = typeof(AudioStrings))]
-public sealed partial class SceneSound : Sound, ITimeMappedSource
+public sealed partial class SceneSound : Sound, ITimeMappedSource, IScenePlacement
 {
+    // Moves with every edit of InputValues, which changes the sound of the scene as an edit of the scene does.
+    private int _inputValuesVersion;
+
     public SceneSound()
     {
         ScanProperties<SceneSound>();
+        // They belong in the fields of the scene's inputs, not in a list of their own.
+        HideProperty(InputValues);
+        InputValues.Edited += (_, _) => Interlocked.Increment(ref _inputValuesVersion);
     }
 
     [Display(Name = nameof(AudioStrings.SceneSound_ReferencedScene), ResourceType = typeof(AudioStrings))]
     public IExpressionProperty<Scene?> ReferencedScene { get; } = Property.CreateReference<Scene?>();
 
+    // The values this placement gives to the inputs of the scene it plays. Saved only when there are any.
+    [NotAutoSerialized]
+    public IListProperty<SceneInputValue> InputValues { get; } = new ListProperty<SceneInputValue>();
+
+    IReadOnlyList<IProperty> IScenePlacement.TimeMapping => [OffsetPosition, Speed];
+
+    SceneClock IScenePlacement.CreateClock(Scene scene, MediaTime time)
+    {
+        var clock = new SceneSoundClock();
+        clock.BeginWindow(this, scene, time, new AnimationSampler(), sampleRate: 44100);
+        return clock;
+    }
+
     bool ITimeMappedSource.HasDynamicTimeline => SceneReference.IsDynamic(ReferencedScene);
 
     MediaTime? ITimeMappedSource.GetSourceDuration(DecoderRegistry decoders) => SceneReference.GetDuration(this, ReferencedScene);
+
+    // Hidden, but a list like any other for what edits the sound.
+    internal override bool IsBaseField(IProperty property)
+        => !ReferenceEquals(property, InputValues) && base.IsBaseField(property);
+
+    public override void Serialize(ICoreSerializationContext context)
+    {
+        base.Serialize(context);
+        this.SerializeInputValues(context);
+    }
+
+    public override void Deserialize(ICoreSerializationContext context)
+    {
+        base.Deserialize(context);
+        this.DeserializeInputValues(context);
+    }
 
     public override void Compose(AudioContext context, Sound.Resource resource)
     {
@@ -70,6 +107,7 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
         // The compositor and its playback version that Version last moved for.
         private SceneCompositor? _versionedCompositor;
         private int _playbackVersion;
+        private int _inputValuesVersion;
 
         public override SoundSource.Resource? GetSoundSource() => null;
 
@@ -80,6 +118,13 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
             // needs no compositor.
             Scene? scene = ReferencedScene;
             SceneCompositor.Refresh(ref _compositor, scene != null && s_evaluatingScenes.CanEnter(scene, _holder) ? scene : null, obj, context);
+
+            int inputValuesVersion = Volatile.Read(ref obj._inputValuesVersion);
+            if (_inputValuesVersion != inputValuesVersion)
+            {
+                _inputValuesVersion = inputValuesVersion;
+                _compositor?.InvalidatePlayback();
+            }
 
             // An edit of the referenced scene, or of a scene nested in it, changes no property of this sound. A cache keyed on
             // this resource, such as an audio visualizer's samples, still has to read the sound again.
@@ -103,6 +148,7 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
     private sealed class SceneNode(Resource? resource) : AudioNode
     {
         internal Resource? _resource = resource;
+        private readonly SceneSoundClock _clock = new();
         private SceneComposer? _composer;
         internal AudioChannelLayout Layout { get; set; }
 
@@ -145,6 +191,7 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
                 if (context.ProcessEndTime is { } terminal && terminal < duration)
                     duration = terminal;
                 TimeRange window = context.TimeRange.AddStart(start);
+                composer.Substitute = CreateSubstitute(context, scene);
                 return composer.ComposePlayback(window, start + duration) ?? CreateSilentFlush(context);
             }
         }
@@ -163,11 +210,26 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
             using (scope)
             {
                 TimeRange window = context.TimeRange.AddStart(scene.Start.Value);
-                CompositionFrame frame = compositor.EvaluateAudio(window);
+                CompositionFrame frame = composer.EvaluateFrame(window);
                 composer.MasterGain = scene.MasterGain;
                 return composer.Flush(window, frame.Eligibility)
                     ?? CreateSilentFlush(context);
             }
+        }
+
+        // What stands in for the inputs of scene at a moment of it while this window is played, or null when the placement gives
+        // them no values.
+        private Func<MediaTime, ObjectSubstitution?>? CreateSubstitute(AudioProcessContext context, Scene scene)
+        {
+            if (_resource?.GetOriginal() is not { } sound || sound.CreateStandIns(scene) is not { } standIns) return null;
+
+            _clock.BeginWindow(sound, scene, context.OriginalTimeRange.Start, context.AnimationSampler, context.SampleRate);
+            Func<MediaTime, ObjectSubstitution?>? outer = context.AnimationSampler.Substitute;
+            return time =>
+            {
+                MediaTime placed = _clock.FromScene(time);
+                return new ObjectSubstitution(standIns, placed - time, outer?.Invoke(placed));
+            };
         }
 
         // An embed can still contain outputs with independent, varying latencies.
@@ -190,6 +252,7 @@ public sealed partial class SceneSound : Sound, ITimeMappedSource
             base.Dispose(disposing);
             _composer?.Dispose();
             _composer = null;
+            _clock.Dispose();
         }
     }
 }

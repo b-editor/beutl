@@ -2732,6 +2732,8 @@ Beutl.Utilities
   id: Beutl.Editor.Components.SilenceSplitTab.SilenceSplitTabExtension
 [Beutl.Editor.Components].TerminalTab:TerminalTabExtension
   id: Beutl.Editor.Components.TerminalTab.TerminalTabExtension#<guid>
+[Beutl.Editor.Components].TranscriptTab:TranscriptTabExtension
+  id: Beutl.Editor.Components.TranscriptTab.TranscriptTabExtension
 [Beutl.Editor.Components].TransitionTab:TransitionTabExtension
   id: Beutl.Editor.Components.TransitionTab.TransitionTabExtension#<guid>
 [Beutl.Editor.Components].UndisplayableDataTab:UndisplayableDataTabExtension

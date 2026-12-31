@@ -21,6 +21,7 @@
     <ProjectReference Include="..\Beutl.Language\Beutl.Language.csproj" />
     <!-- The analyses of background removal, which only the host has. -->
     <ProjectReference Include="..\Beutl.Matting\Beutl.Matting.csproj" />
+    <ProjectReference Include="..\Beutl.Speech\Beutl.Speech.csproj" />
     <ProjectReference Include="..\Beutl.ProjectSystem\Beutl.ProjectSystem.csproj" />
   </ItemGroup>
 

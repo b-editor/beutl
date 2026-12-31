@@ -14,6 +14,9 @@ public sealed class AnimationSampler
 
     internal MediaTime PreviewDurationDelta { get; init; }
 
+    // What stands in for objects that expressions refer to at a time, while a placed scene is played.
+    internal Func<MediaTime, ObjectSubstitution?>? Substitute { get; set; }
+
     // Whether property changes over time, through keyframes or an expression, so that a node samples it.
     internal static bool IsAnimated(IProperty property)
         => property is IExpressionProperty { HasExpression: true } || property.GetKeyFrameAnimation() is not null;
@@ -236,7 +239,11 @@ public sealed class AnimationSampler
             preview = (owner, owner.Start + PreviewStartDelta, owner.Duration + PreviewDurationDelta);
         }
 
-        return property.Evaluate(new EvaluationContext(time) { PreviewTimeRange = preview });
+        return property.Evaluate(new EvaluationContext(time)
+        {
+            PreviewTimeRange = preview,
+            Substitution = Substitute?.Invoke(time)
+        });
     }
 
     // Linear for a float, which is what the audio graph samples; any other value holds until the next grid point.
