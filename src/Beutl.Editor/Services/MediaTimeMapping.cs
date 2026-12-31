@@ -192,8 +192,9 @@ internal sealed partial class MediaTimeMapping
         MediaTime Played, MediaTime UncutDuration, MediaTime GridOffset, MediaTime? Wait = null);
 
     // The controllers that have to play on with the uncut clip's time after a cut, because no shift of what they play puts every picture
-    // right. This mapping is the one at the moment of the cut; otherCut tells how far the cut moves a target of another element.
-    public List<ControllerCut> CutControllers(MediaTime cut, Func<Drawable, MediaTime> otherCut)
+    // right. This mapping is the one at the moment of the cut; otherCut tells how far the cut moves a target of another element, and
+    // hasOthers whether a controller that plays it now plays another element at another time of the range.
+    public List<ControllerCut> CutControllers(MediaTime cut, Func<Drawable, MediaTime> otherCut, Func<Drawable, TimeRange, bool> hasOthers)
     {
         var cuts = new List<ControllerCut>();
         var front = new TimeRange(_elementRange.Start, cut);
@@ -206,7 +207,8 @@ internal sealed partial class MediaTimeMapping
         {
             MediaTime? moved = controller.IsOther ? otherCut(controller.Target) : null;
             bool cutsInside = controller.Others.Any(other => otherCut(other) > MediaTime.Zero);
-            if (!controller.Cut(cuts, _elementRange, front, back, frontTimes, backTimes, moved, cutsInside, ref uncutTime, ref backTime)) break;
+            if (!controller.Cut(cuts, _elementRange, front, back, frontTimes, backTimes, moved, cutsInside,
+                range => moved > MediaTime.Zero && hasOthers(controller.Target, range), ref uncutTime, ref backTime)) break;
             frontTimes = controller.Map(frontTimes, _elementRange);
             backTimes = controller.Map(backTimes, _elementRange);
         }
@@ -573,9 +575,10 @@ internal sealed partial class MediaTimeMapping
         public MediaTime PlayedIn(MediaTime elapsed, TimeRange elementRange)
             => _speed.Map(new Interval(elapsed, elapsed), _clock.GetRange(elementRange).Start, extrapolate: true).Min;
 
-        // What the speed makes of the time since the start, before the target's length counts.
+        // What the speed makes of the time since the start, before the target's length counts. A cut leaves keys on the scene's clock
+        // where they are, so nothing plays before the scene starts there.
         private Interval Play(Interval elapsed, MediaTime ownerStart)
-            => _speed.Map(elapsed, ownerStart, extrapolate: _played > MediaTime.Zero).Shift(_played);
+            => _speed.Map(elapsed, ownerStart, extrapolate: _played > MediaTime.Zero && _speed.HasLocalKeys).Shift(_played);
 
         private Interval WithinTarget(Interval time, MediaTime duration)
         {
@@ -600,9 +603,10 @@ internal sealed partial class MediaTimeMapping
 
         // Adds what a cut has to write into this controller, and takes both times on to its target's clock: uncutTime is the cut in the
         // uncut clip, backTime the start of the back piece. moved is how far the cut moves a target of another element, and
-        // cutsInside whether it also cuts an element that a group takes in.
-        public bool Cut(List<ControllerCut> cuts, TimeRange whole, TimeRange front, TimeRange back,
-            Interval frontTimes, Interval backTimes, MediaTime? moved, bool cutsInside, ref MediaTime uncutTime, ref MediaTime backTime)
+        // cutsInside whether it also cuts an element that a group takes in. hasOthers tells whether it plays more clips in a piece than
+        // the one that is cut: what fits that one would move the others.
+        public bool Cut(List<ControllerCut> cuts, TimeRange whole, TimeRange front, TimeRange back, Interval frontTimes, Interval backTimes,
+            MediaTime? moved, bool cutsInside, Func<TimeRange, bool> hasOthers, ref MediaTime uncutTime, ref MediaTime backTime)
         {
             TimeRange target = _targetClock!.GetRange(whole);
             if (target.Duration <= MediaTime.Zero) return false;
@@ -646,7 +650,8 @@ internal sealed partial class MediaTimeMapping
 
             // Each piece of a group takes in only the pieces beside it, so past their ends it would show nothing.
             if (cutsInside && !PlaysOn) dependsOnLength = false;
-            bool changesFront = dependsOnLength && durationFront != target.Duration && !StaysInside(frontTimes, played, durationFront);
+            bool changesFront = dependsOnLength && durationFront != target.Duration && !StaysInside(frontTimes, played, durationFront)
+                && !hasOthers(front);
             if (changesFront && (_played, _uncutDuration) != (played, duration))
                 cuts.Add(new ControllerCut(_controller, IsFront: true, played, duration, _gridOffset));
 
@@ -655,6 +660,8 @@ internal sealed partial class MediaTimeMapping
                 || (dependsOnLength && !StaysInside(backTimes, playedBack, durationBack))
                 || (_speed.HasLocalKeys && !waits && elapsedBack < MediaTime.Zero)
                 || (keepsSceneTime && (plainMove != targetMove || (CountsFrames && plainMove != MediaTime.Zero)));
+            // Counted from the start of each clip, the others play as before without anything written here.
+            if (playsOn && !PlaysOn && _adjust && hasOthers(back)) playsOn = false;
             MediaTime move = playsOn ? keepsSceneTime ? targetMove : MediaTime.Zero : plainMove;
             if (_loop && !_controller.Loop.HasExpression && playsOn && duration > MediaTime.Zero)
                 playedBack = new MediaTime(playedBack.Flicks - (long)Math.Floor((double)playedBack.Flicks / duration.Flicks) * duration.Flicks);
@@ -675,9 +682,8 @@ internal sealed partial class MediaTimeMapping
             return true;
 
             MediaTime Speed(MediaTime elapsed, MediaTime ownerStart)
-                => _speed.Map(new Interval(elapsed, elapsed), ownerStart, extrapolate: true).Min;
+                => _speed.Map(new Interval(elapsed, elapsed), ownerStart, extrapolate: _speed.HasLocalKeys).Min;
         }
-
     }
 
     private static MediaTime Min(MediaTime a, MediaTime b) => a < b ? a : b;

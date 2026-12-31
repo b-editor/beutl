@@ -103,7 +103,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
         {
             MediaTime start = keyFrameAnimation.UseGlobalClock.Value ? TimeRange.Value.Start : MediaTime.Zero;
             baseTime = SpeedAdjustedTime.Map(Speed, resource.Speed, resource.SpeedIntegrator, start, start + baseTime,
-                playsBeforeZero: resource.PlayedDuration > MediaTime.Zero);
+                playsBeforeZero: resource.PlayedDuration > MediaTime.Zero && !keyFrameAnimation.UseGlobalClock.Value);
         }
         else
         {

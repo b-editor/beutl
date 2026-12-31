@@ -437,7 +437,8 @@ internal sealed class ElementStructureService : IElementStructureService
             element, splittables, batch, decoders, durations, portals, at, out List<SlippableMedia.Content> contents);
         List<MediaTimeMapping?> contentsAtCut = [.. contents.Select(content => content.CreateMapping().AtMoment(forwardDuration))];
         MediaTimeMapping.ControllerCut[] controllers = [.. contentsAtCut.OfType<MediaTimeMapping>()
-            .SelectMany(mapping => mapping.CutControllers(forwardDuration, MoveOf))
+            .SelectMany(mapping => mapping.CutControllers(forwardDuration, MoveOf,
+                (drawable, range) => FlowNode.GetClipOwner(drawable) is Element owner && portals?.BringsOthers(element, owner, range) == true))
             .DistinctBy(static cut => (cut.Controller, cut.IsFront))];
         foreach (ISplittable splittable in splittables)
         {

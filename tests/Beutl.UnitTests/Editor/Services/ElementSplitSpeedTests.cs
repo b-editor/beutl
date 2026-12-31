@@ -1546,6 +1546,31 @@ public sealed class ElementSplitSpeedTests
         Assert.That(ComposedPosition(later).ToSeconds(), Is.EqualTo(uncut.ToSeconds()).Within(0.01));
     }
 
+    // A portal can bring in one clip after the other. Those that were not cut play as before (#6601).
+    [Test]
+    public void Split_ControllerOfClipsInARow_LeavesTheOthersAsTheyAre([Values("reverse", "last", "speed 50")] string kind)
+    {
+        PutSceneInAProject();
+        Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(8));
+        element.AddObject(new DrawableTimeController
+        {
+            AdjustTimeRange = { Value = true },
+            Speed = { Value = kind == "speed 50" ? 50 : kind == "last" ? 200 : 100 },
+            Reverse = { Value = kind == "reverse" },
+            HoldLastFrame = { Value = kind == "last" },
+        });
+        element.Objects.OfType<PortalObject>().Single().Count.Value = 5;
+        Element[] clips = [.. new[] { (1, 1), (2, 4), (6, 3) }.Select(clip =>
+            _harness.AddElement(MediaTime.FromSeconds(clip.Item1), MediaTime.FromSeconds(clip.Item2), 1))];
+        foreach (Element clip in clips) clip.AddObject(CreateGroupedVideo(offset: 5));
+        MediaTime[] times = [.. FramesFrom(MediaTime.FromSeconds(1), 0, 30, new Rational(30)), .. FramesFrom(MediaTime.FromSeconds(6), 0, 90, new Rational(30))];
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [element, clips[1]], MediaTime.FromSeconds(4));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
     private Element AddVideoUnder(params DrawableTimeController[] controllers)
     {
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4),
@@ -4017,6 +4042,7 @@ public sealed class ElementSplitSpeedTests
     [TestCase("global keys, speed 200, loop")]
     [TestCase("source expression, speed 200")]
     [TestCase("offset -1, video speed on the scene clock, from 0 s")]
+    [TestCase("offset -1, controller keys, loop, from 0 s")]
     public void Split_TimeControllerThatDependsOnTheClip_PlaysOnAsTheUncutClip(string kind)
     {
         PutSceneInAProject();
@@ -4037,6 +4063,7 @@ public sealed class ElementSplitSpeedTests
             HoldLastFrame = { Value = kind.Contains("last") },
         };
         if (kind.Contains("keyed speed")) controller.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: false));
+        if (kind.Contains("controller keys")) controller.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: true));
         Element element = AddElement(MediaTime.FromSeconds(kind.Contains("from 0 s") ? 0 : 1), MediaTime.FromSeconds(4),
             new DrawableGroup { Children = { video, shape } });
         element.Objects.Add(controller);
@@ -4090,9 +4117,10 @@ public sealed class ElementSplitSpeedTests
         float[] Read() => kind == "shape" ? ShapeWidths(times) : [.. ParticleCounts(times).Select(count => (float)count)];
     }
 
-    // A roll moves the cut and leaves the pictures where they are, also of a piece whose controller plays on.
+    // A roll and a trim of the start in place leave the pictures where they are, also of a piece whose controller plays on.
     [Test]
-    public void Roll_CutUnderAControllerThatPlaysOn_KeepsThePictures([Values("loop", "reverse", "keyed speed, last")] string kind, [Values(-10, 10)] int frames)
+    public void Trim_CutUnderAControllerThatPlaysOn_KeepsThePictures([Values("loop", "reverse", "keyed speed, last")] string kind, [Values(-10, 10)] int frames,
+        [Values] bool rolls)
     {
         var controller = new DrawableTimeController
         {
@@ -4108,11 +4136,15 @@ public sealed class ElementSplitSpeedTests
         double[] uncut = VideoPositions(times);
         _service.Split(_harness.Scene, [element], times[46]);
 
-        bool rolled = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders)
-            .Roll(_harness.Scene, [new ElementTrimPair(element, Back())], MediaTime.FromFrames(frames, rate));
+        var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
+        Element back = Back();
+        if (!rolls) _harness.Scene.Children.Remove(element);
+        bool moved = rolls ? resize.Roll(_harness.Scene, [new ElementTrimPair(element, back)], MediaTime.FromFrames(frames, rate))
+            : resize.TrimStart(_harness.Scene, back, MediaTime.FromFrames(frames, rate));
 
-        Assert.That(rolled, Is.True);
-        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+        int first = rolls ? 0 : 46 + frames;
+        Assert.That(moved, Is.True);
+        Assert.That(VideoPositions(times[first..]), Is.EqualTo(uncut[first..]).Within(1e-6));
     }
 
     // The layer that a controller plays through a portal is another element, which a cut of the controller alone leaves as it is (#6601).
