@@ -70,7 +70,8 @@ public sealed partial class QueryTools(
     // The optional skills (AgentToolkitOptionalGroups), each recommended only while the server serves its group.
     private static readonly (string Group, RecommendedSkill Skill)[] s_optionalSkills =
     [
-        (AgentToolkitOptionalGroups.FilmCraft, RecommendSkill("beutl-agent-film-craft", "Planning and directing an original video from a brief—story, look, motion, sound, and review—with HyperFrames' film-craft references carried out in Beutl.", "Read before planning an original film; read each file it names under references/ at the same URI with that path in place of SKILL.md."))
+        (AgentToolkitOptionalGroups.FilmCraft, RecommendSkill("beutl-agent-film-craft", "Planning and directing an original video from a brief—story, look, motion, sound, and review—with HyperFrames' film-craft references carried out in Beutl.", "Read before planning an original film; read each file it names under references/ at the same URI with that path in place of SKILL.md.")),
+        (AgentToolkitOptionalGroups.FootageEditing, RecommendSkill("beutl-agent-footage-editing", "Editing shot footage—dialogue scenes, interviews, podcasts, vlogs, and documentary-style pieces—where to cut and why, J and L cuts, reactions, cutaways, pauses, and pacing.", "Read before cutting footage; read each file it names under references/ at the same URI with that path in place of SKILL.md."))
     ];
 
     // What get_started recommends on a server that serves the optional skills of optionalGroups. LiveMcpBroker puts

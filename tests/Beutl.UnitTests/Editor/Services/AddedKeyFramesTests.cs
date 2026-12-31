@@ -514,6 +514,51 @@ public class AddedKeyFramesTests
         Assert.That(SplitEasingFit.Fit(split, [0.3], [double.PositiveInfinity]), Is.SameAs(split));
     }
 
+    // The numbers of a value share one easing, so none of them may reach further beyond its keyframes than the one that
+    // rose most did at the split, however few of them an edit changed: as with a point of a mesh that is dragged among
+    // many points that move as before.
+    [Test]
+    public void ForManyNumbers_NoneReachesFurtherThanTheOneThatRoseMostDidAtTheSplit()
+    {
+        var split = new SplineEasing(0.3f, 85f, 0.6f, -20f);
+        var random = new Random(6486);
+        for (int trial = 0; trial < 5000; trial++)
+        {
+            // Some with as many numbers as the largest mesh, rising each its own way or all alike.
+            int count = random.Next(2, trial % 100 == 0 ? 2179 : 51);
+            bool alike = random.Next(2) == 0;
+            double one = random.NextDouble() - 0.5;
+            double[] oldRise = [.. Enumerable.Range(0, count).Select(_ => alike ? one : random.NextDouble() - 0.5)];
+            // The edit changes one of them, two or all, by a little or by a lot.
+            double[] newRise = [.. oldRise];
+            double size = Math.Pow(10, random.Next(-4, 3));
+            for (int changes = random.Next(3) switch { 0 => 1, 1 => 2, _ => count }; changes > 0; changes--)
+                newRise[random.Next(count)] += (random.NextDouble() - 0.5) * size;
+
+            SplineEasing fitted = SplitEasingFit.Fit(split, oldRise, newRise);
+
+            AssertNoFurther(
+                Shares(fitted) * newRise.Max(Math.Abs), Shares(split) * oldRise.Max(Math.Abs),
+                $"trial {trial}, {count} numbers");
+        }
+
+        double[] rises = [0.1, -0.2, 0.3];
+        // At exactly 1 nothing changes, and at -1 what lies outside 0 to 1 is turned over.
+        Assert.That(SplitEasingFit.Fit(split, rises, [.. rises]), Is.SameAs(split));
+        SplineEasing turned = SplitEasingFit.Fit(split, rises, [.. rises.Select(rise => -rise)]);
+        Assert.That((turned.Y1, turned.Y2), Is.EqualTo((-83f, 20f)));
+        // No easing moves a part that does not rise, and nothing of one that did not rise at the split goes on.
+        Assert.That(SplitEasingFit.Fit(split, rises, [0, 0, 0]), Is.SameAs(split));
+        SplineEasing flat = SplitEasingFit.Fit(split, [0, 0, 0], rises);
+        Assert.That((flat.Y1, flat.Y2), Is.EqualTo((1f, 0f)));
+        // Infinite and huge rises.
+        Assert.That(SplitEasingFit.Fit(split, rises, [0.1, double.PositiveInfinity, 0.3]), Is.SameAs(split));
+        Assert.That(SplitEasingFit.Fit(split, [0.1, double.PositiveInfinity, 0.3], [0.1, 0.2, 0.3]), Is.SameAs(split));
+        Assert.That(SplitEasingFit.Fit(split, [1e200, 1e200, 1e200], [1e200, 1e200, 1e200]), Is.SameAs(split));
+        SplineEasing far = SplitEasingFit.Fit(split, rises, [1e200, -0.2, 0.3]);
+        Assert.That((far.Y1, far.Y2), Is.EqualTo((1f, 0f)));
+    }
+
     private static void CheckVector<T>(
         T from, T to, T offset, int frame, Func<T, float[]> components, Func<T, T, T> add)
         where T : struct

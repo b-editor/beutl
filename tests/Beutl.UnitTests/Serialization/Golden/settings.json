@@ -147,6 +147,7 @@
     "CustomRuntimeProvidersJson": "",
     "FollowLiveMcpEdits": true,
     "EnableFilmCraftSkill": true,
+    "EnableFootageEditingSkill": true,
     "$type": "[Beutl.Configuration]:AiAgentConfig"
   },
   "ProxyStore": {

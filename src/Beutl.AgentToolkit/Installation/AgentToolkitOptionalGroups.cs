@@ -12,6 +12,10 @@ public static class AgentToolkitOptionalGroups
     // AiAgentConfig.EnableFilmCraftSkill turns it on.
     public const string FilmCraft = "film-craft";
 
+    // beutl-agent-footage-editing: editing references from generative-media-skills and claude-video-editing-skills (both
+    // MIT) with a SKILL.md that maps them to Beutl. AiAgentConfig.EnableFootageEditingSkill turns it on.
+    public const string FootageEditing = "footage-editing";
+
     // The groups the stdio MCP server offers, separated by commas. The server reads no settings, so the Agent tab sets
     // this from the setting for each server it starts, and an install writes it into the MCP entry of the agent.
     public const string EnvironmentVariable = "BEUTL_AGENT_OPTIONAL_SKILLS";
@@ -21,7 +25,10 @@ public static class AgentToolkitOptionalGroups
     public static IReadOnlySet<string> FromConfig(AiAgentConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
-        return config.EnableFilmCraftSkill.Value ? new[] { FilmCraft }.ToFrozenSet(StringComparer.Ordinal) : None;
+        var groups = new List<string>(2);
+        if (config.EnableFilmCraftSkill.Value) groups.Add(FilmCraft);
+        if (config.EnableFootageEditingSkill.Value) groups.Add(FootageEditing);
+        return groups.Count > 0 ? groups.ToFrozenSet(StringComparer.Ordinal) : None;
     }
 
     // A name that is no group matches no asset.

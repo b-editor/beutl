@@ -94,6 +94,7 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
         var evaluation = new EvaluationContext(evaluationTime);
         RelativeUnit unit = property.Evaluate(evaluation).Unit;
         Rational rate = IFrameRateSource.ReadFromHierarchy(this);
+        var added = new AddedKeyFrames();
         return position =>
         {
             if (property.HasExpression) return;
@@ -106,17 +107,18 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
 
             if (property.GetPropertyAnimation() is ComponentAnimation<RelativePoint, float> components)
             {
-                SetValueAt((IExpressionProperty<float>)components.Components[0], value.X, evaluation, rate);
-                SetValueAt((IExpressionProperty<float>)components.Components[1], value.Y, evaluation, rate);
+                SetValueAt((IExpressionProperty<float>)components.Components[0], value.X, evaluation, rate, added);
+                SetValueAt((IExpressionProperty<float>)components.Components[1], value.Y, evaluation, rate, added);
             }
             else
             {
-                SetValueAt(property, new RelativePoint(value, unit), evaluation, rate);
+                SetValueAt(property, new RelativePoint(value, unit), evaluation, rate, added);
             }
         };
     }
 
-    private static void SetValueAt<T>(IExpressionProperty<T> property, T value, EvaluationContext evaluation, Rational rate)
+    private static void SetValueAt<T>(
+        IExpressionProperty<T> property, T value, EvaluationContext evaluation, Rational rate, AddedKeyFrames added)
     {
         if (property.HasExpression) return;
 
@@ -129,7 +131,7 @@ public sealed partial class CornerPin : FilterEffect, IEditingStageProvider
         MediaTime localTime = animation.ToLocal(evaluation.Time).RoundToFrame(rate, MidpointRounding.AwayFromZero);
         var key = animation.KeyFrames.OfType<KeyFrame<T>>().FindKeyFrameOnFrame(localTime, rate) as KeyFrame<T>;
         if (key is not null || !EqualityComparer<T>.Default.Equals(property.Evaluate(evaluation), value))
-            EffectEditingFrames.WriteKeyFrame(animation, key, localTime, value);
+            EffectEditingFrames.WriteKeyFrame(animation, key, localTime, value, added);
     }
 
     private Corners<Point> EvaluateCorners(Rect bounds, MediaTime time)

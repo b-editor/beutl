@@ -52,6 +52,15 @@ public sealed class AgentToolkitInstallerTests
         "beutl-agent-film-craft/references/types/launch.md", "beutl-agent-film-craft/references/types/vertical.md",
     ];
 
+    private static readonly string[] s_footageEditingFiles =
+    [
+        "beutl-agent-footage-editing/SKILL.md",
+        "beutl-agent-footage-editing/references/LICENSE", "beutl-agent-footage-editing/references/SOURCE.md",
+        "beutl-agent-footage-editing/references/editing-montage.md", "beutl-agent-footage-editing/references/genres/LICENSE",
+        "beutl-agent-footage-editing/references/genres/scene-editor.md", "beutl-agent-footage-editing/references/genres/interview-doc.md",
+        "beutl-agent-footage-editing/references/genres/podcast-episode.md", "beutl-agent-footage-editing/references/genres/vlog.md",
+    ];
+
     [Test]
     public void BundledAssets_LoadsEditingSkillsAndSubagents()
     {
@@ -66,32 +75,34 @@ public sealed class AgentToolkitInstallerTests
                     "beutl-agent-sound-design/SKILL.md",
                     "beutl-agent-source-grounding/SKILL.md", "beutl-agent-source-grounding/agents/openai.yaml",
                     "media-asset-sourcing/SKILL.md", "media-asset-sourcing/references/sources.md"
-                }.Concat(s_filmCraftFiles)));
+                }.Concat(s_filmCraftFiles).Concat(s_footageEditingFiles)));
             Assert.That(assets.Where(asset => asset.Kind == AgentToolkitAssetKind.Subagent).Select(asset => asset.RelativePath),
                 Is.EquivalentTo(new[] { "beutl-agent-timeline-builder.md", "beutl-agent-look-applier.md" }));
             Assert.That(assets.All(asset => !string.IsNullOrWhiteSpace(asset.Content)), Is.True);
         });
     }
 
-    // Only the film-craft skill is optional; every other asset is offered whatever the settings.
+    // Only the film-craft and footage-editing skills are optional; every other asset is offered whatever the settings.
     [Test]
-    public void BundledAssets_MarkTheFilmCraftSkillAsItsOwnOptionalGroup()
+    public void BundledAssets_MarkEachOptionalSkillAsItsOwnGroup()
     {
         IReadOnlyList<AgentToolkitAsset> assets = BundledAgentToolkitAssets.Load();
+        string[] always = [.. assets.Select(asset => asset.RelativePath).Except(s_filmCraftFiles).Except(s_footageEditingFiles)];
+
+        IEnumerable<string> Offered(string? groups)
+            => assets.Offered(AgentToolkitOptionalGroups.Parse(groups)).Select(asset => asset.RelativePath);
+
         Assert.Multiple(() =>
         {
-            Assert.That(assets.Where(asset => asset.OptionalGroup is not null).Select(asset => asset.RelativePath),
-                Is.EquivalentTo(s_filmCraftFiles));
-            Assert.That(assets.Where(asset => asset.OptionalGroup is not null).Select(asset => asset.OptionalGroup).Distinct(),
-                Is.EqualTo(new[] { AgentToolkitOptionalGroups.FilmCraft }));
-            Assert.That(assets.Offered(AgentToolkitOptionalGroups.None).Select(asset => asset.RelativePath),
-                Is.EquivalentTo(assets.Select(asset => asset.RelativePath).Except(s_filmCraftFiles)));
-            Assert.That(assets.Offered(AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft)), Is.EqualTo(assets));
+            Assert.That(assets.Where(asset => asset.OptionalGroup is null).Select(asset => asset.RelativePath), Is.EquivalentTo(always));
+            Assert.That(Offered(null), Is.EquivalentTo(always));
+            Assert.That(Offered(AgentToolkitOptionalGroups.FilmCraft), Is.EquivalentTo(always.Concat(s_filmCraftFiles)));
+            Assert.That(Offered(AgentToolkitOptionalGroups.FootageEditing), Is.EquivalentTo(always.Concat(s_footageEditingFiles)));
         });
     }
 
     // Every file under Installation/Assets is bundled with its text as it is on disk, so a file a sync adds to the
-    // film-craft references cannot be left out of the csproj or of BundledAgentToolkitAssets.
+    // references of an optional skill cannot be left out of the csproj or of BundledAgentToolkitAssets.
     [Test]
     public void BundledAssets_AreEveryFileOfTheAssetsFolderAsItIsOnDisk()
     {
