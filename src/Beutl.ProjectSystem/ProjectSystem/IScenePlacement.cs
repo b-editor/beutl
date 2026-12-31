@@ -36,6 +36,14 @@ internal static class ScenePlacementExtensions
                 .Take(1)
                 .Select(value => (value, input.Name.Value)));
 
+    // The objects that the values are, such as a brush with a video. They are the placement's own and run on its clock. What an expression
+    // or a presenter names belongs to something else.
+    public static IEnumerable<EngineObject> GetOwnedInputs(this IScenePlacement placement)
+        => placement.InputValues.SelectMany(static value => value.GetValueProperties())
+            .Where(static property => property is not IExpressionProperty { HasExpression: true })
+            .Select(static property => property.Value).OfType<EngineObject>()
+            .Where(static obj => !PaintInputs.IsPresenter(obj));
+
     // What the inputs of scene, which placement shows, are read with while it shows time.
     public static EvaluationContext CreateInputContext(this IScenePlacement placement, Scene scene, MediaTime time)
     {
