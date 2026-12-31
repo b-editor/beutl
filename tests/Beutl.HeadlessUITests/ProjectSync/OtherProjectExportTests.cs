@@ -344,6 +344,63 @@ public sealed class OtherProjectExportTests
         await HeadlessTestHelpers.WaitUntilAsync(() => thumbnail.Image.Value is not null, TestLimits.Hang, "The newer picture does not show.");
     }
 
+    // An entry of the queue keeps the picture that it is handed, so it gets none while another is on its way (#6345).
+    [AvaloniaTest]
+    public async Task Only_the_picture_that_was_asked_for_last_is_handed_out()
+    {
+        using var drive = new SyncedFolder();
+        await using var editor = new OtherProjectEditor(TestShell.Editor, Mock.Of<IServiceProvider>());
+        var scene = new RemoteSceneInfo("Main.scene", "Main", 1920, 1080, "30", 1);
+        var project = new RemoteProject("id", "Trip", "Trip.bep", false, 0, 0, RemoteAgentState.Idle, true, null);
+        editor.Show(new ExportComputer(RemoteIdentity.Create().PublicKey, StudioName), new RemoteProjectOpened(project, false, [scene], [], scene.Path), scene, drive.Path);
+        using var thumbnail = new ExportThumbnail(editor);
+        string picture = drive.WriteImage("picture.png", SkiaSharp.SKColors.Red);
+        editor.ShowPicture(picture);
+
+        Avalonia.Media.IImage first = await DrawAsync(160, 90);
+        Assert.That(thumbnail.Take(), Is.SameAs(first));
+
+        // One is drawn, and another waits behind it.
+        thumbnail.Show(MediaTime.Zero, new PixelSize(90, 160), FrameFitMode.Letterbox);
+        Assert.That(thumbnail.Take(), Is.Null, "While it is drawn.");
+        thumbnail.Show(MediaTime.Zero, new PixelSize(120, 100), FrameFitMode.Letterbox);
+        Assert.That(thumbnail.Take(), Is.Null, "While it waits.");
+        Avalonia.Media.IImage second = await WaitForAsync(120, 100);
+        Assert.That(thumbnail.Take(), Is.SameAs(second));
+        // The one that was handed out is left whole.
+        Assert.That(SizeOf(first), Is.EqualTo(new Avalonia.PixelSize(160, 90)));
+
+        // One that cannot be drawn, as where no picture came, leaves the one before showing, which is not handed out then.
+        editor.ShowPicture(null!);
+        thumbnail.Show(MediaTime.Zero, new PixelSize(160, 90), FrameFitMode.Letterbox);
+        Assert.That((thumbnail.Image.Value, thumbnail.Take()), Is.EqualTo((second, (Avalonia.Media.IImage?)null)));
+
+        // One that was not handed out stays the panel's, which disposes of it when another takes its place.
+        editor.ShowPicture(picture);
+        Avalonia.Media.IImage third = await DrawAsync(200, 100);
+        thumbnail.Show(MediaTime.Zero, new PixelSize(100, 200), FrameFitMode.Letterbox);
+        Assert.That(thumbnail.Take(), Is.Null);
+        await WaitForAsync(100, 200);
+        Assert.That(() => SizeOf(third), Throws.InstanceOf<ObjectDisposedException>());
+        Assert.That(SizeOf(second), Is.EqualTo(new Avalonia.PixelSize(120, 100)));
+
+        Task<Avalonia.Media.IImage> DrawAsync(int width, int height)
+        {
+            thumbnail.Show(MediaTime.Zero, new PixelSize(width, height), FrameFitMode.Letterbox);
+            return WaitForAsync(width, height);
+        }
+
+        async Task<Avalonia.Media.IImage> WaitForAsync(int width, int height)
+        {
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => thumbnail.Image.Value is { } image && (image.Size.Width, image.Size.Height) == (width, height), TestLimits.Hang,
+                $"There is no picture of {width} × {height}.");
+            return thumbnail.Image.Value!;
+        }
+
+        static Avalonia.PixelSize SizeOf(Avalonia.Media.IImage image) => ((Avalonia.Media.Imaging.Bitmap)image).PixelSize;
+    }
+
     // The queue shows how far it is, where nothing had to be sent first.
     [AvaloniaTest]
     public async Task The_progress_begins_with_the_export()

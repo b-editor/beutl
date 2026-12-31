@@ -361,9 +361,10 @@ internal sealed partial class ExportPanelViewModel
 
         _isInstalling = true;
         Check(atOnce: true);
+        bool isInstalled = false;
         try
         {
-            await installer.InstallAsync(reinstall: false, CancellationToken.None);
+            isInstalled = (await installer.InstallAsync(reinstall: false, CancellationToken.None)).IsInstalled;
         }
         catch (Exception ex)
         {
@@ -372,8 +373,12 @@ internal sealed partial class ExportPanelViewModel
         finally
         {
             _isInstalling = false;
-            // The lists of codecs were empty without it.
-            if (!_isDisposed && Purpose.Value != ExportPurpose.Extension) SelectPurpose(Purpose.Value);
+            if (!_isDisposed && Purpose.Value != ExportPurpose.Extension)
+            {
+                if (isInstalled) FollowFFmpeg();
+                // Nothing has changed but the notice.
+                else Check(atOnce: true);
+            }
         }
     }
 }

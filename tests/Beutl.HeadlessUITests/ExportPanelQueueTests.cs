@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Reactive.Disposables;
+using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Graphics.Rendering;
@@ -7,10 +8,12 @@ using Beutl.Media;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
+using Beutl.Threading;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Export;
 using Beutl.ViewModels.Tools;
 using Reactive.Bindings;
+using AvaBitmap = Avalonia.Media.Imaging.Bitmap;
 
 namespace Beutl.HeadlessUITests;
 
@@ -467,6 +470,104 @@ public sealed class ExportPanelQueueTests
         Assert.That(jobs.Select(job => job.IsDrawn), Is.EqualTo(new[] { true, false }));
     }
 
+    // The picture is drawn anew after a change, and an entry that was added meanwhile kept the one from before (#6345).
+    [AvaloniaTest]
+    public async Task An_entry_added_while_the_picture_is_drawn_gets_the_new_one()
+    {
+        TestGpu.RequireAnyDevice();
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-picture", 160, 90);
+        ExportPanelViewModel panel = harness.Panel;
+        await HeadlessTestHelpers.WaitUntilAsync(() => panel.Thumbnail.Image.Value is not null, TestLimits.Hang, "No picture shows.");
+        var shown = (AvaBitmap)panel.Thumbnail.Image.Value!;
+
+        panel.AddToQueue();
+        ExportJobViewModel first = panel.ActiveJobs.Single();
+        Assert.That(first.Image.Value, Is.SameAs(shown), "One that is up to date is there at once.");
+
+        panel.ShowExport();
+        ExportJobViewModel second;
+        using (HoldRenderThread())
+        {
+            TypeSize(panel, "100 × 100");
+            panel.AddToQueue();
+            second = panel.ActiveJobs[^1];
+            Assert.That(second.Image.Value, Is.Null);
+        }
+
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => second.Image.Value is { Size: { Width: 100, Height: 100 } }, TestLimits.Hang, "The entry has no picture of its shape.");
+        // The first entry keeps its own.
+        Assert.That((first.Image.Value, shown.PixelSize), Is.EqualTo((shown, new Avalonia.PixelSize(160, 90))));
+    }
+
+    // Whatever was changed just before, an entry has the picture of what it exports, added to the queue or exported at once.
+    [AvaloniaTest]
+    public async Task An_entry_has_the_picture_of_what_it_exports()
+    {
+        TestGpu.RequireAnyDevice();
+        // The rectangle fills the first half, so that a part that starts in the second shows nothing of it.
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("queue-pictures", 160, 90, filled: 5);
+        ExportPanelViewModel panel = harness.Panel;
+        await HeadlessTestHelpers.WaitUntilAsync(() => panel.Thumbnail.Image.Value is not null, TestLimits.Hang, "No picture shows.");
+        byte[] whole = Pixels(panel.Thumbnail.Image.Value!);
+        (string Name, Action Change)[] changes =
+        [
+            ("another shape", () => TypeSize(panel, "100 × 100")),
+            ("a later part", () => panel.RangeStart.Value = 0.75),
+            ("another shape and part", () =>
+            {
+                TypeSize(panel, "90 × 160");
+                panel.RangeStart.Value = 0.6;
+            }),
+            ("cropped", () => ChooseVertical(panel, "9:16", ExportStrings.Crop)),
+            ("over a blurred background", () => ChooseVertical(panel, "4:5", ExportStrings.ShowAll)),
+            ("square", () => ChooseVertical(panel, "1:1", ExportStrings.Crop)),
+        ];
+
+        foreach ((string name, Action change) in changes)
+            foreach (bool exportsAtOnce in new[] { false, true })
+            {
+                string which = $"{name}, {(exportsAtOnce ? "exported" : "added")}";
+                // Back to the whole scene in its own shape.
+                panel.ShowExport();
+                await harness.SelectAsync(ExportPurpose.Mp4);
+                TypeSize(panel, "160 × 90");
+                panel.ResetRange();
+                await WaitForLastPictureAsync(picture => picture.SequenceEqual(whole), which);
+                await harness.SettleAsync();
+
+                using (HoldRenderThread())
+                {
+                    change();
+                    panel.FileName.Value = "clip.mp4";
+                    if (exportsAtOnce) panel.Export();
+                    else panel.AddToQueue();
+                }
+
+                // The panel closes on an export, and the entry shows when it opens again.
+                if (exportsAtOnce)
+                {
+                    await harness.WaitUntilIdleAsync();
+                    await harness.OpenPanelAsync();
+                }
+
+                // It takes the place of the one before, and has what the panel shows for those settings.
+                ExportJobViewModel job = panel.ActiveJobs.Concat(panel.PastJobs).Single();
+                byte[] shown = await WaitForLastPictureAsync(picture => !picture.SequenceEqual(whole), which);
+                await HeadlessTestHelpers.WaitUntilAsync(() => job.Image.Value is not null, TestLimits.Hang, which);
+                Assert.That(Pixels(job.Image.Value!), Is.EqualTo(shown), which);
+            }
+
+        // Until the picture that shows is the one that was asked for last, and is such a one.
+        async Task<byte[]> WaitForLastPictureAsync(Func<byte[], bool> isSuch, string which)
+        {
+            byte[] last = [];
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => panel.Thumbnail.Take() is { } picture && isSuch(last = Pixels(picture)), TestLimits.Hang, which);
+            return last;
+        }
+    }
+
     // An export goes on when its scene closes.
     [AvaloniaTest]
     public async Task What_came_of_an_export_is_saved_after_its_scene_has_closed()
@@ -610,6 +711,41 @@ public sealed class ExportPanelQueueTests
             .Concat(Directory.GetFiles(TestShell.ProjectRoot(harness.Editor), "*.bep")).First();
 
     private static string[] Titles(IEnumerable<ExportJobViewModel> jobs) => [.. jobs.Select(job => job.Title.Value)];
+
+    // Keeps the render thread from drawing until the result is disposed.
+    private static IDisposable HoldRenderThread()
+    {
+        var held = new ManualResetEventSlim();
+        var release = new ManualResetEventSlim();
+        RenderThread.Dispatcher.Dispatch(
+            () =>
+            {
+                held.Set();
+                // Let go in the end also where the test waits for this thread by mistake.
+                release.Wait(TestLimits.Hang);
+            },
+            DispatchPriority.High);
+        Assert.That(held.Wait(TestLimits.Hang), Is.True, "The render thread did not stop.");
+        return Disposable.Create(release.Set);
+    }
+
+    // In the field under the row of the size, whose option a scene of this size starts with.
+    private static void TypeSize(ExportPanelViewModel panel, string size)
+        => ((ExportTextFieldViewModel)panel.Choices.Single(choice => choice.Name == ExportStrings.FrameSize).Custom!).Text.Value = size;
+
+    private static void ChooseVertical(ExportPanelViewModel panel, string aspect, string fit)
+    {
+        panel.Purposes.Single(purpose => purpose.Purpose == ExportPurpose.Vertical).Select();
+        panel.Choices.Single(choice => choice.Name == ExportStrings.AspectRatio).Options.Single(option => option.Text == aspect).Select();
+        panel.Choices.Single(choice => choice.Name == ExportStrings.SizeAdjustment).Options.Single(option => option.Text == fit).Select();
+    }
+
+    private static byte[] Pixels(Avalonia.Media.IImage picture)
+    {
+        using var stream = new MemoryStream();
+        ((AvaBitmap)picture).Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        return stream.ToArray();
+    }
 
     private static string?[] ReadEnds(string file)
         => [.. JsonNode.Parse(File.ReadAllText(file))!.AsArray().Select(entry => entry!["Result"]?["End"]?.GetValue<string>())];
