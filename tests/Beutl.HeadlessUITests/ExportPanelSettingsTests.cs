@@ -788,7 +788,8 @@ public sealed class ExportPanelSettingsTests
         }
 
         sound.Codec.Value = SilentEncoder.SoundCodec.Auto;
-        Assert.That(details.Audio.Select(field => field.IsUsed.Value), Has.All.True);
+        // The limit of the peaks is for a sound that gets another loudness.
+        Assert.That(details.Audio.Where(field => field.Name != ExportStrings.PeakLimit).Select(field => field.IsUsed.Value), Has.All.True);
     }
 
     [AvaloniaTest]

@@ -8,6 +8,8 @@ internal enum OutputStage
     Waiting,
     // The subjects of the pictures whose backgrounds are removed are looked for before anything renders.
     Analyzing,
+    // The loudness of the sound is measured, so that it can be given another one.
+    Measuring,
     Running,
     // Everything is encoded, and the files are put in place, which takes a while for a long image sequence.
     Publishing,

@@ -84,6 +84,7 @@ internal sealed class ExportPanelHarness : IDisposable
         Preferences.Default.Set("Export.Folder", folder);
         Preferences.Default.Set("Export.Purpose", "");
         Preferences.Default.Set("Export.Computer", "");
+        foreach (ExportPurpose purpose in Enum.GetValues<ExportPurpose>()) Preferences.Default.Set($"Export.Loudness.{purpose}", "");
         return new ExportPanelHarness(editor, findPanel, encoder, folder);
     }
 

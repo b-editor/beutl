@@ -72,6 +72,10 @@ public partial class Composer : IComposer
     // peaks that the parent gain could have brought back under full scale.
     internal bool ClampsToFullScale { get; init; } = true;
 
+    // The master stage leaves little of what is over full scale. An export that sets its loudness limits the mix itself,
+    // and needs all of it.
+    internal bool HasMasterLimiter { get; init; } = true;
+
     // Told what each sound adds to the mix, and from which time on. The buffer is only lent.
     internal Action<Sound, MediaTime, AudioBuffer>? SoundMixed { get; init; }
 
@@ -495,7 +499,17 @@ public partial class Composer : IComposer
     }
 
     private void ApplyMasterEffects(AudioBuffer buffer)
-        => ApplyMasterStage(buffer, MasterGain, ClampsToFullScale);
+    {
+        if (HasMasterLimiter)
+        {
+            ApplyMasterStage(buffer, MasterGain, ClampsToFullScale);
+        }
+        else if (MasterGain != 1f)
+        {
+            for (int ch = 0; ch < buffer.ChannelCount; ch++)
+                AudioMath.ScaleInPlace(buffer.GetChannelData(ch), MasterGain);
+        }
+    }
 
     // The master stage of a mix, also applied by waveform previews that process a sound without a composer.
     internal static void ApplyMasterStage(AudioBuffer buffer, float gain, bool clampToFullScale)

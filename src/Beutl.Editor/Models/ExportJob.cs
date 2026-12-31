@@ -29,6 +29,15 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
     /// <summary>How the scene's frames fill an output of another aspect ratio.</summary>
     public FrameFitMode FrameFit { get; init; }
 
+    /// <summary>How loud the sound is to be, or null for as it is mixed.</summary>
+    public LoudnessTarget? Loudness { get; init; }
+
+    /// <summary>How loud the mix is, which an export with a <see cref="Loudness"/> measures first unless it is given.</summary>
+    public MixLoudness? MixLoudness { get; set; }
+
+    /// <summary>Told how much of the mix is measured, from 0 to 1.</summary>
+    public IProgress<double>? LoudnessProgress { get; init; }
+
     /// <summary>Called with the rendered scene after each frame; see <see cref="ExportMediaProviders"/>.</summary>
     public Action<Scene>? OnFrameRendered { get; init; }
 
@@ -39,7 +48,9 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
     /// </summary>
     public Func<EncodingController, CancellationToken, ValueTask>? PrepareAsync { get; init; }
 
-    /// <summary>How long the mattes of removed backgrounds took, also where the export fails after them.</summary>
+    /// <summary>
+    /// How long measuring the mix and the mattes of removed backgrounds took, also where the export fails after them.
+    /// </summary>
     public TimeSpan PreparationTime { get; private set; }
 
     /// <summary>Told how far the subjects of the pictures whose backgrounds are removed are, before anything renders.</summary>
@@ -69,6 +80,17 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
         // Write only what the format holds: an audio-only file (.mp3, .wav) renders no frames.
         bool videoEnabled = controller.IsVideoEnabled;
         bool audioEnabled = controller.IsAudioEnabled;
+        LoudnessPlan? loudness = null;
+        if (audioEnabled && Loudness is { } target)
+        {
+            long start = Stopwatch.GetTimestamp();
+            MixLoudness ??= await MixLoudnessAnalyzer.MeasureAsync(
+                Scene, fonts, decoders, ExportRange.From(Scene), SampleRate, controller.AudioSettings.GetChannelLayout(), LoudnessProgress, cancellationToken)
+                .ConfigureAwait(false);
+            PreparationTime += Stopwatch.GetElapsedTime(start);
+            loudness = MixLoudness.Plan(target);
+        }
+
         // What keeps the mattes counted as wanted while the export draws.
         IDisposable? mattes = null;
         if (videoEnabled)
@@ -83,7 +105,7 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
                 Scene, ExportRange.From(Scene), FrameRate, new SceneRenderServices(fonts, decoders), PreparationProgress, cancellationToken)
                 .ConfigureAwait(false);
             if (mattes != null)
-                PreparationTime = Stopwatch.GetElapsedTime(start);
+                PreparationTime += Stopwatch.GetElapsedTime(start);
         }
 
         using IDisposable? wanted = mattes;
@@ -99,7 +121,8 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
             controller.AudioSettings.GetChannelLayout(),
             decoders,
             OnFrameRendered,
-            controller.PreferredSdrFrameColorSpace);
+            controller.PreferredSdrFrameColorSpace,
+            loudness);
 
         IFrameProvider frames = providers.FrameProvider;
         if (videoEnabled && FrameFit != FrameFitMode.Letterbox)
@@ -126,6 +149,7 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
             providers.SampleProvider.SampleCount)
         {
             PreparationTime = PreparationTime,
+            Loudness = providers.Loudness,
         };
     }
 }
@@ -138,6 +162,9 @@ internal sealed record ExportJobResult(
     long FrameCount,
     long SampleCount)
 {
-    /// <summary>How long it was before anything rendered that the mattes of removed backgrounds took.</summary>
+    /// <summary>How long it was before anything rendered that measuring the mix and the mattes of removed backgrounds took.</summary>
     public TimeSpan PreparationTime { get; init; }
+
+    /// <summary>The loudness that the sound was given, as it went to the encoder, or null where it was left as it is mixed.</summary>
+    public double? Loudness { get; init; }
 }
