@@ -9,11 +9,13 @@ using Avalonia.Input;
 using Beutl.Animation;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics3D;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Pixel;
@@ -137,6 +139,59 @@ public sealed class ExportPreviewFrameParityTests
         {
             window.Close();
         }
+    }
+
+    // #6399
+    [AvaloniaTest]
+    public async Task An_effect_goes_to_the_displayed_element_at_a_cut([Values(2.3, 2.7)] double position)
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("drop-cut", 16, 16);
+        var rate = new Rational(30);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        await AddRectAsync(editor, Colors.Red, MediaTime.Zero, cut);
+        await AddRectAsync(editor, Colors.Lime, cut, cut);
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 1000, Height = 800 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            int preview = await PreviewAsync(editor, AtFrame(rate, position));
+            HeadlessTestHelpers.Render();
+            using var transfer = new DataTransfer();
+            transfer.Add(DataTransferItem.Create(BeutlDataFormats.FilterEffect, TypeFormat.ToString(typeof(Blur))));
+            var center = new Avalonia.Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2);
+            view.framePanel.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, transfer, view.image, center, KeyModifiers.None));
+            bool HasEffect(Element element) => element.Objects.OfType<RectShape>().Single().FilterEffect.Value is not null;
+            await HeadlessTestHelpers.WaitUntilAsync(() => editor.Scene.Children.Any(HasEffect), TestLimits.Hang);
+
+            Assert.That(editor.Scene.Children.Single(HasEffect).Start.Value, Is.EqualTo(preview == 0 ? MediaTime.Zero : cut));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_camera_moves_in_the_displayed_scene_at_a_cut([Values(2.3, 2.7)] double position)
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("camera-cut", 16, 16);
+        var rate = new Rational(30);
+        editor.Scene.FrameRate.Value = rate;
+        MediaTime cut = MediaTime.FromFrames(3, rate);
+        Scene3D first = new(), second = new();
+        await TestShell.AddElementAsync(editor, () => first, MediaTime.Zero, cut);
+        await TestShell.AddElementAsync(editor, () => second, cut, cut);
+        editor.GetRequiredService<IEditorSelection>().Select(null);
+
+        editor.GetRequiredService<IEditorClock>().Seek(AtFrame(rate, position));
+
+        Assert.That(editor.Player.ResolveActiveScene3D(), Is.SameAs(position < 2.5 ? first : second));
     }
 
     private static void ClickCenter(PlayerView view, Window window)

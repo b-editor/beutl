@@ -117,7 +117,7 @@ public partial class PlayerView
 
         public EditViewModel EditViewModel => ViewModel.EditViewModel;
 
-        private CompositionContext CompositionContext => field ??= new(Clock.CurrentTime.Value);
+        private CompositionContext CompositionContext => field ??= new(ViewModel.DisplayedTime);
 
         private Control Image => View.image;
 
@@ -1459,7 +1459,7 @@ public partial class PlayerView
         private Matrix GetFrameToScene(Scene3D scene3D)
         {
             SceneRenderer renderer = EditViewModel.Renderer.Value;
-            renderer.UpdateFrame(renderer.Compositor.EvaluateGraphics(Clock.CurrentTime.Value));
+            renderer.UpdateFrame(renderer.Compositor.EvaluateGraphics(ViewModel.DisplayedTime));
             return renderer.GetLocalBoundary(scene3D) is { } drawn && drawn.Transform.TryInvert(out Matrix inverse)
                 ? inverse
                 : Matrix.Identity;
@@ -1510,7 +1510,7 @@ public partial class PlayerView
             var drawable = QueryRenderThread<Drawable?>(() =>
             {
                 var renderer = EditViewModel.Renderer.Value;
-                var compositionFrame = renderer.Compositor.EvaluateGraphics(Clock.CurrentTime.Value);
+                var compositionFrame = renderer.Compositor.EvaluateGraphics(ViewModel.DisplayedTime);
                 Drawable? hit = renderer.HitTest(compositionFrame, point);
                 if (hit is Scene3D)
                     return hit;
@@ -1559,7 +1559,7 @@ public partial class PlayerView
                 try
                 {
                     var renderer = EditViewModel.Renderer.Value;
-                    var frame = renderer.Compositor.EvaluateGraphics(Clock.CurrentTime.Value);
+                    var frame = renderer.Compositor.EvaluateGraphics(ViewModel.DisplayedTime);
                     if (!frame.ContainsScene3D)
                         return null;
                     renderer.Render(frame);

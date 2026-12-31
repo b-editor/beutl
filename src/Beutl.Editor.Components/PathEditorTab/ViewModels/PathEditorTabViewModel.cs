@@ -21,7 +21,6 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
 {
     private const string PinnedFigureJsonKey = "pinnedFigureId";
     private readonly CompositeDisposable _disposables = [];
-    private readonly IEditorClock _clock;
     private readonly ToolTabPin _pin;
     // The editors a pinned tab detached from the property tab that lent FigureContext, or built when restored.
     private IGeometryEditorContext? _ownedGeometry;
@@ -30,7 +29,6 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
     public PathEditorTabViewModel(IEditorContext editorContext)
     {
         EditorContext = editorContext;
-        _clock = editorContext.GetRequiredService<IEditorClock>();
 
         var chain = PathFigureContextChain.Create(FigureContext, _disposables);
         PathGeometry = chain.PathGeometry;
@@ -54,12 +52,12 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
             .DisposeWith(_disposables)!;
 
         GeometryResource = PathGeometry
-            .SwitchToPathPreview(_clock.CurrentTime, (o, c) => o.ToResource(c), EditorContext.GetRequiredService<FontManager>(), ExtensionGuard.FindService<DecoderRegistry>(EditorContext))
+            .SwitchToPathPreview(EditorContext.ObserveShownTime(), (o, c) => o.ToResource(c), EditorContext.GetRequiredService<FontManager>(), ExtensionGuard.FindService<DecoderRegistry>(EditorContext))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
         IsClosed = PathFigure.Select(f => f != null
-                ? f.IsClosed.SubscribeEngineProperty(f, _clock.CurrentTime)
+                ? f.IsClosed.SubscribeEngineProperty(f, EditorContext.ObserveShownTime())
                 : Observable.ReturnThenNever(false))
             .Switch()
             .ToReadOnlyReactiveProperty()
@@ -74,7 +72,7 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
                 : Observable.ReturnThenNever(0))
             .Switch();
         Observable.Merge(SelectedOperation.Select(_ => 0), Element.Select(_ => 0),
-                _clock.CurrentTime.Select(_ => 0), figureChanges)
+                EditorContext.ObserveShownTime().Select(_ => 0), figureChanges)
             .ObserveOnUIDispatcher()
             .Subscribe(_ => UpdatePointProperties())
             .DisposeWith(_disposables);
@@ -115,7 +113,7 @@ public sealed class PathEditorTabViewModel : IDisposable, IPathEditorContext, IP
         Element? element = Element.Value;
         PathPointProperty[] properties = SelectedOperation.Value is { } anchor
             && PathFigure.Value is { } figure && element != null
-            ? PathPointProperties.Get(figure, anchor, new CompositionContext(_clock.CurrentTime.Value)) : [];
+            ? PathPointProperties.Get(figure, anchor, new CompositionContext(EditorContext.GetShownTime())) : [];
         if (ReferenceEquals(_propertiesElement, element) && _pointProperties.SequenceEqual(properties)) return;
 
         ClearPointProperties();

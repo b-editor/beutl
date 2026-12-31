@@ -40,6 +40,7 @@ using Beutl.Threading;
 using Beutl.ViewModels;
 using Beutl.Views;
 using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Reactive.Bindings;
 using SkiaSharp;
@@ -2348,6 +2349,21 @@ public class PathEditorInteractionTests
         Assert.That(added, Is.Not.Null, "The menu added no segment.");
         Assert.That(PathEditorHelper.GetControlPointProperties(added!).Select(property => property.Value),
             Has.All.Matches<BtlPoint>(handle => MathF.Abs(handle.X - 200) < 0.01f && MathF.Abs(handle.Y - 150) < 0.01f));
+    }
+
+    // #6399: the preview shows the first frame of the shape while the playhead is right before that.
+    [AvaloniaTest]
+    public async Task The_path_shows_in_the_preview_with_the_first_frame_of_its_element([Values(0.3, 0.7)] double position)
+    {
+        using var editor = await Fixture.Create();
+        editor.ShowPathInPreview();
+        MediaTime frame = MediaTime.FromFrames(1, editor.Editor.Scene.FrameRate.Value);
+        editor.Editor.Scene.Children.Single().Start.Value = frame;
+
+        editor.Editor.GetRequiredService<IEditorClock>().Seek(new MediaTime((long)(frame.Flicks * position)));
+
+        Assert.That(editor.Editor.Player.PathEditor.IsVisible.Value, Is.EqualTo(position > 0.5));
+        editor.Editor.Player.PathEditor.FigureContext.Value = null;
     }
 
     internal sealed class Fixture : IDisposable

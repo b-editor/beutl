@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Composition;
 using Beutl.Controls;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PathEditorTab.Services;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -118,7 +119,7 @@ public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
                 _canvas,
                 viewModel.SelectedOperation.Value,
                 viewModel.PathFigure.Value,
-                new CompositionContext(viewModel.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value));
+                new CompositionContext(viewModel.EditorContext.GetShownTime()));
         }
     }
 
@@ -131,8 +132,8 @@ public abstract partial class PathEditorViewBase : UserControl, IPathEditorView
             if (SkipUpdatePosition) return;
             if (DataContext is IPathEditorContext viewModel)
             {
-                var clock = viewModel.EditorContext.GetRequiredService<IEditorClock>();
-                PathEditorHelper.UpdateThumbPositions(_canvas, this, new CompositionContext(clock.CurrentTime.Value));
+                MediaTime shown = viewModel.EditorContext.GetShownTime();
+                PathEditorHelper.UpdateThumbPositions(_canvas, this, new CompositionContext(shown));
                 _interaction.RefreshOverlays();
                 HdrOverlay.InvalidateVisual(_view);
             }

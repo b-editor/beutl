@@ -46,7 +46,8 @@ internal sealed class TextEditViewModel : IDisposable
 
         // Playing, another frame or another edit of the text ends this one.
         target.Text.GetObservable().Skip(1).Where(text => text != _written).Subscribe(_ => End()).DisposeWith(_disposables);
-        editor.GetRequiredService<IEditorClock>().CurrentTime.Where(time => !element.Range.Contains(time)).Subscribe(_ => End()).DisposeWith(_disposables);
+        editor.GetRequiredService<IEditorClock>().CurrentTime
+            .Where(_ => !element.Range.Contains(editor.Player.DisplayedTime)).Subscribe(_ => End()).DisposeWith(_disposables);
         editor.Player.IsPlaying.Where(playing => playing).Subscribe(_ => End()).DisposeWith(_disposables);
         element.DetachedFromHierarchy += OnDetached;
         Disposable.Create(() => element.DetachedFromHierarchy -= OnDetached).DisposeWith(_disposables);

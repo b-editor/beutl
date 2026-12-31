@@ -20,13 +20,11 @@ namespace Beutl.Editor.Components.PathEditorTab.ViewModels;
 public sealed class PathEditorViewModel : IDisposable, IPathEditorContext
 {
     private readonly CompositeDisposable _disposables = [];
-    private readonly IEditorClock _clock;
     private readonly Scene _scene;
 
     public PathEditorViewModel(IEditorContext editorContext, IPreviewPlayer player)
     {
         EditorContext = editorContext;
-        _clock = editorContext.GetRequiredService<IEditorClock>();
         _scene = editorContext.GetRequiredService<Scene>();
 
         SceneWidth = _scene.FrameSize.GetObservable()
@@ -45,7 +43,7 @@ public sealed class PathEditorViewModel : IDisposable, IPathEditorContext
             .DisposeWith(_disposables);
 
         var drawableResource = Drawable
-            .SwitchToPathPreview(_clock.CurrentTime, (o, c) => o.ToResource(c), EditorContext.GetRequiredService<FontManager>(), ExtensionGuard.FindService<DecoderRegistry>(EditorContext))
+            .SwitchToPathPreview(EditorContext.ObserveShownTime(), (o, c) => o.ToResource(c), EditorContext.GetRequiredService<FontManager>(), ExtensionGuard.FindService<DecoderRegistry>(EditorContext))
             .Publish(null).RefCount();
 
         GeometryResource = drawableResource.CombineLatest(Geometry, (handle, geometry) => handle?.Project(resource => resource switch
@@ -65,7 +63,7 @@ public sealed class PathEditorViewModel : IDisposable, IPathEditorContext
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        IsVisible = _clock.CurrentTime
+        IsVisible = EditorContext.ObserveShownTime()
             .CombineLatest(Element
                 .Select(e => e?.Start.GetObservable()
                     .CombineLatest(e.Length.GetObservable())
@@ -78,7 +76,7 @@ public sealed class PathEditorViewModel : IDisposable, IPathEditorContext
             .DisposeWith(_disposables);
 
         IsClosed = PathFigure.Select(g =>
-                g?.IsClosed.SubscribeEngineProperty(g, _clock.CurrentTime) ?? Observable.ReturnThenNever(false))
+                g?.IsClosed.SubscribeEngineProperty(g, EditorContext.ObserveShownTime()) ?? Observable.ReturnThenNever(false))
             .Switch()
             .ToReadOnlyReactiveProperty()
             .DisposeWith(_disposables);
@@ -180,7 +178,7 @@ public sealed class PathEditorViewModel : IDisposable, IPathEditorContext
         // 図形の編集用エディターを展開する。
         context.ExpandForEditing();
 
-        var shapeResource = shape.ToResource(new CompositionContext(_clock.CurrentTime.Value) { Fonts = EditorContext.GetRequiredService<FontManager>(), Decoders = ExtensionGuard.FindService<DecoderRegistry>(EditorContext) });
+        var shapeResource = shape.ToResource(new CompositionContext(EditorContext.GetShownTime()) { Fonts = EditorContext.GetRequiredService<FontManager>(), Decoders = ExtensionGuard.FindService<DecoderRegistry>(EditorContext) });
         Avalonia.Matrix matrix = CalculateMatrix(shapeResource).ToAvaMatrix();
         if (matrix.TryInvert(out Avalonia.Matrix inverted)
             && shapeResource is GeometryShape.Resource { Data: PathGeometry.Resource pathData } geometryShapeResource

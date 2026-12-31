@@ -228,7 +228,7 @@ public partial class EditViewModel
 
         // While paused, the shown bitmap is cloned into PlayerViewModel and does not observe the
         // deletion above, so re-render when the playhead sits in a changed range.
-        MediaTime playhead = Player.CurrentFrame.Value;
+        MediaTime playhead = Player.DisplayedTime;
         foreach (TimeRange range in affectedRanges)
         {
             if (range.Start <= playhead && playhead < range.End)

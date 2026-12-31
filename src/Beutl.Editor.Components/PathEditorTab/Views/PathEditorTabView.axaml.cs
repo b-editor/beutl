@@ -143,8 +143,8 @@ public partial class PathEditorTabView : PathEditorViewBase
     private void UpdatePointProperties()
     {
         if (DataContext is not PathEditorTabViewModel model) return;
-        var clock = model.EditorContext.GetRequiredService<IEditorClock>();
-        var composition = new CompositionContext(clock.CurrentTime.Value);
+        MediaTime shown = model.EditorContext.GetShownTime();
+        var composition = new CompositionContext(shown);
         BtlPoint[] points = GetSelectedAnchors().Select(PathEditorHelper.GetProperty)
             .Where(p => p != null).Select(p => p!.Evaluate(composition)).ToArray();
         _updatingCoordinates = true;
