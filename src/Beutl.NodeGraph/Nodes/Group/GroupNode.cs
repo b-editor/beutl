@@ -383,25 +383,44 @@ public partial class GroupNode : GraphNode
         if (context.GetValue<JsonArray>("Items") is { } itemsArray)
         {
             _unmatchedItems = null;
-            var missing = UnavailableMirrors().ToDictionary(pair => pair.Index, pair => pair.Port);
-            // A file saved without the missing mirrors can already have values for every live port.
-            // In that case the saved list is compact and has no unavailable slots to consume.
-            if (missing.Count > 0 && context.Contains("node-tree") && itemsArray.Count == Items.Count
-                && itemsArray.All(item => item?.GetDiscriminator() != null))
-                missing.Clear();
-
-            int savedIndex = 0;
-            int liveIndex = 0;
-            foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())
+            JsonObject[] saved = [.. itemsArray.OfType<JsonObject>()];
+            object?[] layout = SavedLayout(saved, context.Contains("node-tree"));
+            for (int i = 0; i < saved.Length; i++)
             {
-                if (missing.TryGetValue(savedIndex++, out var port))
-                    port.Mirror = new SavedGroupPort(itemJson);
-                else if (liveIndex < Items.Count)
-                    CoreSerializer.PopulateFromJsonObject(Items[liveIndex++], itemJson);
+                if (i < layout.Length && layout[i] is UnavailablePort port)
+                    port.Mirror = new SavedGroupPort(saved[i]);
+                else if (i < layout.Length && layout[i] is INodeMember member)
+                    CoreSerializer.PopulateFromJsonObject(member, saved[i]);
                 else
-                    (_unmatchedItems ??= []).Add(new SavedGroupPort(itemJson));
+                    (_unmatchedItems ??= []).Add(new SavedGroupPort(saved[i]));
             }
         }
+    }
+
+    // What each entry of a saved list belongs to: a live port, or one of a missing type. A list has every port, or nothing
+    // of a side of which an earlier version could not read a port, or only the live ports. An entry's $type names the kind
+    // of port that wrote it, so only the layout the list was saved with fits. Any other list is read in order.
+    private object?[] SavedLayout(JsonObject[] saved, bool loading)
+    {
+        List<object?> all = [.. Items];
+        // A loop node drops its mirrors before a partial populate, so a missing port can lie past the live ones.
+        foreach (var (index, port) in UnavailableMirrors())
+            all.InsertRange(Math.Min(index, all.Count), [.. new object?[Math.Max(index - all.Count, 0)], port]);
+        if (!loading) return [.. all];
+
+        int outputs = PortCount(Group.Value.Output.Value), inputs = PortCount(Group.Value.Input.Value);
+        var slots = all.Select((port, i) => (Port: port, Side: i < outputs ? 1 : i < outputs + inputs ? 2 : 0)).ToArray();
+        return Enumerable.Range(0, 4).Select(dropped => slots.Where(slot => (slot.Side & dropped) == 0).ToArray())
+            .Append([.. slots.Where(slot => slot.Port is INodeMember)])
+            .FirstOrDefault(layout => layout.Length == saved.Length && layout.Zip(saved).All(pair => Fits(pair.First, pair.Second)))
+            ?.Select(slot => slot.Port).ToArray() ?? [.. all];
+
+        static int PortCount(GraphNode? node) => node == null ? 0 : node.Items.Count + (node.UnavailablePorts?.Count ?? 0);
+
+        // The name before the type argument stays when the argument is missing.
+        static bool Fits((object? Port, int Side) slot, JsonObject entry) => entry.TryGetDiscriminator(out string? type)
+            && type.Split('<')[0] == TypeFormat.ToString(slot.Port is INodeMember live ? live.GetType()
+                : slot.Side == 1 ? typeof(OutputPort<object>) : typeof(DefaultInputPort<object>)).Split('<')[0];
     }
 
     public partial class Resource

@@ -237,6 +237,67 @@ public sealed class NodeGraphApplyTests
         });
     }
 
+    // A mistyped port type used to turn its boundary into a fallback, which apply_edit refused (#6252).
+    [Test]
+    public void Apply_edit_refuses_a_new_group_port_of_a_missing_type(
+        [Values] bool outputSide, [Values] bool newGroup, [Values] bool mistyped)
+    {
+        (Scene scene, NodeGraphDrawable drawable, GroupNode group) = CreateGroupScene(outputSide);
+        GraphNode boundary = group.Group.Value.Nodes.Single();
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject document = session.Documents.Read(scene);
+        JsonObject boundaryJson = FindObject(document, boundary.Id.Value);
+        string type = FindObject(document, boundary.Items[0].Id.Value)["$type"]!.ToString();
+        var port = new JsonObject { ["$type"] = mistyped ? type.Replace("System:Single", "System:Sngle") : type, ["Name"] = "Added" };
+        var copy = new JsonObject { ["$type"] = boundaryJson["$type"]!.DeepClone(), ["Items"] = new JsonArray() };
+        if (newGroup)
+        {
+            var added = new JsonObject { ["$type"] = IdentityHelper.WriteDiscriminator(typeof(GroupNode)) };
+            added["node-tree"] = new JsonObject { ["Nodes"] = new JsonArray(copy) };
+            FindObject(document, drawable.Model.Value!.Id.Value)["Nodes"]!.AsArray().Add(added);
+        }
+
+        (newGroup ? copy : boundaryJson)["Items"]!.AsArray().Add(port);
+
+        var result = session.CreateEditTools().ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
+
+        Assert.That(result.IsSuccess, Is.EqualTo(!mistyped), result.Error?.Message);
+        Assert.That(drawable.Model.Value!.Nodes.Cast<GroupNode>().Sum(node => node.Items.Count), Is.EqualTo(mistyped ? 2 : 3));
+    }
+
+    [Test]
+    public void Apply_edit_next_to_a_group_port_of_a_missing_type_applies([Values] bool outputSide)
+    {
+        (Scene scene, _, GroupNode group) = CreateGroupScene(outputSide, missing: true);
+        INodeMember sibling = group.Group.Value.Nodes.Single().Items.Single();
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject document = session.Documents.Read(scene);
+        FindObject(document, sibling.Id.Value)["Name"] = "Renamed";
+
+        var result = session.CreateEditTools().ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(sibling.Name.Value, Is.EqualTo("Renamed"));
+        Assert.That(CoreSerializer.SerializeToJsonObject(group).ToJsonString(), Does.Contain("System:Sngle"));
+    }
+
+    // A scene whose graph holds a group, loaded as from a file, with a float and an int port on one side.
+    private static (Scene, NodeGraphDrawable, GroupNode) CreateGroupScene(bool outputSide, bool missing = false)
+    {
+        var original = new GroupNode();
+        GraphNode boundary = outputSide ? new GroupOutput() : new GroupInput();
+        original.Group.Value.Nodes.Add(boundary);
+        boundary.Items.Add(outputSide ? new GroupOutput.GroupOutputPort<float>() : new GroupInput.GroupInputPort<float>());
+        boundary.Items.Add(outputSide ? new GroupOutput.GroupOutputPort<int>() : new GroupInput.GroupInputPort<int>());
+        foreach (INodeMember port in boundary.Items) ((NodeMember)port).Name.Value = port.AssociatedType!.Name;
+        string json = CoreSerializer.SerializeToJsonObject(original).ToJsonString();
+        if (missing) json = json.Replace("System:Single", "System:Sngle");
+        var group = (GroupNode)CoreSerializer.DeserializeFromJsonObject(JsonNode.Parse(json)!.AsObject(), typeof(GroupNode));
+        (Scene scene, NodeGraphDrawable drawable) = CreateScene(typeof(TransformNode));
+        drawable.Model.Value!.Nodes[0] = group;
+        return (scene, drawable, group);
+    }
+
     // A scene whose element holds a node graph with one node of nodeType.
     private static (Scene Scene, NodeGraphDrawable Drawable) CreateScene(Type nodeType)
     {

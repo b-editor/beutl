@@ -4,9 +4,11 @@ using Beutl.Animation;
 using Beutl.Collections;
 using Beutl.Editor;
 using Beutl.Editor.Services;
+using Beutl.Extensibility;
 using Beutl.Graphics.Transformation;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes.Group;
+using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -426,6 +428,7 @@ public class GroupNodeTests
     }
 
     private const string Missing = "[AbsentExtension]Example:Unavailable";
+    private const string Known = "[System.Private.CoreLib]System:Single";
 
     private static Scene RestoreScene(Uri uri)
     {
@@ -434,77 +437,150 @@ public class GroupNodeTests
         return scene;
     }
 
+    // What a saved list of mirrors has: every port; nothing of a side of which an earlier version could not read a port;
+    // or only the ports that load now.
+    public enum SavedMirrors { All, WithoutOutputs, WithoutInputs, WithoutEither, LiveOnly }
+
     [Test]
-    public void MissingMirrorsKeepNewValuesAndLinks([Values] bool outputSide, [Values(0, 1, 2, 3)] int missing,
-        [Values(0, 2)] int reopenCount, [Values] bool keepLiveMirrors)
+    public void AvailablePortsKeepTheirDataWhateverTypeIsMissing([Values] SavedMirrors mirrors,
+        [Values(typeof(GroupNode), typeof(ShaderRepeatNode), typeof(ShaderReplayNode))] Type type)
+    {
+        var failures = new List<string>();
+        // The sides the file is saved without: 1 the outputs, 2 the inputs. Such a side had a port to lose.
+        int side = mirrors == SavedMirrors.LiveOnly ? 0 : (int)mirrors;
+        for (int outputs = side & 1; outputs <= 3; outputs++)
+            for (int inputs = side >> 1; inputs <= 3; inputs++)
+            {
+                (JsonObject file, INodeMember[] ports) = SaveGroup(type, outputs, inputs);
+                foreach (string[] missing in MissingPorts(outputs, inputs))
+                    if (Reopen(mirrors, file, ports, side, missing) is { } failure)
+                        failures.Add($"{outputs} outputs, {inputs} inputs, missing {string.Join('+', missing)}: {failure}");
+            }
+
+        Assert.That(failures, Is.Empty);
+    }
+
+    // Opens the file without the missing types, gives the ports that load new data, reopens it twice and restores them.
+    private static string? Reopen(SavedMirrors mirrors, JsonObject file, INodeMember[] ports, int side, string[] missing)
+    {
+        static int SideOf(INodeMember port) => port is IOutputPort ? 1 : port.Name.Value.StartsWith("In") ? 2 : 0;
+        bool Kept(INodeMember port) => mirrors == SavedMirrors.LiveOnly
+            ? !missing.Contains(port.Name.Value) : (SideOf(port) & side) == 0;
+        var json = (JsonObject)file.DeepClone();
+        if (mirrors != SavedMirrors.All)
+            Objects(json).Single(o => o.ContainsKey("node-tree"))["Items"] = new JsonArray([.. ports.Where(Kept)
+                .Select(p => side != 0 && SideOf(p) != 0
+                    ? OldMirror(p) : Objects(file).Single(o => o["Id"]?.ToString() == p.Id.Value.ToString()).DeepClone())]);
+
+        foreach (JsonObject item in Objects(json).Where(o => o["$type"] != null && missing.Contains(o["Name"]?.ToString())).ToArray())
+            item["$type"] = item["$type"]!.ToString().Replace(Known, Missing);
+        var data = ports.ToDictionary(p => p.Name.Value, p => Kept(p) ? Describe(p) : null);
+        GraphModel graph = Load(json);
+        if (Check(graph, data.Keys.Except(missing), data) is { } opened) return $"opened, {opened}";
+        INodeMember[] live = [.. graph.Nodes.OfType<GroupNode>().Single().Items];
+        for (int i = 0; i < live.Length; i++)
+        {
+            Give(graph, live[i], 500 + i);
+            data[live[i].Name.Value] = Describe(live[i]);
+        }
+
+        JsonObject saved = CoreSerializer.SerializeToJsonObject(graph);
+        graph = Load(saved);
+        if (Check(graph, data.Keys.Except(missing), data) is { } reopened) return $"reopened, {reopened}";
+        if (!JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(graph), saved)) return "a second save differs";
+        graph = Load(JsonNode.Parse(saved.ToJsonString().Replace(Missing, Known))!.AsObject());
+        return Check(graph, data.Keys, data) is { } recovered ? $"recovered, {recovered}" : null;
+    }
+
+    // A saved graph with a group of float ports, each with an Id and, where it can hold them, a value, key frame and link.
+    private static (JsonObject File, INodeMember[] Ports) SaveGroup(Type type, int outputs, int inputs)
     {
         var graph = new GraphModel();
-        var group = new GroupNode();
+        var group = (GroupNode)Activator.CreateInstance(type)!;
         graph.Nodes.Add(group);
-        using var fixture = NodeGraphTestHelpers.AttachToScene(graph, "lost-mirrors");
-        GraphNode side = outputSide ? new GroupOutput() : new GroupInput();
-        group.Group.Value.Nodes.Add(side);
-        for (int i = 0; i < 3; i++) side.Items.Add(CreatePort(outputSide, $"P{i}"));
-        Uri uri = fixture.Scene.Uri!;
-        string path = fixture.Scene.Children.Single().Uri!.LocalPath;
-        CoreSerializer.StoreToUri(fixture.Scene, uri);
-        bool Absent(int i) => missing == 3 ? i != 1 : i == missing;
-        var types = Hide(path, [.. side.Items.Where((_, i) => Absent(i)).Select(p => p.Id.Value)]);
-        var json = JsonNode.Parse(File.ReadAllText(path))!;
-        var mirrors = Objects(json).Single(o => o.ContainsKey("node-tree"))["Items"]!.AsArray();
-        for (int i = mirrors.Count - 1; i >= 0; i--)
-            if (!keepLiveMirrors || Absent(i)) mirrors.RemoveAt(i);
-        File.WriteAllText(path, json.ToJsonString());
+        ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(graph);
+        GraphGroup inner = group.Group.Value;
+        if (inner.Output.Value is not { } output) inner.Nodes.Add(output = new GroupOutput());
+        if (inner.Input.Value is not { } input) inner.Nodes.Add(input = new GroupInput());
+        output.Items.Clear();
+        input.Items.Clear();
+        for (int i = 0; i < outputs; i++) output.Items.Add(CreatePort(true, $"Out{i}"));
+        for (int i = 0; i < inputs; i++) input.Items.Add(CreatePort(false, $"In{i}"));
+        for (int i = 0; i < group.Items.Count; i++) Give(graph, group.Items[i], 100 + i);
+        return (CoreSerializer.SerializeToJsonObject(graph), [.. group.Items]);
+    }
 
-        Scene scene = RestoreScene(uri);
-        GraphModel model = Model(scene);
-        if (keepLiveMirrors)
-            Assert.That(Group(scene).Items.Select(p => p.Id.Value),
-                Is.EqualTo(group.Items.Where((_, i) => !Absent(i)).Select(p => p.Id.Value)));
-        var expected = new Dictionary<string, (Guid Port, Guid Link, float Value)>();
-        foreach (var port in Group(scene).Items)
-        {
-            float value = 100 + expected.Count;
-            Connection link;
-            if (port is DefaultInputPort<float> input)
-            {
-                var property = input.GetProperty()!;
-                property.SetValue(value);
-                var animation = new KeyFrameAnimation<float>();
-                animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = value + 10 } });
-                property.Animation = animation;
-                link = model.Connect(input, NodeGraphTestHelpers.Source(model, value, $"S{value}"));
-            }
-            else
-            {
-                var sink = new ExpressionNode();
-                model.Nodes.Add(sink);
-                link = model.Connect(sink.InputPort, (IOutputPort)port);
-            }
-            expected.Add(port.Name.Value, (port.Id.Value, link.Id.Value, value));
-        }
+    // None, or one or two neighbouring ports, first, in the middle or last, of either side or of both.
+    private static IEnumerable<string[]> MissingPorts(int outputs, int inputs)
+    {
+        static string[] Pick(string name, int count, int place, int size)
+            => size > count ? [] : [.. Enumerable.Range(place * (count - size) / 2, size).Select(i => $"{name}{i}")];
+        return (from place in Enumerable.Range(0, 3)
+                from size in new[] { 1, 2 }
+                let outs = Pick("Out", outputs, place, size)
+                let ins = Pick("In", inputs, place, size)
+                from missing in new string[][] { [], outs, ins, [.. outs, .. ins] }
+                select missing).DistinctBy(missing => string.Join('+', missing));
+    }
 
-        for (int cycle = 0; cycle <= reopenCount; cycle++)
+    private static void Give(GraphModel graph, INodeMember port, int seed)
+    {
+        if (port is DefaultInputPort<float> number) Animate(number, seed);
+        if (port is DefaultInputPort<int> count) Animate(count, seed);
+        if (port is DefaultInputPort<double> rate) Animate(rate, seed);
+        if (port is IInputPort { Connection.Value.IsNull: true } reader)
+            graph.Connect(reader, NodeGraphTestHelpers.Source(graph, 1f, $"S{seed}"));
+        if (port is IOutputPort { Connections.Count: 0 } writer)
         {
-            CoreSerializer.StoreToUri(scene, uri);
-            if (cycle == reopenCount) Show(path, types);
-            scene = RestoreScene(uri);
-            GroupNode restored = Group(scene);
-            Assert.That(restored.Items.Count, Is.EqualTo(cycle == reopenCount ? 3 : expected.Count));
-            foreach (var (name, original) in expected)
-            {
-                var port = restored.Items.Single(p => p.Name.Value == name);
-                Assert.That(port.Id.Value, Is.EqualTo(original.Port), $"cycle {cycle}, {name}");
-                Assert.That(GraphModel.GetPortConnections(port).Single().Value?.Id.Value, Is.EqualTo(original.Link));
-                if (port is DefaultInputPort<float> input)
-                {
-                    var property = input.GetProperty()!;
-                    Assert.That(property.GetValue(), Is.EqualTo(original.Value));
-                    Assert.That(property.Animation!.KeyFrames.OfType<KeyFrame<float>>().Single().Value.Value, Is.EqualTo(original.Value + 10));
-                }
-            }
+            var sink = new ExpressionNode();
+            graph.Nodes.Add(sink);
+            graph.Connect(sink.InputPort, writer);
         }
     }
+
+    private static void Animate<T>(DefaultInputPort<T> port, T value)
+    {
+        port.GetProperty()!.SetValue(value);
+        port.GetProperty()!.Animation = new KeyFrameAnimation<T> { KeyFrames = { new KeyFrame<T> { Value = { Value = value } } } };
+    }
+
+    // A mirror as an earlier version's file has it.
+    private static JsonObject OldMirror(INodeMember port)
+    {
+        Guid link = GraphModel.GetPortConnections(port).Single().Id;
+        object? value = port.Property?.GetValue();
+        string data = port is IOutputPort ? $$""" "Connections": ["{{link}}"] """ : $$"""
+            "Connection": "{{link}}", "Setter": { "Value": {{value}}, "Animation": { "KeyFrames":
+              [{ "Value": {{value}}, "KeyTime": 0, "$type": "[Beutl.Engine]Beutl.Animation:KeyFrame<{{Known}}>" }],
+              "$type": "[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<{{Known}}>" } }
+            """;
+        return JsonNode.Parse($$"""
+            { "IsEnabled": true, "Id": "{{port.Id.Value}}", "Name": "{{port.Name.Value}}", "Animations": {}, "Expressions": {},
+              {{data}}, "$type": "[Beutl.NodeGraph]:{{(port is IOutputPort ? "OutputPort" : "DefaultInputPort")}}<{{Known}}>" }
+            """)!.AsObject();
+    }
+
+    private static GraphModel Load(JsonObject file)
+    {
+        var graph = (GraphModel)CoreSerializer.DeserializeFromJsonObject(file.DeepClone().AsObject(), typeof(GraphModel));
+        ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(graph);
+        return graph;
+    }
+
+    // The group has the available ports only, in order, each with its data, or with no data of any port.
+    private static string? Check(GraphModel graph, IEnumerable<string> available, Dictionary<string, string?> data)
+    {
+        INodeMember[] ports = [.. graph.Nodes.OfType<GroupNode>().Single().Items];
+        if (!ports.Select(p => p.Name.Value).SequenceEqual(available))
+            return $"ports are [{string.Join(' ', ports.Select(p => p.Name.Value))}]";
+        return ports.Select(p => (Actual: Describe(p),
+                Expected: data[p.Name.Value] ?? $"{p.Name.Value} {p.Id.Value} {(p is IInputPort ? "0" : "")} [] "))
+            .Where(p => p.Actual != p.Expected).Select(p => $"expected '{p.Expected}', got '{p.Actual}'").FirstOrDefault();
+    }
+
+    private static string Describe(INodeMember port) => $"{port.Name.Value} {port.Id.Value} {port.Property?.GetValue()} "
+        + $"[{string.Join(',', (port.Property as IAnimatablePropertyAdapter)?.Animation?.KeyFrames.Select(k => k.Value) ?? [])}] "
+        + string.Join(',', GraphModel.GetPortConnections(port).Where(r => !r.IsNull).Select(r => r.Value?.Id.Value));
 
     private static GraphModel Model(Scene scene)
         => scene.Children.Single().Objects.OfType<NodeGraphDrawable>().Single().Model.Value!;

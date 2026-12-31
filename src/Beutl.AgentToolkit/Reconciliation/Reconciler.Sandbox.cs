@@ -3,6 +3,7 @@ using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Documents;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.JsonConverters;
+using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -105,7 +106,7 @@ public sealed partial class Reconciler
     internal static void ValidateNoNewFallbackObjects(IEditingSession session, CoreObject sandboxRoot)
     {
         Dictionary<FallbackIdentity, int> existingFallbacks = CollectFallbackIdentities(session.Root);
-        if (FindFirstNewFallback(sandboxRoot, "$", existingFallbacks) is { } occurrence)
+        if ((FindFirstNewFallback(sandboxRoot, "$", existingFallbacks) ?? FindFirstNewUnavailablePort(session.Root, sandboxRoot)) is { } occurrence)
         {
             string typeDetail = string.IsNullOrWhiteSpace(occurrence.FallbackTypeName)
                 ? "unknown serialized type"
@@ -116,6 +117,20 @@ public sealed partial class Reconciler
                 occurrence.Path,
                 CreateFallbackHint(occurrence)));
         }
+    }
+
+    // A port of a missing type, which a group keeps, used to turn its node into a fallback. So one that the edit brings
+    // is refused as that fallback was, and one that was there before is not.
+    private static FallbackOccurrence? FindFirstNewUnavailablePort(CoreObject current, CoreObject sandbox)
+    {
+        static IEnumerable<(string Path, JsonObject Data)> Ports(CoreObject root) => SerializedGraphPaths.EnumerateTraversal(root)
+            .SelectMany(pair => (pair.Object as GraphNode)?.UnavailablePorts ?? [], (pair, slot) => (pair.Path.Positional, slot.Port.Data));
+        HashSet<string?>? existing = null; // Read from the current document only when the edited one has such a port.
+        var (path, added) = Ports(sandbox).FirstOrDefault(port =>
+            !(existing ??= [.. Ports(current).Select(old => old.Data[nameof(CoreObject.Id)]?.ToString())]).Contains(port.Data[nameof(CoreObject.Id)]?.ToString()));
+        if (added == null) return null;
+        added.TryGetDiscriminator(out string? typeName);
+        return new FallbackOccurrence(path, typeName, nameof(FallbackReason.TypeNotFound), null);
     }
 
     private static CoreObject CloneCurrentRoot(IEditingSession session, JsonObject currentDocument)
