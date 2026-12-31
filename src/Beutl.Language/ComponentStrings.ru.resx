@@ -45,6 +45,7 @@
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Находит людей и предметы, чтобы удалить фон</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Отслеживает объекты, выбранные при удалении фона</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>Расшифровывает речь для монтажа по тексту</value></data>
+  <data name="Yolox_Purpose" xml:space="preserve"><value>Находит людей, чтобы удерживать их в кадре</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Установка</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Открыть дополнительные компоненты</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Идёт установка. Файл будет добавлен после её завершения.</value></data>

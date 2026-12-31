@@ -5298,4 +5298,43 @@ khi bật ghi lịch sử.</value>
   <data name="Transcript_Error" xml:space="preserve">
     <value>Chép lời không thành công. Xem nhật ký để biết chi tiết.</value>
   </data>
+  <data name="DuplicateInOtherShape" xml:space="preserve">
+    <value>Nhân bản với tỷ lệ khung hình khác</value>
+  </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>Căn khung theo chủ thể</value>
+  </data>
+  <data name="FitSubject_WhenNeeded" xml:space="preserve">
+    <value>Chỉ di chuyển khi cần</value>
+  </data>
+  <data name="FitSubject_WhenNeeded_Description" xml:space="preserve">
+    <value>Khung hình đứng yên và chỉ di chuyển khi người rời khỏi giữa.</value>
+  </data>
+  <data name="FitSubject_Always" xml:space="preserve">
+    <value>Luôn bám theo</value>
+  </data>
+  <data name="FitSubject_Always_Description" xml:space="preserve">
+    <value>Bám theo mọi chuyển động của người, tạo nhiều khung hình chính.</value>
+  </data>
+  <data name="FitSubject_Fixed" xml:space="preserve">
+    <value>Giữ cố định</value>
+  </data>
+  <data name="FitSubject_Fixed_Description" xml:space="preserve">
+    <value>Khung hình không di chuyển trong một cảnh quay.</value>
+  </data>
+  <data name="FitSubject_Analyzing" xml:space="preserve">
+    <value>Đang tìm chủ thể {0}</value>
+  </data>
+  <data name="FitSubject_NotFound" xml:space="preserve">
+    <value>Không tìm thấy chủ thể</value>
+  </data>
+  <data name="FitSubject_Failed" xml:space="preserve">
+    <value>Không thể phân tích video</value>
+  </data>
+  <data name="FitSubject_Pick" xml:space="preserve">
+    <value>Nhấp để căn khung theo người này</value>
+  </data>
+  <data name="FitSubject_PickOther" xml:space="preserve">
+    <value>Chọn người khác</value>
+  </data>
 </root>

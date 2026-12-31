@@ -78,6 +78,9 @@ public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
         .Add<IHistoryNavigator>(() => this)
         .Add<Beutl.Editor.Components.BackgroundMattes.BackgroundRemovalSession>(() => _backgroundRemoval)
         .AddOwned<Beutl.Editor.Components.Clipping.ClippingMonitor>(CreateClippingMonitor)
+        .AddOwned<Beutl.Editor.Components.SubjectFraming.SubjectFramingSession>(() => new Beutl.Editor.Components.SubjectFraming.SubjectFramingSession(
+            this, EditorService.AppServices.GetService<Beutl.Matting.PeopleFinder>()))
+        .Add<Beutl.Editor.Components.SubjectFraming.ISceneShapeCopier>(() => EditorService.SceneShapeCopier)
         .Add<HistoryManager>(() => HistoryManager)
         .Add<AutoSaveService>(() => _autoSaveService)
         .Add<IProjectVersionControlService>(() => Workspace.ProjectVersionControlService.Value)

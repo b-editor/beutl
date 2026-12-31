@@ -326,4 +326,7 @@
   <data name="CorrectWords" xml:space="preserve">
     <value>Исправить слова</value>
   </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>Кадрировать по объекту</value>
+  </data>
 </root>

@@ -236,7 +236,7 @@ public partial class PlayerView
 
     private void OnFrameKeyDown(object? sender, KeyEventArgs e)
     {
-        if (HandleSubjectPickKey(e) || HandleBrushKey(e))
+        if (HandleSubjectPickKey(e) || HandleBrushKey(e) || HandlePersonPickKey(e))
         {
             e.Handled = true;
             return;
@@ -276,7 +276,7 @@ public partial class PlayerView
     {
         if (_mouseState is null)
         {
-            if (ShowInputTargetAt(e)) return;
+            if (ShowInputTargetAt(e) || ShowPersonAt(e.GetPosition(image))) return;
             if (_textEdit is not null) ShowTextCursor(e);
             else if (!ShowMotionPathCursor(e)) ShowGradientCursor(e);
             return;
@@ -292,6 +292,7 @@ public partial class PlayerView
         // was taken away externally before Release reached us.
         _mouseState?.OnPointerCaptureLost(e);
         _mouseState = null;
+        _pressedPerson = null;
         UpdateSelectionBar();
         _frameOnlyPressPosition = null;
         EndTemporaryHand();
@@ -299,8 +300,10 @@ public partial class PlayerView
 
     private void OnFramePointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        bool isClick = _mouseState is { IsDragging: false };
         _mouseState?.OnReleased(e);
         _mouseState = null;
+        PickPressedPerson(isClick);
         UpdateSelectionBar();
 
         if (_temporaryHandPlayer is not null && !e.GetCurrentPoint(null).Properties.IsMiddleButtonPressed)
@@ -452,10 +455,13 @@ public partial class PlayerView
                         _mouseState.OnPressed(e);
                         return;
                     }
+                    _pressedPerson = e.ClickCount == 1 ? _pointedPerson : null;
                     TransformHandlesOverlay.HandleKind kind = transformHandlesOverlay.HitTest(imagePoint);
                     var handler = CreateTransformHandlesHandler(viewModel, kind);
                     _mouseState = handler;
                     handler.OnPressed(e);
+                    // What lies on a person is pressed in their place.
+                    if (handler.Drawable?.FindHierarchicalParent<Element>() != _pressedPerson?.Element) _pressedPerson = null;
                     // A press with no hit-test answer keeps the drawable the handles follow, and one that edits a text has set it.
                     if (!handler.TimedOut && _textEdit is null)
                         _lastSelected.SetTarget(handler.Drawable);

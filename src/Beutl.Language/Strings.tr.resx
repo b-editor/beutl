@@ -5298,4 +5298,43 @@ indirilen medya burada görünür.</value>
   <data name="Transcript_Error" xml:space="preserve">
     <value>Yazıya dökme başarısız oldu. Ayrıntılar için günlüğe bakın.</value>
   </data>
+  <data name="DuplicateInOtherShape" xml:space="preserve">
+    <value>Başka en boy oranıyla çoğalt</value>
+  </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>Özneye göre kadrajla</value>
+  </data>
+  <data name="FitSubject_WhenNeeded" xml:space="preserve">
+    <value>Yalnızca gerektiğinde hareket ettir</value>
+  </data>
+  <data name="FitSubject_WhenNeeded_Description" xml:space="preserve">
+    <value>Kadraj sabit kalır, kişi ortadan çıkınca hareket eder.</value>
+  </data>
+  <data name="FitSubject_Always" xml:space="preserve">
+    <value>Her zaman takip et</value>
+  </data>
+  <data name="FitSubject_Always_Description" xml:space="preserve">
+    <value>Kişinin her hareketini izler; çok sayıda anahtar kare oluşur.</value>
+  </data>
+  <data name="FitSubject_Fixed" xml:space="preserve">
+    <value>Sabit tut</value>
+  </data>
+  <data name="FitSubject_Fixed_Description" xml:space="preserve">
+    <value>Kadraj bir çekim içinde hareket etmez.</value>
+  </data>
+  <data name="FitSubject_Analyzing" xml:space="preserve">
+    <value>Özne aranıyor {0}</value>
+  </data>
+  <data name="FitSubject_NotFound" xml:space="preserve">
+    <value>Özne bulunamadı</value>
+  </data>
+  <data name="FitSubject_Failed" xml:space="preserve">
+    <value>Video analiz edilemedi</value>
+  </data>
+  <data name="FitSubject_Pick" xml:space="preserve">
+    <value>Bu kişiyi kadrajlamak için tıklayın</value>
+  </data>
+  <data name="FitSubject_PickOther" xml:space="preserve">
+    <value>Başka bir kişi seç</value>
+  </data>
 </root>

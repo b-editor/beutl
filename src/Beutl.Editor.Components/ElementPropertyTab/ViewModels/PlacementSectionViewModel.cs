@@ -3,8 +3,10 @@ using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.SubjectFraming;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
+using Beutl.Graphics;
 using Beutl.Graphics.Transformation;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,6 +49,8 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         Origin = Take<RelativePointEditorViewModel>(rest);
         _fit = Take<FrameFitEditorViewModel>(rest);
         _others = [.. rest];
+        // Whatever is sized by the frame can leave a part of itself outside.
+        if (_fit is not null && _property.GetOwnerObject() is Drawable drawable) FitSubject = FitSubjectViewModel.Create(drawable, transform);
 
         Update();
         _property.Edited += OnEdited;
@@ -62,6 +66,9 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     public AlignmentYEditorViewModel? AlignmentY { get; }
 
     public RelativePointEditorViewModel? Origin { get; }
+
+    // Null for what does not show people, or not as large as the frame has it.
+    public FitSubjectViewModel? FitSubject { get; }
 
     // Whether this object leaves the fields to their own state: once it is locked, it does not place the one it follows either.
     public IReadOnlyReactiveProperty<bool> CanEditFields { get; }
@@ -110,6 +117,7 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     {
         _property.Edited -= OnEdited;
         _shownTransform.Dispose();
+        FitSubject?.Dispose();
         Follow(null);
         Fields.Clear();
         _translate.Dispose();

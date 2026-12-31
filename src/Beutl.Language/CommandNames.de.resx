@@ -326,4 +326,7 @@
   <data name="CorrectWords" xml:space="preserve">
     <value>Wörter korrigieren</value>
   </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>Auf Motiv ausrichten</value>
+  </data>
 </root>

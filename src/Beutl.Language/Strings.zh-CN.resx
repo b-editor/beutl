@@ -5299,4 +5299,43 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Transcript_Error" xml:space="preserve">
     <value>转录失败。详情请查看日志。</value>
   </data>
+  <data name="DuplicateInOtherShape" xml:space="preserve">
+    <value>以其他宽高比复制</value>
+  </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>对准主体</value>
+  </data>
+  <data name="FitSubject_WhenNeeded" xml:space="preserve">
+    <value>仅在需要时移动</value>
+  </data>
+  <data name="FitSubject_WhenNeeded_Description" xml:space="preserve">
+    <value>取景保持不动，人物离开中间时才移动。</value>
+  </data>
+  <data name="FitSubject_Always" xml:space="preserve">
+    <value>始终跟随</value>
+  </data>
+  <data name="FitSubject_Always_Description" xml:space="preserve">
+    <value>跟随人物的每个动作，关键帧会很多。</value>
+  </data>
+  <data name="FitSubject_Fixed" xml:space="preserve">
+    <value>保持固定</value>
+  </data>
+  <data name="FitSubject_Fixed_Description" xml:space="preserve">
+    <value>在同一个镜头内取景不移动。</value>
+  </data>
+  <data name="FitSubject_Analyzing" xml:space="preserve">
+    <value>正在查找主体 {0}</value>
+  </data>
+  <data name="FitSubject_NotFound" xml:space="preserve">
+    <value>未找到主体</value>
+  </data>
+  <data name="FitSubject_Failed" xml:space="preserve">
+    <value>无法分析视频</value>
+  </data>
+  <data name="FitSubject_Pick" xml:space="preserve">
+    <value>单击以对准此人</value>
+  </data>
+  <data name="FitSubject_PickOther" xml:space="preserve">
+    <value>选择其他人</value>
+  </data>
 </root>

@@ -311,6 +311,8 @@ public sealed partial class EditorService
 
     public void ActivateTabItem(CoreObject obj) => ActivateTabItem(obj, inheritDockLayout: false);
 
+    internal SceneShapeCopier SceneShapeCopier => field ??= new SceneShapeCopier(this);
+
     internal void ActivateNewScene(Scene scene) => ActivateTabItem(scene, inheritDockLayout: true);
 
     // Makes a loaded project the active one, false when it could not; the shell sets it.

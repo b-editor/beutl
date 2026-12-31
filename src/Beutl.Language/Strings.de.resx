@@ -5298,4 +5298,43 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="Transcript_Error" xml:space="preserve">
     <value>Die Transkription ist fehlgeschlagen. Einzelheiten stehen im Protokoll.</value>
   </data>
+  <data name="DuplicateInOtherShape" xml:space="preserve">
+    <value>Mit anderem Seitenverhältnis duplizieren</value>
+  </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>Auf Motiv ausrichten</value>
+  </data>
+  <data name="FitSubject_WhenNeeded" xml:space="preserve">
+    <value>Nur bei Bedarf bewegen</value>
+  </data>
+  <data name="FitSubject_WhenNeeded_Description" xml:space="preserve">
+    <value>Der Ausschnitt bleibt ruhig und bewegt sich, wenn die Person die Mitte verlässt.</value>
+  </data>
+  <data name="FitSubject_Always" xml:space="preserve">
+    <value>Immer folgen</value>
+  </data>
+  <data name="FitSubject_Always_Description" xml:space="preserve">
+    <value>Folgt jeder Bewegung der Person, mit vielen Keyframes.</value>
+  </data>
+  <data name="FitSubject_Fixed" xml:space="preserve">
+    <value>Nicht bewegen</value>
+  </data>
+  <data name="FitSubject_Fixed_Description" xml:space="preserve">
+    <value>Der Ausschnitt bewegt sich innerhalb einer Einstellung nicht.</value>
+  </data>
+  <data name="FitSubject_Analyzing" xml:space="preserve">
+    <value>Motiv wird gesucht {0}</value>
+  </data>
+  <data name="FitSubject_NotFound" xml:space="preserve">
+    <value>Kein Motiv gefunden</value>
+  </data>
+  <data name="FitSubject_Failed" xml:space="preserve">
+    <value>Das Video konnte nicht analysiert werden</value>
+  </data>
+  <data name="FitSubject_Pick" xml:space="preserve">
+    <value>Klicken, um diese Person ins Bild zu nehmen</value>
+  </data>
+  <data name="FitSubject_PickOther" xml:space="preserve">
+    <value>Andere Person wählen</value>
+  </data>
 </root>

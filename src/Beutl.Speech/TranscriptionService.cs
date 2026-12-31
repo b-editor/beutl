@@ -43,20 +43,14 @@ public sealed class TranscriptionService : IDisposable
     private readonly ConcurrentDictionary<(string Project, string Media), byte> _looking = new();
     private readonly Lock _writing = new();
     private readonly Func<DecoderRegistry> _decoders;
-    private readonly SpeechModelComponent _model;
-    private readonly RuntimeComponentInstaller? _runtimeInstaller;
-    private readonly RuntimeComponentInstaller? _modelInstaller;
+    private readonly ModelInstallation? _installation;
 
     private TranscriptionService(RuntimeComponentManager components, Func<DecoderRegistry> decoders, SpeechModelComponent model)
     {
         _decoders = decoders;
-        _model = model;
-        _runtimeInstaller = components.Find("onnxruntime");
-        if (_runtimeInstaller?.Component is not OnnxRuntimeComponent)
-            return;
-        _modelInstaller = components.Register(model);
-        _runtimeInstaller.StatusChanged += _ => ModelStatusChanged?.Invoke();
-        _modelInstaller.StatusChanged += _ => ModelStatusChanged?.Invoke();
+        _installation = ModelInstallation.Create(components, model, SpeechModelComponent.DownloadSize, () => model.InstalledDirectory);
+        if (_installation != null)
+            _installation.StatusChanged += () => ModelStatusChanged?.Invoke();
     }
 
     /// <summary>Raised on any thread when <see cref="GetModelStatus"/> says something else.</summary>
@@ -66,7 +60,7 @@ public sealed class TranscriptionService : IDisposable
     public event Action<string>? Changed;
 
     /// <summary>Whether this computer can listen at all. There is no ONNX Runtime for Macs with an Intel processor.</summary>
-    public bool IsAvailable => _modelInstaller != null;
+    public bool IsAvailable => _installation != null;
 
     /// <summary>Creates the service. The models are listed among the components from the start.</summary>
     /// <param name="components">Has ONNX Runtime already, which the removal of backgrounds registers.</param>
@@ -84,57 +78,23 @@ public sealed class TranscriptionService : IDisposable
     /// <summary>Whether the models are there, or how far their download is.</summary>
     public SpeechModelStatus GetModelStatus()
     {
-        if (_modelInstaller == null)
+        if (_installation == null)
             return new SpeechModelStatus(SpeechModelState.Missing, 0, 0);
-        var runtime = (OnnxRuntimeComponent)_runtimeInstaller!.Component;
-        bool hasRuntime = runtime.InstalledDirectory != null;
-        bool hasModel = _model.InstalledDirectory != null;
-        long total = (hasRuntime ? 0 : runtime.DownloadSize) + (hasModel ? 0 : SpeechModelComponent.DownloadSize);
-        if (hasRuntime && hasModel)
-            return new SpeechModelStatus(SpeechModelState.Ready, total, total);
 
-        long done = 0;
-        bool isBusy = false;
-        RuntimeComponentFailure? failure = null;
-        foreach ((RuntimeComponentInstaller installer, bool isThere) in new[] { (_runtimeInstaller, hasRuntime), (_modelInstaller, hasModel) })
+        ModelStatus status = _installation.GetStatus();
+        SpeechModelState state = status.State switch
         {
-            if (isThere)
-                continue;
-            RuntimeComponentStatus status = installer.Status;
-            isBusy |= status.IsBusy || installer.IsRunning;
-            failure ??= status.Failure;
-            if (status.Progress is { Stage: RuntimeComponentInstallStage.Downloading } progress)
-                done += progress.BytesDone;
-        }
-
-        return new SpeechModelStatus(
-            isBusy ? SpeechModelState.Downloading
-                : failure is { Kind: not RuntimeComponentFailureKind.Declined } ? SpeechModelState.Failed : SpeechModelState.Missing,
-            done, total, failure);
+            ModelState.Downloading => SpeechModelState.Downloading,
+            ModelState.Failed => SpeechModelState.Failed,
+            ModelState.Ready => SpeechModelState.Ready,
+            _ => SpeechModelState.Missing,
+        };
+        return new SpeechModelStatus(state, status.BytesDone, status.BytesTotal, status.Failure);
     }
 
     /// <summary>Downloads the models when they are not there. Returns whether they are. Canceling it stops the downloads that it started.</summary>
-    public async Task<bool> InstallModelAsync(CancellationToken cancellationToken)
-    {
-        if (_modelInstaller == null)
-            return false;
-        // Either may be on its way already for something that goes on needing it, such as another scene or the removal of a background.
-        bool isModelShared = _modelInstaller.IsRunning;
-        bool isRuntimeShared = _runtimeInstaller!.IsRunning;
-        using CancellationTokenRegistration registration = cancellationToken.Register(() =>
-        {
-            if (!isModelShared)
-                _modelInstaller.Cancel();
-            if (!isRuntimeShared)
-                _runtimeInstaller.Cancel();
-        });
-        // Both at once, so that the size of the download is known from the start.
-        await Task.WhenAll(
-            _runtimeInstaller.InstallAsync(reinstall: false, cancellationToken),
-            _modelInstaller.InstallAsync(reinstall: false, cancellationToken)).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        return GetModelStatus().State == SpeechModelState.Ready;
-    }
+    public Task<bool> InstallModelAsync(CancellationToken cancellationToken)
+        => _installation?.InstallAsync(cancellationToken) ?? Task.FromResult(false);
 
     /// <summary>
     /// Gets what is known of a media file without waiting for its disk, which may be one that does not answer. The file is looked at
@@ -214,16 +174,13 @@ public sealed class TranscriptionService : IDisposable
     public async Task TranscribeAsync(
         string project, IReadOnlyList<TranscriptionRequest> requests, IProgress<double>? progress, CancellationToken cancellationToken)
     {
-        if (_model.InstalledDirectory is not { } models
-            || (_runtimeInstaller?.Component as OnnxRuntimeComponent)?.InstalledDirectory is not { } runtime)
-        {
+        if (_installation == null)
             throw new InvalidOperationException("The models are not installed.");
-        }
 
         await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await Task.Run(() => Transcribe(project, requests, models, runtime, progress, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await Task.Run(() => Transcribe(project, requests, _installation, progress, cancellationToken), cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -246,11 +203,10 @@ public sealed class TranscriptionService : IDisposable
     }
 
     private void Transcribe(
-        string project, IReadOnlyList<TranscriptionRequest> requests, string models, string runtime,
+        string project, IReadOnlyList<TranscriptionRequest> requests, ModelInstallation installation,
         IProgress<double>? progress, CancellationToken cancellationToken)
     {
-        OnnxRuntimeLibrary.Load(runtime);
-        ((OnnxRuntimeComponent)_runtimeInstaller!.Component).MarkUsed();
+        string models = installation.Load();
         // More than a gigabyte in memory, so it is there only while it listens.
         using var transcriber = new JapaneseTranscriber(
             models, Path.Combine(models, SpeechModelComponent.AlignerFile), Path.Combine(models, SpeechModelComponent.DictionaryFolder));

@@ -326,4 +326,7 @@
   <data name="CorrectWords" xml:space="preserve">
     <value>말 수정</value>
   </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>피사체에 맞추기</value>
+  </data>
 </root>

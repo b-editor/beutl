@@ -45,6 +45,7 @@
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>查找人物和物体以移除背景</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>跟踪移除背景时选定的主体</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>将语音转写为文字，以便按文字剪辑</value></data>
+  <data name="Yolox_Purpose" xml:space="preserve"><value>查找人物，使其保持在画面内</value></data>
   <data name="Status_Label" xml:space="preserve"><value>安装</value></data>
   <data name="Status_Open" xml:space="preserve"><value>打开附加组件</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>正在安装。完成后将添加该文件。</value></data>

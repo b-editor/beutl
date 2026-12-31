@@ -326,4 +326,7 @@
   <data name="CorrectWords" xml:space="preserve">
     <value>Correct Words</value>
   </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>Reframe to Subject</value>
+  </data>
 </root>

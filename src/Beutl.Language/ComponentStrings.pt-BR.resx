@@ -45,6 +45,7 @@
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Encontra pessoas e objetos para remover o fundo</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Acompanha os assuntos que você escolhe ao remover o fundo</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>Transcreve o que é dito para editar pelo texto</value></data>
+  <data name="Yolox_Purpose" xml:space="preserve"><value>Encontra pessoas para mantê-las no quadro</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Instalações</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Abrir componentes adicionais</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Está sendo instalado. O arquivo será adicionado ao terminar.</value></data>
