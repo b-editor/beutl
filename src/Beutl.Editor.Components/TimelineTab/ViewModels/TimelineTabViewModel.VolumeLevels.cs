@@ -64,7 +64,10 @@ public sealed partial class TimelineTabViewModel
         }
         catch (OperationCanceledException)
         {
-            if (_leveling == cancellation) (_leveling, Notice.Value) = (null, null);
+            if (_leveling != cancellation) return;
+
+            _leveling = null;
+            ShowNotice(null);
         }
         catch (Exception ex)
         {

@@ -60,14 +60,17 @@ public sealed class VolumeLevelsTests
     [Test]
     public async Task Cuts_of_one_recording_alone_are_brought_to_each_other()
     {
-        Element answer = Add("a.wav", 0.3, start: 0), question = Add("a.wav", 0.3, start: 4);
+        Element answer = Add("a.wav", 0.3, start: 0), question = Add("a.wav", 0.3, start: 4), shout = Add("a.wav", 0.3, start: 8);
         ((Sound)question.Objects[0]).Gain.Value = 10;
-        using VolumeLevels levels = Open(answer, question);
+        // Far above 0 dB, where the mix would cut it off.
+        ((Sound)shout.Objects[0]).Gain.Value = 1500;
+        using VolumeLevels levels = Open(answer, question, shout);
 
         VolumeResult result = (await LevelAsync(levels, answer))!;
 
-        Assert.That(result.Changes.Single().Key, Is.EqualTo(question));
+        Assert.That(result.Changes.Keys, Is.EquivalentTo(new[] { question, shout }));
         Assert.That(GainOf(question), Is.EqualTo(100).Within(1));
+        Assert.That(GainOf(shout), Is.EqualTo(100).Within(1));
     }
 
     [Test]
@@ -147,6 +150,12 @@ public sealed class VolumeLevelsTests
 
         ((Sound)b.Objects[0]).Gain.Value = 50;
         Assert.That((changes, levels.IsMeasured), Is.EqualTo((1, false)));
+
+        // Such keyframes give another volume at another time.
+        ((Sound)b.Objects[0]).Gain.Expression = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
+        await levels.MeasureAsync(null, CancellationToken.None);
+        b.Start.Value = MediaTime.FromSeconds(8);
+        Assert.That((changes, levels.IsMeasured), Is.EqualTo((2, false)));
         _scene.Scene.Children.Remove(b);
         Assert.That(levels.IsMeasured, Is.True, "one that is gone is not missed");
     }

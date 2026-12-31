@@ -29,10 +29,9 @@ internal sealed class ElementLoudness(IReadOnlyList<double[]> blocks, double pea
 
         double LimitedTo(double limitDb)
         {
-            double position = (ElementLoudnessMeter.HighestLimitDb - limitDb) / ElementLoudnessMeter.LimitStepDb;
-            if (position <= 0) return At(1);
-
-            int above = Math.Min((int)position, ElementLoudnessMeter.LimitCount - 1);
+            // Above the highest limit, nothing is held back.
+            double position = Math.Max(-1, (ElementLoudnessMeter.HighestLimitDb - limitDb) / ElementLoudnessMeter.LimitStepDb);
+            int above = Math.Min((int)Math.Floor(position), ElementLoudnessMeter.LimitCount - 1);
             int below = Math.Min(above + 1, ElementLoudnessMeter.LimitCount - 1);
             double high = At(above + 1);
             return high + ((At(below + 1) - high) * Math.Min(1, position - above));

@@ -45,7 +45,8 @@ internal sealed class ElementAudioComposition : IAsyncDisposable
 
     internal static async Task<ElementAudioComposition> CreateAsync(
         FontManager fonts, Scene scene, IReadOnlyList<Element> elements, int sampleRate, DecoderRegistry? decoders,
-        CancellationToken cancellationToken, Action<Scene>? observeScene = null, Action<Action>? invokeOnOwner = null)
+        CancellationToken cancellationToken, Action<Scene>? observeScene = null, Action<Action>? invokeOnOwner = null,
+        bool hasMasterLimiter = true)
     {
         TaskScheduler owner = SynchronizationContext.Current is null
             ? TaskScheduler.Current : TaskScheduler.FromCurrentSynchronizationContext();
@@ -126,7 +127,8 @@ internal sealed class ElementAudioComposition : IAsyncDisposable
         }
 
         var composition = new ElementAudioComposition(
-            [.. elements], new Composer { SampleRate = sampleRate, ChannelLayout = channelLayout }, isolated, owner, invokeOnOwner);
+            [.. elements], new Composer { SampleRate = sampleRate, ChannelLayout = channelLayout, HasMasterLimiter = hasMasterLimiter },
+            isolated, owner, invokeOnOwner);
         var services = new SceneRenderServices(fonts, decoders);
         SceneCompositor Create() => new(scene, services) { ForceOriginalSource = true };
         try

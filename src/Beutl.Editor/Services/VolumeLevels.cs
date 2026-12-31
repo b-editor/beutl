@@ -1,4 +1,5 @@
-﻿using Beutl.Audio;
+﻿using Beutl.Animation;
+using Beutl.Audio;
 using Beutl.Audio.Graph;
 using Beutl.Language;
 using Beutl.Media;
@@ -109,8 +110,7 @@ internal sealed class VolumeLevels : IDisposable
             int version = _version;
             TimeRange[] ranges = [.. elements.Select(element => element.Range)];
             Heard[] heard = [.. elements.Select(Heard.Of)];
-            ElementAudioComposition composition = await ElementAudioComposition.CreateAsync(
-                _fonts, _scene, elements, _scene.GetSampleRate(), _decoders, cancellationToken);
+            ElementAudioComposition composition = await CreateCompositionAsync(elements, cancellationToken);
             await using (composition)
             {
                 ElementLoudness?[] parts = await MeasureAsync(composition, ranges, progress, cancellationToken);
@@ -175,7 +175,7 @@ internal sealed class VolumeLevels : IDisposable
                 }
             }
 
-            if (version == _version) return Commit(final, peaks, history);
+            if (version == _version) return Commit(final, peaks, history, cancellationToken);
         }
     }
 
@@ -184,7 +184,8 @@ internal sealed class VolumeLevels : IDisposable
         for (int i = 0; i < _elements.Length; i++) _elements[i].Edited -= _handlers[i];
     }
 
-    private VolumeResult Commit(IReadOnlyList<VolumeChange> changes, Dictionary<Element, double> peaks, HistoryManager history)
+    private VolumeResult Commit(
+        IReadOnlyList<VolumeChange> changes, Dictionary<Element, double> peaks, HistoryManager history, CancellationToken cancellationToken)
     {
         var changed = new Dictionary<Element, double>(ReferenceEqualityComparer.Instance);
         int skipped = changes.Where(change => change.Lufs is null).Sum(change => change.Group.Elements.Count);
@@ -204,7 +205,7 @@ internal sealed class VolumeLevels : IDisposable
             {
                 foreach ((Element element, double gain) in changed) SoundVolume.Scale(element, ToRatio(gain));
                 foreach (Sound sound in loud.SelectMany(SoundVolume.SoundsOf).ToArray()) SoundVolume.AddLimiter(sound, LimitDb);
-            }, CommandNames.LevelVolume);
+            }, CommandNames.LevelVolume, cancellationToken: cancellationToken);
         }
 
         return new VolumeResult(changed, loud.Length, skipped);
@@ -215,8 +216,7 @@ internal sealed class VolumeLevels : IDisposable
         IReadOnlyList<Element> elements, double lufs, double gain, double target, IProgress<double>? progress, CancellationToken cancellationToken)
     {
         TimeRange[] ranges = [.. elements.Select(element => element.Range)];
-        ElementAudioComposition composition = await ElementAudioComposition.CreateAsync(
-            _fonts, _scene, elements, _scene.GetSampleRate(), _decoders, cancellationToken);
+        ElementAudioComposition composition = await CreateCompositionAsync(elements, cancellationToken);
         await using var _ = composition;
         double before = 0;
         for (int pass = 1; ; pass++)
@@ -240,6 +240,11 @@ internal sealed class VolumeLevels : IDisposable
             (before, lufs, gain) = (gain, now, next);
         }
     }
+
+    // With all of the peaks, which the limiter of the mix would hide.
+    private Task<ElementAudioComposition> CreateCompositionAsync(IReadOnlyList<Element> elements, CancellationToken cancellationToken)
+        => ElementAudioComposition.CreateAsync(
+            _fonts, _scene, elements, _scene.GetSampleRate(), _decoders, cancellationToken, hasMasterLimiter: false);
 
     // Null for an element whose file cannot be read.
     private static Task<ElementLoudness?[]> MeasureAsync(
@@ -284,7 +289,7 @@ internal sealed class VolumeLevels : IDisposable
     private static object FindSource(Element element)
         => SoundVolume.SoundsOf(element).ToArray() is [SourceSound { Source: { HasExpression: false, Value: { HasUri: true, Uri: var uri } } }] ? uri : element;
 
-    // A move, which reaches the objects of the element as well, changes nothing of what is heard.
+    // A move, which reaches the objects of the element as well, changes nothing of what is heard, unless keyframes follow the time of the scene.
     private void OnEdited(Element element, object? sender, EventArgs e)
     {
         bool isSilent = sender == element
@@ -297,9 +302,13 @@ internal sealed class VolumeLevels : IDisposable
     }
 
     // What an edit of the element itself can change of its sound.
-    private readonly record struct Heard(MediaTime Length, bool IsEnabled, int Objects)
+    private readonly record struct Heard(MediaTime Length, bool IsEnabled, int Objects, MediaTime? Start)
     {
-        public static Heard Of(Element element) => new(element.Length.Value, element.IsEnabled.Value, element.Objects.Count);
+        public static Heard Of(Element element)
+            => new(element.Length.Value, element.IsEnabled.Value, element.Objects.Count, FollowsScene(element) ? element.Start.Value : null);
+
+        private static bool FollowsScene(Element element)
+            => ChildObjects.Walk(element, static obj => obj is ProjectItem).OfType<IKeyFrameAnimation>().Any(animation => animation.UseGlobalClock.Value);
     }
 
     // Gives a part of the whole from start to end.

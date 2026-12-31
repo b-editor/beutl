@@ -174,17 +174,32 @@ internal sealed class VolumeLevelsTabViewModel : IToolContext
         Update();
     }
 
+    // An edit can give an element another file, which puts it into another row.
+    private void Refresh()
+    {
+        if (HasCurrentRows()) Update();
+        else CreateRows();
+    }
+
+    private bool HasCurrentRows()
+    {
+        if (_levels is not { } levels) return true;
+
+        VolumeGroup[] groups = VolumeLevels.Group(levels.Elements);
+        return groups.Length == Rows.Value.Count
+            && groups.Zip(Rows.Value, (group, row) => group.Source == row.Group.Source && group.Elements.SequenceEqual(row.Group.Elements)).All(same => same);
+    }
+
     private void OnElementsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (_levels is { } levels && !levels.Elements.SequenceEqual(Rows.Value.SelectMany(row => row.Group.Elements).OrderBy(element => element.Start.Value)))
-            CreateRows();
+        if (!HasCurrentRows()) CreateRows();
     }
 
     private void OnEdited(object? sender, EventArgs e)
     {
         if (IsRunning.Value) return;
 
-        Update();
+        Refresh();
         _restTimer.Stop();
         _restTimer.Start();
     }
@@ -249,7 +264,7 @@ internal sealed class VolumeLevelsTabViewModel : IToolContext
         _running = null;
         IsRunning.Value = false;
         Status.Value = status;
-        Update();
+        Refresh();
 
         void ShowProgress(double ratio)
         {

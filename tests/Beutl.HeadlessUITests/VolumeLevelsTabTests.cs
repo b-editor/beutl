@@ -125,6 +125,25 @@ public sealed class VolumeLevelsTabTests
             // What came of it was measured again. The limiter takes some of it.
             Assert.That(list.Rows.Value.Select(row => double.Parse(row.Loudness.Value)), Is.All.EqualTo(-8).Within(1.5));
         });
+
+        // A cut that gets the other file goes to its row.
+        ((SourceSound)shown.A2.Objects[0]).Source.Value = SoundSource.Open(((SourceSound)shown.B1.Objects[0]).Source.Value!.Uri.LocalPath);
+        Assert.That(list.Rows.Value.Select(row => row.Group.Elements.Count), Is.EqualTo(new[] { 1, 3 }));
+        await shown.SettleAsync();
+    }
+
+    [AvaloniaTest]
+    public async Task Nothing_changes_once_the_timeline_is_closed()
+    {
+        using Shown shown = await Shown.OpenAsync();
+        TimelineTabViewModel timeline = shown.Timeline;
+        shown.Select(shown.A1, shown.B1);
+        timeline.LevelVolume(shown.A1, toAverage: false);
+
+        shown.Editor.CloseToolTab(timeline);
+        await timeline.Leveling.WaitAsync(TestLimits.Hang);
+
+        Assert.That(Gain(shown.B1), Is.EqualTo(100));
     }
 
     private static float Gain(Element element) => ((Sound)element.Objects[0]).Gain.Value;
