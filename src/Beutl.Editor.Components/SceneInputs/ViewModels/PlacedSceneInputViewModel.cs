@@ -147,7 +147,8 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
         _mirror = mirror?.WithCounterparts(_input.Value, _input.Placement.InputValues, FindValue);
         if ((_mirror is null) != (mirror is null)
             || _input.Value.Holder.Value is not { } holder || Properties is not { Count: > 0 } properties
-            || CoreObjectPropertyEditorBuilder.CreateRow(properties, holder, _services.GetService<ExtensionProvider>()) is not { } editor)
+            || CoreObjectPropertyEditorBuilder.CreateRow(
+                properties, holder, _services.GetService<ExtensionProvider>(), standsForOthers: _mirror is not null) is not { } editor)
         {
             _preview.Disposable = null;
             return null;

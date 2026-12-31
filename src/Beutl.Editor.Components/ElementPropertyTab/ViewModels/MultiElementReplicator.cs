@@ -625,9 +625,11 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         {
             if ((current as IHierarchical)?.HierarchicalParent is not CoreObject parent) return false;
 
-            // The keyframes of an animation show in the editor of the property it animates.
+            // The keyframes of an animation show in the editor of the property it animates, and the values that a placement
+            // gives to the inputs of its scene in fields of their own.
             if (parent is not IPropertyAnimation
-                && (HoldingProperty(parent, current) is not { } holding || !IsShown(parent, holding)))
+                && (HoldingProperty(parent, current) is not { } holding
+                    || !(IsShown(parent, holding) || ReferenceEquals(holding, (parent as IScenePlacement)?.InputValues))))
             {
                 return false;
             }

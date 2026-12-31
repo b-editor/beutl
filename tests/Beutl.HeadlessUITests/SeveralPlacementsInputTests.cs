@@ -136,6 +136,61 @@ public sealed class SeveralPlacementsInputTests
             .Select(key => (key.KeyTime.Value.ToSeconds(), ((KeyFrame<float>)key).Value.Value))), Is.All.EqualTo(new[] { (0d, 100f), (2d, 500f) }));
     }
 
+    // The values lie in each list in the order in which they were given, and those of a color and of a size are held by
+    // objects of other types.
+    [AvaloniaTest]
+    public async Task Every_input_has_its_field_wherever_each_placement_has_its_value([Values] bool otherHasOneToo)
+    {
+        using Host host = await Host.OpenAsync(2);
+        host.AddInput("Width", host.Bar.Width);
+        host.AddInput("Color", ((SolidColorBrush)host.Bar.Fill.Value!).Color);
+        host.Give(1, "Width", bar => bar.Width.Value = 150);
+        host.Elements[1].IsLocked.Value = !otherHasOneToo;
+        host.Select();
+        host.ColorField.SetValue(Colors.White, Colors.Red);
+        host.Elements[1].IsLocked.Value = false;
+        Assert.That(host.Placements.Select(placement => placement.InputValues.Count), Is.EqualTo(new[] { 1, otherHasOneToo ? 2 : 1 }));
+
+        host.Open();
+        Assert.That(host.Names, Is.EqualTo(new[] { "Width", "Color" }));
+        host.ColorField.SetValue(Colors.Red, Colors.Blue);
+        HeadlessTestHelpers.Settle();
+        Assert.That(
+            host.Placements.Select(placement => placement.InputValues.Select(value => value.Holder.Value).OfType<SolidColorBrush>().Single().Color.Value),
+            Is.All.EqualTo(Colors.Blue));
+    }
+
+    [AvaloniaTest]
+    public async Task A_keyframe_edited_outside_the_panel_is_that_of_the_same_input()
+    {
+        using Host host = await Host.OpenAsync(2);
+        host.AddInput("Width", host.Bar.Width);
+        host.AddInput("Height", host.Bar.Height);
+        host.Give(0, "Width", bar => Animate(bar.Width));
+        host.Give(1, "Height", bar => Animate(bar.Height));
+        host.Give(1, "Width", bar => Animate(bar.Width));
+        host.Select();
+
+        // As the graph editor does with what the panel shows.
+        FirstKey((IProperty<float>)host.Field("Width").EngineProperties.Single()).Value.Value = 40;
+        host.Editor.HistoryManager.Commit("test edit");
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placements.Select((_, i) => FirstKey(host.ValueOf(i, "Width")!.Width).Value.Value), Is.All.EqualTo(40));
+            Assert.That(FirstKey(host.ValueOf(1, "Height")!.Height).Value.Value, Is.EqualTo(100));
+        });
+
+        static void Animate(IProperty<float> property)
+        {
+            var animation = new KeyFrameAnimation<float>();
+            animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 100 }, Easing = { Value = new LinearEasing() } });
+            property.SetKeyFrameAnimation(animation);
+        }
+
+        static KeyFrame<float> FirstKey(IProperty<float> property) => (KeyFrame<float>)property.GetKeyFrameAnimation()!.KeyFrames[0];
+    }
+
     [AvaloniaTest]
     public async Task Only_placements_of_the_same_scene_have_inputs_in_common()
     {
@@ -278,6 +333,13 @@ public sealed class SeveralPlacementsInputTests
             selection.Select(Elements[0]);
             foreach (Element element in Elements.Skip(1))
                 selection.SelectedElements.Add(element);
+            Open();
+        }
+
+        // Opens the panel, anew where it is open.
+        public void Open()
+        {
+            _tab?.Dispose();
             _tab = new ElementPropertyTabViewModel(Editor);
             _tab.Element.Value = Elements[0];
             HeadlessTestHelpers.Settle();
@@ -286,6 +348,8 @@ public sealed class SeveralPlacementsInputTests
 
         // The panel makes its fields anew when what it shows changes, so this looks each time.
         public NumberEditorViewModel<float> Field(string name) => (NumberEditorViewModel<float>)Fields.Single(field => field.RowName == name);
+
+        public ColorEditorViewModel ColorField => (ColorEditorViewModel)Fields.Single(item => item.RowName == "Color");
 
         public IPlacedSceneInputCommands Commands(string name) => Field(name).GetService<IPlacedSceneInputCommands>()!;
 
