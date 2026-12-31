@@ -60,8 +60,8 @@ internal sealed class VolumeLevels : IDisposable
         for (int i = 0; i < _elements.Length; i++) _elements[i].Edited += _handlers[i];
     }
 
-    // An edit has changed the sound of an element that was measured.
-    public event EventHandler? Changed;
+    // An element was edited. What was measured of it is gone where its sound has changed.
+    public event EventHandler? Edited;
 
     // Without those that were deleted.
     public IEnumerable<Element> Elements => _elements.Where(element => ReferenceEquals(element.HierarchicalParent, _scene));
@@ -164,7 +164,7 @@ internal sealed class VolumeLevels : IDisposable
                 {
                     (double gain, double[] reached) = await RefineAsync(
                         change.Group.Elements, now, change.GainDb, wanted, progress is null ? null : new Part(progress, share, 1), cancellationToken);
-                    if (version != _version) break;
+                    if (!IsCurrent()) break;
                     final.Add(change with { GainDb = gain });
                     foreach ((Element element, double peak) in change.Group.Elements.Zip(reached)) peaks[element] = peak;
                 }
@@ -175,7 +175,10 @@ internal sealed class VolumeLevels : IDisposable
                 }
             }
 
-            if (version == _version) return Commit(final, peaks, history, cancellationToken);
+            if (IsCurrent()) return Commit(final, peaks, history, cancellationToken);
+
+            // An element can be deleted while the effects of another one are tried.
+            bool IsCurrent() => version == _version && present.SetEquals(Elements);
         }
     }
 
@@ -191,8 +194,7 @@ internal sealed class VolumeLevels : IDisposable
         int skipped = changes.Where(change => change.Lufs is null).Sum(change => change.Group.Elements.Count);
         foreach (VolumeChange change in changes.Where(change => change.IsNeeded))
         {
-            // Without those that were deleted while their effects were tried.
-            foreach (Element element in change.Group.Elements.Intersect(Elements))
+            foreach (Element element in change.Group.Elements)
             {
                 if (_scene.IsElementLocked(element) || !SoundVolume.CanScale(element)) skipped++;
                 else changed.Add(element, change.GainDb);
@@ -296,10 +298,13 @@ internal sealed class VolumeLevels : IDisposable
         bool isSilent = sender == element
             ? _measured.TryGetValue(element, out (ElementLoudness? Loudness, Heard Heard) known) && known.Heard.Equals(Heard.Of(element))
             : element.Objects.Any(content => sender == content.TimeRange || sender == content.ZIndex);
-        if (isSilent) return;
+        if (!isSilent)
+        {
+            _version++;
+            _measured.Remove(element);
+        }
 
-        _version++;
-        if (_measured.Remove(element)) Changed?.Invoke(this, EventArgs.Empty);
+        Edited?.Invoke(this, EventArgs.Empty);
     }
 
     // What an edit of the element itself can change of its sound.

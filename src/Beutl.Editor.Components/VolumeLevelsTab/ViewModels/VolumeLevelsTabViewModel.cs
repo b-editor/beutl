@@ -43,7 +43,7 @@ internal sealed class VolumeLevelsTabViewModel : IToolContext
     {
         _editor = editor;
         _scene = editor.GetRequiredService<Scene>();
-        _restTimer = new DispatcherTimer(s_rest, DispatcherPriority.Background, (_, _) => Measure());
+        _restTimer = new DispatcherTimer(s_rest, DispatcherPriority.Background, (_, _) => OnRested());
         _restTimer.Stop();
         Basis.Skip(1).Subscribe(_ => Update()).AddTo(_disposables);
         TargetLufs.Skip(1).Subscribe(_ => Update()).AddTo(_disposables);
@@ -94,11 +94,11 @@ internal sealed class VolumeLevelsTabViewModel : IToolContext
     public void Show(IReadOnlyList<Element> elements, Element reference, bool toValue)
     {
         Stop();
-        if (_levels is not null) _levels.Changed -= OnEdited;
+        if (_levels is not null) _levels.Edited -= OnEdited;
         _levels?.Dispose();
         _levels = new VolumeLevels(
             _scene, elements, _editor.GetRequiredService<FontManager>(), ExtensionGuard.FindService<DecoderRegistry>(_editor));
-        _levels.Changed += OnEdited;
+        _levels.Edited += OnEdited;
         _reference = reference;
         ReferenceName.Value = ElementKind.GetLabel(reference);
         Basis.Value = (int)(toValue ? VolumeBasis.Value : VolumeBasis.Element);
@@ -125,8 +125,9 @@ internal sealed class VolumeLevelsTabViewModel : IToolContext
             string text = result is null or { Changes.Count: 0, Skipped: > 0 } ? Strings.LevelVolume_Failed
                 : result.Changes.Count == 0 ? Strings.LevelVolume_Even
                 : VolumeLevelText.Describe(result);
-            // Shows what has come of it.
-            await levels.MeasureAsync(progress, cancellationToken);
+            // Shows what has come of it. One can do without that, as the volumes have changed already.
+            try { await levels.MeasureAsync(progress, cancellationToken); }
+            catch (OperationCanceledException) { }
             return text;
         });
     }
@@ -155,7 +156,7 @@ internal sealed class VolumeLevelsTabViewModel : IToolContext
         Stop();
         _restTimer.Stop();
         _scene.Children.CollectionChanged -= OnElementsChanged;
-        if (_levels is not null) _levels.Changed -= OnEdited;
+        if (_levels is not null) _levels.Edited -= OnEdited;
         _levels?.Dispose();
         _levels = null;
         _disposables.Dispose();
@@ -199,9 +200,16 @@ internal sealed class VolumeLevelsTabViewModel : IToolContext
     {
         if (IsRunning.Value) return;
 
-        Refresh();
+        if (_levels is { IsMeasured: false }) Refresh();
         _restTimer.Stop();
         _restTimer.Start();
+    }
+
+    private void OnRested()
+    {
+        _restTimer.Stop();
+        Refresh();
+        Measure();
     }
 
     private VolumeTarget CreateTarget() => (VolumeBasis)Basis.Value switch
@@ -220,12 +228,13 @@ internal sealed class VolumeLevelsTabViewModel : IToolContext
         foreach (VolumeLevelRowViewModel row in Rows.Value)
             row.Show(levels.GetLoudness(row.Group.Elements), changes.FirstOrDefault(change => change.Group == row.Group));
         AddsLimiter.Value = changes.Any(change => change is { IsNeeded: true, Lufs: not null } && levels.GetPeakDb(change) > 0);
-        CanApply.Value = !IsRunning.Value && levels.IsMeasured && changes.Any(change => change is { IsNeeded: true, Lufs: not null });
+        // What is not measured, as after a cancel, is measured first.
+        CanApply.Value = !IsRunning.Value
+            && (levels.IsMeasured ? changes.Any(change => change is { IsNeeded: true, Lufs: not null }) : groups.Length > 0);
     }
 
     private void Measure()
     {
-        _restTimer.Stop();
         if (_levels is not { IsMeasured: false } levels) return;
 
         Running = RunAsync(async (progress, cancellationToken) =>
@@ -239,6 +248,7 @@ internal sealed class VolumeLevelsTabViewModel : IToolContext
     private async Task RunAsync(Func<IProgress<double>, CancellationToken, Task<string>> run)
     {
         Stop();
+        _restTimer.Stop();
         using var cancellation = new CancellationTokenSource();
         _running = cancellation;
         using IDisposable? activity = IToolActivityHost.Begin(_editor);

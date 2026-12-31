@@ -2079,7 +2079,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>음량을 맞췄습니다</value>
   </data>
   <data name="LevelVolume_DoneWithLimiter" xml:space="preserve">
-    <value>음량을 맞췄습니다(리미터 {0}개 추가)</value>
+    <value>음량을 맞췄습니다(요소 {0}개에 리미터 추가)</value>
   </data>
   <data name="LevelVolume_Skipped" xml:space="preserve">
     <value>{0}. {1}개는 변경하지 않았습니다</value>

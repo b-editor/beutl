@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
@@ -28,6 +29,24 @@ internal sealed partial class VolumeLevelsTabView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        Follow();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Follow();
+    }
+
+    // The tab gets another view each time it is shown.
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _disposables.Clear();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void Follow()
+    {
         _disposables.Clear();
         if (ViewModel is not { } viewModel) return;
 

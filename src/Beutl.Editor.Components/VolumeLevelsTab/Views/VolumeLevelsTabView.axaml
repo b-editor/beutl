@@ -65,15 +65,15 @@
                                           Padding="8,2,11,2"
                                           HorizontalAlignment="Stretch"
                                           HorizontalContentAlignment="Stretch"
-                                          AutomationProperties.Name="{Binding Name}"
+                                          AutomationProperties.Name="{Binding Name.Value}"
                                           Click="RowClick"
                                           IsChecked="{Binding IsIncluded.Value, Mode=OneWay}">
                                     <Grid Classes.out="{Binding !IsIncluded.Value}" ColumnDefinitions="*,64,56">
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Name}"
+                                            <TextBlock Text="{Binding Name.Value}"
                                                        TextTrimming="CharacterEllipsis"
-                                                       ToolTip.Tip="{Binding Name}" />
-                                            <TextBlock Classes="secondary" Text="{Binding Detail}" />
+                                                       ToolTip.Tip="{Binding Name.Value}" />
+                                            <TextBlock Classes="secondary" Text="{Binding Detail.Value}" />
                                         </StackPanel>
                                         <TextBlock Grid.Column="1" Classes="number" Text="{Binding Loudness.Value}" />
                                         <TextBlock Grid.Column="2"

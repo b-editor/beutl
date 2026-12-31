@@ -9,7 +9,12 @@ namespace Beutl.Editor.Services;
 // The volume of the sounds that an element has.
 internal static class SoundVolume
 {
-    public static IEnumerable<Sound> SoundsOf(Element element) => element.Objects.OfType<Sound>().Where(sound => sound.IsEnabled.Value);
+    // Those whose volume is that of the element. A group takes in all sounds before it, and has a volume of its own.
+    public static IEnumerable<Sound> SoundsOf(Element element)
+    {
+        Sound[] sounds = [.. element.Objects.OfType<Sound>().Where(sound => sound.IsEnabled.Value)];
+        return sounds.Skip(Array.FindLastIndex(sounds, sound => sound is SoundGroup));
+    }
 
     // An expression has no value to change.
     public static bool CanScale(Element element)

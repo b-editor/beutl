@@ -94,7 +94,7 @@ public sealed class VolumeLevelsTabTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(list.Rows.Value.Select(row => (row.Name, row.Detail)), Is.EqualTo(new[] { ("話者A", "2個の要素"), ("話者B", "2個の要素") }));
+            Assert.That(list.Rows.Value.Select(row => (row.Name.Value, row.Detail.Value)), Is.EqualTo(new[] { ("話者A", "2個の要素"), ("話者B", "2個の要素") }));
             Assert.That(list.CanApply.Value, Is.True);
             Assert.That(shown.View<NumberSliderEditor<float>>().Single().IsEffectivelyVisible, Is.True);
         });
@@ -126,10 +126,19 @@ public sealed class VolumeLevelsTabTests
             Assert.That(list.Rows.Value.Select(row => double.Parse(row.Loudness.Value)), Is.All.EqualTo(-8).Within(1.5));
         });
 
-        // A cut that gets the other file goes to its row.
+        // After a cancel one can still go on.
+        ((Sound)shown.A1.Objects[0]).Gain.Value *= 2;
+        list.Apply();
+        list.Stop();
+        await list.Running.WaitAsync(TestLimits.Hang);
+        Assert.That((list.IsRunning.Value, list.CanApply.Value), Is.EqualTo((false, true)));
+
+        // A cut that gets the other file goes to its row, and a single one says where it is now.
         ((SourceSound)shown.A2.Objects[0]).Source.Value = SoundSource.Open(((SourceSound)shown.B1.Objects[0]).Source.Value!.Uri.LocalPath);
         Assert.That(list.Rows.Value.Select(row => row.Group.Elements.Count), Is.EqualTo(new[] { 1, 3 }));
+        shown.A1.Start.Value = MediaTime.FromSeconds(3725);
         await shown.SettleAsync();
+        Assert.That(list.Rows.Value[0].Detail.Value, Is.EqualTo("1:02:05"));
     }
 
     [AvaloniaTest]

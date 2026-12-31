@@ -109,21 +109,36 @@ public sealed class VolumeLevelsTests
     }
 
     [Test]
-    public async Task One_that_is_deleted_while_its_effects_are_tried_stays_as_it_was()
+    public async Task A_sound_in_a_group_gets_the_change_once()
     {
         Element a = Add("a.wav", 0.3, start: 0), b = Add("b.wav", 0.1, start: 4);
-        ((AudioEffectGroup)((Sound)b.Objects[0]).Effect.Value!).Children.Add(new CompressorEffect());
+        b.Objects.Add(new SoundGroup());
+        _scene.History.Commit("Setup");
         using VolumeLevels levels = Open(a, b);
-        // The first half is what is measured before.
+
+        await LevelAsync(levels, a);
+
+        await levels.MeasureAsync(null, CancellationToken.None);
+        Assert.That(levels.GetLoudness([b]), Is.EqualTo(levels.GetLoudness([a])!.Value).Within(0.3));
+    }
+
+    [Test]
+    public async Task One_that_is_deleted_while_its_effects_are_tried_stays_as_it_was()
+    {
+        Element a = Add("a.wav", 0.3, start: 0), b = Add("b.wav", 0.1, start: 4), c = Add("c.wav", 0.1, start: 8);
+        foreach (Element element in new[] { b, c })
+            ((AudioEffectGroup)((Sound)element.Objects[0]).Effect.Value!).Children.Add(new CompressorEffect());
+        using VolumeLevels levels = Open(a, b, c);
+        // The first half is what is measured before. The effects of b are tried first.
         var progress = new OnProgress(value =>
         {
-            if (value > 0.5) _scene.Scene.Children.Remove(b);
+            if (value > 0.5) _scene.Scene.Children.Remove(c);
         });
 
         VolumeResult result = (await levels.LevelAsync(
-            VolumeLevels.Group([a, b]), VolumeTarget.Average, _scene.History, progress, CancellationToken.None))!;
+            VolumeLevels.Group([a, b, c]), new VolumeTarget(Lufs: -14), _scene.History, progress, CancellationToken.None))!;
 
-        Assert.That((result.Changes.ContainsKey(b), GainOf(b)), Is.EqualTo((false, 100f)));
+        Assert.That((result.Changes.ContainsKey(b), result.Changes.ContainsKey(c), GainOf(c)), Is.EqualTo((true, false, 100f)));
     }
 
     [Test]
@@ -159,21 +174,19 @@ public sealed class VolumeLevelsTests
         Element a = Add("a.wav", 0.3, start: 0), b = Add("b.wav", 0.1, start: 4);
         using VolumeLevels levels = Open(a, b);
         await levels.MeasureAsync(null, CancellationToken.None);
-        int changes = 0;
-        levels.Changed += (_, _) => changes++;
 
         b.Start.Value = MediaTime.FromSeconds(6);
         b.ZIndex.Value = 3;
-        Assert.That((changes, levels.IsMeasured), Is.EqualTo((0, true)));
+        Assert.That(levels.IsMeasured, Is.True);
 
         ((Sound)b.Objects[0]).Gain.Value = 50;
-        Assert.That((changes, levels.IsMeasured), Is.EqualTo((1, false)));
+        Assert.That(levels.IsMeasured, Is.False);
 
         // Such keyframes give another volume at another time.
         ((Sound)b.Objects[0]).Gain.Expression = new KeyFrameAnimation<float> { UseGlobalClock = { Value = true } };
         await levels.MeasureAsync(null, CancellationToken.None);
         b.Start.Value = MediaTime.FromSeconds(8);
-        Assert.That((changes, levels.IsMeasured), Is.EqualTo((2, false)));
+        Assert.That(levels.IsMeasured, Is.False);
         _scene.Scene.Children.Remove(b);
         Assert.That(levels.IsMeasured, Is.True, "one that is gone is not missed");
     }
