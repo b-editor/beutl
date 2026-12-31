@@ -41,9 +41,10 @@
   <data name="Cef_Purpose" xml:space="preserve"><value>Affiche les clips HTML</value></data>
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>Lit et écrit la vidéo et l'audio</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>Exécute les agents d'IA</value></data>
-  <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Exécute les modèles qui suppriment l'arrière-plan</value></data>
+  <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Exécute les modèles qui suppriment l'arrière-plan et transcrivent la parole</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Trouve les personnes et les objets pour supprimer l'arrière-plan</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Suit les sujets choisis lors de la suppression de l’arrière-plan</value></data>
+  <data name="Haas_Purpose" xml:space="preserve"><value>Transcrit les paroles pour monter à partir du texte</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Installations</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Ouvrir les composants supplémentaires</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Installation en cours. Le fichier sera ajouté ensuite.</value></data>

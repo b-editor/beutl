@@ -298,4 +298,16 @@
   <data name="AddTransform" xml:space="preserve">
     <value>トランスフォームを追加</value>
   </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>文字起こしをやり直す</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>言葉を削除</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>言葉を元に戻す</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>言葉を修正</value>
+  </data>
 </root>

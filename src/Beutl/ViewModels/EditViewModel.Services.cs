@@ -41,6 +41,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<ISoundFilePlayer>(() => EditorService.AppServices.GetService<ISoundFilePlayer>())
         .Add<DecoderRegistry>(() => EditorService.AppServices.GetRequiredService<DecoderRegistry>())
         .Add<RuntimeComponentManager>(() => EditorService.AppServices.GetService<RuntimeComponentManager>())
+        .Add<Beutl.Speech.TranscriptionService>(() => EditorService.AppServices.GetService<Beutl.Speech.TranscriptionService>())
         .Add<RemoteControlService>(() => EditorService.AppServices.GetService<RemoteControlService>())
         .Add<Beutl.Media.FontManager>(() => _fonts)
         .Add<IEditorWindowHost>(() => this)

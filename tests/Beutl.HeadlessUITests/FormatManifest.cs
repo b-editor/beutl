@@ -73,6 +73,8 @@ internal static partial class FormatManifest
             "the GPL worker process, which MIT test projects must not reference; it declares no serializable types",
         ["Beutl.Matting"] =
             "the models that remove backgrounds; it writes mattes in a format of its own, and declares no serializable types",
+        ["Beutl.Speech"] =
+            "the models that write down speech; its transcripts are JSON without type names, and it declares no serializable types",
         ["Beutl.CefWorker"] =
             "the worker process that draws HTML pages with CEF; it declares no serializable types",
         ["Beutl.Html"] =

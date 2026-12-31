@@ -1,0 +1,109 @@
+﻿using Beutl.Editor.Services;
+using Beutl.Media;
+using Beutl.ProjectSystem;
+using Beutl.UnitTests.Engine.Graphics.Rendering;
+using Beutl.UnitTests.TestInfrastructure;
+
+namespace Beutl.UnitTests.Editor.Services;
+
+// A recording of 20 s with its picture, music below all of it, and a title at 12 s.
+[TestFixture]
+public class SceneRangeCutServiceTests
+{
+    private SceneHistoryHarness _harness = null!;
+    private SceneRangeCutService _service = null!;
+    private Element _voice = null!;
+    private Element _music = null!;
+    private Element _title = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _harness = new SceneHistoryHarness("range-cut");
+        _voice = _harness.AddElement(Seconds(0), Seconds(20));
+        Element picture = _harness.AddElement(Seconds(0), Seconds(20), 1);
+        _music = _harness.AddElement(Seconds(0), Seconds(20), 2);
+        _title = _harness.AddElement(Seconds(12), Seconds(2), 3);
+        _harness.Scene.Groups.Add([_voice.Id.Value, picture.Id.Value]);
+        _harness.History.Commit("Setup");
+        _service = new SceneRangeCutService(_harness.History, new Beutl.Configuration.EditorConfig(), TestMediaHelper.CreateRegistry());
+    }
+
+    [TearDown]
+    public void TearDown() => _harness.Dispose();
+
+    [Test]
+    public void A_cut_takes_the_sound_and_the_picture_and_moves_up_what_starts_later_on_every_layer()
+    {
+        Cut(Range(3, 4), Range(8, 10));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Pieces(0), Is.EqualTo(new[] { (0.0, 3.0), (3.0, 7.0), (7.0, 17.0) }));
+            Assert.That(Pieces(1), Is.EqualTo(Pieces(0)));
+            Assert.That(Pieces(2), Is.EqualTo(new[] { (0.0, 20.0) }), "The music goes on over the cuts.");
+            Assert.That(_title.Start.Value, Is.EqualTo(Seconds(9)));
+        });
+
+        _harness.History.Undo();
+        Assert.That(Pieces(0), Is.EqualTo(new[] { (0.0, 20.0) }), "One step of the history.");
+        Assert.That(_title.Start.Value, Is.EqualTo(Seconds(12)));
+    }
+
+    [Test]
+    public void What_follows_an_element_that_goes_on_over_a_cut_does_not_land_on_it()
+    {
+        Element next = _harness.AddElement(Seconds(21), Seconds(5), 2);
+        _harness.History.Commit("Setup");
+
+        Cut(Range(3, 6));
+
+        Assert.That(next.Start.Value, Is.EqualTo(_music.Range.End));
+    }
+
+    [Test]
+    public void Locked_elements_stay_where_they_are()
+    {
+        _title.IsLocked.Value = true;
+        _harness.History.Commit("Setup");
+
+        Cut(Range(3, 4));
+
+        Assert.That(_title.Start.Value, Is.EqualTo(Seconds(12)));
+    }
+
+    [Test]
+    public void A_part_of_what_was_cut_comes_back()
+    {
+        Cut(Range(4, 10));
+
+        // Of the six seconds that are missing the first two and the last one stay out.
+        bool restored = _service.Restore(_harness.Scene, _voice, Seconds(6), [Range(0, 2), Range(5, 6)], "Restore");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(restored, Is.True);
+            Assert.That(Pieces(0), Is.EqualTo(new[] { (0.0, 4.0), (4.0, 7.0), (7.0, 17.0) }));
+            Assert.That(Pieces(1), Is.EqualTo(Pieces(0)));
+            Assert.That(_title.Start.Value, Is.EqualTo(Seconds(9)));
+        });
+    }
+
+    [Test]
+    public void A_rest_shorter_than_a_frame_goes_with_the_cut()
+    {
+        IReadOnlyList<TimeRange> plan = SceneRangeCutService.Plan(_harness.Scene, _voice, [Range(0.01, 1), Range(1.01, 2), Range(5, 5.005)]);
+
+        Assert.That(plan, Is.EqualTo(new[] { Range(0, 2) }));
+    }
+
+    private void Cut(params TimeRange[] ranges) => _service.Cut(_harness.Scene, [new SceneRangeCut(_voice, ranges)], "Cut");
+
+    private (double Start, double End)[] Pieces(int layer)
+        => [.. _harness.Scene.Children.Where(element => element.ZIndex.Value == layer).OrderBy(element => element.Start.Value)
+            .Select(element => (Math.Round(element.Start.Value.ToSeconds(), 3), Math.Round(element.Range.End.ToSeconds(), 3)))];
+
+    private static MediaTime Seconds(double value) => MediaTime.FromSeconds(value);
+
+    private static TimeRange Range(double start, double end) => TimeRange.FromRange(Seconds(start), Seconds(end));
+}

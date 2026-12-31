@@ -41,9 +41,10 @@
   <data name="Cef_Purpose" xml:space="preserve"><value>Draws HTML clips</value></data>
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>Reads and writes video and audio</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>Runs AI agents</value></data>
-  <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Runs the models that remove backgrounds</value></data>
+  <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Runs the models that remove backgrounds and write down speech</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Finds people and objects to remove the background</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Follows the subjects that you pick when removing a background</value></data>
+  <data name="Haas_Purpose" xml:space="preserve"><value>Writes down what is said, to edit by text</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Installations</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Open additional components</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>It is being installed. The file is added when it is done.</value></data>
