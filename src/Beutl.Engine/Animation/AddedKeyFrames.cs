@@ -1,12 +1,8 @@
-﻿using Beutl.Animation;
-using Beutl.Animation.Easings;
-using Beutl.Engine;
-using Beutl.ProjectSystem;
-using Microsoft.Extensions.Logging;
+﻿using Beutl.Animation.Easings;
 
-namespace Beutl.Editor.Services;
+namespace Beutl.Animation;
 
-// The keyframes one edit has added at the playhead, from its first value to its end. An edit that ends with the value the
+// The keyframes one edit has added at one time, from its first value to its end. An edit that ends with the value the
 // animation made there before takes them out again, so that it leaves nothing behind. Beside them it holds the parts next
 // to the keyframes it found there and writes to, where their control points lie far outside 0 to 1.
 internal sealed class AddedKeyFrames
@@ -22,13 +18,17 @@ internal sealed class AddedKeyFrames
     // Whether each of them has the value the animation made there before.
     public bool AreUnchanged => _entries.TrueForAll(entry => entry.IsUnchanged);
 
-    public IKeyFrame? Add(
-        IKeyFrameAnimation animation, MediaTime time, ILogger logger, Scene? scene, EngineObject? fallbackOwner = null)
+    // Adds a keyframe to animation at keyTime, which is on its clock and has none on that frame.
+    public KeyFrame<T> Add<T>(KeyFrameAnimation<T> animation, MediaTime keyTime)
+        => (KeyFrame<T>)Add(animation, keyTime, () => KeyFrameInsertion.Insert(animation, null, keyTime))!;
+
+    // The same for an edit that puts the keyframe in itself: insert adds it to animation at keyTime, or gives null where it
+    // adds none.
+    public IKeyFrame? Add(IKeyFrameAnimation animation, MediaTime keyTime, Func<IKeyFrame?> insert)
     {
-        MediaTime keyTime = AnimationOperations.ConvertKeyTime(animation, time, scene, fallbackOwner);
         (IKeyFrame? previous, IKeyFrame? next) = animation.GetPreviousAndNextKeyFrame(keyTime);
         Easing? easing = next?.Easing.Value;
-        if (AnimationOperations.InsertKeyFrame(animation, null, time, logger, fallbackOwner, scene) is not { } keyFrame)
+        if (insert() is not { } keyFrame)
             return null;
 
         // Only splitting a spline gives the keyframe after another easing.
@@ -166,8 +166,10 @@ internal sealed class AddedKeyFrames
                 // A keyframe in another unit than it had.
                 || ComponentAnimations.FindRise(oldStart, newStart) is null
                 || ComponentAnimations.FindRise(oldEnd, newEnd) is null
-                || ComponentAnimations.FindRise(animation, oldStart, oldEnd) is not { } before
-                || ComponentAnimations.FindRise(animation, newStart, newEnd) is not { } now)
+                || ComponentAnimations.FindRise(animation, oldStart, oldEnd, end.KeyTime.Value) is not { } before
+                || ComponentAnimations.FindRise(animation, newStart, newEnd, end.KeyTime.Value) is not { } now
+                // Meshes of other sizes than these had: their numbers are not of the same points.
+                || before.Length != now.Length)
             {
                 return false;
             }

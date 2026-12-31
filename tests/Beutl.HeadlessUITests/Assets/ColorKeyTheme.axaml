@@ -1,0 +1,9 @@
+<!--  A theme of an extension that names keys of FluentAvalonia alone: brushes that read the color key of their own token, and one that
+      reads the accent color.  -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="MainWindowBackground" Color="{DynamicResource SolidBackgroundFillColorBase}" />
+    <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="{DynamicResource TextFillColorPrimary}" />
+    <SolidColorBrush x:Key="CardStrokeColorDefaultBrush" Color="{DynamicResource CardStrokeColorDefault}" />
+    <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="{DynamicResource SystemAccentColor}" />
+</ResourceDictionary>

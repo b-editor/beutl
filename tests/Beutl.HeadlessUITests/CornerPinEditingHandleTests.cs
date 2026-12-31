@@ -17,7 +17,6 @@ using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Language;
-using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -364,22 +363,16 @@ public sealed class CornerPinEditingHandleTests
 
         public async Task<byte[]> ShownAlpha(params Point[] points)
         {
-            var view = (Beutl.Controls.BitmapView)Player.image;
-            Ref<Beutl.Media.Bitmap>? frame = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() => ReferenceEquals(view.Source, Editor.Player.EditorPreviewImage.Value)
-                && (frame = view.Source?.TryClone()) is not null, message: "The latest preview frame should be shown.");
-            using (frame)
-            using (Beutl.Media.Bitmap alpha = frame!.Value.Convert(Beutl.Media.BitmapColorType.Alpha8))
+            using var frame = await ShownPreviewFrame.WaitAsync(Player, Editor.Player);
+            using Beutl.Media.Bitmap alpha = frame.Value.Convert(Beutl.Media.BitmapColorType.Alpha8);
+            var size = Editor.Scene.FrameSize.Value;
+            return points.Select(point =>
             {
-                var size = Editor.Scene.FrameSize.Value;
-                return points.Select(point =>
-                {
-                    Point p = ToFrame(point);
-                    int x = (int)(p.X * alpha.Width / size.Width);
-                    int y = (int)(p.Y * alpha.Height / size.Height);
-                    return alpha.GetPixelSpan()[y * alpha.RowBytes + x];
-                }).ToArray();
-            }
+                Point p = ToFrame(point);
+                int x = (int)(p.X * alpha.Width / size.Width);
+                int y = (int)(p.Y * alpha.Height / size.Height);
+                return alpha.GetPixelSpan()[y * alpha.RowBytes + x];
+            }).ToArray();
         }
 
         public void Press(Point point) => Window.MouseDown(ToWindow(point), MouseButton.Left);

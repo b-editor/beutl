@@ -68,6 +68,134 @@ public sealed class ControlFillTests
         return ((ISolidColorBrush)value!).Color;
     }
 
+    // A theme of an extension can give the track of a slider another brush than what is switched off.
+    [AvaloniaTest]
+    public void A_slider_takes_the_track_brush_of_a_theme_and_a_switch_its_off_brush([Values] bool light)
+    {
+        ThemeVariant variant = light ? ThemeVariant.Light : ThemeVariant.Dark;
+        using var app = new ExtensionThemeScope(variant);
+        var off = new SolidColorBrush(Colors.Red);
+        var track = new SolidColorBrush(Colors.Blue);
+        object? fallback = Find("FillOffBrush");
+        string[] sliders = ["SliderTrackFill", "SliderTrackFillPointerOver", "SliderTrackFillPressed"];
+        string[] switches =
+        [
+            "SwitchOffBackground",
+            .. ControlFillResources.Brushes.Where(pair => pair.Value == "SwitchOffBackground").Select(pair => pair.Key),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            using (app.Apply(new ResourceDictionary { ["SwitchOffBackground"] = off, ["SliderTrackBackground"] = track }))
+            {
+                AssertBrush(sliders, track);
+                AssertBrush(switches, off);
+            }
+
+            // Without a track of its own, a slider takes FillOffBrush, which the theme's switch brush fills.
+            using (app.Apply(new ResourceDictionary { ["SwitchOffBackground"] = off }))
+            {
+                AssertBrush([.. sliders, "FillOffBrush"], off);
+                AssertBrush(switches, off);
+            }
+
+            using (app.Apply(new ResourceDictionary()))
+            {
+                AssertBrush(sliders, fallback);
+                AssertBrush(switches, fallback);
+            }
+        });
+
+        object? Find(string key) => Application.Current!.TryGetResource(key, variant, out object? value) ? value : null;
+
+        void AssertBrush(string[] keys, object? expected)
+        {
+            foreach (string key in keys)
+                Assert.That(Find(key), Is.Not.Null.And.SameAs(expected), key);
+        }
+    }
+
+    // A theme of an extension can give the headings and buttons other brushes than the fields.
+    [AvaloniaTest]
+    public void A_heading_and_a_button_take_the_heading_brushes_of_a_theme_and_a_field_its_field_brushes([Values] bool light)
+    {
+        ThemeVariant variant = light ? ThemeVariant.Light : ThemeVariant.Dark;
+        using var app = new ExtensionThemeScope(variant);
+        string[] states = ["", "PointerOver", "Pressed", "Disabled"];
+        // A field has no pressed look of its own, and what is pressed or disabled takes FillPressedBrush from the disabled field.
+        var fields = new Dictionary<string, SolidColorBrush>
+        {
+            [""] = new(Colors.Red),
+            ["PointerOver"] = new(Colors.OrangeRed),
+            ["Disabled"] = new(Colors.DarkRed),
+        };
+        var headings = states.ToDictionary(state => state, _ => new SolidColorBrush(Colors.Blue));
+        (string Key, string State)[] buttons =
+        [
+            ("ExpanderHeaderBackground", ""),
+            .. from button in (string[])["Button", "RepeatButton", "ToggleButton", "SplitButton"]
+               from state in states
+               select ($"{button}Background{state}", state),
+        ];
+        (string Token, string State)[] tokens = [("FillRestBrush", ""), ("FillHoverBrush", "PointerOver"), ("FillPressedBrush", "Disabled")];
+        (string Key, string State)[] boxes =
+        [
+            .. from pair in ControlFillResources.Brushes
+               from token in tokens
+               where pair.Value == token.Token
+               select (pair.Key, token.State),
+        ];
+        var fallbacks = tokens.ToDictionary(pair => pair.State, pair => Find(pair.Token));
+        Assert.That(buttons, Has.Length.EqualTo(17));
+        Assert.That(boxes, Is.Not.Empty);
+
+        ResourceDictionary Theme(bool withHeadings)
+        {
+            var theme = new ResourceDictionary();
+            foreach ((string state, SolidColorBrush brush) in fields)
+                theme[$"PropertyFieldBackground{state}"] = brush;
+            if (withHeadings)
+            {
+                foreach ((string state, SolidColorBrush brush) in headings)
+                    theme[$"PropertyHeadingBackground{state}"] = brush;
+            }
+
+            return theme;
+        }
+
+        static string Filled(string state) => state == "Pressed" ? "Disabled" : state;
+
+        Assert.Multiple(() =>
+        {
+            using (app.Apply(Theme(withHeadings: true)))
+            {
+                AssertBrushes(buttons, state => headings[state]);
+                AssertBrushes(boxes, state => fields[state]);
+            }
+
+            // Without headings of its own, a button takes the tokens, which the theme's field brushes fill.
+            using (app.Apply(Theme(withHeadings: false)))
+            {
+                AssertBrushes(buttons, state => fields[Filled(state)]);
+                AssertBrushes(boxes, state => fields[state]);
+            }
+
+            using (app.Apply(new ResourceDictionary()))
+            {
+                AssertBrushes(buttons, state => fallbacks[Filled(state)]);
+                AssertBrushes(boxes, state => fallbacks[state]);
+            }
+        });
+
+        object? Find(string key) => Application.Current!.TryGetResource(key, variant, out object? value) ? value : null;
+
+        void AssertBrushes((string Key, string State)[] keys, Func<string, object?> expected)
+        {
+            foreach ((string key, string state) in keys)
+                Assert.That(Find(key), Is.Not.Null.And.SameAs(expected(state)), key);
+        }
+    }
+
     // It draws borders, which are all that shows a box there. Only the outline of the box being edited is not its own.
     [AvaloniaTest]
     public void High_contrast_keeps_the_brushes_of_FluentAvalonia()
