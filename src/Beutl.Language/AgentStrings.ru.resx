@@ -43,6 +43,12 @@
   <data name="SetUpProviders" xml:space="preserve">
     <value>Настроить провайдеров</value>
   </data>
+  <data name="ProviderSignInRequired" xml:space="preserve">
+    <value>Требуется вход</value>
+  </data>
+  <data name="ProviderSignInHintTooltip" xml:space="preserve">
+    <value>Войдите в {0}, чтобы использовать этого провайдера.</value>
+  </data>
   <data name="ProviderUnavailable" xml:space="preserve">
     <value>Недоступен</value>
   </data>

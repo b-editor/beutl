@@ -3,8 +3,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -13,13 +15,43 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 
 internal sealed partial class AgentComposerView : UserControl
 {
+    // In a card narrower than these the permission mode shows as its icon, whatever else the row under the prompt holds.
     private const double CompactPermissionThreshold = 330;
     private const double CompactPermissionThresholdWithScene = 420;
+    private readonly double _modelButtonMaxWidth;
     private AgentTabViewModel? _viewModel;
+    private bool _isCardNarrow;
+
+    // What the row under the prompt gives up to fit, in this order. The model's name is shortened after all of them.
+    private enum RowFit
+    {
+        Everything,
+        ModeAsIcon,
+        SceneAsIcon,
+        // The space around the divider and inside the model's button.
+        Tight,
+        HintAsIcon
+    }
+
+    // With the sign-in hint the row leaves this much of its width unused: what a wider layout of the tab is about to take from
+    // it, so that a wider tab does not show less.
+    internal double RoomTakenByWiderTab
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            BottomRow.InvalidateMeasure();
+        }
+    }
 
     public AgentComposerView()
     {
         InitializeComponent();
+        _modelButtonMaxWidth = ModelButton.MaxWidth;
+        BottomRow.Fitting = FitBottomRow;
         PromptBox.AddHandler(KeyDownEvent, OnPromptKeyDown, RoutingStrategies.Tunnel);
         PromptBox.PastingFromClipboard += OnPromptPasting;
         PromptBox.PropertyChanged += OnPromptBoxPropertyChanged;
@@ -58,13 +90,13 @@ internal sealed partial class AgentComposerView : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        UpdatePermissionCompact();
+        RefitBottomRow();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        UpdatePermissionCompact();
+        RefitBottomRow();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -95,8 +127,12 @@ internal sealed partial class AgentComposerView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AgentTabViewModel.IncludeSceneContext) or null or "")
-            UpdatePermissionCompact();
+        if (e.PropertyName is nameof(AgentTabViewModel.IncludeSceneContext) or nameof(AgentTabViewModel.ShowProviderSignInHint)
+            or nameof(AgentTabViewModel.SelectedPermissionMode) or nameof(AgentTabViewModel.PermissionModes)
+            or nameof(AgentTabViewModel.ShortModelName) or nameof(AgentTabViewModel.ReasoningEffortLabel) or null or "")
+        {
+            RefitBottomRow();
+        }
         if (e.PropertyName is nameof(AgentTabViewModel.CanManage) or nameof(AgentTabViewModel.ShowComposer) or null or "")
         {
             if (_viewModel is not { CanManage: true, ShowComposer: true })
@@ -109,18 +145,81 @@ internal sealed partial class AgentComposerView : UserControl
     {
         if (e.Property == BoundsProperty)
         {
-            UpdatePermissionCompact();
+            RefitBottomRow();
             QueueSuggestionsRefresh();
         }
     }
 
-    private void UpdatePermissionCompact()
+    private void RefitBottomRow()
     {
         double width = ComposerCard.Bounds.Width;
         double threshold = (DataContext as AgentTabViewModel)?.IncludeSceneContext == true
             ? CompactPermissionThresholdWithScene
             : CompactPermissionThreshold;
-        PermissionPicker.IsCompact = width > 0 && width < threshold;
+        _isCardNarrow = width > 0 && width < threshold;
+        BottomRow.InvalidateMeasure();
+    }
+
+    // Runs before the row is measured. With the sign-in hint the row has more to show, in words whose length differs between
+    // languages and providers, so it measures what fits instead of going by the card's width.
+    private void FitBottomRow(double room)
+    {
+        var fit = _isCardNarrow ? RowFit.ModeAsIcon : RowFit.Everything;
+        if ((DataContext as AgentTabViewModel)?.ShowProviderSignInHint == true)
+        {
+            while (fit < RowFit.HintAsIcon && MeasureBottomRow(fit) > room - RoomTakenByWiderTab)
+                fit++;
+        }
+        ShowBottomRow(fit);
+    }
+
+    private double MeasureBottomRow(RowFit fit)
+    {
+        ShowBottomRow(fit);
+        ForgetBottomRowSizes();
+        double width = BottomRow.ColumnSpacing * (BottomRow.ColumnDefinitions.Count - 1);
+        foreach (Control part in BottomRow.Children)
+        {
+            part.Measure(Size.Infinity);
+            width += part.DesiredSize.Width;
+        }
+        return width;
+    }
+
+    private void ShowBottomRow(RowFit fit)
+    {
+        bool modeAsIcon = fit >= RowFit.ModeAsIcon;
+        bool sceneName = fit < RowFit.SceneAsIcon;
+        bool tight = fit >= RowFit.Tight;
+        bool hintWords = fit < RowFit.HintAsIcon;
+        var separator = new Thickness(tight ? 0 : 6, 0);
+        var padding = new Thickness(tight ? 2 : 7, 3);
+        // The button's greatest width gives up what its padding does, as layout rounds it at this scale, so that the name has
+        // the same room in every stage and a wider tab never shortens it.
+        double scale = LayoutHelper.GetLayoutScale(ModelButton);
+        double maxWidth = _modelButtonMaxWidth
+            - 2 * (LayoutHelper.RoundLayoutValue(7, scale) - LayoutHelper.RoundLayoutValue(padding.Left, scale));
+        if (PermissionPicker.IsCompact == modeAsIcon && SceneContextLabel.IsVisible == sceneName
+            && SceneContextSeparator.Margin == separator && ProviderSignInHintText.IsVisible == hintWords
+            && ModelButton.MaxWidth == maxWidth)
+        {
+            return;
+        }
+
+        PermissionPicker.IsCompact = modeAsIcon;
+        SceneContextLabel.IsVisible = sceneName;
+        SceneContextSeparator.Margin = separator;
+        ModelButton.Padding = padding;
+        ModelButton.MaxWidth = maxWidth;
+        ProviderSignInHintText.IsVisible = hintWords;
+        ForgetBottomRowSizes();
+    }
+
+    // What changes deep inside a part, such as a label that is hidden, reaches the part only once the layout runs again.
+    private void ForgetBottomRowSizes()
+    {
+        foreach (Layoutable element in BottomRow.GetVisualDescendants().OfType<Layoutable>())
+            element.InvalidateMeasure();
     }
 
     private void OnRemoveSceneContext(object? sender, RoutedEventArgs e)

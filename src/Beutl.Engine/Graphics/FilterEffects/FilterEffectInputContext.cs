@@ -9,16 +9,32 @@ internal interface IContinuedInput : ISplittable
 {
     IProperty<MediaTime> ContinuedDuration { get; }
 
-    // From the start of this piece to the end of the element it was split from. Zero in one never split, and in the
-    // last piece, which reaches that end.
-    IProperty<MediaTime> UncutDuration { get; }
-
     void ISplittable.NotifySplitted(bool backward, MediaTime startDelta, MediaTime durationDelta)
     {
         if (backward) MoveCut(startDelta);
     }
 
     internal void MoveCut(MediaTime delta) => Move(ContinuedDuration, delta);
+
+    // Zero is reserved for unsplit inputs. Store a distance of zero or less one flick below it
+    // so another edit can recover the origin.
+    protected static void Move(IProperty<MediaTime> property, MediaTime delta)
+    {
+        MediaTime stored = property.Value;
+        if (delta == MediaTime.Zero) return;
+        MediaTime distance = stored < MediaTime.Zero ? new MediaTime(stored.Flicks + 1) : stored;
+        distance += delta;
+        property.Value = distance > MediaTime.Zero ? distance : new MediaTime(distance.Flicks - 1);
+    }
+}
+
+// An effect that hides its drawable past the end of the element, as Echo and Motion Blur do for their later samples, so a
+// piece of a split element keeps the end of the uncut one. Delay Animation hides nothing there.
+internal interface IUncutEndInput : IContinuedInput
+{
+    // From the start of this piece to the end of the element it was split from. Zero in one never split, and in the
+    // last piece, which reaches that end.
+    IProperty<MediaTime> UncutDuration { get; }
 
     // The front piece of a split keeps the end of the uncut element.
     internal void KeepUncutEnd(MediaTime lengthBeforeCut)
@@ -38,17 +54,6 @@ internal interface IContinuedInput : ISplittable
     internal void MoveStartKeepingUncutEnd(MediaTime delta)
     {
         if (UncutDuration.Value != MediaTime.Zero) Move(UncutDuration, -delta);
-    }
-
-    // Zero is reserved for unsplit inputs. Store a distance of zero or less one flick below it
-    // so another edit can recover the origin.
-    private static void Move(IProperty<MediaTime> property, MediaTime delta)
-    {
-        MediaTime stored = property.Value;
-        if (delta == MediaTime.Zero) return;
-        MediaTime distance = stored < MediaTime.Zero ? new MediaTime(stored.Flicks + 1) : stored;
-        distance += delta;
-        property.Value = distance > MediaTime.Zero ? distance : new MediaTime(distance.Flicks - 1);
     }
 }
 
@@ -115,14 +120,12 @@ public sealed class FilterEffectInputContext
                 && ReferenceEquals(FlowNode.GetClipOwner(Effect.RequireOriginal()), FlowNode.GetClipOwner(_flow.Object)));
         }
         if (time >= InputStart) return Evaluate(time);
+        // Before the start there is an answer exactly when something was played before it.
+        if (EvaluationContext.ContinuesInputAt(time, InputStart, continuedDuration) is { } continues)
+            return EvaluateCore(time, continues, continuedInput: true);
         // With nothing before the start, an enclosing sample past the end must not show it; one that continues before
         // the start still does.
-        if (continuedDuration <= MediaTime.Zero)
-            return EvaluateCore(time, null, showsOutsideRange: EvaluationContext.ContinuesBeforeStart ? null : false);
-        // Each cut rounds the duration, so after a few cuts it can be a flick or two short of the controller's clock.
-        MediaTime first = InputStart - continuedDuration;
-        if (EvaluationContext.ContinuesBeforeStart && time == EvaluationContext.Time) first -= new MediaTime(2);
-        return EvaluateCore(time, time >= first, continuedInput: true);
+        return EvaluateCore(time, null, showsOutsideRange: EvaluationContext.ContinuesBeforeStart ? null : false);
     }
 
     // continuesBeforeStart shows a time before the drawable's start as the clip it was split from showed it.
@@ -147,18 +150,13 @@ public sealed class FilterEffectInputContext
             slot.Offset = offset;
             slot.Session.Update(EvaluationContext, time);
             CompositionContext context = slot.Session.Context;
-            context.SampledDrawable = (Drawable)_flow.Object;
-            // A sample that continues or inherits a continued trail keeps its mark; an explicit false or a time
-            // before the uncut clip's start does not continue it.
-            context.IsContinuedInputSample = continuesBeforeStart != false
-                && (continuedInput || EvaluationContext.IsContinuedInputSample);
+            var sampled = (Drawable)_flow.Object;
+            context.SampledDrawable = sampled;
+            // An answer for a time before the start replaces this one.
             if (showsOutsideRange is { } shows)
-                context.TimeRemappedTarget = shows ? context.SampledDrawable : context.ControllerTarget;
-            if (continuesBeforeStart is { } continues)
-            {
-                context.ContinuesBeforeStart = continues;
-                context.TimeRemappedTarget = continues ? context.SampledDrawable : context.ControllerTarget;
-            }
+                context.TimeRemappedTarget = shows ? sampled : context.ControllerTarget;
+            context.ContinueInput(sampled, continuesBeforeStart,
+                continuedInput || EvaluationContext.IsContinuedInputSample);
             context.InputBoundaries = [.. EvaluationContext.InputBoundaries, _boundary];
             bool visible = _flow.IsVisibleAt(context);
             if (visible)

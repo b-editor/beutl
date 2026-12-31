@@ -17,6 +17,12 @@
   <data name="Provider" xml:space="preserve"><value>Proveedor</value></data>
   <data name="ProviderAvailable" xml:space="preserve"><value>Disponible</value></data>
   <data name="SetUpProviders" xml:space="preserve"><value>Configurar proveedores</value></data>
+  <data name="ProviderSignInRequired" xml:space="preserve">
+    <value>Inicio de sesión necesario</value>
+  </data>
+  <data name="ProviderSignInHintTooltip" xml:space="preserve">
+    <value>Inicia sesión en {0} para usar este proveedor.</value>
+  </data>
   <data name="ProviderUnavailable" xml:space="preserve"><value>No disponible</value></data>
   <data name="PermissionMode" xml:space="preserve"><value>Permisos</value></data>
   <data name="Supervised" xml:space="preserve"><value>Supervisado</value></data>

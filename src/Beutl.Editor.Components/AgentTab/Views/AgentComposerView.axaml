@@ -92,7 +92,7 @@
                 </views:AgentComposerPromptBox>
             </controls:SmoothHeight>
 
-            <Grid ColumnDefinitions="Auto,*,Auto" Margin="8,2,8,8" ColumnSpacing="4">
+            <views:AgentComposerRow x:Name="BottomRow" ColumnDefinitions="Auto,*,Auto" Margin="8,2,8,8" ColumnSpacing="4">
                 <StackPanel Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
                     <Button x:Name="AddButton" Theme="{StaticResource ToolTabBarIconButtonTheme}" Width="26" Height="28" IsVisible="{Binding IsHere}"
                             Padding="0" IsEnabled="{Binding CanManage}"
@@ -132,35 +132,46 @@
                                                   HorizontalAlignment="Center" VerticalAlignment="Center"
                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                             </Panel>
-                            <TextBlock Text="{x:Static lang:AgentStrings.SceneContext}"
+                            <TextBlock x:Name="SceneContextLabel" Text="{x:Static lang:AgentStrings.SceneContext}"
                                        Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
                 </StackPanel>
 
-                <Button Grid.Column="1" x:Name="ModelButton" Theme="{StaticResource TransparentButton}" MaxWidth="190" Padding="7,3" HorizontalAlignment="Right"
-                        Height="30" IsEnabled="{Binding CanChooseModel}"
-                        ToolTip.Tip="{Binding ModelPickerTooltip}" ToolTip.ShowOnDisabled="True"
-                        AutomationProperties.Name="{Binding ModelButtonLabel}" AutomationProperties.HelpText="{x:Static lang:AgentStrings.ModelPicker}">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5">
-                        <views:AgentProviderIcon Brand="{Binding ProviderBrand}" Width="15" Height="15"
-                                                 VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" x:Name="ShortModelLabel" Text="{Binding ShortModelName}" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}" />
-                        <TextBlock Grid.Column="2" x:Name="ReasoningEffortLabel" Text="{Binding ReasoningEffortLabel}" VerticalAlignment="Center"
-                                   IsVisible="{Binding !!ReasoningEffortLabel}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <Grid Grid.Column="1" ColumnDefinitions="*,Auto">
+                    <Button x:Name="ModelButton" Theme="{StaticResource TransparentButton}" MaxWidth="190" Padding="7,3" HorizontalAlignment="Right"
+                            Height="30" IsEnabled="{Binding CanChooseModel}"
+                            ToolTip.Tip="{Binding ModelPickerTooltip}" ToolTip.ShowOnDisabled="True"
+                            AutomationProperties.Name="{Binding ModelButtonLabel}" AutomationProperties.HelpText="{x:Static lang:AgentStrings.ModelPicker}">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="5">
+                            <views:AgentProviderIcon Brand="{Binding ProviderBrand}" Width="15" Height="15"
+                                                     VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" x:Name="ShortModelLabel" Text="{Binding ShortModelName}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Grid.Column="2" x:Name="ReasoningEffortLabel" Text="{Binding ReasoningEffortLabel}" VerticalAlignment="Center"
+                                       IsVisible="{Binding !!ReasoningEffortLabel}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </Grid>
+                        <Button.Flyout>
+                            <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="agent-model-picker"
+                                    Opening="OnModelPickerOpening" Opened="OnModelPickerOpened">
+                                <views:AgentModelPickerView x:Name="ModelPicker">
+                                    <views:AgentModelPickerView.Footer>
+                                        <views:AgentPermissionModePicker HorizontalAlignment="Right" />
+                                    </views:AgentModelPickerView.Footer>
+                                </views:AgentModelPickerView>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Grid Grid.Column="1" x:Name="ProviderSignInHint" ColumnDefinitions="Auto,*" ColumnSpacing="4"
+                          VerticalAlignment="Center" Background="Transparent"
+                          IsVisible="{Binding ShowProviderSignInHint}" ToolTip.Tip="{Binding ProviderSignInHintTooltip}"
+                          AutomationProperties.Name="{Binding ProviderSignInHintTooltip}">
+                        <icons:FluentIcon Icon="PersonLock" Classes="agent-status warning" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" x:Name="ProviderSignInHintText" Text="{x:Static lang:AgentStrings.ProviderSignInRequired}"
+                                   FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
                     </Grid>
-                    <Button.Flyout>
-                        <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="agent-model-picker"
-                                Opening="OnModelPickerOpening" Opened="OnModelPickerOpened">
-                            <views:AgentModelPickerView x:Name="ModelPicker">
-                                <views:AgentModelPickerView.Footer>
-                                    <views:AgentPermissionModePicker HorizontalAlignment="Right" />
-                                </views:AgentModelPickerView.Footer>
-                            </views:AgentModelPickerView>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
+                </Grid>
 
                 <Panel Grid.Column="2">
                     <Button x:Name="StopButton" Width="30" Height="30" Padding="0"
@@ -176,7 +187,7 @@
                         <icons:FluentIcon Icon="ArrowUp" FontSize="16" />
                     </Button>
                 </Panel>
-            </Grid>
+            </views:AgentComposerRow>
         </StackPanel>
         <Border x:Name="DropIndicator" Classes="agent-drop-indicator" IsHitTestVisible="False" Margin="-1"
                 BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2"

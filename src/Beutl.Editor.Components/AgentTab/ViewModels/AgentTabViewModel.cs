@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
@@ -77,6 +78,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         _providerProbe.DisposeWith(_subscriptions);
         host.RuntimeSettingsChanged += OnRuntimeSettingsChanged;
         host.Runtime.ComposerSuggestionsChanged += OnComposerSuggestionsChanged;
+        host.Runtime.AuthStatusChanged += OnAuthStatusChanged;
+        Disposable.Create(() => host.Runtime.AuthStatusChanged -= OnAuthStatusChanged).DisposeWith(_subscriptions);
         host.Runtime.UsageLimitsChanged += OnUsageLimitsChanged;
         host.ThreadSessions.UsageNoticeClosed += UpdateUsage;
         host.Runtime.NodeStatusChanged += OnNodeStatusChanged;
@@ -138,6 +141,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
                 nameof(CanSend),
                 nameof(CanRegenerateTitle),
                 nameof(ProviderName),
+                nameof(ShowProviderSignInHint),
+                nameof(ProviderSignInHintTooltip),
                 nameof(ProviderStatusLabel),
                 nameof(ModelPickerTooltip));
             UpdateDiagnostic();
@@ -160,6 +165,16 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     } = [];
 
     public bool HasSetupProviders => SetupProviders.Count > 0;
+
+    private void OnAuthStatusChanged(string providerId) => Post(() =>
+    {
+        if (providerId == SelectedProvider?.Descriptor.Id)
+            Notify(nameof(ShowProviderSignInHint), nameof(ProviderSignInHintTooltip));
+    });
+
+    public bool ShowProviderSignInHint => SelectedProvider is { } provider
+        && _host.Runtime.GetAuthState(provider.Descriptor.Id) == AgentAuthState.Unauthenticated;
+    public string ProviderSignInHintTooltip => string.Format(CultureInfo.CurrentCulture, AgentStrings.ProviderSignInHintTooltip, ProviderName);
 
     public string ProviderName => SelectedProvider?.Name ?? AgentStrings.Provider;
     public string ProviderStatusLabel => SelectedProvider is { } provider

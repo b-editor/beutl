@@ -335,8 +335,16 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
                 && !context.ControllerStartsBeforeTarget;
             // A time before the start that the uncut element showed is read from the offset; every other negative time
             // is read back from the end of the file.
+            bool normalizeReverse = !continuesBeforeStart || time >= start;
+            // Before the uncut element began, a keyed speed stays where it started, which the cut moved before this start.
+            if (context.UncutStartAhead(obj) is { } uncutStart && !context.ControllerStartsBeforeTarget
+                && obj.Speed.GetKeyFrameAnimation() is KeyFrameAnimation<float> { UseGlobalClock.Value: false, KeyFrames.Count: > 0 })
+            {
+                (time, integrateBeforeStart, normalizeReverse) = (uncutStart, true, false);
+            }
+
             RequestedPosition = NormalizeRequestedPosition(this, obj.CalculateRequestedPosition(time, this, start, integrateBeforeStart),
-                OffsetPosition, normalizeReverse: !continuesBeforeStart || time >= start);
+                OffsetPosition, normalizeReverse);
 
             if (RequestedPosition != RenderedPosition)
             {

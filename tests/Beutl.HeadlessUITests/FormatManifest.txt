@@ -507,7 +507,7 @@ Beutl.Utilities
   keys: Animations, BlueCurve, Expressions, GreenCurve, HueVsHue, HueVsLuminance, HueVsSaturation, Id, IsEnabled, LuminanceVsSaturation, MasterCurve, Name, RedCurve, SaturationVsSaturation
 [Beutl.Engine]Beutl.Graphics.Effects:DelayAnimationEffect
   unsealed
-  keys: Animations, Delay, DelayMode, Effect, Expressions, Id, IsEnabled, Name, Order, RandomSeed, Unit
+  keys: Animations, ContinuedDuration, Delay, DelayMode, Effect, Expressions, Id, IsEnabled, Name, Order, RandomSeed, Unit
 [Beutl.Engine]Beutl.Graphics.Effects:DepthMask
   sealed
   keys: Animations, Expressions, FarDistance, Feather, Id, Invert, IsEnabled, Name, NearDistance, OutputMode

@@ -5341,6 +5341,12 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Transcript_Target" xml:space="preserve">
     <value>要转录: {0}</value>
   </data>
+  <data name="Transcript_TargetLanguage" xml:space="preserve">
+    <value>语言: {0}</value>
+  </data>
+  <data name="Transcript_TranscribeIn" xml:space="preserve">
+    <value>转录（{0}）</value>
+  </data>
   <data name="Transcript_AllLayers" xml:space="preserve">
     <value>所有图层</value>
   </data>
@@ -5372,13 +5378,16 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>没有转录文本</value>
   </data>
   <data name="Transcript_Empty_Description" xml:space="preserve">
-    <value>在这台电脑上将日语语音转成文字。</value>
+    <value>在这台电脑上将语音转成文字。</value>
   </data>
   <data name="Transcript_ModelSize" xml:space="preserve">
     <value>首先会下载模型（约 {0} MB）。</value>
   </data>
   <data name="Transcript_Downloading" xml:space="preserve">
     <value>正在下载模型</value>
+  </data>
+  <data name="Transcript_DownloadProgress" xml:space="preserve">
+    <value>正在下载模型 {0} / {1} MB</value>
   </data>
   <data name="Transcript_DownloadFailed" xml:space="preserve">
     <value>无法下载模型</value>

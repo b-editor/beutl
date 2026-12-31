@@ -45,6 +45,8 @@ public static class ResourceReconciler
         private readonly IReadOnlyList<FilterEffectInputBoundary> _inputBoundaries;
         private readonly bool _isContinuedInputSample;
         private readonly bool _controllerStartsBeforeTarget;
+        private readonly Drawable? _filterEffectHost;
+        private readonly (Drawable Owner, MediaTime Time)? _uncutStart;
 
         private StandInClockScope(CompositionContext context, StandInClock clock, bool keepInputBoundaries)
         {
@@ -64,6 +66,8 @@ public static class ResourceReconciler
             _inputBoundaries = context.InputBoundaries;
             _isContinuedInputSample = context.IsContinuedInputSample;
             _controllerStartsBeforeTarget = context.ControllerStartsBeforeTarget;
+            _filterEffectHost = context.FilterEffectHost;
+            _uncutStart = context.UncutStart;
 
             context.Time = clock.Time;
             context.Substitution = clock.Substitution;
@@ -80,6 +84,8 @@ public static class ResourceReconciler
                 context.InputBoundaries = [];
             context.IsContinuedInputSample = false;
             context.ControllerStartsBeforeTarget = false;
+            context.FilterEffectHost = null;
+            context.UncutStart = null;
         }
 
         internal static StandInClockScope Enter(CompositionContext context, StandInClock? clock,
@@ -103,6 +109,8 @@ public static class ResourceReconciler
             _context.InputBoundaries = _inputBoundaries;
             _context.IsContinuedInputSample = _isContinuedInputSample;
             _context.ControllerStartsBeforeTarget = _controllerStartsBeforeTarget;
+            _context.FilterEffectHost = _filterEffectHost;
+            _context.UncutStart = _uncutStart;
         }
     }
 

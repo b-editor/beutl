@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics.Rendering;
@@ -8,15 +9,24 @@ namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect), ResourceType = typeof(GraphicsStrings))]
 [SuppressResourceClassGeneration]
-public partial class DelayAnimationEffect : FilterEffect
+public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
 {
     private DelayAnimationParts? _shownParts;
 
     public DelayAnimationEffect()
     {
         ScanProperties<DelayAnimationEffect>();
+        HideProperty(ContinuedDuration);
         Effect.Value = new FilterEffectGroup();
     }
+
+    // Time already played on the drawable's clock before the start of this piece.
+    [Browsable(false)]
+    public IProperty<MediaTime> ContinuedDuration { get; } = Property.CreateValue<MediaTime>();
+
+    internal override bool SavesProperty(IProperty property)
+        => (!ReferenceEquals(property, ContinuedDuration) || ContinuedDuration.Value != MediaTime.Zero)
+            && base.SavesProperty(property);
 
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_Delay), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> Delay { get; } = Property.CreateAnimatable(0f);
@@ -55,7 +65,7 @@ public partial class DelayAnimationEffect : FilterEffect
     /// </summary>
     private static void ApplyDelayed(
         (DelayAnimationEffect owner, float delay, DelayAnimationMode delayMode, TextAnimationUnit unit, DelayAnimationOrder order, int randomSeed, MediaTime globalTime,
-            MediaTime standInTimeOffset, FilterEffect childEffect, List<FilterEffect.Resource> cache,
+            DelayClock clock, MediaTime standInTimeOffset, FilterEffect childEffect, List<FilterEffect.Resource> cache,
             bool disableResourceShare, CompositionConditions conditions) data,
         CustomFilterEffectContext effectContext)
     {
@@ -73,6 +83,7 @@ public partial class DelayAnimationEffect : FilterEffect
         {
             MediaTime delayedTime = GetDelayedTime(data.globalTime, data.delay, ranks[i]);
             data.cache.Add(data.childEffect.ToResource(CreateDelayedContext(
+                data.clock,
                 delayedTime,
                 data.standInTimeOffset,
                 data.disableResourceShare,
@@ -93,6 +104,7 @@ public partial class DelayAnimationEffect : FilterEffect
 
             MediaTime delayedTime = GetDelayedTime(data.globalTime, data.delay, ranks[j]);
             var delayedContext = CreateDelayedContext(
+                data.clock,
                 delayedTime,
                 data.standInTimeOffset,
                 data.disableResourceShare,
@@ -166,16 +178,36 @@ public partial class DelayAnimationEffect : FilterEffect
     /// Creates the context a delayed copy of the child effect is resolved in, carrying the host's output conditions.
     /// </summary>
     private static CompositionContext CreateDelayedContext(
+        in DelayClock clock,
         MediaTime delayedTime,
         MediaTime standInTimeOffset,
         bool disableResourceShare,
         CompositionConditions conditions)
-        => new(delayedTime)
+    {
+        var context = new CompositionContext(clock.Time)
         {
             StandInTimeOffset = standInTimeOffset,
             DisableResourceShare = disableResourceShare,
             Conditions = conditions,
+            FilterEffectHost = clock.Host,
         };
+        // A piece of a split element shows a part before its start as the uncut element did, as Echo shows its copies.
+        // Without a cut the delayed clock stays as it was, so an element that was never split draws as before.
+        if (clock.ContinuedDuration != MediaTime.Zero && clock.Host is { } host)
+        {
+            // No controller target is copied: the delayed clock of an element never split has none, and with one, the
+            // copies that a brush's own Echo or Motion Blur takes past the end would show only in a piece.
+            context.ContinuesBeforeStart = clock.ContinuesBeforeStart;
+            context.ControllerStartsBeforeTarget = clock.ControllerStartsBeforeTarget;
+            bool? continues = context.ContinuesInputAt(delayedTime, clock.HostStart, clock.ContinuedDuration);
+            context.ContinueInput(host, continues, continues == true || clock.IsContinuedInputSample);
+            if (continues == false)
+                context.UncutStart = (host, clock.HostStart - clock.ContinuedDuration);
+        }
+
+        context.Time = delayedTime;
+        return context;
+    }
 
     public override Resource ToResource(CompositionContext context)
     {
@@ -185,6 +217,12 @@ public partial class DelayAnimationEffect : FilterEffect
         return resource;
     }
 
+    // What the effect reads of its drawable's clock, kept by value while it reconciles: a time controller restores the
+    // context once it has reconciled its target, and the delayed resources are made later, while drawing.
+    private readonly record struct DelayClock(
+        MediaTime Time, MediaTime ContinuedDuration, Drawable? Host, MediaTime HostStart, bool ContinuesBeforeStart,
+        bool ControllerStartsBeforeTarget, bool IsContinuedInputSample);
+
     public new class Resource : FilterEffect.Resource
     {
         private float _delay;
@@ -193,7 +231,7 @@ public partial class DelayAnimationEffect : FilterEffect
         private DelayAnimationOrder _order;
         private int _randomSeed;
         private FilterEffect.Resource? _effect;
-        private MediaTime _globalTime;
+        private DelayClock _clock;
         private bool _disableResourceShare;
         private CompositionConditions _conditions = CompositionConditions.Default;
         private MediaTime _childGlobalTime;
@@ -213,7 +251,7 @@ public partial class DelayAnimationEffect : FilterEffect
 
         public FilterEffect.Resource? Effect => _effect;
 
-        public MediaTime GlobalTime => _globalTime;
+        public MediaTime GlobalTime => _clock.Time;
 
         public bool DisableResourceShare => _disableResourceShare;
 
@@ -238,12 +276,22 @@ public partial class DelayAnimationEffect : FilterEffect
                 _delayedResources.Clear();
             }
 
-            MediaTime oldTime = _globalTime;
+            DelayClock oldClock = _clock;
             CompositionConditions oldConditions = _conditions;
             MediaTime oldChildTime = _childGlobalTime;
             CompositionConditions oldChildConditions = _childConditions;
             long oldFontRevision = _fontRevision;
-            _globalTime = context.Time;
+            // The copies are on the child's clock. A child from a placement runs on the placement's, which no cut of
+            // this drawable's element moved, so nothing of it continues.
+            Drawable? host = effectClock is null ? context.FilterEffectHost : null;
+            _clock = new DelayClock(
+                context.Time,
+                context.Get(typed.ContinuedDuration),
+                host,
+                host?.Start ?? MediaTime.Zero,
+                context.ContinuesBeforeStart,
+                context.ControllerStartsBeforeTarget,
+                context.IsContinuedInputSample);
             _disableResourceShare = context.DisableResourceShare;
             _conditions = context.Conditions;
             _childGlobalTime = effectClock?.Time ?? context.Time;
@@ -261,7 +309,7 @@ public partial class DelayAnimationEffect : FilterEffect
                 || !ReferenceEquals(oldConditions.Decoders, _conditions.Decoders)
                 || !ObjectSubstitution.AreEquivalent(oldChildConditions.Substitution, _childConditions.Substitution)
                 || oldFontRevision != _fontRevision;
-            if (!versionBumped && (oldTime != _globalTime || oldChildTime != _childGlobalTime || selectionChanged))
+            if (!versionBumped && (oldClock != _clock || oldChildTime != _childGlobalTime || selectionChanged))
             {
                 Version++;
             }
@@ -291,7 +339,7 @@ public partial class DelayAnimationEffect : FilterEffect
 
             context.CustomEffect(
                 (owner: (DelayAnimationEffect)RequireOriginal(), delay: Delay, delayMode: DelayMode, unit: Unit, order: Order, randomSeed: RandomSeed, globalTime: _childGlobalTime,
-                 standInTimeOffset: _childStandInTimeOffset, childEffect, cache: DelayedResources,
+                 clock: _clock, standInTimeOffset: _childStandInTimeOffset, childEffect, cache: DelayedResources,
                  disableResourceShare: DisableResourceShare,
                  conditions: _childConditions),
                 ApplyDelayed,
