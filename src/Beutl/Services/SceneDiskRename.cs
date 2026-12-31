@@ -20,18 +20,21 @@ internal sealed record SceneDiskRenameTarget(string SceneFile, string Path, bool
 // Renames a scene on disk (its own folder and .scene file when laid out as <name>/<name>.scene, otherwise
 // the .scene file alone), updates the scene's Name property, the parent project's items reference, the
 // scene's view-state file, ProjectViewState's selected-scene path, and RecentFiles.
-internal sealed class SceneDiskRename(ProjectService projectService, EditorService editorService)
+//
+// reports is told why something keeps its name. It is the user unless another one is given, such as for an agent.
+internal sealed class SceneDiskRename(
+    ProjectService projectService, EditorService editorService, INotificationService? reports = null)
 {
     private static readonly ILogger s_logger = Log.CreateLogger<SceneDiskRename>();
 
-    private INotificationService Notifications => editorService.AppServices.GetRequiredService<INotificationService>();
+    private INotificationService Notifications => reports ?? editorService.AppServices.GetRequiredService<INotificationService>();
 
     private ViewConfig ViewConfig => editorService.AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig;
 
     // Test seam: shows the rename dialog and returns its result. Without it the dialog shows in the window of the scene.
     internal Func<FAContentDialog, Task<FAContentDialogResult>>? ConfirmAsync { get; set; }
 
-    // Test seam: replaces the dialog prompt directly when set.
+    // Gives the new name in place of the dialog when set, for an agent and for tests.
     internal Func<SceneDiskRenameTarget, Task<string?>>? PromptNewNameAsync { get; set; }
 
     public async Task<string?> RenameAsync(Project? project, Scene scene)

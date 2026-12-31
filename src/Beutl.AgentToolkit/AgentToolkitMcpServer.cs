@@ -69,6 +69,7 @@ public static class AgentToolkitMcpServer
             .AddAgentToolkitRendering()
             .AddSingleton<FileSessionSource>()
             .AddSingleton<IProjectSessionGateway, FileProjectSessionGateway>()
+            .AddSingleton(new ProjectTemplateLocation(profileDirectory))
             .AddSingleton<AgentSessionManager>()
             .AddSingleton(_ => FeedbackClient.CreateDefault());
 

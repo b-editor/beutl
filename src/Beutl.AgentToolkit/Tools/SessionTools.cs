@@ -12,6 +12,7 @@ using Beutl.Animation;
 using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.JsonConverters;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Utilities;
@@ -77,12 +78,14 @@ public sealed record OperationStatusResponse(
     string Message);
 
 [McpServerToolType]
-public sealed class SessionTools(
+public sealed partial class SessionTools(
     IProjectSessionGateway projects,
     AgentSessionManager sessions,
     DestructiveGuard destructiveGuard,
     RenderJobManager renderJobs,
-    IInstalledExtensionPackages? extensionPackages = null) : ToolBase
+    IInstalledExtensionPackages? extensionPackages = null,
+    DecoderRegistry? decoders = null,
+    ProjectTemplateLocation? templates = null) : ToolBase
 {
     internal const string OpenProjectToolName = "open_project";
 
@@ -115,18 +118,23 @@ public sealed class SessionTools(
             ProjectSessionResult result = await (projects is FileProjectSessionGateway files
                 ? files.OpenProjectAsync(fullPath, scene, cancellationToken)
                 : projects.OpenProjectAsync(fullPath, cancellationToken)).ConfigureAwait(false);
-            DeserializationWarningCollection recovery = result.Session.ReadOnSession(
-                () => CollectDeserializationWarnings(result.Project, extensionPackages?.Packages ?? []));
-            return new OpenProjectResponse(
-                result.Session.SessionId,
-                result.Session.Source.ToString(),
-                CreateSummary(result.Session, result.Project))
-            {
-                Warnings = [.. recovery.Warnings, .. result.Warnings],
-                RecoveryIncidents = recovery.RecoveryIncidents,
-                LastSavedWith = result.Session.ReadOnSession(() => RootFileVersions.GetLastSavedVersion(result.Project)),
-            };
+            return DescribeOpened(result);
         });
+    }
+
+    private OpenProjectResponse DescribeOpened(ProjectSessionResult result)
+    {
+        DeserializationWarningCollection recovery = result.Session.ReadOnSession(
+            () => CollectDeserializationWarnings(result.Project, extensionPackages?.Packages ?? []));
+        return new OpenProjectResponse(
+            result.Session.SessionId,
+            result.Session.Source.ToString(),
+            CreateSummary(result.Session, result.Project))
+        {
+            Warnings = [.. recovery.Warnings, .. result.Warnings],
+            RecoveryIncidents = recovery.RecoveryIncidents,
+            LastSavedWith = result.Session.ReadOnSession(() => RootFileVersions.GetLastSavedVersion(result.Project)),
+        };
     }
 
     private const string KeptUnknownDataConsequence =

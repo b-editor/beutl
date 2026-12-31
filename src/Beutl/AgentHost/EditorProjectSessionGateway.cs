@@ -4,6 +4,7 @@ using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Editor;
 using Beutl.Editor.VersionControl;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
@@ -20,7 +21,7 @@ public sealed class EditorProjectSessionGateway(
     ProjectService projectService,
     EditorService editorService,
     AgentEditFollower? follower = null)
-    : IProjectSessionGateway, IProjectSceneRemovalGateway, ILiveProjectVersionControlGateway, ILiveProjectAssetGateway
+    : IProjectSessionGateway, IProjectSceneRemovalGateway, IProjectPackageGateway, ILiveProjectVersionControlGateway, ILiveProjectAssetGateway
 {
     // The toolkit edits every project loaded in this window: the one the editor shows and those it keeps in the
     // background. Opening a project shows it only while the editor shows no project, as a project the user is in is never
@@ -203,6 +204,86 @@ public sealed class EditorProjectSessionGateway(
             var result = await editorService.RemoveSceneFromProjectAsync(projectService, project, scene, cancellationToken);
             return SceneRemoval.FromResult(result, uri);
         });
+    }
+
+    async ValueTask<ExportResult> IProjectPackageGateway.ExportPackageAsync(
+        IEditingSession session, DecoderRegistry decoders, string outputPath, CancellationToken cancellationToken)
+    {
+        return await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            Project project = RequireLoadedProject(session);
+            RequireNoGesture(project);
+            return new ProjectPackageExporter(projectService, editorService).ExportAsync(
+                project, outputPath, () => projectService.Sessions.Find(project) is not null, cancellationToken: cancellationToken);
+        });
+    }
+
+    // Both close the project with its edits saved, change its files, and open it again as it was: shown, or in the background.
+    // The scenes keep their IDs, and the undo history ends. The name is that of the file, without its extension.
+    internal async Task<ProjectSessionResult> RenameProjectAsync(IEditingSession session, string name)
+    {
+        return await Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            Project project = RequireRenamable(session);
+            string file = project.Uri!.LocalPath;
+            if (Path.GetFileNameWithoutExtension(file) == name) return AttachToOpenProject(project);
+
+            var refusal = new RenameRefusal();
+            string? renamed = await new ProjectDiskRename(projectService, editorService, refusal) { PromptNewNameAsync = _ => Task.FromResult<string?>(name) }
+                .RenameAsync(file);
+            return await OpenProjectAsync(renamed ?? throw refusal.ToException(file));
+        });
+    }
+
+    internal async Task<(Scene Scene, ProjectSessionResult Opened)> RenameSceneAsync(IEditingSession session, string name)
+    {
+        return await Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            Project project = RequireRenamable(session);
+            var scene = (Scene)session.Root;
+            Guid id = scene.Id.Value;
+            string file = project.Uri!.LocalPath, sceneFile = scene.Uri!.LocalPath;
+            if (Path.GetFileNameWithoutExtension(sceneFile) == name) return (scene, AttachToOpenProject(project));
+
+            var refusal = new RenameRefusal();
+            string? renamed = await new SceneDiskRename(projectService, editorService, refusal) { PromptNewNameAsync = _ => Task.FromResult<string?>(name) }
+                .RenameAsync(project, scene);
+            if (renamed is null) throw refusal.ToException(sceneFile);
+
+            ProjectSessionResult opened = await OpenProjectAsync(file);
+            return (opened.Project.Items.OfType<Scene>().First(item => item.Id.Value == id), opened);
+        });
+    }
+
+    private Project RequireRenamable(IEditingSession session)
+    {
+        Project project = RequireLoadedProject(session);
+        RequireNoGesture(project);
+        EditorWorkspace workspace = editorService.WorkspaceFor(project);
+        if (workspace.HasActiveOutputOperations || workspace.IsWorktreeMutationActive)
+        {
+            throw new ReconcileException(new ToolError(
+                ErrorCode.WorkspaceBusy, "An export or a change of the project's files is running.", project.Uri?.LocalPath, "Try again when it has ended."));
+        }
+
+        return project;
+    }
+
+    private void RequireNoGesture(Project project)
+    {
+        if (AgentRequestEditor.EditorsOf(editorService, project).Any(editor => editor.HistoryManager.IsEditing)) throw new UserEditingException();
+    }
+
+    // What the rename tells its user, which is the agent here.
+    private sealed class RenameRefusal : INotificationService
+    {
+        private string? _message;
+
+        public void Show(Beutl.Services.Notification notification) => _message = notification.Message;
+
+        public ReconcileException ToException(string file) => new(new ToolError(
+            ErrorCode.ValidationRejected, _message ?? "The project could not be closed for the rename.", file,
+            "Nothing was renamed. Another name, or a program that has the files open, can be the reason."));
     }
 
     async ValueTask<ProjectAssetService.Inspection> ILiveProjectAssetGateway.InspectProjectAssetsAsync(
