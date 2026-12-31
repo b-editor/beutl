@@ -54,6 +54,10 @@ public partial class Scene
     private Uri? GetMediaFingerprintFileUri()
         => Uri is { IsFile: true } uri ? UriHelper.CreateFromPath(MediaFingerprintFile.GetPath(uri.LocalPath)) : null;
 
+    // What an export of this copy draws where that is not all of it; null otherwise. Start and Duration stay as they are for a scene that shows itself,
+    // and for expressions.
+    internal TimeRange? ExportedPart { get; set; }
+
     // What the scene remembers of the source files whose parts are elements, so that a deleted part is not made again.
     internal SourcePartMemory SourceParts { get; } = new();
 

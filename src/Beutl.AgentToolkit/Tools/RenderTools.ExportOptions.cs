@@ -71,7 +71,7 @@ public sealed partial class RenderTools
         };
     }
 
-    // Leaves of the snapshot only the part that is exported, as the export panel does with its range. The times count from the start of
+    // Tells the snapshot which part of it is exported, as the export panel does with its range. The times count from the start of
     // the scene, as those of check_scene and measure_audio_loudness do.
     // Returns that part, or null for all of the scene.
     private static TimeRange? LimitToExportedPart(Scene snapshot, double? startSeconds, double? durationSeconds)
@@ -101,9 +101,8 @@ public sealed partial class RenderTools
         MediaTime stop = durationSeconds is { } seconds && seconds < sceneSeconds ? start + ToFrames(seconds) : end;
         if (stop > end) stop = end;
         if (stop <= start) stop = start + frame;
-        snapshot.Start.Value = start;
-        snapshot.Duration.Value = stop - start;
-        return new TimeRange(start, stop - start);
+        snapshot.ExportedPart = new TimeRange(start, stop - start);
+        return snapshot.ExportedPart;
 
         MediaTime ToFrames(double value) => MediaTime.FromSeconds(value).RoundToFrame(rate, MidpointRounding.AwayFromZero);
     }

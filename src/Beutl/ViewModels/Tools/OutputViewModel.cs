@@ -261,11 +261,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         ExportChapter[] chapters = CollectChapters();
         // The export renders this copy, taken on the UI thread, so edits made while it runs do not reach it.
         Scene scene = SceneSnapshot.Create(Model);
-        if (Range.Value is { } range)
-        {
-            scene.Start.Value = range.Start;
-            scene.Duration.Value = range.Duration;
-        }
+        scene.ExportedPart = Range.Value;
 
         // Collect sources on the UI thread and check File.Exists and that decoders open them off-thread; scan the range export renders.
         IReadOnlyList<ExportSourceValidator.ExportSourceFile> referencedSources =

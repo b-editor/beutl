@@ -16,8 +16,11 @@ internal static class ExportRange
     public static TimeRange From(Scene scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        return From(scene, new TimeRange(scene.Start.Value, scene.Duration.Value));
+        return From(scene, PartOf(scene));
     }
+
+    // As it was chosen: all of the scene, or the part that this copy is exported for.
+    public static TimeRange PartOf(Scene scene) => scene.ExportedPart ?? new TimeRange(scene.Start.Value, scene.Duration.Value);
 
     public static TimeRange From(Scene scene, TimeRange range)
     {

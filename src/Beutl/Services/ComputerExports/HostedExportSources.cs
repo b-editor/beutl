@@ -87,8 +87,7 @@ internal sealed class OwnScene(HostedExportSettings settings, SceneSnapshot.Scen
     public override (Scene Scene, FontManager Fonts) Open(FontManager fonts)
     {
         Scene scene = SceneSnapshot.Materialize(capture);
-        TimeRange exported = GetRange(scene, range);
-        (scene.Start.Value, scene.Duration.Value) = (exported.Start, exported.Duration);
+        scene.ExportedPart = GetRange(scene, range);
         // Its project can be closed meanwhile, and takes its own along.
         FontManager own = fonts.Fork();
         own.LoadProjectFonts(capture.Project);
