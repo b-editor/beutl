@@ -1,13 +1,18 @@
 ﻿using System.Globalization;
 using System.Reactive.Linq;
 using System.Reflection;
+using System.Text;
+using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Configuration;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
@@ -176,9 +181,9 @@ public sealed class PlacedSceneInputTests
             Assert.That(host.Placement.InputValues, Is.Empty);
             Assert.That(host.IsMarked("Bar width"), Is.False);
             Assert.That(host.History.UndoCount, Is.EqualTo(steps));
-            Assert.That(host.NumberOf("Bar width"), Is.SameAs(field));
         });
 
+        field = host.NumberOf("Bar width");
         field.SetCurrentValueAndGetCoerced(180);
         field.SetValue(100, 180);
         host.Render();
@@ -1525,6 +1530,431 @@ public sealed class PlacedSceneInputTests
             host.Render();
             AssertBaseline($"{form}: after final undo of another edit");
         }
+    }
+
+    // A dismissed preview leaves nothing behind: what follows it gives the same placement, frame and field as without the
+    // preview, or, after a step that was committed during the preview, as that step left them.
+    [AvaloniaTest]
+    public async Task What_follows_a_dismissed_preview_goes_as_if_there_had_been_none()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Bar size", host.Bar.Width, host.Bar.Height);
+        var sceneValue = (RectShape)input.Holder.Value!;
+        sceneValue.Width.SetKeyFrameAnimation(Movement((0, 100), (4, 500)));
+        sceneValue.Height.SetKeyFrameAnimation(Movement((0, 40), (4, 440)));
+        host.AddInput("Bar opacity", host.Bar.Opacity);
+        Element other = (await TestShell.AddElementAsync(
+            host.Editor, () => new RectShape(), MediaTime.FromSeconds(6), MediaTime.FromSeconds(1), 5)).Elements.Single();
+        int runs = 0;
+        string running = "";
+
+        // Selecting another element and then this one again makes a new panel, in which only an edit of the field says
+        // something new, and an element at 0 s moves no keyframes, for which an edit of the field stands. A value that has
+        // every property is edited where it is, and an unusable one only has to come back in its place.
+        string[] follows = ["undo", "another edit", "edit of the same field"];
+        (string Form, int Start, string Panel, string[] Follows)[] cases =
+        [
+            .. from form in new[] { "none", "width", "height", "reversed" }
+               from run in new (int Start, string Panel, string[] Follows)[]
+               {
+                   (1, "open", follows),
+                   // Without its panel, the field takes no edit.
+                   (1, "other element", follows[..2]),
+                   (1, "other and back", follows[2..]),
+                   (0, "open", follows[2..]),
+               }
+               select (form, run.Start, run.Panel, run.Follows),
+            ("unusable before", 1, "open", follows[1..2]),
+            ("complete", 1, "open", follows[2..]),
+        ];
+        List<string> failures = [];
+        foreach ((string form, int start, string panel, string[] after) in cases)
+        {
+            string? committed = null;
+            foreach (string follow in after)
+            {
+                string context = $"{form}, element at {start} s, panel {panel}, then {follow}";
+                try
+                {
+                    string[] without = Run(form, start, panel, follow, preview: false, commit: false, dismiss: false);
+                    Check(context, without, Run(form, start, panel, follow, preview: true, commit: false, dismiss: true));
+
+                    // With a step committed during the preview, taking back what follows gives what that step left.
+                    committed ??= Run(form, start, panel, null, preview: true, commit: true, dismiss: false)[0];
+                    string[] expected =
+                    [
+                        .. without.Select((state, i) => (follow == "undo" ? i == 1 : i is 2 or 4) ? committed : state)
+                    ];
+                    Check($"{context}, with a step during the preview", expected,
+                        Run(form, start, panel, follow, preview: true, commit: true, dismiss: true));
+                }
+                catch (Exception ex)
+                {
+                    failures.Add($"{context} ({running}): {ex.Message}");
+                }
+            }
+        }
+
+        Assert.That(failures, Is.Empty, $"{failures.Count} combinations differ, such as:\n{string.Join('\n', failures.Take(20))}");
+
+        void Check(string context, string[] expected, string[] actual)
+        {
+            for (int i = 0; i < expected.Length; i++)
+            {
+                if (actual[i] == expected[i]) continue;
+
+                int at = 0;
+                while (at < Math.Min(expected[i].Length, actual[i].Length) && expected[i][at] == actual[i][at]) at++;
+                string Cut(string state) => state[Math.Max(0, at - 30)..Math.Min(state.Length, at + 60)];
+                failures.Add($"{context}: state {i} is '{Cut(actual[i])}', not '{Cut(expected[i])}'");
+                return;
+            }
+        }
+
+        // The states of one run: after the preview and what the panel does then, and after each step that follows.
+        string[] Run(string form, int start, string panel, string? follow, bool preview, bool commit, bool dismiss)
+        {
+            running = $"preview {preview}, commit {commit}, dismiss {dismiss}";
+            host.Tab.Element.Value = null;
+            host.Render();
+            host.Element.Start.Value = MediaTime.FromSeconds(start);
+            host.Placement.InputValues.Clear();
+            if (form == "unusable before")
+                host.Placement.InputValues.Add(new SceneInputValue { InputId = { Value = input.Id.Value } });
+            if (form != "none")
+            {
+                var holder = new RectShape();
+                holder.Width.SetKeyFrameAnimation(Movement((0, 111), (4, 311)));
+                holder.Height.SetKeyFrameAnimation(Movement((0, 77), (4, 277)));
+                var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = holder } };
+                value.PropertyNames.AddRange(form switch
+                {
+                    "height" => ["Height"],
+                    "reversed" => ["Height", "Width"],
+                    "complete" => ["Width", "Height"],
+                    _ => ["Width"],
+                });
+                host.Placement.InputValues.Add(value);
+            }
+
+            host.History.Commit("setup");
+            host.History.Clear();
+            // A step that leaves the placement alone, for an undo right after the preview to take back.
+            host.Element.Name.Value = $"run {++runs}";
+            host.History.Commit("before");
+            host.Tab.Element.Value = host.Element;
+            host.Seek(start + 1);
+
+            if (preview)
+            {
+                CombinedEditorViewModel<float, Size, (float, float)> field = Field();
+                Size held = field.GetEditingValue();
+                foreach (float more in new[] { 50f, 100f })
+                {
+                    field.SetCurrentValueAndGetCoerced(new Size(held.Width, held.Height + more), relative: false);
+                    host.Render();
+                }
+
+                if (commit)
+                {
+                    host.Element.Name.Value = $"during {runs}";
+                    host.History.Commit("during");
+                }
+
+                if (dismiss)
+                {
+                    field.SetValue(held, held);
+                    host.Render();
+                }
+            }
+
+            if (panel != "open")
+            {
+                host.Tab.Element.Value = other;
+                host.Render();
+            }
+
+            if (panel == "other and back")
+            {
+                host.Tab.Element.Value = host.Element;
+                host.Render();
+            }
+
+            List<string> states = [Seen(start)];
+            if (follow is null) return [.. states];
+
+            if (follow == "undo")
+            {
+                host.History.Undo();
+                host.Render();
+                states.Add(Seen(start));
+                return [.. states];
+            }
+
+            if (follow == "edit of the same field")
+            {
+                CombinedEditorViewModel<float, Size, (float, float)> field = Field();
+                Size shown = field.GetEditingValue();
+                field.SetValue(shown, new Size(shown.Width + 7, 70));
+            }
+            else if (panel == "other element")
+            {
+                host.Element.Name.Value = $"after {runs}";
+                host.History.Commit("after");
+            }
+            else
+            {
+                NumberEditorViewModel<float> opacity = host.NumberOf("Bar opacity");
+                opacity.SetValue(opacity.Value.Value, 50);
+            }
+
+            host.Render();
+            states.Add(Seen(start));
+            foreach (bool redo in new[] { false, true, false })
+            {
+                _ = redo ? host.History.Redo() : host.History.Undo();
+                host.Render();
+                running = $"preview {preview}, commit {commit}, dismiss {dismiss}, state {states.Count}";
+                states.Add(Seen(start));
+            }
+
+            return [.. states];
+        }
+
+        CombinedEditorViewModel<float, Size, (float, float)> Field()
+            => (CombinedEditorViewModel<float, Size, (float, float)>)host.Field("Bar size");
+
+        // The frame and the field at two times, and the placement as the project saves it, without the Ids that each run
+        // makes anew.
+        string Seen(int start)
+        {
+            var seen = new StringBuilder();
+            foreach (double time in new[] { start + 2.5, start + 1.0 })
+            {
+                host.Seek(time);
+                seen.Append($"frame {host.ShownSize(host.Placement)} ");
+                if (ReferenceEquals(host.Tab.Element.Value, host.Element))
+                    seen.Append($"field {ShownSize(host.Field("Bar size"))} marked {host.IsMarked("Bar size")} ");
+            }
+
+            JsonObject saved = CoreSerializer.SerializeToJsonObject(host.Placement);
+            RemoveIds(saved);
+            return seen.Append(saved.ToJsonString()).ToString();
+        }
+
+        static void RemoveIds(JsonNode? node)
+        {
+            if (node is JsonObject obj)
+            {
+                obj.Remove(nameof(CoreObject.Id));
+                foreach ((_, JsonNode? member) in obj)
+                    RemoveIds(member);
+            }
+            else if (node is JsonArray array)
+            {
+                foreach (JsonNode? item in array)
+                    RemoveIds(item);
+            }
+        }
+    }
+
+    // A picker's old value can be the one it previewed last. Confirming the one it began with then commits, after the
+    // preview has ended.
+    [AvaloniaTest]
+    public async Task A_confirmation_of_the_value_that_a_preview_began_with_leaves_it_to_the_scene()
+    {
+        using Host host = await Host.OpenAsync();
+        host.AddInput("Bar width", host.Bar.Width);
+        NumberEditorViewModel<float> field = host.NumberOf("Bar width");
+
+        field.SetCurrentValueAndGetCoerced(180);
+        field.SetValue(180, 100);
+        host.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Is.Empty);
+            Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(100));
+            Assert.That(host.IsMarked("Bar width"), Is.False);
+        });
+
+        host.NumberOf("Bar width").SetValue(100, 170);
+        host.Render();
+        Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(170));
+    }
+
+    [AvaloniaTest]
+    public async Task Dismissing_repeated_previews_keeps_the_focus_and_leaves_the_next_editor_ready()
+    {
+        using Host host = await Host.OpenAsync();
+        host.AddInput("Width", host.Bar.Width);
+        TextBox Box() => host.Control("Width").GetVisualDescendants().OfType<TextBox>()
+            .Single(box => box.Name == "PART_InnerTextBox");
+        Assert.That(Box().Focus(), Is.True);
+        // A drag confirms the preview it ends where it began, and Escape or capture loss can end it unconfirmed.
+        foreach (bool confirmed in new[] { false, true })
+        {
+            NumberEditorViewModel<float> field = host.NumberOf("Width");
+            field.SetCurrentValueAndGetCoerced(180);
+            field.SetCurrentValueAndGetCoerced(100);
+            field.EndPreview(confirmed);
+            host.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(host.Placement.InputValues, Is.Empty, $"confirmed={confirmed}");
+                Assert.That(Box().IsFocused, Is.True, $"confirmed={confirmed}");
+            });
+        }
+
+        host.NumberOf("Width").SetValue(100, 170);
+        host.Render();
+        Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(170));
+    }
+
+    // Typing a value back and moving on to the next number dismisses the preview. The focus stays on that number.
+    [AvaloniaTest]
+    public async Task A_value_typed_back_leaves_the_focus_on_the_number_that_Tab_moved_to()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Bar size", host.Bar.Width, host.Bar.Height);
+        var sceneValue = (RectShape)input.Holder.Value!;
+        sceneValue.Width.Value = 100;
+        sceneValue.Height.Value = 40;
+        host.History.Commit("test setup");
+        host.Render();
+        int steps = host.History.UndoCount;
+
+        TextBox Box(string part) => host.Control("Bar size").GetVisualDescendants().OfType<TextBox>()
+            .Single(box => box.Name == part);
+        void Type(TextBox box, params string[] texts)
+        {
+            foreach (string text in texts)
+            {
+                box.SelectAll();
+                host.Window.KeyTextInput(text);
+                host.Render();
+            }
+        }
+        void Press(Key key, PhysicalKey physical)
+        {
+            host.Window.KeyPress(key, RawInputModifiers.None, physical, null);
+            host.Render();
+        }
+
+        Assert.That(Box("PART_InnerFirstTextBox").Focus(), Is.True);
+        Type(Box("PART_InnerFirstTextBox"), "180", "100");
+        Press(Key.Tab, PhysicalKey.Tab);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Is.Empty);
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps));
+            Assert.That(Box("PART_InnerSecondTextBox").IsFocused, Is.True);
+        });
+
+        // The field that takes its place dismisses a preview the same way, and keeps what is typed after that.
+        Type(Box("PART_InnerSecondTextBox"), "90", "40");
+        Press(Key.Tab, PhysicalKey.Tab);
+        Assert.That(host.Placement.InputValues, Is.Empty);
+
+        Assert.That(Box("PART_InnerFirstTextBox").Focus(), Is.True);
+        Type(Box("PART_InnerFirstTextBox"), "200");
+        Press(Key.Enter, PhysicalKey.Enter);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Has.Count.EqualTo(1));
+            Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(200, 40)));
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps + 1));
+        });
+    }
+
+    // A drag that comes back to where it began dismisses its preview, and so does the next one on the field that takes its
+    // place.
+    [AvaloniaTest]
+    public async Task A_drag_that_returns_leaves_the_next_field_ready_for_the_next_drag()
+    {
+        using Host host = await Host.OpenAsync();
+        // A headless pointer moves no real one, whose movement a locked drag would follow.
+        var config = new GlobalConfiguration();
+        config.EditorConfig.EnablePointerLockInProperty.Value = false;
+        ControlConfiguration.SetConfiguration(host.Window, config);
+        host.AddInput("Bar width", host.Bar.Width);
+        int presses = 0;
+
+        void Drag(double release)
+        {
+            Avalonia.Controls.TextBlock name = host.Control("Bar width").GetVisualDescendants()
+                .OfType<Avalonia.Controls.TextBlock>().Single(text => text.Name == "PART_HeaderTextBlock");
+            // A second press at the same place would make a double click.
+            Avalonia.Point from = Avalonia.VisualExtensions.TranslatePoint(
+                name, new Avalonia.Point(2 + 6 * (presses++ % 2), name.Bounds.Height / 2), host.Window)!.Value;
+            host.Window.MouseDown(from, MouseButton.Left);
+            // The drag begins where the pointer is once it has moved a few pixels, so it comes back to the first of these.
+            foreach (double moved in new[] { 4, 40, release })
+            {
+                host.Window.MouseMove(from + new Avalonia.Point(moved, 0), RawInputModifiers.LeftMouseButton);
+                // Moves that are not handled in turn reach the editor as one.
+                host.Render();
+            }
+
+            host.Window.MouseUp(from + new Avalonia.Point(release, 0), MouseButton.Left);
+            host.Render();
+        }
+
+        for (int i = 0; i < 2; i++)
+        {
+            Drag(release: 4);
+            Assert.Multiple(() =>
+            {
+                Assert.That(host.Placement.InputValues, Is.Empty, $"drag {i}");
+                Assert.That(host.ShownWidth(host.Placement), Is.EqualTo(100), $"drag {i}");
+                Assert.That(host.IsMarked("Bar width"), Is.False, $"drag {i}");
+            });
+        }
+
+        Drag(release: 30);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Has.Count.EqualTo(1));
+            Assert.That(host.ShownWidth(host.Placement), Is.GreaterThan(100));
+            Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(host.ShownWidth(host.Placement)));
+        });
+    }
+
+    // Escape closes a picker on the color it opened with, which dismisses the preview. The focus stays in the field.
+    [AvaloniaTest]
+    public async Task A_picker_closed_on_the_color_it_opened_with_leaves_the_focus_in_the_field()
+    {
+        using Host host = await Host.OpenAsync();
+        host.AddInput("Bar color", ((SolidColorBrush)host.Bar.Fill.Value!).Color);
+        Button open = host.Control("Bar color").GetVisualDescendants().OfType<Button>()
+            .Single(button => button.Name == "PART_ColorPickerButton");
+        Avalonia.Point center = HeadlessTestHelpers.Center(open, host.Window);
+        host.Window.MouseMove(center);
+        TimelineTestHost.WaitForHitTest(host.Window, open, center);
+        HeadlessTestHelpers.Click(open);
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            host.Render();
+            return host.Window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>().Any();
+        }, message: "The picker did not open.");
+        var picker = (SimpleColorPicker)host.Window.GetVisualDescendants()
+            .OfType<DraggablePickerFlyoutPresenter>().Single().Content!;
+        var opened = picker.Color;
+
+        picker.Color = Avalonia.Media.Colors.Lime;
+        host.Render();
+        Assert.That(host.Placement.InputValues, Has.Count.EqualTo(1), "The pick is previewed.");
+
+        picker.Color = opened;
+        host.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        host.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Is.Empty);
+            var focused = host.Window.FocusManager?.GetFocusedElement() as Avalonia.Visual;
+            Assert.That(focused?.GetVisualAncestors().Contains(host.Control("Bar color")), Is.True, $"focus on {focused}");
+        });
     }
 
     [AvaloniaTest]

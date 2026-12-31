@@ -52,7 +52,7 @@ internal sealed class PlacedSceneInput : IDisposable
         UpdateWatchedValues();
     }
 
-    // Raised when Value starts or ends to be the placement's own.
+    // Raised when Value starts to be the placement's own, by an edit or Keep.
     public event EventHandler? IsChangedChanged;
 
     // Raised when Value is another object, or the holder of it is.
@@ -89,8 +89,8 @@ internal sealed class PlacedSceneInput : IDisposable
 
         SceneInputValue value = Value;
         SceneInputValue? covered = _replacedCovered;
-        SceneInputValue expected = CreateContents(covered);
-        if (!JsonNode.DeepEquals(Describe(value), Describe(expected)))
+        SceneInputValue draft = CreateCopy(covered);
+        if (!JsonNode.DeepEquals(Describe(value), Describe(draft)))
         {
             ClearRestore();
             return;
@@ -100,7 +100,6 @@ internal sealed class PlacedSceneInput : IDisposable
         _isKeeping = true;
         try
         {
-            value.DraftFor = _placement;
             _placement.InputValues.Remove(value);
             if (covered is not null)
             {
@@ -108,7 +107,6 @@ internal sealed class PlacedSceneInput : IDisposable
                     _placement.InputValues.Insert(Math.Min(index, _placement.InputValues.Count), item);
             }
 
-            // The dismissed copy stays detached: a root again would keep an expression that read it alive.
             SetCovered(covered);
             ClearRestore();
         }
@@ -118,7 +116,10 @@ internal sealed class PlacedSceneInput : IDisposable
         }
 
         UpdateWatchedValues();
-        IsChangedChanged?.Invoke(this, EventArgs.Empty);
+        // The history can write to the dismissed copy again, so nothing uses it any more: it stays out of the placement
+        // without a root, and the field takes a new draft.
+        Value = draft;
+        Replaced?.Invoke(this, EventArgs.Empty);
     }
 
     // Follows what the placement has now, as after an undo.
@@ -284,28 +285,6 @@ internal sealed class PlacedSceneInput : IDisposable
 
     private SceneInputValue CreateCopy(SceneInputValue? covered)
     {
-        SceneInputValue copy = CreateContents(covered);
-        CopyRoot.Hold(copy, _placement);
-        // An edit can still come after the row is gone, as when a property to link to is picked elsewhere.
-        // Writes replayed by history target a dismissed copy too: reset it to what it shows rather than keeping it.
-        copy.Edited += (_, _) =>
-        {
-            if (_takesSceneValue) return;
-
-            if (HistoryReplay.IsReplaying)
-            {
-                if (copy.DraftFor is not null && ReferenceEquals(copy, Value))
-                    TakeValue(copy, _covered, copyPlacement: _covered is not null);
-                return;
-            }
-
-            Keep(copy);
-        };
-        return copy;
-    }
-
-    private SceneInputValue CreateContents(SceneInputValue? covered)
-    {
         var copy = new SceneInputValue { InputId = { Value = Input.Id.Value }, DraftFor = _placement };
         copy.PropertyNames.AddRange(Input.PropertyNames);
         if (Input.GetValueProperties() is [var first, ..])
@@ -318,6 +297,12 @@ internal sealed class PlacedSceneInput : IDisposable
         }
 
         TakeValue(copy, covered, copyPlacement: covered is not null);
+        CopyRoot.Hold(copy, _placement);
+        // An edit can still come after the row is gone, as when a property to link to is picked elsewhere.
+        copy.Edited += (_, _) =>
+        {
+            if (!_takesSceneValue) Keep(copy);
+        };
         return copy;
     }
 

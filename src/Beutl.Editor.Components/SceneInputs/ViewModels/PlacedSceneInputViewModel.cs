@@ -1,4 +1,5 @@
-﻿using Beutl.Api.Services;
+﻿using Avalonia.Threading;
+using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
@@ -18,6 +19,7 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
     private readonly SerialDisposable _preview = new();
     private bool _isPreviewing;
     private bool _keptByPreview;
+    private bool _releases;
     private bool _isDraft;
 
     public PlacedSceneInputViewModel(IScenePlacement placement, Scene scene, SceneInput input, IServiceProvider services)
@@ -103,7 +105,15 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
             if (previewing || !_keptByPreview) return;
 
             _keptByPreview = false;
-            _input.ReleaseUnchanged();
+            _releases = true;
+            try
+            {
+                _input.ReleaseUnchanged();
+            }
+            finally
+            {
+                _releases = false;
+            }
         });
         return editor;
     }
@@ -117,7 +127,19 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
     private void OnReplaced(object? sender, EventArgs e)
     {
         UpdateIsChanged();
-        ReplaceEditor();
+        if (!_releases)
+        {
+            ReplaceEditor();
+            return;
+        }
+
+        // The editor that ends its preview is still at work, as in a commit after it, which reads its services, so the new
+        // one comes once that is done.
+        PropertyEditorViewModel? ending = Editor;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (ReferenceEquals(Editor, ending)) ReplaceEditor(passesFocus: true);
+        });
     }
 
     // Notifies also when only the draft status changed, which keeps IsChanged true for a partial or reordered value.
@@ -135,10 +157,12 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
 
     private void OnNameChanged(object? sender, PropertyValueChangedEventArgs<string> e) => ReplaceEditor();
 
-    private void ReplaceEditor()
+    private void ReplaceEditor(bool passesFocus = false)
     {
         PropertyEditorViewModel? previous = Editor;
         Editor = CreateEditor();
+        // Before the row changes, while the old field is there: the focus stays in it, as with an editor that is kept.
+        if (passesFocus && Editor is not null) previous?.PassFocus?.Invoke(Editor);
         EditorReplaced?.Invoke(this, previous);
     }
 }

@@ -240,6 +240,10 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // The editor this one shows a component of, when this one's menu unseparates them.
     internal PropertyEditorViewModel? SeparatedFrom { get; set; }
 
+    // Passes the keyboard focus in the field of this editor on to that of the editor that is to take its place in the row.
+    // The host that makes the control sets it.
+    internal Action<PropertyEditorViewModel>? PassFocus { get; set; }
+
     // The editor whose property's links end at this one's, when this editor takes its place in the row. The row keeps
     // that editor's name, expression, markers and path; the value, the keyframes and the default are this one's.
     internal PropertyEditorViewModel? LinkedFrom
@@ -805,6 +809,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         _parentServices = null;
         _propertyEditorControlHost = null;
         SeparatedFrom = null;
+        PassFocus = null;
         _element = null;
         _scene = null;
         PropertyAdapter = null!;

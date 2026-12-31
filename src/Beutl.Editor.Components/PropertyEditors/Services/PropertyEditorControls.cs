@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Api.Services;
 using Beutl.Controls.PropertyEditors;
@@ -102,6 +103,8 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
     {
         if (control is PropertyEditor editor && context is PropertyEditorViewModel viewModel)
             BindState(editor, viewModel);
+        if (context is PropertyEditorViewModel field)
+            field.PassFocus = next => PassFocus(control, field, next);
 
         if (control is IPropertyEditorContextVisitor visitor)
             context.Accept(visitor);
@@ -110,6 +113,35 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
             connect(context, control);
         else
             (context as PropertyEditorViewModel)?.TryConnect(control);
+    }
+
+    // The keyboard focus in the field of previous goes to the same part of the field of next, which takes its place.
+    private static void PassFocus(Control control, PropertyEditorViewModel previous, PropertyEditorViewModel next)
+    {
+        if (control.FindAncestorOfType<ItemsControl>() is not { } fields
+            || fields.ContainerFromItem(previous) is not { IsKeyboardFocusWithin: true } field
+            || TopLevel.GetTopLevel(field)?.FocusManager?.GetFocusedElement() is not Control focused)
+        {
+            return;
+        }
+
+        string? name = focused.Name;
+        int index = FocusableParts(field).IndexOf(focused);
+        // What Tab selected stays selected, so that typing still replaces it.
+        (int, int)? selection = focused is TextBox text ? (text.SelectionStart, text.SelectionEnd) : null;
+        // Once the field of next is built.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (fields.ContainerFromItem(next) is not { } replacement) return;
+
+            List<Control> parts = FocusableParts(replacement);
+            Control? part = parts.Find(candidate => name is not null && candidate.Name == name) ?? parts.ElementAtOrDefault(index);
+            if (part?.Focus() == true && part is TextBox box && selection is { } kept)
+                (box.SelectionStart, box.SelectionEnd) = kept;
+        }, DispatcherPriority.Loaded);
+
+        static List<Control> FocusableParts(Control field)
+            => [.. field.GetVisualDescendants().OfType<Control>().Where(part => part.Focusable && part.IsEffectivelyVisible)];
     }
 
     // A context made elsewhere, such as by a test, gets the built-in editor of its property.
