@@ -278,6 +278,12 @@
   <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
     <value>Impedisce di ridimensionare gli elementi della timeline oltre la durata originale del media</value>
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>Soglia dei segni di distorsione (dB)</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>La timeline segna in rosso i punti in cui l'audio supera 0 dB di più di questo valore.</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>Mostra per impostazione predefinita le miniature nella timeline</value>
   </data>

@@ -1,4 +1,5 @@
 ﻿using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.PreviewSettingsTab.Models;
 using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 
 namespace Beutl.ViewModels.SettingsPages;
@@ -94,6 +95,7 @@ internal static class SettingsSearchIndex
                 },
                 new(SettingsStrings.ClampResizeToOriginalLength, SettingsStrings.ClampResizeToOriginalLength_Description),
                 new(SettingsStrings.ShowTimelineThumbnailsByDefault, SettingsStrings.ShowTimelineThumbnailsByDefault_Description),
+                new(SettingsStrings.ClippingMarkThreshold, SettingsStrings.ClippingMarkThreshold_Description),
                 new(SettingsStrings.TimelineLayerSize)
                 {
                     Choices =
@@ -151,6 +153,7 @@ internal static class SettingsSearchIndex
                         Strings.PreviewGuide_Diagonals,
                         Strings.PreviewGuide_CustomGrid,
                         Strings.PreviewGuide_AspectRatio,
+                        .. AppSafeArea.All.Select(area => area.DisplayName),
                     ],
                 },
                 new(Strings.PreviewGuide_Color),

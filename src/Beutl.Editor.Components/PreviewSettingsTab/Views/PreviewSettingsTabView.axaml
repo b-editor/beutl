@@ -123,6 +123,9 @@
                                 <DataTemplate x:DataType="viewModel:PreviewGuideKindItem">
                                     <pe:BooleanEditor EditorStyle="Field"
                                                       Header="{CompiledBinding DisplayName}"
+                                                      IsEnabled="{CompiledBinding IsAvailable.Value}"
+                                                      ToolTip.ShowOnDisabled="True"
+                                                      ToolTip.Tip="{CompiledBinding ToolTip.Value}"
                                                       Value="{CompiledBinding IsChecked.Value}" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

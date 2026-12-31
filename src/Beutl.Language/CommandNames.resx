@@ -272,6 +272,9 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>Change Transition Duration</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>Lower volume</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Change Track Matte</value>
   </data>

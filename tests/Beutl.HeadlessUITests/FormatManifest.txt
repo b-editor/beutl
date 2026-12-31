@@ -60,7 +60,7 @@ Beutl.Utilities
   abstract
 [Beutl.Configuration]:EditorConfig
   sealed
-  keys: AutoAdjustSceneDuration, AutoUnloadIdleProject, ClampResizeToOriginalLength, DefaultProjectDirectory, DisplayPeakLuminance, EnablePointerLockInProperty, FileDoubleClickAction, FrameCacheColorType, FrameCacheMaxSize, FrameCacheScale, IdleUnloadTimeoutMinutes, IsFrameCacheEnabled, IsNodeCacheEnabled, IsOnionSkinEnabled, IsPreviewCheckerboardEnabled, IsPreviewGuideEnabled, IsRippleEnabled, IsTimelineSnapEnabled, IsViewport3DSnapEnabled, LastMediaDirectory, LibraryTabDisplayModes, NodeCacheMaxPixels, NodeCacheMinPixels, OnionSkinNextCount, OnionSkinNextOpacity, OnionSkinPrevCount, OnionSkinPrevOpacity, PreviewGuideAspectRatios, PreviewGuideColor, PreviewGuideGridColumns, PreviewGuideGridRows, PreviewGuideKinds, PreviewGuideOpacity, PreviewSourceMode, SeekOnTimelineClick, SharedMediaFolders, ShowMotionPath, ShowPreviewBar, ShowTimelineThumbnailsByDefault, SwapTimelineScrollDirection, TimeDisplayFormat, TimelineAutoScrollMode, TimelineLayerSize, ToneMappingExposure, ToneMappingMode, UseHdrPreview, Viewport3DRotateSnapStep, Viewport3DScaleSnapStep, Viewport3DTranslateSnapStep
+  keys: AutoAdjustSceneDuration, AutoUnloadIdleProject, ClampResizeToOriginalLength, ClippingMarkThreshold, DefaultProjectDirectory, DisplayPeakLuminance, EnablePointerLockInProperty, FileDoubleClickAction, FrameCacheColorType, FrameCacheMaxSize, FrameCacheScale, IdleUnloadTimeoutMinutes, IsFrameCacheEnabled, IsNodeCacheEnabled, IsOnionSkinEnabled, IsPreviewCheckerboardEnabled, IsPreviewGuideEnabled, IsRippleEnabled, IsTimelineSnapEnabled, IsViewport3DSnapEnabled, LastMediaDirectory, LibraryTabDisplayModes, NodeCacheMaxPixels, NodeCacheMinPixels, OnionSkinNextCount, OnionSkinNextOpacity, OnionSkinPrevCount, OnionSkinPrevOpacity, PreviewGuideAspectRatios, PreviewGuideColor, PreviewGuideGridColumns, PreviewGuideGridRows, PreviewGuideKinds, PreviewGuideOpacity, PreviewSourceMode, SeekOnTimelineClick, SharedMediaFolders, ShowMotionPath, ShowPreviewBar, ShowTimelineThumbnailsByDefault, SwapTimelineScrollDirection, TimeDisplayFormat, TimelineAutoScrollMode, TimelineLayerSize, ToneMappingExposure, ToneMappingMode, UseHdrPreview, Viewport3DRotateSnapStep, Viewport3DScaleSnapStep, Viewport3DTranslateSnapStep
 [Beutl.Configuration]:ExtensionConfig
   sealed
   keys: DecoderPriority, EditorExtensions
@@ -1835,6 +1835,9 @@ Beutl.Utilities
   Diagonals = 16
   CustomGrid = 32
   AspectRatio = 64
+  TikTok = 128
+  InstagramReels = 256
+  YouTubeShorts = 512
 [Beutl.Configuration]:PreviewSourceMode
   numbers
   PreferProxy = 0

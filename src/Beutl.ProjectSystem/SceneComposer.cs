@@ -243,6 +243,15 @@ public sealed class SceneComposer : Composer
         return result;
     }
 
+    // Closes the files that were read, for a composer that waits for the next edit. It still counts the edits.
+    internal void ReleaseSources()
+    {
+        DiscardInputBuffer();
+        _nextOutputTime = null;
+        InvalidateCache();
+        _compositor.ReleaseResources();
+    }
+
     protected override void OnDispose(bool disposing)
     {
         if (disposing)
