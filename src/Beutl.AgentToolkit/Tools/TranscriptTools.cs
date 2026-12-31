@@ -388,8 +388,11 @@ public sealed class TranscriptTools(
                 {
                     // A session that has gone on to another scene has let go of the history of this one, whose subtitles still follow.
                     using HistoryManager? own = current == scene ? null : new HistoryManager(new OperationSequenceGenerator());
-                    CreateEditor(scene, own ?? history).RecordAgain(project, before);
-                    return (true, true);
+                    return Edit(scene, own ?? history, CommandNames.TranscribeAgain, (_, editor) =>
+                    {
+                        editor.RecordAgain(project, before);
+                        return (true, true);
+                    }, CancellationToken.None);
                 }, CancellationToken.None).ConfigureAwait(false);
                 return;
             }
@@ -400,29 +403,32 @@ public sealed class TranscriptTools(
         }
     }
 
-    // One undo step, or nothing when a part of it cannot be done.
     private ValueTask<T> EditAsync<T>(
         IEditingSession session, string name, Func<Scene, TranscriptEditor, (bool Changed, T Response)> edit, CancellationToken cancellationToken)
-        => MutateSceneAsync(session, (scene, history) =>
-        {
-            (bool Changed, T Response) result = default;
-            try
-            {
-                history.ExecuteInTransaction(() =>
-                {
-                    Action? validate = scene.HasTransitions ? CaptureLockedTransitionValidation(scene) : null;
-                    result = edit(scene, CreateEditor(scene, history));
-                    if (result.Changed) validate?.Invoke();
-                }, name, cancellationToken: cancellationToken);
-            }
-            catch (InvalidOperationException ex)
-            {
-                // Something that is linked is locked, or would be left with less than a frame.
-                throw ReconcileException.Rejected(ex.Message);
-            }
+        => MutateSceneAsync(session, (scene, history) => Edit(scene, history, name, edit, cancellationToken), cancellationToken);
 
-            return result;
-        }, cancellationToken);
+    // One undo step, or nothing when a part of it cannot be done.
+    private (bool Changed, T Response) Edit<T>(
+        Scene scene, HistoryManager history, string name, Func<Scene, TranscriptEditor, (bool Changed, T Response)> edit, CancellationToken cancellationToken)
+    {
+        (bool Changed, T Response) result = default;
+        try
+        {
+            history.ExecuteInTransaction(() =>
+            {
+                Action? validate = scene.HasTransitions ? CaptureLockedTransitionValidation(scene) : null;
+                result = edit(scene, CreateEditor(scene, history));
+                if (result.Changed) validate?.Invoke();
+            }, name, cancellationToken: cancellationToken);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Something that is linked is locked, or would be left with less than a frame.
+            throw ReconcileException.Rejected(ex.Message);
+        }
+
+        return result;
+    }
 
     private TranscriptEditor CreateEditor(Scene scene, HistoryManager history)
         => new(scene, history, transcription, templates, configuration.EditorConfig, decoders);
