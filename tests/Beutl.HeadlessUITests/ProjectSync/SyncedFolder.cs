@@ -195,7 +195,14 @@ internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncService
 
     public string? FullFolder { get; set; }
 
-    public override long? GetFreeSpace(string folder) => FullFolder is null || FullFolder == folder ? FreeSpace ?? base.GetFreeSpace(folder) : base.GetFreeSpace(folder);
+    // What happens whenever the free space is looked up, as right before files are asked for.
+    public Action? CheckingSpace { get; set; }
+
+    public override long? GetFreeSpace(string folder)
+    {
+        CheckingSpace?.Invoke();
+        return FullFolder is null || FullFolder == folder ? FreeSpace ?? base.GetFreeSpace(folder) : base.GetFreeSpace(folder);
+    }
 
     public IReadOnlyList<string> Projects { get { lock (_gate) return [.. _projects]; } }
 

@@ -142,7 +142,7 @@ internal sealed partial class ProjectSynchronizer
                 ProjectSyncProblem.Outdated => RemoteComputerProjectProblem.Outdated,
                 ProjectSyncProblem.Unreadable or ProjectSyncProblem.Failed => RemoteComputerProjectProblem.Failed,
                 _ => null,
-            }, info.Commit, _services.Threads is null ? null : ThreadMerge.GetHash(info.Threads));
+            }, info.Commit, _services.Threads is null ? null : ThreadMerge.GetHash(info.Threads), info.MessageFilesStamp);
         }
     }
 
@@ -151,7 +151,7 @@ internal sealed partial class ProjectSynchronizer
     {
         if (FindEntry(state.Id) is not { } entry) return false;
 
-        bool isKnown = false, isMerged = false;
+        bool isKnown = false, isMerged = false, isAskingAgain = false;
         Change(entry, project =>
         {
             if (!project.Partners.TryGetValue(computer.Value, out SyncedPartner? partner)) return project;
@@ -163,13 +163,20 @@ internal sealed partial class ProjectSynchronizer
             isMerged = merged is not null;
             if (merged is null && partner.State is { } last && IsSame(last, state)) return project;
 
-            return (merged is null ? project : project with { Changes = merged }).With(computer.Value, known => known with
+            return (merged is null ? project : project with { Changes = merged }).With(computer.Value, known =>
             {
-                State = state,
-                Arrived = known.Arrived is { } arrived && (merged is not null || ProjectChanges.Compare(project.Changes, arrived.Changes) is ProjectOrder.Same or ProjectOrder.Newer)
-                    ? null : known.Arrived,
+                SyncedPartner heard = known with
+                {
+                    State = state,
+                    Arrived = known.Arrived is { } arrived && (merged is not null || ProjectChanges.Compare(project.Changes, arrived.Changes) is ProjectOrder.Same or ProjectOrder.Newer)
+                        ? null : known.Arrived,
+                };
+                SyncedPartner asking = heard.AskingAgain();
+                isAskingAgain = asking != heard;
+                return asking;
             });
         });
+        if (isAskingAgain) GetPartner(computer).Files.Set();
         // The other one takes this copy for one that lacks something until it hears of that, and has nothing to ask for.
         if (isMerged) Tell(entry);
         return isKnown;
@@ -726,6 +733,7 @@ internal sealed partial class ProjectSynchronizer
         {
             await partner.Files.WaitAsync(closing).ConfigureAwait(false);
             await LookAheadAsync(partner.Key).ConfigureAwait(false);
+            await TidyAsync(partner.Key).ConfigureAwait(false);
             if (FindLacking(partner.Key) is null) continue;
 
             await WaitUntilOnlineAsync(partner.Key, closing).ConfigureAwait(false);
@@ -855,7 +863,7 @@ internal sealed partial class ProjectSynchronizer
             {
                 // The project is complete without them.
                 EnsureRoom(file, media.Sum(place => GetMissing(new RemoteContentFile(place.Value, place.Key))));
-                await FetchMediaAsync(connection, entry, partner.Key, media, known, Show, size => done += size).ConfigureAwait(false);
+                await FetchMediaAsync(connection, entry, partner.Key, media, known, offer.State.MessageFilesStamp, Show, size => done += size).ConfigureAwait(false);
                 isAny = true;
             }
 
@@ -892,37 +900,101 @@ internal sealed partial class ProjectSynchronizer
             throw new RemoteComputerException(RemoteComputerError.StorageFull) { Shortage = new RemoteStorageShortage(missing, Math.Max(0, space - ReservedSpace)) };
     }
 
-    // Puts the media of earlier versions where Git LFS looks for them.
+    // Puts the media of earlier versions where Git LFS looks for them, and the files of messages where their messages name them. asked is
+    // what the computer told in its offer of the files that it has got.
     private async Task FetchMediaAsync(
         RemoteComputerConnection connection, Entry entry, RemotePublicKey computer, KeyValuePair<string, RemoteContent>[] media, ILookup<string, string> known,
-        Action<long, IReadOnlyList<RemoteContentFile>> show, Action<long> finish)
+        long? asked, Action<long, IReadOnlyList<RemoteContentFile>> show, Action<long> finish)
     {
-        foreach (RemoteContent[] some in Group(media.Select(place => place.Value)))
+        bool isDone = false;
+        try
         {
-            HashSet<string> hashes = [.. some.Select(content => content.Sha256)];
-            var coming = new List<RemoteContentFile>();
-            foreach ((string path, RemoteContent content) in media.Where(place => hashes.Contains(place.Value.Sha256)))
+            foreach (RemoteContent[] some in Group(media.Select(place => place.Value)))
             {
-                var place = new RemoteContentFile(content, path) { ExistingFolder = Path.GetDirectoryName(entry.Info.File) };
-                if (File.Exists(place.PartPath) || !await TryCopyAsync(known[content.Sha256], place, _closing.Token).ConfigureAwait(false)) coming.Add(place);
+                HashSet<string> hashes = [.. some.Select(content => content.Sha256)];
+                var coming = new List<RemoteContentFile>();
+                foreach ((string path, RemoteContent content) in media.Where(place => hashes.Contains(place.Value.Sha256)))
+                {
+                    var place = new RemoteContentFile(content, path) { ExistingFolder = Path.GetDirectoryName(entry.Info.File) };
+                    if (File.Exists(place.PartPath) || !await TryCopyAsync(known[content.Sha256], place, _closing.Token).ConfigureAwait(false)) coming.Add(place);
+                }
+
+                show(0, coming);
+                try
+                {
+                    if (coming.Count > 0) await connection.ReceiveAsync(coming, new Progress(received => show(received.Done, coming)), _closing.Token).ConfigureAwait(false);
+                }
+                catch (RemoteComputerException ex) when (ex.Error == RemoteComputerError.ContentsChanged)
+                {
+                    // It has them no longer either, as after its older versions were combined, or does not have a file of a message yet.
+                    _logger.LogInformation(ex, "Another computer does not have all the media of the earlier versions of a project, or all the files of its messages.");
+                }
+
+                finish(some.Sum(content => content.Size));
             }
 
-            show(0, coming);
-            try
-            {
-                if (coming.Count > 0) await connection.ReceiveAsync(coming, new Progress(received => show(received.Done, coming)), _closing.Token).ConfigureAwait(false);
-            }
-            catch (RemoteComputerException ex) when (ex.Error == RemoteComputerError.ContentsChanged)
-            {
-                // It has them no longer either, as after its older versions were combined.
-                _logger.LogInformation(ex, "Another computer does not have all the media of the earlier versions of a project.");
-            }
-
-            finish(some.Sum(content => content.Size));
+            isDone = true;
         }
+        finally
+        {
+            Settle(entry, computer, media, isDone, asked);
+        }
+    }
 
-        // Those that did not come now do not come later either: every version tells anew what is missing. Others can have been added meanwhile.
-        Change(entry, project => project.With(computer.Value, partner => partner with { Media = partner.Media.Except(media).ToDictionary(SyncedFiles.PathComparer) }));
+    // Takes off what there is nothing more to wait for, after it has been asked for. Others can have been added meanwhile.
+    private void Settle(Entry entry, RemotePublicKey computer, KeyValuePair<string, RemoteContent>[] media, bool isDone, long? asked)
+    {
+        // The files of messages that are here. The computers that did not get one from here can ask again.
+        KeyValuePair<string, RemoteContent>[] here = [.. media.Where(place => IsSentFile(place.Key) && File.Exists(place.Key))];
+        // Those that did not come now do not come later either: every version tells anew what is missing of the media of earlier versions. The
+        // files of messages are told of only when their threads change, so they are kept until the computer has got files.
+        KeyValuePair<string, RemoteContent>[] over = isDone ? media : here;
+        Dictionary<string, MissedFile> missed = over.Where(place => IsSentFile(place.Key) && !File.Exists(place.Key))
+            .ToDictionary(place => place.Key, place => new MissedFile(place.Value, asked), SyncedFiles.PathComparer);
+        bool isAskingAgain = false;
+        Change(entry, project => (here.Length > 0 ? project.WithMessageFiles() : project).With(computer.Value, partner =>
+        {
+            SyncedPartner settled = partner with
+            {
+                Media = partner.Media.Except(over).ToDictionary(SyncedFiles.PathComparer),
+                Missed = missed.Concat(partner.Missed).DistinctBy(file => file.Key, SyncedFiles.PathComparer).ToDictionary(SyncedFiles.PathComparer),
+            };
+            // The computer can have told of new files while this asked.
+            SyncedPartner asking = settled.AskingAgain();
+            isAskingAgain = asking != settled;
+            return asking;
+        }));
+        if (here.Length > 0) Tell(entry);
+        // They are asked for again, or forgotten when nothing names them (TidyAsync).
+        if (isAskingAgain || missed.Count > 0) GetPartner(computer).Files.Set();
+    }
+
+    // A file of a message that did not come is forgotten once it is here after all, as from another computer, and once no conversation
+    // names it any more.
+    private async Task TidyAsync(RemotePublicKey computer)
+    {
+        foreach (Entry entry in GetEntries(computer))
+        {
+            if (entry.Info.Partners.GetValueOrDefault(computer.Value) is not { Missed.Count: > 0 } partner) continue;
+
+            IReadOnlySet<string>? named = await FindNamedFilesAsync(entry.Info).ConfigureAwait(false);
+            HashSet<string> here = [.. partner.Missed.Keys.Where(File.Exists)];
+            HashSet<string> over = [.. here, .. partner.Missed.Keys.Where(place => named?.Contains(place) == false)];
+            if (over.Count == 0) continue;
+
+            Change(entry, project => (here.Count > 0 ? project.WithMessageFiles() : project).With(computer.Value,
+                known => known with { Missed = known.Missed.Where(file => !over.Contains(file.Key)).ToDictionary(SyncedFiles.PathComparer) }));
+            if (here.Count > 0) Tell(entry);
+        }
+    }
+
+    // The conversations are others now, and a file that did not come may not be named any more.
+    private void WakeForMissed(Entry entry)
+    {
+        foreach ((string key, SyncedPartner partner) in entry.Info.Partners)
+        {
+            if (partner.Missed.Count > 0 && RemotePublicKey.TryParse(key, out RemotePublicKey? computer)) GetPartner(computer).Files.Set();
+        }
     }
 
     // How many bytes of the contents are not on the drive yet. What has come in part goes on where it has ended.

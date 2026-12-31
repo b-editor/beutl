@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.Engine;
 using Beutl.RemoteControl;
 using Beutl.RemoteControl.Tests;
@@ -22,6 +23,9 @@ internal sealed class SyncedComputers : IAsyncDisposable
     // How long a computer that went away without a word counts as there.
     public TimeSpan PeerTimeout { get; private init; }
 
+    // Those besides the laptop and the studio.
+    private readonly List<SyncedComputer> _more = [];
+
     // laptop is what the laptop has instead of windows that are only names of files.
     public static async Task<SyncedComputers> StartAsync(ProjectSyncServices? laptop = null, string studio = "Studio PC", TimeSpan? peerTimeout = null)
     {
@@ -30,21 +34,40 @@ internal sealed class SyncedComputers : IAsyncDisposable
         all.Studio = new SyncedComputer(all, studio);
         await all.Laptop.StartAsync();
         await all.Studio.StartAsync();
-        all.Laptop.Store.Link(new RemoteTrustedDevice(all.Studio.Key.Value, all.Studio.Name, "Windows", DateTimeOffset.UtcNow));
-        all.Studio.Store.Link(new RemoteTrustedDevice(all.Laptop.Key.Value, all.Laptop.Name, "macOS", DateTimeOffset.UtcNow));
+        Link(all.Laptop, all.Studio, "Windows", "macOS");
         Assert.That(await TestLimits.UntilAsync(() => all.Laptop.Sees(all.Studio) && all.Studio.Sees(all.Laptop)), Is.True, "The computers did not see each other.");
         return all;
     }
 
+    // Another computer of the account, which is linked with all the others.
+    public async Task<SyncedComputer> AddAsync(string name)
+    {
+        SyncedComputer[] others = [Laptop, Studio, .. _more];
+        var added = new SyncedComputer(this, name);
+        added.Drive.Services.Name = name;
+        _more.Add(added);
+        await added.StartAsync();
+        foreach (SyncedComputer other in others) Link(other, added, "Linux", "Linux");
+        Assert.That(await TestLimits.UntilAsync(() => others.All(other => other.Sees(added) && added.Sees(other))), Is.True, "The computers did not see each other.");
+        return added;
+    }
+
+    private static void Link(SyncedComputer first, SyncedComputer second, string secondPlatform, string firstPlatform)
+    {
+        first.Store.Link(new RemoteTrustedDevice(second.Key.Value, second.Name, secondPlatform, DateTimeOffset.UtcNow));
+        second.Store.Link(new RemoteTrustedDevice(first.Key.Value, first.Name, firstPlatform, DateTimeOffset.UtcNow));
+    }
+
     public SyncedComputer GetOther(SyncedComputer computer) => computer == Laptop ? Studio : Laptop;
+
+    public bool IsOlder(RemotePublicKey computer) => new[] { Laptop, Studio }.Concat(_more).Any(other => other.IsOlder && computer.Equals(other.Key));
 
     public async ValueTask DisposeAsync()
     {
-        await Laptop.StopAsync();
-        await Studio.StopAsync();
+        SyncedComputer[] computers = [Laptop, Studio, .. _more];
+        foreach (SyncedComputer computer in computers) await computer.StopAsync();
         await Relay.DisposeAsync();
-        Laptop.Drive.Dispose();
-        Studio.Drive.Dispose();
+        foreach (SyncedComputer computer in computers) computer.Drive.Dispose();
     }
 }
 
@@ -99,6 +122,9 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
     // False when the two do not reach each other directly.
     public bool HasRoute { get; set; } = true;
 
+    // Its Beutl does not tell the others that it has got files of messages.
+    public bool IsOlder { get; set; }
+
     public bool Sees(SyncedComputer other) => Host.OnlinePeers.Any(peer => peer.Key == other.Key.Value);
 
     // Also after it was stopped, as when its Beutl is started again.
@@ -125,10 +151,10 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
                 session.RequestHandler = async (current, method, parameters, token) =>
                 {
                     if (Hold is { } hold) await hold(method);
-                    JsonElement? answer = await handle(current, method, parameters, token);
+                    JsonElement? answer = await handle(current, method, all.IsOlder(current.Peer) ? WithoutNewMembers(parameters) : parameters, token);
                     if (HoldAnswer is { } holdAnswer) await holdAnswer(method);
                     Answered.Enqueue(method);
-                    return answer;
+                    return IsOlder ? WithoutNewMembers(answer) : answer;
                 };
             },
             Contents = new RemoteContentStore(Path.Combine(Drive.Path, "home", "contents")),
@@ -157,6 +183,28 @@ internal sealed class SyncedComputer(SyncedComputers all, string name)
         Assert.That(await TestLimits.UntilAsync(() => Host.Status == RemoteRelayStatus.Online), Is.True, "The computer did not get online.");
         Key = Host.PublicKey!;
         IsRunning = true;
+    }
+
+    private static JsonElement? WithoutNewMembers(JsonElement? value)
+    {
+        if (value is not { } element) return null;
+
+        JsonNode node = JsonNode.Parse(element.GetRawText())!;
+        Remove(node);
+        return JsonSerializer.SerializeToElement(node);
+
+        static void Remove(JsonNode? node)
+        {
+            if (node is JsonObject obj)
+            {
+                obj.Remove("messageFilesStamp");
+                foreach ((_, JsonNode? member) in obj) Remove(member);
+            }
+            else if (node is JsonArray array)
+            {
+                foreach (JsonNode? item in array) Remove(item);
+            }
+        }
     }
 
     public async Task StopAsync()

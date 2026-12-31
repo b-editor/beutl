@@ -945,7 +945,9 @@ one gets what it lacks by itself. Only a linked computer gets the capability.
   messages so far, after a `threadMoved` event.
 - **Files in messages:** pictures and pasted texts come with the thread. A message names them by their contents, and a file
   of the project by its place in the folder. Any other file stays on its computer, and the message says where it was
-  (`beutl-sync:elsewhere/`).
+  (`beutl-sync:elsewhere/`). A project can be on more than two computers, so a computer names a file that is still on its
+  way to it by its contents, too, and offers it once it has it. A computer that does not get such a file keeps it, and
+  asks for it again once the other one tells another `messageFilesStamp`, which it does when it has got files.
 - **Documents** go as text and are the same files on both computers, except for files that are not in the folder of the
   project. Those have an ID that is the same everywhere (`beutl-sync:` in a document), and each computer knows where it keeps
   them. A computer that does not have such a file puts it into `resources/` in the folder of the project. It never writes over a

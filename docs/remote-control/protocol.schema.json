@@ -4152,6 +4152,14 @@
                   "null"
                 ],
                 "default": null
+              },
+              "messageFilesStamp": {
+                "description": "A number that is higher each time the copy has got files that were sent with messages; absent before the first time. A computer that did not get such a file from here asks again once the number is another one.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
               }
             },
             "required": [
@@ -4336,6 +4344,14 @@
             "null"
           ],
           "default": null
+        },
+        "messageFilesStamp": {
+          "description": "A number that is higher each time the copy has got files that were sent with messages; absent before the first time. A computer that did not get such a file from here asks again once the number is another one.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -4386,7 +4402,7 @@
           "default": null
         },
         "files": {
-          "description": "The contents of the files that were sent with messages.",
+          "description": "The contents of the files that were sent with messages, also of those that the host does not have yet and therefore does not offer.",
           "type": [
             "array",
             "null"
@@ -4468,7 +4484,7 @@
                 "default": null
               },
               "files": {
-                "description": "The contents of the files that were sent with messages.",
+                "description": "The contents of the files that were sent with messages, also of those that the host does not have yet and therefore does not offer.",
                 "type": [
                   "array",
                   "null"
