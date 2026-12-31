@@ -36,18 +36,23 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     public IExpressionProperty<VideoSource?> Source { get; } = Property.CreateAnimatable<VideoSource?>();
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_TransferInterpretation), ResourceType = typeof(GraphicsStrings))]
+    [SettingKind(SettingKind.Content)]
     public IProperty<VideoTransferInterpretation> TransferInterpretation { get; } = Property.CreateValue(VideoTransferInterpretation.Auto);
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_Deinterlace), ResourceType = typeof(GraphicsStrings))]
+    [SettingKind(SettingKind.Content)]
     public IProperty<DeinterlaceMode> DeinterlaceMode { get; } = Property.CreateValue(Media.Decoding.DeinterlaceMode.Off);
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_DeinterlaceFieldOrder), ResourceType = typeof(GraphicsStrings))]
+    [SettingKind(SettingKind.Content)]
     public IProperty<DeinterlaceFieldOrder> DeinterlaceFieldOrder { get; } = Property.CreateValue(Media.Decoding.DeinterlaceFieldOrder.Auto);
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_DeinterlaceMethod), ResourceType = typeof(GraphicsStrings))]
+    [SettingKind(SettingKind.Content)]
     public IProperty<DeinterlaceMethod> DeinterlaceMethod { get; } = Property.CreateValue(Media.Decoding.DeinterlaceMethod.Bwdif);
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_DeinterlaceFrameRate), ResourceType = typeof(GraphicsStrings))]
+    [SettingKind(SettingKind.Content)]
     public IProperty<DeinterlaceFrameRateMode> DeinterlaceFrameRateMode { get; } = Property.CreateValue(Media.Decoding.DeinterlaceFrameRateMode.Frame);
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_IsLoop), ResourceType = typeof(GraphicsStrings))]

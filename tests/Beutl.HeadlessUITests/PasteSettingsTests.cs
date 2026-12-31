@@ -129,6 +129,23 @@ public sealed class PasteSettingsTests
     }
 
     [AvaloniaTest]
+    public async Task The_keys_keep_to_what_was_chosen_after_an_element_that_takes_no_more()
+    {
+        using Host host = await Host.CreateAsync("paste-settings-keys-chosen");
+        ((Drawable)host.Second.Objects[0]).FilterEffect.Value = null;
+        await host.CopyAsync(host.Second);
+        var timeline = host.Editor.FindToolTab<TimelineTabViewModel>()!;
+        timeline.PasteSettings(timeline.FindPastedSettings([host.Source])!, [SettingKind.Placement, SettingKind.Appearance]);
+
+        host.Select(host.Text);
+        await host.RunKeysAsync();
+        host.Select(host.Source);
+        await host.RunKeysAsync();
+
+        Assert.That(((RectShape)host.Source.Objects[0]).Width.Value, Is.EqualTo(200), "the size of the shape was not chosen");
+    }
+
+    [AvaloniaTest]
     public async Task A_locked_element_stays_as_it_is_and_the_others_do_not_wait_for_it()
     {
         using Host host = await Host.CreateAsync("paste-settings-locked");
@@ -146,6 +163,9 @@ public sealed class PasteSettingsTests
         });
 
         host.Select(host.Second);
+        await host.RunKeysAsync();
+        Assert.That(notifications.All.Select(item => item.Message),
+            Is.EqualTo(new[] { Strings.PasteSettings_LockedLeft, Strings.PasteSettings_LockedLeft }));
         Assert.That(host.OpenMenu(host.Second), Is.Null, "none of it could be changed");
     }
 
@@ -200,7 +220,6 @@ public sealed class PasteSettingsTests
             (host.Source, host.Second, host.Text) = (scene.Children[0], scene.Children[1], scene.Children[2]);
             editor.HistoryManager.Commit("Setup");
             host.UndoCount = editor.HistoryManager.UndoCount;
-            ((TestApp)Application.Current!).Services.GetRequiredService<CopiedElement>().Clear();
             host.Window.Show();
             ClipboardHelper.OverrideClipboard = host.Window.Clipboard;
             await host.Window.Clipboard!.ClearAsync();
@@ -234,7 +253,8 @@ public sealed class PasteSettingsTests
             var selection = Editor.GetRequiredService<IEditorSelection>();
             selection.SelectedElements.Clear();
             selection.Select(elements[0]);
-            foreach (Element element in elements[1..])
+            // The first is not there again when it already was the selected object.
+            foreach (Element element in elements.Except(selection.SelectedElements).ToArray())
                 selection.SelectedElements.Add(element);
             HeadlessTestHelpers.Render();
         }

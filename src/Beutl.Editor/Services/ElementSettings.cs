@@ -182,11 +182,14 @@ internal static class ElementSettings
                 GetItems(to.Value)!.Add(effect);
         }
 
+        bool isGroupOff = GetItems(from.Value) is not null && from.Value is EngineObject { IsEnabled.Value: false };
         foreach (CoreObject effect in pasted)
         {
             CoreObject? same = left.Find(own => AreSame(effect, own));
             var copy = (CoreObject)ObjectRegeneration.CopyOwnedValue(effect)!;
             KeepContent(copy, same);
+            // Off with the group they are in, which does not go along.
+            if (isGroupOff) ((EngineObject)copy).IsEnabled.Value = false;
             if (same is not null) left.Remove(same);
 
             if (GetItems(to.Value) is not { } items)

@@ -10,6 +10,7 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Media.Mattes;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -110,7 +111,13 @@ public sealed class ElementSettingsTests
     [Test]
     public void What_an_element_shows_and_when_stays_with_all_kinds()
     {
-        Element source = Copy(new SourceVideo { OffsetPosition = { Value = MediaTime.FromSeconds(3) }, Speed = { Value = 50 }, IsLoop = { Value = true } });
+        Element source = Copy(new SourceVideo
+        {
+            OffsetPosition = { Value = MediaTime.FromSeconds(3) },
+            Speed = { Value = 50 },
+            IsLoop = { Value = true },
+            DeinterlaceMode = { Value = DeinterlaceMode.On },
+        });
         var video = new SourceVideo { OffsetPosition = { Value = MediaTime.FromSeconds(1) } };
         Element target = Add(video);
 
@@ -120,6 +127,7 @@ public sealed class ElementSettingsTests
         {
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That((video.Speed.Value, video.IsLoop.Value), Is.EqualTo((50f, true)));
+            Assert.That(video.DeinterlaceMode.Value, Is.EqualTo(DeinterlaceMode.Off), "that is about the file");
             Assert.That((target.Start.Value, target.Length.Value), Is.EqualTo((MediaTime.FromSeconds(5), MediaTime.FromSeconds(3))));
             Assert.That(target.Name.Value, Is.EqualTo("target"));
         });
@@ -183,6 +191,19 @@ public sealed class ElementSettingsTests
                 "Brightness 80, Vignette",
             }));
         }
+    }
+
+    [Test]
+    public void Effects_of_a_group_that_is_off_are_pasted_off()
+    {
+        FilterEffectGroup off = Group(new Vignette());
+        off.IsEnabled.Value = false;
+        var target = new RectShape { FilterEffect = { Value = Group(new Blur()) } };
+
+        ElementSettings.Paste(Copy(new RectShape { FilterEffect = { Value = off } }), [Add(target)], [SettingKind.Effects]);
+
+        Assert.That(((FilterEffectGroup)target.FilterEffect.Value!).Children.Select(effect => effect.IsEnabled.Value),
+            Is.EqualTo(new[] { true, false }));
     }
 
     [Test]

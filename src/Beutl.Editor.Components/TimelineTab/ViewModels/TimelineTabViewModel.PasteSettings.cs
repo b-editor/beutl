@@ -28,23 +28,30 @@ public sealed partial class TimelineTabViewModel
 
     internal void PasteSettings(PastedSettings settings, IReadOnlyCollection<SettingKind> kinds)
     {
+        PasteKinds(settings, kinds);
+        RememberPastedSettings(settings, kinds);
+    }
+
+    private void PasteKinds(PastedSettings settings, IReadOnlyCollection<SettingKind> kinds)
+    {
         var history = EditorContext.GetRequiredService<HistoryManager>();
         FlushPendingNudgeCommit();
         // What is pasted takes the editors of what was there away, which end their own edits first.
         history.CommitPendingUnlessJoined();
         ElementSettings.Paste(settings.Source, settings.Targets, kinds);
         history.CommitUnlessJoined(CommandNames.PasteSettings);
-        RememberPastedSettings(settings, kinds);
     }
 
     // The same kinds are pasted again by the keys. What was not changed is told.
     internal void RememberPastedSettings(PastedSettings settings, IReadOnlyCollection<SettingKind> kinds)
     {
         if (EditorContext.GetService<CopiedElement>() is { } copied)
-            copied.LastKinds = settings.Parts.All(part => kinds.Contains(part.Kind)) ? null : kinds;
-        if (settings.LeavesLocked)
-            EditorContext.GetRequiredService<INotificationService>().ShowInformation(Strings.PasteSettings, Strings.PasteSettings_LockedLeft);
+            copied.LastKinds = settings.Parts.Count > 1 && settings.Parts.All(part => kinds.Contains(part.Kind)) ? null : kinds;
+        if (settings.LeavesLocked) TellLockedLeft();
     }
+
+    private void TellLockedLeft()
+        => EditorContext.GetRequiredService<INotificationService>().ShowInformation(Strings.PasteSettings, Strings.PasteSettings_LockedLeft);
 
     // The kinds that were pasted last, as far as there are any now, or else all.
     internal async Task PasteSettingsAgainAsync()
@@ -61,10 +68,17 @@ public sealed partial class TimelineTabViewModel
             return;
         }
 
-        if (FindPastedSettings(source, [.. _selection.SelectedElements]) is not { } settings) return;
+        Element[] selected = [.. _selection.SelectedElements];
+        if (FindPastedSettings(source, selected) is not { } settings)
+        {
+            if (selected.Length > 0 && selected.All(Scene.IsElementLocked)) TellLockedLeft();
+            return;
+        }
 
         SettingKind[] all = [.. settings.Parts.Select(part => part.Kind)];
         SettingKind[] last = [.. all.Where(kind => copied.LastKinds?.Contains(kind) != false)];
-        PasteSettings(settings, last.Length > 0 ? last : all);
+        // These elements can have less to take than what was chosen, which stays the choice.
+        PasteKinds(settings, last.Length > 0 ? last : all);
+        if (settings.LeavesLocked) TellLockedLeft();
     }
 }

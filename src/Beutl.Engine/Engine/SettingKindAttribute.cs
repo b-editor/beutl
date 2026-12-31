@@ -6,7 +6,8 @@
 public enum SettingKind
 {
     /// <summary>
-    /// What the object shows or plays, such as its file, its text or where its media begin. It is never pasted.
+    /// What the object shows or plays, such as its file, how that file is read, its text or where its media begin. It is never
+    /// pasted.
     /// </summary>
     Content,
 
