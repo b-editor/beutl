@@ -1,6 +1,4 @@
-﻿using System.Reactive.Linq;
-
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -611,12 +609,7 @@ public partial class TransformHandlesOverlayTests
     // Waits for a fresh preview frame, then for the overlay update the frame queues on the UI thread.
     private static async Task RenderPreview(EditViewModel editor)
     {
-        var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subscription = editor.Player.AfterRendered
-            .Take(1)
-            .Subscribe(_ => rendered.TrySetResult());
-        editor.Player.QueuePreviewRender();
-        await rendered.Task.WaitAsync(TestLimits.Hang);
+        await NewPreviewFrame.RenderAsync(editor.Player);
         HeadlessTestHelpers.Render();
     }
 

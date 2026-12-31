@@ -608,6 +608,8 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         if (FindEditingKeyFrame(property) is { } keyFrame)
         {
             keyFrame.Value.Value = value;
+            // That can be the one this edit added with an earlier value.
+            AddedKeyFrames.FitEasings();
         }
         else if (NewKeyTime.Value is not { } keyTime || FindAnimation(property) is not { } animation)
         {

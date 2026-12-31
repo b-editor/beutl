@@ -1,14 +1,15 @@
-﻿using System.Reactive.Linq;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Beutl.Animation;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -155,6 +156,54 @@ public sealed class TextBoxHandleTests
         });
     }
 
+    // A render that has looked at its token for the last time still announces its frame after the next one is asked for.
+    [AvaloniaTest]
+    public async Task A_frame_of_an_older_render_is_not_taken_for_the_new_one()
+    {
+        TestGpu.RequireAnyDevice();
+        TextBlock text = CreateText(TextWrapping.Wrap);
+        using Preview preview = await Preview.OpenAsync(text);
+        PlayerViewModel player = preview.Editor.Player;
+
+        using (HeldRender older = await HeldRender.StartAsync(player))
+        {
+            // The held render has worked out the handles at the old width. The edit asks for one more render after it.
+            text.BoxWidth.Value = 360;
+            await NewPreviewFrame.RenderAsync(player, () =>
+            {
+                // It goes on while its token is still good and announces, and only then is the new frame asked for.
+                older.Release();
+                player.QueuePreviewRender();
+            });
+        }
+
+        // What the frames changed on the UI thread. A render starts from a job of a lower priority, which stays queued.
+        Dispatcher.UIThread.RunJobs(DispatcherPriority.Default);
+        Assert.That(preview.Overlay.LocalBounds.Width, Is.EqualTo(360).Within(1), "The frame was begun after the call.");
+
+        // With nothing rendering, one wait follows the other.
+        RenderThreadDrain.Drain(TestLimits.Hang);
+        await NewPreviewFrame.RenderAsync(player);
+        await NewPreviewFrame.RenderAsync(player);
+
+        // Two older renders are left: one that is held, and one that waits for the render thread behind it.
+        using (HeldRender older = await HeldRender.StartAsync(player))
+        {
+            player.QueuePreviewRender();
+            HeadlessTestHelpers.Settle();
+            text.BoxWidth.Value = 480;
+            await NewPreviewFrame.RenderAsync(player, () =>
+            {
+                // Asked for before it goes on, so neither of the two announces, and the wait has to end all the same.
+                player.QueuePreviewRender();
+                older.Release();
+            });
+        }
+
+        HeadlessTestHelpers.Render();
+        Assert.That(preview.Overlay.LocalBounds.Width, Is.EqualTo(480).Within(1));
+    }
+
     private static TextBlock CreateText(TextWrapping wrapping) => new()
     {
         Text = { Value = "今日は東京で開かれた新製品の発表会" },
@@ -241,15 +290,57 @@ public sealed class TextBoxHandleTests
         // Waits for a fresh preview frame, then for the overlay update the frame queues on the UI thread.
         private async Task RenderAsync()
         {
-            var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable subscription = Editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
-            Editor.Player.QueuePreviewRender();
-            await rendered.Task.WaitAsync(TestLimits.Hang);
+            await NewPreviewFrame.RenderAsync(Editor.Player);
             HeadlessTestHelpers.Render();
         }
 
         private AvaPoint ToWindow(AvaPoint point) => View.image.TranslatePoint(point, Window)!.Value;
 
         public void Dispose() => Window.Close();
+    }
+
+    // Holds a preview render on the render thread when it has worked out the handles and shown its picture, and has
+    // still to look at its token for the last time before it announces the frame.
+    private sealed class HeldRender : IDisposable
+    {
+        private readonly PlayerViewModel _player;
+        private readonly TaskCompletionSource _arrived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly ManualResetEventSlim _release = new();
+        private int _held;
+
+        private HeldRender(PlayerViewModel player) => _player = player;
+
+        public static async Task<HeldRender> StartAsync(PlayerViewModel player)
+        {
+            // The render that is held is the one asked for here, so no other may be on its way.
+            for (int i = 0; i < 2; i++) RenderThreadDrain.Drain(TestLimits.Hang);
+            var held = new HeldRender(player);
+            player.PreviewInvalidated += held.Hold;
+            player.QueuePreviewRender();
+            await held._arrived.Task.WaitAsync(TestLimits.Hang);
+            return held;
+        }
+
+        // Lets the render go on, and waits until it has ended.
+        public void Release()
+        {
+            _release.Set();
+            RenderThread.Dispatcher.Invoke(static () => { }, TestLimits.Hang);
+        }
+
+        public void Dispose()
+        {
+            Release();
+            _player.PreviewInvalidated -= Hold;
+            _release.Dispose();
+        }
+
+        private void Hold(object? sender, EventArgs e)
+        {
+            if (Interlocked.Exchange(ref _held, 1) != 0) return;
+
+            _arrived.TrySetResult();
+            _release.Wait(TestLimits.Hang);
+        }
     }
 }

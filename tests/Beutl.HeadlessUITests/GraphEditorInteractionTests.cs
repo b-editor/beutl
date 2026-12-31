@@ -462,11 +462,11 @@ public class GraphEditorInteractionTests
         Assert.That(incoming.X2, Is.EqualTo(2f / 3));
         Assert.That(incoming.Y2, Is.EqualTo(1));
         Assert.That(outgoing.Y1, Is.EqualTo(1f / 3));
-        graph.PressKey(Key.F9, GraphScope.CommandModifier);
+        graph.PressKey(Key.F9, GraphScope.ShortcutModifier);
         Assert.That(outgoing.X1, Is.EqualTo(1f / 3));
         Assert.That(outgoing.Y1, Is.Zero);
         Assert.That(incoming.Y2, Is.EqualTo(2f / 3));
-        graph.PressKey(Key.A, GraphScope.CommandModifier);
+        graph.PressKey(Key.A, GraphScope.ShortcutModifier);
         Assert.That(Selected(graph), Has.Length.EqualTo(3));
         int undo = graph.Model.HistoryManager.UndoCount;
         graph.PressKey(Key.Delete);
@@ -1045,7 +1045,7 @@ public class GraphEditorInteractionTests
         editor.Player.IsPlaying.Value = true;
 
         graph.View.Focus();
-        graph.PressKey(Key.Z, redo ? GraphScope.CommandModifier | RawInputModifiers.Shift : GraphScope.CommandModifier);
+        graph.PressKey(Key.Z, redo ? GraphScope.ShortcutModifier | RawInputModifiers.Shift : GraphScope.ShortcutModifier);
         // The key handler awaits the editor, which pauses the player first.
         await HeadlessTestHelpers.WaitUntilAsync(() => playingWhenMoved is not null);
 

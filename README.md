@@ -18,7 +18,7 @@ Beutl (pronounced /bjútəl/) is free and open source video editing and composit
 
 [Download](https://beutl.beditor.net/en#download) · [Website](https://beutl.beditor.net/en) · [Documentation](https://docs.beutl.beditor.net) · [Extensions](https://beutl.beditor.net/en/store)
 
-https://github.com/user-attachments/assets/9173335e-d8c4-4046-8c5b-add639db391c
+https://github.com/user-attachments/assets/f224de06-b959-410a-a9dd-f522b2ea1571
 
 _The Beutl editor: refining a prepared typographic animation with a clipping reveal, keyframes, symmetric spline handles, an eased zoom, and text alignment, then playing the finished result._
 
@@ -68,7 +68,7 @@ Use Vulkan-based GPU rendering, with MoltenVK on macOS and a software fallback w
 
 An AI agent can build an edit in the project you have open while you watch. Everything it makes lands on the timeline as ordinary layers, keyframes, and effects, so you can take over at any point and keep going. Its edits and yours share one undo history.
 
-https://github.com/user-attachments/assets/e6ff856e-7627-494a-a39b-05be80683081
+https://github.com/user-attachments/assets/b8d9ec59-77a6-4372-aaa9-2017f7de2e95
 
 _Beutl's Agent tab replaying recorded agent edits, sped up. The agent fixes a defect it found in its own render, then the same project is refined by hand._
 

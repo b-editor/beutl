@@ -701,6 +701,11 @@ internal sealed partial class AgentThreadController : AgentBindable
             return;
         }
         _transcript.ApplyEntry(entry);
+        if (entry is AgentTurnStarted or AgentThreadProviderChanged or AgentContextCleared)
+        {
+            Notify(nameof(PredictedMessage));
+            return;
+        }
         if (entry is not AgentBackgroundWorkChanged)
             return;
         PublishState();

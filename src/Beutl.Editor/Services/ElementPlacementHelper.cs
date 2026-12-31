@@ -174,6 +174,15 @@ internal static class ElementPlacementHelper
         MoveTogether(elements, placement.StartDelta, placement.LayerDelta);
     }
 
+    // As PlaceTogether, but the elements stay at their time and only the layers from theirs on are searched.
+    internal static void PlaceOnFreeLayers(Scene scene, IReadOnlyList<Element> elements)
+    {
+        int first = elements.Min(element => element.ZIndex.Value);
+        int layer = FindFreeLayer(scene, elements, first)
+            ?? throw new InvalidOperationException("No free layer was found for elements that keep their start.");
+        MoveTogether(elements, MediaTime.Zero, layer - first);
+    }
+
     internal static HashSet<int> GetLockedRows(Scene scene)
         => scene.Layers.Where(layer => layer.IsLocked.Value).Select(layer => layer.ZIndex.Value).ToHashSet();
 
