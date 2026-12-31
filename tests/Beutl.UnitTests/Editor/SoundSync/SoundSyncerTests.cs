@@ -117,6 +117,21 @@ public sealed class SoundSyncerTests
     }
 
     [Test]
+    public async Task What_fits_none_of_the_cuts_of_a_camera_is_named()
+    {
+        string camera = Record("camera", from: 4, seconds: 12);
+        string music = Path.Combine(_folder, "music.wav");
+        TestRoom.Write(music, TestRoom.Hear(TestRoom.Talk(7, 20), 0, 20, seed: 8));
+        Element first = AddVideo(camera, 0, 0, 5), second = AddVideo(camera, 0, 6, 5), other = AddSound(music, 1, 0, 15);
+        Commit();
+
+        SyncResult result = await SyncAsync(first, second, other);
+
+        Assert.That((result.HasMatch, result.HasChanged), Is.EqualTo((false, false)));
+        Assert.That(result.Unmatched, Is.EqualTo(new[] { other }));
+    }
+
+    [Test]
     public async Task The_camera_stays_audible_when_the_recorder_finds_no_room()
     {
         string camera = Record("camera", from: 4, seconds: 12);

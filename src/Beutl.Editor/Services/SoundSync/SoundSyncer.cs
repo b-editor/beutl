@@ -154,6 +154,7 @@ internal sealed class SoundSyncer(
             .. groups.SelectMany(static group => group.Placements)
                 .Where(static placement => placement.Block.Elements.Any(element => element.Range.End.ToSeconds() + placement.Move <= 0)).Select(static placement => placement.Block),
         ];
+        SyncGroup[] matched = [.. groups.Where(static group => group.Placements.Count > 0)];
         long version = history.ChangeVersion;
         history.ExecuteInTransaction(() =>
         {
@@ -178,12 +179,11 @@ internal sealed class SoundSyncer(
                 boxes?.Apply();
             }
 
-            foreach (SyncGroup group in groups) Link([.. group.Blocks.Except(withoutRoom)]);
+            foreach (SyncGroup group in matched) Link([.. group.Blocks.Except(withoutRoom)]);
         }, CommandNames.SyncSound, cancellationToken: cancellationToken);
 
-        SyncGroup[] matched = [.. groups.Where(static group => group.Placements.Count > 0)];
-        // Where nothing fits, the one that would have stayed is what the others were compared with.
-        IEnumerable<SyncBlock> unmatched = groups.Where(static group => group.Blocks.Count == 1).Skip(matched.Length == 0 ? 1 : 0).SelectMany(static group => group.Blocks);
+        // Where nothing fits, the first group is what the others were compared with. A group can also be several cuts of one file.
+        IEnumerable<SyncBlock> unmatched = groups.Skip(matched.Length == 0 ? 1 : 0).Except(matched).SelectMany(static group => group.Blocks);
         return new SyncResult(
             matched.Length > 0,
             history.ChangeVersion != version,

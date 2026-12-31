@@ -74,15 +74,10 @@ public sealed partial class TimelineTabViewModel
     private TimelineNotice Describe(SyncResult result, SoundSyncer syncer)
     {
         TimelineNoticeAction undo = new(Strings.Undo, () => History.Undo());
+        bool canCorrect = result.RunningApart.Count > 0;
         // The sound of a camera is not needed beside that of a recorder. It is heard until someone has made sure of the sync.
-        ImmutableArray<TimelineNoticeAction> mute = result.CameraSounds.Count == 0
-            ? []
-            : [new TimelineNoticeAction(Strings.SyncSound_MuteCamera, () =>
-            {
-                syncer.Mute(result.CameraSounds);
-                ShowNotice(new TimelineNotice(TimelineNoticeKind.Done, Strings.SyncSound_CameraMuted) { Actions = [undo] });
-            })];
-        ImmutableArray<TimelineNoticeAction> actions = [.. result.HasChanged ? [undo] : ImmutableArray<TimelineNoticeAction>.Empty, .. mute];
+        bool canMute = result.CameraSounds.Count > 0;
+        ImmutableArray<TimelineNoticeAction> actions = CreateActions(result.HasChanged);
         Dictionary<Element, string> labels = result.Moves.Where(static move => Math.Abs(move.Value) >= 0.005)
             .ToDictionary(static move => move.Key, static move => string.Format(CultureInfo.CurrentCulture, ExportStrings.Seconds, move.Value.ToString("+0.00;\u22120.00", CultureInfo.CurrentCulture)));
         if (result.Unmatched.Count > 0)
@@ -98,19 +93,7 @@ public sealed partial class TimelineTabViewModel
         if (result.RunningApart.Count > 0)
         {
             (double seconds, double drift) = result.RunningApart.Select(static placement => placement.Drift).MaxBy(static drift => drift.Drift);
-            return Caution(string.Format(CultureInfo.CurrentCulture, Strings.SyncSound_Drift, $"{Math.Max(1, seconds / 60):0}", drift.ToString("0.00", CultureInfo.CurrentCulture)))
-                with
-            {
-                Actions =
-                [
-                    new TimelineNoticeAction(Strings.SyncSound_CorrectSpeed, () =>
-                    {
-                        syncer.CorrectSpeed(result.RunningApart);
-                        ShowNotice(new TimelineNotice(TimelineNoticeKind.Done, Strings.SyncSound_SpeedCorrected) { Actions = [undo, .. mute] });
-                    }),
-                    .. actions,
-                ],
-            };
+            return Caution(string.Format(CultureInfo.CurrentCulture, Strings.SyncSound_Drift, $"{Math.Max(1, seconds / 60):0}", drift.ToString("0.00", CultureInfo.CurrentCulture)));
         }
 
         return new TimelineNotice(TimelineNoticeKind.Done, labels.Count > 0 || result.HasChanged ? Strings.SyncSound_Done : Strings.SyncSound_Already)
@@ -120,5 +103,29 @@ public sealed partial class TimelineTabViewModel
         };
 
         TimelineNotice Caution(string text) => new(TimelineNoticeKind.Caution, text) { Actions = actions, Labels = labels };
+
+        // What can still be done is offered until it is, also after the other one: what is linked now cannot be synced again.
+        ImmutableArray<TimelineNoticeAction> CreateActions(bool canUndo)
+        {
+            var offered = ImmutableArray.CreateBuilder<TimelineNoticeAction>();
+            if (canCorrect) offered.Add(new TimelineNoticeAction(Strings.SyncSound_CorrectSpeed, CorrectSpeed));
+            if (canUndo) offered.Add(undo);
+            if (canMute) offered.Add(new TimelineNoticeAction(Strings.SyncSound_MuteCamera, Mute));
+            return offered.ToImmutable();
+        }
+
+        void CorrectSpeed()
+        {
+            syncer.CorrectSpeed(result.RunningApart);
+            canCorrect = false;
+            ShowNotice(new TimelineNotice(TimelineNoticeKind.Done, Strings.SyncSound_SpeedCorrected) { Actions = CreateActions(canUndo: true) });
+        }
+
+        void Mute()
+        {
+            syncer.Mute(result.CameraSounds);
+            canMute = false;
+            ShowNotice(new TimelineNotice(TimelineNoticeKind.Done, Strings.SyncSound_CameraMuted) { Actions = CreateActions(canUndo: true) });
+        }
     }
 }
