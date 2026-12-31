@@ -178,6 +178,12 @@ public sealed class ExtensionProvider : IExtensionRegistry
                     throw new InvalidOperationException("An extension identifier is already registered.");
                 }
 
+                // Before anybody can get at the extensions. After a rollback they give no lease, as after a removal.
+                foreach (ExtensionEntry entry in ownedEntries)
+                {
+                    s_entries.AddOrUpdate(entry.Extension, entry);
+                }
+
                 // Internal composition observes executable instances first. Public metadata and
                 // acquisition remain unchanged until every internal observer accepts the batch.
                 _snapshot = [.. _snapshot, .. ownedExtensions];
@@ -218,11 +224,6 @@ public sealed class ExtensionProvider : IExtensionRegistry
                 throw new ExtensionRegistrationNotificationException(
                     new ExtensionRemoval(ownedExtensions, providerLeaseDrains),
                     registrationFailure);
-            }
-
-            foreach (ExtensionEntry entry in ownedEntries)
-            {
-                s_entries.AddOrUpdate(entry.Extension, entry);
             }
 
             lock (_lock)
