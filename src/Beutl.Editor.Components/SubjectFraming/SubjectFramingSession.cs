@@ -214,7 +214,8 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
     {
         DecoderRegistry decoders = Decoders;
         PixelSize size = await Task.Run(() => TryReadSize(media, decoders)).ConfigureAwait(false);
-        // In a turn of its own, so that who asked has its answer before it is told that there is another one.
+        // In a turn of its own: the file can be read before the wait for it begins, and who asked has to have its answer before it is told that
+        // there is another one.
         Dispatcher.UIThread.Post(() =>
         {
             if (_disposed.IsCancellationRequested || size == default) return;

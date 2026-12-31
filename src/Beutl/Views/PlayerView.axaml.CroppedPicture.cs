@@ -88,7 +88,7 @@ public partial class PlayerView
     {
         _croppedPictureGeneration++;
         _croppedDrawable = null;
-        croppedPictureOverlay.Show(null, default);
+        croppedPictureOverlay.Show(null);
     }
 
     private void ShowCroppedPicture(PlayerViewModel viewModel)
@@ -125,8 +125,7 @@ public partial class PlayerView
                     croppedPictureOverlay.Show(
                         new Avalonia.Media.Imaging.Bitmap(
                             PixelFormat.Bgra8888, AlphaFormat.Premul, picture.GetPixels(), new Avalonia.PixelSize(picture.Width, picture.Height),
-                            new Avalonia.Vector(96, 96), picture.RowBytes),
-                        default);
+                            new Avalonia.Vector(96, 96), picture.RowBytes));
                     PlaceCroppedPicture();
                 });
             }
@@ -146,8 +145,15 @@ public partial class PlayerView
     {
         if (!croppedPictureOverlay.IsShown) return;
 
-        if (ViewportTransform is { } viewport && image.TransformToVisual(croppedPictureOverlay) is { } toOverlay)
-            croppedPictureOverlay.Place(_croppedPicturePlacement * viewport.FrameToPreview * toOverlay);
+        if (DataContext is not PlayerViewModel viewModel || ViewportTransform is not { } viewport
+            || image.TransformToVisual(croppedPictureOverlay) is not { } toOverlay)
+        {
+            return;
+        }
+
+        AvaMatrix fromFrame = viewport.FrameToPreview * toOverlay;
+        Beutl.Media.PixelSize frame = viewModel.EditViewModel.Scene.FrameSize.Value;
+        croppedPictureOverlay.Place(_croppedPicturePlacement * fromFrame, new Avalonia.Rect(0, 0, frame.Width, frame.Height).TransformToAABB(fromFrame));
     }
 
     // For the render thread. Null for a picture that the frame shows all of.
