@@ -18,8 +18,8 @@ internal sealed record SubtitleLine(string Media, SpeechSubtitle Subtitle, Eleme
 // Makes subtitles from the words, and changes them with the words. The caller owns the transaction of the history.
 internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuration)
 {
-    // Two lines of a common length, after which one could not read along.
-    private const int MaximumLetters = 32;
+    // Two lines of a common length, after which one could not read along: 32 letters in Japanese, 83 in English.
+    private const int MaximumWideLetters = 32;
     // So that one can read the last word to its end, unless the next one follows.
     private const double Hold = 0.2;
 
@@ -339,7 +339,7 @@ internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuratio
 
     // Without the punctuation at its end, as subtitles are written.
     private static string GetText(IEnumerable<TranscriptItem> words)
-        => string.Concat(words.Select(static item => item.Text)).TrimEnd('、', '。').Trim();
+        => string.Concat(words.Select(static item => item.Text)).TrimEnd('、', '。', '，').Trim();
 
     // The words of a recording, cut ones too, for each time that the scene plays it.
     private static List<TranscriptItem[]> FindUses(SpeechTimeline timeline, string media)
@@ -411,7 +411,7 @@ internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuratio
             if (sentence == null)
                 sentences.Add(sentence = []);
             sentence.Add(item);
-            if (item.Text is [.., '。' or '?' or '？' or '!' or '！'])
+            if (SpeechText.EndsSentence(item.Text))
                 sentence = null;
         }
 
@@ -422,21 +422,23 @@ internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuratio
     private static IEnumerable<TranscriptItem[]> DivideSentence(List<TranscriptItem> sentence)
     {
         const double PauseSeconds = 0.25;
-        const int LettersForPause = 10;
+        double scale = sentence.Any(static item => item.Text.Any(SpeechText.IsWide)) ? 1 : SpeechTimeline.LettersPerWide;
+        int maximum = (int)(MaximumWideLetters * scale);
+        double lettersForPause = 10 * scale;
         int from = 0;
         int rest = sentence.Sum(static item => item.Text.Length);
-        while (rest > MaximumLetters)
+        while (rest > maximum)
         {
-            double target = rest / Math.Ceiling((double)rest / MaximumLetters);
+            double target = rest / Math.Ceiling((double)rest / maximum);
             (int best, int bestLetters, double bestScore) = (from, sentence[from].Text.Length, double.MaxValue);
             int letters = 0;
             for (int i = from; i < sentence.Count - 1; i++)
             {
                 letters += sentence[i].Text.Length;
-                if (letters > MaximumLetters)
+                if (letters > maximum)
                     break;
-                bool isPause = sentence[i].Text.EndsWith('、') || sentence[i + 1].SceneStart - sentence[i].SceneEnd > PauseSeconds;
-                double score = Math.Abs(letters - target) + (isPause ? 0 : LettersForPause);
+                bool isPause = SpeechText.EndsClause(sentence[i].Text) || sentence[i + 1].SceneStart - sentence[i].SceneEnd > PauseSeconds;
+                double score = Math.Abs(letters - target) + (isPause ? 0 : lettersForPause);
                 if (score < bestScore)
                     (best, bestLetters, bestScore) = (i, letters, score);
             }

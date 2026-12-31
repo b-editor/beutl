@@ -52,6 +52,7 @@ ignore:
   - "src/Beutl.Matting/BiRefNetModel.cs"
   - "src/Beutl.Matting/OnnxRuntimeLibrary.cs"
   - "src/Beutl.Matting/VisionModel.cs"
+  - "src/Beutl.Speech/CohereModel.cs"
   - "src/Beutl.Speech/HaasModel.cs"
   - "src/Beutl.Speech/JapaneseDictionary.cs"
   - "src/Beutl.Speech/JapaneseTranscriber.cs"

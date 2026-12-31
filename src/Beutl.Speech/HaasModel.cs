@@ -1,6 +1,4 @@
-﻿using System.Buffers;
-using System.Text;
-using Beutl.Matting;
+﻿using Beutl.Matting;
 using Microsoft.ML.OnnxRuntime;
 
 namespace Beutl.Speech;
@@ -107,7 +105,7 @@ internal sealed class HaasModel : IDisposable
         return text.ToString();
     }
 
-    private static int IndexOfLargest(ReadOnlySpan<float> values)
+    internal static int IndexOfLargest(ReadOnlySpan<float> values)
     {
         int best = 0;
         for (int i = 1; i < values.Length; i++)
@@ -159,39 +157,5 @@ internal sealed class HaasModel : IDisposable
 
         private static OrtValue CreateEmptyState()
             => OrtValue.CreateTensorValueFromMemory(new float[StateLayers * StateSize], [StateLayers, 1, StateSize]);
-    }
-
-    // Characters that have no token of their own come as the bytes of UTF-8, such as <0xE6>.
-    private sealed class TokenText
-    {
-        private readonly StringBuilder _text = new();
-        private readonly ArrayBufferWriter<byte> _bytes = new();
-
-        public void Append(string token)
-        {
-            if (token is ['<', '0', 'x', _, _, '>'])
-            {
-                _bytes.Write([Convert.ToByte(token[3..5], 16)]);
-                return;
-            }
-
-            Flush();
-            if (!token.StartsWith('<'))
-                _text.Append(token.Replace('▁', ' '));
-        }
-
-        public override string ToString()
-        {
-            Flush();
-            return _text.ToString().Trim();
-        }
-
-        private void Flush()
-        {
-            if (_bytes.WrittenCount == 0)
-                return;
-            _text.Append(Encoding.UTF8.GetString(_bytes.WrittenSpan));
-            _bytes.Clear();
-        }
     }
 }

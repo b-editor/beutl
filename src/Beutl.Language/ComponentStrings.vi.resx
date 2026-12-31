@@ -44,7 +44,8 @@
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Chạy các mô hình xóa nền và chép lời</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Tìm người và vật thể để xóa nền</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Theo dõi chủ thể bạn chọn khi xóa nền</value></data>
-  <data name="Haas_Purpose" xml:space="preserve"><value>Chép lại lời nói để dựng phim theo văn bản</value></data>
+  <data name="Haas_Purpose" xml:space="preserve"><value>Chép lại tiếng Nhật để dựng phim theo văn bản</value></data>
+  <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>Chép lại 13 ngôn ngữ ngoài tiếng Nhật để dựng phim theo văn bản</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Cài đặt</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Mở thành phần bổ sung</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Đang cài đặt. Tệp sẽ được thêm khi hoàn tất.</value></data>

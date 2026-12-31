@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Utilities;
 using Beutl.Editor.Components.TranscriptTab.ViewModels;
+using Beutl.Speech;
 
 namespace Beutl.Editor.Components.TranscriptTab.Views;
 
@@ -110,7 +111,7 @@ internal sealed class TranscriptParagraphView : Control
             }
             else if (item.IsSilence)
             {
-                Fill(from + SilenceStart, to - SilenceEnd, GetBrush(isSelected ? "AccentBrush" : "BlockFillBrush"), null, 6, 4);
+                Fill(from + SilenceStart, to - SilenceEnd, GetBrush(isSelected ? "AccentBrush" : "BlockFillBrush"), null, 6, 4, isOne: true);
             }
             else
             {
@@ -118,9 +119,13 @@ internal sealed class TranscriptParagraphView : Control
             }
         }
 
-        void Fill(int from, int to, IBrush brush, IPen? pen, double radius, double inset)
+        void Fill(int from, int to, IBrush brush, IPen? pen, double radius, double inset, bool isOne = false)
         {
-            foreach (Rect rect in layout.HitTestTextRange(from, to - from))
+            IEnumerable<Rect> rects = layout.HitTestTextRange(from, to - from);
+            // In a text from the right to the left the number and the spaces around it are parts of their own.
+            if (isOne)
+                rects = [rects.Where(static rect => rect.Width > 0).Aggregate(default(Rect), static (all, rect) => all == default ? rect : all.Union(rect))];
+            foreach (Rect rect in rects)
             {
                 // The text ends a line with spaces that are not seen.
                 if (rect.Width <= 0)
@@ -231,9 +236,11 @@ internal sealed class TranscriptParagraphView : Control
         }
 
         _places = places;
+        bool isRightToLeft = SpeechText.IsRightToLeft(string.Concat(Paragraph.Items.Select(static item => item.Word?.Text)));
         return new TextLayout(
-            text.ToString(), typeface, TextSize, primary, textWrapping: TextWrapping.Wrap, maxWidth: Math.Max(40, width - TimeWidth),
-            lineHeight: LineHeight, textStyleOverrides: styles);
+            text.ToString(), typeface, TextSize, primary, textAlignment: isRightToLeft ? TextAlignment.Right : TextAlignment.Left,
+            textWrapping: TextWrapping.Wrap, flowDirection: isRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            maxWidth: Math.Max(40, width - TimeWidth), lineHeight: LineHeight, textStyleOverrides: styles);
     }
 
     private Typeface GetTypeface() => new(TextElement.GetFontFamily(this));
