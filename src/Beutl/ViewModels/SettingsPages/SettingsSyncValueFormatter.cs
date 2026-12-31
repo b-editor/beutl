@@ -37,6 +37,7 @@ internal static class SettingsSyncValueFormatter
             TimelineLayerSize.Large => SettingsStrings.TimelineLayerSize_Large,
             _ => null,
         }),
+        ["Editor.ClippingMarkThreshold"] = NumberText(decibels => $"{decibels.ToString("F1", CultureInfo.CurrentCulture)} dB"),
         ["Editor.TimelineAutoScrollMode"] = EnumName<TimelineAutoScrollMode>(mode => mode switch
         {
             TimelineAutoScrollMode.None => SettingsStrings.TimelineAutoScrollMode_None,

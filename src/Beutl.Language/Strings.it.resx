@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Raggruppa</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Picco {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} distorce già da solo</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Picco del mix {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Distorce in 1 punto</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Distorce in {0} punti</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Abbassa a {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Abbassa</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} e altri {1}</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Comprimi</value>
   </data>

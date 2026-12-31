@@ -168,6 +168,12 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> ShowTimelineThumbnailsByDefault { get; } = Property.CreateValue(true);
 
+    // How far over 0 dB, in decibels, a sound has to be to be marked on the timeline. Songs that are mastered loud are over it by
+    // less than 1 dB many times a minute.
+    [Range(0.0, 12.0)]
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<float> ClippingMarkThreshold { get; } = Property.CreateValue(1f);
+
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<TimelineLayerSize> TimelineLayerSize { get; } = Property.CreateValue(Configuration.TimelineLayerSize.Small);
 

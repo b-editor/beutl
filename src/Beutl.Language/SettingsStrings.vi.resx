@@ -278,6 +278,12 @@
   <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
     <value>Ngăn các phần tử timeline bị kéo dài quá thời lượng phương tiện gốc</value>
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>Ngưỡng đánh dấu vỡ tiếng (dB)</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>Dòng thời gian đánh dấu đỏ những chỗ âm thanh vượt 0 dB nhiều hơn giá trị này.</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>Mặc định hiện hình thu nhỏ trên timeline</value>
   </data>

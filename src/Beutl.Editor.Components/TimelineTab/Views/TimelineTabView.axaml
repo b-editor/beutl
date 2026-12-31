@@ -48,6 +48,7 @@
                                BufferStart="{Binding BufferStatus.Start.Value}"
                                CacheBlockBrush="{DynamicResource SuccessBrush}"
                                CacheBlocks="{Binding BufferStatus.CacheBlocks.Value}"
+                               ClippingBrush="{DynamicResource ErrorBrush}"
                                ContextRequested="Scale_ContextRequested"
                                EndingBarBrush="{DynamicResource ErrorBrush}"
                                EndingBarMargin="{CompiledBinding EndingBarMargin.Value}"

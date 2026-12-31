@@ -272,6 +272,9 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>Изменить длительность перехода</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>Снизить громкость</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Изменить трекинг-маску</value>
   </data>

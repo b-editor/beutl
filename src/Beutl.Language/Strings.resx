@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Group</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Peak {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} clips on its own</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Mix peak {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Clips in 1 place</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Clips in {0} places</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Lower to {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Lower</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Collapse</value>
   </data>

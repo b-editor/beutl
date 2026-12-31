@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Associer</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Crête {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} sature à lui seul</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Crête du mixage {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Sature à 1 endroit</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Sature à {0} endroits</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Baisser à {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Baisser</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} et {1} autres</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Réduire</value>
   </data>

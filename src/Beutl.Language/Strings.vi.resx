@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Nhóm lại</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Đỉnh {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>Riêng {0} đã bị vỡ tiếng</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Đỉnh khi trộn {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Vỡ tiếng ở 1 chỗ</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Vỡ tiếng ở {0} chỗ</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Giảm xuống {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Giảm</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} và {1} mục khác</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Thu gọn</value>
   </data>

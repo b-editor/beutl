@@ -1184,6 +1184,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Agrupar</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Pico {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} satura por sí solo</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Pico de la mezcla {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Satura en 1 punto</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Satura en {0} puntos</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Bajar a {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Bajar</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} y {1} más</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Contraer</value>
   </data>

@@ -95,6 +95,7 @@ internal static class SettingsSearchIndex
                 },
                 new(SettingsStrings.ClampResizeToOriginalLength, SettingsStrings.ClampResizeToOriginalLength_Description),
                 new(SettingsStrings.ShowTimelineThumbnailsByDefault, SettingsStrings.ShowTimelineThumbnailsByDefault_Description),
+                new(SettingsStrings.ClippingMarkThreshold, SettingsStrings.ClippingMarkThreshold_Description),
                 new(SettingsStrings.TimelineLayerSize)
                 {
                     Choices =
