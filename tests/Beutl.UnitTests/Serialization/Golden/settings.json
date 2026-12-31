@@ -65,6 +65,7 @@
     "AutoUnloadIdleProject": true,
     "IdleUnloadTimeoutMinutes": 10,
     "SwapTimelineScrollDirection": false,
+    "NotifiesExportEnd": false,
     "SeekOnTimelineClick": false,
     "ClampResizeToOriginalLength": true,
     "ShowTimelineThumbnailsByDefault": true,

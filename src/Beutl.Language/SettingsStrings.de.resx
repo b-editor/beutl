@@ -1114,6 +1114,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>Wenn deaktiviert, bewegt sich die Abspielposition nur über das Lineal oder durch Ziehen ihrer Linie, und das Ziehen eines leeren Bereichs der Zeitleiste wählt Elemente ohne Zusatztaste aus.</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>Über das Ende von Exporten benachrichtigen</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>Solange kein Beutl-Fenster im Vordergrund ist, meldet eine Systembenachrichtigung, wenn ein Export abgeschlossen ist oder fehlschlägt.</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>Benachrichtigungen von Beutl sind in den Systemeinstellungen deaktiviert.</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>Systemeinstellungen öffnen</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>Beutl-Design verwenden</value>
   </data>

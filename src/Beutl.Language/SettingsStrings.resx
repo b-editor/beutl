@@ -1257,6 +1257,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>When off, the playhead moves only from the ruler or by dragging its line, and dragging an empty part of the timeline selects elements without a modifier key.</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>Notify when exports end</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>While no Beutl window is in front, a system notification tells you when an export completes or fails.</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>Notifications from Beutl are turned off in the system settings.</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>Open system settings</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>Use Beutl theme</value>
   </data>

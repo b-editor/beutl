@@ -15,6 +15,9 @@
   <data name="Completed" xml:space="preserve"><value>Dışa aktarma tamamlandı</value></data>
   <data name="Failed" xml:space="preserve"><value>Dışa aktarma başarısız</value></data>
   <data name="FailedTitle" xml:space="preserve"><value>Dışa aktarma başarısız oldu</value></data>
+  <data name="Notification_Completed" xml:space="preserve"><value>Dışa aktarma tamamlandı</value></data>
+  <data name="Notification_CompletedSeveral" xml:space="preserve"><value>{0} dışa aktarma tamamlandı</value></data>
+  <data name="Notification_FailedOfSeveral" xml:space="preserve"><value>{0} dışa aktarmadan {1} tanesi başarısız oldu</value></data>
   <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · {1} kaldı</value></data>
   <data name="Remaining" xml:space="preserve"><value>{0} kaldı</value></data>
   <data name="Purpose_Vertical" xml:space="preserve"><value>Dikey</value></data>

@@ -1253,6 +1253,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>オフにすると、再生位置は目盛りの操作かバーのドラッグでのみ移動し、タイムラインの何もない場所をドラッグすると修飾キーなしで要素を範囲選択します。</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>書き出しの完了を通知</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>Beutlのウィンドウが手前にないとき、書き出しの完了と失敗をOSの通知で知らせます。</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>システム設定で、Beutlの通知がオフになっています。</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>システム設定を開く</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>Beutl のテーマに合わせる</value>
   </data>

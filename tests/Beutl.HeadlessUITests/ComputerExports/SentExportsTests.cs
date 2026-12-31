@@ -48,6 +48,24 @@ public sealed class SentExportsTests
         Assert.That(File.ReadAllText(Path.Combine(Destination, names[2])), Is.EqualTo("0002.parts"));
     }
 
+    // An agent hears of its export itself, and the user did not wait for that one.
+    [AvaloniaTest]
+    public async Task The_user_is_told_of_one_that_no_queue_follows_unless_an_agent_asked_for_it()
+    {
+        await using AppWithComputers app = await AppWithComputers.StartAsync();
+        var encoder = new FrameEncoder();
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+
+        SentExportRequest ofAgent = (await CreateRequestAsync(studio, encoder, "agent.samples")) with { IsByAgent = true };
+        await app.Exports.Start(ofAgent).Completion.WaitAsync(TestLimits.Hang);
+        // It is forgotten after everybody was told.
+        await HeadlessTestHelpers.WaitUntilAsync(() => app.Exports.Find(ofAgent.Output) is null, TestLimits.Hang, "The export of the agent did not end.");
+        await app.Exports.Start(await CreateRequestAsync(studio, encoder, "user.samples")).Completion.WaitAsync(TestLimits.Hang);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !app.Told.IsEmpty, TestLimits.Hang, "Nothing was told.");
+
+        Assert.That(app.Told, Is.EqualTo(new[] { "user.samples" }));
+    }
+
     // What an agent asks for without consent to overwrite.
     [AvaloniaTest]
     [TestCase("clip.parts", "clip_0001.parts")]

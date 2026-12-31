@@ -9,6 +9,7 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Helpers;
 using Beutl.Logging;
+using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Services.SleepPrevention;
 using Beutl.ViewModels;
@@ -30,24 +31,27 @@ internal sealed class MainWindows : IDisposable
     private readonly Func<Window> _createWindow;
     private readonly Func<SceneWindow> _createSceneWindow;
     private readonly Func<EditorService, IDisposable> _keepAwake;
+    private readonly Func<Window, IObservable<ImmutableArray<IRunningOutput>>, IDisposable> _showProgress;
     private readonly List<MainWindowEntry> _windows = [];
     private readonly TaskCompletionSource _opened = new();
     private readonly IDisposable _openings;
 
     // The lifetime is null in the previewer, which shows no window. Tests give their own way to make a window and the window of
-    // a scene, and to keep the system awake while the outputs of one run.
+    // a scene, and to keep the system awake while the outputs of one run. The app has the system show how far those are.
     public MainWindows(
         AppRuntime runtime,
         IClassicDesktopStyleApplicationLifetime? lifetime,
         Func<Window>? createWindow = null,
         Func<EditorService, IDisposable>? keepAwake = null,
-        Func<SceneWindow>? createSceneWindow = null)
+        Func<SceneWindow>? createSceneWindow = null,
+        Func<Window, IObservable<ImmutableArray<IRunningOutput>>, IDisposable>? showProgress = null)
     {
         _runtime = runtime;
         _lifetime = lifetime;
         _createWindow = createWindow ?? (static () => OperatingSystem.IsMacOS() ? new MacWindow() : new MainWindow());
         _createSceneWindow = createSceneWindow ?? (static () => new SceneWindow());
         _keepAwake = keepAwake ?? KeepAwakeWhileOutputsRun;
+        _showProgress = showProgress ?? (static (_, _) => Disposable.Empty);
         _runtime.LastUsedWindowChanged += OnLastUsedWindowChanged;
         _runtime.WindowClosed += OnWindowClosed;
         _runtime.LoadedProjects.RequestedElsewhere += OnProjectRequestedElsewhere;
@@ -133,7 +137,8 @@ internal sealed class MainWindows : IDisposable
         window.DataContext = viewModel;
         HostServices.SetFrom(window, viewModel.Services);
         WindowFocusGuard.Add(window);
-        var entry = new MainWindowEntry(window, viewModel, _keepAwake(viewModel.EditorService));
+        var entry = new MainWindowEntry(window, viewModel, new CompositeDisposable(
+            _keepAwake(viewModel.EditorService), _showProgress(window, FindAtWork(viewModel.EditorService.RunningOutputs))));
         _windows.Add(entry);
         viewModel.EditorService.Window = window;
         viewModel.EditorService.OpenSceneWindow = scene => OpenSceneWindow(entry, scene);
@@ -142,6 +147,7 @@ internal sealed class MainWindows : IDisposable
             if (scene.Window is { IsVisible: true } sceneWindow)
                 BringToFront(sceneWindow);
         };
+        viewModel.EditorService.ShowInFront = scene => ShowInFrontAsync(entry, scene);
         if (_lifetime is not null && ReferenceEquals(_runtime.LastUsedWindow, viewModel))
             _lifetime.MainWindow = window;
 
@@ -184,6 +190,7 @@ internal sealed class MainWindows : IDisposable
         editors.Window = null;
         editors.OpenSceneWindow = null;
         editors.ShowSceneWindow = null;
+        editors.ShowInFront = null;
         // Its scenes go with it: their windows belong to it, though not owned by it.
         foreach (SceneWindow sceneWindow in entry.SceneWindows.ToArray())
             sceneWindow.CloseWithMainWindow();
@@ -258,6 +265,28 @@ internal sealed class MainWindows : IDisposable
     {
         Window? window = _runtime.LastUsedWindow is { } viewModel ? Find(viewModel) : _lifetime?.MainWindow;
         return window is { IsVisible: true } ? FindMainView(window) : null;
+    }
+
+    // Whether the user is in Beutl.
+    public bool IsInFront => _lifetime?.Windows.Any(static window => window.IsActive) == true;
+
+    // For a user who comes from another app and asked for nothing in particular.
+    public void BringLastUsedToFront()
+    {
+        if (_runtime.LastUsedWindow is { } viewModel && Find(viewModel) is { } window)
+            BringToFront(window);
+    }
+
+    private static async Task ShowInFrontAsync(MainWindowEntry entry, Scene? scene)
+    {
+        BringToFront(entry.Window);
+        if (scene is null || entry.ViewModel.IsClosing)
+            return;
+
+        // Its project can be in the background.
+        if (scene.FindHierarchicalParent<Project>()?.Uri is { IsFile: true } project)
+            await entry.ViewModel.ProjectService.EnsureSessionAsync(project.LocalPath);
+        entry.ViewModel.EditorService.ShowTabItem(scene);
     }
 
     // Restores it when it is minimized. A window that belongs to a minimized one is hidden with it.
@@ -512,7 +541,7 @@ internal sealed class MainWindows : IDisposable
     }
 
     // What a main window has until it closes.
-    private sealed class MainWindowEntry(Window window, MainViewModel viewModel, IDisposable sleepBlocker) : IDisposable
+    private sealed class MainWindowEntry(Window window, MainViewModel viewModel, IDisposable followsOutputs) : IDisposable
     {
         private readonly CancellationTokenSource _closed = new();
 
@@ -528,7 +557,7 @@ internal sealed class MainWindows : IDisposable
         public void Dispose()
         {
             _closed.Cancel();
-            sleepBlocker.Dispose();
+            followsOutputs.Dispose();
         }
     }
 }

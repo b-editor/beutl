@@ -56,6 +56,8 @@ internal static class HomeLayout
     public const string ContentHashes = "content-hashes.json";
     // Of what is in no project, and what is known about the models.
     public const string Mattes = "mattes";
+    // The pictures that the last notifications show.
+    public const string ExportNotifications = "export-notifications";
 
     private const string ConfigFolder = "config";
     private const string StateFolder = "state";
@@ -91,6 +93,7 @@ internal static class HomeLayout
         [RemoteContents] = CacheFolder,
         [ContentHashes] = CacheFolder,
         [Mattes] = CacheFolder,
+        [ExportNotifications] = CacheFolder,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     // The entries that are in their folders, by home. Read once: a process that saw a file move between two calls would

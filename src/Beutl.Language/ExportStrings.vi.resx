@@ -15,6 +15,9 @@
   <data name="Completed" xml:space="preserve"><value>Đã xuất xong</value></data>
   <data name="Failed" xml:space="preserve"><value>Xuất thất bại</value></data>
   <data name="FailedTitle" xml:space="preserve"><value>Không thể xuất</value></data>
+  <data name="Notification_Completed" xml:space="preserve"><value>Đã xuất xong</value></data>
+  <data name="Notification_CompletedSeveral" xml:space="preserve"><value>Đã xuất xong {0} mục</value></data>
+  <data name="Notification_FailedOfSeveral" xml:space="preserve"><value>{1} trên {0} mục xuất không thành công</value></data>
   <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · còn {1}</value></data>
   <data name="Remaining" xml:space="preserve"><value>Còn {0}</value></data>
   <data name="Purpose_Vertical" xml:space="preserve"><value>Video dọc</value></data>

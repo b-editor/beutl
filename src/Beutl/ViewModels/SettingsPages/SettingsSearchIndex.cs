@@ -107,6 +107,8 @@ internal static class SettingsSearchIndex
                 }),
             .. Section(SettingsStrings.PropertyEditor,
                 new SettingsSearchRow(SettingsStrings.EnablePointerLockInProperty, SettingsStrings.EnablePointerLockInProperty_Description)),
+            .. Section(ExportStrings.Title,
+                new SettingsSearchRow(SettingsStrings.NotifiesExportEnd, SettingsStrings.NotifiesExportEnd_Description)),
             .. Section(Strings.FileBrowser,
                 new SettingsSearchRow(SettingsStrings.FileDoubleClickAction, SettingsStrings.FileDoubleClickAction_Description)
                 {

@@ -1114,6 +1114,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>Quando desativado, o indicador de reprodução só se move pela régua ou arrastando a linha dele, e arrastar uma parte vazia da linha do tempo seleciona elementos sem uma tecla modificadora.</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>Notificar ao concluir exportações</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>Quando nenhuma janela do Beutl está à frente, uma notificação do sistema avisa quando uma exportação termina ou falha.</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>As notificações do Beutl estão desativadas nas configurações do sistema.</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>Abrir as configurações do sistema</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>Usar o tema do Beutl</value>
   </data>

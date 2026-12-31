@@ -15,6 +15,9 @@
   <data name="Completed" xml:space="preserve"><value>書き出し完了</value></data>
   <data name="Failed" xml:space="preserve"><value>書き出し失敗</value></data>
   <data name="FailedTitle" xml:space="preserve"><value>書き出しに失敗しました</value></data>
+  <data name="Notification_Completed" xml:space="preserve"><value>書き出しが完了しました</value></data>
+  <data name="Notification_CompletedSeveral" xml:space="preserve"><value>{0}件の書き出しが完了しました</value></data>
+  <data name="Notification_FailedOfSeveral" xml:space="preserve"><value>{0}件中{1}件の書き出しに失敗しました</value></data>
   <data name="PercentAndRemaining" xml:space="preserve"><value>{0} ・ 残り{1}</value></data>
   <data name="Remaining" xml:space="preserve"><value>残り　{0}</value></data>
   <data name="Purpose_Vertical" xml:space="preserve"><value>縦動画</value></data>

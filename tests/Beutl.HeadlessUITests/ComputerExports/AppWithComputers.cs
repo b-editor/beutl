@@ -41,6 +41,9 @@ internal sealed class AppWithComputers : IAsyncDisposable
 
     public SentExports Exports => Service.SentExports!;
 
+    // The files of the exports that the system would tell the user of, as no queue does.
+    public System.Collections.Concurrent.ConcurrentQueue<string> Told { get; } = [];
+
     // How it reaches the others.
     public RemoteContentRoute? Route { get; private init; }
 
@@ -71,6 +74,7 @@ internal sealed class AppWithComputers : IAsyncDisposable
                 LoadedProjects.Of(BeutlApplication.Current), TestShell.Configuration, sharedMediaFolders: null, TestShell.FontManager, hashes),
             exports: new ComputerExportServices(TestShell.Extensions, TestShell.FontManager, TestShell.Decoders, components: null, Show)
             {
+                TellEnded = (_, name) => Told.Enqueue(name),
                 FindExtension = type => type.Split(']')[0] switch
                 {
                     "[Karaoke" => new PackagedExtension(KaraokeName, KaraokeVersion, KaraokePackage),

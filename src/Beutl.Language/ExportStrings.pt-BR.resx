@@ -15,6 +15,9 @@
   <data name="Completed" xml:space="preserve"><value>Exportação concluída</value></data>
   <data name="Failed" xml:space="preserve"><value>Falha na exportação</value></data>
   <data name="FailedTitle" xml:space="preserve"><value>A exportação falhou</value></data>
+  <data name="Notification_Completed" xml:space="preserve"><value>Exportação concluída</value></data>
+  <data name="Notification_CompletedSeveral" xml:space="preserve"><value>{0} exportações concluídas</value></data>
+  <data name="Notification_FailedOfSeveral" xml:space="preserve"><value>Falha em {1} de {0} exportações</value></data>
   <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · {1} restantes</value></data>
   <data name="Remaining" xml:space="preserve"><value>{0} restantes</value></data>
   <data name="Purpose_Vertical" xml:space="preserve"><value>Vertical</value></data>

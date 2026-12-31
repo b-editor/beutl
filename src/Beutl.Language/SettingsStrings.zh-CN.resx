@@ -1253,6 +1253,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>关闭后，只能通过标尺或拖动播放头线条来移动播放头，在时间线的空白处拖动可直接框选剪辑，无需按修饰键。</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>导出完成时通知</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>当没有 Beutl 窗口位于最前面时，通过系统通知告知导出已完成或失败。</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>系统设置中已关闭 Beutl 的通知。</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>打开系统设置</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>跟随 Beutl 主题</value>
   </data>

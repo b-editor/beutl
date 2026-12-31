@@ -1114,6 +1114,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>Khi tắt, đầu phát chỉ di chuyển từ thước đo hoặc bằng cách kéo đường của nó, và kéo vào vùng trống của timeline sẽ chọn các phần tử mà không cần phím bổ trợ.</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>Thông báo khi xuất xong</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>Khi không có cửa sổ Beutl nào ở phía trước, thông báo của hệ thống sẽ cho biết khi một lần xuất hoàn tất hoặc thất bại.</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>Thông báo của Beutl đang bị tắt trong cài đặt hệ thống.</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>Mở cài đặt hệ thống</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>Dùng giao diện của Beutl</value>
   </data>

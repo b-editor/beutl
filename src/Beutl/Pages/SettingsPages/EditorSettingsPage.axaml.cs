@@ -16,6 +16,7 @@ public sealed partial class EditorSettingsPage : UserControl
 {
     private static readonly ILogger s_logger = Log.CreateLogger<EditorSettingsPage>();
     private EditorSettingsPageViewModel? _hostedMediaFoldersFor;
+    private WindowBase? _window;
 
     public EditorSettingsPage()
     {
@@ -26,19 +27,31 @@ public sealed partial class EditorSettingsPage : UserControl
     {
         base.OnAttachedToVisualTree(e);
         LoadHostedMediaFoldersIfNeeded();
+        // The settings of the system, where the notifications are turned on, are another app.
+        _window = TopLevel.GetTopLevel(this) as WindowBase;
+        if (_window is not null) _window.Activated += OnWindowActivated;
+        UpdateNotifications();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         _hostedMediaFoldersFor = null;
+        if (_window is not null) _window.Activated -= OnWindowActivated;
+        _window = null;
     }
+
+    private void OnWindowActivated(object? sender, EventArgs e) => UpdateNotifications();
+
+    private void UpdateNotifications() => (DataContext as EditorSettingsPageViewModel)?.UpdateNotifications();
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
         _hostedMediaFoldersFor = null;
         LoadHostedMediaFoldersIfNeeded();
+        // A page that is opened for the first time is in the window before it has this.
+        if (_window is not null) UpdateNotifications();
     }
 
     private void LoadHostedMediaFoldersIfNeeded()
