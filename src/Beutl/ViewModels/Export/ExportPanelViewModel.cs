@@ -175,6 +175,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         _isRestored = true;
         _service.RestoreItems();
         foreach (OutputProfileItem item in _service.Items.OrderBy(item => item.Result?.At)) LearnSpeed(item);
+        RestoreChapterMarkers();
         UpdateJobs();
     }
 
@@ -185,6 +186,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         ShowRange();
         UpdateThumbnail();
         Describe();
+        ShowChapters();
         Check(atOnce: true);
     }
 

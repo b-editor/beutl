@@ -48,6 +48,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>Mierzenie… {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>Brak dźwięku</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>Obniża szczyty o maksymalnie {0}</value></data>
+  <data name="Chapters" xml:space="preserve"><value>Rozdziały</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>Brak</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>Znaczniki</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>Znaczniki sceny stają się rozdziałami pliku, które odtwarzacze pokazują na pasku przewijania.</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>W zakresie nie ma znacznika, z którego można zrobić rozdział.</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>Rozdziały YouTube muszą zaczynać się od 0:00.</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>Dodaj w 0:00</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>Wstęp</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>YouTube wymaga co najmniej {0} rozdziałów.</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>„{0}” trwa krócej niż {1} sekund wymaganych przez YouTube.</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>Plik został wyeksportowany, ale nie udało się dodać rozdziałów.</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>Kopiuj rozdziały</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>Kopiuje czasy i nazwy, aby wkleić je do opisu filmu w YouTube.</value></data>
+  <data name="Copied" xml:space="preserve"><value>Skopiowano</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>Limit szczytów</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>Najwyższy szczyt, jaki może mieć dźwięk po zmianie głośności.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Liczba klatek/s</value></data>

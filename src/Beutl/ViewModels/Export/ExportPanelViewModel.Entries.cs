@@ -48,6 +48,9 @@ internal sealed partial class ExportPanelViewModel
             if (value is JsonValue option && option.TryGetValue(out int index) && index >= 0) _options[(purpose, id)] = index;
         // The panel remembers a loudness, which an entry that an earlier version made has not asked for.
         if ((state?["Options"] as JsonObject)?.ContainsKey(LoudnessChoice) != true) _options[(purpose, LoudnessChoice)] = 0;
+        // Nor for chapters.
+        if ((state?["Options"] as JsonObject)?.ContainsKey(ChaptersChoice) != true) _options[(purpose, ChaptersChoice)] = 0;
+        if (output.ChapterMarkers.Value is { } markers) _chapterMarkers = new Dictionary<Guid, bool>(markers);
         _customLoudness[purpose] = Read(nameof(CustomLoudness), StandardCustomLoudness);
         CustomWidth = Read(nameof(CustomWidth), CustomWidth);
         CustomHeight = Read(nameof(CustomHeight), CustomHeight);

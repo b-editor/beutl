@@ -48,6 +48,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>Medindo… {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>Sem som</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>Reduz os picos em até {0}</value></data>
+  <data name="Chapters" xml:space="preserve"><value>Capítulos</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>Nenhum</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>Marcadores</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>Os marcadores da cena viram capítulos do arquivo, que os players mostram na barra de progresso.</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>Não há marcador no intervalo para virar capítulo.</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>Os capítulos do YouTube precisam começar em 0:00.</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>Adicionar em 0:00</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>Introdução</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>O YouTube exige pelo menos {0} capítulos.</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>“{0}” dura menos que os {1} segundos exigidos pelo YouTube.</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>O arquivo foi exportado, mas não foi possível adicionar os capítulos.</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>Copiar capítulos</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>Copia os tempos e os nomes para colar na descrição do vídeo no YouTube.</value></data>
+  <data name="Copied" xml:space="preserve"><value>Copiado</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>Limite de picos</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>O pico mais alto que o som pode ter quando o loudness é alterado.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Taxa de quadros</value></data>

@@ -48,6 +48,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>測定中… {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>音声がありません</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>ピークを最大{0}抑えます</value></data>
+  <data name="Chapters" xml:space="preserve"><value>チャプター</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>なし</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>マーカー</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>シーンのマーカーを、ファイルのチャプターにします。再生ソフトのシークバーに区切りが出ます。</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>範囲の中に、チャプターにするマーカーがありません。</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>YouTubeのチャプターは、0:00から始める必要があります。</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>0:00に追加</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>はじめに</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>YouTubeのチャプターは、{0}個以上必要です。</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>「{0}」が、YouTubeで必要な{1}秒より短くなっています。</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>書き出しは完了しましたが、チャプターを追加できませんでした。</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>チャプターをコピー</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>時刻と名前をコピーします。YouTubeの概要欄に貼り付けると、チャプターになります。</value></data>
+  <data name="Copied" xml:space="preserve"><value>コピーしました</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>ピークの上限</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>ラウドネスを変更するとき、ピークをこの値以下に抑えます。</value></data>
   <data name="FrameRate" xml:space="preserve"><value>フレームレート</value></data>

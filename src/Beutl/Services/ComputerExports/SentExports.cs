@@ -155,7 +155,7 @@ internal sealed class SentExports : IAsyncDisposable
             Guid id = _exports.GetValueOrDefault(request.Output) is { WasStopped: false } last ? last.Info.Id : Guid.NewGuid();
             var record = new SentExport.Record(
                 id, request.Output, request.SceneId, request.Computer.Key.Value, request.Computer.Name, request.Destination, DateTimeOffset.Now,
-                IsSceneThere: request.Source is SceneThere);
+                IsSceneThere: request.Source is SceneThere, Chapters: request.Chapters);
             export = new SentExport(this, Path.Combine(_directory, id.ToString("N")), record, request.Computer.Key, request);
             _exports[request.Output] = export;
         }

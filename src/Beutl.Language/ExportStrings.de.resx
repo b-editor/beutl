@@ -48,6 +48,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>Wird gemessen … {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>Kein Ton</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>Senkt Spitzen um bis zu {0}</value></data>
+  <data name="Chapters" xml:space="preserve"><value>Kapitel</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>Keine</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>Marker</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>Die Marker der Szene werden zu Kapiteln der Datei, die Player auf ihrer Zeitleiste anzeigen.</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>Im Bereich gibt es keinen Marker für ein Kapitel.</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>YouTube-Kapitel müssen bei 0:00 beginnen.</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>Bei 0:00 hinzufügen</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>Einleitung</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>YouTube benötigt mindestens {0} Kapitel.</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>„{0}“ ist kürzer als die {1} Sekunden, die YouTube benötigt.</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>Die Datei wurde exportiert, aber die Kapitel konnten nicht hinzugefügt werden.</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>Kapitel kopieren</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>Kopiert Zeiten und Namen, um sie in die Videobeschreibung auf YouTube einzufügen.</value></data>
+  <data name="Copied" xml:space="preserve"><value>Kopiert</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>Spitzenlimit</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>Die höchste Spitze, die der Ton haben darf, wenn seine Lautheit geändert wird.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Bildrate</value></data>
