@@ -1,5 +1,4 @@
 ﻿using System.Collections.Immutable;
-using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.VolumeLevelsTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Logging;

@@ -2,7 +2,6 @@
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
-using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Logging;
 using Beutl.Media;
