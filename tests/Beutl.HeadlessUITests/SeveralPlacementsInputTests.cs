@@ -255,7 +255,17 @@ public sealed class SeveralPlacementsInputTests
 
         ListEditorViewModel<float> list = host.FieldOf<ListEditorViewModel<float>>("Dashes");
         list.IsExpanded.Value = true;
-        ((NumberEditorViewModel<float>)list.Items[0].Context!).SetValue(2, 7);
+        var first = (NumberEditorViewModel<float>)list.Items[0].Context!;
+        int steps = host.Editor.HistoryManager.UndoCount;
+        first.SetCurrentValueAndGetCoerced(7);
+        Assert.That(Dashes(), Is.All.EqualTo(new[] { 7f, 1f }), "A drag shows on each.");
+        first.SetCurrentValueAndGetCoerced(2);
+        first.SetValue(2, 2);
+        HeadlessTestHelpers.Settle();
+        Assert.That(host.Placements.Select(placement => placement.InputValues.Count), Is.All.Zero, "It ended where it began.");
+        Assert.That(host.Editor.HistoryManager.UndoCount, Is.EqualTo(steps));
+
+        first.SetValue(2, 7);
         HeadlessTestHelpers.Settle();
         Assert.That(Dashes(), Is.All.EqualTo(new[] { 7f, 1f }));
 

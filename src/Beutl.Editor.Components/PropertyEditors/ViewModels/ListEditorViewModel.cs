@@ -223,6 +223,8 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
             var item = new ListItemEditorViewModel<TItem>(this, itemAccessor, this.GetRequiredService<IPropertyEditorFactory>());
 
             item.Context?.Accept(visitor);
+            if (item.Context is PropertyEditorViewModel editor)
+                editor.Own(editor.ObservePreviewing().Skip(1).Subscribe(PreviewWithItem));
             Items.Insert(index, item);
         }
 
@@ -296,6 +298,15 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
 
                 break;
         }
+    }
+
+    // A preview of an item is one of the list, which a placement that got its value from it goes by.
+    private void PreviewWithItem(bool previewing)
+    {
+        if (IsDisposed) return;
+
+        if (previewing) BeginPreview();
+        else EndPreview(confirmed: true);
     }
 
     public void Initialize()
