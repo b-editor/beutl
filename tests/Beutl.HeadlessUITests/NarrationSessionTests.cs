@@ -188,6 +188,35 @@ public sealed class NarrationSessionTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task A_scene_that_closes_keeps_what_was_said_until_then()
+    {
+        var microphones = new FakeMicrophones();
+        var app = (TestApp)Avalonia.Application.Current!;
+        app.Microphones = microphones;
+        try
+        {
+            (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("narration-close", duration: MediaTime.FromSeconds(1));
+            NarrationSession session = editor.GetRequiredService<NarrationSession>();
+            session.CountsDown = false;
+            // Behind the end of the scene nothing plays, and the recording goes on.
+            editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(1));
+            await session.OpenAsync();
+            session.Record();
+            await HeadlessTestHelpers.WaitUntilAsync(() => session.State.Value == NarrationState.Recording, TestLimits.Hang, "It did not begin.");
+            microphones.Input!.Say(48_000);
+            await HeadlessTestHelpers.WaitUntilAsync(() => session.Elapsed.Value >= TimeSpan.FromSeconds(0.5), TestLimits.Hang, "Nothing was heard.");
+
+            await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: true);
+            Element element = scene.Children.Single();
+            Assert.That((element.Start.Value, File.Exists(element.Uri!.LocalPath)), Is.EqualTo((MediaTime.FromSeconds(1), true)));
+        }
+        finally
+        {
+            app.Microphones = null;
+        }
+    }
+
     private sealed class Stage : IDisposable
     {
         private TaskCompletionSource<NarrationResult> _ended = new();

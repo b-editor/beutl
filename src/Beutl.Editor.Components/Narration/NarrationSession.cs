@@ -57,6 +57,8 @@ internal sealed class NarrationSession : IDisposable
     private static readonly MediaTime s_longest = MediaTime.FromSeconds(1_000_000);
     // How many times it is asked where the playback is, as one answer can be some milliseconds off.
     private const int LeastEstimates = 5;
+    // A scene closes even when the recording does not come to its end.
+    private static readonly TimeSpan s_stopLimit = TimeSpan.FromSeconds(5);
 
     private readonly ILogger _logger = Log.CreateLogger<NarrationSession>();
     private readonly IServiceProvider _services;
@@ -76,6 +78,7 @@ internal sealed class NarrationSession : IDisposable
     private MediaTime _start;
     private bool _hasBegun;
     private bool _isEnding;
+    private TaskCompletionSource _over = new(TaskCreationOptions.RunContinuationsAsynchronously);
     // The recording that gives way to the new one, and the step of the history that brings it back.
     private Element? _replaced;
     private long _replacedStep;
@@ -276,6 +279,7 @@ internal sealed class NarrationSession : IDisposable
         TimeSpan count = CountsDown ? TimeSpan.FromSeconds(CountSeconds) : TimeSpan.Zero;
         Count.Value = (int)count.TotalSeconds;
         State.Value = NarrationState.Counting;
+        _over = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _activity = _services.GetService<IEditorContext>() is { } editor ? IToolActivityHost.Begin(editor) : null;
         IPreviewPlayer player = Player;
         await player.Pause();
@@ -295,6 +299,15 @@ internal sealed class NarrationSession : IDisposable
     {
         if (State.Value == NarrationState.Counting) Cancel();
         else if (State.Value == NarrationState.Recording) _recorder!.Stop();
+    }
+
+    // The same, and what came of it is in the scene afterwards, as before the scene is saved for the last time.
+    public async Task StopAsync()
+    {
+        if (!IsBusy) return;
+
+        Stop();
+        await Task.WhenAny(_over.Task, Task.Delay(s_stopLimit));
     }
 
     private async void Cancel()
@@ -351,6 +364,7 @@ internal sealed class NarrationSession : IDisposable
         _timer.Stop();
         StopListening();
         State.Value = NarrationState.Off;
+        _over.TrySetResult();
         if (result is not null) Ended?.Invoke(result);
     }
 
@@ -498,7 +512,8 @@ internal sealed class NarrationSession : IDisposable
         try
         {
             if (take.Length >= s_shortest) element = Insert(take, name, replaced);
-            else if (File.Exists(take.File)) File.Delete(take.File);
+            // Without a length it has made no file.
+            else if (take.Length is not null) File.Delete(take.File);
         }
         catch (Exception ex)
         {
