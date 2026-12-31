@@ -510,11 +510,12 @@ public class GroupNodeTests
         return (CoreSerializer.SerializeToJsonObject(graph), [.. group.Items]);
     }
 
-    // None, or one or two neighbouring ports, first, in the middle or last, of either side or of both.
+    // None, or one or two ports of either side or of both: first, middle or last, and two also as the two ends.
     private static IEnumerable<string[]> MissingPorts(int outputs, int inputs)
     {
         static string[] Pick(string name, int count, int place, int size)
-            => size > count ? [] : [.. Enumerable.Range(place * (count - size) / 2, size).Select(i => $"{name}{i}")];
+            => size > count ? [] : [.. Enumerable.Range(place * (count - size) / 2, size)
+                .Select(i => $"{name}{(place == 1 && size == 2 && i > 0 ? count - 1 : i)}")];
         return (from place in Enumerable.Range(0, 3)
                 from size in new[] { 1, 2 }
                 let outs = Pick("Out", outputs, place, size)
