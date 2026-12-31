@@ -1,6 +1,7 @@
 ﻿using System.Runtime.CompilerServices;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Services;
@@ -64,6 +65,13 @@ public sealed partial class EditorService
         _dismissedSharedMediaFolderNotices.Add((owner, name));
         if (_sharedMediaFolderNotices.TryGetValue(name, out SharedMediaFolderNoticeEntry? entry))
             RemoveSharedMediaFolderNotice(entry);
+    }
+
+    // Media files and their folders are moved outside Beutl, and nothing tells it.
+    internal void CheckMediaOfOpenScenes()
+    {
+        foreach (EditViewModel editor in TabItems.Select(item => item.Context.Value).OfType<EditViewModel>().ToArray())
+            editor.NotifyMissingMedia();
     }
 
     // A check finds the folder present now, so its notice goes away by itself.
