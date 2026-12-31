@@ -1561,36 +1561,28 @@ public sealed class PlacedSceneInputTests
 
         List<string> failures = [];
         foreach (string form in new[] { "none", "width", "height", "reversed", "unusable before", "complete" })
-            foreach ((int start, bool moves) in new[] { (0, false), (0, true), (1, true) })
-                foreach (string panel in new[] { "open", "other element", "other and back" })
+            foreach ((int start, bool moves, string panel, string follow) in form == "width" ? [.. each, .. once] : each)
+            {
+                string context = $"{form}, element at {start} s{(moves ? "" : " without keyframes")}, panel {panel}, then {follow}";
+                try
                 {
-                    string? committed = null;
-                    foreach (string follow in new[] { "undo", "another edit", "edit of the same field" })
-                    {
-                        // Without its panel, the field takes no edit.
-                        if (panel == "other element" && follow == "edit of the same field") continue;
+                    string[] without = Run(form, start, moves, panel, follow, preview: false, commit: false, dismiss: false);
+                    Check(context, without, Run(form, start, moves, panel, follow, preview: true, commit: false, dismiss: true));
 
-                        string context = $"{form}, element at {start} s{(moves ? "" : " without keyframes")}, panel {panel}, then {follow}";
-                        try
-                        {
-                            string[] without = Run(form, start, moves, panel, follow, preview: false, commit: false, dismiss: false);
-                            Check(context, without, Run(form, start, moves, panel, follow, preview: true, commit: false, dismiss: true));
-
-                            // With a step committed during the preview, taking back what follows gives what that step left.
-                            committed ??= Run(form, start, moves, panel, null, preview: true, commit: true, dismiss: false)[0];
-                            string[] expected =
-                            [
-                                .. without.Select((state, i) => (follow == "undo" ? i == 1 : i is 2 or 4) ? committed : state)
-                            ];
-                            Check($"{context}, with a step during the preview", expected,
-                                Run(form, start, moves, panel, follow, preview: true, commit: true, dismiss: true));
-                        }
-                        catch (Exception ex)
-                        {
-                            failures.Add($"{context} ({running}): {ex.Message}");
-                        }
-                    }
+                    // With a step committed during the preview, taking back what follows gives what that step left.
+                    string committed = Run(form, start, moves, panel, null, preview: true, commit: true, dismiss: false)[0];
+                    string[] expected =
+                    [
+                        .. without.Select((state, i) => (follow == "undo" ? i == 1 : i is 2 or 4) ? committed : state)
+                    ];
+                    Check($"{context}, with a step during the preview", expected,
+                        Run(form, start, moves, panel, follow, preview: true, commit: true, dismiss: true));
                 }
+                catch (Exception ex)
+                {
+                    failures.Add($"{context} ({running}): {ex.Message}");
+                }
+            }
 
         Assert.That(failures, Is.Empty, $"{failures.Count} combinations differ, such as:\n{string.Join('\n', failures.Take(20))}");
 
