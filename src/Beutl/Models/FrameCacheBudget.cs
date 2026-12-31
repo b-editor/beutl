@@ -90,6 +90,12 @@ public sealed class FrameCacheBudget : IDisposable
         }
     }
 
+    internal bool HasRoomToKeep(long bytes)
+    {
+        lock (_lock)
+            return _registrations.Sum(static registration => registration.Manager.CalculateKeptByteCount()) + bytes <= _limit;
+    }
+
     public void Register(FrameCacheManager manager)
     {
         ArgumentNullException.ThrowIfNull(manager);
@@ -220,7 +226,7 @@ public sealed class FrameCacheBudget : IDisposable
                 if (!registration.Manager.TryGetOldestEvictionCandidate(out FrameCacheManager.EvictionCandidate candidate))
                     continue;
 
-                if (selectedManager is null || candidate.AccessSequence < selected.AccessSequence)
+                if (selectedManager is null || candidate.Order.CompareTo(selected.Order) < 0)
                 {
                     selected = candidate;
                     selectedManager = candidate.Manager;
@@ -278,7 +284,7 @@ public sealed class FrameCacheBudget : IDisposable
         if (candidates.Count == 0)
             return total;
 
-        candidates.Sort(static (left, right) => left.AccessSequence.CompareTo(right.AccessSequence));
+        candidates.Sort(static (left, right) => left.Order.CompareTo(right.Order));
         foreach (FrameCacheManager.EvictionCandidate candidate in candidates)
         {
             long removed = candidate.Manager.EvictFrame(candidate.Frame, candidate.AccessSequence);

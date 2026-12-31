@@ -172,6 +172,7 @@ internal static class SettingsSearchIndex
             .. Section(SettingsStrings.Graphics,
                 new SettingsSearchRow(SettingsStrings.SelectedGpu, SettingsStrings.SelectedGpu_Description)),
             .. Section(Strings.FrameCache,
+                new(Strings.RenderSkippedParts, Strings.RenderSkippedParts_Description),
                 new(SettingsStrings.EnableFrameCache),
                 new(SettingsStrings.FrameCacheMaxSize, SettingsStrings.FrameCacheMaxSize_Description),
                 new(SettingsStrings.FrameCacheScale)

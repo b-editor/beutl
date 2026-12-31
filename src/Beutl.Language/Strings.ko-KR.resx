@@ -2375,6 +2375,12 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>위치에 키프레임이 있는 요소를 선택하면 움직이는 경로를 표시합니다.</value>
   </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>끊긴 부분을 자동으로 렌더링</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>재생 중에 프레임이 끊긴 부분을 조작하지 않는 동안 렌더링합니다.</value>
+  </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>이 시간으로 이동</value>
   </data>

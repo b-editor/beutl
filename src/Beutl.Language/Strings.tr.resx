@@ -2572,6 +2572,12 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>Konumunda anahtar kareler olan seçili öğenin yolunu gösterir.</value>
   </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>Atlanan Kareleri Otomatik İşle</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>Oynatma sırasında kare atlanan bölümleri, siz bir şey yapmazken işler.</value>
+  </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Bu zamana git</value>
   </data>

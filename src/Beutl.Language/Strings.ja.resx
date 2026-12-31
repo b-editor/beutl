@@ -2567,6 +2567,12 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>位置にキーフレームがある要素を選択すると、動きの軌跡を表示します。</value>
   </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>コマ落ちした部分を自動でレンダリング</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>再生中にコマが落ちた部分を、操作していない間にレンダリングします。</value>
+  </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>この時刻に移動</value>
   </data>

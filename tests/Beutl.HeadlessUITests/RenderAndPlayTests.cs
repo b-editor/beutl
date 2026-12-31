@@ -305,7 +305,7 @@ public sealed class RenderAndPlayTests
         return editor.Scene.Children.Except(before).Single();
     }
 
-    private static async Task AddProbe(EditViewModel editor, int length)
+    internal static async Task AddProbe(EditViewModel editor, int length)
     {
         await TestShell.AddElementAsync(editor, static () => new RenderedFrameProbe(), Time(0), Time(length), layer: 0);
         RenderThreadDrain.Drain(s_timeout);

@@ -47,6 +47,16 @@
 
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:Strings.RenderSkippedParts_Description}"
+                                                  Header="{x:Static lang:Strings.RenderSkippedParts}"
+                                                  local:SettingsSyncRow.Keys="Editor.RenderSkippedParts">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ToggleSwitch Classes="left"
+                                              IsChecked="{CompiledBinding RendersSkippedParts.Value}"
+                                              Theme="{StaticResource CompactToggleSwitchStyle}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.EnableFrameCache}" local:SettingsSyncRow.Keys="Editor.IsFrameCacheEnabled">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"

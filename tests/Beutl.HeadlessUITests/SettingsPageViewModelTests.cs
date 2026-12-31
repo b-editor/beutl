@@ -337,6 +337,7 @@ public sealed class SettingsPageViewModelTests
         gpu.SelectedIndex = 0;
         Assert.That(configuration.GraphicsConfig.SelectedGpuName.Value, Is.Null);
 
+        CheckToggle(page, Strings.RenderSkippedParts, cache.RenderSkippedParts);
         CheckToggle(page, SettingsStrings.EnableFrameCache, cache.IsFrameCacheEnabled);
         CheckToggle(page, SettingsStrings.EnableNodeCache, cache.IsNodeCacheEnabled);
         Input<TextBox>(page, SettingsStrings.FrameCacheMaxSize).Text = "128";

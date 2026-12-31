@@ -2572,6 +2572,12 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>Показывает траекторию выбранного элемента, положение которого имеет ключевые кадры.</value>
   </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>Автоматически рендерить пропущенные кадры</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>Рендерит участки, на которых при воспроизведении были пропущены кадры, пока вы ничего не делаете.</value>
+  </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Перейти к этому времени</value>
   </data>

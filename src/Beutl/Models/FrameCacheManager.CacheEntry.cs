@@ -118,6 +118,9 @@ public partial class FrameCacheManager
 
         public bool IsLocked { get; set; }
 
+        // Rendered to be played later, rather than kept because it was shown. Those go last when something needs room.
+        public bool IsKept { get; set; }
+
         public bool IsStale { get; set; }
 
         public PreviewRenderDiagnostics Diagnostics { get; private set; }

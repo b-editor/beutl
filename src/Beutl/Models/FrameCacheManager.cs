@@ -14,7 +14,7 @@ public sealed partial class FrameCacheManager : IDisposable
     internal const int RecentInvalidationCount = 64;
 
     private readonly SortedDictionary<int, CacheEntry> _entries = [];
-    private readonly SortedSet<(long Sequence, int Frame)> _evictionOrder = [];
+    private readonly SortedSet<(bool IsKept, long Sequence, int Frame)> _evictionOrder = [];
     private readonly object _lock = new();
     private readonly Lock _pendingAddsLock = new();
     private readonly Queue<PendingCacheAdd> _pendingAdds = new(MaxPendingBackgroundAdds);
@@ -161,20 +161,21 @@ public sealed partial class FrameCacheManager : IDisposable
             else if (_entries.TryGetValue(frame, out CacheEntry? old))
             {
                 long oldBytes = old.ByteCount;
-                long oldSequence = old.AccessSequence;
                 if (old.IsLocked)
                 {
                     // Locked pins an entry against eviction and deletion; it does not freeze the
                     // picture. Locked entries are excluded from _size (see Lock).
                     replacedPayload = old.ReplacePayload(payload, diagnostics);
+                    old.IsKept |= always;
                 }
                 else
                 {
                     _size -= oldBytes;
+                    _evictionOrder.Remove(OrderOf(frame, old));
                     replacedPayload = old.ReplacePayload(payload, diagnostics);
+                    old.IsKept |= always;
                     _size += old.ByteCount;
-                    _evictionOrder.Remove((oldSequence, frame));
-                    _evictionOrder.Add((old.AccessSequence, frame));
+                    _evictionOrder.Add(OrderOf(frame, old));
                 }
 
                 long newBytes = old.ByteCount;
@@ -184,11 +185,11 @@ public sealed partial class FrameCacheManager : IDisposable
             }
             else
             {
-                var entry = new CacheEntry(payload, diagnostics);
+                var entry = new CacheEntry(payload, diagnostics) { IsKept = always };
                 _size += entry.ByteCount;
                 _totalSize += entry.ByteCount;
                 _entries.Add(frame, entry);
-                _evictionOrder.Add((entry.AccessSequence, frame));
+                _evictionOrder.Add(OrderOf(frame, entry));
                 notifyBudget = _budget is not null;
                 shouldAutoDelete = _budget is null && _size > _maxSize.Value;
             }
@@ -329,15 +330,15 @@ public sealed partial class FrameCacheManager : IDisposable
         {
             if (_entries.TryGetValue(frame, out CacheEntry? e))
             {
-                long oldSequence = e.AccessSequence;
+                (bool, long, int) oldOrder = OrderOf(frame, e);
                 payload = e.AcquirePayload();
                 if (payload is not null)
                 {
                     diagnostics = e.Diagnostics;
                     if (!e.IsLocked)
                     {
-                        _evictionOrder.Remove((oldSequence, frame));
-                        _evictionOrder.Add((e.AccessSequence, frame));
+                        _evictionOrder.Remove(oldOrder);
+                        _evictionOrder.Add(OrderOf(frame, e));
                     }
                 }
             }
@@ -384,9 +385,9 @@ public sealed partial class FrameCacheManager : IDisposable
                 if (entry.IsLocked)
                     continue;
 
-                _evictionOrder.Remove((entry.AccessSequence, frame));
+                _evictionOrder.Remove(OrderOf(frame, entry));
                 entry.Refresh();
-                _evictionOrder.Add((entry.AccessSequence, frame));
+                _evictionOrder.Add(OrderOf(frame, entry));
             }
         }
     }
@@ -395,6 +396,16 @@ public sealed partial class FrameCacheManager : IDisposable
     // but not the locked ones.
     internal bool HasRoomFor(int start, int frame, long bytes)
         => _budget?.HasRoomFor(this, start, frame, bytes) ?? CalculateByteCountBeside(start, frame) + bytes <= _maxSize.Value;
+
+    // Whether a frame of so many bytes fits beside the locked ones and all that were rendered to be played later.
+    internal bool HasRoomToKeep(long bytes)
+        => _budget?.HasRoomToKeep(bytes) ?? CalculateKeptByteCount() + bytes <= _maxSize.Value;
+
+    internal long CalculateKeptByteCount()
+    {
+        lock (_lock)
+            return _entries.Values.Where(static entry => entry.IsLocked || entry.IsKept).Sum(static entry => (long)entry.ByteCount);
+    }
 
     internal long CalculateLockedByteCount()
     {
@@ -458,7 +469,7 @@ public sealed partial class FrameCacheManager : IDisposable
     {
         long bytes = entry.ByteCount;
         _entries.Remove(frame);
-        _evictionOrder.Remove((entry.AccessSequence, frame));
+        _evictionOrder.Remove(OrderOf(frame, entry));
         _size -= bytes;
         _totalSize -= bytes;
         entry.Dispose();
@@ -474,7 +485,7 @@ public sealed partial class FrameCacheManager : IDisposable
                 if (!item.Value.IsLocked)
                 {
                     _size -= item.Value.ByteCount;
-                    _evictionOrder.Remove((item.Value.AccessSequence, item.Key));
+                    _evictionOrder.Remove(OrderOf(item.Key, item.Value));
                 }
 
                 item.Value.IsLocked = true;
@@ -492,7 +503,7 @@ public sealed partial class FrameCacheManager : IDisposable
                 if (item.Value.IsLocked)
                 {
                     _size += item.Value.ByteCount;
-                    _evictionOrder.Add((item.Value.AccessSequence, item.Key));
+                    _evictionOrder.Add(OrderOf(item.Key, item.Value));
                     unlockedAny = true;
                 }
 
@@ -644,7 +655,7 @@ public sealed partial class FrameCacheManager : IDisposable
             foreach (KeyValuePair<int, CacheEntry> item in _entries)
             {
                 if (!item.Value.IsLocked)
-                    candidates.Add(new EvictionCandidate(this, item.Key, item.Value.AccessSequence));
+                    candidates.Add(new EvictionCandidate(this, item.Key, item.Value.IsKept, item.Value.AccessSequence));
             }
         }
     }
@@ -652,7 +663,15 @@ public sealed partial class FrameCacheManager : IDisposable
     internal readonly record struct EvictionCandidate(
         FrameCacheManager Manager,
         int Frame,
-        long AccessSequence);
+        bool IsKept,
+        long AccessSequence)
+    {
+        // The one that goes first comes first.
+        public (bool, long) Order => (IsKept, AccessSequence);
+    }
+
+    private static (bool IsKept, long Sequence, int Frame) OrderOf(int frame, CacheEntry entry)
+        => (entry.IsKept, entry.AccessSequence, frame);
 
     internal bool TryGetOldestEvictionCandidate(out EvictionCandidate candidate)
     {
@@ -660,16 +679,17 @@ public sealed partial class FrameCacheManager : IDisposable
         {
             while (!_isDisposed && _evictionOrder.Count > 0)
             {
-                (long sequence, int frame) = _evictionOrder.Min;
+                (bool isKept, long sequence, int frame) = _evictionOrder.Min;
                 if (_entries.TryGetValue(frame, out CacheEntry? entry)
                     && !entry.IsLocked
+                    && entry.IsKept == isKept
                     && entry.AccessSequence == sequence)
                 {
-                    candidate = new EvictionCandidate(this, frame, sequence);
+                    candidate = new EvictionCandidate(this, frame, isKept, sequence);
                     return true;
                 }
 
-                _evictionOrder.Remove((sequence, frame));
+                _evictionOrder.Remove((isKept, sequence, frame));
             }
 
             candidate = default;
@@ -770,7 +790,8 @@ public sealed partial class FrameCacheManager : IDisposable
     {
         return _entries
             .Where(v => !v.Value.IsLocked)
-            .OrderBy(v => v.Value.LastAccessTime)
+            .OrderBy(v => v.Value.IsKept)
+            .ThenBy(v => v.Value.LastAccessTime)
             .Take((int)targetCount)
             .ToArray();
     }

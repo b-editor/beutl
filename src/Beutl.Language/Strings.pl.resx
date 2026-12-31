@@ -2572,6 +2572,12 @@ Przykład: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>Pokazuje ścieżkę zaznaczonego elementu, którego położenie ma klatki kluczowe.</value>
   </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>Automatycznie renderuj pominięte klatki</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>Renderuje fragmenty, w których podczas odtwarzania pominięto klatki, gdy nic nie robisz.</value>
+  </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Przejdź do tego czasu</value>
   </data>

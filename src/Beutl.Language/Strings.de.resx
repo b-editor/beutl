@@ -2572,6 +2572,12 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>Zeigt den Pfad eines ausgewählten Elements, dessen Position Keyframes hat.</value>
   </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>Ausgelassene Bilder automatisch rendern</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>Rendert die Stellen, an denen bei der Wiedergabe Bilder ausgelassen wurden, während Sie nichts tun.</value>
+  </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Zu diesem Zeitpunkt springen</value>
   </data>

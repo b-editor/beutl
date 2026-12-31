@@ -80,6 +80,7 @@ public partial class PlayerViewModel
         if (range.StartFrame >= range.EndFrame) return;
 
         ClearRenderingStatus();
+        CancelIdleRendering();
         FinishMatteTools();
         // Decides how large the kept frames are, and drops those of another size.
         UpdatePreviewSurfaceSize();

@@ -278,6 +278,11 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<string> PreviewGuideAspectRatios { get; } = Property.CreateValue("9:16, 1:1, 4:5, 2.39:1");
 
+    // Renders the parts that playback skipped frames of while the user does nothing.
+    [Display(Name = nameof(Strings.RenderSkippedParts), ResourceType = typeof(Strings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
+    public IProperty<bool> RenderSkippedParts { get; } = Property.CreateValue(true);
+
     // The bar with common actions beside what is selected in the preview.
     [Display(Name = nameof(Strings.PreviewBar), ResourceType = typeof(Strings))]
     [SyncScope(SettingSyncScope.Shared)]
