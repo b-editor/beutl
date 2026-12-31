@@ -16,6 +16,7 @@ using Beutl.Editor.Components.TranscriptTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Language;
 using Beutl.Speech;
+using Beutl.Speech.Editing;
 using FluentAvalonia.UI.Controls;
 using FluentIcons.Avalonia.Fluent;
 using Microsoft.Extensions.DependencyInjection;

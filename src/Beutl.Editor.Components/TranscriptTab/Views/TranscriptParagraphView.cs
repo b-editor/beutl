@@ -7,6 +7,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Utilities;
 using Beutl.Editor.Components.TranscriptTab.ViewModels;
 using Beutl.Speech;
+using Beutl.Speech.Editing;
 
 namespace Beutl.Editor.Components.TranscriptTab.Views;
 

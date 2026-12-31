@@ -5,11 +5,11 @@ using Beutl.Editor.Services.Captions;
 using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
+using Beutl.Language;
 using Beutl.Media;
 using Beutl.ProjectSystem;
-using Beutl.Speech;
 
-namespace Beutl.Editor.Components.TranscriptTab;
+namespace Beutl.Speech.Editing;
 
 // A subtitle with what it has in the scene now: its elements, and its words that are not cut. One that is kept was edited by hand or is locked,
 // and does not follow the words. `At` is where its elements were when it was read.

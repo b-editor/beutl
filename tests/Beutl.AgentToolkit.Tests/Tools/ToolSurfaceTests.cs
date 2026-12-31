@@ -28,6 +28,7 @@ public sealed class ToolSurfaceTests
         typeof(ProjectAssetTools),
         typeof(MediaProbeTools),
         typeof(SubtitleTools),
+        typeof(TranscriptTools),
         typeof(FeedbackTools),
         typeof(RenderTools)
     ];
@@ -110,6 +111,12 @@ public sealed class ToolSurfaceTests
             "import_subtitles",
             "list_subtitles",
             "export_subtitles",
+            "transcribe_scene",
+            "read_transcript",
+            "cut_transcript_words",
+            "restore_transcript_words",
+            "correct_transcript_words",
+            "add_transcript_subtitles",
             "plan_composition",
             "apply_composition",
             "render_still",
@@ -149,6 +156,7 @@ public sealed class ToolSurfaceTests
                 "apply_edit", "undo", "render_still", "duplicate_elements", "ripple_trim", "roll_elements", "slide_elements",
                 "find_gaps", "close_all_gaps", "split_on_silence", "split_on_cuts", "detect_cuts", "scan_missing_media", "relink_missing_media",
                 "save_object_template", "apply_object_template", "import_subtitles", "list_subtitles", "export_subtitles",
+                "transcribe_scene", "read_transcript", "cut_transcript_words", "correct_transcript_words", "add_transcript_subtitles",
                 "list_markers", "add_marker", "edit_marker", "remove_marker", "compare_scene_with_media"
             }));
             Assert.That(sessionTools.Where(name => !AgentHostSceneRouting.AcceptsScene(name)), Is.Empty);
