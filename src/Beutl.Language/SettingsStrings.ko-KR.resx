@@ -351,6 +351,12 @@
     <value>타임라인 요소가 원본 미디어 길이를 초과하여 크기가 조정되지 않도록 방지합니다</value>
     <comment />
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>클리핑 표시 기준(dB)</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>소리가 0 dB를 이 값보다 크게 넘는 곳을 타임라인에 빨간색으로 표시합니다.</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>타임라인 썸네일을 기본으로 표시</value>
     <comment />

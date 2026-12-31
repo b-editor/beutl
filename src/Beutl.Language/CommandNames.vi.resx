@@ -281,6 +281,9 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>Đổi thời lượng chuyển cảnh</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>Giảm âm lượng</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Đổi track matte</value>
   </data>

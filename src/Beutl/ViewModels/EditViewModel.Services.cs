@@ -75,6 +75,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<IFrameCacheInvalidator>(() => this)
         .Add<IHistoryNavigator>(() => this)
         .Add<Beutl.Editor.Components.BackgroundMattes.BackgroundRemovalSession>(() => _backgroundRemoval)
+        .AddOwned<Beutl.Editor.Components.Clipping.ClippingMonitor>(CreateClippingMonitor)
         .Add<HistoryManager>(() => HistoryManager)
         .Add<AutoSaveService>(() => _autoSaveService)
         .Add<IProjectVersionControlService>(() => Workspace.ProjectVersionControlService.Value)

@@ -281,6 +281,9 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>更改转场时长</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>降低音量</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>更改轨道遮罩</value>
   </data>

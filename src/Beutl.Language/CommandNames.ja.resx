@@ -277,6 +277,9 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>トランジションの長さを変更</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>音量を下げる</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>トラックマットを変更</value>
   </data>

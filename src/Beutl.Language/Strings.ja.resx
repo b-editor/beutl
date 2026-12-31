@@ -1323,6 +1323,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>グループ化</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>最大 {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0}だけで音割れしています</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>重なって最大 {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>1か所で音割れ</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>{0}か所で音割れ</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>{0} に下げる</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>下げる</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} ほか{1}件</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>折りたたむ</value>
   </data>
@@ -4288,6 +4312,24 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>アスペクト比</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram リール</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube ショート</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>リール</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>ショート</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>{0}のボタンや説明文に隠れる範囲を暗くします。範囲は、広告向けの公式の案内に基づきます。</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>縦長（9:16）のシーンで使えます</value>
   </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>ガイドの色</value>

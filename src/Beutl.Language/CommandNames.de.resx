@@ -281,6 +281,9 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>Übergangsdauer ändern</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>Lautstärke senken</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Track-Matte ändern</value>
   </data>

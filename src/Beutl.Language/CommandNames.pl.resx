@@ -281,6 +281,9 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>Zmień czas trwania przejścia</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>Zmniejsz głośność</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Zmień maskę warstwy</value>
   </data>

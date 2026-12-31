@@ -281,6 +281,9 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>Cambiar duración de la transición</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>Bajar volumen</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Cambiar mate de pista</value>
   </data>
