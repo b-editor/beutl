@@ -56,8 +56,7 @@ internal sealed record RepositoryInfo
         Pathspec = nested ? NormalizePathspec(relativeProject) : ".";
     }
 
-    // Under a folder that cannot be listed the strict resolution fails, and the path as it is given is the best there
-    // is, as for a project's folder.
+    // Under a folder that cannot be listed the strict resolution fails. The names there are taken as they are given.
     internal static string ResolveOrKeep(string path)
     {
         try
@@ -66,7 +65,7 @@ internal sealed record RepositoryInfo
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return Path.GetFullPath(path);
+            return FilePathComparison.TryResolveAsFarAsListed(path) ?? Path.GetFullPath(path);
         }
     }
 
