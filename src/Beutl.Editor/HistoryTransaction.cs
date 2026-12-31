@@ -122,7 +122,7 @@ public sealed class HistoryTransaction
             if (IsInside(target, change.Items)) (inside ??= []).Add(i);
         }
 
-        if (inside is not null && !WereElsewhere(change.Items, index))
+        if (inside is not null && !CameFromElsewhere(change.Items, index, inside))
         {
             for (int i = inside.Count - 1; i >= 0; i--)
             {
@@ -148,11 +148,23 @@ public sealed class HistoryTransaction
         return false;
     }
 
-    // Whether an operation before that at index can have taken one of the items out of another place, where an undo puts it back
-    // with what it held then.
-    private bool WereElsewhere(IEnumerable<object?> items, int index)
-        => _operations.Take(index).Any(operation => ChangeOperationTargets.RetainedValues(operation) is not { } values
-                                                     || values.Any(value => value is not null && items.Any(item => ReferenceEquals(item, value))));
+    // Whether one of the items, or what is in them, can have been taken out of another place, where an undo puts it back with what
+    // it held then. The operation at insertion put the items in, and those in inside edit what is in them.
+    private bool CameFromElsewhere(IEnumerable<object?> items, int insertion, List<int> inside)
+    {
+        for (int i = 0; i < _operations.Count; i++)
+        {
+            if (i == insertion || inside.Contains(i)) continue;
+            if (ChangeOperationTargets.RetainedValues(_operations[i]) is not { } values
+                || values.Any(value => value is not null
+                                       && (items.Any(item => ReferenceEquals(item, value)) || IsInside(value, items))))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // The built-in setters merge only writes of the same type to the same object and property.
     // Indexing their merge candidates avoids scanning prior operations for every step of a bulk edit.

@@ -124,6 +124,36 @@ public class HistoryTransactionTests
         });
     }
 
+    // What came from another place goes back there with what it held.
+    [Test]
+    public void AnEditOfWhatWasMovedIntoWhatIsTakenOutAgainIsUndone([Values] bool movedFirst)
+    {
+        var brush = new SolidColorBrush();
+        var shape = new RectShape { Fill = { Value = brush } };
+        var former = new DrawableGroup { Children = { shape } };
+        var root = new DrawableGroup { Children = { former } };
+        var sequence = new OperationSequenceGenerator();
+        using var history = new HistoryManager(sequence);
+        using var observer = new CoreObjectOperationObserver(null, root, sequence);
+        using IDisposable subscription = history.Subscribe(observer);
+
+        var place = new DrawableGroup();
+        var added = new DrawableGroup { Children = { place } };
+        if (!movedFirst) root.Children.Add(added);
+        former.Children.Remove(shape);
+        place.Children.Add(shape);
+        if (movedFirst) root.Children.Add(added);
+        brush.Opacity.Value = 40;
+        root.Children.Remove(added);
+        history.Commit();
+        history.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(former.Children, Is.EqualTo(new[] { shape }));
+            Assert.That(brush.Opacity.Value, Is.EqualTo(100));
+        });
+    }
+
     [Test]
     public void ARemovalStaysWithoutTheInsertionInItsTransaction()
     {
