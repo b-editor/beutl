@@ -28,6 +28,7 @@ public sealed partial class ProjectWorkflowToolsTests
             ("save_object_template", ["objectId", "name"], ["instanceId", "sceneId"], false),
             ("apply_object_template", ["templateId", "objectId", "propertyName"], ["index", "instanceId", "sceneId"], false),
             ("remove_scene", ["sceneId"], ["instanceId"], false),
+            ("open_project", ["path"], ["sceneId", "instanceId"], false),
             ("read_version_control_status", [], ["instanceId", "sceneId"], true),
             ("read_version_control_history", [], ["skip", "take", "instanceId", "sceneId"], true),
             ("commit_project", ["message"], ["instanceId", "sceneId"], false),
@@ -172,6 +173,24 @@ public sealed partial class ProjectWorkflowToolsTests
             Assert.That(result.Error?.Message, Is.EqualTo("Supply a valid element ID from read_document_summary."));
             Assert.That(result.Error?.Target, Is.EqualTo("clip-1"));
         });
+    }
+
+    [Test]
+    public async Task Opening_a_project_chooses_the_scene_that_the_file_session_edits([Values] bool second)
+    {
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        FileEditingSession session = await CreateProjectAsync(server);
+        string first = session.Scene.Id.Value.ToString();
+        AddSceneResponse added = Success(await Call<AddSceneResponse>(server.Client, "add_scene",
+            ("session", session.SessionId), ("width", 640), ("height", 360), ("start", "00:00:00"), ("duration", "00:00:05")));
+        Success(await Call<SaveProjectResponse>(server.Client, "save_project"));
+
+        string scene = second ? added.SceneId : first;
+        Success(await Call<OpenProjectResponse>(server.Client, "open_project",
+            ("path", session.Project.Uri!.LocalPath), ("sceneId", scene)));
+
+        var document = await Call<System.Text.Json.Nodes.JsonObject>(server.Client, "read_document_summary");
+        Assert.That(Success(document).ToJsonString(), Does.Contain(scene));
     }
 
     [Test]

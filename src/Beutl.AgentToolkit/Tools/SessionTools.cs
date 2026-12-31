@@ -84,11 +84,15 @@ public sealed class SessionTools(
     RenderJobManager renderJobs,
     IInstalledExtensionPackages? extensionPackages = null) : ToolBase
 {
-    [McpServerTool(Name = "open_project")]
+    internal const string OpenProjectToolName = "open_project";
+
+    [McpServerTool(Name = OpenProjectToolName)]
     [Description("Opens a Beutl .bep project from an absolute local path and returns its scene IDs. Live MCP calls must still pass sceneId on each subsequent scene operation; stdio selects a file-backed session. In the in-app host this loads the project into the instance's Beutl window, which shows it only while it shows no project (a project it has loaded already, shown or kept in the background, is used as it is; live tools reach the scenes of every loaded project, and the session is LiveEditor), and a project that another window has is refused with the instanceId of that window; in the stdio host it opens a file-backed session, and warns, naming the instance, when a running Beutl has the project loaded too: that editor reads what the session saves once reload_from_disk is called there.")]
     public ValueTask<ToolResult<OpenProjectResponse>> OpenProject(
         [Description("Absolute path of the .bep project file.")]
         string path,
+        [Description("File-backed sessions only: ID of the scene that later calls edit, by default the project's first. To go to another scene of the open project, call save_project, then open_project with its sceneId. A running editor takes sceneId on each call instead.")]
+        string? sceneId = null,
         CancellationToken cancellationToken = default)
     {
         return ExecuteAsync(async () =>
@@ -100,7 +104,17 @@ public sealed class SessionTools(
                 throw new ReconcileException(new ToolError(ErrorCode.MediaNotFound, $"Project file not found: {fullPath}", fullPath));
             }
 
-            ProjectSessionResult result = await projects.OpenProjectAsync(fullPath, cancellationToken).ConfigureAwait(false);
+            Guid? scene = null;
+            if (sceneId is not null)
+            {
+                if (!Guid.TryParse(sceneId, out Guid id) || id == Guid.Empty)
+                    throw new ReconcileException(new ToolError(ErrorCode.ValidationRejected, "Supply a valid scene ID.", nameof(sceneId)));
+                scene = id;
+            }
+
+            ProjectSessionResult result = await (projects is FileProjectSessionGateway files
+                ? files.OpenProjectAsync(fullPath, scene, cancellationToken)
+                : projects.OpenProjectAsync(fullPath, cancellationToken)).ConfigureAwait(false);
             DeserializationWarningCollection recovery = result.Session.ReadOnSession(
                 () => CollectDeserializationWarnings(result.Project, extensionPackages?.Packages ?? []));
             return new OpenProjectResponse(
