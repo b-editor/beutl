@@ -5,6 +5,7 @@ using Beutl.Logging;
 using Beutl.Testing.Headless;
 using Beutl.UnitTests.Engine.Graphics.Backend;
 using Microsoft.Extensions.Logging;
+using SkiaSharp;
 
 namespace Beutl.UnitTests;
 
@@ -17,6 +18,8 @@ public sealed class AssemblySetUp
         // Log.LoggerFactory keeps the first factory it is given, so the run sets it once here
         // instead of whichever fixture happens to run first.
         Log.LoggerFactory = LoggerFactory.Create(b => b.AddSimpleConsole());
+        // As the app does at its start, so that the tests run the same pixel code.
+        SKGraphics.Init();
         RenderPlanExecutionCrossCheck.IsEnabled = true;
 
         string home = BeutlHomeIsolation.Begin("beutl-unit");
