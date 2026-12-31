@@ -81,10 +81,17 @@ public sealed class NarrationSessionTests
         stage.Session.Stop();
         Assert.That((stage.Session.State.Value, stage.Scene.Children.Contains(first)), Is.EqualTo((NarrationState.Off, true)));
 
+        // So does one that was edited over, which leaves nothing to redo.
+        await stage.Session.RecordAgainAsync(new NarrationResult(first, NarrationEnd.Stopped));
+        Edit("While it was counted");
+        stage.Session.Stop();
+        Assert.That(stage.Scene.Children, Does.Contain(first));
+
         stage.Session.CountsDown = false;
         await stage.Session.RecordAgainAsync(new NarrationResult(first, NarrationEnd.Stopped));
         await stage.WaitAsync(() => stage.Player.IsPlaying.Value);
         await stage.SpeakAsync(from: 4.2);
+        Edit("While it was recorded");
         stage.Session.Stop();
         Element second = (await stage.EndAsync()).Element!;
         Assert.That(stage.Scene.Children.Skip(1), Is.EqualTo(new[] { second }));
@@ -93,6 +100,9 @@ public sealed class NarrationSessionTests
 
         stage.Editor.HistoryManager.Undo();
         Assert.That(stage.Scene.Children.Skip(1), Is.EqualTo(new[] { first }));
+
+        void Edit(string name)
+            => stage.Editor.HistoryManager.ExecuteInTransaction(() => stage.Scene.Children[0].Name.Value = name, "Rename");
 
         async Task<NarrationResult> RecordAsync()
         {
@@ -104,6 +114,32 @@ public sealed class NarrationSessionTests
             stage.Session.Stop();
             return await stage.EndAsync();
         }
+    }
+
+    [AvaloniaTest]
+    public async Task What_plays_is_stopped_before_the_count_and_before_the_scene_changes()
+    {
+        using Stage stage = await Stage.CreateAsync("narration-pause");
+        await stage.Session.OpenAsync();
+        stage.Clock.Seek(MediaTime.FromSeconds(5));
+        stage.Player.Pausing = new TaskCompletionSource();
+        stage.Session.Record();
+        // The level comes with the ticks of the count.
+        stage.Microphones.Input!.Say(480);
+        await stage.WaitAsync(() => stage.Session.Level.Value > 0);
+        Assert.That((stage.Session.State.Value, stage.Player.IsPlaying.Value), Is.EqualTo((NarrationState.Counting, false)));
+
+        stage.Player.Pausing.SetResult();
+        await stage.WaitAsync(() => stage.Player.IsPlaying.Value);
+        Assert.That(stage.Player.StartedAt, Is.EqualTo(MediaTime.FromSeconds(2)));
+        await stage.SpeakAsync(from: 5.1);
+
+        stage.Player.Pausing = new TaskCompletionSource();
+        stage.Session.Stop();
+        await stage.WaitAsync(() => !stage.Player.IsPlaying.Value);
+        Assert.That((stage.Scene.Children.Count, stage.Player.Mutes), Is.EqualTo((1, 1)));
+        stage.Player.Pausing.SetResult();
+        Assert.That((await stage.EndAsync()).Element, Is.Not.Null);
     }
 
     [AvaloniaTest]
@@ -251,12 +287,15 @@ public sealed class NarrationSessionTests
             return _played.Task;
         }
 
+        // What a pause waits for, or null when nothing is still busy with the scene.
+        public TaskCompletionSource? Pausing { get; set; }
+
         public void End() => Finish(true);
 
         public Task Pause()
         {
             Finish(false);
-            return Task.CompletedTask;
+            return Pausing?.Task ?? Task.CompletedTask;
         }
 
         private void Finish(bool isPlayed)

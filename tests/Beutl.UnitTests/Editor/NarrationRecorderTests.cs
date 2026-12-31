@@ -58,6 +58,25 @@ public sealed class NarrationRecorderTests : IDisposable
     }
 
     [Test]
+    public async Task A_file_that_cannot_be_made_is_not_the_fault_of_the_microphone()
+    {
+        // No folder can take the place of a file.
+        await File.WriteAllTextAsync(_folder, "");
+        try
+        {
+            using var recorder = new NarrationRecorder(_input, _time);
+            recorder.Begin(FileName, _time.GetTimestamp());
+            _input.Say([0.1f]);
+            NarrationTake take = await recorder.Ended.WaitAsync(TestLimits.Hang);
+            Assert.That((take.Length, take.End), Is.EqualTo(((TimeSpan?)null, NarrationEnd.WriteFailed)));
+        }
+        finally
+        {
+            File.Delete(_folder);
+        }
+    }
+
+    [Test]
     public async Task A_voice_that_stays_at_the_limit_is_distorted([Values(2, 3)] int samples)
     {
         using var recorder = new NarrationRecorder(_input, _time);

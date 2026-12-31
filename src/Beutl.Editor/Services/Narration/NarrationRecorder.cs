@@ -70,6 +70,7 @@ internal sealed class NarrationRecorder : IDisposable
     private int _atLimit;
     private bool _isClipped;
     private NarrationEnd _end;
+    private bool _isWriting;
 
     public NarrationRecorder(IMicrophoneInput input, TimeProvider? time = null)
     {
@@ -160,7 +161,7 @@ internal sealed class NarrationRecorder : IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "The recording ended early.");
-            _end = _writer is null ? NarrationEnd.Disconnected : NarrationEnd.WriteFailed;
+            _end = _isWriting ? NarrationEnd.WriteFailed : NarrationEnd.Disconnected;
         }
 
         Finish();
@@ -190,7 +191,11 @@ internal sealed class NarrationRecorder : IDisposable
             }
         }
 
-        if (_file is not null) Write();
+        if (_file is null) return;
+
+        _isWriting = true;
+        Write();
+        _isWriting = false;
     }
 
     // Writes what is there from the beginning of the recording on.

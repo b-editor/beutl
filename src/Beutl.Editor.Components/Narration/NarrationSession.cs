@@ -69,13 +69,16 @@ internal sealed class NarrationSession : IDisposable
     // Keeps the project from closing by itself.
     private IDisposable? _activity;
     private Task<bool>? _playing;
-    // When the count began, and for how long nothing plays yet, as the scene begins later than the count.
-    private long _countStart;
+    // When the count began, which is once nothing plays any more, and for how long nothing plays yet, as the scene begins later than the count.
+    private long? _countStart;
     private TimeSpan _wait;
     private MediaTime _playedFrom;
     private MediaTime _start;
     private bool _hasBegun;
-    private bool _isReplacing;
+    private bool _isEnding;
+    // The recording that gives way to the new one, and the step of the history that brings it back.
+    private Element? _replaced;
+    private long _replacedStep;
     private long _lastLook;
     private int _opening;
     private bool _isDisposed;
@@ -256,14 +259,17 @@ internal sealed class NarrationSession : IDisposable
         if (State.Value != NarrationState.Ready || _recorder is null) return;
 
         // It is there again when the new one is put in, so that a step back brings it back.
-        _isReplacing = _scene.Children.Contains(element) && History.Undo();
+        if (_scene.Children.Contains(element) && History.Undo() && !_scene.Children.Contains(element))
+            (_replaced, _replacedStep) = (element, History.PeekRedo()!.Id);
         Record(start);
     }
 
     private async void Record(MediaTime start)
     {
+        NarrationRecorder? recorder = _recorder;
         _start = start;
         _hasBegun = false;
+        _countStart = null;
         _playing = null;
         _estimates.Clear();
         Elapsed.Value = TimeSpan.Zero;
@@ -273,7 +279,7 @@ internal sealed class NarrationSession : IDisposable
         _activity = _services.GetService<IEditorContext>() is { } editor ? IToolActivityHost.Begin(editor) : null;
         IPreviewPlayer player = Player;
         await player.Pause();
-        if (State.Value != NarrationState.Counting) return;
+        if (_isDisposed || _isEnding || _recorder != recorder || State.Value != NarrationState.Counting) return;
 
         if (MutesOthers) _mute = player.Mute();
         MediaTime from = start - MediaTime.FromTimeSpan(count);
@@ -291,30 +297,53 @@ internal sealed class NarrationSession : IDisposable
         else if (State.Value == NarrationState.Recording) _recorder!.Stop();
     }
 
-    private void Cancel()
+    private async void Cancel()
     {
+        if (_isEnding) return;
+
+        _isEnding = true;
         _recorder?.Stop();
-        EndPlayback();
+        await EndPlaybackAsync();
+        if (_isDisposed) return;
+
         PutBackReplaced();
         End(null);
     }
 
-    private void EndPlayback()
+    // The scene can be changed afterwards.
+    private async Task EndPlaybackAsync()
     {
+        _timer.Stop();
+        try
+        {
+            await Player.Pause();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "The playback could not be stopped.");
+        }
+
         _mute?.Dispose();
         _mute = null;
-        _ = Player.Pause();
-        Clock.Seek(_start);
+        if (!_isDisposed) Clock.Seek(_start);
     }
 
     private void PutBackReplaced()
     {
-        if (_isReplacing) History.Redo();
-        _isReplacing = false;
+        if (_replaced is not { } element) return;
+
+        _replaced = null;
+        // An edit that was made meanwhile has taken the step away.
+        if (History.PeekRedo()?.Id == _replacedStep) History.Redo();
+        else if (!_scene.Children.Contains(element)) History.ExecuteInTransaction(() => Add(element), CommandNames.RecordNarration);
     }
+
+    private void Add(Element element) => _scene.AddChild(
+        element, ElementOverlapHandling.Allow, autoAdjustDuration: _services.GetRequiredService<GlobalConfiguration>().EditorConfig.AutoAdjustSceneDuration.Value);
 
     private void End(NarrationResult? result)
     {
+        _isEnding = false;
         _activity?.Dispose();
         _activity = null;
         Count.Value = 0;
@@ -385,7 +414,9 @@ internal sealed class NarrationSession : IDisposable
             return;
         }
 
-        TimeSpan elapsed = Stopwatch.GetElapsedTime(_countStart);
+        if (_countStart is not { } began) return;
+
+        TimeSpan elapsed = Stopwatch.GetElapsedTime(began);
         if (_playing is null)
         {
             Count.Value = (int)Math.Ceiling(Math.Max(0, (_wait + (_start - _playedFrom).ToTimeSpan() - elapsed).TotalSeconds));
@@ -454,11 +485,15 @@ internal sealed class NarrationSession : IDisposable
     private async Task FinishAsync(NarrationRecorder recorder, string name)
     {
         NarrationTake take = await recorder.Ended;
-        if (_isDisposed || !_hasBegun || _recorder != recorder) return;
+        if (_isDisposed || _isEnding || !_hasBegun || _recorder != recorder) return;
 
         _hasBegun = false;
-        EndPlayback();
-        PutBackReplaced(out Element? replaced);
+        _isEnding = true;
+        await EndPlaybackAsync();
+        if (_isDisposed) return;
+
+        Element? replaced = _replaced;
+        PutBackReplaced();
         Element? element = null;
         try
         {
@@ -471,13 +506,6 @@ internal sealed class NarrationSession : IDisposable
         }
 
         End(element is null && take.End == NarrationEnd.Stopped ? null : new NarrationResult(element, take.End, take.IsClipped));
-    }
-
-    private void PutBackReplaced(out Element? replaced)
-    {
-        HashSet<Element> before = [.. _scene.Children];
-        PutBackReplaced();
-        replaced = _scene.Children.FirstOrDefault(element => !before.Contains(element));
     }
 
     private Element Insert(NarrationTake take, string name, Element? replaced)
@@ -493,7 +521,7 @@ internal sealed class NarrationSession : IDisposable
             element = ElementDescriptionMaterializer.CreateElement(
                 new SourceSound { Source = { Value = source } }, name, _start, length, layer is { } same && FindLayer(length, same) == same ? same : FindLayer(length), position: null);
             element.Uri = ElementFileNaming.GetUri(_scene.Uri!, element.Id.Value);
-            _scene.AddChild(element, ElementOverlapHandling.Allow, autoAdjustDuration: _services.GetRequiredService<GlobalConfiguration>().EditorConfig.AutoAdjustSceneDuration.Value);
+            Add(element);
         }, CommandNames.RecordNarration);
         return element;
     }
