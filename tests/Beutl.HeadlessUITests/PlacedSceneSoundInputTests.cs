@@ -1,5 +1,4 @@
 ﻿using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.Audio;
@@ -100,20 +99,6 @@ public sealed class PlacedSceneSoundInputTests
 
         host.Picture.Revert("Volume");
         Assert.That(host.Picture.Names, Is.Empty);
-    }
-
-    [AvaloniaTest]
-    [Explicit("Pictures for a review")]
-    public async Task Capture()
-    {
-        using Host host = await Host.OpenAsync();
-        host.AddInput("Title", [host.Text.Text]);
-        host.AddInput("Music", [host.Music.Source]);
-        host.AddInput("Music volume", [host.Music.Gain]);
-        await host.Picture.CaptureAsync("picture");
-        await host.Sound.CaptureAsync("sound");
-        await host.Sound.TypeAsync("Music volume", "45");
-        await host.Sound.CaptureAsync("sound-changed");
     }
 
     // The property tabs of the two elements, side by side.
@@ -246,18 +231,6 @@ public sealed class PlacedSceneSoundInputTests
             Assert.That(item is { IsVisible: true, IsEnabled: true });
             item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             HeadlessTestHelpers.Render(3);
-        }
-
-        public async Task CaptureAsync(string state)
-        {
-            _window.SetRenderScaling(2);
-            for (int i = 0; i < 25; i++)
-            {
-                HeadlessTestHelpers.Render(3);
-                await Task.Delay(20);
-            }
-
-            HeadlessCapture.SaveIfRequested(_window, nameof(PlacedSceneSoundInputTests), state);
         }
 
         public void Dispose()
