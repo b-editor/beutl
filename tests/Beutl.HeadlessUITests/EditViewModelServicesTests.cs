@@ -14,13 +14,13 @@ namespace Beutl.HeadlessUITests;
 public sealed class EditViewModelServicesTests
 {
     // Absent in the test shell, which starts no proxy store, gives the editor no API client, has no model that removes backgrounds or
-    // writes down speech, no sound device and no application around it.
+    // writes down speech, no sound device, no microphone and no application around it.
     private static readonly Type[] s_absentInTests =
     [
         typeof(IProxyStore), typeof(IProxyResolver), typeof(IProxyJobQueue), typeof(ProxyEvictionService),
         typeof(IProxyStoreCapInfo), typeof(Beutl.Api.BeutlApiApplication), typeof(IExtensionFinder), typeof(RemoteControlService),
         typeof(BackgroundRemovalSession), typeof(Beutl.Editor.Components.FileBrowserTab.Services.ISoundFilePlayer),
-        typeof(Beutl.Speech.TranscriptionService),
+        typeof(Beutl.Speech.TranscriptionService), typeof(Beutl.Editor.Components.Narration.NarrationSession),
     ];
 
     [AvaloniaTest]
