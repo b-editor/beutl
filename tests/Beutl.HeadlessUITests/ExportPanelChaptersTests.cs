@@ -45,6 +45,22 @@ public sealed class ExportPanelChaptersTests
     }
 
     [AvaloniaTest]
+    public async Task Markers_that_change_while_the_panel_is_open_reach_the_list_and_the_export()
+    {
+        Preferences.Default.Set("Export.Chapters", true);
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("chapters-edits", seconds: 60);
+        await harness.SelectAsync(ExportPurpose.Mp4);
+        var marker = new SceneMarker(MediaTime.Zero, "Intro");
+        harness.Scene.Markers.Add(marker);
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.Draft.Value!.ChapterMarkers.Value is not null, TimeSpan.FromSeconds(10), "The new marker is no chapter.");
+        Assert.That(Rows(harness), Is.EqualTo(new[] { ("0:00", "Intro", true) }));
+
+        marker.Name.Value = "Opening";
+        marker.Time.Value = MediaTime.FromSeconds(5);
+        await HeadlessTestHelpers.WaitUntilAsync(() => Rows(harness) is [("0:05", "Opening", true)], TimeSpan.FromSeconds(10), "The list has the old marker.");
+    }
+
+    [AvaloniaTest]
     public async Task What_the_user_chooses_is_remembered_for_the_next_export()
     {
         using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("chapters-choice", seconds: 60);

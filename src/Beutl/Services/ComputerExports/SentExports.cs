@@ -182,6 +182,7 @@ internal sealed class SentExports : IAsyncDisposable
         }
         else if (OutputResult.FromJson(export.Info.Result) is { } result)
         {
+            if (export.LacksChapters) _notifications.ShowWarning(ExportStrings.Title, ExportStrings.Chapters_NotAdded);
             if (result.File is { } file) ExportNotices.ShowCompleted(_notifications, file);
             else _notifications.ShowError(ExportStrings.FailedTitle, result.Error ?? ExportStrings.Failed);
         }

@@ -113,7 +113,7 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
             },
             AfterEncode = (_, stagedFile) =>
             {
-                LacksChapters = Chapters.Count > 0 && !AddChapters(stagedFile, Chapters, scene);
+                LacksChapters = Chapters.Count > 0 && !AddChapters(stagedFile, Chapters, scene, cancellationToken);
                 // Before anything is published, so that a file above the limit never takes the place of an earlier one.
                 if (SizeLimit is { } limit && GetFileSize(stagedFile) is var bytes && bytes > limit)
                 {
@@ -145,14 +145,14 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
         });
     }
 
-    // False when the file is laid out in a way that has no place for them.
-    internal static bool AddChapters(string file, IReadOnlyList<ExportChapter> chapters, Scene scene)
-        => AddChapters(file, chapters, scene.Uri is { } uri ? Path.GetFileNameWithoutExtension(uri.LocalPath) : scene.Name.Value);
+    // False when the file has no place for them, or the disk has none. It has everything else then. Canceling spoils the file.
+    internal static bool AddChapters(string file, IReadOnlyList<ExportChapter> chapters, Scene scene, CancellationToken cancellationToken)
+        => AddChapters(file, chapters, scene.Uri is { } uri ? Path.GetFileNameWithoutExtension(uri.LocalPath) : scene.Name.Value, cancellationToken);
 
     // opening names what comes before the first chapter.
-    internal static bool AddChapters(string file, IReadOnlyList<ExportChapter> chapters, string opening)
+    internal static bool AddChapters(string file, IReadOnlyList<ExportChapter> chapters, string opening, CancellationToken cancellationToken = default)
     {
-        if (Mp4ChapterWriter.TryWrite(file, chapters, opening)) return true;
+        if (Mp4ChapterWriter.TryWrite(file, chapters, opening, cancellationToken)) return true;
 
         s_logger.LogWarning("The chapters could not be put into {File}.", file);
         return false;

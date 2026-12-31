@@ -137,6 +137,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
             .Select(_ => Unit.Default)
             .Merge(ChangesOf(Scene.Start)).Merge(ChangesOf(Scene.Duration)).Merge(ChangesOf(Scene.FrameSize))
             .Merge(ChangesOf(Scene.FrameRate)).Merge(ChangesOf(Scene.SampleRate)).Merge(ChangesOf(Scene.ChannelLayout))
+            .Merge(FindMarkerChanges())
             .Throttle(s_editDelay)
             .ObserveOnUIDispatcher()
             .Subscribe(_ => ShowScene());

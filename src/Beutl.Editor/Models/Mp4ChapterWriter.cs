@@ -22,10 +22,28 @@ internal static class Mp4ChapterWriter
     /// Writes the chapters, which are in the order of their times. <paramref name="opening"/> is the name of what comes before the
     /// first one when that does not begin with the file.
     /// </summary>
-    /// <returns><see langword="false"/> for a file that is laid out in a way this does not know, which stays as it is.</returns>
-    public static bool TryWrite(string path, IReadOnlyList<ExportChapter> chapters, string opening)
+    /// <returns>
+    /// <see langword="false"/> for a file that is laid out in a way this does not know, or that cannot be written to or become longer. It
+    /// stays as it is then. Canceling leaves a file that is no use any more.
+    /// </returns>
+    public static bool TryWrite(string path, IReadOnlyList<ExportChapter> chapters, string opening, CancellationToken cancellationToken = default)
     {
-        using var file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        FileStream file;
+        try
+        {
+            // Without a buffer, so that what does not fit on the disk is not tried again when the file closes.
+            file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None, bufferSize: 0);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+
+        using (file) return TryWrite(file, chapters, opening, cancellationToken);
+    }
+
+    internal static bool TryWrite(Stream file, IReadOnlyList<ExportChapter> chapters, string opening, CancellationToken cancellationToken = default)
+    {
         List<(string Type, long Start, long Length)> boxes = ReadLayout(file);
         if (boxes.Count(box => box.Type == "moov") != 1) return false;
 
@@ -53,36 +71,60 @@ internal static class Mp4ChapterWriter
         List(movie, chapters.Where(chapter => chapter.Start < duration));
         long grown = movie.Length;
 
-        long end = start + length;
-        bool isLast = end == file.Length;
-        long shift = 0;
-        if (!isLast && !TryMove(movie, texts, end, grown - length))
+        // In each case the file becomes longer first. That is where a full disk shows, and the file is still as it was.
+        long end = start + length, whole = file.Length, shift = grown - length;
+        if (end == whole)
+        {
+            track.SetPlace(texts, start + Header);
+            byte[] both = [.. track.Samples, .. movie.ToBytes()];
+            int over = (int)Math.Min(length, both.Length);
+            if (!TryAppend(file, both.AsSpan(over))) return false;
+
+            file.Position = start;
+            file.Write(both, 0, over);
+            file.SetLength(start + both.Length);
+        }
+        else if (shift >= 0 && TryMove(movie, texts, end, shift))
+        {
+            track.SetPlace(texts, whole + shift + Header);
+            if (!TryAppend(file, [.. new byte[shift], .. track.Samples])) return false;
+
+            MoveUp(file, end, whole, shift, cancellationToken);
+            file.Position = start;
+            file.Write(movie.ToBytes());
+        }
+        else
         {
             // The rest cannot be moved, so the new one goes to the end, and the room of the old one is left empty.
+            track.SetPlace(texts, whole + Header);
+            if (!TryAppend(file, [.. track.Samples, .. movie.ToBytes()])) return false;
+
             file.Position = start + 4;
             file.Write("free"u8);
-            start = file.Length;
-            isLast = true;
-        }
-        else if (!isLast)
-        {
-            shift = grown - length;
-            MoveUp(file, end, shift);
         }
 
-        long samples = isLast ? start : file.Length;
-        track.SetPlace(texts, samples + Header);
-        byte[] result = movie.ToBytes();
-        file.Position = samples;
-        file.Write(track.Samples);
-        // The movie is the last box, or in the place that was made for it.
-        if (!isLast) file.Position = start;
-        file.Write(result);
-        if (isLast) file.SetLength(file.Position);
         return true;
     }
 
-    private static List<(string Type, long Start, long Length)> ReadLayout(FileStream file)
+    private static bool TryAppend(Stream file, ReadOnlySpan<byte> bytes)
+    {
+        long length = file.Length;
+        try
+        {
+            file.Position = length;
+            file.Write(bytes);
+            // Some systems look for the room only when they write to the disk.
+            if (file is FileStream real) real.Flush(flushToDisk: true);
+            return true;
+        }
+        catch (IOException)
+        {
+            file.SetLength(length);
+            return false;
+        }
+    }
+
+    private static List<(string Type, long Start, long Length)> ReadLayout(Stream file)
     {
         var boxes = new List<(string, long, long)>();
         Span<byte> header = stackalloc byte[16];
@@ -104,7 +146,7 @@ internal static class Mp4ChapterWriter
 
     private static int HeaderLength(ReadOnlySpan<byte> box) => BinaryPrimitives.ReadUInt32BigEndian(box) == 1 ? 16 : Header;
 
-    private static bool IsQuickTime(FileStream file, List<(string Type, long Start, long Length)> boxes)
+    private static bool IsQuickTime(Stream file, List<(string Type, long Start, long Length)> boxes)
     {
         if (boxes.FirstOrDefault(box => box.Type == "ftyp") is not { Length: >= 12 } type) return true;
 
@@ -206,14 +248,15 @@ internal static class Mp4ChapterWriter
         return true;
     }
 
-    // Moves everything from there on towards the end, which is read first, so that nothing is written over before it is read.
-    private static void MoveUp(FileStream file, long from, long shift)
+    // Moves what lies between the two places towards the end, which is read first, so that nothing is written over before it is read.
+    private static void MoveUp(Stream file, long from, long to, long shift, CancellationToken cancellationToken)
     {
         byte[] buffer = ArrayPool<byte>.Shared.Rent(CopyLength);
         try
         {
-            for (long end = file.Length; end > from;)
+            for (long end = to; end > from;)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 int length = (int)Math.Min(buffer.Length, end - from);
                 end -= length;
                 file.Position = end;

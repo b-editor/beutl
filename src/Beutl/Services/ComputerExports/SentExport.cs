@@ -129,6 +129,9 @@ internal sealed class SentExport : IRunningOutput
     // The list of the chapters that the file got, once it is completed, when it was to have any.
     public string? Chapters { get; private set; }
 
+    // It has just been completed, and its file could not take the chapters.
+    public bool LacksChapters { get; private set; }
+
     // Nobody wants it any more.
     public bool WasStopped => _stop.IsCancellationRequested || Info.IsStopped;
 
@@ -398,8 +401,13 @@ internal sealed class SentExport : IRunningOutput
         }
 
         string first = staged?.Commit([.. here.Select(file => file.Path)], _token)[0] ?? Info.Destination;
-        if (names is null && Info.Chapters is { Items.Count: > 0 } chapters && SceneExport.AddChapters(first, chapters.Items, chapters.Opening))
-            Chapters = ExportChapter.ToList(chapters.Items);
+        if (names is null && Info.Chapters is { Items.Count: > 0 } chapters)
+        {
+            // The file is in its place already, so stopping the export does not reach this.
+            LacksChapters = !SceneExport.AddChapters(first, chapters.Items, chapters.Opening);
+            if (!LacksChapters) Chapters = ExportChapter.ToList(chapters.Items);
+        }
+
         try
         {
             await RemoveThereAsync(connection).ConfigureAwait(false);

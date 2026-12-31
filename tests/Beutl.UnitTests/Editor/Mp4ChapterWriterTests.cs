@@ -64,10 +64,42 @@ public sealed class Mp4ChapterWriterTests : IDisposable
     }
 
     [Test]
+    public void A_file_stays_as_it_is_when_the_disk_is_full([Values] bool isMovieFirst)
+    {
+        byte[] type = Box("ftyp", "isom\0\0\0\0"u8.ToArray()), media = Box("mdat", Encoding.ASCII.GetBytes(Media));
+        int movie = Movie(0).Length;
+        byte[] bytes = isMovieFirst ? [.. type, .. Movie(type.Length + movie + 8), .. media] : [.. type, .. media, .. Movie(type.Length + 8)];
+        using var file = new FullDisk(bytes, room: 10);
+
+        Assert.That(Mp4ChapterWriter.TryWrite(file, [new(0, "One")], ""), Is.False);
+        Assert.That(file.ToArray(), Is.EqualTo(bytes));
+    }
+
+    [Test]
     public void The_list_for_a_description_has_hours_only_when_there_are_any()
     {
         Assert.That(ExportChapter.ToList([new(0, "a"), new(65.9, "b")]), Is.EqualTo("00:00 a\n01:05 b"));
         Assert.That(ExportChapter.ToList([new(0, "a"), new(3725, "b")]), Is.EqualTo("0:00:00 a\n1:02:05 b"));
+    }
+
+    // Takes as much as there is room for, and fails with the rest.
+    private sealed class FullDisk : MemoryStream
+    {
+        private readonly long _end;
+
+        public FullDisk(byte[] bytes, int room)
+        {
+            _end = bytes.Length + room;
+            Write(bytes);
+        }
+
+        // A stream that is derived from this one gets the spans here too.
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            int taken = (int)Math.Clamp(_end - Position, 0, count);
+            base.Write(buffer, offset, taken);
+            if (taken < count) throw new IOException("The disk is full.");
+        }
     }
 
     // What a player reads: the texts of the track that the first one names, for as long as each lasts, and the list in the user data.

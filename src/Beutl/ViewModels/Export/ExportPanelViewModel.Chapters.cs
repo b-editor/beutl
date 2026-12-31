@@ -1,4 +1,5 @@
-﻿using Beutl.Audio;
+﻿using System.Collections.Specialized;
+using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Editor;
@@ -50,6 +51,43 @@ internal sealed partial class ExportPanelViewModel
         OutputViewModel? last = _service.Items.Select(item => item.Context).OfType<OutputViewModel>().LastOrDefault(output => output.ChapterMarkers.Value is not null);
         if (last?.ChapterMarkers.Value is { } choices) _chapterMarkers = new Dictionary<Guid, bool>(choices);
     }
+
+    // The scene does not tell of these, as they do not change its picture.
+    private IObservable<Unit> FindMarkerChanges() => Observable.Create<Unit>(observer =>
+    {
+        var followed = new Dictionary<SceneMarker, IDisposable>();
+        var collection = (INotifyCollectionChanged)Scene.Markers;
+        collection.CollectionChanged += OnChanged;
+        Follow();
+        return () =>
+        {
+            collection.CollectionChanged -= OnChanged;
+            foreach (IDisposable item in followed.Values) item.Dispose();
+        };
+
+        void OnChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            Follow();
+            observer.OnNext(Unit.Default);
+        }
+
+        void Follow()
+        {
+            foreach (SceneMarker gone in followed.Keys.Except(Scene.Markers).ToArray())
+            {
+                followed.Remove(gone, out IDisposable? item);
+                item?.Dispose();
+            }
+
+            foreach (SceneMarker marker in Scene.Markers.Where(marker => !followed.ContainsKey(marker)))
+            {
+                followed[marker] = Changes(marker.Time).Merge(Changes(marker.Name)).Merge(Changes(marker.Color))
+                    .Subscribe(_ => observer.OnNext(Unit.Default));
+            }
+        }
+
+        static IObservable<Unit> Changes<T>(IProperty<T> property) => property.GetObservable().Skip(1).Select(_ => Unit.Default);
+    });
 
     private void ShowChapters()
     {
