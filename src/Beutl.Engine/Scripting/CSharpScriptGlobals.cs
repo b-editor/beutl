@@ -1,15 +1,45 @@
 ﻿using System.Numerics;
+using Beutl.Graphics;
+using Beutl.Media;
+using Beutl.Media.Source;
 
 namespace Beutl.Scripting;
 
-/// <summary>The owner timeline and deterministic math helpers common to frame scripts.</summary>
+/// <summary>The owner timeline, the evaluated, named parameters, and deterministic math helpers common to frame scripts.</summary>
 public abstract class CSharpScriptGlobals(float progress, float duration, float time)
 {
+    // What the parameter readers below look in.
+    internal IReadOnlyList<ScriptParameter.Resource> Parameters { get; init; } = [];
+
     public float Time { get; } = time;
 
     public float Duration { get; } = duration;
 
     public float Progress { get; } = progress;
+
+    // Get* rather than the bare type names, which would hide Color, Point and Image from the script: Color.FromRgb and
+    // new Point(x, y) must keep working.
+    public float GetNumber(string name) => Find<NumberScriptParameter.Resource>(name, "number").Value;
+
+    public Color GetColor(string name) => Find<ColorScriptParameter.Resource>(name, "color").Value;
+
+    public Point GetPoint(string name) => Find<PointScriptParameter.Resource>(name, "point").Value;
+
+    public bool GetFlag(string name) => Find<BooleanScriptParameter.Resource>(name, "boolean").Value;
+
+    public string GetText(string name) => Find<TextScriptParameter.Resource>(name, "text").Value;
+
+    public ImageSource.Resource? GetImage(string name) => Find<ImageScriptParameter.Resource>(name, "image").Value;
+
+    private T Find<T>(string name, string kind) where T : ScriptParameter.Resource
+    {
+        foreach (ScriptParameter.Resource parameter in Parameters)
+        {
+            if (parameter is T typed && typed.Name == name) return typed;
+        }
+
+        throw new ScriptParameterNotFoundException($"No {kind} script parameter named '{name}' was found.");
+    }
 
     public double PI => Math.PI;
 
@@ -80,3 +110,6 @@ public abstract class CSharpScriptGlobals(float progress, float duration, float 
 
     public double FrameRandom(double min, double max) => Random((int)(Time * 1000), min, max);
 }
+
+/// <summary>A script reads a parameter that its owner does not have, as while either is still being written.</summary>
+internal sealed class ScriptParameterNotFoundException(string message) : InvalidOperationException(message);

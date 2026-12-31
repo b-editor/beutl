@@ -228,10 +228,10 @@ public sealed class HtmlClipPropertiesEditorTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(declaredMenu.FindMenuItem("renameHtmlVariableItem")?.IsVisible, Is.False);
-            Assert.That(declaredMenu.FindMenuItem("deleteHtmlVariableItem")?.IsVisible, Is.False);
-            Assert.That(customMenu.FindMenuItem("renameHtmlVariableItem")?.IsVisible, Is.True);
-            Assert.That(customMenu.FindMenuItem("deleteHtmlVariableItem")?.IsVisible, Is.True);
+            Assert.That(declaredMenu.FindMenuItem("renameNamedValueItem")?.IsVisible, Is.False);
+            Assert.That(declaredMenu.FindMenuItem("deleteNamedValueItem")?.IsVisible, Is.False);
+            Assert.That(customMenu.FindMenuItem("renameNamedValueItem")?.IsVisible, Is.True);
+            Assert.That(customMenu.FindMenuItem("deleteNamedValueItem")?.IsVisible, Is.True);
         }
 
         // Duplicate rename is rejected

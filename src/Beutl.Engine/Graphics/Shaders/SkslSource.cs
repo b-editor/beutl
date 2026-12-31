@@ -126,6 +126,12 @@ public sealed partial class SkslSource
         return false;
     }
 
+    // The uniforms of a script that need not hold as a source here.
+    internal static IEnumerable<(string Name, SkslUniformDeclaration Declaration)> FindUniforms(string source)
+        => UniformRegex().Matches(SkslLexer.StripComments(source))
+            .Where(match => !match.Groups["array"].Success)
+            .Select(match => (match.Groups["name"].Value, new SkslUniformDeclaration(match.Groups["type"].Value, null)));
+
     private static string Normalize(string source)
     {
         string normalized = source.Replace("\r\n", "\n", StringComparison.Ordinal)

@@ -9,6 +9,7 @@ using Beutl.AgentToolkit.Reconciliation;
 using Beutl.Animation;
 using Beutl.Audio;
 using Beutl.Audio.Effects;
+using Beutl.Collections;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -428,9 +429,13 @@ public sealed partial class SchemaGenerator
                 For text use SetFont(family, size, weight = FontWeight.Regular, style = FontStyle.Normal), TextAlign (CanvasTextAlign), TextBaseline (CanvasTextBaseline), and FillText(text, x, y) or StrokeText(text, x, y). MeasureText(text) returns Width and InkBounds. DrawImage(GetImage(name), x, y) uses the source size, with an optional final w, h pair. Call validate_shader for compilation and get_examples(name: 'insert-script-drawable') for a working patch.
                 """);
         }
-        else if (ownerType == typeof(CSharpScriptDrawable) && propertyName == nameof(CSharpScriptDrawable.Parameters))
+        else if (ownerType == typeof(CSharpScriptEffect) && propertyName == nameof(CSharpScriptEffect.Script))
         {
-            hints.Add("Insert typed parameter objects with a Name and a Value. Use distinct, case-sensitive names that match the script's readers. For an image, set the ImageScriptParameter.Value to a media file path. Editable values can use keyframes where animatable, expressions, or scene input links.");
+            hints.Add("Synchronous C# that builds the effect on Context, a FilterEffectContext. GetNumber(name), GetColor(name), GetPoint(name), GetFlag(name), GetText(name), and GetImage(name) read evaluated entries from Parameters by their exact names, also inside a Context.CustomEffect callback. A parameter that is not there leaves the source unchanged. Call validate_shader for compilation.");
+        }
+        else if (typeof(ICoreList<ScriptParameter>).IsAssignableFrom(valueType))
+        {
+            hints.Add("Insert typed parameter objects with a Name and a Value. Use distinct, case-sensitive names that match the script's readers, or, in SKSLScriptEffect and GLSLScriptEffect, what the shader declares: a uniform of the parameter's name in SkSL (uniform float for a number, half4 for a color, float2 for a point, float for a boolean), and in GLSL a member of the push_constant block after the six of the effect (float, vec4, vec2, bool). Shaders get colors linear and not premultiplied, and take no text or image parameters. For an image, set the ImageScriptParameter.Value to a media file path. Editable values can use keyframes where animatable, expressions, or scene input links.");
         }
         else if (ownerType == typeof(CSharpScriptDrawable)
                  && propertyName is nameof(CSharpScriptDrawable.Width) or nameof(CSharpScriptDrawable.Height))

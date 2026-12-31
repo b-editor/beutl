@@ -483,7 +483,7 @@ Beutl.Utilities
   keys: Amount, Animations, Expressions, Id, IsEnabled, Name
 [Beutl.Engine]Beutl.Graphics.Effects:CSharpScriptEffect
   sealed
-  keys: Animations, Expressions, Id, IsEnabled, Name, Script
+  keys: Animations, Expressions, Id, IsEnabled, Name, Parameters, Script
 [Beutl.Engine]Beutl.Graphics.Effects:ChromaKey
   unsealed
   keys: Animations, Boundary, Color, Expressions, HueRange, Id, IsEnabled, Name, SaturationRange, SpillSuppression
@@ -562,7 +562,7 @@ Beutl.Utilities
   keys: Angle, Animations, Brush, Expressions, Id, IsEnabled, Length, Name, ShadowOnly
 [Beutl.Engine]Beutl.Graphics.Effects:GLSLScriptEffect
   sealed
-  keys: Animations, Expressions, FragmentShader, Id, IsEnabled, Name
+  keys: Animations, Expressions, FragmentShader, Id, IsEnabled, Name, Parameters
 [Beutl.Engine]Beutl.Graphics.Effects:Gamma
   sealed
   keys: Amount, Animations, Expressions, Id, IsEnabled, Name, Strength
@@ -643,7 +643,7 @@ Beutl.Utilities
   keys: Animations, Columns, Expressions, Id, IsEnabled, Mirror, Name, Offset, Rows, Spacing
 [Beutl.Engine]Beutl.Graphics.Effects:SKSLScriptEffect
   sealed
-  keys: Animations, Expressions, Id, IsEnabled, Name, Script
+  keys: Animations, Expressions, Id, IsEnabled, Name, Parameters, Script
 [Beutl.Engine]Beutl.Graphics.Effects:Saturate
   sealed
   keys: Amount, Animations, Expressions, Id, IsEnabled, Name

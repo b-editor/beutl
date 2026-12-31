@@ -773,6 +773,9 @@
   <data name="ScriptParameters" xml:space="preserve">
     <value>Tham số</value>
   </data>
+  <data name="AddScriptParameter" xml:space="preserve">
+    <value>Thêm tham số</value>
+  </data>
   <data name="ScriptParameterValue" xml:space="preserve">
     <value>Giá trị</value>
   </data>

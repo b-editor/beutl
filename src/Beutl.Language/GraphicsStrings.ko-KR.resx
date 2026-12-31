@@ -773,6 +773,9 @@
   <data name="ScriptParameters" xml:space="preserve">
     <value>매개변수</value>
   </data>
+  <data name="AddScriptParameter" xml:space="preserve">
+    <value>매개변수 추가</value>
+  </data>
   <data name="ScriptParameterValue" xml:space="preserve">
     <value>값</value>
   </data>

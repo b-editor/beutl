@@ -1,6 +1,7 @@
 ﻿using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Media;
+using Beutl.Media.Pixel;
 using Beutl.UnitTests.Engine.Graphics.Backend;
 using static Beutl.UnitTests.Engine.Graphics.Rendering.Golden.GoldenImageHarness;
 
@@ -266,5 +267,71 @@ public class ShaderScaleUniformTests
             // matches the 1.0 reference within SSIM/MAE.
             GoldenImageHarness.AssertReducedScaleExact(full, half);
         });
+    }
+
+    // The second script has a uniform that only the drawing without a declared shader takes.
+    private const string SkslParameterUniforms =
+        """
+        uniform float level;
+        uniform int count;
+        uniform float isOn;
+        uniform float2 at;
+        uniform half4 ink;
+        uniform float missing;
+        """;
+
+    private const string SkslParameterMain =
+        "half4 main(float2 fragCoord) { return half4(ink.r, level * float(count), (at.x + at.y) * isOn + missing, 1.0); }";
+
+    private const string GlslParameterScript =
+        """
+        #version 450
+        layout(location = 0) out vec4 outColor;
+        layout(push_constant) uniform PushConstants {
+            float progress; float duration; float time; float width; float height; float scale;
+            float level; int count; bool isOn; vec2 at; vec4 ink; float missing;
+        } pc;
+        void main() { outColor = vec4(pc.ink.r, pc.level * float(pc.count), (pc.at.x + pc.at.y) * float(pc.isOn) + pc.missing, 1.0); }
+        """;
+
+    [TestCase(typeof(SKSLScriptEffect), SkslParameterUniforms + "\n" + SkslParameterMain)]
+    [TestCase(typeof(SKSLScriptEffect), SkslParameterUniforms + "\nuniform int2 other;\n" + SkslParameterMain)]
+    [TestCase(typeof(GLSLScriptEffect), GlslParameterScript)]
+    public void A_shader_takes_the_values_of_the_parameters_with_its_names(Type type, string script)
+    {
+        var effect = (FilterEffect)Activator.CreateInstance(type)!;
+        var level = new NumberScriptParameter { Name = { Value = "level" }, Value = { Value = 0.5f } };
+        var isOn = new BooleanScriptParameter { Name = { Value = "isOn" }, Value = { Value = true } };
+        IListProperty<ScriptParameter> parameters = effect.Properties.OfType<IListProperty<ScriptParameter>>().Single();
+        parameters.AddRange(
+        [
+            // A shader cannot take it, so the next one with the name counts.
+            new TextScriptParameter { Name = { Value = "level" }, Value = { Value = "text" } },
+            level,
+            new NumberScriptParameter { Name = { Value = "count" }, Value = { Value = 2 } },
+            isOn,
+            new PointScriptParameter { Name = { Value = "at" }, Value = { Value = new Point(0.25f, 0.75f) } },
+            new ColorScriptParameter { Name = { Value = "ink" }, Value = { Value = Color.FromRgb(128, 0, 0) } },
+        ]);
+        effect.Properties.OfType<IExpressionProperty<string>>().Single().Value = script;
+        Assert.That(((IScriptCompilableEffect)effect).ValidateScript(script).Error, Is.Null);
+
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            Assert.That(Render(), Is.EqualTo(Color.FromRgb(128, 255, 255)));
+            level.Value.Value = 0;
+            isOn.Value.Value = false;
+            Assert.That(Render(), Is.EqualTo(Color.FromRgb(128, 0, 0)));
+        });
+
+        Color Render()
+        {
+            using Drawable.Resource resource = RotatedRect(() => effect);
+            using Bitmap bitmap = RenderAtScale(resource, Frame, 1f);
+            using Bitmap encoded = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+            Bgra8888 pixel = encoded.GetRow<Bgra8888>(Frame.Height / 2)[Frame.Width / 2];
+            return Color.FromArgb(pixel.A, pixel.R, pixel.G, pixel.B);
+        }
     }
 }
