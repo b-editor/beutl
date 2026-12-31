@@ -229,6 +229,8 @@ internal sealed partial class HtmlCompositionSync
             placement.DirtyVariables.RemoveAll(d => Array.IndexOf(variables, d) >= 0);
             placement.HasChangedElements = false;
             placement.Undone.Clear();
+            placement.Cuts.ExceptWith(placement.UndoneCuts);
+            placement.UndoneCuts.Clear();
         }
 
         // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
@@ -393,8 +395,51 @@ internal sealed partial class HtmlCompositionSync
             }
         }
 
+        KeepFollowersOfCuts(placement, plan, tied, primaries, edits);
         AddLayerEdits(plan, primaries, FindPageLayer(placement, tied), dirty, edits);
         return [.. edits.Values];
+    }
+
+    // A clip that starts after another one follows the end of that one. A cut moves the end in the file to the end of the front piece, and what
+    // plays when does not change with it: the following clips get another distance, and the one that they had when the cut is undone.
+    private static void KeepFollowersOfCuts(
+        Placement placement,
+        HtmlCompositionPlan plan,
+        List<HtmlCompositionElements.TiedElement> tied,
+        Dictionary<string, HtmlCompositionElements.TiedElement> primaries,
+        Dictionary<string, HtmlClipEdit> edits)
+    {
+        foreach (HtmlClipEdit edit in edits.Values.Where(edit => edit.Duration is not null).ToArray())
+        {
+            if (plan.Elements.FirstOrDefault(p => p.ClipId == edit.ClipId && p.Role == HtmlElementRole.Clip) is not { } planned) continue;
+
+            HtmlCompositionElements.TiedElement primary = primaries[edit.ClipId];
+            TimeRange front = primary.Element.Range;
+            MediaTime end = planned.Start + planned.Length;
+            // The pieces play up to where the clip ended, which a copy that a person has put there does not.
+            MediaTime reached = front.End;
+            while (reached < end
+                && tied.FirstOrDefault(t => t.ClipId == edit.ClipId && t.Content == primary.Content
+                    && SameTime(t.Element.Start.Value, reached) && t.Element.Range.End > reached) is { } piece)
+            {
+                reached = piece.Element.Range.End;
+            }
+
+            bool isCut = front.End < end && SameTime(reached, end);
+            if (isCut) placement.Cuts.Add((edit.ClipId, front.End, end));
+            else if (placement.Cuts.Where(cut => cut.ClipId == edit.ClipId && SameTime(cut.Cut, end) && SameTime(cut.End, front.End)).ToArray() is { Length: > 0 } undone)
+                placement.UndoneCuts.UnionWith(undone);
+            else continue;
+
+            foreach (HtmlClipInfo follower in plan.Composition.Clips.Where(clip => clip.ReferenceId == edit.ClipId))
+            {
+                if (primaries.TryGetValue(follower.Id, out HtmlCompositionElements.TiedElement? own)
+                    && (!edits.TryGetValue(follower.Id, out HtmlClipEdit? known) || known.Start is null))
+                {
+                    edits[follower.Id] = (known ?? new HtmlClipEdit(follower.Id)) with { Start = own.Element.Start.Value.ToSeconds() };
+                }
+            }
+        }
     }
 
     // Whether the element is as long as its clip is without saying so, from where the element starts. A composition that says no length ends with its clips,
