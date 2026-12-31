@@ -55,7 +55,8 @@ public sealed record RemoteComputerExportScene(
 
 [Description("The result of computers/exports/check.")]
 public sealed record RemoteComputerExportProblems(
-    [property: Description("What keeps the host from making the export; empty when nothing does.")] IReadOnlyList<RemoteComputerExportProblem> Problems);
+    [property: Description("What keeps the host from making the export; empty when nothing does.")] IReadOnlyList<RemoteComputerExportProblem> Problems,
+    [property: Description("Whether the host gives the sound of an export the loudness that is asked for. Hosts before 2.0.0-preview.26 do not, and leave it as it is mixed.")] bool SetsLoudness = false);
 
 [JsonConverter(typeof(JsonStringEnumConverter<RemoteComputerExportProblemKind>))]
 public enum RemoteComputerExportProblemKind
@@ -164,7 +165,9 @@ public sealed record RemoteComputerExportJob(
     [property: Description("How many times larger the scene is rendered in each direction.")] int Supersampling = 1,
     [property: Description("How many bytes the file may have; absent for any number.")] long? SizeLimit = null,
     [property: Description("The IDs of objects that the client cannot read either, such as those of an extension that is not installed. The export leaves them out.")] IReadOnlyList<Guid>? Unreadable = null,
-    [property: Description("The fonts of the texts.")] RemoteComputerExportFonts? Fonts = null)
+    [property: Description("The fonts of the texts.")] RemoteComputerExportFonts? Fonts = null,
+    [property: Description("The loudness that the sound gets, in LUFS; absent to leave it as it is mixed.")] double? Loudness = null,
+    [property: Description("What no peak of a sound with a loudness goes above, in dBTP; absent for -1.")] double? PeakLimit = null)
 {
     // The name of the folder of the export in references to its files.
     public const string FolderName = "export";
@@ -186,7 +189,9 @@ public sealed record RemoteComputerExportSceneParams(
     [property: Description("The settings that the client's encoder has for the sound, as it writes them.")] JsonElement? AudioSettings = null,
     [property: Description("How the frames of the scene fill a picture with another aspect ratio: \"Letterbox\", \"Crop\" or \"BlurredBackground\".")] string FrameFit = "Letterbox",
     [property: Description("How many times larger the scene is rendered in each direction.")] int Supersampling = 1,
-    [property: Description("How many bytes the file may have; absent for any number.")] long? SizeLimit = null);
+    [property: Description("How many bytes the file may have; absent for any number.")] long? SizeLimit = null,
+    [property: Description("The loudness that the sound gets, in LUFS; absent to leave it as it is mixed.")] double? Loudness = null,
+    [property: Description("What no peak of a sound with a loudness goes above, in dBTP; absent for -1.")] double? PeakLimit = null);
 
 [Description("The parameters of computers/exports/status and computers/exports/remove.")]
 public sealed record RemoteComputerExportParams(

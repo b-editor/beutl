@@ -240,7 +240,7 @@ internal sealed class SentExport : IRunningOutput
         return await WatchAsync(connection, connection.RequestAsync<RemoteComputerExportSceneParams, RemoteComputerExport>(
             RemoteComputerExportMethods.SceneCapability, RemoteComputerExportMethods.StartScene, new RemoteComputerExportSceneParams(
                 Info.Id, _requestId, scene.Scene, settings.FileName, settings.Format, settings.WriteVideo(), settings.WriteAudio(), settings.FrameFit.ToString(),
-                settings.Supersampling, settings.SizeLimit), _token)).ConfigureAwait(false);
+                settings.Supersampling, settings.SizeLimit, settings.Loudness?.Lufs, settings.Loudness?.PeakLimitDb), _token)).ConfigureAwait(false);
     });
 
     private async Task SendAsync(SceneToSend scene, ComputerExportSettings settings)

@@ -50,7 +50,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
     {
         const string capability = RemoteComputerExportMethods.Capability;
         methods.AddForComputers<RemoteComputerExportNeeds, RemoteComputerExportProblems>(capability, RemoteComputerExportMethods.Check,
-            async (_, needs, cancellationToken) => new RemoteComputerExportProblems(await FindProblemsAsync(needs, cancellationToken).ConfigureAwait(false)));
+            async (_, needs, cancellationToken) => new RemoteComputerExportProblems(await FindProblemsAsync(needs, cancellationToken).ConfigureAwait(false), SetsLoudness: true));
         methods.AddForComputers<RemoteComputerExportInstallParams, RemoteComputerExportInstallResult>(capability, RemoteComputerExportMethods.Install,
             (_, parameters, cancellationToken) => InstallAsync(parameters).WaitAsync(cancellationToken));
         methods.AddForComputers<RemoteComputerExportStartParams, RemoteComputerExport>(capability, RemoteComputerExportMethods.Start,
@@ -164,7 +164,7 @@ internal sealed class ComputerExportHost : IAsyncDisposable
         RemoteContent job = await Task.Run(() => OwnScene.Identify(parameters, capture, files)).ConfigureAwait(false);
         var settings = new HostedExportSettings(
             parameters.FileName, parameters.Format, parameters.VideoSettings, parameters.AudioSettings, parameters.FrameFit, parameters.Supersampling,
-            parameters.SizeLimit);
+            parameters.SizeLimit, HostedExportSettings.ReadLoudness(parameters.Loudness, parameters.PeakLimit));
         return await StartAsync(computer, parameters.Id, job, export => export.Prepare(new OwnScene(settings, capture, parameters.Scene.Range)), parameters.Request)
             .ConfigureAwait(false);
     }

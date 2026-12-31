@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Beutl.Api.Services;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
+using Beutl.Editor.Services;
 using Beutl.FFmpegIpc;
 using Beutl.Graphics.Rendering;
 using Beutl.Helpers;
@@ -54,6 +55,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     private readonly OutputProgressTracker _progress = new();
     private (string File, long Bytes)? _written;
     private TimeSpan _preparation;
+    private double? _writtenLoudness;
     // Of the run on another computer.
     private TaskCompletionSource _sent = new();
     private TaskCompletionSource _left = new();
@@ -157,6 +159,14 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     /// <summary>How many bytes the file may have, or null for any number. One that has more is encoded again.</summary>
     internal long? SizeLimit { get; set; }
 
+    /// <summary>How loud the sound is to be in LUFS, or null for as it is mixed.</summary>
+    internal ReactivePropertySlim<double?> Loudness { get; } = new();
+
+    /// <summary>What no peak of a sound with a <see cref="Loudness"/> goes above, in dBTP.</summary>
+    internal ReactivePropertySlim<double> PeakLimit { get; } = new(Editor.Services.LoudnessTarget.DefaultPeakLimitDb);
+
+    internal LoudnessTarget? LoudnessTarget => Loudness.Value is { } lufs ? new LoudnessTarget(lufs, PeakLimit.Value) : null;
+
     /// <summary>The computer that exports, or null for this one. A scene of another computer is exported there.</summary>
     internal ExportComputer? Computer { get => _editor.Elsewhere?.Computer ?? field; set; }
 
@@ -197,6 +207,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
     TimeSpan IOutputRunReport.Preparation => _preparation;
 
+    double? IOutputRunReport.Loudness => _writtenLoudness;
+
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         using UsageTelemetry.Operation? usage = UsageTelemetry.Current?.Begin("export");
@@ -216,6 +228,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     {
         _written = null;
         _preparation = TimeSpan.Zero;
+        _writtenLoudness = null;
         _progress.Start();
         cancellationToken.ThrowIfCancellationRequested();
         if (Computer is { } computer)
@@ -262,6 +275,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             Video = EncoderSettingsJson.Serialize(settingsController.VideoSettings),
             Audio = EncoderSettingsJson.Serialize(settingsController.AudioSettings),
             SizeLimit = SizeLimit,
+            Loudness = LoudnessTarget,
             Prepared = controller =>
             {
                 if (controller.IsVideoEnabled) ClearEditViewModelCaches();
@@ -278,6 +292,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
                 _progress, cancellationToken);
             _written = (files[0], bytes);
             _preparation = export.Preparation;
+            _writtenLoudness = export.WrittenLoudness;
             _logger.LogInformation("Encoding process completed successfully.");
             ExportNotices.ShowCompleted(Notifications, _written.Value.File);
         }
@@ -353,7 +368,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         var settings = new ComputerExportSettings(
             Path.GetFileName(file), ComputerExportFormats.Describe(encoder, controller),
             EncoderSettingsJson.Serialize(controller.VideoSettings), EncoderSettingsJson.Serialize(controller.AudioSettings),
-            FrameFit.Value, Math.Max(1, SupersampleFactor.Value), SizeLimit);
+            FrameFit.Value, Math.Max(1, SupersampleFactor.Value), SizeLimit, LoudnessTarget);
         if (_editor.Elsewhere is { } elsewhere)
             return new SentExportRequest(Id, computer, file, Model.Id.Value, new SceneThere(elsewhere.Describe(Range.Value)), settings);
 
@@ -547,6 +562,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
         json[nameof(SupersampleFactor)] = SupersampleFactor.Value;
         if (FrameFit.Value != FrameFitMode.Letterbox) json[nameof(FrameFit)] = FrameFit.Value.ToString();
+        if (Loudness.Value is { } loudness) json[nameof(Loudness)] = loudness;
+        if (PeakLimit.Value != Editor.Services.LoudnessTarget.DefaultPeakLimitDb) json[nameof(PeakLimit)] = PeakLimit.Value;
     }
 
     public void ReadFromJson(JsonObject json)
@@ -611,6 +628,12 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         FrameFit.Value = json.TryGetPropertyValueAsJsonValue(nameof(FrameFit), out string? fit) && Enum.TryParse(fit, out FrameFitMode mode)
             ? mode
             : FrameFitMode.Letterbox;
+        Loudness.Value = json.TryGetPropertyValueAsJsonValue(nameof(Loudness), out double loudness) && Editor.Services.LoudnessTarget.IsLoudness(loudness)
+            ? loudness
+            : null;
+        PeakLimit.Value = json.TryGetPropertyValueAsJsonValue(nameof(PeakLimit), out double limitOfPeaks) && Editor.Services.LoudnessTarget.IsPeakLimit(limitOfPeaks)
+            ? limitOfPeaks
+            : Editor.Services.LoudnessTarget.DefaultPeakLimitDb;
 
         // A platform preset is named after its frame size and rates, so it says that it applies them. Every other
         // preset, including one saved from an output, leaves them to the scene and the project.

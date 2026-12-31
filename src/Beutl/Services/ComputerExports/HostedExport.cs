@@ -214,6 +214,7 @@ internal sealed class HostedExport : IRunningOutput
             Video = encoder.Video,
             Audio = encoder.Audio,
             SizeLimit = settings.SizeLimit,
+            Loudness = settings.Loudness,
             Publishing = _progress.Publish,
         };
         (IReadOnlyList<string> files, _) = await export.RunAsync(fonts, _services.Decoders, _progress, cancellationToken).ConfigureAwait(false);

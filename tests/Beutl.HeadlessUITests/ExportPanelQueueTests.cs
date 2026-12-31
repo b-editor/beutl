@@ -194,7 +194,7 @@ public sealed class ExportPanelQueueTests
             Assert.That((panel.Page.Value, panel.Purpose.Value, panel.FileName.Value), Is.EqualTo((ExportPage.Export, ExportPurpose.Vertical, "first.mp4")));
             Assert.That(harness.Video.DestinationSize.Value, Is.EqualTo(new PixelSize(1080, 1350)));
             Assert.That(panel.Choices.Select(choice => choice.Options.SingleOrDefault(option => option.IsSelected.Value)?.Text),
-                Is.EqualTo(new[] { "4:5", ExportStrings.ShowAll, ExportStrings.Standard }));
+                Is.EqualTo(new[] { "4:5", ExportStrings.ShowAll, ExportStrings.Standard, ExportStrings.Loudness_Unchanged }));
             Assert.That(harness.Audio.Channels.Value, Is.EqualTo(1), "What was set in the details comes back too.");
             Assert.That((panel.RangeStart.Value, panel.RangeEnd.Value), Is.EqualTo((0.5, 1d)));
         }
@@ -267,7 +267,7 @@ public sealed class ExportPanelQueueTests
         await harness.SettleAsync();
 
         Assert.That(harness.Panel.Choices.Select(choice => choice.Options.SingleOrDefault(option => option.IsSelected.Value)?.Text),
-            Is.EqualTo(new[] { "MP3", ExportStrings.Standard }));
+            Is.EqualTo(new[] { "MP3", ExportStrings.Standard, ExportStrings.Loudness_Unchanged }));
     }
 
     [AvaloniaTest]

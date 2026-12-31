@@ -10,7 +10,11 @@ namespace Beutl.Services.ComputerExports;
 // What an export on another computer comes to, as far as that can be told before it starts. HasFiles tells whether the scene uses
 // any files, which that computer may all have, and Speed is in bytes a second.
 internal sealed record SentExportForecast(
-    IReadOnlyList<RemoteComputerExportProblem> Problems, bool HasFiles, long ToSend, long FreeSpace, double? Speed);
+    IReadOnlyList<RemoteComputerExportProblem> Problems, bool HasFiles, long ToSend, long FreeSpace, double? Speed)
+{
+    // An earlier version of Beutl leaves the sound as it is mixed.
+    public bool SetsLoudness { get; init; }
+}
 
 // The exports that other computers make for this one, and what those computers say before one. An export goes on until it has come
 // back or the user stops it, also when Beutl is started again meanwhile.
@@ -223,7 +227,7 @@ internal sealed class SentExports : IAsyncDisposable
         long? network = await connection.ReachAsync(cancellationToken).ConfigureAwait(false);
         double? speed;
         lock (_speeds) speed = _speeds.TryGetValue(computer, out double measured) ? measured : network / 8d * NetworkShare;
-        return new SentExportForecast(problems.Problems, HasFiles: false, missing.Missing.Sum(content => content ?? 0), missing.FreeSpace, speed);
+        return new SentExportForecast(problems.Problems, HasFiles: false, missing.Missing.Sum(content => content ?? 0), missing.FreeSpace, speed) { SetsLoudness = problems.SetsLoudness };
     }
 
     // Has the other computer install the extension of a package, which it gets from here, or FFmpeg when there is none. Throws a
