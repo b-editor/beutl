@@ -143,6 +143,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>Motivwahl abbrechen</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>Freistellung korrigieren</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>Pinselkorrekturen entfernen</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>Pinsel abbrechen</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Keyframe einfügen</value>
   </data>

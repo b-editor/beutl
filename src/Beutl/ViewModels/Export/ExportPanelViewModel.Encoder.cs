@@ -30,17 +30,24 @@ internal sealed partial class ExportPanelViewModel
             if (Purpose.Value != ExportPurpose.Preset) draft.FrameFit.Value = Purpose.Value != ExportPurpose.Vertical ? FrameFitMode.Letterbox
                 : Option(FitChoice) == 0 ? FrameFitMode.Crop
                 : FrameFitMode.BlurredBackground;
+            draft.Loudness.Value = Choices.Any(choice => choice.Id == LoudnessChoice) ? ChosenLoudness : null;
             if (draft.Controller.Value is { } controller) Apply(controller);
         });
         // A row says nothing of a setting that is no longer what it gave.
         foreach (ExportChoiceViewModel choice in Choices)
         {
             choice.MarkAsOwn(choice.Id != LimitChoice && DecidedBy(choice.Id).Any(IsOwn));
-            choice.IsUsed.Value = choice.Id != QualityChoice || draft.Controller.Value is not { } encoder || HasQuality(encoder);
+            choice.IsUsed.Value = draft.Controller.Value is not { } encoder || choice.Id switch
+            {
+                QualityChoice => HasQuality(encoder),
+                LoudnessChoice => encoder.IsAudioEnabled,
+                _ => true,
+            };
         }
 
         UpdateThumbnail();
         Describe();
+        ShowLoudness();
         Check();
     }
 

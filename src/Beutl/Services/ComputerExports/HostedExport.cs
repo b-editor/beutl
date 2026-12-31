@@ -214,6 +214,7 @@ internal sealed class HostedExport : IRunningOutput
             Video = encoder.Video,
             Audio = encoder.Audio,
             SizeLimit = settings.SizeLimit,
+            Loudness = settings.Loudness,
             Publishing = _progress.Publish,
         };
         (IReadOnlyList<string> files, _) = await export.RunAsync(fonts, _services.Decoders, _progress, cancellationToken).ConfigureAwait(false);
@@ -227,7 +228,7 @@ internal sealed class HostedExport : IRunningOutput
 
         string list = Path.Combine(_folder, ResultsFile);
         await File.WriteAllBytesAsync(
-            list, JsonSerializer.SerializeToUtf8Bytes(new RemoteComputerExportResults(results), RemoteJson.Options), cancellationToken).ConfigureAwait(false);
+            list, JsonSerializer.SerializeToUtf8Bytes(new RemoteComputerExportResults(results, export.WrittenLoudness), RemoteJson.Options), cancellationToken).ConfigureAwait(false);
         return LocateResults(await ContentHashes.ComputeAsync(list, cancellationToken).ConfigureAwait(false), results);
     }
 

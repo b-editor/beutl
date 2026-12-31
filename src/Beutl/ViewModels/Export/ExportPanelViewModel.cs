@@ -147,6 +147,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
 
         _edits.Disposable = null;
         _analysisTimer?.Stop();
+        StopMeasuring();
         CloseComputers();
         // Whoever closes it is done with the entry that they looked at.
         _edited = null;
@@ -209,6 +210,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
 
         _isDisposed = true;
         _analysisTimer?.Stop();
+        StopMeasuring();
         _queue.StopWaiting();
         _queue.Leave();
         _disposables.Dispose();

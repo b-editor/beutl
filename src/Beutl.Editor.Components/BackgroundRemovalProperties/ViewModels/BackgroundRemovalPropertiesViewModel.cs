@@ -58,8 +58,11 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
     private readonly ReactivePropertySlim<bool> _showsSubjects = new();
     private readonly ReactivePropertySlim<bool> _showsPickButton = new();
     private readonly ReactivePropertySlim<bool> _canStartPicking = new();
+    private readonly ReactivePropertySlim<bool> _showsBrush = new();
+    private readonly ReactivePropertySlim<string?> _brushPlaces = new();
     private IDisposable? _picking;
     private IPreviewSubjectPicker? _picker;
+    private IPreviewCutoutBrush? _brush;
     private IServiceProvider? _parentServices;
     private BackgroundRemovalSession? _session;
     private bool _editorsCreated;
@@ -83,6 +86,12 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
 
     // Whether the button that starts picking on the preview is there, below the field.
     internal IReadOnlyReactiveProperty<bool> ShowsPickButton => _showsPickButton;
+
+    // Whether the button is there that starts to correct the result on the preview with a brush.
+    internal IReadOnlyReactiveProperty<bool> ShowsBrush => _showsBrush;
+
+    // In how many places it was corrected, or null where it was not.
+    internal IReadOnlyReactiveProperty<string?> BrushPlaces => _brushPlaces;
 
     // Not while the effect is switched off, when a click would do nothing.
     internal IReadOnlyReactiveProperty<bool> CanStartPicking => _canStartPicking;
@@ -125,13 +134,14 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
         => NestedEditorContextHelper.WriteEditorArray(json, nameof(Properties), Properties);
 
     // The field of the subjects stands apart from the others, and goes back with them. The clicks stay for when it is taken again, as
-    // they do when the user chooses to keep all.
+    // they do when the user chooses to keep all. What was painted holds in either case, so it goes.
     void ISharedEditorViewModel.Reset()
     {
         foreach (PropertyEditorViewModel editor in Properties.OfType<PropertyEditorViewModel>())
             editor.Reset();
 
         _effect?.Subjects.Value = _effect.Subjects.DefaultValue;
+        _effect?.Strokes.Value = BackgroundRemovalStrokes.Empty;
     }
 
     // The user chose a word of the switch: picking starts with the picked subjects, and ends with all of them.
@@ -154,6 +164,25 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
             _picker.FinishPickingSubjects();
         else
             _picker.StartPickingSubjects(_effect);
+    }
+
+    internal void ToggleBrush()
+    {
+        if (_effect is null || _brush is null) return;
+
+        if (ReferenceEquals(_brush.Brushing.Value, _effect))
+            _brush.FinishBrush();
+        else
+            _brush.StartBrush(_effect);
+    }
+
+    internal void ClearBrushFixes()
+    {
+        if (_effect is null || _parentServices?.GetService<HistoryManager>() is not { } history) return;
+
+        _effect.Strokes.Value = BackgroundRemovalStrokes.Empty;
+        history.Commit(CommandNames.ClearCutoutCorrections);
+        Refresh();
     }
 
     private bool IsPicking => _picker is not null && ReferenceEquals(_picker.PickingSubjects.Value, _effect);
@@ -203,10 +232,13 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
         _showsSubjects.Dispose();
         _showsPickButton.Dispose();
         _canStartPicking.Dispose();
+        _showsBrush.Dispose();
+        _brushPlaces.Dispose();
     }
 
     private void Observe()
     {
+        _brush = _parentServices?.GetService<IPreviewCutoutBrush>();
         IPreviewSubjectPicker? picker = _parentServices?.GetService<IPreviewSubjectPicker>();
         if (!ReferenceEquals(picker, _picker))
         {
@@ -268,6 +300,14 @@ public sealed class BackgroundRemovalPropertiesViewModel : IPropertyEditorContex
         bool isPicked = _effect.Subjects.Value == BackgroundRemovalSubjects.Picked;
         _showsPickButton.Value = _showsSubjects.Value && isPicked;
         _canStartPicking.Value = BackgroundRemovalFinder.IsOn(_effect);
+        _showsBrush.Value = _brush is not null && BackgroundRemovalFinder.CanPick(_effect)
+            && Subjects is not PropertyEditorViewModel { EditsSeveralElements: true };
+        _brushPlaces.Value = _effect.Strokes.Value.Places switch
+        {
+            0 => null,
+            1 => GraphicsStrings.BackgroundRemoval_BrushPlace,
+            int count => Format(GraphicsStrings.BackgroundRemoval_BrushPlaces, count),
+        };
         _row.Value = DescribeRow(isPicked);
     }
 

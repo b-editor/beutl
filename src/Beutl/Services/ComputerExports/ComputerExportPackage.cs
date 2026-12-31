@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Editor;
+using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics3D.Models;
 using Beutl.IO;
@@ -18,7 +19,8 @@ namespace Beutl.Services.ComputerExports;
 
 // How the export panel has set up an export. Video and Audio are the settings of the encoder that Format names, as it writes them.
 internal sealed record ComputerExportSettings(
-    string FileName, RemoteComputerExportFormat Format, JsonObject? Video, JsonObject? Audio, FrameFitMode FrameFit, int Supersampling, long? SizeLimit)
+    string FileName, RemoteComputerExportFormat Format, JsonObject? Video, JsonObject? Audio, FrameFitMode FrameFit, int Supersampling, long? SizeLimit,
+    LoudnessTarget? Loudness = null)
 {
     public JsonElement? WriteVideo() => Write(Video);
 
@@ -124,7 +126,8 @@ internal sealed class ComputerExportPackage
         hashes.Save();
         var job = new RemoteComputerExportJob(
             settings.FileName, ProjectPath, Scene, packed, settings.Format, settings.WriteVideo(), settings.WriteAudio(),
-            settings.FrameFit.ToString(), settings.Supersampling, settings.SizeLimit, Unreadable.Count > 0 ? Unreadable : null, Fonts);
+            settings.FrameFit.ToString(), settings.Supersampling, settings.SizeLimit, Unreadable.Count > 0 ? Unreadable : null, Fonts,
+            settings.Loudness?.Lufs, settings.Loudness?.PeakLimitDb);
         await File.WriteAllBytesAsync(jobFile, JsonSerializer.SerializeToUtf8Bytes(job, RemoteJson.Options), cancellationToken).ConfigureAwait(false);
         RemoteContent description = await ContentHashes.ComputeAsync(jobFile, cancellationToken).ConfigureAwait(false);
         return (description,

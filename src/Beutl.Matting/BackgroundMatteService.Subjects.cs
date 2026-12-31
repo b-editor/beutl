@@ -25,9 +25,10 @@ public sealed partial class BackgroundMatteService
     private readonly LinkedList<((string Source, int Frame) Key, SKBitmap Picture)> _pictures = [];
     private readonly LinkedList<((string Source, int Frame) Key, IEncodedFrame Frame)> _encoded = [];
 
-    // What following one subject needs: the file it is in, and the files of its mattes.
+    // What following needs: the file, and the files of its mattes.
     private sealed record TrackPlan(BackgroundMatteSubject Subject, MatteSources Sources)
     {
+        // Where subjects are picked.
         public SubjectAnchors Anchors => Sources.Anchors!;
     }
 
@@ -75,12 +76,16 @@ public sealed partial class BackgroundMatteService
         }
 
         if (behind != null)
-            return Step(plan, behind, GetTrackFile(plan, behind), target, model, tracker, isWanted, cancellationToken);
+        {
+            return Step(
+                plan, behind, GetTrackFile(plan, behind), target, tracker, frame => MakeOnTheWay(plan, frame, model, isWanted), cancellationToken);
+        }
+
         return TryCompose(plan, target, model) ? TrackStep.Made : TrackStep.Unreachable;
     }
 
     // The frame that the track of an anchor has got to on the way to the target, and one before the anchor where it has not started.
-    private int GetReached(TrackPlan plan, SubjectAnchor anchor, int target)
+    private int GetReached(TrackPlan plan, TrackAnchor anchor, int target)
     {
         int direction = target >= anchor.Frame ? 1 : -1;
         string path = GetTrackPath(plan, anchor);
@@ -103,8 +108,9 @@ public sealed partial class BackgroundMatteService
         return last;
     }
 
+    // Follows one anchor by one frame, or looks at the frame that it is on. onFollowed is told of each frame that it has got to.
     private TrackStep Step(
-        TrackPlan plan, SubjectAnchor anchor, TrackFile file, int target, IMatteModel model, ITrackerModel tracker, Func<int, bool> isWanted,
+        TrackPlan plan, TrackAnchor anchor, TrackFile file, int target, ITrackerModel tracker, Action<int> onFollowed,
         CancellationToken cancellationToken)
     {
         int direction = target >= anchor.Frame ? 1 : -1;
@@ -113,8 +119,8 @@ public sealed partial class BackgroundMatteService
             if (TryEncode(plan, anchor.Frame, tracker, false, out IEncodedFrame? picked) != FrameRead.Read)
                 return TrackStep.Unreachable;
 
-            file.Add(anchor.Frame, TrackEntry.Of(SubjectTracker.Select(tracker, picked!, anchor.Clicks)));
-            MakeOnTheWay(plan, anchor.Frame, model, isWanted);
+            file.Add(anchor.Frame, anchor.Start(tracker, picked!));
+            onFollowed(anchor.Frame);
             return TrackStep.Stepped;
         }
 
@@ -140,14 +146,14 @@ public sealed partial class BackgroundMatteService
         // Only once it has been followed, so that a failure of the model has it tried again.
         file.Add(next, state.Tracker.Follow(frame!));
         state.Last = next;
-        MakeOnTheWay(plan, next, model, isWanted);
+        onFollowed(next);
         return TrackStep.Stepped;
     }
 
     // The state of a track: what is left of the last time, or taken up again from the file. Null where the record of the anchor is
     // damaged.
     private TrackState? GetTrack(
-        TrackPlan plan, SubjectAnchor anchor, TrackFile file, int direction, ITrackerModel tracker, CancellationToken cancellationToken)
+        TrackPlan plan, TrackAnchor anchor, TrackFile file, int direction, ITrackerModel tracker, CancellationToken cancellationToken)
     {
         string path = GetTrackPath(plan, anchor);
         for (LinkedListNode<TrackState>? node = _tracks.First; node != null; node = node.Next)
@@ -278,18 +284,18 @@ public sealed partial class BackgroundMatteService
             MatteAdded?.Invoke(this, EventArgs.Empty);
     }
 
-    private string GetTrackPath(TrackPlan plan, SubjectAnchor anchor) => GetTrackPath(plan.Subject.Folder, plan.Sources.Source, anchor);
+    private string GetTrackPath(TrackPlan plan, TrackAnchor anchor) => GetTrackPath(plan.Subject.Folder, plan.Sources.Source, anchor);
 
-    private string GetTrackPath(string? folder, string source, SubjectAnchor anchor)
+    private string GetTrackPath(string? folder, string source, TrackAnchor anchor)
     {
         string name = $"{source}-{MatteModelNames.Tracker}-{anchor.Hash}{TrackExtension}";
         return GetMatteFolder(folder) is { } own ? Path.Combine(own, name) : Path.Combine(_cacheFolder, name);
     }
 
-    private TrackFile GetTrackFile(TrackPlan plan, SubjectAnchor anchor)
+    private TrackFile GetTrackFile(TrackPlan plan, TrackAnchor anchor)
         => GetTrackFile(plan.Subject.Folder, plan.Sources.Source, anchor);
 
-    private TrackFile GetTrackFile(string? folder, string source, SubjectAnchor anchor)
+    private TrackFile GetTrackFile(string? folder, string source, TrackAnchor anchor)
     {
         string path = GetTrackPath(folder, source, anchor);
         string cached = Path.Combine(_cacheFolder, Path.GetFileName(path));

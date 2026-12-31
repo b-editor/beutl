@@ -4,6 +4,7 @@ using Avalonia.Headless.NUnit;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
@@ -233,7 +234,7 @@ public sealed class ComputerExportPackageTests
 
         string folder = Directory.CreateDirectory(Path.Combine(_folder, "packed")).FullName;
         var settings = new ComputerExportSettings(
-            "trip.mp4", new RemoteComputerExportFormat(".mp4", ""), null, null, FrameFitMode.Crop, 2, 8_000_000);
+            "trip.mp4", new RemoteComputerExportFormat(".mp4", ""), null, null, FrameFitMode.Crop, 2, 8_000_000, new LoudnessTarget(-14, -2));
         (RemoteContent content, IReadOnlyList<RemoteContentFile> files) = await package.PackAsync(
             folder, settings, TestShell.Decoders, new ContentHashes(null), CancellationToken.None);
 
@@ -242,5 +243,6 @@ public sealed class ComputerExportPackageTests
         Assert.That(job.Files.Select(packed => (packed.Path, packed.Streams)), Is.EqualTo(new[] { ("media/0.wav", "Audio"), ("project.bep", null) }));
         Assert.That(job.Files.Select(packed => packed.Content), Is.EqualTo(files.SkipLast(1).Select(sent => sent.Content)));
         Assert.That((job.FileName, job.FrameFit, job.Supersampling, job.SizeLimit), Is.EqualTo(("trip.mp4", "Crop", 2, (long?)8_000_000)));
+        Assert.That(HostedExportSettings.ReadLoudness(job.Loudness, job.PeakLimit), Is.EqualTo(settings.Loudness));
     }
 }

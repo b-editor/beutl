@@ -21,6 +21,7 @@ internal static class ExportFormat
         { Stage: OutputStage.Analyzing } => progress.Remaining is { } left
             ? string.Format(ExportStrings.PercentAndRemaining, Analyzing(progress.Ratio ?? 0), Time(left))
             : Analyzing(progress.Ratio ?? 0),
+        { Stage: OutputStage.Measuring } => string.Format(ExportStrings.MeasuringSound, Percent(progress.Ratio ?? 0)),
         { Stage: OutputStage.Publishing or OutputStage.Published } => ExportStrings.Finishing,
         _ => PercentAndRemaining(progress.Ratio ?? 0, progress.Remaining),
     };
@@ -108,6 +109,11 @@ internal static class ExportFormat
     public static string FrameRate(Rational rate) => $"{rate.ToDouble():0.##} fps";
 
     public static string SampleRate(int rate) => $"{rate / 1000d:0.###} kHz";
+
+    // One that is typed, as a loudness or a limit.
+    public static string Number(double value) => value.ToString("0.#", CultureInfo.CurrentCulture);
+
+    public static string Loudness(double lufs) => $"{lufs:0.0} LUFS";
 
     public static string Color(VideoDynamicRange range) => range switch
     {

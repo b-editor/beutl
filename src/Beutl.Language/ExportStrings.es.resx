@@ -39,6 +39,17 @@
   <data name="CustomSizeLimit" xml:space="preserve"><value>Límite personalizado</value></data>
   <data name="Format" xml:space="preserve"><value>Formato</value></data>
   <data name="AudioQuality" xml:space="preserve"><value>Calidad de audio</value></data>
+  <data name="Loudness" xml:space="preserve"><value>Sonoridad</value></data>
+  <data name="Loudness_Unchanged" xml:space="preserve"><value>Sin cambios</value></data>
+  <data name="Loudness_Video_Tip" xml:space="preserve"><value>Sitios de vídeo</value></data>
+  <data name="Loudness_Podcast_Tip" xml:space="preserve"><value>Pódcasts</value></data>
+  <data name="CustomLoudness" xml:space="preserve"><value>Sonoridad objetivo</value></data>
+  <data name="Loudness_Current" xml:space="preserve"><value>Ahora {0}</value></data>
+  <data name="Loudness_Measuring" xml:space="preserve"><value>Midiendo… {0}</value></data>
+  <data name="Loudness_NoSound" xml:space="preserve"><value>Sin sonido</value></data>
+  <data name="Loudness_Limiting" xml:space="preserve"><value>Reduce los picos hasta {0}</value></data>
+  <data name="PeakLimit" xml:space="preserve"><value>Límite de picos</value></data>
+  <data name="PeakLimit_Tip" xml:space="preserve"><value>El pico más alto que puede tener el sonido al cambiar su sonoridad.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Velocidad de fotogramas</value></data>
   <data name="Custom" xml:space="preserve"><value>Personalizado</value></data>
   <data name="Low" xml:space="preserve"><value>Baja</value></data>
@@ -250,6 +261,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>Analizando fondos {0}</value>
   </data>
+  <data name="MeasuringSound" xml:space="preserve">
+    <value>Midiendo el sonido {0}</value>
+  </data>
   <data name="BackgroundRemovalPending" xml:space="preserve">
     <value>Falta analizar la eliminación del fondo de «{0}». Se analiza antes de exportar.</value>
   </data>
@@ -357,6 +371,9 @@
   </data>
   <data name="Computer_NoFormat" xml:space="preserve">
     <value>{0} no puede exportar en este formato.</value>
+  </data>
+  <data name="Computer_NoLoudness" xml:space="preserve">
+    <value>El Beutl de {0} es demasiado antiguo para cambiar la sonoridad.</value>
   </data>
   <data name="Computer_NoMedia" xml:space="preserve">
     <value>{0} no puede abrir «{1}».</value>

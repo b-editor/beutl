@@ -24,6 +24,8 @@ public sealed partial class BackgroundRemoval : FilterEffect
         // The preview picks them, and the panel's choice between them comes with that.
         HideProperty(Subjects);
         HideProperty(Picks);
+        // The brush of the preview paints them.
+        HideProperty(Strokes);
     }
 
     [Display(Name = nameof(GraphicsStrings.BackgroundRemoval_Subjects), ResourceType = typeof(GraphicsStrings))]
@@ -35,6 +37,13 @@ public sealed partial class BackgroundRemoval : FilterEffect
     public IProperty<BackgroundRemovalPicks> Picks { get; } = new ValueOnlyProperty<BackgroundRemovalPicks>(BackgroundRemovalPicks.Empty)
     {
         Coerce = static (_, value) => value ?? BackgroundRemovalPicks.Empty,
+    };
+
+    // What the model gets wrong is painted over. A file can say null, which is no stroke as well.
+    [Browsable(false)]
+    public IProperty<BackgroundRemovalStrokes> Strokes { get; } = new ValueOnlyProperty<BackgroundRemovalStrokes>(BackgroundRemovalStrokes.Empty)
+    {
+        Coerce = static (_, value) => value ?? BackgroundRemovalStrokes.Empty,
     };
 
     [Display(Name = nameof(GraphicsStrings.BackgroundRemoval_Accuracy), ResourceType = typeof(GraphicsStrings))]
@@ -56,10 +65,11 @@ public sealed partial class BackgroundRemoval : FilterEffect
     [Display(Name = nameof(GraphicsStrings.Invert), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> Invert { get; } = Property.CreateAnimatable(false);
 
-    // A project that keeps every subject is saved as before.
+    // A project that keeps every subject, as the model finds them, is saved as before.
     internal override bool SavesProperty(IProperty property)
         => (!ReferenceEquals(property, Subjects) || Subjects.Value != BackgroundRemovalSubjects.All)
             && (!ReferenceEquals(property, Picks) || Picks.Value.Count > 0)
+            && (!ReferenceEquals(property, Strokes) || Strokes.Value.Count > 0)
             && base.SavesProperty(property);
 
     // The provider and the request are what a picture that is drawn is looked up with, once the callback has it.
@@ -182,6 +192,9 @@ public sealed partial class BackgroundRemoval : FilterEffect
         internal BackgroundRemovalPicks? KeptPicks
             => Subjects == BackgroundRemovalSubjects.Picked && Picks.Any(static pick => pick.Adds) ? Picks : null;
 
+        // The strokes that correct the mattes, or null without any.
+        internal BackgroundRemovalStrokes? PaintedStrokes => Strokes.Count > 0 ? Strokes : null;
+
         public override FilterEffectRenderNode CreateRenderNode() => new BackgroundRemovalRenderNode(this);
 
         internal void SetPicture(BackgroundRemovalRenderNode.Picture? picture, RenderIntent intent)
@@ -197,7 +210,8 @@ public sealed partial class BackgroundRemoval : FilterEffect
                 return;
 
             var request = new BackgroundMatteRequest(
-                _folder, Accuracy, ReduceFlicker, Waits: _intent == RenderIntent.Delivery, _cancellationToken, KeptPicks);
+                _folder, Accuracy, ReduceFlicker, Waits: _intent == RenderIntent.Delivery, _cancellationToken, KeptPicks,
+                PaintedStrokes);
             BackgroundMatte? matte = null;
             if (_picture is { } picture)
             {

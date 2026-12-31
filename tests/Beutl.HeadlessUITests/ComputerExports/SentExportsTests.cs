@@ -4,6 +4,7 @@ using Avalonia.Headless.NUnit;
 using Beutl.Audio;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
+using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Media;
@@ -197,6 +198,21 @@ public sealed class SentExportsTests
 
         Assert.That(bytes, Is.Positive.And.EqualTo(new FileInfo(file).Length));
         Assert.That(studio.Contents.Contains(await ContentHashes.ComputeAsync(Media, CancellationToken.None)), Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task It_says_how_loud_the_sound_came_out()
+    {
+        await using AppWithComputers app = await AppWithComputers.StartAsync();
+        var encoder = new FrameEncoder();
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+        SentExportRequest request = await CreateRequestAsync(studio, encoder, "song.samples");
+
+        SentExport export = app.Exports.Start(request with { Settings = request.Settings with { Loudness = new LoudnessTarget(-20) } });
+        await export.Completion.WaitAsync(TestLimits.Hang);
+
+        Assert.That(export.Loudness, Is.EqualTo(-20).Within(0.3));
+        Assert.That(OutputResult.FromJson(export.Info.Result)?.Loudness, Is.EqualTo(export.Loudness));
     }
 
     // As with an export on this computer, nothing is left half new.
