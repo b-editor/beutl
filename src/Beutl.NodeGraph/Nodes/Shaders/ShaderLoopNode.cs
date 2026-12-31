@@ -102,14 +102,17 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
         Match(static (_, _) => true);
 
         // Those written into a port that another entry has come last.
-        foreach (int i in Enumerable.Range(0, entries.Length).OrderBy(i => again[i]))
+        foreach (bool last in (bool[])[false, true])
         {
-            if (ports[i] is not { } port) continue;
-            JsonObject entry = entries[i].DeepClone().AsObject();
-            if (again[i]) entry.Remove(nameof(Id));
-            // A load finds the loop's own ports by name, so no entry renames them.
-            if (Items.IndexOf(port) >= Items.Count - FixedPortCount) entry.Remove(nameof(Name));
-            CoreSerializer.PopulateFromJsonObject(port, entry);
+            for (int i = 0; i < entries.Length; i++)
+            {
+                if (ports[i] is not { } port || again[i] != last) continue;
+                JsonObject entry = entries[i].DeepClone().AsObject();
+                if (last) entry.Remove(nameof(Id));
+                // A load finds the loop's own ports by name, so no entry renames them.
+                if (Items.IndexOf(port) >= Items.Count - FixedPortCount) entry.Remove(nameof(Name));
+                CoreSerializer.PopulateFromJsonObject(port, entry);
+            }
         }
 
         void Match(Func<JsonObject, INodeMember, bool> fits)

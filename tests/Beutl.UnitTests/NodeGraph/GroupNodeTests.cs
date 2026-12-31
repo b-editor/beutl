@@ -5,6 +5,7 @@ using Beutl.Editor.Services;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes.Group;
 using Beutl.NodeGraph.Nodes.Shaders;
+using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.Serialization;
 using Beutl.UnitTests.TestInfrastructure;
 
@@ -84,6 +85,22 @@ public class GroupNodeTests
 
         Assert.That(loop.Count.Property!.GetValue(), Is.EqualTo(8));
         Assert.That(loop.Items.Select(port => port.Id.Value), Is.EqualTo(ids));
+    }
+
+    // Any other node reads an entry only by a Name that is a string.
+    [Test]
+    public void AnOrdinaryNodeReadsOnlyTheEntriesThatHaveAName()
+    {
+        var node = new RandomSingleNode();
+        var nameless = new JsonObject { ["Setter"] = 5 };
+        var named = new JsonObject { ["Name"] = new JsonObject(), ["Setter"] = 6 };
+        var numbered = new JsonObject { ["Name"] = 7, ["Setter"] = 6 };
+        var maximum = new JsonObject { ["Name"] = "Maximum", ["Setter"] = 8 };
+
+        CoreSerializer.PopulateFromJsonObject(node,
+            new JsonObject { ["Items"] = new JsonArray(null, "Maximum", nameless, named, numbered, maximum) });
+
+        Assert.That(node.Maximum.Property!.GetValue(), Is.EqualTo(8));
     }
 
     // A loop that #6720 damaged can hold two ports with one Id, which an edit is still allowed to carry: each of their
