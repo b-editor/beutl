@@ -9,6 +9,9 @@ public sealed partial class TimelineTabViewModel
     // The step of the history that the notice is about.
     private long? _noticedTransaction;
 
+    // Whether that step is being done over, which leaves the notice there.
+    private bool _isRedoingNoticed;
+
     internal ReactivePropertySlim<TimelineNotice?> Notice { get; } = new();
 
     // The last one, which is still in sight while its card goes away.
@@ -42,6 +45,6 @@ public sealed partial class TimelineTabViewModel
 
     private void EndNotice()
     {
-        if (Notice.Value is { CanClose: true }) ShowNotice(null);
+        if (!_isRedoingNoticed && Notice.Value is { CanClose: true }) ShowNotice(null);
     }
 }

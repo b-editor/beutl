@@ -153,6 +153,7 @@ public sealed partial class ElementView : UserControl
         split.IsVisible = editable;
         splitByCurrent.IsVisible = editable
                                    && model.Range.Contains(timeline.EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value);
+        freezeFrameMenu.IsVisible = timeline.CanFreezeFrame(model);
         cut.IsVisible = editable;
         duplicate.IsVisible = actsOnSelection && timeline.CanDuplicateSelectedElements();
         // Recovery protection makes an element read-only but still lets it be removed.
@@ -280,6 +281,16 @@ public sealed partial class ElementView : UserControl
     {
         if (DataContext is ElementViewModel { IsEditable.Value: true } viewModel)
             SilenceSplitTabViewModel.Open(viewModel.Timeline.EditorContext, viewModel.Model);
+    }
+
+    private void InsertFreezeFrame_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel) viewModel.Timeline.InsertFreezeFrame(viewModel.Model);
+    }
+
+    private void FreezeToEnd_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel) viewModel.Timeline.FreezeToEnd(viewModel.Model);
     }
 
     private void LevelVolumeToElement_Click(object? sender, RoutedEventArgs e)

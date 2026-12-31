@@ -1283,6 +1283,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Dividir no quadro atual</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Congelar quadro</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Inserir aqui</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Daqui até o final</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Duração do quadro congelado</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Congelado até o final</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Não é possível inserir porque há um elemento bloqueado</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Agrupar elementos selecionados</value>
   </data>

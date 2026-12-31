@@ -1283,6 +1283,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Разрезать по текущему кадру</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Стоп-кадр</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Вставить здесь</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Отсюда до конца</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Длительность стоп-кадра</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Остановлено до конца</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Невозможно вставить: есть заблокированный элемент</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Сгруппировать выбранные элементы</value>
   </data>

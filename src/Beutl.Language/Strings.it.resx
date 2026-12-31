@@ -1283,6 +1283,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Dividi al fotogramma corrente</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Fermo immagine</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Inserisci qui</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Da qui alla fine</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Durata del fermo immagine</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Fermato fino alla fine</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Impossibile inserirlo perché un elemento è bloccato</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Raggruppa elementi selezionati</value>
   </data>

@@ -1139,6 +1139,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>현재 프레임으로 분할</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>정지 프레임</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>여기에 삽입</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>여기부터 끝까지</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>정지 길이</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>끝까지 정지했습니다</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>잠긴 요소가 있어 삽입할 수 없습니다</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>선택한 요소 그룹화</value>
   </data>

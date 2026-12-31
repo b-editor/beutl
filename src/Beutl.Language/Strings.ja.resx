@@ -1278,6 +1278,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>現在のフレームで分割</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>フリーズフレーム</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>ここに挿入</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>ここから最後まで</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>静止の長さ</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>最後まで止めました</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>ロックした要素があるため、挿入できません</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>選択した要素をグループ化</value>
   </data>

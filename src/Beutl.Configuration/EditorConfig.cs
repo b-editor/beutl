@@ -101,6 +101,10 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<string?> LastMediaDirectory { get; } = Property.CreateValue<string?>(null);
 
+    // How long the last still was that was put into the timeline.
+    [SyncScope(SettingSyncScope.NotSynced)]
+    public IProperty<int> LastFreezeFrameSeconds { get; } = Property.CreateValue(2);
+
     // The folder that new projects and cloned repositories go to, unless another one is chosen for one of them. Null is
     // the location of the project used last. A folder path means nothing on another computer, so each keeps its own.
     [SyncScope(SettingSyncScope.NotSynced)]

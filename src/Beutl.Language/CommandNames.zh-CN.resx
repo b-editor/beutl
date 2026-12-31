@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>分割元素</value>
   </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>插入帧定格</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>定格到结尾</value>
+  </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>复制元素</value>
   </data>
