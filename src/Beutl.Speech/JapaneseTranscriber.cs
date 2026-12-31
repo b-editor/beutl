@@ -5,12 +5,8 @@ namespace Beutl.Speech;
 
 // The words of a piece of sound with their times: the recognizer says what they are, the dictionary where one ends and how it is
 // pronounced, and the phoneme model where in the sound that is.
-internal sealed partial class JapaneseTranscriber(string recognizer, string aligner, string dictionary) : IDisposable
+internal sealed partial class JapaneseTranscriber(string recognizer, string aligner, string dictionary) : SpeechTranscriber
 {
-    // The longest piece that the recognizer gets at once.
-    public const int MaximumLength = 20 * SpeechFeatures.SampleRate;
-    private const int CutRange = 6 * SpeechFeatures.SampleRate;
-    private const int LevelSize = SpeechFeatures.SampleRate / 100;
     // A drawn out vowel goes on after the phoneme model has heard it.
     private const double MaximumTail = 0.5;
     private const float QuietDecibels = 26;
@@ -18,35 +14,16 @@ internal sealed partial class JapaneseTranscriber(string recognizer, string alig
     private readonly PhonemeAligner _aligner = new(aligner);
     private readonly JapaneseDictionary _dictionary = new(dictionary);
 
-    public void Dispose()
+    public override int MaximumLength => 20 * SpeechFeatures.SampleRate;
+
+    public override void Dispose()
     {
         _recognizer.Dispose();
         _aligner.Dispose();
         _dictionary.Dispose();
     }
 
-    // How much of the sound to take next: up to its quietest place near the longest that is possible, so that no word is cut in two.
-    public static int FindPieceLength(ReadOnlySpan<float> samples)
-    {
-        if (samples.Length <= MaximumLength)
-            return samples.Length;
-        float[] levels = MeasureLevels(samples[(MaximumLength - CutRange)..MaximumLength]);
-        const int Width = 20;
-        double sum = 0;
-        for (int i = 0; i < Width; i++)
-            sum += levels[i];
-        (double best, int at) = (sum, 0);
-        for (int i = Width; i < levels.Length; i++)
-        {
-            sum += levels[i] - levels[i - Width];
-            if (sum <= best)
-                (best, at) = (sum, i - Width + 1);
-        }
-
-        return MaximumLength - CutRange + (at + Width / 2) * LevelSize;
-    }
-
-    public IReadOnlyList<SpeechWord> Transcribe(ReadOnlySpan<float> samples, CancellationToken cancellationToken)
+    public override IReadOnlyList<SpeechWord> Transcribe(ReadOnlySpan<float> samples, CancellationToken cancellationToken)
     {
         string text = _recognizer.Recognize(samples, cancellationToken);
         List<Word> words = Split(text);
@@ -241,20 +218,6 @@ internal sealed partial class JapaneseTranscriber(string recognizer, string alig
     }
 
     // In decibels, every 10 ms.
-    private static float[] MeasureLevels(ReadOnlySpan<float> samples)
-    {
-        var levels = new float[samples.Length / LevelSize];
-        for (int i = 0; i < levels.Length; i++)
-        {
-            float sum = 0;
-            foreach (float sample in samples.Slice(i * LevelSize, LevelSize))
-                sum += sample * sample;
-            levels[i] = 10 * MathF.Log10(sum / LevelSize + 1e-9f);
-        }
-
-        return levels;
-    }
-
     private sealed class Word
     {
         public StringBuilder Text { get; } = new();

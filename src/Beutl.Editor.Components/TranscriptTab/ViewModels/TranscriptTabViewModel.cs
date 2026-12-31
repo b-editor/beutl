@@ -45,6 +45,7 @@ internal enum TranscriptGroup
 // What is said in the scene, as text that can be selected and cut.
 public sealed class TranscriptTabViewModel : IToolContext
 {
+    internal const string LanguageKey = "Transcript.Language";
     private static readonly ILogger s_logger = Log.CreateLogger<TranscriptTabViewModel>();
     private readonly IEditorContext _editor;
     private readonly Scene _scene;
@@ -57,6 +58,7 @@ public sealed class TranscriptTabViewModel : IToolContext
     // The next item of the same element or cut, and the items that are one.
     private readonly Dictionary<TranscriptItem, TranscriptItem> _following = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<TranscriptItem> _preceded = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<TranscriptItem> _found = new(ReferenceEqualityComparer.Instance);
     private List<TranscriptItem> _shown = [];
     private List<SubtitleLine> _lines = [];
     // Where a selection with Shift began, and the end that moves.
@@ -68,6 +70,8 @@ public sealed class TranscriptTabViewModel : IToolContext
     private bool _isLoading;
     private bool _isListeningAgain;
     private bool _listensOnceLoaded;
+    // Whether the last download failed, and what was to follow it: only what is missing, or everything again.
+    private bool? _failedAgain;
     private bool _disposed;
 
     public TranscriptTabViewModel(IEditorContext editor)
@@ -85,6 +89,7 @@ public sealed class TranscriptTabViewModel : IToolContext
             _history, editor.GetRequiredService<GlobalConfiguration>().EditorConfig,
             ExtensionGuard.RequireService<Beutl.Media.Decoding.DecoderRegistry>(editor));
         _subtitles = new TranscriptSubtitles(_scene, editor.GetRequiredService<GlobalConfiguration>().EditorConfig);
+        Language = Preferences.Default.Get(LanguageKey, "") is var last && SpeechLanguages.All.Contains(last) ? last : SpeechLanguages.Default;
         _history.StateChanged.Subscribe(_ => RefreshLater()).AddTo(_disposables);
         _service.Changed += OnTranscriptChanged;
         _service.ModelStatusChanged += RefreshLater;
@@ -116,6 +121,13 @@ public sealed class TranscriptTabViewModel : IToolContext
 
     internal bool ShowsCutWords { get; private set; } = true;
 
+    // The language that is spoken in what is written down from now on, which is the last one that was chosen anywhere.
+    internal string Language { get; private set; }
+
+    // Those that were chosen for the text that is there.
+    internal IReadOnlyCollection<string> UsedLanguages { get; private set; } = [];
+
+    // Of the models for the language.
     internal SpeechModelStatus ModelStatus { get; private set; }
 
     // The layers with sound from a file, and those whose words are wanted, or null for all of them. None are wanted only for a moment, while
@@ -132,12 +144,17 @@ public sealed class TranscriptTabViewModel : IToolContext
     internal string? SubtitleTemplate => _lines.Select(static line => line.Subtitle.Template).FirstOrDefault();
 
     // Whether some of the sound has no text yet that could be made now.
-    internal bool HasMissing => !_isLoading && !IsListening && Timeline.MissingSeconds > 0.5;
+    internal bool HasMissing => !_isLoading && _running == null && Timeline.MissingSeconds > 0.5;
 
-    internal bool IsListening => _running != null && State == TranscriptTabState.Text;
+    internal bool IsListening => _running != null && State == TranscriptTabState.Text && !IsDownloading;
 
-    // Not a download that something else has started, such as the page of the components.
-    internal bool CanStopDownload => _running != null && State == TranscriptTabState.Downloading;
+    // Before it listens. The text that is there stays meanwhile. Not a download that something else has started, such as the page of the
+    // components.
+    internal bool IsDownloading => _running != null && ModelStatus.State != SpeechModelState.Ready;
+
+    // Where there is a text, which then has the place of the failure.
+    internal bool HasFailedDownload
+        => _failedAgain != null && _running == null && State == TranscriptTabState.Text && ModelStatus.State == SpeechModelState.Failed;
 
     internal double Progress { get; private set; }
 
@@ -167,6 +184,12 @@ public sealed class TranscriptTabViewModel : IToolContext
     {
         if (json.TryGetPropertyValueAsJsonValue("showsCutWords", out bool shows))
             SetShowsCutWords(shows);
+        if (json.TryGetPropertyValueAsJsonValue("language", out string? language) && language != null && SpeechLanguages.All.Contains(language) && language != Language)
+        {
+            Language = language;
+            Refresh();
+        }
+
         if (json["layers"] is JsonArray layers)
             SetLayers([.. layers.OfType<JsonValue>().Select(static value => value.TryGetValue(out int layer) ? layer : -1).Where(static layer => layer >= 0)]);
     }
@@ -174,6 +197,7 @@ public sealed class TranscriptTabViewModel : IToolContext
     public void WriteToJson(JsonObject json)
     {
         json["showsCutWords"] = ShowsCutWords;
+        json["language"] = Language;
         if (Layers is { IsEmpty: false })
             json["layers"] = new JsonArray([.. Layers.Order().Select(static layer => (JsonNode)layer)]);
         else
@@ -217,18 +241,24 @@ public sealed class TranscriptTabViewModel : IToolContext
             return;
         using var running = new CancellationTokenSource();
         _running = running;
-        _isListeningAgain = again;
+        _failedAgain = null;
         Progress = 0;
+        string language = Language;
         (string Media, Transcript? Transcript)[] before = [];
         try
         {
-            if (_service.GetModelStatus().State != SpeechModelState.Ready)
+            if (_service.GetModelStatus(language).State != SpeechModelState.Ready)
             {
                 Refresh();
-                if (!await _service.InstallModelAsync(running.Token))
+                if (!await _service.InstallModelAsync(language, running.Token))
+                {
+                    _failedAgain = again;
                     return;
+                }
             }
 
+            _isListeningAgain = again;
+            ModelStatus = _service.GetModelStatus(language);
             State = TranscriptTabState.Text;
             StateChanged?.Invoke();
             var progress = new Progress<double>(value =>
@@ -239,7 +269,7 @@ public sealed class TranscriptTabViewModel : IToolContext
             IReadOnlyList<TranscriptionRequest> requests = again ? Timeline.GetAll() : Timeline.Missing;
             if (again)
                 before = [.. requests.Select(static request => request.Media).Distinct().Select(media => (media, Find(project, media)))];
-            await _service.TranscribeAsync(project, requests, progress, running.Token);
+            await _service.TranscribeAsync(project, requests, language, progress, running.Token);
         }
         catch (OperationCanceledException) when (running.IsCancellationRequested)
         {
@@ -283,7 +313,7 @@ public sealed class TranscriptTabViewModel : IToolContext
         }, CommandNames.TranscribeAgain);
 
         void PutBack(string media, Transcript transcript)
-            => _service.Update(project, media, known => known with { Ranges = transcript.Ranges, Words = transcript.Words });
+            => _service.Update(project, media, known => known with { Ranges = transcript.Ranges, Words = transcript.Words, Language = transcript.Language });
     }
 
     private void ListenOnceLoaded()
@@ -296,6 +326,25 @@ public sealed class TranscriptTabViewModel : IToolContext
     }
 
     internal void StopListening() => _running?.Cancel();
+
+    // For what is written down from now on, here and in the next project.
+    internal void ChooseLanguage(string language)
+    {
+        if (_running != null || language == Language)
+            return;
+        Language = language;
+        _failedAgain = null;
+        Preferences.Default.Set(LanguageKey, language);
+        Refresh();
+    }
+
+    internal Task ListenAgainAsync(string language)
+    {
+        ChooseLanguage(language);
+        return ListenAsync(again: true);
+    }
+
+    internal Task RetryAsync() => ListenAsync(_failedAgain == true);
 
     // One of the layers is always wanted. All of them are the same as none in particular, so that a new one is among them.
     internal void SetLayers(ImmutableHashSet<int> layers)
@@ -352,11 +401,34 @@ public sealed class TranscriptTabViewModel : IToolContext
     internal void Search(string text)
     {
         SearchText = text;
+        FindText();
         MarksChanged?.Invoke();
     }
 
-    internal bool IsFound(TranscriptItem item)
-        => SearchText.Length > 0 && item.Word?.Text.Contains(SearchText, StringComparison.CurrentCultureIgnoreCase) == true;
+    internal bool IsFound(TranscriptItem item) => _found.Contains(item);
+
+    // Also what goes over several words.
+    private void FindText()
+    {
+        _found.Clear();
+        if (SearchText.Length == 0)
+            return;
+        foreach (TranscriptParagraph paragraph in Paragraphs)
+        {
+            TranscriptItem[] words = [.. paragraph.Items.Where(static item => !item.IsSilence)];
+            string text = string.Concat(words.Select(static item => item.Text));
+            for (int at = 0; at < text.Length && (at = text.IndexOf(SearchText, at, StringComparison.CurrentCultureIgnoreCase)) >= 0; at += SearchText.Length)
+            {
+                int start = 0;
+                foreach (TranscriptItem item in words)
+                {
+                    if (start < at + SearchText.Length && start + item.Text.TrimEnd().Length > at)
+                        _found.Add(item);
+                    start += item.Text.Length;
+                }
+            }
+        }
+    }
 
     // A press on a word selects it and goes there; one on a word of a selected group takes it out of the group.
     internal void Press(TranscriptItem item, bool extends)
@@ -579,20 +651,23 @@ public sealed class TranscriptTabViewModel : IToolContext
             return;
         TranscriptItem[] run = GetRuns()[0];
         string media = run[0].Clip.Media;
-        if (string.Concat(run.Select(static item => item.Text)) == text)
+        string before = string.Concat(run.Select(static item => item.Text));
+        if (before.TrimEnd() == text)
             return;
+        // The space to the next word is not a part of what is corrected.
+        text += before[before.TrimEnd().Length..];
         // Only these words, as more of the file may be written down before this is undone.
         SpeechWord[] heard = [.. run.Select(static item => item.Word!)];
         SpeechWord[] corrected = [new SpeechWord(text, heard[0].Start, heard[^1].End)];
         Apply(() =>
         {
             // They may have been said in two subtitles, also in another scene.
-            ImmutableArray<SpeechSubtitle> before = Find(project, media)?.Subtitles ?? [];
+            ImmutableArray<SpeechSubtitle> known = Find(project, media)?.Subtitles ?? [];
             _service.Update(project, media, transcript => transcript.WithOneSubtitle(new SpeechRange(corrected[0].Start, corrected[0].End)));
             ImmutableArray<SpeechSubtitle> after = Find(project, media)?.Subtitles ?? [];
             _history.Record(
-                () => _service.Update(project, media, transcript => transcript.WithRanges(before, after)),
-                () => _service.Update(project, media, transcript => transcript.WithRanges(after, before)));
+                () => _service.Update(project, media, transcript => transcript.WithRanges(known, after)),
+                () => _service.Update(project, media, transcript => transcript.WithRanges(after, known)));
             List<SubtitleLine> lines = ReadSubtitles(project);
             _service.Update(project, media, transcript => transcript.Replace(heard, corrected));
             _history.Record(
@@ -605,10 +680,11 @@ public sealed class TranscriptTabViewModel : IToolContext
     internal string GetText()
         => string.Join(Environment.NewLine, Timeline.Paragraphs
             .Select(static paragraph => string.Concat(paragraph.Items.Where(static item => item is { IsCut: false, IsSilence: false })
-                .Select(static item => item.Text)))
+                .Select(static item => item.Text)).TrimEnd())
             .Where(static text => text.Length > 0));
 
-    internal string SelectedText => string.Concat(_shown.Where(_selection.Contains).Where(static item => !item.IsSilence).Select(static item => item.Text));
+    internal string SelectedText
+        => string.Concat(_shown.Where(_selection.Contains).Where(static item => !item.IsSilence).Select(static item => item.Text)).TrimEnd();
 
     // One step of the history, or none when a part of it cannot be done.
     private void Apply(Action edit, string name)
@@ -707,7 +783,7 @@ public sealed class TranscriptTabViewModel : IToolContext
         string? project = GetProjectFolder();
         bool isLoading = false;
         SoundLayers = SpeechTimeline.FindLayers(_scene);
-        ModelStatus = _service.GetModelStatus();
+        ModelStatus = _service.GetModelStatus(Language);
         // The footage may have been moved to another layer. None are wanted only where one can choose them, or the button would do nothing.
         if (Layers is { IsEmpty: true }
             ? SoundLayers.Count < 2 || ModelStatus.State == SpeechModelState.Failed
@@ -729,6 +805,15 @@ public sealed class TranscriptTabViewModel : IToolContext
                     .Where(static paragraph => paragraph.Items.Count > 0),
             ];
         _shown = [.. Paragraphs.SelectMany(static paragraph => paragraph.Items)];
+        UsedLanguages = project == null
+            ? []
+            :
+            [
+                .. Timeline.Clips.Select(static clip => clip.Media).Distinct().Select(FindLater)
+                    .Where(static transcript => transcript is { Ranges.Length: > 0 })
+                    .Select(static transcript => transcript!.Language ?? SpeechLanguages.Japanese).Distinct(),
+            ];
+        FindText();
         _following.Clear();
         _preceded.Clear();
         TranscriptItem? previous = null;
@@ -775,7 +860,7 @@ public sealed class TranscriptTabViewModel : IToolContext
     {
         if (!_service.IsAvailable)
             return TranscriptTabState.Unavailable;
-        if (_running != null && ModelStatus.State != SpeechModelState.Ready)
+        if (IsDownloading && Timeline.Paragraphs.Count == 0)
             return TranscriptTabState.Downloading;
         if (_running != null || Timeline.Paragraphs.Count > 0)
             return TranscriptTabState.Text;

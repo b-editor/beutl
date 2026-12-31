@@ -5301,6 +5301,12 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="Transcript_Target" xml:space="preserve">
     <value>Do transkrypcji: {0}</value>
   </data>
+  <data name="Transcript_TargetLanguage" xml:space="preserve">
+    <value>Język: {0}</value>
+  </data>
+  <data name="Transcript_TranscribeIn" xml:space="preserve">
+    <value>Transkrybuj ({0})</value>
+  </data>
   <data name="Transcript_AllLayers" xml:space="preserve">
     <value>Wszystkie warstwy</value>
   </data>
@@ -5332,13 +5338,16 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Brak transkrypcji</value>
   </data>
   <data name="Transcript_Empty_Description" xml:space="preserve">
-    <value>Zapisuje mowę w języku japońskim na tym komputerze.</value>
+    <value>Zapisuje mowę na tym komputerze.</value>
   </data>
   <data name="Transcript_ModelSize" xml:space="preserve">
     <value>Najpierw zostaną pobrane modele (około {0} MB).</value>
   </data>
   <data name="Transcript_Downloading" xml:space="preserve">
     <value>Pobieranie modeli</value>
+  </data>
+  <data name="Transcript_DownloadProgress" xml:space="preserve">
+    <value>Pobieranie modeli {0} / {1} MB</value>
   </data>
   <data name="Transcript_DownloadFailed" xml:space="preserve">
     <value>Nie można pobrać modeli</value>

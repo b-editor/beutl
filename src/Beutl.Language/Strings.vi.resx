@@ -5301,6 +5301,12 @@ khi bật ghi lịch sử.</value>
   <data name="Transcript_Target" xml:space="preserve">
     <value>Cần chép lời: {0}</value>
   </data>
+  <data name="Transcript_TargetLanguage" xml:space="preserve">
+    <value>Ngôn ngữ: {0}</value>
+  </data>
+  <data name="Transcript_TranscribeIn" xml:space="preserve">
+    <value>Chép lời ({0})</value>
+  </data>
   <data name="Transcript_AllLayers" xml:space="preserve">
     <value>Tất cả các lớp</value>
   </data>
@@ -5332,13 +5338,16 @@ khi bật ghi lịch sử.</value>
     <value>Chưa có bản chép lời</value>
   </data>
   <data name="Transcript_Empty_Description" xml:space="preserve">
-    <value>Chuyển lời nói tiếng Nhật thành chữ ngay trên máy tính này.</value>
+    <value>Chuyển lời nói thành chữ ngay trên máy tính này.</value>
   </data>
   <data name="Transcript_ModelSize" xml:space="preserve">
     <value>Trước tiên sẽ tải các mô hình (khoảng {0} MB).</value>
   </data>
   <data name="Transcript_Downloading" xml:space="preserve">
     <value>Đang tải các mô hình</value>
+  </data>
+  <data name="Transcript_DownloadProgress" xml:space="preserve">
+    <value>Đang tải các mô hình {0} / {1} MB</value>
   </data>
   <data name="Transcript_DownloadFailed" xml:space="preserve">
     <value>Không tải được các mô hình</value>

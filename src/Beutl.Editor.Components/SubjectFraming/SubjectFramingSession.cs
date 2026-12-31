@@ -65,18 +65,15 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
 
         public IExpressionProperty<float>? Property { get; private set; }
 
-        private (float Value, (MediaTime, float)[] Keys) _written;
+        private (MediaTime?, float)[] _written = [];
 
         // The people that the window follows in the shot that was asked for last.
         public (int Shot, IReadOnlyList<FramingSample> Samples, PersonBox?[] Boxes)? Shown { get; set; }
 
         // Whether the position is still what was written, and not moved by hand since.
-        public bool IsUnchanged => Property is { } property && property.Value == _written.Value && ReadKeys(property).SequenceEqual(_written.Keys);
+        public bool IsUnchanged => Property is { } property && ReadValues(property).SequenceEqual(_written);
 
-        public void Remember(IExpressionProperty<float> property) => (Property, _written) = (property, (property.Value, [.. ReadKeys(property)]));
-
-        private static IEnumerable<(MediaTime, float)> ReadKeys(IExpressionProperty<float> property)
-            => property.GetKeyFrameAnimation()?.KeyFrames.OfType<KeyFrame<float>>().Select(static key => (key.KeyTime.Value, key.Value.Value)) ?? [];
+        public void Remember(IExpressionProperty<float> property) => (Property, _written) = (property, [.. ReadValues(property)]);
     }
 
     public IReadOnlyReactiveProperty<FramingStatus?> Status => _status;
@@ -193,6 +190,16 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
         _picking.Dispose();
     }
 
+    private static (MediaTime?, float)[] ReadPosition(FramedMedia media)
+        => CanonicalTransformLayout.FindCanonicalTransforms(media.Drawable.Transform.Value).Translate is { } translate
+            ? [.. ReadValues(translate.X), .. ReadValues(translate.Y)]
+            : [];
+
+    // The value of a property, and those of its keyframes.
+    private static IEnumerable<(MediaTime?, float)> ReadValues(IExpressionProperty<float> property)
+        => property.GetKeyFrameAnimation()?.KeyFrames.OfType<KeyFrame<float>>().Select(static key => ((MediaTime?)key.KeyTime.Value, key.Value.Value))
+            .Prepend((null, property.Value)) ?? [(null, property.Value)];
+
     private bool IsLocked(Element element) => !ElementEditability.IsEditable(element, Scene);
 
     private static SubjectPick? FindPick(Framed framed, int shot)
@@ -206,11 +213,15 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
     private async Task MeasureAsync(FramedMedia media)
     {
         DecoderRegistry decoders = Decoders;
-        PixelSize size = await Task.Run(() => TryReadSize(media, decoders));
-        if (_disposed.IsCancellationRequested || size == default) return;
+        PixelSize size = await Task.Run(() => TryReadSize(media, decoders)).ConfigureAwait(false);
+        // In a turn of its own, so that who asked has its answer before it is told that there is another one.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_disposed.IsCancellationRequested || size == default) return;
 
-        _sizes[media.Part.Path] = size;
-        SizesChanged?.Invoke();
+            _sizes[media.Part.Path] = size;
+            SizesChanged?.Invoke();
+        });
     }
 
     // Nothing for a file that cannot be read.
@@ -248,13 +259,14 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
 
             Show(cancellation, new FramingStatus(FramingState.Analyzing));
             FramedMedia[] media = [.. elements.Select(element => FramedMedia.Find(Scene, element)).OfType<FramedMedia>()];
+            (MediaTime?, float)[][] positions = [.. media.Select(ReadPosition)];
             MediaAnalysis[] analyses = await AnalyzeAsync(people, media, cancellation);
             cancellation.Token.ThrowIfCancellationRequested();
-            // What was edited meanwhile shows another part of the file, or is gone, or locked.
+            // What was edited meanwhile shows another part of the file, or has a place that the user gave it, or is gone, or locked.
             (FramedMedia, Framed)[] results =
             [
-                .. media.Zip(analyses).Where(item => Scene.Children.Contains(item.First.Element) && (!IsLocked(item.First.Element) || locked.Contains(item.First.Element))
-                        && FramedMedia.Find(Scene, item.First.Element)?.Part == item.First.Part)
+                .. media.Zip(analyses).Where((item, i) => Scene.Children.Contains(item.First.Element) && (!IsLocked(item.First.Element) || locked.Contains(item.First.Element))
+                        && FramedMedia.Find(Scene, item.First.Element)?.Part == item.First.Part && ReadPosition(item.First).SequenceEqual(positions[i]))
                     .Select(item => (item.First, new Framed(item.Second, way))),
             ];
             bool isAnyoneThere = Apply(results);

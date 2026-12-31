@@ -245,6 +245,17 @@ public sealed class SceneShapeCopyTests
             return Find<FitSubjectButton>();
         }
 
+        private string DescribeModel(FitSubjectViewModel model)
+        {
+            const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            object? Get(string name) => typeof(FitSubjectViewModel).GetField(name, Hidden)!.GetValue(model);
+            object? Call(string name) => typeof(FitSubjectViewModel).GetMethod(name, Hidden)!.Invoke(model, null);
+            string before = $"disposed {((System.Reactive.Disposables.CompositeDisposable)Get("_disposables")!).IsDisposed}, same session {ReferenceEquals(Get("_session"), Session)}, "
+                + $"same scene {ReferenceEquals(Get("_scene"), Editor.Scene)}, same picture {ReferenceEquals(Get("_drawable"), Video)}, elements {((Element[])Call("FindElements")!).Length}";
+            Call("Update");
+            return $"{before}, shown after an update {model.IsShown.Value}";
+        }
+
         // What the button depends on.
         private string Describe()
         {
@@ -263,6 +274,7 @@ public sealed class SceneShapeCopyTests
                 buttons: {string.Join(", ", buttons.Select(button => $"visible {button.IsVisible}, shown {(button.DataContext as FitSubjectViewModel)?.IsShown.Value}"))}
                 people: {_app.People?.IsAvailable}, fits: {Session.CanFit(Element)}, size: {size}
                 first picture: {ReferenceEquals(FramedMedia.Find(Editor.Scene, Element)?.Drawable, Video)}, frame: {Editor.Scene.FrameSize.Value}, fit: {Video.FrameFit.Value}
+                {string.Join(", ", buttons.Select(button => button.DataContext).OfType<FitSubjectViewModel>().Select(DescribeModel))}
                 selected: {Editor.GetRequiredService<IEditorSelection>().SelectedElements.Count}, tabs: {string.Join(", ", Window.GetVisualDescendants().OfType<UserControl>().Select(static view => view.GetType().Name).Distinct())}
                 """;
         }

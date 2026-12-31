@@ -5301,6 +5301,12 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="Transcript_Target" xml:space="preserve">
     <value>Zu transkribieren: {0}</value>
   </data>
+  <data name="Transcript_TargetLanguage" xml:space="preserve">
+    <value>Sprache: {0}</value>
+  </data>
+  <data name="Transcript_TranscribeIn" xml:space="preserve">
+    <value>Transkribieren ({0})</value>
+  </data>
   <data name="Transcript_AllLayers" xml:space="preserve">
     <value>Alle Ebenen</value>
   </data>
@@ -5332,13 +5338,16 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>Kein Transkript</value>
   </data>
   <data name="Transcript_Empty_Description" xml:space="preserve">
-    <value>Schreibt gesprochenes Japanisch auf, auf diesem Computer.</value>
+    <value>Schreibt Gesprochenes auf, auf diesem Computer.</value>
   </data>
   <data name="Transcript_ModelSize" xml:space="preserve">
     <value>Zuerst werden die Modelle heruntergeladen (etwa {0} MB).</value>
   </data>
   <data name="Transcript_Downloading" xml:space="preserve">
     <value>Modelle werden heruntergeladen</value>
+  </data>
+  <data name="Transcript_DownloadProgress" xml:space="preserve">
+    <value>Modelle werden heruntergeladen {0} / {1} MB</value>
   </data>
   <data name="Transcript_DownloadFailed" xml:space="preserve">
     <value>Die Modelle konnten nicht heruntergeladen werden</value>

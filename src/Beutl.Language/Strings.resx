@@ -5302,6 +5302,12 @@ when history recording is enabled.</value>
   <data name="Transcript_Target" xml:space="preserve">
     <value>To transcribe: {0}</value>
   </data>
+  <data name="Transcript_TargetLanguage" xml:space="preserve">
+    <value>Language: {0}</value>
+  </data>
+  <data name="Transcript_TranscribeIn" xml:space="preserve">
+    <value>Transcribe ({0})</value>
+  </data>
   <data name="Transcript_AllLayers" xml:space="preserve">
     <value>All layers</value>
   </data>
@@ -5333,13 +5339,16 @@ when history recording is enabled.</value>
     <value>No Transcript</value>
   </data>
   <data name="Transcript_Empty_Description" xml:space="preserve">
-    <value>Writes down speech in Japanese, on this computer.</value>
+    <value>Writes down speech, on this computer.</value>
   </data>
   <data name="Transcript_ModelSize" xml:space="preserve">
     <value>The models are downloaded first (about {0} MB).</value>
   </data>
   <data name="Transcript_Downloading" xml:space="preserve">
     <value>Downloading the Models</value>
+  </data>
+  <data name="Transcript_DownloadProgress" xml:space="preserve">
+    <value>Downloading the models {0} / {1} MB</value>
   </data>
   <data name="Transcript_DownloadFailed" xml:space="preserve">
     <value>The Models Could Not Be Downloaded</value>

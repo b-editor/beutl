@@ -5301,6 +5301,12 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Transcript_Target" xml:space="preserve">
     <value>Расшифровать: {0}</value>
   </data>
+  <data name="Transcript_TargetLanguage" xml:space="preserve">
+    <value>Язык: {0}</value>
+  </data>
+  <data name="Transcript_TranscribeIn" xml:space="preserve">
+    <value>Расшифровать ({0})</value>
+  </data>
   <data name="Transcript_AllLayers" xml:space="preserve">
     <value>Все слои</value>
   </data>
@@ -5332,13 +5338,16 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Нет расшифровки</value>
   </data>
   <data name="Transcript_Empty_Description" xml:space="preserve">
-    <value>Записывает японскую речь текстом на этом компьютере.</value>
+    <value>Записывает речь текстом на этом компьютере.</value>
   </data>
   <data name="Transcript_ModelSize" xml:space="preserve">
     <value>Сначала загружаются модели (около {0} МБ).</value>
   </data>
   <data name="Transcript_Downloading" xml:space="preserve">
     <value>Загрузка моделей</value>
+  </data>
+  <data name="Transcript_DownloadProgress" xml:space="preserve">
+    <value>Загрузка моделей {0} / {1} МБ</value>
   </data>
   <data name="Transcript_DownloadFailed" xml:space="preserve">
     <value>Не удалось загрузить модели</value>

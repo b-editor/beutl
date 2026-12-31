@@ -5302,6 +5302,12 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Transcript_Target" xml:space="preserve">
     <value>대상: {0}</value>
   </data>
+  <data name="Transcript_TargetLanguage" xml:space="preserve">
+    <value>언어: {0}</value>
+  </data>
+  <data name="Transcript_TranscribeIn" xml:space="preserve">
+    <value>받아쓰기({0})</value>
+  </data>
   <data name="Transcript_AllLayers" xml:space="preserve">
     <value>모든 레이어</value>
   </data>
@@ -5333,13 +5339,16 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>받아쓴 내용이 없습니다</value>
   </data>
   <data name="Transcript_Empty_Description" xml:space="preserve">
-    <value>일본어 음성을 이 컴퓨터에서 글로 옮깁니다.</value>
+    <value>음성을 이 컴퓨터에서 글로 옮깁니다.</value>
   </data>
   <data name="Transcript_ModelSize" xml:space="preserve">
     <value>먼저 모델을 다운로드합니다(약 {0} MB).</value>
   </data>
   <data name="Transcript_Downloading" xml:space="preserve">
     <value>모델 다운로드 중</value>
+  </data>
+  <data name="Transcript_DownloadProgress" xml:space="preserve">
+    <value>모델 다운로드 중 {0} / {1} MB</value>
   </data>
   <data name="Transcript_DownloadFailed" xml:space="preserve">
     <value>모델을 다운로드할 수 없습니다</value>

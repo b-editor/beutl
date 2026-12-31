@@ -10,10 +10,11 @@ public sealed class SKSLShaderBuilder : IDisposable
     internal SKSLShaderBuilder(SKSLShader owner, SKRuntimeEffect effect)
     {
         _owner = owner;
-        Uniforms = new SKRuntimeEffectUniforms(effect);
+        Uniforms = effect.CreateClearedUniforms();
         Children = new SKRuntimeEffectChildren(effect);
     }
 
+    /// <summary>The values of the uniforms, which are zero until they are set.</summary>
     public SKRuntimeEffectUniforms Uniforms { get; }
 
     public SKRuntimeEffectChildren Children { get; }

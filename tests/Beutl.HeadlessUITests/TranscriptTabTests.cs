@@ -6,6 +6,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Audio;
+using Beutl.Configuration;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Components.TranscriptTab;
@@ -38,6 +39,11 @@ public class TranscriptTabTests
         new("えーと、", 0.5, 1, IsFiller: true), new("今日は", 1, 2), new("晴れです。", 2, 3), new("あの、", 5, 5.5, IsFiller: true),
         new("明日も", 5.5, 6.5), new("晴れです。", 6.5, 8),
     ];
+
+    // The language that is chosen is there for the next tab, and so for the next test.
+    [SetUp]
+    [TearDown]
+    public void ForgetTheLanguage() => Preferences.Default.Set(TranscriptTabViewModel.LanguageKey, "");
 
     [AvaloniaTest]
     public async Task DeletingFillers_CutsPictureAndSound_AndStrikesTheWords()
@@ -553,12 +559,13 @@ public class TranscriptTabTests
         using var tab = new TranscriptTabViewModel(host.Editor, service);
         await HeadlessTestHelpers.WaitUntilAsync(() => tab.State != TranscriptTabState.Loading);
 
+        tab.ChooseLanguage(SpeechLanguages.Japanese);
         Task listening = tab.ListenAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() => tab.CanStopDownload && service.GetModelStatus().State == SpeechModelState.Downloading);
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.IsDownloading && service.GetModelStatus(SpeechLanguages.Japanese).State == SpeechModelState.Downloading);
         tab.StopListening();
         await listening;
 
-        await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus().State == SpeechModelState.Missing);
+        await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus(SpeechLanguages.Japanese).State == SpeechModelState.Missing);
         await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Text);
     }
 
@@ -613,23 +620,33 @@ public class TranscriptTabTests
         await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Empty);
         HeadlessTestHelpers.Render(3);
         SplitButton button = view.FindControl<SplitButton>("FirstButton")!;
-        Assert.That(GetTarget(), Is.EqualTo("To transcribe: All layers"));
+        (string own, string other) = (SpeechLanguages.GetName("en"), SpeechLanguages.GetName("fr"));
+        Assert.That(GetTarget(), Is.EqualTo($"To transcribe: All layers ・ {own}"));
+
+        // The language that is chosen closes the list, and is the first one in the next tab too.
+        host.Click(GetPart("PART_SecondaryButton"));
+        host.Click(GetLogical<Button>("LanguageButton"));
+        host.Click(GetLogical<StackPanel>("LanguageList").Children.Single(static row => row.Tag is "fr"));
+        Assert.That(GetTarget(), Is.EqualTo($"To transcribe: All layers ・ {other}"));
+        Assert.That(button.Flyout!.IsOpen, Is.False);
+        using (var next = new TranscriptTabViewModel(host.Editor, service))
+            Assert.That(next.Language, Is.EqualTo("fr"));
 
         host.Click(GetPart("PART_SecondaryButton"));
         host.Click(GetBox("All layers"));
-        Assert.That(GetTarget(), Is.EqualTo("To transcribe: None"));
+        Assert.That(GetTarget(), Is.EqualTo($"To transcribe: None ・ {other}"));
         Assert.That(GetPart("PART_PrimaryButton").IsEffectivelyEnabled, Is.False);
         host.Click(GetBox("1 · Camera"));
         host.Click(GetBox("5 · BGM"));
         host.Click(GetBox("2 · Guest"));
-        Assert.That(GetTarget(), Is.EqualTo("To transcribe: All layers"));
+        Assert.That(GetTarget(), Is.EqualTo($"To transcribe: All layers ・ {other}"));
         host.Click(GetBox("5 · BGM"));
-        Assert.That(GetTarget(), Is.EqualTo("To transcribe: 1 · Camera, 2 · Guest"));
+        Assert.That(GetTarget(), Is.EqualTo($"To transcribe: 1 · Camera, 2 · Guest ・ {other}"));
         Assert.That(GetBox("All layers").IsChecked, Is.Null);
 
         // The list is still open, and a press on the button is enough to start.
         host.Click(GetPart("PART_PrimaryButton"));
-        await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Downloading);
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Downloading && service.GetModelStatus("fr").State == SpeechModelState.Downloading);
         tab.StopListening();
         await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Empty);
         Assert.That(tab.Layers, Is.EquivalentTo(new[] { 1, 2 }));
@@ -646,9 +663,54 @@ public class TranscriptTabTests
         await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.NoSound);
 
         string? GetTarget() => view.FindControl<Avalonia.Controls.TextBlock>("TargetText")!.Text;
+        T GetLogical<T>(string name) where T : Control => view.FindControl<T>(name)!;
         Button GetPart(string name) => button.GetVisualDescendants().OfType<Button>().Single(part => part.Name == name);
         CheckBox GetBox(string text) => host.Window.GetVisualDescendants().OfType<CheckBox>()
             .Single(box => (box.Content as string ?? (box.Content as Avalonia.Controls.TextBlock)?.Text) == text);
+    }
+
+    [AvaloniaTest]
+    public async Task AnotherLanguage_KeepsTheText_UntilItsModelsAreThere()
+    {
+        await using Host host = await Host.OpenAsync();
+        using TranscriptionService service = host.CreateService(static () => new Broken());
+        using var tab = new TranscriptTabViewModel(host.Editor, service);
+        var view = new TranscriptTabView { DataContext = tab };
+        host.Window.Content = view;
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Text);
+        Assert.That(tab.UsedLanguages, Is.EqualTo(new[] { SpeechLanguages.Japanese }), "text from before there was a choice");
+
+        await tab.ListenAgainAsync("en");
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.HasFailedDownload);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(tab.Timeline.Items.Count(static item => !item.IsSilence), Is.EqualTo(s_words.Length));
+        Assert.That(view.FindControl<Button>("RetryButton")!.IsEffectivelyVisible, Is.True);
+        Assert.That(tab.UsedLanguages, Is.EqualTo(new[] { SpeechLanguages.Japanese }));
+
+        // Another language is another try.
+        tab.ChooseLanguage("ja");
+        Assert.That(tab.HasFailedDownload, Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task WordsWithSpaces_AreCorrectedFoundAndShown_AsText()
+    {
+        string[] text = ["Um, ", "today ", "we ", "make ", "coffee, ", "the ", "way ", "that ", "Dr. ", "Bean ", "has ", "shown ", "us ", "in ", "his ", "little ", "book. ", "Enjoy! "];
+        await using Host host = await Host.OpenAsync([.. text.Select((word, i) => new SpeechWord(word, i * 0.5, (i + 1) * 0.5, IsFiller: i == 0))]);
+
+        host.Model.Search("we make");
+        Assert.That(host.Model.Timeline.Items.Where(host.Model.IsFound).Select(static item => item.Text), Is.EqualTo(new[] { "we ", "make " }));
+        host.Model.Select([host.Model.Timeline.Items.Single(static item => item.Text == "coffee, ")]);
+        host.Model.CorrectSelection("tea,");
+        host.AddSubtitles();
+
+        Assert.That(host.Model.GetText(), Does.StartWith("Um, today we make tea, the way"));
+        // A sentence of a length that is common in English is not divided, nor after a title.
+        Assert.That(host.Subtitles.Select(static subtitle => subtitle.Text), Is.EqualTo(new[]
+        {
+            "Um, today we make tea, the way that Dr. Bean has shown us in his little book.", "Enjoy!",
+        }));
     }
 
     [AvaloniaTest]
@@ -661,12 +723,12 @@ public class TranscriptTabTests
         // Off the UI thread, where the wait for the download ends within the call that cancels it.
         await Task.Run(async () =>
         {
-            Task<bool> installing = service.InstallModelAsync(cancellation.Token);
+            Task<bool> installing = service.InstallModelAsync(SpeechLanguages.Japanese, cancellation.Token);
             cancellation.Cancel();
             Assert.That(async () => await installing, Throws.InstanceOf<OperationCanceledException>());
         });
 
-        await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus().State == SpeechModelState.Missing);
+        await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus(SpeechLanguages.Japanese).State == SpeechModelState.Missing);
     }
 
     [AvaloniaTest]
@@ -682,8 +744,8 @@ public class TranscriptTabTests
         }));
         using var first = new CancellationTokenSource();
         using var second = new CancellationTokenSource();
-        Task<bool> stopped = service.InstallModelAsync(first.Token);
-        Task<bool> needed = service.InstallModelAsync(second.Token);
+        Task<bool> stopped = service.InstallModelAsync(SpeechLanguages.Japanese, first.Token);
+        Task<bool> needed = service.InstallModelAsync(SpeechLanguages.Japanese, second.Token);
         // ONNX Runtime and the model.
         await HeadlessTestHelpers.WaitUntilAsync(() => Volatile.Read(ref requests) == 2);
 
@@ -694,7 +756,7 @@ public class TranscriptTabTests
 
         second.Cancel();
         await HeadlessTestHelpers.WaitUntilAsync(() => needed.IsCanceled && Volatile.Read(ref stoppedRequests) == 2);
-        await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus().State == SpeechModelState.Missing);
+        await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus(SpeechLanguages.Japanese).State == SpeechModelState.Missing);
     }
 
     private sealed class Broken : HttpMessageHandler
@@ -839,7 +901,7 @@ public class TranscriptTabTests
                 _home, server ?? (static () => throw new InvalidOperationException("Nothing is to be downloaded.")));
             _components.Add(components);
             components.Register(new OnnxRuntimeComponent(_home, OnnxRuntimeDistribution.Current));
-            return TranscriptionService.Create(components, () => TestShell.Decoders, new SpeechModelComponent(_home));
+            return TranscriptionService.Create(components, () => TestShell.Decoders, _home);
         }
 
         public void AddSubtitles()

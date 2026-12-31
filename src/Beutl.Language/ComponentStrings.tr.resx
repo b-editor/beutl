@@ -44,7 +44,8 @@
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Arka planı kaldıran ve konuşmayı yazıya döken modelleri çalıştırır</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Arka planı kaldırmak için kişileri ve nesneleri bulur</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Arka plan kaldırılırken seçtiğiniz nesneleri takip eder</value></data>
-  <data name="Haas_Purpose" xml:space="preserve"><value>Metinle kurgu için konuşmaları yazıya döker</value></data>
+  <data name="Haas_Purpose" xml:space="preserve"><value>Metinle kurgu için Japoncayı yazıya döker</value></data>
+  <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>Metinle kurgu için Japonca dışındaki 13 dili yazıya döker</value></data>
   <data name="Yolox_Purpose" xml:space="preserve"><value>Kişileri bulup kadrajda tutar</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Kurulumlar</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Ek bileşenleri aç</value></data>

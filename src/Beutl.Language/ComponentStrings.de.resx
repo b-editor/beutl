@@ -44,7 +44,8 @@
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Führt die Modelle aus, die Hintergründe entfernen und Sprache transkribieren</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Findet Personen und Objekte, um den Hintergrund zu entfernen</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Verfolgt die beim Entfernen des Hintergrunds ausgewählten Motive</value></data>
-  <data name="Haas_Purpose" xml:space="preserve"><value>Schreibt Gesprochenes mit, um nach Text zu schneiden</value></data>
+  <data name="Haas_Purpose" xml:space="preserve"><value>Schreibt Japanisch mit, um nach Text zu schneiden</value></data>
+  <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>Schreibt 13 andere Sprachen als Japanisch mit, um nach Text zu schneiden</value></data>
   <data name="Yolox_Purpose" xml:space="preserve"><value>Findet Personen, um sie im Bild zu halten</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Installationen</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Zusätzliche Komponenten öffnen</value></data>

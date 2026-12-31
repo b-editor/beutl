@@ -43,24 +43,33 @@ public sealed class TranscriptionService : IDisposable
     private readonly ConcurrentDictionary<(string Project, string Media), byte> _looking = new();
     private readonly Lock _writing = new();
     private readonly Func<DecoderRegistry> _decoders;
-    private readonly ModelInstallation? _installation;
+    // Japanese has a model of its own, which writes down more filler words and is more exact there.
+    private readonly (SpeechModelComponent Model, ModelInstallation Installation)? _japanese;
+    private readonly (SpeechModelComponent Model, ModelInstallation Installation)? _multilingual;
 
-    private TranscriptionService(RuntimeComponentManager components, Func<DecoderRegistry> decoders, SpeechModelComponent model)
+    private TranscriptionService(RuntimeComponentManager components, Func<DecoderRegistry> decoders, string homeDirectory)
     {
         _decoders = decoders;
-        _installation = ModelInstallation.Create(components, model, SpeechModelComponent.DownloadSize, () => model.InstalledDirectory);
-        if (_installation != null)
-            _installation.StatusChanged += () => ModelStatusChanged?.Invoke();
+        _japanese = Register(new JapaneseModelComponent(homeDirectory));
+        _multilingual = Register(new MultilingualModelComponent(homeDirectory));
+
+        (SpeechModelComponent, ModelInstallation)? Register(SpeechModelComponent model)
+        {
+            if (ModelInstallation.Create(components, model, model.DownloadSize, () => model.InstalledDirectory) is not { } installation)
+                return null;
+            installation.StatusChanged += () => ModelStatusChanged?.Invoke();
+            return (model, installation);
+        }
     }
 
-    /// <summary>Raised on any thread when <see cref="GetModelStatus"/> says something else.</summary>
+    /// <summary>Raised on any thread when <see cref="GetModelStatus"/> says something else of a language.</summary>
     public event Action? ModelStatusChanged;
 
     /// <summary>Raised on any thread when more of a media file is written down, or a word was corrected.</summary>
     public event Action<string>? Changed;
 
     /// <summary>Whether this computer can listen at all. There is no ONNX Runtime for Macs with an Intel processor.</summary>
-    public bool IsAvailable => _installation != null;
+    public bool IsAvailable => _japanese != null;
 
     /// <summary>Creates the service. The models are listed among the components from the start.</summary>
     /// <param name="components">Has ONNX Runtime already, which the removal of backgrounds registers.</param>
@@ -69,19 +78,23 @@ public sealed class TranscriptionService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(components);
         ArgumentNullException.ThrowIfNull(decoders);
-        return Create(components, decoders, new SpeechModelComponent());
+        return Create(components, decoders, BeutlEnvironment.GetHomeDirectoryPath());
     }
 
-    internal static TranscriptionService Create(RuntimeComponentManager components, Func<DecoderRegistry> decoders, SpeechModelComponent model)
-        => new(components, decoders, model);
+    internal static TranscriptionService Create(RuntimeComponentManager components, Func<DecoderRegistry> decoders, string homeDirectory)
+        => new(components, decoders, homeDirectory);
 
-    /// <summary>Whether the models are there, or how far their download is.</summary>
-    public SpeechModelStatus GetModelStatus()
+    private (SpeechModelComponent Model, ModelInstallation Installation)? FindModel(string language)
+        => language == SpeechLanguages.Japanese ? _japanese : _multilingual;
+
+    /// <summary>Whether the models for a language are there, or how far their download is.</summary>
+    /// <param name="language">One of <see cref="SpeechLanguages.All"/>.</param>
+    public SpeechModelStatus GetModelStatus(string language)
     {
-        if (_installation == null)
+        if (FindModel(language) is not (_, { } installation))
             return new SpeechModelStatus(SpeechModelState.Missing, 0, 0);
 
-        ModelStatus status = _installation.GetStatus();
+        ModelStatus status = installation.GetStatus();
         SpeechModelState state = status.State switch
         {
             ModelState.Downloading => SpeechModelState.Downloading,
@@ -92,9 +105,10 @@ public sealed class TranscriptionService : IDisposable
         return new SpeechModelStatus(state, status.BytesDone, status.BytesTotal, status.Failure);
     }
 
-    /// <summary>Downloads the models when they are not there. Returns whether they are. Canceling it stops the downloads that it started.</summary>
-    public Task<bool> InstallModelAsync(CancellationToken cancellationToken)
-        => _installation?.InstallAsync(cancellationToken) ?? Task.FromResult(false);
+    /// <summary>Downloads the models for a language when they are not there. Returns whether they are.</summary>
+    /// <remarks>When the last that waits for them is canceled, the downloads that were started for them stop.</remarks>
+    public Task<bool> InstallModelAsync(string language, CancellationToken cancellationToken)
+        => FindModel(language)?.Installation.InstallAsync(cancellationToken) ?? Task.FromResult(false);
 
     /// <summary>
     /// Gets what is known of a media file without waiting for its disk, which may be one that does not answer. The file is looked at
@@ -169,18 +183,25 @@ public sealed class TranscriptionService : IDisposable
     /// <summary>Listens to parts of media files. What is done stays when this is canceled.</summary>
     /// <param name="project">The folder of the project that the transcripts are kept in.</param>
     /// <param name="requests">What to listen to, first things first.</param>
+    /// <param name="language">The language that is spoken there.</param>
     /// <param name="progress">From 0 to 1.</param>
     /// <param name="cancellationToken">Stops it.</param>
     public async Task TranscribeAsync(
-        string project, IReadOnlyList<TranscriptionRequest> requests, IProgress<double>? progress, CancellationToken cancellationToken)
+        string project, IReadOnlyList<TranscriptionRequest> requests, string language, IProgress<double>? progress, CancellationToken cancellationToken)
     {
-        if (_installation == null)
+        if (FindModel(language) is not (var model, { } installation))
             throw new InvalidOperationException("The models are not installed.");
 
         await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await Task.Run(() => Transcribe(project, requests, _installation, progress, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await Task.Run(() =>
+            {
+                string directory = installation.Load();
+                // More than a gigabyte in memory, so it is there only while it listens.
+                using SpeechTranscriber transcriber = model.CreateTranscriber(directory, language);
+                Transcribe(project, requests, language, transcriber, progress, cancellationToken);
+            }, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -203,13 +224,9 @@ public sealed class TranscriptionService : IDisposable
     }
 
     private void Transcribe(
-        string project, IReadOnlyList<TranscriptionRequest> requests, ModelInstallation installation,
+        string project, IReadOnlyList<TranscriptionRequest> requests, string language, SpeechTranscriber transcriber,
         IProgress<double>? progress, CancellationToken cancellationToken)
     {
-        string models = installation.Load();
-        // More than a gigabyte in memory, so it is there only while it listens.
-        using var transcriber = new JapaneseTranscriber(
-            models, Path.Combine(models, SpeechModelComponent.AlignerFile), Path.Combine(models, SpeechModelComponent.DictionaryFolder));
         double total = Math.Max(0.001, requests.Sum(static request => request.Range.End - request.Range.Start));
         double before = 0;
         foreach (TranscriptionRequest request in requests)
@@ -219,7 +236,7 @@ public sealed class TranscriptionService : IDisposable
             {
                 foreach ((SpeechRange range, IReadOnlyList<SpeechWord> words) in Listen(reader, request.Range, transcriber, cancellationToken))
                 {
-                    Update(project, request.Media, known => known.With(range, words));
+                    Update(project, request.Media, known => known.With(range, words) with { Language = language });
                     progress?.Report(Math.Min(1, (before + range.End - request.Range.Start) / total));
                 }
             }
@@ -233,7 +250,7 @@ public sealed class TranscriptionService : IDisposable
     }
 
     private static IEnumerable<(SpeechRange, IReadOnlyList<SpeechWord>)> Listen(
-        MediaReader reader, SpeechRange range, JapaneseTranscriber transcriber, CancellationToken cancellationToken)
+        MediaReader reader, SpeechRange range, SpeechTranscriber transcriber, CancellationToken cancellationToken)
     {
         var waiting = new List<float>();
         double at = range.Start;
@@ -241,7 +258,7 @@ public sealed class TranscriptionService : IDisposable
         bool isOver = false;
         while (true)
         {
-            while (!isOver && waiting.Count <= JapaneseTranscriber.MaximumLength)
+            while (!isOver && waiting.Count <= transcriber.MaximumLength)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 double length = Math.Min(5, range.End - read);
@@ -259,7 +276,8 @@ public sealed class TranscriptionService : IDisposable
             }
 
             float[] all = [.. waiting];
-            int piece = isOver ? JapaneseTranscriber.FindPieceLength(all) : Math.Min(all.Length, JapaneseTranscriber.FindPieceLength(all));
+            int rest = isOver ? all.Length : (int)Math.Min(int.MaxValue, all.Length + (range.End - read) * SpeechFeatures.SampleRate);
+            int piece = SpeechTranscriber.FindPieceLength(all, transcriber.MaximumLength, rest);
             IReadOnlyList<SpeechWord> words = transcriber.Transcribe(all.AsSpan(0, piece), cancellationToken);
             waiting.RemoveRange(0, piece);
             double start = at;
