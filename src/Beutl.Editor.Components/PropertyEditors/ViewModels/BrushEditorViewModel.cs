@@ -334,6 +334,9 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
     // several elements takes it through its own editor, but not in a color outside the element that its brush follows.
     internal void WriteColor(Color value)
     {
+        // Before the others, which write first: a placement that takes a value of its own from a preview gives it back when the
+        // preview ends where it began.
+        BeginPreview();
         if (Mirrors(
                 (editor, _) =>
                 {
@@ -380,10 +383,10 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
             ? color
             : null;
 
-    // That of the placement for a color of the scene that the placement shows and has no value of its own for yet, which is in no
-    // element.
+    // The element that color is in. A copy of the scene's value, which a placement edits until it has a value of its own, counts
+    // as in the element of that placement.
     private static Element? FindElement(IProperty<Color> color)
-        => (SceneInputValue.FindDraftPlacement(color) as IHierarchical ?? color.GetOwnerObject() as IHierarchical)
+        => ((SceneInputValue.FindDraftPlacement(color) ?? (object?)color.GetOwnerObject()) as IHierarchical)
             ?.FindHierarchicalParent<Element>(includeSelf: true);
 
     public void InsertGradientStop(int index, GradientStop item)

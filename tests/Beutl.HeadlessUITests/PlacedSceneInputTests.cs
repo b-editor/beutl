@@ -518,7 +518,7 @@ public sealed class PlacedSceneInputTests
             Assert.Multiple(() =>
             {
                 Assert.That(now, Is.Not.EqualTo(previous), "The shown placement's color follows the drag.");
-                Assert.That(ColorsOf(FillOf(other)), Is.EqualTo(now), "Both take the drag, also the one without a value of its own.");
+                Assert.That(ColorsOf(FillOf(other)), Is.EqualTo(now), "Both take the drag, with or without a value before.");
                 Assert.That(ColorsOf(scene.Fill.Value), Is.EqualTo(sceneColors), "The scene keeps its color.");
                 Assert.That(host.IsChanged("Fill"), Is.True);
             });
@@ -526,16 +526,6 @@ public sealed class PlacedSceneInputTests
         }
 
         host.Release(host.InPlane(0.6, 0.5));
-        host.History.Undo();
-        host.Render();
-        Assert.Multiple(() =>
-        {
-            Assert.That(ColorsOf(FillOf(shownHasColor ? host.Placement : other)), Is.EqualTo(ColorsOf(new SolidColorBrush(Colors.Lime))));
-            Assert.That((shownHasColor ? other : host.Placement).InputValues, Is.Empty, "One step takes the drag back in both.");
-        });
-        host.History.Redo();
-        host.Render();
-        Assert.That(ColorsOf(FillOf(other)), Is.EqualTo(ColorsOf(FillOf(host.Placement))).And.EqualTo(previous));
 
         // Both go back, which makes the value the scene's in both.
         host.CommandsOf("Fill").Revert();
@@ -554,6 +544,7 @@ public sealed class PlacedSceneInputTests
         {
             Assert.That(host.IsChanged("Fill"), Is.True);
             Assert.That(dragged, Is.Not.EqualTo(sceneColors));
+            Assert.That(ColorsOf(FillOf(other)), Is.EqualTo(dragged));
         });
 
         host.History.Undo();
@@ -562,13 +553,45 @@ public sealed class PlacedSceneInputTests
         {
             Assert.That(host.IsChanged("Fill"), Is.False);
             Assert.That(host.Placement.InputValues, Is.Empty);
+            Assert.That(other.InputValues, Is.Empty, "One step takes the drag back in both.");
         });
 
         // The panel of several elements has new fields now.
         host.GuardChanges("Fill");
         host.History.Redo();
         host.Render();
-        Assert.That(ColorsOf(FillOf(host.Placement)), Is.EqualTo(dragged));
+        Assert.Multiple(() =>
+        {
+            Assert.That(ColorsOf(FillOf(host.Placement)), Is.EqualTo(dragged));
+            Assert.That(ColorsOf(FillOf(other)), Is.EqualTo(dragged));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_drag_that_ends_where_it_began_gives_none_of_two_placements_a_color()
+    {
+        using Host host = await Host.OpenAsync();
+        // White is in the top left corner of the picker, so that a drag to there ends at the scene's color.
+        host.Bar.Fill.Value = new SolidColorBrush(Colors.White);
+        host.AddInput("Fill", host.Bar.Fill);
+        SceneDrawable other = await host.PlaceAgainAsync();
+        await host.SelectTogetherAsync(other);
+        host.GuardChanges("Fill");
+        await host.OpenBrushWindowAsync("Fill");
+        int steps = host.History.UndoCount;
+
+        host.Press(host.InPlane(0.5, 0.5));
+        Assert.That(ColorsOf(FillOf(other)), Is.EqualTo(ColorsOf(FillOf(host.Placement))));
+        host.DragTo(host.InPlane(-0.1, -0.1));
+        host.Release(host.InPlane(-0.1, -0.1));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Is.Empty);
+            Assert.That(other.InputValues, Is.Empty);
+            Assert.That(host.IsChanged("Fill"), Is.False);
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps));
+        });
     }
 
     [AvaloniaTest]
