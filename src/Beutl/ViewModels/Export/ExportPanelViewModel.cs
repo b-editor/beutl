@@ -67,6 +67,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         InitializeQueue();
         InitializeSettings();
         InitializePresets();
+        ObserveVoices();
         Page.Skip(1).Subscribe(_ => OnPageChanged()).DisposeWith(_disposables);
         _elsewhere?.Picture.Skip(1).Subscribe(_ =>
         {

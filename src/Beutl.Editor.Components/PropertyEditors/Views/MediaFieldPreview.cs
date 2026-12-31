@@ -183,7 +183,9 @@ internal sealed class MediaFieldPreview
         var drawing = new SerialDisposable();
         loading.Add(drawing);
         bool isDrawn = false;
+        // An effect can sound another way without an edit, as once the model that isolates voices has come.
         loading.Add(Observable.FromEventPattern(h => sound.ThumbnailsInvalidated += h, h => sound.ThumbnailsInvalidated -= h)
+            .Merge(Observable.FromEventPattern(h => decoders.DecodersChanged += h, h => decoders.DecodersChanged -= h))
             .Throttle(TimeSpan.FromMilliseconds(200))
             .ObserveOnUIDispatcher()
             .Select(_ => Unit.Default)
@@ -219,13 +221,21 @@ internal sealed class MediaFieldPreview
     {
         try
         {
-            var chunks = new List<WaveformChunk>(WaveformBars);
+            var chunks = new WaveformChunk[WaveformBars];
+            for (int i = 0; i < chunks.Length; i++)
+                chunks[i] = new WaveformChunk(i, 0, 0);
+            var batch = new List<WaveformChunk>(WaveformBatch);
             await foreach (WaveformChunk chunk in sound.GetWaveformChunksAsync(
                                decoders, WaveformBars, SamplesPerBar, ThumbnailCacheService.Instance, cancellationToken))
             {
-                chunks.Add(chunk);
-                if (!isWhole && chunks.Count % WaveformBatch == 0 && !cancellationToken.IsCancellationRequested)
-                    waveform.SetChunkBatch(chunks[^WaveformBatch..]);
+                // One that takes long comes after another that stands in for it.
+                chunks[chunk.Index] = chunk;
+                batch.Add(chunk);
+                if (batch.Count < WaveformBatch) continue;
+
+                if (!isWhole && !cancellationToken.IsCancellationRequested)
+                    waveform.SetChunkBatch(batch);
+                batch.Clear();
             }
 
             if (cancellationToken.IsCancellationRequested) return false;

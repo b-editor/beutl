@@ -272,6 +272,12 @@
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>Die Analyse der Hintergrundentfernung für „{0}“ und weitere ist noch nicht abgeschlossen. Sie wird vor dem Export durchgeführt.</value>
   </data>
+  <data name="VoiceModelPending" xml:space="preserve">
+    <value>Das Modell für die Rauschminderung von „{0}“ fehlt noch. Es wird vor dem Export heruntergeladen.</value>
+  </data>
+  <data name="VoiceModelPendingMany" xml:space="preserve">
+    <value>Das Modell für die Rauschminderung von „{0}“ und weiteren fehlt noch. Es wird vor dem Export heruntergeladen.</value>
+  </data>
   <data name="TimeWithAnalysis" xml:space="preserve">
     <value>{0} (Analyse {1})</value>
   </data>

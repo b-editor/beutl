@@ -50,6 +50,9 @@ public sealed class TestApp : Application
     // The same.
     internal Beutl.Matting.PeopleFinder? People { get; set; }
 
+    // The same.
+    internal Beutl.Speech.VoiceIsolation.VoiceIsolationService? Voices { get; set; }
+
     private readonly Beutl.Services.SharedMediaFolderService _sharedMediaFolders;
     private readonly Beutl.Services.SharedMediaRepositoryService _sharedMediaRepositories;
 
@@ -71,6 +74,7 @@ public sealed class TestApp : Application
             .Add(() => Components)
             .Add<Beutl.Speech.TranscriptionService>(() => Transcription)
             .Add<Beutl.Matting.PeopleFinder>(() => People)
+            .Add<Beutl.Speech.VoiceIsolation.VoiceIsolationService>(() => Voices)
             .Add(() => _sharedMediaFolders)
             .Add(() => _sharedMediaRepositories)
             .AddOwned(() => new Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService(Decoders, Templates))

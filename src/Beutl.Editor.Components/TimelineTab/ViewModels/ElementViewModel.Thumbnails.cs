@@ -892,7 +892,7 @@ public sealed partial class ElementViewModel
                     return;
                 ApplyLayout();
                 WaveformBatchReady?.Invoke(batch);
-                MarkLoadedSlots(ct, batch, static chunk => chunk.Index);
+                MarkLoadedSlots(ct, [.. batch.Where(static chunk => !chunk.IsProvisional)], static chunk => chunk.Index);
             });
         }
         finally

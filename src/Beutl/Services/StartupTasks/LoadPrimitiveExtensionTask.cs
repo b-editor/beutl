@@ -20,6 +20,7 @@ using Beutl.Editor.Components.HtmlClipProperties;
 using Beutl.Editor.Components.LibraryTab;
 using Beutl.Editor.Components.MissingMediaTab;
 using Beutl.Editor.Components.NodeGraphTab;
+using Beutl.Editor.Components.NoiseReductionProperties;
 using Beutl.Editor.Components.ObjectPropertyTab;
 using Beutl.Editor.Components.PathEditorTab;
 using Beutl.Editor.Components.PreviewSettingsTab;
@@ -75,6 +76,7 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         CompressorPropertiesExtension.Instance,
         DelayAnimationPropertiesExtension.Instance,
         BackgroundRemovalPropertiesExtension.Instance,
+        NoiseReductionPropertiesExtension.Instance,
         ChannelMapPropertiesExtension.Instance,
         SoundPannerPropertiesExtension.Instance,
         HtmlClipPropertiesExtension.Instance,

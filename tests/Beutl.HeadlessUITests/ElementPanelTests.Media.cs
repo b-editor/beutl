@@ -8,6 +8,7 @@ using Beutl.Audio.Effects;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Graphics;
@@ -17,6 +18,7 @@ using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
+using Beutl.UnitTests.Engine.Audio;
 using SkiaSharp;
 
 namespace Beutl.HeadlessUITests;
@@ -137,6 +139,44 @@ public sealed partial class ElementPanelTests
         }
         finally
         {
+            TestShell.Decoders.Unregister(decoder);
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_waveform_of_a_sound_follows_the_model_that_isolates_its_voices()
+    {
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("beutl-panel-");
+        var decoder = new LateDecoder();
+        var voices = new TestVoiceIsolation { IsInstalled = false };
+        try
+        {
+            string path = Path.Combine(folder.FullName, "sound" + LateDecoder.Extension);
+            WriteWave(path, seconds: 1, level: 0.4);
+            TestShell.Decoders.Register(decoder);
+            TestShell.Decoders.VoiceIsolation = voices;
+            using Panel_ panel = await Panel_.OpenAsync(() =>
+            {
+                var sound = new SourceSound { Source = { Value = Read<SoundSource>(path) } };
+                ((AudioEffectGroup)sound.Effect.Value!).Children.Add(new NoiseReductionEffect { Keep = { Value = NoiseReductionKeep.VoiceOnly } });
+                return sound;
+            });
+            var field = (StorageFileEditor)panel.Field(((SourceSound)panel.Object).Source);
+            await HeadlessTestHelpers.WaitUntilAsync(() => field.Details is not null && Peak() > 0.3);
+
+            // As when the download ends while the element is selected.
+            voices.IsInstalled = true;
+            TestShell.Decoders.Invalidate();
+            await HeadlessTestHelpers.WaitUntilAsync(() => Peak() < 0.2);
+
+            float Peak() => ((Control)field.Preview!).GetVisualDescendants().OfType<WaveformControl>().Single().TryGetChunk(10, out WaveformChunk chunk)
+                ? chunk.MaxValue
+                : 0.25f;
+        }
+        finally
+        {
+            TestShell.Decoders.VoiceIsolation = null;
             TestShell.Decoders.Unregister(decoder);
             folder.Delete(recursive: true);
         }
@@ -270,8 +310,8 @@ public sealed partial class ElementPanelTests
         public IEnumerable<string> AudioExtensions() => [Extension];
     }
 
-    // Silence in 8000 samples a second, of 16 bits each.
-    private static void WriteWave(string path, int seconds)
+    // The same level throughout, in 8000 samples a second of 16 bits each.
+    private static void WriteWave(string path, int seconds, double level = 0)
     {
         const int rate = 8000;
         int length = rate * seconds * sizeof(short);
@@ -288,6 +328,7 @@ public sealed partial class ElementPanelTests
         writer.Write((short)16);
         writer.Write("data"u8);
         writer.Write(length);
-        writer.Write(new byte[length]);
+        for (int i = 0; i < rate * seconds; i++)
+            writer.Write((short)(level * short.MaxValue));
     }
 }

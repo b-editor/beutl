@@ -242,6 +242,33 @@
   <data name="NoiseReductionEffect" xml:space="preserve">
     <value>노이즈 제거</value>
   </data>
+  <data name="NoiseReductionEffect_Keep" xml:space="preserve">
+    <value>남길 소리</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly" xml:space="preserve">
+    <value>목소리만</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds" xml:space="preserve">
+    <value>다른 소리도</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly_Description" xml:space="preserve">
+    <value>목소리를 남기고 나머지 소리를 줄입니다. 음악과 주변 소리도 작아집니다.</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds_Description" xml:space="preserve">
+    <value>계속되는 잡음만 줄입니다. 음악과 주변 소리는 남습니다.</value>
+  </data>
+  <data name="NoiseReductionEffect_VoiceReduction_Description" xml:space="preserve">
+    <value>목소리가 아닌 소리를 감쇠시키는 양입니다. 0dB는 오디오를 변경하지 않으며, 값이 클수록 잡음을 더 많이 제거하지만 작은 목소리도 깎일 수 있습니다.</value>
+  </data>
+  <data name="NoiseReduction_DownloadStopped" xml:space="preserve">
+    <value>다운로드 중지됨</value>
+  </data>
+  <data name="NoiseReduction_StopDownload" xml:space="preserve">
+    <value>다운로드 중지</value>
+  </data>
+  <data name="NoiseReduction_VoiceUnavailable" xml:space="preserve">
+    <value>이 컴퓨터에서는 ‘{0}’을(를) 사용할 수 없습니다</value>
+  </data>
   <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
     <value>감소량 (dB)</value>
   </data>
@@ -387,7 +414,7 @@
     <value>음높이를 유지하면서 오디오 재생 속도를 바꿉니다 (타임 스트레치, 속도 변경, 피치 유지 / time stretch, speed change, preserve pitch).</value>
   </data>
   <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
-    <value>쉿 소리나 웅웅거리는 소리처럼 지속되는 배경 잡음을 줄입니다 (노이즈 제거, 잡음 제거 / denoise, noise removal).</value>
+    <value>목소리를 남기고 주변 잡음을 제거하거나, 쉿 소리나 웅웅거리는 소리처럼 지속되는 잡음을 줄입니다 (노이즈 제거, 잡음 제거 / denoise, noise removal, voice isolation).</value>
   </data>
   <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
     <value>오디오의 음높이를 반음 단위로 높이거나 낮춥니다 (피치 시프터, 조옮김 / pitch shifter, transpose).</value>

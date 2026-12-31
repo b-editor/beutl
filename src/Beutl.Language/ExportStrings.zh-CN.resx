@@ -272,6 +272,12 @@
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>“{0}”等的背景移除尚未分析完毕。将在导出前分析。</value>
   </data>
+  <data name="VoiceModelPending" xml:space="preserve">
+    <value>“{0}”的降噪所需的模型尚未就绪。将在导出前下载。</value>
+  </data>
+  <data name="VoiceModelPendingMany" xml:space="preserve">
+    <value>“{0}”等的降噪所需的模型尚未就绪。将在导出前下载。</value>
+  </data>
   <data name="TimeWithAnalysis" xml:space="preserve">
     <value>{0}（分析 {1}）</value>
   </data>

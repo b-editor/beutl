@@ -242,6 +242,33 @@
   <data name="NoiseReductionEffect" xml:space="preserve">
     <value>Giảm nhiễu</value>
   </data>
+  <data name="NoiseReductionEffect_Keep" xml:space="preserve">
+    <value>Giữ lại</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly" xml:space="preserve">
+    <value>Chỉ giọng nói</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds" xml:space="preserve">
+    <value>Cả âm thanh khác</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly_Description" xml:space="preserve">
+    <value>Giữ giọng nói và giảm mọi âm thanh khác. Nhạc và âm thanh môi trường cũng nhỏ đi.</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds_Description" xml:space="preserve">
+    <value>Chỉ giảm nhiễu liên tục. Nhạc và âm thanh môi trường vẫn được giữ.</value>
+  </data>
+  <data name="NoiseReductionEffect_VoiceReduction_Description" xml:space="preserve">
+    <value>Mức suy giảm của mọi thứ ngoài giọng nói. 0 dB giữ nguyên âm thanh; giá trị cao hơn loại bỏ nhiều nhiễu hơn nhưng cũng có thể làm mất những phần nói nhỏ.</value>
+  </data>
+  <data name="NoiseReduction_DownloadStopped" xml:space="preserve">
+    <value>Đã dừng tải</value>
+  </data>
+  <data name="NoiseReduction_StopDownload" xml:space="preserve">
+    <value>Dừng tải</value>
+  </data>
+  <data name="NoiseReduction_VoiceUnavailable" xml:space="preserve">
+    <value>“{0}” không dùng được trên máy tính này</value>
+  </data>
   <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
     <value>Mức giảm (dB)</value>
   </data>
@@ -387,7 +414,7 @@
     <value>Thay đổi tốc độ phát âm thanh nhưng giữ nguyên cao độ (time stretch, speed change, preserve pitch).</value>
   </data>
   <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
-    <value>Giảm nhiễu nền ổn định như tiếng xì hoặc tiếng ù (denoise, noise removal).</value>
+    <value>Giữ giọng nói và loại bỏ tiếng ồn xung quanh, hoặc giảm nhiễu ổn định như tiếng xì hay tiếng ù (denoise, noise removal, voice isolation).</value>
   </data>
   <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
     <value>Nâng hoặc hạ cao độ âm thanh theo từng nửa cung (pitch shifter, transpose).</value>

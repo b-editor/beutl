@@ -11,6 +11,10 @@ internal static class NoiseReductionParameters
     public const float MaxReductionDb = 48f;
     public const float DefaultReductionDb = 12f;
 
+    // The same for the sounds around voices, which a model tells apart far better. Without a limit, quiet syllables
+    // go now and then too.
+    public const float DefaultVoiceReductionDb = 24f;
+
     // Raises the estimated noise floor before it is compared with the input. The estimate is calibrated
     // to the mean noise power, so 0 dB removes stationary noise; higher values also catch fluctuating
     // noise at the cost of quiet details.
@@ -41,6 +45,9 @@ internal static class NoiseReductionParameters
             ClampFinite(smoothing, DefaultSmoothing, MinSmoothing, MaxSmoothing),
             ClampFinite(adaptationSeconds, DefaultAdaptationSeconds, MinAdaptationSeconds, MaxAdaptationSeconds));
     }
+
+    public static NoiseReductionSettings NormalizeVoices(float reductionDb)
+        => new(ClampFinite(reductionDb, DefaultVoiceReductionDb, MinReductionDb, MaxReductionDb), 0, 0, 0);
 
     // Math.Clamp keeps NaN, which would poison every later frame's gains.
     private static float ClampFinite(float value, float fallback, float min, float max)
