@@ -52,7 +52,7 @@ public sealed partial class SettingsSyncDialogTests
             "Editor.AutoAdjustSceneDuration", "Editor.SwapTimelineScrollDirection", "Editor.SeekOnTimelineClick",
             "Editor.TimelineAutoScrollMode", "Editor.TimeDisplayFormat", "Editor.ClampResizeToOriginalLength",
             "Editor.ShowTimelineThumbnailsByDefault", "Editor.ClippingMarkThreshold", "Editor.TimelineLayerSize",
-            "Editor.EnablePointerLockInProperty", "Editor.FileDoubleClickAction",
+            "Editor.EnablePointerLockInProperty", "Editor.NotifiesExportEnd", "Editor.FileDoubleClickAction",
             "Editor.AutoUnloadIdleProject", "Editor.IdleUnloadTimeoutMinutes",
         ]),
         (typeof(PreviewSettingsPage),
