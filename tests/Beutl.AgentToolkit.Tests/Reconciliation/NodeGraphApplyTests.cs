@@ -763,6 +763,40 @@ public sealed class NodeGraphApplyTests
         AssertGraph(scene, before, "undo");
     }
 
+    // #6252: the type of an input comes from an extension that is not loaded.
+    [Test]
+    public void An_input_of_a_missing_type_stays_through_edits_and_reloads([Values(typeof(GroupNode), typeof(ShaderRepeatNode))] Type type)
+    {
+        (Scene made, GroupNode group) = CreateGroupScene(type);
+        string path = made.Children.Single().Uri!.LocalPath;
+        JsonObject file = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        foreach (INodeMember port in new[] { Port(group, "B"), group.Group.Value.Input.Value!.Items.Single(port => port.Name.Value == "B") })
+        {
+            JsonObject entry = FindObject(file, port.Id.Value);
+            entry["$type"] = "[Missing.Extension]" + entry["$type"]!.GetValue<string>();
+        }
+
+        File.WriteAllText(path, file.ToJsonString());
+        var scene = CoreSerializer.RestoreFromUri<Scene>(made.Uri!);
+        var project = new Project();
+        project.Items.Add(scene);
+        ((IModifiableHierarchical)new BeutlApplication()).AddChild(project);
+        using var session = new AgentToolkitTestSession(scene);
+        string before = CoreSerializer.SerializeToJsonString(GraphOf(scene));
+        Assert.That(before, Does.Contain("[Missing.Extension]"));
+
+        JsonObject document = session.Documents.Read(scene);
+        FindObject(document, scene.Children.Single().Id.Value)[nameof(CoreObject.Name)] = "Renamed";
+        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(CoreSerializer.SerializeToJsonString(GraphOf(scene)), Is.EqualTo(before));
+
+        Reload(session, scene, changed => FindObject(changed, group.Id.Value)["Position"] = "12,34");
+        Assert.That(GraphOf(scene).Nodes.Single(node => node.Id.Value == group.Id.Value).Position.Value, Is.EqualTo((12d, 34d)));
+        GraphOf(scene).Nodes.Single(node => node.Id.Value == group.Id.Value).Position.Value = group.Position.Value;
+        Assert.That(CoreSerializer.SerializeToJsonString(GraphOf(scene)), Is.EqualTo(before));
+    }
+
     [Test]
     public void Duplicate_object_copies_a_group_with_ports(
         [Values(typeof(GroupNode), typeof(ShaderRepeatNode), typeof(ShaderReplayNode))] Type type)

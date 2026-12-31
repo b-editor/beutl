@@ -570,6 +570,50 @@ public class GroupNodeTests
             => (GroupNode)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(node), node.GetType());
     }
 
+    // #6252: the type of a port comes from an extension that is not loaded. The other ports lost their values as well.
+    [Test]
+    public void APortOfAMissingTypeIsSavedAsItWas([Values] bool outputSide)
+    {
+        GroupNode group = CreateGroupWithPorts(3, 3, out GroupOutput output, out _);
+        GraphModel graph = group.FindHierarchicalParent<GraphModel>()!;
+        var source = new RandomSingleNode();
+        graph.Nodes.Add(source);
+        for (int i = 3; i < 6; i++) ((IInputPort)group.Items[i]).Property!.SetValue((float)i);
+        // One link is that of the port whose type is missing.
+        graph.Connect((IInputPort)group.Items[4], source.Value);
+        group.Group.Value.Nodes.Add(new RandomSingleNode());
+        group.Group.Value.Connect((IInputPort)output.Items[1], group.Group.Value.Nodes.OfType<RandomSingleNode>().Single().Value);
+        JsonObject saved = CoreSerializer.SerializeToJsonObject(graph), hidden = saved.DeepClone().AsObject();
+        ForMissing(hidden, static type => "[Missing.Extension]" + type);
+
+        GraphModel opened = Read(hidden);
+
+        GroupNode without = opened.Nodes.OfType<GroupNode>().Single();
+        Assert.That(without.Items.Select(port => port.Name.Value).ToArray(),
+            Is.EqualTo(group.Items.Where((_, index) => index != (outputSide ? 1 : 4)).Select(port => port.Name.Value).ToArray()));
+        Assert.That(without.Items.OfType<IInputPort>().Select(port => port.Property!.GetValue()), Is.EqualTo(outputSide ? new[] { 3f, 4f, 5f } : new[] { 3f, 5f }));
+        Assert.That(JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(opened), hidden), Is.True);
+
+        // Once the extension is back.
+        JsonObject again = CoreSerializer.SerializeToJsonObject(opened);
+        ForMissing(again, static type => type.Replace("[Missing.Extension]", "", StringComparison.Ordinal));
+        GraphModel back = Read(again);
+        Assert.That(JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(back), saved), Is.True);
+
+        // A link goes with the node at its other end.
+        NodeGraphMutationService.RemoveNodeCore(opened, opened.Nodes.OfType<RandomSingleNode>().Single());
+        Assert.That(CoreSerializer.SerializeToJsonObject(opened)["Nodes"]![0]!["Items"]![4]!["Connection"]!.GetValue<Guid>(), Is.EqualTo(Guid.Empty));
+
+        void ForMissing(JsonObject json, Func<string, string> change)
+        {
+            JsonNode node = json["Nodes"]![0]!, boundary = node["node-tree"]!["Nodes"]![outputSide ? 0 : 1]!;
+            foreach (JsonNode port in new[] { node["Items"]![outputSide ? 1 : 4]!, boundary["Items"]![1]! })
+                port["$type"] = change(port["$type"]!.GetValue<string>());
+        }
+
+        static GraphModel Read(JsonObject json) => (GraphModel)CoreSerializer.DeserializeFromJsonObject(JsonNode.Parse(json.ToJsonString())!.AsObject(), typeof(GraphModel));
+    }
+
     // The same for an input that the graph itself has, which the property panel shows as well.
     [Test]
     public void ARenamedInputOfTheGraphKeepsItsName()

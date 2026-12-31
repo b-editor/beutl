@@ -345,15 +345,19 @@ public partial class GroupNode : GraphNode
             context.Populate("node-tree", Group.Value);
             MirrorBoundaryPorts();
             if (context.GetValue<JsonArray>(nameof(Items)) is { } itemsArray)
-                ReadIntoNewPorts([.. itemsArray.OfType<JsonObject>()]);
+                ReadIntoNewPorts(TakeReadable(itemsArray));
         }
     }
 
     // With node-tree the ports come only with the inner graph.
     private protected override void ReadItems(ICoreSerializationContext context, JsonArray itemsArray)
     {
-        if (!context.Contains("node-tree")) ReadIntoNamedPorts([.. itemsArray.OfType<JsonObject>()]);
+        if (!context.Contains("node-tree")) ReadIntoNamedPorts(TakeReadable(itemsArray));
     }
+
+    // Without those of a type that is missing, which the inner graph has no port for either.
+    private JsonObject[] TakeReadable(JsonArray itemsArray)
+        => [.. itemsArray.OfType<JsonObject>().Where((entry, index) => !KeepUnread(entry, index, typeof(INodeMember)))];
 
     // The ports that the inner graph gave have Ids of their own, and an input and an output can share a name. A save lists all
     // of them in their order. A document that adds a node may name only some.
