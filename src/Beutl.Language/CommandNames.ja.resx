@@ -283,6 +283,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>音量を下げる</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>音量を揃える</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>トラックマットを変更</value>
   </data>
@@ -303,6 +306,12 @@
   </data>
   <data name="TranscribeAgain" xml:space="preserve">
     <value>文字起こしをやり直す</value>
+  </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>字幕を追加</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>字幕のテンプレートを変更</value>
   </data>
   <data name="CutWords" xml:space="preserve">
     <value>言葉を削除</value>

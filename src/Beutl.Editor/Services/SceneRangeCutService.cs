@@ -15,6 +15,9 @@ internal sealed class SceneRangeCutService(HistoryManager history, EditorConfig 
     private readonly SilenceSplitService _split = new(history, configuration, decoders);
     private readonly ElementResizeService _resize = new(history, configuration, decoders);
 
+    // What does not keep the others from moving up where it goes on over a cut, as the subtitles, which are shortened afterwards.
+    public IReadOnlySet<Element> Yielding { get; set; } = new HashSet<Element>();
+
     // To the nearest frames. A rest of less than a frame goes with the part.
     public static IReadOnlyList<TimeRange> Plan(Scene scene, Element element, IEnumerable<TimeRange> ranges)
     {
@@ -140,7 +143,7 @@ internal sealed class SceneRangeCutService(HistoryManager history, EditorConfig 
         return united;
     }
 
-    private static void CloseUp(Scene scene, List<TimeRange> gaps)
+    private void CloseUp(Scene scene, List<TimeRange> gaps)
     {
         Element[][] layers =
         [
@@ -180,7 +183,8 @@ internal sealed class SceneRangeCutService(HistoryManager history, EditorConfig 
                         Limit(element, element.Start.Value - least);
                     foreach (Element earlier in over)
                         Limit(element, ways[earlier]);
-                    over.Add(element);
+                    if (!Yielding.Contains(element))
+                        over.Add(element);
                 }
             }
 

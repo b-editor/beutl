@@ -149,8 +149,8 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
             case ICollectionChangeOperation collection:
                 ReplicateCollection(operation, collection);
                 // The elements' editors follow their own keyframes, and one that is previewing an edit goes on with it when
-                // the edit adds one.
-                if (collection.Object is IPropertyAnimation) _correspondence.Invalidate();
+                // the edit adds one, or gives a placement a value for an input of its scene.
+                if (collection.Object is IPropertyAnimation || IsInputValues(collection)) _correspondence.Invalidate();
                 else TellStructureChanged();
                 break;
             case IUpdatePropertyValueOperation update:
@@ -161,6 +161,9 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
                 break;
         }
     }
+
+    private static bool IsInputValues(ICollectionChangeOperation change)
+        => change.Object is IScenePlacement && PropertyPathHelper.GetPropertyNameFromPath(change.PropertyPath) == nameof(IScenePlacement.InputValues);
 
     // After a change of what objects the elements hold.
     public void TellStructureChanged()
@@ -625,9 +628,11 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         {
             if ((current as IHierarchical)?.HierarchicalParent is not CoreObject parent) return false;
 
-            // The keyframes of an animation show in the editor of the property it animates.
+            // The keyframes of an animation show in the editor of the property it animates, and the values that a placement
+            // gives to the inputs of its scene in fields of their own.
             if (parent is not IPropertyAnimation
-                && (HoldingProperty(parent, current) is not { } holding || !IsShown(parent, holding)))
+                && (HoldingProperty(parent, current) is not { } holding
+                    || !(IsShown(parent, holding) || ReferenceEquals(holding, (parent as IScenePlacement)?.InputValues))))
             {
                 return false;
             }

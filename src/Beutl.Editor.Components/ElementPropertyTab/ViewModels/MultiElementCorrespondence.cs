@@ -16,10 +16,10 @@ internal sealed record MultiElementCounterparts(CoreObject Object, Func<Element,
 // Which object of an element stands where each object of the copy does, the copy being what the element property tab
 // shows for several elements. An object a property holds stands for the one the element's same property holds, when it
 // is of the same kind; an item of a list stands for the item of its type at its place among the items of that type in
-// the element's list, the first blur for the first blur; a keyframe stands for the one at its time. The element's own
-// objects that find none of their type pair by kind, so that the drawable of one element stands for that of another
-// even when one shows text and the other a shape: what both have in common, such as where they are drawn, can then be
-// edited together.
+// the element's list, the first blur for the first blur, or for the one that is for the same thing, such as an input of a
+// scene; a keyframe stands for the one at its time. The element's own objects that find none of their type pair by kind,
+// so that the drawable of one element stands for that of another even when one shows text and the other a shape: what both
+// have in common, such as where they are drawn, can then be edited together.
 internal sealed class MultiElementCorrespondence(Element copy)
 {
     // What Find found since the copy or an element last changed in what objects they hold. What it did not find is
@@ -45,7 +45,7 @@ internal sealed class MultiElementCorrespondence(Element copy)
 
         if (_found.TryGetValue((obj, target), out CoreObject? found)
             && IsUnder(found, target)
-            && SameNameWhereRead(obj, found))
+            && SamePurpose(obj, found))
             return found;
 
         found = FindCore(obj, target, null);
@@ -122,8 +122,8 @@ internal sealed class MultiElementCorrespondence(Element copy)
     {
         var pairs = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
         List<CoreObject> left = [.. target.OfType<CoreObject>().Where(item => item is not IKeyFrame)];
-        PairInOrder(source, left, pairs, (a, b) => _paired.Contains((a, b)) && SameNameWhereRead(a, b));
-        PairInOrder(source, left, pairs, (a, b) => a.GetType() == b.GetType() && SameNameWhereRead(a, b));
+        PairInOrder(source, left, pairs, (a, b) => _paired.Contains((a, b)) && SamePurpose(a, b));
+        PairInOrder(source, left, pairs, (a, b) => a.GetType() == b.GetType() && SamePurpose(a, b));
         if (byKind) PairInOrder(source, left, pairs, EngineObjectKinds.Same);
         foreach (KeyValuePair<object, object> pair in pairs)
         {
@@ -136,8 +136,14 @@ internal sealed class MultiElementCorrespondence(Element copy)
     // What a page or a script reads by its name, which its field shows, is found by that in each element.
     public static bool IsFoundByName(CoreObject obj) => obj is HtmlVariable or ScriptParameter;
 
-    private static bool SameNameWhereRead(CoreObject a, CoreObject b)
-        => !IsFoundByName(a) || (IsFoundByName(b) && string.Equals(a.Name.Value, b.Name.Value, StringComparison.Ordinal));
+    // Whether two items of lists are for the same thing, where they tell what they are for.
+    private static bool SamePurpose(CoreObject a, CoreObject b) => Equals(PurposeOf(a), PurposeOf(b));
+
+    private static object? PurposeOf(CoreObject obj) => obj switch
+    {
+        SceneInputValue value => value.InputId.Value,
+        _ => IsFoundByName(obj) ? obj.Name.Value : null,
+    };
 
     // Pairs each item of source not paired yet with the first item of left that matches it, which then leaves left.
     private static void PairInOrder(

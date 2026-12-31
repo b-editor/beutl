@@ -45,21 +45,24 @@ internal static class CoreObjectPropertyEditorBuilder
             add, extensionProvider.Notifications, accept);
     }
 
-    // The one editor that takes all of these properties of owner, or null when none does.
+    // The one editor that takes all of these properties of owner, or null when none does. standsForOthers tells that the
+    // caller found what owner stands for in each of several objects, wherever that lies, so its place hides nothing.
     public static PropertyEditorViewModel? CreateRow(
         IEnumerable<IProperty> properties,
         CoreObject owner,
         ExtensionProvider? extensionProvider,
-        PropertyEditorSurface surface = PropertyEditorSurface.Panel)
+        PropertyEditorSurface surface = PropertyEditorSurface.Panel,
+        bool standsForOthers = false)
     {
         List<IPropertyAdapter> adapters = [.. properties.Select(property => PropertyAdapterFactory.CreateAdapter(property, owner))];
         var contexts = new List<IPropertyEditorContext>();
         static bool acceptRow(IPropertyEditorContext context) => context is PropertyEditorViewModel;
-        if (extensionProvider is not null)
-            CreateContexts(adapters, extensionProvider, contexts.Add, surface, acceptRow);
-        else
-            PropertyEditorResolver.CreateContexts(
-                adapters, [PropertyEditorExtension.Instance], surface, contexts.Add, accept: acceptRow);
+        if (!standsForOthers) PropertyEditorScope.RemoveHidden(adapters);
+        PropertyEditorResolver.CreateContexts(
+            adapters,
+            extensionProvider?.GetExtensions<PropertyEditorExtension>() ?? [PropertyEditorExtension.Instance],
+            surface,
+            contexts.Add, extensionProvider?.Notifications, acceptRow);
 
         if (contexts is [PropertyEditorViewModel row]) return row;
 

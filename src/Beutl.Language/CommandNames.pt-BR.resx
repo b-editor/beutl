@@ -287,6 +287,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>Baixar volume</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Igualar volume</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Alterar matte de faixa</value>
   </data>
@@ -307,6 +310,12 @@
   </data>
   <data name="TranscribeAgain" xml:space="preserve">
     <value>Transcrever novamente</value>
+  </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>Adicionar legendas</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>Alterar modelo de legenda</value>
   </data>
   <data name="CutWords" xml:space="preserve">
     <value>Excluir palavras</value>

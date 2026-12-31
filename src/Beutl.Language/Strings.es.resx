@@ -2084,6 +2084,84 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="EstimateBpmMenu" xml:space="preserve">
     <value>Estimar BPM…</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Igualar volumen</value>
+  </data>
+  <data name="LevelVolume_ToElement" xml:space="preserve">
+    <value>Igualar a este elemento</value>
+  </data>
+  <data name="LevelVolume_ToAverage" xml:space="preserve">
+    <value>Igualar al promedio</value>
+  </data>
+  <data name="LevelVolume_ToValue" xml:space="preserve">
+    <value>Definir un valor…</value>
+  </data>
+  <data name="LevelVolume_Measuring" xml:space="preserve">
+    <value>Midiendo el volumen {0}</value>
+  </data>
+  <data name="LevelVolume_Done" xml:space="preserve">
+    <value>Volumen igualado</value>
+  </data>
+  <data name="LevelVolume_DoneWithLimiter" xml:space="preserve">
+    <value>Volumen igualado (limitador añadido a {0})</value>
+  </data>
+  <data name="LevelVolume_Skipped" xml:space="preserve">
+    <value>{0}. {1} sin cambios</value>
+  </data>
+  <data name="LevelVolume_Even" xml:space="preserve">
+    <value>El volumen ya está igualado</value>
+  </data>
+  <data name="LevelVolume_Failed" xml:space="preserve">
+    <value>No se pudo igualar el volumen</value>
+  </data>
+  <data name="LevelVolume_List" xml:space="preserve">
+    <value>Lista</value>
+  </data>
+  <data name="LevelVolume_Basis" xml:space="preserve">
+    <value>Igualar a</value>
+  </data>
+  <data name="LevelVolume_Average" xml:space="preserve">
+    <value>Promedio</value>
+  </data>
+  <data name="LevelVolume_Value" xml:space="preserve">
+    <value>Valor</value>
+  </data>
+  <data name="LevelVolume_Element_Tip" xml:space="preserve">
+    <value>Igualar al elemento en el que se hizo clic derecho</value>
+  </data>
+  <data name="LevelVolume_Average_Tip" xml:space="preserve">
+    <value>Igualar al promedio de los elementos seleccionados</value>
+  </data>
+  <data name="LevelVolume_Value_Tip" xml:space="preserve">
+    <value>Igualar a un valor en LUFS</value>
+  </data>
+  <data name="LevelVolume_Target" xml:space="preserve">
+    <value>Objetivo</value>
+  </data>
+  <data name="LevelVolume_Media" xml:space="preserve">
+    <value>Medio</value>
+  </data>
+  <data name="LevelVolume_Elements" xml:space="preserve">
+    <value>Elemento</value>
+  </data>
+  <data name="LevelVolume_Current" xml:space="preserve">
+    <value>Actual</value>
+  </data>
+  <data name="LevelVolume_Change" xml:space="preserve">
+    <value>Cambio</value>
+  </data>
+  <data name="LevelVolume_ElementCount" xml:space="preserve">
+    <value>{0} elementos</value>
+  </data>
+  <data name="LevelVolume_AddsLimiter" xml:space="preserve">
+    <value>Se añade un limitador a los elementos que superan 0 dB</value>
+  </data>
+  <data name="LevelVolume_Apply" xml:space="preserve">
+    <value>Aplicar</value>
+  </data>
+  <data name="LevelVolume_Select" xml:space="preserve">
+    <value>Seleccione dos o más elementos con sonido en la línea de tiempo y elija Igualar volumen en su menú</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Analizando el audio del elemento…</value>
   </data>
@@ -5160,6 +5238,18 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>Estas palabras no se pueden restaurar aquí. Use Deshacer en su lugar.</value>
+  </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Añadir subtítulos</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Añade un texto por cada frase. Si después elimina o corrige palabras, los subtítulos cambian con ellas.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Plantilla de subtítulos</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Capas que se transcriben</value>
   </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>

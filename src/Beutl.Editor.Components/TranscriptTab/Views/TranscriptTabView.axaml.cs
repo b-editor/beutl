@@ -13,6 +13,7 @@ using Beutl.Editor.Components.TranscriptTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Language;
 using Beutl.Speech;
+using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.TranscriptTab.Views;
@@ -21,6 +22,7 @@ public sealed partial class TranscriptTabView : UserControl
 {
     private const double Megabyte = 1000 * 1000;
     private TranscriptTabViewModel? _viewModel;
+    private readonly CaptionTemplateChooser _templates = new();
     private bool _isSelecting;
     private bool _isCorrecting;
 
@@ -158,10 +160,16 @@ public sealed partial class TranscriptTabView : UserControl
             : TranscriptParagraphView.Format(model.Timeline.End);
         CorrectButton.IsVisible = hasSelection && !model.CanRestore;
         CorrectButton.IsEnabled = model.CanCorrect;
-        MainButton.IsVisible = hasSelection || model.IsListening;
+        bool offersSubtitles = !hasSelection && !model.IsListening;
+        MainButton.IsVisible = !offersSubtitles || model.CanAddSubtitles || model.HasSubtitles;
         MainButton.IsEnabled = !hasSelection || model.CanCut || model.CanRestore;
-        MainButton.Content = model.CanRestore ? Strings.Transcript_Restore : hasSelection ? Strings.Delete : Strings.Stop;
-        ToolTip.SetTip(MainButton, hasSelection && !model.CanRestore ? Strings.Transcript_Cut_Tip : null);
+        MainButton.Classes.Set("accent", offersSubtitles && model.CanAddSubtitles);
+        MainButton.Content = model.CanRestore ? Strings.Transcript_Restore
+            : hasSelection ? Strings.Delete
+            : model.IsListening ? Strings.Stop
+            : model.CanAddSubtitles ? Strings.Transcript_AddSubtitles : Strings.Transcript_SubtitleTemplate;
+        ToolTip.SetTip(MainButton, offersSubtitles && model.CanAddSubtitles ? Strings.Transcript_AddSubtitles_Tip
+            : hasSelection && !model.CanRestore ? Strings.Transcript_Cut_Tip : null);
     }
 
     private void OnTextPressed(object? sender, PointerPressedEventArgs e)
@@ -334,6 +342,18 @@ public sealed partial class TranscriptTabView : UserControl
     {
         ShowCutItem.IsChecked = _viewModel?.ShowsCutWords == true;
         AgainItem.IsEnabled = _viewModel?.IsListening == false;
+        LayersItem.Items.Clear();
+        LayersItem.IsVisible = _viewModel?.SoundLayers.Count > 1;
+        foreach (int layer in _viewModel?.SoundLayers ?? [])
+        {
+            var item = new FAToggleMenuFlyoutItem
+            {
+                Text = string.Format(Strings.VersionChange_LayerFormat, layer),
+                IsChecked = _viewModel!.Layers?.Contains(layer) != false,
+            };
+            item.Click += (_, _) => _viewModel?.ToggleLayer(layer);
+            LayersItem.Items.Add(item);
+        }
     }
 
     private void OnShowCutClick(object? sender, RoutedEventArgs e) => _viewModel?.SetShowsCutWords(!_viewModel.ShowsCutWords);
@@ -360,10 +380,18 @@ public sealed partial class TranscriptTabView : UserControl
 
     private void OnCorrectClick(object? sender, RoutedEventArgs e) => BeginCorrection();
 
-    private void OnMainClick(object? sender, RoutedEventArgs e)
+    private async void OnMainClick(object? sender, RoutedEventArgs e)
     {
         if (_viewModel is not { } model)
             return;
+        if (model.Selection.Count == 0 && !model.IsListening)
+        {
+            string? current = model.CanAddSubtitles ? null : model.SubtitleTemplate;
+            if (await _templates.ChooseAsync(MainButton, model.GetTemplates(), current) is { } template)
+                model.SetSubtitles(template);
+            return;
+        }
+
         if (model.CanRestore)
             model.RestoreSelection();
         else if (model.Selection.Count > 0)

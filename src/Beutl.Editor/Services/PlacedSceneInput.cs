@@ -33,6 +33,8 @@ internal sealed class PlacedSceneInput : IDisposable
     // Raised when Value is another object.
     public event EventHandler? Replaced;
 
+    public IScenePlacement Placement => _placement;
+
     public SceneInput Input { get; }
 
     public SceneInputValue Value { get; private set; }
