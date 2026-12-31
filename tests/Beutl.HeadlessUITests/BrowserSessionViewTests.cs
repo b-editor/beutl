@@ -72,7 +72,7 @@ public class BrowserSessionViewTests
         string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         var host = new CountingActivityHost();
         Mock<IEditorContext> editor = TestShell.CreateEditorContextMock();
-        editor.Setup(x => x.GetService(typeof(Beutl.Editor.Components.Helpers.IToolActivityHost))).Returns(host);
+        editor.Setup(x => x.GetService(typeof(IToolActivityHost))).Returns(host);
         using var vm = new WebBrowserTabViewModel(editor.Object);
         using var view = new WebBrowserTabView(_ => new NativeWebView(), () => (true, null, false)) { DataContext = vm };
         using var handler = new SessionHandler();
@@ -136,7 +136,7 @@ public class BrowserSessionViewTests
         finally { window.Close(); }
     }
 
-    private sealed class CountingActivityHost : Beutl.Editor.Components.Helpers.IToolActivityHost
+    private sealed class CountingActivityHost : IToolActivityHost
     {
         internal int Held { get; private set; }
 

@@ -209,8 +209,7 @@ public class SceneDepthChannelTests
 
         Assert.That(validation.Status, Is.EqualTo(ScriptCompilationStatus.Compiled), validation.Error);
         using var resource = (GLSLScriptEffect.Resource)effect.ToResource(CompositionContext.Default);
-        Assert.That(resource._program, Is.Not.Null);
-        Assert.That(resource._usesDepth, Is.True);
+        Assert.That(resource._program?.UsesDepth, Is.True);
     }
 
     private static Scene3D CreateBasicScene()
