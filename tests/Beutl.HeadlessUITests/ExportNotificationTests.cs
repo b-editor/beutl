@@ -73,6 +73,53 @@ public sealed class ExportNotificationTests
     }
 
     [AvaloniaTest]
+    public async Task One_that_is_exported_again_meanwhile_counts_once_with_its_last_end()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-again");
+        using var system = new FakeSystem(harness);
+        TaskCompletionSource second = HoldSecond(harness, new IOException("The disk is gone."));
+        await harness.AddSoundAsync("a.mp3");
+        await harness.AddSoundAsync("b.mp3");
+        harness.Panel.ExportAll();
+        await HeadlessTestHelpers.WaitUntilAsync(() => system.Shown.Count == 1, TestLimits.Hang, "The failure was not told of.");
+
+        harness.Panel.PastJobs.Single(job => job.Title.Value == "a.mp3").Export();
+        second.SetResult();
+        await harness.WaitUntilIdleAsync();
+        Assert.That(system.Shown.Select(shown => shown.Title), Is.EqualTo(new[] { ExportStrings.FailedTitle, "2 exports completed" }));
+    }
+
+    [AvaloniaTest]
+    public async Task A_queue_whose_scene_has_closed_is_told_of_too()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-closed");
+        using var system = new FakeSystem(harness);
+        string scene = Path.GetFileNameWithoutExtension(harness.Scene.Uri!.LocalPath);
+        TaskCompletionSource second = HoldSecond(harness);
+        await harness.AddSoundAsync("a.mp3");
+        await harness.AddSoundAsync("b.mp3");
+        harness.Panel.ExportAll();
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Encoder.Started == 2, TestLimits.Hang, "The second one did not begin.");
+
+        await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: true);
+        second.SetResult();
+        await HeadlessTestHelpers.WaitUntilAsync(() => system.Shown.Count > 0, TestLimits.Hang, "Nothing was told.");
+        Assert.That(system.Shown.Select(shown => (shown.Title, shown.Body)), Is.EqualTo(new[] { ("2 exports completed", scene) }));
+    }
+
+    // The first export fails when there is a failure for it, and the second one waits for the result to be set.
+    private static TaskCompletionSource HoldSecond(ExportPanelHarness harness, Exception? failure = null)
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Encoder.Encoding = async (_, _) =>
+        {
+            harness.Encoder.Failure = harness.Encoder.Started == 1 ? failure : null;
+            if (harness.Encoder.Started == 2) await release.Task;
+        };
+        return release;
+    }
+
+    [AvaloniaTest]
     public async Task Nothing_is_told_to_a_user_who_is_in_Beutl_who_turned_it_off_or_who_stopped_the_export()
     {
         using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-none");

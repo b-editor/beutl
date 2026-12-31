@@ -304,7 +304,7 @@ internal sealed partial class ExportPanelViewModel
 
     private void OnRunningChanged()
     {
-        if (_queue.Running.Count > 0) Notifier?.Prepare();
+        if (_queue.Running.Count > 0) PrepareNotices();
         UpdateJobs();
         _progress.Disposable = new CompositeDisposable(_queue.Running.Select(item => ProgressOf(item)
             .ObserveOnUIDispatcher()

@@ -12,12 +12,24 @@ internal sealed partial class ExportPanelViewModel
 {
     // What has ended since the queue began to work, without what was stopped, which the user did.
     private readonly List<OutputProfileItem> _ended = [];
+    // The scene can have been closed when the last export ends.
+    private string _sceneName = "";
 
     // Null where the app has none. A test gives its own.
     internal ExportNotifier? Notifier { get; set; }
 
+    private void PrepareNotices()
+    {
+        if (_isDisposed) return;
+
+        _sceneName = _elsewhere?.Name ?? (Scene.Uri is { } uri ? Path.GetFileNameWithoutExtension(uri.LocalPath) : Scene.Name.Value);
+        Notifier?.Prepare();
+    }
+
     private void CollectEnded(OutputProfileItem item)
     {
+        // One that was exported once more counts with what came of it last.
+        _ended.Remove(item);
         if (Notifier is null || item.Result is null or { End: OutputEnd.Stopped }) return;
 
         _ended.Add(item);
@@ -52,12 +64,11 @@ internal sealed partial class ExportPanelViewModel
         string? file = ended.Select(item => item.Result!.File).LastOrDefault(file => file is not null);
         // The last failure has not been told of yet when it is that of the last export.
         string? error = failed.Length > 0 && failed[^1] == ended[^1] ? failed[^1].Result!.Error : null;
-        string scene = _elsewhere?.Name ?? (Scene.Uri is { } uri ? Path.GetFileNameWithoutExtension(uri.LocalPath) : Scene.Name.Value);
         return new ExportNotice(
             failed.Length == 0
                 ? string.Format(ExportStrings.Notification_CompletedSeveral, ended.Length)
                 : string.Format(ExportStrings.Notification_FailedOfSeveral, ended.Length, failed.Length),
-            error is null ? scene : ExportNotice.Join(NameOf(failed[^1]), error),
+            error is null ? _sceneName : ExportNotice.Join(NameOf(failed[^1]), error),
             () => ShowInFront(ShowEntries)).WithFolderOf(file);
     }
 
