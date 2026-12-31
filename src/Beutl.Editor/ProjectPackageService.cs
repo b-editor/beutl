@@ -474,7 +474,18 @@ public sealed class ProjectPackageService
                 return;
             string target = Directory.CreateDirectory(Path.Combine(tempProjectDir, own)).FullName;
             foreach (FileInfo file in files)
-                await ResourceRelocationService.CopyFileAsync(file.FullName, Path.Combine(target, file.Name), cancellationToken);
+            {
+                string copy = Path.Combine(target, file.Name);
+                try
+                {
+                    await ResourceRelocationService.CopyFileAsync(file.FullName, copy, cancellationToken);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger.LogWarning(ex, "Failed to keep a transcript in the package");
+                    File.Delete(copy);
+                }
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

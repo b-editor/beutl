@@ -56,7 +56,9 @@ public sealed class TranscriptTabViewModel : IToolContext
     private readonly Dictionary<TranscriptItem, TranscriptItem> _following = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<TranscriptItem> _preceded = new(ReferenceEqualityComparer.Instance);
     private List<TranscriptItem> _shown = [];
+    // Where a selection with Shift began, and the end that moves.
     private TranscriptItem? _anchor;
+    private TranscriptItem? _active;
     private TranscriptItem? _playing;
     private CancellationTokenSource? _running;
     private bool _isRefreshPending;
@@ -298,7 +300,7 @@ public sealed class TranscriptTabViewModel : IToolContext
         }
 
         SelectedGroup = null;
-        _anchor = item;
+        _anchor = _active = item;
         _selection.Clear();
         _selection.Add(item);
         MarksChanged?.Invoke();
@@ -316,6 +318,7 @@ public sealed class TranscriptTabViewModel : IToolContext
         _selection.Clear();
         for (int i = Math.Min(from, to); i <= Math.Max(from, to); i++)
             _selection.Add(_shown[i]);
+        _active = item;
         MarksChanged?.Invoke();
     }
 
@@ -325,6 +328,7 @@ public sealed class TranscriptTabViewModel : IToolContext
         _selection.Clear();
         _selection.UnionWith(items);
         _anchor = _shown.FirstOrDefault(_selection.Contains);
+        _active = _shown.LastOrDefault(_selection.Contains);
         MarksChanged?.Invoke();
     }
 
@@ -343,7 +347,8 @@ public sealed class TranscriptTabViewModel : IToolContext
     {
         if (_shown.Count == 0)
             return null;
-        int at = direction > 0 ? _shown.FindLastIndex(_selection.Contains) : _shown.FindIndex(_selection.Contains);
+        int at = extends && _active != null ? _shown.IndexOf(_active)
+            : direction > 0 ? _shown.FindLastIndex(_selection.Contains) : _shown.FindIndex(_selection.Contains);
         TranscriptItem next = _shown[Math.Clamp(at < 0 ? 0 : at + direction, 0, _shown.Count - 1)];
         SelectedGroup = null;
         Press(next, extends);
@@ -508,8 +513,10 @@ public sealed class TranscriptTabViewModel : IToolContext
     {
         (TranscriptItem first, TranscriptItem last) = (run[0], run[^1]);
         (double least, double most) = first.Cut is { } cut ? (cut.Start, cut.End) : (first.Clip.MediaStart, first.Clip.MediaEnd);
-        double start = first.MediaStart + (first is { IsSilence: true, IsCut: false } ? SpeechTimeline.Breath : 0);
-        double end = last.MediaEnd - (last is { IsSilence: true, IsCut: false } ? SpeechTimeline.Breath : 0);
+        // As long in the scene at every speed.
+        double breath = SpeechTimeline.Breath * first.Clip.Speed;
+        double start = first.MediaStart + (first is { IsSilence: true, IsCut: false } ? breath : 0);
+        double end = last.MediaEnd - (last is { IsSilence: true, IsCut: false } ? breath : 0);
         // Nor does a moment stay in front of the first word.
         if (!first.IsSilence && start - least < 0.25 && !_preceded.Contains(first))
             start = least;
@@ -591,9 +598,11 @@ public sealed class TranscriptTabViewModel : IToolContext
         // The items are new ones, so the same words are found again by where they are.
         ImmutableHashSet<(Guid, double, bool)> selected = [.. _selection.Select(GetKey)];
         (Guid, double, bool)? anchor = _anchor is { } known ? GetKey(known) : null;
+        (Guid, double, bool)? active = _active is { } moved ? GetKey(moved) : null;
         _selection.Clear();
         _selection.UnionWith(_shown.Where(item => selected.Contains(GetKey(item))));
         _anchor = _shown.FirstOrDefault(item => anchor == GetKey(item));
+        _active = _shown.FirstOrDefault(item => active == GetKey(item));
         if (_selection.Count == 0)
             SelectedGroup = null;
         _playing = null;

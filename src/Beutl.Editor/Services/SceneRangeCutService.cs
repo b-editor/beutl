@@ -114,7 +114,8 @@ internal sealed class SceneRangeCutService(HistoryManager history, EditorConfig 
         =>
         [
             .. cuts.GroupBy(cut => (object?)scene.FindGroup(cut.Element.Id.Value) ?? cut.Element)
-                .Select(group => (group.First().Element, Ranges: Plan(scene, group.First().Element, group.SelectMany(static cut => cut.Ranges))))
+                // Each in its own element, as linked ones need not be equally long.
+                .Select(group => (group.First().Element, Ranges: Unite(group.SelectMany(cut => Plan(scene, cut.Element, cut.Ranges)))))
                 .Where(static cut => cut.Ranges.Count > 0)
                 .Select(static cut => new SilenceSplitRequest(cut.Element, cut.Ranges)),
         ];
@@ -162,10 +163,24 @@ internal sealed class SceneRangeCutService(HistoryManager history, EditorConfig 
             // Nothing may land on what goes on over a gap, nor pass what is locked.
             foreach (Element[] layer in layers)
             {
-                for (int i = 1; i < layer.Length; i++)
+                MediaTime? free = null;
+                // Elements of one layer can lie over each other, and then move alike.
+                var over = new List<Element>();
+                foreach (Element element in layer)
                 {
-                    MediaTime room = layer[i].Start.Value - layer[i - 1].Range.End;
-                    Limit(layer[i], ways[layer[i - 1]] + (room > MediaTime.Zero ? room : MediaTime.Zero));
+                    foreach (Element earlier in over.Where(earlier => earlier.Range.End <= element.Start.Value))
+                    {
+                        MediaTime end = earlier.Range.End - ways[earlier];
+                        if (free == null || end > free)
+                            free = end;
+                    }
+
+                    over.RemoveAll(earlier => earlier.Range.End <= element.Start.Value);
+                    if (free is { } least)
+                        Limit(element, element.Start.Value - least);
+                    foreach (Element earlier in over)
+                        Limit(element, ways[earlier]);
+                    over.Add(element);
                 }
             }
 
@@ -222,15 +237,11 @@ internal sealed class SceneRangeCutService(HistoryManager history, EditorConfig 
     {
         HashSet<Element> stays = FindFixed(scene);
         bool isLocked = growing.Any(stays.Contains);
-        foreach (IGrouping<int, Element> layer in scene.Children.GroupBy(static element => element.ZIndex.Value))
+        Element[] moving = [.. scene.Children.Where(element => (element.Start.Value >= from || growing.Contains(element)) && !stays.Contains(element))];
+        foreach (Element element in stays)
         {
-            Element? before = null;
-            foreach (Element element in layer.OrderBy(static element => element.Start.Value))
-            {
-                isLocked |= before != null && (before.Start.Value >= from || growing.Contains(before)) && !stays.Contains(before)
-                    && stays.Contains(element) && element.Start.Value >= before.Range.End && element.Start.Value < before.Range.End + length;
-                before = element;
-            }
+            isLocked |= moving.Any(other => other.ZIndex.Value == element.ZIndex.Value
+                && element.Start.Value >= other.Range.End && element.Start.Value < other.Range.End + length);
         }
 
         if (isLocked)

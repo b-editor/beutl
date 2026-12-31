@@ -118,11 +118,13 @@ public sealed class TranscriptionService : IDisposable
     {
         if (_modelInstaller == null)
             return false;
-        // ONNX Runtime may be on its way for the removal of a background already, which goes on needing it.
+        // Either may be on its way already for something that goes on needing it, such as another scene or the removal of a background.
+        bool isModelShared = _modelInstaller.IsRunning;
         bool isRuntimeShared = _runtimeInstaller!.IsRunning;
         using CancellationTokenRegistration registration = cancellationToken.Register(() =>
         {
-            _modelInstaller.Cancel();
+            if (!isModelShared)
+                _modelInstaller.Cancel();
             if (!isRuntimeShared)
                 _runtimeInstaller.Cancel();
         });
@@ -315,12 +317,14 @@ public sealed class TranscriptionService : IDisposable
         }
     }
 
-    // One channel at the rate of the models. Every piece is resampled on its own, which only its first and last sample can tell.
+    // One channel at the rate of the models, empty at the end of the file. Every piece is resampled on its own, which only its first and last
+    // sample can tell.
     private static float[] Read(MediaReader reader, double start, double length)
     {
         int rate = reader.AudioInfo.SampleRate;
+        // Not the end of the file, or what could not be read would count as heard, without a word in it.
         if (!reader.ReadAudio((int)Math.Round(start * rate), (int)Math.Round(length * rate), out AudioBuffer? buffer))
-            return [];
+            throw new IOException("The sound of a media file could not be read.");
         using (buffer)
         {
             var mono = new float[buffer.SampleCount];

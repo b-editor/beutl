@@ -79,7 +79,9 @@ internal sealed partial class JapaneseTranscriber(string recognizer, string alig
             int start = origins[morpheme.Start];
             int end = origins[morpheme.Start + morpheme.Length];
             ReadOnlySpan<char> surface = text.AsSpan(start, Math.Max(0, end - start));
-            bool isSymbol = morpheme.PartOfSpeech == "記号" || surface.ToString().All(static c => char.IsPunctuation(c) || char.IsWhiteSpace(c));
+            // The later parts of a number have no letters of their own, but are heard.
+            bool isSymbol = morpheme.PartOfSpeech == "記号"
+                || (!surface.IsEmpty && surface.ToString().All(static c => char.IsPunctuation(c) || char.IsWhiteSpace(c)));
             bool isFiller = !isSymbol && IsFiller(morpheme, surface, end < text.Length ? text[end] : '、');
             bool continues = words.Count > 0
                 && (isSymbol || (!isFiller && !words[^1].IsFiller

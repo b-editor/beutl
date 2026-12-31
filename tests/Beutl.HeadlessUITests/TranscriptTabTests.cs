@@ -122,6 +122,53 @@ public class TranscriptTabTests
     }
 
     [AvaloniaTest]
+    public async Task ShiftAndArrows_MoveTheEndOfTheSelection()
+    {
+        await using Host host = await Host.OpenAsync();
+        host.Click(host.PointAt("今日は"));
+
+        host.Window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        host.Window.KeyPressQwerty(PhysicalKey.ArrowRight, RawInputModifiers.Shift);
+        Assert.That(host.Model.Selection, Has.Count.EqualTo(3));
+        host.Window.KeyPressQwerty(PhysicalKey.ArrowLeft, RawInputModifiers.Shift);
+
+        Assert.That(host.Selected, Is.EqualTo("今日は晴れです。"));
+    }
+
+    [AvaloniaTest]
+    public async Task Search_KeepsTheFocus_AndItsWordInANewView()
+    {
+        await using Host host = await Host.OpenAsync();
+        Point word = host.PointAt("明日も");
+        host.Click(word);
+        host.Click(word);
+        host.Window.KeyTextInput("あさっても");
+        TextBox search = host.Find<TextBox>("SearchBox");
+        host.Click(search);
+        Assert.That(host.Text, Does.Contain("あさっても"), "leaving the box keeps the correction");
+        Assert.That(search.IsFocused, Is.True);
+        host.Window.KeyTextInput("晴れ");
+        HeadlessTestHelpers.Render(3);
+
+        var view = new TranscriptTabView { DataContext = host.Model };
+        host.Window.Content = view;
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(view.FindControl<TextBox>("SearchBox")!.Text, Is.EqualTo("晴れ"));
+    }
+
+    [AvaloniaTest]
+    public async Task WhatIsKnown_IsNotHeardAgain_WithWhatIsMissingAroundIt()
+    {
+        await using Host host = await Host.OpenAsync();
+        Transcript known = Transcript.Empty.With(new SpeechRange(4, 6), [new("直した", 4.5, 5)]);
+
+        SpeechTimeline timeline = SpeechTimeline.Create(host.Editor.Scene, _ => known);
+
+        Assert.That(timeline.Missing.Select(static request => request.Range), Is.EqualTo(new[] { new SpeechRange(0, 4), new SpeechRange(6, 10) }));
+    }
+
+    [AvaloniaTest]
     public async Task Correcting_AWordThatWasScrolledAway_BringsItBack()
     {
         await using Host host = await Host.OpenAsync([.. Enumerable.Range(0, 900).Select(static i => new SpeechWord($"言葉{i}。", i * 0.01, (i + 1) * 0.01))]);
@@ -152,7 +199,8 @@ public class TranscriptTabTests
         host.Click(host.PointAt("今日は"));
         host.Editor.HistoryManager.ExecuteInTransaction(() => second.Length.Value -= MediaTime.FromSeconds(1), "Something else");
         HeadlessTestHelpers.Render(3);
-        Assert.That(host.Model.Selection, Has.Count.EqualTo(1), "the same word of the other element is not selected");
+        TranscriptItem selected = host.Model.Selection.Single();
+        Assert.That(selected.Clip.Element, Is.SameAs(host.Sounds[0]), "the same word of the other element is not selected");
     }
 
     [AvaloniaTest]

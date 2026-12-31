@@ -108,6 +108,8 @@ internal static class TranscriptFiles
     private const string FolderName = "transcripts";
     // Weeks of speech.
     private const long MaxLength = 256 * 1024 * 1024;
+    // In seconds, far more than a media file has and little enough for every time that is worked out from it.
+    private const double MaxTime = 10_000_000;
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(TranscriptFiles).FullName!);
 
     // Null where a link would have files written outside of the project.
@@ -187,7 +189,7 @@ internal static class TranscriptFiles
         double last = double.NegativeInfinity;
         foreach (SpeechWord? word in transcript.Words)
         {
-            if (word is not { Text.Length: > 0 } || word.Start < last || word.End < word.Start || !double.IsFinite(word.End))
+            if (word is not { Text.Length: > 0 } || word.Start < last || word.End < word.Start || !IsTime(word.Start) || !IsTime(word.End))
                 return false;
             last = word.Start;
         }
@@ -195,12 +197,14 @@ internal static class TranscriptFiles
         return IsInOrder(transcript.Ranges) && IsInOrder(transcript.Cuts);
     }
 
+    private static bool IsTime(double seconds) => Math.Abs(seconds) <= MaxTime;
+
     private static bool IsInOrder(ImmutableArray<SpeechRange> ranges)
     {
         double last = double.NegativeInfinity;
         foreach (SpeechRange range in ranges)
         {
-            if (range.Start < last || range.End < range.Start || !double.IsFinite(range.End))
+            if (range.Start < last || range.End < range.Start || !IsTime(range.Start) || !IsTime(range.End))
                 return false;
             last = range.End;
         }

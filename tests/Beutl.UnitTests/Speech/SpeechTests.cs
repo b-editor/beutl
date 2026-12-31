@@ -119,6 +119,7 @@ public class SpeechTests
                          """{"words": [""", """{"words": []}""",
                          """{"ranges": [], "words": [{"text": null, "start": 0, "end": 1}]}""",
                          """{"ranges": [], "words": [{"text": "a", "start": 2, "end": 3}, {"text": "b", "start": 1, "end": 2}]}""",
+                         """{"ranges": [{"start": 0, "end": 1e100}], "words": []}""",
                      })
             {
                 File.WriteAllText(file, damaged);

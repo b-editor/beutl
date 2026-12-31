@@ -32,12 +32,36 @@ public sealed partial class TranscriptTabView : UserControl
         TextPanel.AddHandler(PointerPressedEvent, OnTextPressed, RoutingStrategies.Bubble);
         TextPanel.AddHandler(PointerMovedEvent, OnTextMoved, RoutingStrategies.Bubble);
         TextPanel.AddHandler(PointerReleasedEvent, (_, _) => _isSelecting = false, RoutingStrategies.Bubble);
-        Scroll.AddHandler(KeyDownEvent, OnTextKeyDown, RoutingStrategies.Bubble);
+        // Before the scroll viewer, which scrolls with the arrow keys.
+        Scroll.AddHandler(KeyDownEvent, OnTextKeyDown, RoutingStrategies.Tunnel);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        Follow(IsAttachedToVisualTree() ? DataContext as TranscriptTabViewModel : null);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Follow(DataContext as TranscriptTabViewModel);
+    }
+
+    // The tab makes another view when it is shown again, and its view model outlives this one.
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        EndCorrection(keeps: true, returnsFocus: false);
+        Follow(null);
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private bool IsAttachedToVisualTree() => TopLevel.GetTopLevel(this) != null;
+
+    private void Follow(TranscriptTabViewModel? model)
+    {
+        if (_viewModel == model)
+            return;
         if (_viewModel != null)
         {
             _viewModel.TextChanged -= UpdateText;
@@ -45,20 +69,22 @@ public sealed partial class TranscriptTabView : UserControl
             _viewModel.StateChanged -= UpdateState;
         }
 
-        _viewModel = DataContext as TranscriptTabViewModel;
+        _viewModel = model;
         if (_viewModel == null)
             return;
         _viewModel.TextChanged += UpdateText;
         _viewModel.MarksChanged += UpdateMarks;
         _viewModel.StateChanged += UpdateState;
+        SearchBox.Text = _viewModel.SearchText;
         UpdateText();
         UpdateState();
     }
 
     private void UpdateText()
     {
-        if (_isCorrecting)
-            EndCorrection(keeps: false);
+        // The words that are being corrected may still be there, as when only more text has come in.
+        if (_isCorrecting && !_viewModel!.CanCorrect)
+            EndCorrection(keeps: false, returnsFocus: true);
         TextList.ItemsSource = _viewModel!.Paragraphs;
         UpdateMarks();
     }
@@ -262,7 +288,7 @@ public sealed partial class TranscriptTabView : UserControl
         });
     }
 
-    private void EndCorrection(bool keeps)
+    private void EndCorrection(bool keeps, bool returnsFocus)
     {
         if (!_isCorrecting)
             return;
@@ -270,7 +296,8 @@ public sealed partial class TranscriptTabView : UserControl
         CorrectionFrame.IsVisible = false;
         if (keeps)
             _viewModel?.CorrectSelection(CorrectionBox.Text ?? "");
-        Scroll.Focus();
+        if (returnsFocus)
+            Scroll.Focus();
     }
 
     private void OnCorrectionKeyDown(object? sender, KeyEventArgs e)
@@ -278,10 +305,10 @@ public sealed partial class TranscriptTabView : UserControl
         if (e.Key is not (Key.Enter or Key.Escape))
             return;
         e.Handled = true;
-        EndCorrection(keeps: e.Key == Key.Enter);
+        EndCorrection(keeps: e.Key == Key.Enter, returnsFocus: true);
     }
 
-    private void OnCorrectionLostFocus(object? sender, RoutedEventArgs e) => EndCorrection(keeps: true);
+    private void OnCorrectionLostFocus(object? sender, RoutedEventArgs e) => EndCorrection(keeps: true, returnsFocus: false);
 
     private void OnSearchChanged(object? sender, TextChangedEventArgs e)
     {

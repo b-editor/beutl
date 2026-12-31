@@ -133,6 +133,31 @@ public class SceneRangeCutServiceTests
     }
 
     [Test]
+    public void Nothing_lands_on_music_that_goes_on_below_another_element()
+    {
+        _harness.AddElement(Seconds(5), Seconds(1), 2);
+        Element next = _harness.AddElement(Seconds(21), Seconds(5), 2);
+        _harness.History.Commit("Setup");
+
+        Cut(Range(3, 6));
+
+        Assert.That(next.Start.Value, Is.EqualTo(_music.Range.End));
+    }
+
+    [Test]
+    public void A_cut_in_a_linked_element_that_goes_on_longer_is_made()
+    {
+        Element longer = _harness.AddElement(Seconds(0), Seconds(30), 4);
+        _harness.Scene.Groups[0] = _harness.Scene.Groups[0].Add(longer.Id.Value);
+        _harness.History.Commit("Setup");
+
+        _service.Cut(_harness.Scene, [new SceneRangeCut(_voice, [Range(3, 4)]), new SceneRangeCut(longer, [Range(24, 26)])], "Cut");
+
+        Assert.That(Pieces(4), Is.EqualTo(new[] { (0.0, 3.0), (3.0, 23.0), (23.0, 27.0) }));
+        Assert.That(Pieces(0), Is.EqualTo(new[] { (0.0, 3.0), (3.0, 19.0) }));
+    }
+
+    [Test]
     public void Linked_elements_move_together_where_one_of_them_has_less_room()
     {
         Element sound = _harness.AddElement(Seconds(21), Seconds(5));
