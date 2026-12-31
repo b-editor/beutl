@@ -36,16 +36,16 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     /// The key of a preset that sets the output frame size, the frame rate and the sample rate. Platform presets carry
     /// it because their names promise those values; any other preset leaves them as they are.
     /// </summary>
-    internal const string AppliesFrameSizeAndRatesKey = "AppliesFrameSizeAndRates";
+    internal const string AppliesFrameSizeAndRatesKey = ExportPresetFormat.AppliesFrameSizeAndRates;
 
     // The key of a preset that sets the sample rate, and leaves the frames to the scene.
-    internal const string AppliesSampleRateKey = "AppliesSampleRate";
+    internal const string AppliesSampleRateKey = ExportPresetFormat.AppliesSampleRate;
 
     // The key of a preset that sets the channels, which go by the scene otherwise.
-    internal const string AppliesChannelsKey = "AppliesChannels";
+    internal const string AppliesChannelsKey = ExportPresetFormat.AppliesChannels;
 
-    private const string VideoSettingsKey = "VideoSettings";
-    private const string AudioSettingsKey = "AudioSettings";
+    private const string VideoSettingsKey = ExportPresetFormat.Video;
+    private const string AudioSettingsKey = ExportPresetFormat.Audio;
 
     private readonly IExportEditor _editor;
     internal INotificationService Notifications => _editor.GetRequiredService<INotificationService>();

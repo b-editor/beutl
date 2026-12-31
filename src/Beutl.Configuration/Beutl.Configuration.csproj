@@ -13,6 +13,7 @@
     <InternalsVisibleTo Include="Beutl.UnitTests" />
     <!-- The Settings dialog reads each setting's sync scope (#5089). -->
     <InternalsVisibleTo Include="Beutl" />
+    <InternalsVisibleTo Include="Beutl.AgentToolkit" />
     <!-- The stores of the home's files take ConfigurationFileLock (#5235). -->
     <InternalsVisibleTo Include="Beutl.Editor.Components" />
     <InternalsVisibleTo Include="Beutl.HeadlessUITests" />

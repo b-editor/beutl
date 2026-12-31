@@ -134,6 +134,8 @@ public sealed class ToolSurfaceTests
             "compare_scene_with_media",
             "measure_audio_loudness",
             "export_video",
+            "list_export_options",
+            "delete_export_preset",
             "read_render_job",
             "cancel_render_job",
             "send_feedback"
