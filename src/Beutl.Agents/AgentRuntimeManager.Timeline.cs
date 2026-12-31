@@ -41,6 +41,12 @@ public sealed partial class AgentRuntimeManager
                 }
                 continue;
             }
+            if (item.Entry is AgentAuthStatusChanged auth)
+            {
+                if (_sessions.TryGetValue(auth.ThreadId, out var source))
+                    SetAuthState(source, auth.State);
+                continue;
+            }
             if (item.Entry is AgentUsageLimitsChanged limits)
             {
                 if (_sessions.TryGetValue(limits.ThreadId, out var reporter) && reporter.ProviderId is { } providerId)
@@ -79,6 +85,8 @@ public sealed partial class AgentRuntimeManager
             }
             if (item.Entry is { } entry && _sessions.TryGetValue(entry.ThreadId, out var session))
             {
+                if (entry is AgentSessionStateChanged { State: AgentSessionState.Closed })
+                    SetAuthState(session, AgentAuthState.Unknown);
                 var turn = session.Active;
                 if (entry is AgentTurnStarted)
                     session.Prediction = null;

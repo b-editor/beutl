@@ -45,6 +45,12 @@
   <data name="SetUpProviders" xml:space="preserve">
     <value>プロバイダーをセットアップ</value>
   </data>
+  <data name="ProviderSignInRequired" xml:space="preserve">
+    <value>ログインが必要</value>
+  </data>
+  <data name="ProviderSignInHintTooltip" xml:space="preserve">
+    <value>{0} にログインしてください。</value>
+  </data>
   <data name="ProviderUnavailable" xml:space="preserve">
     <value>利用不可</value>
   </data>

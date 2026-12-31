@@ -38,6 +38,7 @@ function configOption(options: readonly SessionConfigOption[] | null | undefined
 
 export class AcpAdapter implements Adapter {
     private process?: ProviderProcess;
+    private receivedAuthUpdate = false;
     private connection?: ClientContext;
     private connectionSignal?: AbortSignal;
     private sessionId?: string;
@@ -91,6 +92,10 @@ export class AcpAdapter implements Adapter {
         const clientConnection = client({ name: CLIENT_INFO.name })
             .onRequest(methods.client.session.requestPermission, ({ params }) => this.permission(params))
             .onNotification(methods.client.session.update, ({ params }) => this.update(params))
+            .onNotification(methods.client.auth.statusUpdate, ({ params }) => {
+                this.receivedAuthUpdate = true;
+                this.applyAuthStatus(params.state);
+            })
             .connect(stream);
         this.connectionSignal = clientConnection.signal;
         const connection = this.connection = clientConnection.agent;
@@ -109,7 +114,23 @@ export class AcpAdapter implements Adapter {
         this.canPreviewOptions = Boolean(initialized.agentCapabilities?.sessionCapabilities?.options);
         this.canCloseSession = !!initialized.agentCapabilities?.sessionCapabilities?.close;
         this.canDeleteSession = !!initialized.agentCapabilities?.sessionCapabilities?.delete;
+        if (initialized.agentCapabilities?.auth?.status != null)
+            await this.queryAuthStatus(connection, child);
         return connection;
+    }
+
+    // Asked once for each process, and never again for a session that it starts afterwards.
+    private async queryAuthStatus(connection: ClientContext, child: ProviderProcess): Promise<void> {
+        try {
+            const response = await withTimeout(Promise.race([
+                connection.request(methods.agent.auth.status, {}),
+                child.closed.then(() => undefined),
+            ]), 1000, "ACP auth status timed out.");
+            // A notification is a newer snapshot. Only the state may leave the adapter.
+            if (response && !this.receivedAuthUpdate) this.applyAuthStatus(response.state);
+        } catch {
+            // An optional status check must never prevent session setup.
+        }
     }
 
     private async startSession(connection: ClientContext): Promise<void> {
@@ -139,6 +160,11 @@ export class AcpAdapter implements Adapter {
         this.legacyModels = legacyModels;
         this.initialModel = this.config("model")?.currentValue ?? this.legacyModels?.currentModelId;
         this.rememberEffortDefault(this.initialModel);
+    }
+
+    private applyAuthStatus(state: unknown): void {
+        this.host.publishAuthStatus(state === "authenticated" || state === "unauthenticated"
+            ? state : state === "not_required" ? "notRequired" : "unknown");
     }
 
     listModels(providerId: string): ModelDescriptor[] {

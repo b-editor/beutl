@@ -98,6 +98,45 @@
         "timestamp"
       ]
     },
+    "AgentAuthStatusChanged": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "authStatusChanged"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "unknown",
+            "authenticated",
+            "unauthenticated",
+            "notRequired"
+          ]
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "turnId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "type",
+        "state",
+        "threadId",
+        "timestamp"
+      ]
+    },
     "AgentBackgroundWorkChanged": {
       "type": "object",
       "properties": {
@@ -1123,6 +1162,9 @@
         },
         {
           "$ref": "#/$defs/AgentBackgroundWorkChanged"
+        },
+        {
+          "$ref": "#/$defs/AgentAuthStatusChanged"
         },
         {
           "$ref": "#/$defs/AgentUsageLimitsChanged"

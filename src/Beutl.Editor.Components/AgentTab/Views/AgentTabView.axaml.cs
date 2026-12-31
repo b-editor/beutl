@@ -15,6 +15,8 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 internal sealed partial class AgentTabView : UserControl
 {
     private const double WideLayoutThreshold = 550;
+    // The padding of what has the class agent-wide-gutter once the tab is wide.
+    public static readonly Thickness WideGutter = new(18, 0);
     private bool _escapePressed;
     private AgentTabViewModel? _focusModel;
     private AgentTabViewModel? _shownModel;
@@ -41,7 +43,13 @@ internal sealed partial class AgentTabView : UserControl
     {
         base.OnPropertyChanged(change);
         if (change.Property == BoundsProperty)
-            Classes.Set("wide", Bounds.Width >= WideLayoutThreshold);
+        {
+            bool wide = Bounds.Width >= WideLayoutThreshold;
+            Classes.Set("wide", wide);
+            // Just past the threshold the gutters leave the composer less room than a narrower tab did.
+            Composer.RoomTakenByWiderTab = wide ? 0
+                : Math.Max(0, Bounds.Width - WideLayoutThreshold + WideGutter.Left + WideGutter.Right);
+        }
     }
 
     // Tells the tab whether the window that shows it is the one in use. The view leaves the window when its editor does.

@@ -29,6 +29,7 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
     }
 
     public event Action<AgentTimelineEvent>? TimelineEventReceived;
+    public event Action? ConnectionLost;
     public event Action? NodeStatusChanged;
 
     public bool HasNode => _node is null or { IsInstalled: true };
@@ -186,6 +187,9 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
         {
             if (GetRunningWorker() is { } existing)
                 return existing;
+            // One that is gone is told of before another can say anything.
+            if (_worker is { } gone)
+                ReportLoss(gone);
 
             var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the agent worker.");
             SafeFileHandle? job = null;
@@ -342,6 +346,8 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
             }
         }
         worker.Terminate();
+        lock (_gate)
+            ReportLoss(worker);
         await stderr.ConfigureAwait(false);
         worker.Process.Dispose();
 
@@ -349,6 +355,22 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
         {
             if (ReferenceEquals(_worker, worker))
                 _worker = null;
+        }
+    }
+
+    // Once for a worker that ended by itself, under _gate so that no other starts in the meantime.
+    private void ReportLoss(WorkerConnection worker)
+    {
+        if (worker.ExpectedExit || worker.LossReported)
+            return;
+        worker.LossReported = true;
+        try
+        {
+            ConnectionLost?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "An agent worker connection consumer failed.");
         }
     }
 
@@ -404,6 +426,7 @@ public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
         public AgentJsonRpc Rpc { get; } = rpc;
         public Task Completion { get; set; } = Task.CompletedTask;
         public volatile bool ExpectedExit;
+        public bool LossReported;
 
         public void Terminate()
         {
