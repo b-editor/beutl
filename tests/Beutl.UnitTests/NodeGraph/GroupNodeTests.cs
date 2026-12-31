@@ -110,12 +110,35 @@ public class GroupNodeTests
         ShaderLoopNode loop = replay ? new ShaderReplayNode() : new ShaderRepeatNode();
         INodeMember named = !own ? loop.Items[0]
             : loop is ShaderRepeatNode repeat ? repeat.Count : ((ShaderReplayNode)loop).StepsPerSecond;
-        string name = named.Name.Value;
+        (Guid, string)[] expected =
+            [.. loop.Items.Select(port => (port.Id.Value, port == named && !own ? "Caption" : port.Name.Value))];
         var entry = new JsonObject { ["Id"] = named.Id.Value.ToString(), ["Name"] = "Caption" };
 
         CoreSerializer.PopulateFromJsonObject(loop, new JsonObject { ["Items"] = new JsonArray(entry) });
 
-        Assert.That(named.Name.Value, Is.EqualTo(own ? name : "Caption"));
+        Assert.That(loop.Items.Select(port => (port.Id.Value, port.Name.Value)), Is.EqualTo(expected));
+    }
+
+    // Of a mirrored port and one of the loop's own with one name, entries by name take them in order from the end: a lone
+    // one takes the loop's own, and two keep their order.
+    [Test]
+    public void EntriesNamingAMirroredAndAnOwnLoopPortKeepTheirOrder([Values] bool typed, [Values] bool both)
+    {
+        var loop = new ShaderRepeatNode();
+        loop.Group.Value.Input.Value!.Items.Add(new GroupInput.GroupInputPort<int> { Name = { Value = "Count" } });
+        INodeMember led = loop.Items.First(port => port.Name.Value == "Count");
+        JsonObject Entry(int value)
+        {
+            var entry = new JsonObject { ["Name"] = "Count", ["Setter"] = value };
+            if (typed) entry.WriteDiscriminator(loop.Count.GetType());
+            return entry;
+        }
+
+        CoreSerializer.PopulateFromJsonObject(loop,
+            new JsonObject { ["Items"] = both ? new JsonArray(Entry(5), Entry(6)) : new JsonArray(Entry(6)) });
+
+        Assert.That(led.Property!.GetValue(), Is.EqualTo(both ? 5 : 0));
+        Assert.That(loop.Count.Property!.GetValue(), Is.EqualTo(6));
     }
 
     [Test]
