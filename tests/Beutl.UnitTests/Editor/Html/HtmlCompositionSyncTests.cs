@@ -1254,6 +1254,54 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void Undo_brings_a_clip_back_to_the_layer_that_it_left_to_make_room()
+    {
+        File.WriteAllText(_file, Edit(Composition, "<section id=\"title\" class=\"clip\" data-start=\"1\" data-duration=\"4\" data-track-index=\"2\">",
+            "<section id=\"title\" class=\"clip\" data-start=\"7\" data-duration=\"2\" data-track-index=\"1\">"));
+        string placed = Text;
+        HtmlCompositionSync sync = Place();
+        using var history = new HistoryHarness(_scene);
+        int layer = At("title").ZIndex.Value;
+
+        At("intro").Length.Value = MediaTime.FromSeconds(5);
+        history.History.Commit();
+        sync.Flush();
+        Assert.That(At("title").ZIndex.Value, Is.EqualTo(layer + 1), "it makes room for the clip that now ends at 8.5 seconds");
+
+        history.History.Undo();
+        sync.Flush();
+        Assert.That((At("title").ZIndex.Value, Text), Is.EqualTo((layer, placed)));
+
+        history.History.Redo();
+        sync.Flush();
+        Assert.That(At("title").ZIndex.Value, Is.EqualTo(layer + 1), "redo");
+    }
+
+    [Test]
+    public void Undoing_a_change_of_the_file_brings_back_which_clip_another_one_follows()
+    {
+        HtmlCompositionSync sync = Place();
+        using var history = new HistoryHarness(_scene);
+        string changed = Edit(Composition, "intro + 0.5", "6");
+        File.WriteAllText(_file, changed);
+        sync.Reconcile(_file);
+        history.History.Commit();
+
+        history.History.Undo();
+        sync.Flush();
+        Assert.That(Text, Is.EqualTo(Composition), "undo");
+        history.History.Redo();
+        sync.Flush();
+        Assert.That(Text, Is.EqualTo(changed), "redo");
+        history.History.Undo();
+        sync.Flush();
+
+        At("intro").Length.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        Assert.That(At("next").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2.5)));
+    }
+
+    [Test]
     public void Moving_an_element_that_follows_another_keeps_it_following_and_writes_the_offset()
     {
         HtmlCompositionSync sync = Place();

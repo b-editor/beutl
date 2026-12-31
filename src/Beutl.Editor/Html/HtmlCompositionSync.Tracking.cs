@@ -367,6 +367,17 @@ internal sealed partial class HtmlCompositionSync
         public volatile bool WatcherFailed;
 
         public bool ReportedUnreadable { get; set; }
+
+        /// <summary>What each edit has changed besides its step of the history, the latest at the end, for undo.</summary>
+        public List<FollowUp> FollowUps { get; } = [];
+
+        /// <summary>What undo has taken back of it, for redo.</summary>
+        public List<FollowUp> UndoneFollowUps { get; } = [];
+
+        /// <summary>Whether what was changed since the file was written comes from undo, or from redo; null where it comes from an edit.</summary>
+        public bool? IsUndo { get; private set; }
+
+        public void NoteReplay() => IsUndo = HistoryReplay.IsReplaying ? HistoryReplay.IsUndoing : null;
     }
 
     /// <summary>A composition that has no element left, with what the scene remembered of it.</summary>

@@ -36,6 +36,7 @@ internal sealed partial class HtmlCompositionSync
             lock (_gate)
             {
                 placement.Dirty[key] = placement.Dirty.GetValueOrDefault(key) | kind;
+                placement.NoteReplay();
             }
 
             _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
@@ -195,8 +196,19 @@ internal sealed partial class HtmlCompositionSync
         }
 
         WrittenEdits written = WriteEdits(placement, text, touched, variables);
+        // What somebody else has done to the file is read on its own, and what the edits change of it is not known before.
+        bool isKnown = placement is { LastText: { } last, ReadAnyway: false } && string.Equals(last, text, StringComparison.Ordinal);
+        FollowUp[] replayed = isKnown ? TakeReplayed(placement, FindChangedTimes(written.Plan, PlanWritten(placement, written))) : [];
+        if (replayed.Length > 0)
+        {
+            if (placement.IsUndo == true) PutLayersBack(replayed);
+            written = WriteEdits(placement, text, touched, variables, replayed);
+        }
+
         if (!string.Equals(written.Text, text, StringComparison.Ordinal) && !TryWriteText(placement, written.Text, isReported))
         {
+            // The next try is to find them again.
+            (placement.IsUndo == true ? placement.FollowUps : placement.UndoneFollowUps).AddRange(replayed.Reverse());
             return;
         }
 
@@ -234,9 +246,7 @@ internal sealed partial class HtmlCompositionSync
         }
 
         // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
-        HtmlCompositionPlan plan = string.Equals(written.Text, written.TextBefore, StringComparison.Ordinal)
-            ? written.Plan
-            : HtmlCompositionPlanner.Plan(placement.Path, written.Text, GetMediaLength);
+        HtmlCompositionPlan plan = PlanWritten(placement, written);
         UpdateRaw(placement, plan, written.Dirty);
         UpdateZIndexes(placement, written.Plan.Composition, plan.Composition, written.Dirty, written.Following);
         if (!string.Equals(written.Text, known, StringComparison.Ordinal))
@@ -245,8 +255,28 @@ internal sealed partial class HtmlCompositionSync
             // have not been brought to the file yet, more than that can be new to them, and this is a step. The host can do more as it makes one, so
             // the text is planned again there.
             bool isStep = placement.LastText is null || placement.ReadAnyway;
+            bool isUndone = placement.IsUndo == true;
+            Dictionary<IProperty, int?> layers = ReadLayers();
             ReconcileText(placement, written.Text,
-                historyName: isStep ? ReloadName : null, beforeWrite: written.Plan, textPlan: isStep ? null : plan);
+                historyName: isStep ? ReloadName : null, beforeWrite: written.Plan, textPlan: isStep ? null : plan,
+                arranges: !isUndone || replayed.Length == 0);
+            if (isUndone)
+            {
+                placement.UndoneFollowUps.AddRange(replayed);
+            }
+            else if (isKnown)
+            {
+                LayerChange[] moved = FindChangedLayers(layers);
+                if (replayed.Length > 0)
+                {
+                    placement.FollowUps.AddRange(replayed.Select((followUp, i) => followUp with { Layers = i == replayed.Length - 1 ? moved : [] }));
+                }
+                else
+                {
+                    if (placement.IsUndo is null) placement.UndoneFollowUps.Clear();
+                    Remember(placement, new FollowUp(FindChangedTimes(written.Plan, plan), moved, []));
+                }
+            }
         }
         else
         {
@@ -267,8 +297,14 @@ internal sealed partial class HtmlCompositionSync
         List<HtmlCompositionElements.TiedElement> Following,
         IReadOnlyCollection<HtmlVariable> Variables);
 
+    private HtmlCompositionPlan PlanWritten(Placement placement, WrittenEdits written)
+        => string.Equals(written.Text, written.TextBefore, StringComparison.Ordinal)
+            ? written.Plan
+            : HtmlCompositionPlanner.Plan(placement.Path, written.Text, GetMediaLength);
+
     // Writes the edits into the text, and changes neither the file nor the scene.
-    private WrittenEdits WriteEdits(Placement placement, string text, KeyValuePair<DirtyKey, DirtyKinds>[] touched, DirtyVariable[] variables)
+    private WrittenEdits WriteEdits(
+        Placement placement, string text, KeyValuePair<DirtyKey, DirtyKinds>[] touched, DirtyVariable[] variables, FollowUp[]? replayed = null)
     {
         (text, IReadOnlyCollection<string> putBack) = PutTagsBack(placement, text);
         HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, text, GetMediaLength);
@@ -280,6 +316,21 @@ internal sealed partial class HtmlCompositionSync
         List<(string ClipId, Guid Element)> takeovers = AddTakeovers(placement, plan, tied, dirty);
 
         List<HtmlClipEdit> edits = BuildEdits(placement, plan, tied, dirty, out List<MediaFollow> follows);
+        Dictionary<string, HtmlCompositionElements.TiedElement> primaries = FindPrimaries(plan.Composition, tied);
+        foreach ((string id, (string? before, string? after)) in (replayed ?? []).SelectMany(followUp => followUp.Links))
+        {
+            if (!primaries.TryGetValue(id, out HtmlCompositionElements.TiedElement? linked)) continue;
+
+            int index = edits.FindIndex(edit => edit.ClipId == id);
+            HtmlClipEdit edit = (index < 0 ? new HtmlClipEdit(id) : edits[index]) with
+            {
+                Start = linked.Element.Start.Value.ToSeconds(),
+                Link = new HtmlClipLink(placement.IsUndo == true ? before : after),
+            };
+            if (index < 0) edits.Add(edit);
+            else edits[index] = edit;
+        }
+
         HtmlWriteResult written = HtmlCompositionWriter.Apply(text, edits, src => GetMediaLength(placement, src));
         string result = written.Text;
         var problems = new List<string>(written.Problems);
