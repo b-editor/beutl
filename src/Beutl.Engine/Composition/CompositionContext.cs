@@ -53,13 +53,7 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     // Set while an effect or a time controller reads its drawable at a time before its start that the uncut clip showed.
     internal bool ContinuesBeforeStart { get; set; }
 
-    // A split begins a time controller's target before the target's start, as in a negative offset wait or a cut
-    // inside a frame-rate step, so the split measured the video offset with negative local time clamped.
-    internal bool ControllerStartsBeforeTarget { get; set; }
-
-    internal bool IsContinuedInputSample { get; set; }
-
-    // Set while an effect reads owner before the element it was split from began: that start on this clock.
+    // Set while an effect or a time controller reads owner before the element it was split from began: that start on this clock.
     internal (Drawable Owner, MediaTime Time)? UncutStart { get; set; }
 
     // That start, while it is still ahead for obj and obj moved with the cut.
@@ -82,9 +76,8 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
 
     // Takes that answer for the input of owner. An input that continues, or inherits a continued one, keeps its mark; an
     // explicit false, as for a time before the uncut element's start, does not continue it.
-    internal void ContinueInput(Drawable owner, bool? continuesBeforeStart, bool continuedInput)
+    internal void ContinueInput(Drawable owner, bool? continuesBeforeStart)
     {
-        IsContinuedInputSample = continuesBeforeStart != false && continuedInput;
         if (continuesBeforeStart is { } continues)
         {
             ContinuesBeforeStart = continues;
