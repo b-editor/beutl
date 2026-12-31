@@ -3213,7 +3213,9 @@ public sealed class ExportSourceValidatorTests
         }
     }
 
-    // Refuses a fifth opening at once, as a decoder short of memory or of the graphics card does.
+    // Refuses a fifth opening at once, as a decoder short of memory or of the graphics card does. It holds its openings until
+    // it is released: a limit of its own could free the places just before a test stops waiting for something that has to
+    // happen while they are held, and a check that went on waiting for a place would then look cancelled.
     private sealed class LimitDecoder(bool passes = true) : IDecoderInfo
     {
         private readonly ManualResetEventSlim _gate = new(false);
@@ -3249,7 +3251,7 @@ public sealed class ExportSourceValidatorTests
             {
                 if (count == 4) FourStarted.TrySetResult();
                 if (active > MediaCheck.MaxDecoders) return null;
-                if (Path.GetFileName(file) != "good.limit" && !_gate.Wait(TestLimits.Hang)) throw new TimeoutException("The limit gate was not released.");
+                if (Path.GetFileName(file) != "good.limit") _gate.Wait();
                 if (!passes) return null;
                 return new TestReader(
                     options.StreamsToLoad.HasFlag(MediaMode.Video),
