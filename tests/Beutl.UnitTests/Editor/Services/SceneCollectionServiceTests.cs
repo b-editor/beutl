@@ -103,6 +103,22 @@ public sealed class SceneCollectionServiceTests
         Assert.That(Scene.Groups.Single(), Is.EquivalentTo(collected.Placed.Select(element => element.Id.Value)));
     }
 
+    // The portal of the group brings the bell in, and shows nothing.
+    [Test]
+    public void A_group_of_sounds_makes_no_picture_and_comes_back_whole()
+    {
+        Element group = Add("グループ", new PortalObject { Count = { Value = 1 } }, 3, 2, 4);
+        group.Objects.Add(new SoundGroup());
+        Element bell = Add("ベル", new SourceSound(), 3, 1, 5);
+        _harness.History.Commit("Setup");
+
+        Element placed = _service.Collect(Scene, [group, bell]).Placed.Single();
+        Assert.That(placed.Objects[0], Is.TypeOf<SceneSound>());
+
+        Assert.That(_service.Expand(Scene, placed).Elements.Select(element => string.Join(",", element.Objects.Select(obj => obj.GetType().Name))),
+            Is.EquivalentTo(new[] { "PortalObject,SoundGroup", "SourceSound" }));
+    }
+
     // The one between them, one that is locked, and a mix with the picture below.
     [Test]
     public void What_the_scene_cannot_keep_is_told()

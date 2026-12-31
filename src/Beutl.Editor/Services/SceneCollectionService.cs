@@ -47,7 +47,7 @@ internal sealed class SceneCollectionService(
         HashSet<Element> moving = [.. elements.Where(element => !scene.IsElementLocked(element))];
         MediaTime start = moving.Min(static element => element.Start.Value);
         var range = TimeRange.FromRange(start, moving.Max(static element => element.Range.End));
-        Element[] pictures = [.. moving.Where(static element => element.Objects.Any(static obj => obj is not Sound))];
+        Element[] pictures = [.. moving.Where(HasPicture)];
         Element[] sounds = [.. moving.Where(static element => element.Objects.Any(static obj => obj is Sound))];
         Element[] others = [.. scene.Children.Where(element => !moving.Contains(element) && element.Range.Intersects(range))];
         bool looksDifferent = pictures.Any(picture => UsesBackdrop(picture, others))
@@ -193,7 +193,7 @@ internal sealed class SceneCollectionService(
         Element[] sources =
         [
             .. inner.Children.Where(child => child.Range.AddStart(shift).Intersects(shown)
-                && child.Objects.Any(obj => PlacementOf(obj) is not null)),
+                && child.Objects.Any(obj => PlacementOf(child, obj) is not null)),
         ];
         bool hasLostSettings = inner.FrameSize.Value != scene.FrameSize.Value || placed.Any(item => HasSettings(item, inner, scene));
         ObjectRegenerator.Regenerate(sources, out Element[] copies);
@@ -229,13 +229,13 @@ internal sealed class SceneCollectionService(
             foreach ((Element source, Element copy) in sources.Zip(copies))
             {
                 Move(copy, shift, row - firstRow, scene);
-                foreach (EngineObject obj in copy.Objects.Where(obj => PlacementOf(obj) is null).ToArray())
+                foreach (EngineObject obj in copy.Objects.Where(obj => PlacementOf(source, obj) is null).ToArray())
                     copy.RemoveObject(obj);
                 // What was hidden or silent, with its row or with the placement, stays so.
                 EngineObject[] off =
                 [
-                    .. copy.Objects.Where(obj => !IsOn(PlacementOf(obj)!)
-                        || layers.ShouldSkip(source.ZIndex.Value, obj is Sound ? CompositionTarget.Audio : CompositionTarget.Graphics)),
+                    .. copy.Objects.Where(obj => !IsOn(PlacementOf(source, obj)!)
+                        || layers.ShouldSkip(source.ZIndex.Value, IsForSound(source, obj) ? CompositionTarget.Audio : CompositionTarget.Graphics)),
                 ];
                 if (off.Length == copy.Objects.Count)
                     copy.IsEnabled.Value = false;
@@ -244,19 +244,21 @@ internal sealed class SceneCollectionService(
             }
 
             Add(scene, copies);
-            foreach ((EngineObject root, IExpressionProperty property) in copies.SelectMany(static copy => copy.Objects).SelectMany(static root =>
-                         ChildObjects.Walk(root, static obj => obj is ProjectItem).OfType<CoreObject>()
-                             .SelectMany(static obj => obj.Properties).OfType<IExpressionProperty>().Select(property => (root, property))).ToArray())
+            foreach ((Element copy, EngineObject root) in copies.SelectMany(static copy => copy.Objects, static (copy, root) => (copy, root)).ToArray())
             {
-                if (!PropertyLinks.TryGetLink(property, out Guid id, out string? name)
-                    || !values.TryGetValue((PlacementOf(root)!, id), out var value))
+                foreach (IExpressionProperty property in ChildObjects.Walk(root, static obj => obj is ProjectItem).OfType<CoreObject>()
+                             .SelectMany(static obj => obj.Properties).OfType<IExpressionProperty>().ToArray())
                 {
-                    continue;
-                }
+                    if (!PropertyLinks.TryGetLink(property, out Guid id, out string? name)
+                        || !values.TryGetValue((PlacementOf(copy, root)!, id), out var value))
+                    {
+                        continue;
+                    }
 
-                int index = Array.FindIndex(value.Properties, other => other.Name == name);
-                if (index >= 0)
-                    SceneInputOperations.Replace(property, value.Placed.Value.GetValueProperties()[index], element.Start.Value);
+                    int index = Array.FindIndex(value.Properties, other => other.Name == name);
+                    if (index >= 0)
+                        SceneInputOperations.Replace(property, value.Placed.Value.GetValueProperties()[index], element.Start.Value);
+                }
             }
 
             foreach ((PlacedSceneInput value, _) in values.Values)
@@ -270,7 +272,7 @@ internal sealed class SceneCollectionService(
         }, CommandNames.ExpandScene);
         return new SceneExpansion(copies, hasLostSettings);
 
-        Element? PlacementOf(EngineObject obj) => obj is Sound ? sound : picture;
+        Element? PlacementOf(Element source, EngineObject obj) => IsForSound(source, obj) ? sound : picture;
 
         static bool IsOn(Element item) => item.IsEnabled.Value && FindPlacement(item) is not { Content.IsEnabled.Value: false };
     }
@@ -416,7 +418,7 @@ internal sealed class SceneCollectionService(
     private static int MakeRow(
         Scene scene, HashSet<Element> moving, Element[] pictures, Element[] others, TimeRange range, out Element? crossed)
     {
-        Element[] shown = [.. others.Where(static other => other.IsEnabled.Value && other.Objects.Any(static obj => obj is not Sound))];
+        Element[] shown = [.. others.Where(static other => other.IsEnabled.Value && HasPicture(other))];
         int below = shown.Where(other => Meets(other, static (own, row) => own > row)).Select(static other => other.ZIndex.Value).DefaultIfEmpty(-1).Max();
         crossed = shown.FirstOrDefault(other => other.ZIndex.Value <= below && Meets(other, static (own, row) => own < row));
         int above = shown.Where(other => other.ZIndex.Value > below && Meets(other, static (own, row) => own < row))
@@ -464,10 +466,17 @@ internal sealed class SceneCollectionService(
 
     // Whether the element is drawn together with what lies below it and stays outside.
     private static bool UsesBackdrop(Element element, Element[] others)
-        => others.Any(other => other.ZIndex.Value < element.ZIndex.Value && other.Range.Intersects(element.Range)
-               && other.Objects.Any(static obj => obj is not Sound))
+        => others.Any(other => other.ZIndex.Value < element.ZIndex.Value && other.Range.Intersects(element.Range) && HasPicture(other))
            && element.Objects.OfType<Drawable>().Any(static drawable =>
                drawable is SourceBackdrop || drawable.BlendMode.Value != BlendMode.SrcOver || drawable.BlendMode.Expression is not null);
+
+    // Whether the object is a sound or helps one, as the portal of a group of sounds does.
+    private static bool IsForSound(Element element, EngineObject obj)
+        => obj is Sound || (FlowInputDiagnostics.GetOutputKind(obj.GetType()) == FlowInputKind.None
+                            && element.Objects.Any(static other => other is Sound)
+                            && element.Objects.All(static other => (FlowInputDiagnostics.GetOutputKind(other.GetType()) & ~FlowInputKind.Sound) == 0));
+
+    private static bool HasPicture(Element element) => element.Objects.Any(obj => !IsForSound(element, obj));
 
     private static bool TakesMatteFrom(Scene scene, Element element, Element[] others)
         => element.HasTrackMatte && element.GetMatteSourceZIndex(scene, element.Start.Value) is { } layer
