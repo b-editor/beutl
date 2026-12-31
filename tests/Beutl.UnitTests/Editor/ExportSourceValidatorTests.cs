@@ -2432,6 +2432,8 @@ public sealed class ExportSourceValidatorTests
         catch (OperationCanceledException)
         {
         }
+        // The caller stopped waiting at once. The count is final only when the work has ended.
+        await WaitForChecksToEndAsync();
         Assert.That(decoder.OpenCount, Is.EqualTo(4), $"{state}: an opening started after the check was cancelled.");
 
         ExportSourceValidator.ExportSourceCheck second =
@@ -2455,6 +2457,97 @@ public sealed class ExportSourceValidatorTests
             await ExportSourceValidator.CheckSourcesAsync(sources, decoders, CancellationToken.None).WaitAsync(TestLimits.Hang);
         Assert.That(third.Unopenable, Is.Empty, state);
         Assert.That(decoder.OpenCount, Is.EqualTo(afterSecond), $"{state}: what opened is remembered.");
+    }
+
+    // The panel keeps the export off while a check has a file to open, and only then.
+    [Test]
+    public async Task HasFilesToOpenAsync_IsFalseOnlyForFilesThatHaveBeenFoundOpenable(
+        [Values(MediaMode.Audio, MediaMode.Video, MediaMode.AudioVideo)] MediaMode streams, [Values] AnswerKind answer)
+    {
+        string file = Path.Combine(_root, "one.group");
+        string image = Path.Combine(_root, "image.group");
+        File.WriteAllText(file, "good");
+        File.WriteAllText(image, "good");
+        var decoder = new CancelGroupDecoder(answer);
+        decoder.Release();
+        var decoders = new DecoderRegistry(new());
+        decoders.Register(decoder);
+        ExportSourceValidator.ExportSourceFile[] sources =
+            [new(image, null), new(Path.Combine(_root, "gone.group"), streams), new(file, streams)];
+        Task<bool> HasFilesToOpen() => ExportSourceValidator.HasFilesToOpenAsync(sources, decoders, CancellationToken.None);
+        string state = $"{streams}/{answer}";
+
+        Assert.That(await HasFilesToOpen(), Is.True, $"{state}: before the check.");
+        await ExportSourceValidator.CheckSourcesAsync(sources, decoders, CancellationToken.None);
+        Assert.That(await HasFilesToOpen(), Is.EqualTo(answer == AnswerKind.Refuses), $"{state}: after the check.");
+        File.WriteAllText(file, "changed");
+        Assert.That(await HasFilesToOpen(), Is.True, $"{state}: after the file has changed.");
+    }
+
+    // The check of one file ends only when its openings have ended, so all that it opens is counted by then.
+    [Test]
+    public async Task IsOpenableForExportAsync_OpensNothingMoreAfterCancellationDuringAnOpening(
+        [Values(MediaMode.Audio, MediaMode.Video, MediaMode.AudioVideo)] MediaMode streams, [Values] AnswerKind answer)
+    {
+        string file = Path.Combine(_root, "one.group");
+        File.WriteAllText(file, "good");
+        var decoder = new CancelGroupDecoder(answer);
+        var decoders = new DecoderRegistry(new());
+        decoders.Register(decoder);
+        using var cancellation = new CancellationTokenSource();
+
+        Task<bool> check = Task.Run(() => MediaCheck.IsOpenableForExportAsync(decoders, file, streams, cancellation.Token).AsTask());
+        try
+        {
+            Assert.That(await TestLimits.UntilAsync(() => decoder.OpenCount == 1), Is.True, "The file was not opened.");
+            cancellation.Cancel();
+        }
+        finally
+        {
+            decoder.Release();
+        }
+
+        await WaitForEndAsync(check);
+        Assert.That(decoder.OpenCount, Is.EqualTo(1), $"{streams}/{answer}: an opening started after the check was cancelled.");
+    }
+
+    [Test]
+    public async Task IsOpenableForExportAsync_OpensNothingAfterCancellationWhileWaitingForAPlace(
+        [Values(MediaMode.Audio, MediaMode.Video, MediaMode.AudioVideo)] MediaMode streams, [Values] AnswerKind answer)
+    {
+        var holding = new LimitDecoder();
+        var holders = new DecoderRegistry(new());
+        holders.Register(holding);
+        var decoder = new CancelGroupDecoder(answer);
+        decoder.Release();
+        var decoders = new DecoderRegistry(new());
+        decoders.Register(decoder);
+        string file = Path.Combine(_root, "one.group");
+        File.WriteAllText(file, "good");
+        using var cancellation = new CancellationTokenSource();
+        Task<bool>[] held =
+        [
+            .. CreateLimitSources(MediaCheck.MaxDecoders).Select(source => Task.Run(() =>
+                MediaCheck.IsOpenableForExportAsync(holders, source.Path, MediaMode.Audio, CancellationToken.None).AsTask())),
+        ];
+        try
+        {
+            await holding.FourStarted.Task.WaitAsync(TestLimits.Hang);
+            Task<bool> check = Task.Run(() => MediaCheck.IsOpenableForExportAsync(decoders, file, streams, cancellation.Token).AsTask());
+            Assert.That(await TestLimits.UntilAsync(() => MediaCheck.WaitingForPlaceForTest > 0 || check.IsCompleted), Is.True,
+                "The check did not wait for a place.");
+
+            cancellation.Cancel();
+            // It ends while all places are still held.
+            await Assert.CatchAsync<OperationCanceledException>(() => check.WaitAsync(TestLimits.Hang));
+        }
+        finally
+        {
+            holding.Release();
+            await Task.WhenAll(held).WaitAsync(TestLimits.Hang);
+        }
+
+        Assert.That(decoder.OpenCount, Is.Zero, $"{streams}/{answer}: the cancelled check opened its file.");
     }
 
     [TestCase(true)]
@@ -2608,6 +2701,8 @@ public sealed class ExportSourceValidatorTests
         var decoders = new DecoderRegistry(new());
         decoders.Register(decoder);
         ExportSourceValidator.ExportSourceFile[] sources = CreateLimitSources(6);
+        // Only the checks of this test are counted below.
+        await WaitForChecksToEndAsync();
         Task<ExportSourceValidator.ExportSourceCheck> first =
             ExportSourceValidator.CheckSourcesAsync(sources, decoders, CancellationToken.None);
         try
@@ -2632,6 +2727,8 @@ public sealed class ExportSourceValidatorTests
             catch (OperationCanceledException)
             {
             }
+            // Its work ends too, while all places are still held, and only the first check goes on.
+            await WaitForChecksToEndAsync(stillRunning: 1);
             Assert.That(decoder.OpenCount, Is.EqualTo(4), "The cancelled check opened its file.");
             Assert.That(decoder.Peak, Is.LessThanOrEqualTo(MediaCheck.MaxDecoders));
         }
@@ -2641,6 +2738,7 @@ public sealed class ExportSourceValidatorTests
         }
         ExportSourceValidator.ExportSourceCheck result = await first.WaitAsync(TestLimits.Hang);
         Assert.That(result.Unopenable, Is.Empty);
+        Assert.That(decoder.OpenCount, Is.EqualTo(sources.Length), "The cancelled check opened its file.");
     }
 
     [Test]
@@ -2671,6 +2769,23 @@ public sealed class ExportSourceValidatorTests
         ExportSourceValidator.ExportSourceCheck result = await check.WaitAsync(TestLimits.Hang);
         Assert.That(result.Unopenable, Is.Empty);
     }
+
+    // Until the work has ended, whether it was cancelled or had all it needed before that.
+    private static async Task WaitForEndAsync(Task work)
+    {
+        try
+        {
+            await work.WaitAsync(TestLimits.Hang);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    // The work of a check goes on after a cancelled caller has stopped waiting for it, and only its end says what it opened.
+    private static async Task WaitForChecksToEndAsync(int stillRunning = 0)
+        => Assert.That(await TestLimits.UntilAsync(() => ExportSourceValidator.RunningChecksForTest == stillRunning), Is.True,
+            "The work of a check did not end.");
 
     private ExportSourceValidator.ExportSourceFile[] CreateLimitSources(int count)
     {

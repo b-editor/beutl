@@ -60,6 +60,11 @@ internal static class MediaCheck
         return Finish(decoders, key, opened, opened.IsOpen && opened.Has(streams), failure);
     }
 
+    // Whether IsOpenableForExportAsync has nothing to open of the file as it is now.
+    internal static bool IsRemembered(DecoderRegistry decoders, string file, MediaMode streams)
+        => (!streams.HasFlag(MediaMode.Video) || Lookup(KeyFor(decoders, file, MediaMode.Video)) is not null)
+            && (!streams.HasFlag(MediaMode.Audio) || Lookup(KeyFor(decoders, file, MediaMode.Audio)) is not null);
+
     // Each element reads its stream independently. Different decoders may supply the picture and the sound.
     internal static async ValueTask<bool> IsOpenableForExportAsync(
         DecoderRegistry decoders, string file, MediaMode streams, CancellationToken cancellationToken)

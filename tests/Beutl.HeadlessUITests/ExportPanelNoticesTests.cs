@@ -590,12 +590,14 @@ public sealed class ExportPanelNoticesTests
             gate.Release();
             await old.WaitAsync(TestLimits.Hang);
             await harness.SettleAsync();
+            await WaitForChecksToEndAsync();
 
             Assert.That(gate.OpenCount, Is.EqualTo(4), "The replaced check kept opening files.");
         }
         finally
         {
             gate.Release();
+            await WaitForChecksToEndAsync();
             TestShell.Decoders.Unregister(gate);
         }
     }
@@ -611,12 +613,14 @@ public sealed class ExportPanelNoticesTests
             harness.Panel.Close();
             gate.Release();
             await old.WaitAsync(TestLimits.Hang);
+            await WaitForChecksToEndAsync();
 
             Assert.That(gate.OpenCount, Is.EqualTo(4), "The check of the closed panel kept opening files.");
         }
         finally
         {
             gate.Release();
+            await WaitForChecksToEndAsync();
             TestShell.Decoders.Unregister(gate);
         }
     }
@@ -632,12 +636,14 @@ public sealed class ExportPanelNoticesTests
             harness.Panel.Close();
             gate.Release();
             await old.WaitAsync(TestLimits.Hang);
+            await WaitForChecksToEndAsync();
 
             Assert.That(gate.OpenCount, Is.EqualTo(4), "The check of the closed panel kept opening refused files.");
         }
         finally
         {
             gate.Release();
+            await WaitForChecksToEndAsync();
             TestShell.Decoders.Unregister(gate);
         }
     }
@@ -672,6 +678,227 @@ public sealed class ExportPanelNoticesTests
         {
             gate.Release();
             TestShell.Decoders.Unregister(gate);
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(1)]
+    [TestCase(6)]
+    public async Task A_panel_opened_again_keeps_the_export_off_while_it_checks_new_sounds(int added)
+    {
+        var decoder = new HoldingDecoder();
+        TestShell.Decoders.Register(decoder);
+        try
+        {
+            using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync($"notice-reopen-added-{added}", seconds: 2, filled: 0);
+            await AddSourcesAndSettleAsync(harness, [WriteSound(harness, "before.holdgate", "good")], video: false);
+            Assert.That(harness.Panel.CanExport.Value, Is.True, "The first check passed.");
+
+            harness.Panel.Close();
+            // The last of them in the order of their paths cannot be opened.
+            for (int i = 0; i < added; i++)
+                await AddSoundAsync(harness, WriteSound(harness, $"n{i}.holdgate", i == added - 1 ? "bad" : "good"), layer: i + 1);
+            await harness.Editor.WaitForMissingMediaAsync();
+
+            decoder.Hold();
+            harness.Panel.Toggle();
+            await WaitUntilOpeningAsync();
+            Assert.That(harness.Panel.CanExport.Value, Is.False, "The export was on while a new file was checked.");
+
+            decoder.Release();
+            await harness.SettleAsync();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(harness.Panel.CanExport.Value, Is.False);
+                Assert.That(harness.Notices, Is.EqualTo(new[] { string.Format(ExportStrings.UnopenableMedia, $"n{added - 1}.holdgate") }));
+            }
+        }
+        finally
+        {
+            decoder.Release();
+            await WaitForChecksToEndAsync();
+            TestShell.Decoders.Unregister(decoder);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_sound_added_while_the_panel_is_open_keeps_the_export_off_while_it_is_checked()
+    {
+        var decoder = new HoldingDecoder();
+        TestShell.Decoders.Register(decoder);
+        try
+        {
+            using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-added-open", seconds: 2, filled: 0);
+            await AddSourcesAndSettleAsync(harness, [WriteSound(harness, "before.holdgate", "good")], video: false);
+            Assert.That(harness.Panel.CanExport.Value, Is.True, "The first check passed.");
+
+            decoder.Hold();
+            await AddSoundAsync(harness, WriteSound(harness, "after.holdgate", "bad"), layer: 1);
+            await WaitUntilOpeningAsync();
+            Assert.That(harness.Panel.CanExport.Value, Is.False, "The export was on while a new file was checked.");
+
+            decoder.Release();
+            await harness.SettleAsync();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(harness.Panel.CanExport.Value, Is.False);
+                Assert.That(harness.Notices, Is.EqualTo(new[] { string.Format(ExportStrings.UnopenableMedia, "after.holdgate") }));
+            }
+        }
+        finally
+        {
+            decoder.Release();
+            await WaitForChecksToEndAsync();
+            TestShell.Decoders.Unregister(decoder);
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_file_replaced_while_the_panel_is_closed_is_checked_before_the_export_is_on(bool becomesBad)
+    {
+        var decoder = new HoldingDecoder();
+        TestShell.Decoders.Register(decoder);
+        try
+        {
+            using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync($"notice-replaced-{becomesBad}", seconds: 2, filled: 0);
+            string file = WriteSound(harness, "sound.holdgate", becomesBad ? "good" : "bad");
+            await AddSourcesAndSettleAsync(harness, [file], video: false);
+            Assert.That(harness.Panel.CanExport.Value, Is.EqualTo(becomesBad));
+
+            harness.Panel.Close();
+            File.WriteAllText(file, becomesBad ? "bad" : "good");
+            decoder.Hold();
+            harness.Panel.Toggle();
+            await WaitUntilOpeningAsync();
+            Assert.That(harness.Panel.CanExport.Value, Is.False, "The export was on while a replaced file was checked.");
+
+            decoder.Release();
+            await harness.SettleAsync();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(harness.Panel.CanExport.Value, Is.EqualTo(!becomesBad));
+                Assert.That(harness.Notices, Is.EqualTo(becomesBad
+                    ? [string.Format(ExportStrings.UnopenableMedia, "sound.holdgate")]
+                    : Array.Empty<string>()));
+            }
+        }
+        finally
+        {
+            decoder.Release();
+            await WaitForChecksToEndAsync();
+            TestShell.Decoders.Unregister(decoder);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_panel_opened_again_during_a_check_keeps_the_export_off_until_the_same_file_is_checked()
+    {
+        var decoder = new HoldingDecoder();
+        TestShell.Decoders.Register(decoder);
+        try
+        {
+            using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-reopen-checking", seconds: 2, filled: 0);
+            await AddSourcesAndSettleAsync(harness, [WriteSound(harness, "before.holdgate", "good")], video: false);
+            harness.Panel.Close();
+            await AddSoundAsync(harness, WriteSound(harness, "after.holdgate", "good"), layer: 1);
+            await harness.Editor.WaitForMissingMediaAsync();
+
+            decoder.Hold();
+            harness.Panel.Toggle();
+            await WaitUntilOpeningAsync();
+            // The check of the closed panel still opens the file, and the next one waits for it.
+            harness.Panel.Close();
+            harness.Panel.Toggle();
+            await HeadlessTestHelpers.WaitUntilAsync(() => MediaCheck.WaitingForOpeningForTest > 0, TestLimits.Hang,
+                "The second check did not wait for the file.");
+            Assert.That(harness.Panel.CanExport.Value, Is.False, "The export was on while a new file was checked.");
+
+            decoder.Release();
+            await harness.SettleAsync();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(harness.Panel.CanExport.Value, Is.True);
+                Assert.That(harness.Notices, Is.Empty);
+            }
+        }
+        finally
+        {
+            decoder.Release();
+            await WaitForChecksToEndAsync();
+            TestShell.Decoders.Unregister(decoder);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_export_stays_on_while_files_that_opened_before_are_checked_again()
+    {
+        TestShell.EnsureDecoder<WaveDecoderInfo>();
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-remembered", seconds: 2, filled: 0);
+        string file = harness.PathOf("good.wav");
+        WriteWave(file);
+        await AddSourcesAndSettleAsync(harness, [file], video: false);
+        Assert.That(harness.Panel.CanExport.Value, Is.True);
+
+        var seen = new List<bool>();
+        using IDisposable watching = harness.Panel.CanExport.Subscribe(seen.Add);
+        harness.Panel.Close();
+        harness.Panel.Toggle();
+        await harness.SettleAsync();
+        harness.Panel.RangeEnd.Value = 0.9;
+        await harness.SettleAsync();
+        int version = harness.Panel.SceneVersion.Value;
+        await TestShell.AddElementAsync(harness.Editor, () => new RectShape { Width = { Value = 200 }, Height = { Value = 100 } },
+            MediaTime.Zero, MediaTime.FromSeconds(2), layer: 1);
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.SceneVersion.Value > version, TestLimits.Hang);
+        await harness.SettleAsync();
+
+        Assert.That(seen, Is.EqualTo(new[] { true }), "The export went off and on again.");
+    }
+
+    private static string WriteSound(ExportPanelHarness harness, string name, string content)
+    {
+        string path = harness.PathOf(name);
+        File.WriteAllText(path, content);
+        return path;
+    }
+
+    private static Task<ElementAddResult> AddSoundAsync(ExportPanelHarness harness, string path, int layer)
+        => TestShell.AddElementAsync(harness.Editor, () => MissingSound(path), MediaTime.Zero, MediaTime.FromSeconds(2), layer: layer);
+
+    // Until a check opens a file.
+    private static Task WaitUntilOpeningAsync()
+        => HeadlessTestHelpers.WaitUntilAsync(() => MediaCheck.FreePlacesForTest < MediaCheck.MaxDecoders, TestLimits.Hang,
+            "No check opened a file.");
+
+    // The work of a check goes on after the panel has stopped waiting for it, and only its end says what it opens.
+    private static Task WaitForChecksToEndAsync()
+        => HeadlessTestHelpers.WaitUntilAsync(() => ExportSourceValidator.RunningChecksForTest == 0, TestLimits.Hang,
+            "The checks did not end.");
+
+    // Reads its sound files, but not those that say "bad". While it is held, openings wait.
+    private sealed class HoldingDecoder : IDecoderInfo
+    {
+        private readonly ManualResetEventSlim _gate = new(true);
+
+        public string Name => nameof(HoldingDecoder);
+
+        public IEnumerable<string> VideoExtensions() => [];
+
+        public IEnumerable<string> AudioExtensions() => [".holdgate"];
+
+        public void Hold() => _gate.Reset();
+
+        public void Release() => _gate.Set();
+
+        public MediaReader? Open(string file, MediaOptions options)
+        {
+            // File thumbnails probe in the background, as files enter the scene.
+            if (options.IsBackground) return null;
+
+            if (!_gate.Wait(TestLimits.Hang)) throw new TimeoutException("The holding decoder was not released.");
+            return File.ReadAllText(file) == "bad" ? null : new CancelGateReader();
         }
     }
 

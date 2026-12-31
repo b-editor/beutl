@@ -270,6 +270,19 @@ internal sealed partial class ExportPanelViewModel
             return false;
         }
 
+        TimeRange range = ExportRange.From(Scene, ExportedRange);
+        IReadOnlyList<ExportSourceValidator.ExportSourceFile> sources = ExportSourceValidator.CollectFileSources(
+            Scene, range, controller.IsVideoEnabled, controller.IsAudioEnabled, controller.VideoSettings.FrameRate.Value);
+        double? bytes = EstimateBytes(controller);
+        DecoderRegistry? decoders = IsExportedHere ? _editor.GetRequiredService<DecoderRegistry>() : null;
+        // While a file that has not been found to open is checked, the export waits, as it does for the first check.
+        if (decoders is not null && await ExportSourceValidator.HasFilesToOpenAsync(sources, decoders, cancellationToken))
+        {
+            // A newer check, or closing the panel, has taken over.
+            cancellationToken.ThrowIfCancellationRequested();
+            CanExport.Value = false;
+        }
+
         // These are about the graphics card and the FFmpeg of this computer. Another one is asked for its own.
         if (IsExportedHere && draft.SupersampleWarning.Value is { } tooLarge) Refuse(tooLarge);
         if (IsExportedHere && draft.SelectedEncoder.Value is FFmpegControlledEncodingExtension && FFmpeg is { } installer
@@ -280,11 +293,6 @@ internal sealed partial class ExportPanelViewModel
             canExport = false;
         }
 
-        TimeRange range = ExportRange.From(Scene, ExportedRange);
-        IReadOnlyList<ExportSourceValidator.ExportSourceFile> sources = ExportSourceValidator.CollectFileSources(
-            Scene, range, controller.IsVideoEnabled, controller.IsAudioEnabled, controller.VideoSettings.FrameRate.Value);
-        double? bytes = EstimateBytes(controller);
-        DecoderRegistry? decoders = IsExportedHere ? _editor.GetRequiredService<DecoderRegistry>() : null;
         ExportSourceValidator.ExportSourceCheck check = await ExportSourceValidator.CheckSourcesAsync(sources, decoders, cancellationToken);
         (bool exists, long? free) = await Task.Run(
             () => (File.Exists(file), GetFreeSpace(Path.GetDirectoryName(file))), cancellationToken);
