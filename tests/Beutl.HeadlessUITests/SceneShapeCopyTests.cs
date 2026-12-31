@@ -21,7 +21,9 @@ using Beutl.Media.Decoding;
 using Beutl.Media.Pixel;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.RuntimeComponents;
 using Beutl.Testing.Headless;
+using Beutl.UnitTests.Core.RuntimeComponents;
 using Beutl.ViewModels;
 using Beutl.Views;
 using FluentAvalonia.UI.Controls;
@@ -111,6 +113,7 @@ public sealed class SceneShapeCopyTests
             Assert.That(Translate(host.Video).X.Value, Is.EqualTo((0.5f - s_small.CenterX) * 1920 * (1920 / 1080f)).Within(1));
             Assert.That(host.Editor.GetRequiredService<IEditorSelection>().SelectedElements, Is.EqualTo(new[] { host.Element }));
             Assert.That(host.Session.FindPeople(host.Element, MediaTime.Zero), Has.Count.EqualTo(1));
+            Assert.That(host.Session.FindPeople(host.Element, host.Element.Range.End), Is.Empty, "The frame does not show the picture any more.");
         });
 
         host.Element.IsLocked.Value = true;
@@ -118,6 +121,66 @@ public sealed class SceneShapeCopyTests
         host.Element.IsLocked.Value = false;
         Translate(host.Video).X.Value += 10;
         Assert.That(host.Session.FindPeople(host.Element, MediaTime.Zero), Is.Empty, "What was moved by hand is not replaced.");
+    }
+
+    [AvaloniaTest]
+    public async Task The_frame_only_view_ends_the_choice_and_brings_back_the_zoom_from_before_it()
+    {
+        using Host host = await Host.CreateAsync("shape-frame-only", [s_large, s_small], upright: true);
+        FitSubjectButton button = await host.WaitForButtonAsync();
+        host.Choose(button, FramingWay.WhenNeeded);
+        await host.Session.Running;
+        Matrix zoomed = Matrix.CreateScale(2, 2) * Matrix.CreateTranslation(30, 20);
+        host.Editor.Player.FrameMatrix.Value = zoomed;
+        host.Choose(button, "PickPerson");
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Editor.Player.FrameMatrix.Value.M11, Is.LessThan(1), "small enough for all of the picture");
+
+        host.Editor.Player.SetFrameOnlyView(true);
+        HeadlessTestHelpers.Render(3);
+        Assert.That((host.Session.Picking.Value, host.Editor.Player.FrameMatrix.Value), Is.EqualTo(((Element?)null, Matrix.Identity)));
+        host.Editor.Player.SetFrameOnlyView(false);
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(host.Editor.Player.FrameMatrix.Value, Is.EqualTo(zoomed));
+    }
+
+    [AvaloniaTest]
+    public async Task A_picture_that_is_moved_during_the_download_stays_there()
+    {
+        using Host host = await Host.CreateAsync("shape-download", [s_large], upright: true);
+        string home = Directory.CreateTempSubdirectory("beutl-people-").FullName;
+        try
+        {
+            // ONNX Runtime is there, and the models are not.
+            using var components = new RuntimeComponentManager(home, static () => new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded.")));
+            var runtime = new OnnxRuntimeComponent(home, new OnnxRuntimeDistribution("1", "test", []));
+            string library = Directory.CreateDirectory(Path.Combine(HomeLayout.GetPath(home, HomeLayout.OnnxRuntime), "1-test")).FullName;
+            File.WriteAllText(Path.Combine(library, OnnxRuntimeLibrary.LibraryName), "");
+            File.WriteAllText(Path.Combine(library, OnnxRuntimeComponent.MarkerName), "{}");
+            components.Register(runtime);
+            var downloaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var model = new FakeComponent(Path.Combine(home, "models")) { Installing = (_, token) => downloaded.Task.WaitAsync(token) };
+            var installation = ModelInstallation.Create(components, model, modelSize: 1, () => model.IsInstalled ? model.Directory : null);
+            using var people = new PeopleFinder(static () => TestShell.Decoders, installation, static () => new Detector([s_large]));
+            using var session = new SubjectFramingSession(host.Editor, people);
+
+            session.Start([host.Element], FramingWay.WhenNeeded);
+            Assert.That(session.Status.Value?.State, Is.EqualTo(FramingState.Downloading));
+            Translate(host.Video).X.Value = 123;
+            downloaded.SetResult();
+            await session.Running;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Translate(host.Video).X.Value, Is.EqualTo(123));
+                Assert.That(session.Status.Value, Is.Null);
+            });
+        }
+        finally
+        {
+            Directory.Delete(home, recursive: true);
+        }
     }
 
     [AvaloniaTest]

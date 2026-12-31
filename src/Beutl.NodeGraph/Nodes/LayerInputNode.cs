@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
+using Beutl.NodeGraph.Nodes.Group;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -21,21 +22,27 @@ public partial class LayerInputNode : GraphNode, IDynamicPortNode
     {
         public LayerInputPort()
         {
-            Connections.Attached += conn =>
+            Connections.Attached += connection => GroupPortLabel.Restore(this, FindInner(connection));
+            Name.ValueChanged += (_, _) =>
             {
-                if (conn is { Value.Input.Value.Value: InputPort<T> inputNodePort })
-                {
-                    Name.Value = inputNodePort.Name.Value;
-                    ReflectDisplay(inputNodePort.Display.Value);
-                }
+                GroupPortLabel.Update(this, Connections.Select(FindInner));
+                ReflectDisplay(Display.Value);
             };
+            Display.ValueChanged += (_, _) => ReflectDisplay(Display.Value);
         }
 
+        public override void NotifyConnected(Connection connection)
+        {
+            base.NotifyConnected(connection);
+            GroupPortLabel.Take(this, FindInner(connection));
+        }
+
+        private static InputPort<T>? FindInner(Reference<Connection> connection) => connection.Value?.Input.Value.Value as InputPort<T>;
+
+        // The property panel shows the value with the same name as the graph.
         private void ReflectDisplay(DisplayAttribute? display)
         {
-            Display.Value = display;
-
-            if (display?.GetName() is { } name)
+            if ((display?.GetName() ?? Name.Value) is { Length: > 0 } name)
             {
                 PropertyAdapter?.DisplayName = name;
             }

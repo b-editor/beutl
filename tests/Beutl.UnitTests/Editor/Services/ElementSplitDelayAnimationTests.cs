@@ -399,6 +399,62 @@ public sealed class ElementSplitDelayAnimationTests
         Assert.That(failures, Is.Empty, string.Join(Environment.NewLine, failures.Take(12)));
     }
 
+    // #6763: a brush that follows a video of another element, which has not begun yet, starts there with that video, as it
+    // does in the uncut element.
+    [Test]
+    public void Split_DelayedBrushThatFollowsALaterElement_ReadsWhatTheUncutElementRead()
+    {
+        Sources sources = CreateSources();
+        var failures = new List<string>();
+        double[][] cutSets = [[0.8], [0.5, 1.25]];
+        static DrawableTimeController Wait() => new() { OffsetPosition = { Value = MediaTime.FromSeconds(-0.5) } };
+        static DrawableTimeController Rate() => new() { FrameRate = { Value = 8 } };
+        (string Name, Func<DrawableTimeController[]> Create)[] controllers =
+        [
+            ("wait", () => [Wait()]),
+            ("frame rate", () => [Rate()]),
+            ("wait with a range", () =>
+            {
+                DrawableTimeController controller = Wait();
+                controller.AdjustTimeRange.Value = true;
+                return [controller];
+            }),
+            ("nested", () => [Wait(), Rate()]),
+        ];
+        foreach ((string name, Func<DrawableTimeController[]> create) in controllers)
+        {
+            foreach (float delay in new[] { -400f, -200f, 0f, 200f, 400f })
+            {
+                SourceVideo later = NewVideo(sources.Long, keyed: false);
+                _harness.AddElement(MediaTime.FromSeconds(2.2), s_length, zIndex: 1).AddObject(later);
+                var follower = new DrawableTimeController { AdjustTimeRange = { Value = true } };
+                follower.Target.Expression = Expression.CreateReference<Drawable>(later.Id.Value);
+                Element element = _harness.AddElement(s_start, s_length);
+                element.AddObject(new SourceVideo
+                {
+                    Source = { Value = sources.Long },
+                    FilterEffect = { Value = Delayed(delay, DelayAnimationMode.PerStep, follower) },
+                });
+                foreach (DrawableTimeController controller in create()) element.AddObject(controller);
+                _harness.History.Commit("Setup");
+                var value = new Case("video 100", 0, false, delay, DelayAnimationMode.PerStep, Placement.Direct, true);
+                MediaTime[] times = SampleTimes(value, cutSets);
+                double[][] uncut = ReadParts(times);
+                foreach (double[] cuts in cutSets)
+                {
+                    Cut(element, cuts);
+                    AddDifference(failures, $"{name}, delay {delay}, cuts={string.Join('/', cuts)}", times, uncut, ReadParts(times));
+                    foreach (double _ in cuts) _harness.History.Undo();
+                    Assert.That(_harness.Scene.Children, Has.Count.EqualTo(2));
+                }
+
+                Clear();
+            }
+        }
+
+        Assert.That(failures, Is.Empty, string.Join(Environment.NewLine, failures));
+    }
+
     [Test]
     public void Split_OnlyTheBackPieceSavesTheHistory()
     {
@@ -745,8 +801,11 @@ public sealed class ElementSplitDelayAnimationTests
     // The drawable on screen that applies a Delay Animation, through a time controller.
     private static Drawable.Resource FindHost(CompositionFrame frame)
         => frame.Objects.OfType<Drawable.Resource>()
-            .Select(drawable => drawable is DrawableTimeController.Resource controller ? controller.Target! : drawable)
+            .Select(Unwrap)
             .Single(drawable => FindDelay(drawable.FilterEffect) != null);
+
+    private static Drawable.Resource Unwrap(Drawable.Resource drawable)
+        => drawable is DrawableTimeController.Resource { Target: { } target } ? Unwrap(target) : drawable;
 
     private static DelayAnimationEffect.Resource? FindDelay(FilterEffect.Resource? effect) => effect switch
     {
@@ -764,6 +823,9 @@ public sealed class ElementSplitDelayAnimationTests
             SourceVideo.Resource video => (video.RequestedPosition + video.OffsetPosition).ToSeconds(),
             DrawablePresenter.Resource { Target: SourceVideo.Resource video }
                 => (video.RequestedPosition + video.OffsetPosition).ToSeconds(),
+            DrawableTimeController.Resource controller => controller.Target is SourceVideo.Resource video
+                ? (video.RequestedPosition + video.OffsetPosition).ToSeconds()
+                : double.NaN,
             SceneDrawable.Resource scene => scene.Frame is { } frame ? frame.Time.Start.ToSeconds() : double.NaN,
             var other => throw new InvalidOperationException($"Unexpected brush drawable {other?.GetType().Name}."),
         };

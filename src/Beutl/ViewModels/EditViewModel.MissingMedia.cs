@@ -83,15 +83,18 @@ public sealed partial class EditViewModel : IMediaRepairHost
                     MediaRepairCancellationToken, revalidateExisting: false);
                 if (_disposed) return;
                 if (_missingMediaScanRequested) continue;
-                missing = LeaveOutArriving(await PullMissingSharedMediaFoldersAsync(LeaveOutArriving(missing), MediaRepairCancellationToken));
+                IReadOnlySet<string> present = await FindPresentSharedMediaFoldersAsync(missing);
+                if (_disposed) return;
+                if (_missingMediaScanRequested) continue;
+                missing = LeaveOutArriving(await PullMissingSharedMediaFoldersAsync(LeaveOutArriving(missing), present, MediaRepairCancellationToken));
 
                 // Those that are on their way are not lost, and the timeline says how far they are.
                 IReadOnlyList<MissingMedia> LeaveOutArriving(IReadOnlyList<MissingMedia> media) => arriving is not { Count: > 0 } ? media
                     : [.. media.Where(item => item.ExpectedUri is not { IsFile: true } uri || !arriving.ContainsKey(Path.GetFullPath(uri.LocalPath)))];
                 if (_disposed) return;
                 if (_missingMediaScanRequested) continue;
-                EditorService.ClosePresentSharedMediaFolderNotices();
-                IReadOnlyList<MissingMediaFolder> absentFolders = _missingMediaDetector.FindMissingFolders(Scene, missing);
+                EditorService.ClosePresentSharedMediaFolderNotices(present.Contains);
+                IReadOnlyList<MissingMediaFolder> absentFolders = _missingMediaDetector.FindMissingFolders(Scene, missing, present.Contains);
                 foreach (MissingMediaFolder folder in absentFolders)
                     ShowSharedMediaFolderNotification(folder);
                 int count = missing.Count - absentFolders.Sum(folder => folder.Missing.Count);
@@ -108,8 +111,25 @@ public sealed partial class EditViewModel : IMediaRepairHost
         catch (Exception ex) { _logger.LogWarning(ex, "Could not check missing media."); }
     }
 
+    // Which of the shared media folders of the missing files, and of the open notices, are there. This runs each time the user comes back to
+    // Beutl, and one on a network drive that does not answer takes long, so each is looked for once and off the UI thread.
+    private async Task<IReadOnlySet<string>> FindPresentSharedMediaFoldersAsync(IReadOnlyList<MissingMedia> missing)
+    {
+        SharedMediaFolders folders = Scene.FindHierarchicalParent<Project>()?.SharedMediaFolders ?? SharedMediaFolders.Default;
+        var locations = EditorService.GetNoticedSharedMediaFolders().ToHashSet(StringComparer.Ordinal);
+        foreach (MissingMedia media in missing)
+        {
+            if (media.ExpectedUri is { IsFile: true } uri && folders.TryGetFolder(uri.LocalPath, out _, out string? location))
+                locations.Add(location);
+        }
+
+        return locations.Count == 0 ? locations
+            : await Task.Run(() => locations.Where(Directory.Exists).ToHashSet(StringComparer.Ordinal), MediaRepairCancellationToken);
+    }
+
     private async Task<IReadOnlyList<MissingMedia>> PullMissingSharedMediaFoldersAsync(
         IReadOnlyList<MissingMedia> missing,
+        IReadOnlySet<string> present,
         CancellationToken cancellationToken)
     {
         if (EditorService.AppServices.GetService<SharedMediaRepositoryService>() is not { } service)
@@ -131,7 +151,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 continue;
             if (!project.SharedMediaFolders.TryGetFolder(path, out _, out string? location))
                 continue;
-            if (!Directory.Exists(location))
+            if (!present.Contains(location))
                 continue;
             // A folder that holds the project is the project's own repository unless the project has one of its own inside
             // it. Only the project's pull changes its own repository, as a push leaves that repository to the project too.

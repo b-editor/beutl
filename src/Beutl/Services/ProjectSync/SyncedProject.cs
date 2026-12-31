@@ -139,6 +139,13 @@ internal sealed record SyncedProject(Guid Id, string Copy, string Name, string? 
     // A time, as a change of the project counts (ProjectChanges).
     public SyncedProject WithMessageFiles() => this with { MessageFilesStamp = Math.Max((MessageFilesStamp ?? 0) + 1, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) };
 
+    // What was in the files of messages when they were last at their places, which are not in the folder of the project.
+    public IReadOnlyDictionary<string, RemoteContent> Sent { get; init; } = new Dictionary<string, RemoteContent>();
+
+    public SyncedProject WithSent(IReadOnlyDictionary<string, RemoteContent> files)
+        => files.All(file => Sent.GetValueOrDefault(file.Key) == file.Value) ? this
+            : this with { Sent = files.Concat(Sent).DistinctBy(file => file.Key, SyncedFiles.PathComparer).ToDictionary(SyncedFiles.PathComparer) };
+
     // What the computers with the copies are called, as far as anybody has said so.
     public IReadOnlyDictionary<string, string> Computers { get; init; } = new Dictionary<string, string>();
 

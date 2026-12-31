@@ -23,10 +23,13 @@ internal sealed partial class ProjectSynchronizer
     private static readonly TimeSpan s_placeInterval = TimeSpan.FromSeconds(2);
 
     // What a linked computer may get of a project. first are the documents, and what comes with them: the other computer needs those before
-    // it can go on. Done is how much of the files it has got since then.
-    private sealed class Offer(IDisposable contents, IReadOnlyList<RemoteContentFile> first, IReadOnlyDictionary<string, long> changes) : IDisposable
+    // it can go on. sent are the files of messages. Done is how much of the files it has got since then.
+    private sealed class Offer(
+        IDisposable contents, IReadOnlyList<RemoteContentFile> first, IReadOnlyList<RemoteContentFile> sent, IReadOnlyDictionary<string, long> changes) : IDisposable
     {
         private readonly HashSet<string> _left = [.. first.Where(file => file.Content.Size <= MaxBytesAtOnce).Select(file => file.Content.Sha256)];
+
+        public IReadOnlyList<RemoteContentFile> Sent => sent;
 
         // Of the version.
         public IReadOnlyDictionary<string, long> Changes => changes;
@@ -348,10 +351,17 @@ internal sealed partial class ProjectSynchronizer
                 sent = threads.Files;
             }
 
+            // The other computer can still be about to ask for the files of messages that it was told of before. It has the threads by now, which
+            // come with their files only once.
+            lock (_gate)
+            {
+                if (entry.Offers.TryGetValue(computer, out Offer? told)) sent = [.. sent.Concat(told.Sent).DistinctBy(content => content.Content.Sha256)];
+            }
+
             RemoteContentFile[] first = [new(version, path), .. new[] { commits, transcripts }.OfType<RemoteContentFile>()];
             Offer? offer = null;
             offer = new Offer(
-                _host.OfferContents(computer, [.. first, .. reading.Files, .. media, .. sent], (sha256, there) => Serve(entry, offer, sha256, there)), first, info.Changes);
+                _host.OfferContents(computer, [.. first, .. reading.Files, .. media, .. sent], (sha256, there) => Serve(entry, offer, sha256, there)), first, sent, info.Changes);
             Offer? before;
             lock (_gate)
             {

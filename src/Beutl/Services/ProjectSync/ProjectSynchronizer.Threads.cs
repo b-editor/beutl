@@ -20,13 +20,15 @@ internal sealed partial class ProjectSynchronizer
     // ---- as they are here
 
     // Counts a change for each thread that is not as it was the last time. Under entry.Files.
-    private async Task<IReadOnlyDictionary<Guid, SyncedThread>> LookAtThreadsAsync(SyncedProject info, CancellationToken cancellationToken)
+    private async Task<IReadOnlyDictionary<Guid, SyncedThread>> LookAtThreadsAsync(Entry entry, CancellationToken cancellationToken)
     {
+        SyncedProject info = entry.Info;
         if (_services.Threads is not { } store || info.File is not { } file) return info.Threads;
 
         try
         {
             var threads = new Dictionary<Guid, SyncedThread>();
+            var sent = new Dictionary<string, RemoteContent>(SyncedFiles.PathComparer);
             foreach ((AgentThreadMetadata thread, string written) in await store.ListStampsAsync(file, cancellationToken).ConfigureAwait(false))
             {
                 SyncedThread? known = info.Threads.GetValueOrDefault(thread.Id);
@@ -40,7 +42,7 @@ internal sealed partial class ProjectSynchronizer
                     continue;
                 }
 
-                (SharedThread read, _, _, _) = await ReadThreadAsync(store, info, thread, cancellationToken).ConfigureAwait(false);
+                (SharedThread read, _, _, _) = await ReadThreadAsync(store, info, thread, cancellationToken, sent).ConfigureAwait(false);
                 string hash = read.State.Hash;
                 threads[thread.Id] = known is { IsDeleted: false } && (known.Read == hash || known.Read.Length == 0)
                     ? known with { Read = hash, Stamp = stamp }
@@ -49,6 +51,7 @@ internal sealed partial class ProjectSynchronizer
 
             foreach ((Guid id, SyncedThread known) in info.Threads.Where(known => !threads.ContainsKey(known.Key)))
                 threads[id] = known.IsDeleted ? known : new SyncedThread(known.Origin, info.Copy, ProjectChanges.Add(known.Changes, info.Copy), "");
+            Change(entry, project => project.WithSent(sent));
             return threads;
         }
         catch (Exception ex) when (IsThreadFailure(ex))
@@ -62,9 +65,11 @@ internal sealed partial class ProjectSynchronizer
         => first.Count == second.Count && first.All(thread => second.GetValueOrDefault(thread.Key) == thread.Value);
 
     // The thread as every computer has it, with the files of its messages by the hashes of their contents, and with the names that they have here.
-    // Files are those that can be given from here. Expected are those that are not here: still on their way, or not to be had so far.
+    // Files are those that can be given from here. Expected are those that are not here: still on their way, or not to be had so far. sent takes
+    // what is in each file that is here, also where two have the same in them.
     private async Task<(SharedThread Thread, IReadOnlyDictionary<string, RemoteContentFile> Files, IReadOnlyCollection<RemoteContentFile> Expected,
-        IReadOnlyCollection<string> Names)> ReadThreadAsync(AgentThreadStore store, SyncedProject info, AgentThreadMetadata thread, CancellationToken cancellationToken)
+        IReadOnlyCollection<string> Names)> ReadThreadAsync(AgentThreadStore store, SyncedProject info, AgentThreadMetadata thread, CancellationToken cancellationToken,
+        Dictionary<string, RemoteContent>? sent = null)
     {
         string file = info.File!;
         string transcript = AgentSharedTranscript.Create(await store.ReadLinesAsync(file, thread.Id, cancellationToken).ConfigureAwait(false));
@@ -83,6 +88,7 @@ internal sealed partial class ProjectSynchronizer
             {
                 names[path] = GetName(content, place);
                 files[content.Sha256] = new RemoteContentFile(content, place);
+                sent?[place] = content;
             }
             else if (FindExpected(info, place) is { } awaited)
             {
@@ -110,10 +116,11 @@ internal sealed partial class ProjectSynchronizer
         }
     }
 
-    // The contents of a file of a message that is not at its place, when it is to come there from a computer or did not come from one.
+    // The contents of a file of a message that is not at its place, when it is to come there from a computer or did not come from one, or when
+    // it was there before. Others can have it, and would lose it with another name.
     private static RemoteContent? FindExpected(SyncedProject info, string place)
         => info.Partners.Values.Select(partner => partner.Media.GetValueOrDefault(place) ?? partner.Missed.GetValueOrDefault(place)?.Content)
-            .FirstOrDefault(content => content is not null);
+            .FirstOrDefault(content => content is not null) ?? info.Sent.GetValueOrDefault(place);
 
     // What a file of a message is called where it has come from another computer. The type is its extension.
     private static string GetArrivedName(RemoteContent content, string type)
@@ -257,7 +264,7 @@ internal sealed partial class ProjectSynchronizer
 
     private async Task MergeThreadsAsync(Entry entry, RemotePublicKey computer, AgentThreadStore store, string file, RemoteComputerProjectThreads theirs)
     {
-        IReadOnlyDictionary<Guid, SyncedThread> here = await LookAtThreadsAsync(entry.Info, _closing.Token).ConfigureAwait(false);
+        IReadOnlyDictionary<Guid, SyncedThread> here = await LookAtThreadsAsync(entry, _closing.Token).ConfigureAwait(false);
         Dictionary<Guid, AgentThreadMetadata> all = (await store.ListAsync(file, _closing.Token).ConfigureAwait(false)).ToDictionary(thread => thread.Id);
         var sent = new Dictionary<string, RemoteContentFile>(StringComparer.Ordinal);
         var own = new HashSet<string>(StringComparer.Ordinal);
@@ -302,7 +309,7 @@ internal sealed partial class ProjectSynchronizer
             return (project with { Threads = threads, Computers = computers }).With(computer.Value, partner => partner.WithMedia(coming));
         });
         // What they are read as from now on is what they are.
-        IReadOnlyDictionary<Guid, SyncedThread> after = await LookAtThreadsAsync(entry.Info, _closing.Token).ConfigureAwait(false);
+        IReadOnlyDictionary<Guid, SyncedThread> after = await LookAtThreadsAsync(entry, _closing.Token).ConfigureAwait(false);
         Change(entry, project => project with { Threads = after });
         WakeForMissed(entry);
 

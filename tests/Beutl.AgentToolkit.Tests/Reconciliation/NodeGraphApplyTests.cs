@@ -484,8 +484,6 @@ public sealed class NodeGraphApplyTests
             }
         }
 
-        // Opening a file also gives the loop's own port the link of an input led out with its name, so that link goes first.
-        if (((IInputPort)led).Connection.Value.Value is { } link) GraphOf(scene).Disconnect(link);
         CoreSerializer.StoreToUri(scene, scene.Uri!);
         AssertGraph(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!),
             CoreSerializer.SerializeToJsonObject(GraphOf(scene)), "reopened");

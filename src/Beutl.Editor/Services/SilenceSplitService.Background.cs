@@ -156,7 +156,7 @@ internal sealed partial class SilenceSplitService
                 if (!originals.Contains(original)) continue;
                 // The cuts were made on the copy. As after a cut here, a shortened original's effects keep how far it ran.
                 if (copy.Length.Value < original.Length.Value)
-                    foreach (var effect in ElementStructureService.OwnedSplittables(original).OfType<IUncutEndInput>())
+                    foreach (var effect in ElementStructureService.OwnedSplittables(original, withSceneInputs: true).OfType<IUncutEndInput>())
                         effect.KeepUncutEnd(original.Length.Value);
                 original.Length.Value = copy.Length.Value;
                 if (copy.ExitTransition.Value == null) original.ExitTransition.Value = null;

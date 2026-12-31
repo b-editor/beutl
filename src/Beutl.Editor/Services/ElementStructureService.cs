@@ -125,7 +125,7 @@ internal sealed class ElementStructureService : IElementStructureService
             if (parent == null || obj.IsTimeAnchor.Value) return;
             obj.TimeRange.Value = parent.TimeRange.Value;
             obj.ZIndex.Value = parent.ZIndex.Value;
-        });
+        }, withSceneInputs: true);
 
         ShiftLocalKeyFrames(backward, -forwardDuration);
         SplitMarkers(target, backward, forwardDuration);
@@ -149,7 +149,7 @@ internal sealed class ElementStructureService : IElementStructureService
             source.Source.NotifySplitted(false, MediaTime.Zero, -backwardDuration);
             if (source.Source is IUncutEndInput front) front.KeepUncutEnd(forwardDuration + backwardDuration);
         }
-        foreach (IUncutEndInput back in OwnedSplittables(backward).OfType<IUncutEndInput>())
+        foreach (IUncutEndInput back in OwnedSplittables(backward, withSceneInputs: true).OfType<IUncutEndInput>())
             back.CarryUncutEnd(forwardDuration, backwardDuration);
         return backward;
     }
@@ -359,18 +359,19 @@ internal sealed class ElementStructureService : IElementStructureService
     };
 
     // Group children share their clip's clock, but each source needs its own speed-aware
-    // offset. Stop at scene references: their contents belong to the referenced scene.
-    internal static List<ISplittable> OwnedSplittables(Element element)
+    // offset. Stop at scene references: their contents belong to the referenced scene. What a placement gives the inputs of
+    // that scene is its own, and a cut continues it, but it does not make the placement itself something that plays media.
+    internal static List<ISplittable> OwnedSplittables(Element element, bool withSceneInputs = false)
     {
         var result = new List<ISplittable>();
         WalkOwned(element, (obj, _) =>
         {
             if (obj is ISplittable splittable) result.Add(splittable);
-        });
+        }, withSceneInputs);
         return result;
     }
 
-    private static void WalkOwned(Element element, Action<EngineObject, EngineObject?> visit)
+    private static void WalkOwned(Element element, Action<EngineObject, EngineObject?> visit, bool withSceneInputs)
     {
         var visited = new HashSet<EngineObject>(ReferenceEqualityComparer.Instance);
         foreach (var root in element.Objects) Walk(root, null, keepAnchored: false, blockPaint: false);
@@ -402,6 +403,9 @@ internal sealed class ElementStructureService : IElementStructureService
                     Walk(child, obj, keepAnchored: obj is SoundGroup, blockPaint: false);
             if (obj is AudioVisualizerDrawable visualizer && OwnedSound(visualizer) is { } sound)
                 Walk(sound, obj, keepAnchored: false, blockPaint: false);
+            if (withSceneInputs && obj is IScenePlacement placement)
+                foreach (EngineObject child in placement.GetOwnedInputs())
+                    Walk(child, obj, keepAnchored: child is FilterEffect, blockPaint: false);
         }
     }
 
@@ -410,7 +414,7 @@ internal sealed class ElementStructureService : IElementStructureService
 
     private static List<SplitSource> CaptureSplitSources(Element element, MediaTime forwardDuration, SplitBatch? batch, DecoderRegistry decoders)
     {
-        List<ISplittable> splittables = OwnedSplittables(element);
+        List<ISplittable> splittables = OwnedSplittables(element, withSceneInputs: true);
         var sources = new List<SplitSource>(splittables.Count);
         if (splittables.Count == 0) return sources;
 
@@ -460,7 +464,7 @@ internal sealed class ElementStructureService : IElementStructureService
     private static void ApplySplitSourceDeltas(
         Element backward, IReadOnlyList<SplitSource> sources, MediaTime forwardDuration, SplitBatch? batch, DecoderRegistry decoders)
     {
-        List<ISplittable> copies = OwnedSplittables(backward);
+        List<ISplittable> copies = OwnedSplittables(backward, withSceneInputs: true);
         if (copies.Count != sources.Count
             || !copies.Zip(sources).All(pair => pair.First.GetType() == pair.Second.Source.GetType()))
         {

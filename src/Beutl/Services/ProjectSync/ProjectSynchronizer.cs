@@ -302,7 +302,7 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         lock (_gate) entry.Here = reading.Paths.Keys.ToHashSet(StringComparer.Ordinal);
         Change(entry, project => project.Commit == commit ? project : project with { Commit = commit });
         Change(entry, project => project.Foreign.Count == reading.Foreign.Count ? project : project with { Foreign = reading.Foreign });
-        IReadOnlyDictionary<Guid, SyncedThread> threads = await LookAtThreadsAsync(entry.Info, cancellationToken).ConfigureAwait(false);
+        IReadOnlyDictionary<Guid, SyncedThread> threads = await LookAtThreadsAsync(entry, cancellationToken).ConfigureAwait(false);
         bool isAnyThreadOther = !AreSameThreads(entry.Info.Threads, threads);
         Change(entry, project => AreSameThreads(project.Threads, threads) ? project : project with { Threads = threads });
         if (isAnyThreadOther) WakeForMissed(entry);

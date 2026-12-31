@@ -390,9 +390,9 @@ public sealed class ProjectPackageService
             File.Move(source, EditorConstants.GetProjectSidecarPath(renamed, folder, extension));
     }
 
-    // A package keeps what makes the project a template, its picture and each scene's dock layout, and the transcripts, whose words may
-    // have been corrected by hand. The rest of the .beutl folders stays out, as this machine's view of the project. None of it is needed
-    // to open the project, so a file that cannot be read leaves only itself out.
+    // A package keeps what makes the project a template, its picture and each scene's dock layout. The rest of the .beutl folders stays
+    // out, as this machine's view of the project. None of it is needed to open the project, nor are the transcripts, so a file that cannot
+    // be read leaves only itself out.
     private async Task CopyTemplateSidecarsAsync(
         Project project, string projectDir, string tempProjectDir, CancellationToken cancellationToken)
     {
@@ -449,12 +449,10 @@ public sealed class ProjectPackageService
     private async Task CopyTranscriptsAsync(
         Project project, string projectDir, string tempProjectDir, CancellationToken cancellationToken)
     {
-        string own = Path.Combine(EditorConstants.BeutlFolder, EditorConstants.TranscriptFolder);
-        var folder = new DirectoryInfo(Path.Combine(projectDir, own));
         try
         {
-            // What a link leads to is not a part of the project.
-            if (!folder.Exists || folder.LinkTarget != null || folder.Parent!.LinkTarget != null)
+            IReadOnlyList<(string Key, string File)> transcripts = ProjectTranscriptFiles.Find(projectDir);
+            if (transcripts.Count == 0)
                 return;
             string[] media =
             [
@@ -465,20 +463,13 @@ public sealed class ProjectPackageService
                     .Select(static source => source.Uri.LocalPath).Distinct(),
             ];
             HashSet<string> used = await Task.Run(() => FindMediaKeys(media, cancellationToken), cancellationToken);
-            FileInfo[] files =
-            [
-                .. folder.EnumerateFiles("*.json")
-                    .Where(file => file.LinkTarget == null && used.Contains(Path.GetFileNameWithoutExtension(file.Name))),
-            ];
-            if (files.Length == 0)
-                return;
-            string target = Directory.CreateDirectory(Path.Combine(tempProjectDir, own)).FullName;
-            foreach (FileInfo file in files)
+            foreach ((string key, string file) in transcripts.Where(transcript => used.Contains(transcript.Key)))
             {
-                string copy = Path.Combine(target, file.Name);
+                string copy = ProjectTranscriptFiles.GetPath(tempProjectDir, key)!;
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
                 try
                 {
-                    await ResourceRelocationService.CopyFileAsync(file.FullName, copy, cancellationToken);
+                    await ResourceRelocationService.CopyFileAsync(file, copy, cancellationToken);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -589,6 +580,9 @@ public sealed class ProjectPackageService
             cancellationToken.ThrowIfCancellationRequested();
             // Linked worktrees and submodules use a .git file rather than a directory.
             if (string.Equals(Path.GetFileName(file), ".git", StringComparison.OrdinalIgnoreCase))
+                continue;
+            // CopyTranscriptsAsync takes those that are for others. What a crash has left of one has its name, too.
+            if (Path.GetFileName(file).Contains(ProjectTranscriptFiles.Suffix, StringComparison.OrdinalIgnoreCase))
                 continue;
             // Replacing a package inside the project must not embed its previous contents,
             // including assets the user has since removed. Resolve aliases of the output too.

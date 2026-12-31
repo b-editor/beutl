@@ -115,8 +115,7 @@ public partial class PlayerView
         motionPathOverlay.Opacity = transformHandlesOverlay.Opacity = _showsAllPeople ? 0 : 1;
         if (element is null)
         {
-            // Unless the user has moved it meanwhile.
-            if (_matrixBeforePicking is { } before && viewModel.FrameMatrix.Value == _matrixOfPicking) viewModel.FrameMatrix.Value = before;
+            if (_matrixBeforePicking is { } before) viewModel.EndTemporaryZoom(_matrixOfPicking, before);
             _matrixBeforePicking = null;
         }
         else if (viewModel.EditViewModel.GetRequiredService<SubjectFramingSession>().FindPeople(element, viewModel.DisplayedTime) is [var person, ..]

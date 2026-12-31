@@ -68,6 +68,10 @@ public sealed class MissingMediaService
     // Groups the missing media that belong to a shared media folder whose location does not exist as a directory on
     // this computer. Media inside the project folder travel with the project and never count.
     public IReadOnlyList<MissingMediaFolder> FindMissingFolders(Scene scene, IReadOnlyList<MissingMedia> missing)
+        => FindMissingFolders(scene, missing, Directory.Exists);
+
+    // exists is for who has looked for the folders already.
+    internal IReadOnlyList<MissingMediaFolder> FindMissingFolders(Scene scene, IReadOnlyList<MissingMedia> missing, Func<string, bool> exists)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(missing);
@@ -81,7 +85,7 @@ public sealed class MissingMediaService
             string path = expectedUri.LocalPath;
             if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, path)) continue;
             if (!folders.TryGetFolder(path, out string? name, out string? location)) continue;
-            if (Directory.Exists(location)) continue;
+            if (exists(location)) continue;
             if (!groups.TryGetValue((name, location), out List<MissingMedia>? items))
                 groups[(name, location)] = items = [];
             items.Add(media);
@@ -138,6 +142,7 @@ public sealed class MissingMediaService
         return Task.Run<IReadOnlyList<MissingMedia>>(async () =>
         {
             var missing = new List<MissingMedia>();
+            var folders = new Dictionary<string, bool>(StringComparer.Ordinal);
             foreach (var item in references)
             {
                 token.ThrowIfCancellationRequested();
@@ -150,7 +155,15 @@ public sealed class MissingMediaService
                 var sources = item.References.Select(reference => reference.Source!)
                     .ToHashSet<IFileSource>(ReferenceEqualityComparer.Instance);
                 if (!revalidateExisting && _validated.TryGetValue(key, out var cached)
-                    && cached.Fingerprint == item.Fingerprint && cached.Sources.SetEquals(sources)) continue;
+                    && cached.Fingerprint == item.Fingerprint && cached.Sources.SetEquals(sources))
+                {
+                    // One that has been read is not read again, but it can be gone since.
+                    if (IsThere(item.ExpectedUri!.LocalPath)) continue;
+                    _validated.TryRemove(key, out _);
+                    missing.Add(item);
+                    continue;
+                }
+
                 try
                 {
                     await ValidateAsync(item, item.ExpectedUri!.LocalPath, token);
@@ -162,6 +175,14 @@ public sealed class MissingMediaService
             }
             token.ThrowIfCancellationRequested();
             return missing;
+
+            // Each folder is looked for once: on a network drive that does not answer it takes long.
+            bool IsThere(string path)
+            {
+                string folder = Path.GetDirectoryName(path)!;
+                if (!folders.TryGetValue(folder, out bool exists)) folders[folder] = exists = Directory.Exists(folder);
+                return exists && File.Exists(path);
+            }
         }, token);
     }
 
