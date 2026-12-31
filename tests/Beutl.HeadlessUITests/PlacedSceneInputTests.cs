@@ -896,6 +896,70 @@ public sealed class PlacedSceneInputTests
         });
     }
 
+    // An agent can give a placement only some of the properties of an input (#6657). The frame shows them, and so does the field.
+    [AvaloniaTest]
+    public async Task A_value_with_some_of_the_properties_shows_and_stays_with_the_first_edit()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Bar size", host.Bar.Width, host.Bar.Height);
+        var partial = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = new RectShape { Width = { Value = 210 } } } };
+        partial.PropertyNames.Add(nameof(RectShape.Width));
+        host.Placement.InputValues.Add(partial);
+        host.History.Commit("test setup");
+        host.Render();
+        int steps = host.History.UndoCount;
+        Assert.Multiple(() =>
+        {
+            Assert.That(Shown(), Is.EqualTo((210, 100)));
+            Assert.That(host.IsMarked("Bar size"), Is.True);
+        });
+
+        ((RectShape)partial.Holder.Value!).Width.Value = 220;
+        ((RectShape)input.Holder.Value!).Height.Value = 120;
+        host.History.Commit("test setup");
+        host.Render();
+        Assert.That(Shown(), Is.EqualTo((220, 120)), "Both are followed.");
+
+        var field = (CombinedEditorViewModel<float, Size, (float, float)>)host.Field("Bar size");
+        field.SetCurrentValueAndGetCoerced(new Size(220, 50));
+        Assert.That(host.Placement.InputValues.Single(), Is.Not.SameAs(partial));
+        field.SetValue(new Size(220, 120), new Size(220, 120));
+        host.Render();
+        Assert.That(host.Placement.InputValues.Single(), Is.SameAs(partial), "A preview that ends where it began leaves the other property to the scene.");
+
+        field.SetValue(new Size(220, 120), new Size(220, 50));
+        host.Render();
+        var kept = (RectShape)host.Placement.InputValues.Single().Holder.Value!;
+        Assert.Multiple(() =>
+        {
+            Assert.That((kept.Width.Value, kept.Height.Value), Is.EqualTo((220, 50)));
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps + 2));
+            Assert.That(Shown(), Is.EqualTo((220, 50)));
+        });
+
+        host.History.Undo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues.Single().PropertyNames, Is.EqualTo(new[] { nameof(RectShape.Width) }));
+            Assert.That(Shown(), Is.EqualTo((220, 120)));
+        });
+
+        host.MenuItem("Bar size", "revertToSceneValueItem").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Is.Empty);
+            Assert.That(host.IsMarked("Bar size"), Is.False);
+        });
+
+        (float, float) Shown()
+        {
+            IProperty[] shown = [.. host.Field("Bar size").EngineProperties];
+            return ((float)shown[0].Value!, (float)shown[1].Value!);
+        }
+    }
+
     [AvaloniaTest]
     public async Task The_fields_of_a_locked_element_take_no_edits()
     {
