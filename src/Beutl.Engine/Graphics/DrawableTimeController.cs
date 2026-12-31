@@ -205,10 +205,13 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
             Drawable? previousRemappedTarget = context.TimeRemappedTarget;
             bool previousContinuesBeforeStart = context.ContinuesBeforeStart;
             bool previousWait = context.ControllerStartsBeforeTarget;
+            (Drawable Owner, MediaTime Time)? previousUncutStart = context.UncutStart;
             ObjectSubstitution? previousSubstitution = context.Substitution;
             MediaTime? previousStandInTimeOffset = context.StandInTimeOffset;
             try
             {
+                // UncutStart is a time on the clock that this controller remaps, so it says nothing about the target's.
+                context.UncutStart = null;
                 context.DisplayTime ??= originalContextTime;
                 if (targetClock is { } clock)
                 {
@@ -263,6 +266,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                 context.TimeRemappedTarget = previousRemappedTarget;
                 context.ContinuesBeforeStart = previousContinuesBeforeStart;
                 context.ControllerStartsBeforeTarget = previousWait;
+                context.UncutStart = previousUncutStart;
                 context.Substitution = previousSubstitution;
                 context.StandInTimeOffset = previousStandInTimeOffset;
             }

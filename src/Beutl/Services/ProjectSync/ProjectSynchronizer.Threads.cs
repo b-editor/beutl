@@ -40,7 +40,7 @@ internal sealed partial class ProjectSynchronizer
                     continue;
                 }
 
-                (SharedThread read, _, _) = await ReadThreadAsync(store, file, thread, cancellationToken).ConfigureAwait(false);
+                (SharedThread read, _, _, _) = await ReadThreadAsync(store, info, thread, cancellationToken).ConfigureAwait(false);
                 string hash = read.State.Hash;
                 threads[thread.Id] = known is { IsDeleted: false } && (known.Read == hash || known.Read.Length == 0)
                     ? known with { Read = hash, Stamp = stamp }
@@ -62,12 +62,15 @@ internal sealed partial class ProjectSynchronizer
         => first.Count == second.Count && first.All(thread => second.GetValueOrDefault(thread.Key) == thread.Value);
 
     // The thread as every computer has it, with the files of its messages by the hashes of their contents, and with the names that they have here.
-    private async Task<(SharedThread Thread, IReadOnlyDictionary<string, RemoteContentFile> Files, IReadOnlyCollection<string> Names)> ReadThreadAsync(
-        AgentThreadStore store, string file, AgentThreadMetadata thread, CancellationToken cancellationToken)
+    // Files are those that can be given from here. Expected are those that are not here: still on their way, or not to be had so far.
+    private async Task<(SharedThread Thread, IReadOnlyDictionary<string, RemoteContentFile> Files, IReadOnlyCollection<RemoteContentFile> Expected,
+        IReadOnlyCollection<string> Names)> ReadThreadAsync(AgentThreadStore store, SyncedProject info, AgentThreadMetadata thread, CancellationToken cancellationToken)
     {
+        string file = info.File!;
         string transcript = AgentSharedTranscript.Create(await store.ReadLinesAsync(file, thread.Id, cancellationToken).ConfigureAwait(false));
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         var files = new Dictionary<string, RemoteContentFile>(StringComparer.Ordinal);
+        var expected = new List<RemoteContentFile>();
         string folder = Path.GetDirectoryName(file)!;
         IReadOnlyCollection<string> paths = AgentSharedTranscript.FindFiles(transcript);
         foreach (string path in paths)
@@ -78,14 +81,21 @@ internal sealed partial class ProjectSynchronizer
             else if (Serialization.SharedMediaFolders.IsBelow(folder, place)) names[path] = SentProjectFile + Path.GetRelativePath(folder, place).Replace(Path.DirectorySeparatorChar, '/');
             else if (CanSend(store, place) && await ReadSentAsync(place).ConfigureAwait(false) is { } content)
             {
-                names[path] = $"{SentFile}{content.Sha256}{Path.GetExtension(place).ToLowerInvariant()}";
+                names[path] = GetName(content, place);
                 files[content.Sha256] = new RemoteContentFile(content, place);
+            }
+            else if (FindExpected(info, place) is { } awaited)
+            {
+                names[path] = GetName(awaited, place);
+                expected.Add(new RemoteContentFile(awaited, place));
             }
         }
 
         string shared = AgentSharedTranscript.Rename(transcript, names.GetValueOrDefault);
         AgentThreadMetadata details = AgentThreadStore.WithoutOwn(thread);
-        return (new SharedThread(new SyncedThread("", "", new Dictionary<string, long>(), ThreadMerge.GetHash(details, shared)), details, shared), files, paths);
+        return (new SharedThread(new SyncedThread("", "", new Dictionary<string, long>(), ThreadMerge.GetHash(details, shared)), details, shared), files, expected, paths);
+
+        static string GetName(RemoteContent content, string path) => $"{SentFile}{content.Sha256}{Path.GetExtension(path).ToLowerInvariant()}";
 
         async Task<RemoteContent?> ReadSentAsync(string path)
         {
@@ -97,6 +107,54 @@ internal sealed partial class ProjectSynchronizer
             {
                 return null;
             }
+        }
+    }
+
+    // The contents of a file of a message that is not at its place, when it is to come there from a computer or did not come from one.
+    private static RemoteContent? FindExpected(SyncedProject info, string place)
+        => info.Partners.Values.Select(partner => partner.Media.GetValueOrDefault(place) ?? partner.Missed.GetValueOrDefault(place)?.Content)
+            .FirstOrDefault(content => content is not null);
+
+    // What a file of a message is called where it has come from another computer. The type is its extension.
+    private static string GetArrivedName(RemoteContent content, string type)
+        => $"{type switch { ".png" or ".jpg" => "frame-", ".txt" => "pasted-text-", _ => "sent-" }}{content.Sha256[..32]}{type}";
+
+    // The place of the file that a computer means with a place of its own for it. One that no longer knows what it has missed tells the place
+    // that it has chosen for it, whose last part says what is in the file.
+    private static string? FindMeant(string path, IReadOnlyList<RemoteContentFile> files)
+    {
+        // The other computer can have other separators.
+        string name = path[(path.LastIndexOfAny(['/', '\\']) + 1)..];
+        return files.FirstOrDefault(file => name == GetArrivedName(file.Content, Path.GetExtension(name)))?.Path;
+    }
+
+    // The files that the conversations about a project name. Null when nobody can tell, as when one of them cannot be read.
+    private async Task<IReadOnlySet<string>?> FindNamedFilesAsync(SyncedProject info)
+    {
+        // The store finds the conversations of a project by its file. Without that, there seem to be none.
+        if (_services.Threads is not { } store || info.File is not { } file || !File.Exists(file)) return null;
+
+        try
+        {
+            var named = new HashSet<string>(SyncedFiles.PathComparer);
+            var read = new HashSet<Guid>();
+            foreach ((AgentThreadMetadata thread, string written) in await store.ListStampsAsync(file, _closing.Token).ConfigureAwait(false))
+            {
+                // It has no transcript.
+                if (written.Length == 0) continue;
+
+                IReadOnlyList<string> lines = await store.ReadLinesAsync(file, thread.Id, _closing.Token).ConfigureAwait(false);
+                named.UnionWith(AgentSharedTranscript.FindFiles(string.Join('\n', lines)).Select(path => ThreadFilePaths.Resolve(path)));
+                read.Add(thread.Id);
+            }
+
+            // A list or a transcript that is not there says nothing about the files that its conversation names.
+            return info.Threads.All(thread => thread.Value.IsDeleted || read.Contains(thread.Key)) ? named : null;
+        }
+        catch (Exception ex) when (IsThreadFailure(ex))
+        {
+            _logger.LogWarning(ex, "Could not read the threads of a project. File: {File}", file);
+            return null;
         }
     }
 
@@ -123,12 +181,15 @@ internal sealed partial class ProjectSynchronizer
                 var thread = new RemoteComputerProjectThread(id, state.Changes, state.Hash, state.Origin, state.Owner);
                 if (!state.IsDeleted && known.GetValueOrDefault(id) != state.Hash && all.TryGetValue(id, out AgentThreadMetadata? details))
                 {
-                    (SharedThread read, IReadOnlyDictionary<string, RemoteContentFile> sent, _) = await ReadThreadAsync(store, file, details, cancellationToken).ConfigureAwait(false);
+                    (SharedThread read, IReadOnlyDictionary<string, RemoteContentFile> sent, IReadOnlyCollection<RemoteContentFile> expected, _) =
+                        await ReadThreadAsync(store, info, details, cancellationToken).ConfigureAwait(false);
+                    // The other computer asks for all of them, and gets those that are here.
+                    RemoteContent[] named = [.. sent.Values.Concat(expected).Select(file => file.Content).DistinctBy(content => content.Sha256)];
                     thread = thread with
                     {
                         Details = JsonSerializer.SerializeToElement(read.Details, AgentTimelineJson.Options),
                         Transcript = read.Transcript,
-                        Files = sent.Count > 0 ? [.. sent.Values.Select(file => file.Content)] : null,
+                        Files = named.Length > 0 ? named : null,
                     };
                     foreach ((string hash, RemoteContentFile content) in sent) files[hash] = content;
                 }
@@ -200,6 +261,8 @@ internal sealed partial class ProjectSynchronizer
         Dictionary<Guid, AgentThreadMetadata> all = (await store.ListAsync(file, _closing.Token).ConfigureAwait(false)).ToDictionary(thread => thread.Id);
         var sent = new Dictionary<string, RemoteContentFile>(StringComparer.Ordinal);
         var own = new HashSet<string>(StringComparer.Ordinal);
+        // The files of the messages that each conversation has here, those that are not there yet after the others.
+        var had = new Dictionary<Guid, RemoteContentFile[]>();
         Dictionary<string, string> computers = new(theirs.Computers) { [entry.Info.Copy] = _services.ComputerName };
         foreach ((string copy, string name) in entry.Info.Computers) computers.TryAdd(copy, name);
 
@@ -209,9 +272,11 @@ internal sealed partial class ProjectSynchronizer
             {
                 if (!all.TryGetValue(id, out AgentThreadMetadata? thread)) return null;
 
-                (SharedThread read, IReadOnlyDictionary<string, RemoteContentFile> files, IReadOnlyCollection<string> names) = await ReadThreadAsync(store, file, thread, _closing.Token).ConfigureAwait(false);
+                (SharedThread read, IReadOnlyDictionary<string, RemoteContentFile> files, IReadOnlyCollection<RemoteContentFile> expected,
+                    IReadOnlyCollection<string> names) = await ReadThreadAsync(store, entry.Info, thread, _closing.Token).ConfigureAwait(false);
                 foreach ((string hash, RemoteContentFile content) in files) sent[hash] = content;
                 own.UnionWith(names);
+                had[id] = [.. files.Values, .. expected];
                 return read;
             }, computers).ConfigureAwait(false);
 
@@ -221,7 +286,12 @@ internal sealed partial class ProjectSynchronizer
         foreach (ThreadChange change in changes)
         {
             if (change.Thread.State.IsDeleted) applied.Add(new AgentSharedChange(change.Id, null));
-            else if (change.Thread.Details is { } details) applied.Add(new AgentSharedChange(change.Id, details, change.Thread.Transcript is { } transcript ? Localize(transcript) : null, change.Former));
+            else if (change.Thread.Details is { } details)
+            {
+                // A conversation that has been split from another one has had what that had.
+                RemoteContentFile[] before = had.GetValueOrDefault(change.From ?? change.Id) ?? [];
+                applied.Add(new AgentSharedChange(change.Id, details, change.Thread.Transcript is { } transcript ? Localize(transcript, before) : null, change.Former));
+            }
         }
 
         if (applied.Count > 0) await store.TakeSharedAsync(file, applied, _services.ComputerName, _services.ThreadPermission, _closing.Token).ConfigureAwait(false);
@@ -234,12 +304,13 @@ internal sealed partial class ProjectSynchronizer
         // What they are read as from now on is what they are.
         IReadOnlyDictionary<Guid, SyncedThread> after = await LookAtThreadsAsync(entry.Info, _closing.Token).ConfigureAwait(false);
         Change(entry, project => project with { Threads = after });
+        WakeForMissed(entry);
 
-        string Localize(string transcript) => AgentSharedTranscript.Rename(transcript, name =>
+        string Localize(string transcript, RemoteContentFile[] before) => AgentSharedTranscript.Rename(transcript, name =>
         {
             if (!name.StartsWith(SentFile, StringComparison.Ordinal))
                 // Nobody here has sent it, unless the conversation had it before. The file at this place can be something private.
-                return own.Contains(name) ? null : SentElsewhere + name;
+                return own.Contains(name) ? null : FindMeant(name, before) ?? SentElsewhere + name;
 
             if (name.StartsWith(SentProjectFile, StringComparison.Ordinal))
             {
@@ -248,11 +319,13 @@ internal sealed partial class ProjectSynchronizer
             }
 
             string rest = name[SentFile.Length..], hash = rest.Split('.')[0], type = rest[hash.Length..];
-            if (contents[hash].FirstOrDefault() is not { } content || type.Length > 8 || !type.AsSpan().TrimStart('.').ToString().All(char.IsAsciiLetterOrDigit)) return SentElsewhere + name;
+            // The other computer does not list it. The conversation can have it here all the same, as in a half of a split one that is this
+            // computer's own, of a file that the other one has forgotten.
+            if (contents[hash].FirstOrDefault() is not { } content) return before.FirstOrDefault(file => file.Content.Sha256 == hash)?.Path ?? SentElsewhere + name;
+            if (type.Length > 8 || !type.AsSpan().TrimStart('.').ToString().All(char.IsAsciiLetterOrDigit)) return SentElsewhere + name;
             if (sent.TryGetValue(hash, out RemoteContentFile? known)) return known.Path;
 
-            string prefix = type switch { ".png" or ".jpg" => "frame-", ".txt" => "pasted-text-", _ => "sent-" };
-            string arrived = Path.Combine(store.SharedAttachments, $"{prefix}{hash[..32]}{type}");
+            string arrived = Path.Combine(store.SharedAttachments, GetArrivedName(content, type));
             if (!File.Exists(arrived)) coming[arrived] = content;
             return arrived;
         });

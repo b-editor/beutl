@@ -69,9 +69,25 @@ internal sealed record SyncedPartner(bool IsAutomatic = true, RemoteComputerProj
     // Media of earlier versions, and pictures and texts of messages, that are still to come from there, by the places that they go to.
     public IReadOnlyDictionary<string, RemoteContent> Media { get; init; } = new Dictionary<string, RemoteContent>();
 
+    // Pictures and texts of messages that did not come from there, by the places that they go to. Nothing waits for them until that
+    // computer says that it has got files since it was asked for them.
+    public IReadOnlyDictionary<string, MissedFile> Missed { get; init; } = new Dictionary<string, MissedFile>();
+
     public SyncedPartner WithMedia(IReadOnlyDictionary<string, RemoteContent> media)
-        => media.Count == 0 ? this : this with { Media = media.Concat(Media).DistinctBy(place => place.Key, SyncedFiles.PathComparer).ToDictionary(SyncedFiles.PathComparer) };
+        => media.Count == 0 ? this : this with
+        {
+            Media = media.Concat(Media).DistinctBy(place => place.Key, SyncedFiles.PathComparer).ToDictionary(SyncedFiles.PathComparer),
+            Missed = Missed.Where(file => !media.ContainsKey(file.Key)).ToDictionary(SyncedFiles.PathComparer),
+        };
+
+    // What did not come is to come again once the computer has said that it has got files since.
+    public SyncedPartner AskingAgain()
+        => State is not { } state ? this : WithMedia(Missed.Where(file => file.Value.Asked != state.MessageFilesStamp)
+            .ToDictionary(file => file.Key, file => file.Value.Content, SyncedFiles.PathComparer));
 }
+
+// A file of a message that a computer did not give. Asked is its MessageFilesStamp in the offer that was asked for.
+internal sealed record MissedFile(RemoteContent Content, long? Asked = null);
 
 // What has come from another computer and is not taken in yet: the commit that its version history ends with, with the contents of the
 // commits that are not here, and the threads, with their contents. Large ones can still be on their way.
@@ -115,6 +131,13 @@ internal sealed record SyncedProject(Guid Id, string Copy, string Name, string? 
 
     // The threads of the project, those that have been deleted among them.
     public IReadOnlyDictionary<Guid, SyncedThread> Threads { get; init; } = new Dictionary<Guid, SyncedThread>();
+
+    // Another and higher number each time that files of messages have come here, for the computers that did not get one from here. Null
+    // before the first time.
+    public long? MessageFilesStamp { get; init; }
+
+    // A time, as a change of the project counts (ProjectChanges).
+    public SyncedProject WithMessageFiles() => this with { MessageFilesStamp = Math.Max((MessageFilesStamp ?? 0) + 1, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) };
 
     // What the computers with the copies are called, as far as anybody has said so.
     public IReadOnlyDictionary<string, string> Computers { get; init; } = new Dictionary<string, string>();
@@ -213,18 +236,19 @@ internal sealed class SyncedProjectStore(string directory)
         return project with
         {
             Sources = TranslateSources(project.Sources),
-            Awaited = TranslateAwaited(project.Awaited),
-            Partners = project.Partners.ToDictionary(partner => partner.Key, partner => partner.Value with { Media = TranslateAwaited(partner.Value.Media) }),
+            Awaited = TranslatePlaces(project.Awaited),
+            Partners = project.Partners.ToDictionary(
+                partner => partner.Key, partner => partner.Value with { Media = TranslatePlaces(partner.Value.Media), Missed = TranslatePlaces(partner.Value.Missed) }),
             Previous = project.Previous is { } previous
-                ? previous with { Sources = TranslateSources(previous.Sources), Awaited = TranslateAwaited(previous.Awaited) }
+                ? previous with { Sources = TranslateSources(previous.Sources), Awaited = TranslatePlaces(previous.Awaited) }
                 : null,
         };
 
         Dictionary<string, SyncedSource> TranslateSources(IReadOnlyDictionary<string, SyncedSource> sources)
             => sources.ToDictionary(source => source.Key, source => source.Value with { Path = translate(source.Value.Path, root) });
 
-        Dictionary<string, RemoteContent> TranslateAwaited(IReadOnlyDictionary<string, RemoteContent> awaited)
-            => awaited.ToDictionary(file => translate(file.Key, root), file => file.Value);
+        Dictionary<string, T> TranslatePlaces<T>(IReadOnlyDictionary<string, T> places)
+            => places.ToDictionary(file => translate(file.Key, root), file => file.Value);
     }
 
     // For a project that is somewhere else now.
@@ -237,8 +261,11 @@ internal sealed class SyncedProjectStore(string directory)
             Name = Path.GetFileNameWithoutExtension(file),
             Sources = project.Sources.ToDictionary(source => source.Key, source => source.Value with { Path = Rebase(source.Value.Path) }),
             Awaited = project.Awaited.ToDictionary(awaited => Rebase(awaited.Key), awaited => awaited.Value),
-            Partners = project.Partners.ToDictionary(
-                partner => partner.Key, partner => partner.Value with { Media = partner.Value.Media.ToDictionary(media => Rebase(media.Key), media => media.Value) }),
+            Partners = project.Partners.ToDictionary(partner => partner.Key, partner => partner.Value with
+            {
+                Media = partner.Value.Media.ToDictionary(media => Rebase(media.Key), media => media.Value),
+                Missed = partner.Value.Missed.ToDictionary(missed => Rebase(missed.Key), missed => missed.Value),
+            }),
             Previous = null,
         };
 

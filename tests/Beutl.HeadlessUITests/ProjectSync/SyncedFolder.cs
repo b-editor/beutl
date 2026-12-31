@@ -195,7 +195,14 @@ internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncService
 
     public string? FullFolder { get; set; }
 
-    public override long? GetFreeSpace(string folder) => FullFolder is null || FullFolder == folder ? FreeSpace ?? base.GetFreeSpace(folder) : base.GetFreeSpace(folder);
+    // What happens whenever the free space is looked up, as right before files are asked for.
+    public Action? CheckingSpace { get; set; }
+
+    public override long? GetFreeSpace(string folder)
+    {
+        CheckingSpace?.Invoke();
+        return FullFolder is null || FullFolder == folder ? FreeSpace ?? base.GetFreeSpace(folder) : base.GetFreeSpace(folder);
+    }
 
     public IReadOnlyList<string> Projects { get { lock (_gate) return [.. _projects]; } }
 
@@ -268,8 +275,13 @@ internal sealed class TestSyncServices(SyncedFolder folder) : ProjectSyncService
         return await history.Git.HasCommittedAsync([.. ProjectReader.FindDocuments(file, this).Select(document => Path.GetRelativePath(root, document))], cancellationToken);
     }
 
+    private AgentThreadStore _threads = new(folder.Get("beutl"));
+
     // The conversations of the computer.
-    public override AgentThreadStore Threads { get; } = new(folder.Get("beutl"));
+    public override AgentThreadStore Threads => _threads;
+
+    // As in a new process, which finds the conversations of a project by its file, and does not remember where they were.
+    public void ForgetThreads() => _threads = new(folder.Get("beutl"));
 
     // Git is installed on the computer.
     public bool HasGit { get; set; }

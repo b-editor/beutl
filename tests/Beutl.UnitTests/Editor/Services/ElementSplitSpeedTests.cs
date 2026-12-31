@@ -2386,7 +2386,7 @@ public sealed class ElementSplitSpeedTests
         const string key = nameof(Echo.UncutDuration);
         static string Saved(Element piece) => CoreSerializer.SerializeToJsonObject(piece).ToString();
         static MediaTime Uncut(Element piece)
-            => ((IContinuedInput)BackObject<RectShape>(piece).FilterEffect.Value!).UncutDuration.Value;
+            => ((IUncutEndInput)BackObject<RectShape>(piece).FilterEffect.Value!).UncutDuration.Value;
         Element FirstPiece() => _harness.Scene.Children.MinBy(e => e.Start.Value)!;
         Assert.That(Saved(element), Does.Not.Contain(key), "never split");
 

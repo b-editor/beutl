@@ -1,6 +1,7 @@
 ﻿using System.Collections.Specialized;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Beutl.Editor;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shaders;
@@ -58,10 +59,81 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
 
     public override void Deserialize(ICoreSerializationContext context)
     {
-        // What the constructor mirrored belongs to the group the save is about to replace.
-        int mirrored = Items.Count - FixedPortCount;
-        if (mirrored > 0) Items.RemoveRange(0, mirrored);
+        // What the constructor mirrored belongs to the group the save is about to replace. A read without node-tree
+        // keeps the group, and nothing would mirror its ports again.
+        if (context.Contains("node-tree")) Items.RemoveRange(0, Items.Count - FixedPortCount);
+
         base.Deserialize(context);
+    }
+
+    // With node-tree the ports are built anew, and the entries are read as in any group.
+    private protected override void ReadItems(ICoreSerializationContext context, JsonArray itemsArray)
+    {
+        if (context.Contains("node-tree")) base.ReadItems(context, itemsArray);
+        else ReadIntoNamedPorts(itemsArray);
+    }
+
+    private protected override void ReadItemsByPlace(ICoreSerializationContext context, JsonArray itemsArray)
+    {
+        if (context.Contains("node-tree")) base.ReadItemsByPlace(context, itemsArray);
+    }
+
+    // Without node-tree the ports stay, and the entries may name only some of them. Each goes to the port with its Id, else
+    // to one of its name and $type, else to one of its name. A free port is taken first; where only ports that entries name
+    // by Id fit, as for a value that a patch writes by name, it is written after those entries and leaves the port its Id.
+    // The search starts at the end: ports of one name keep their order, and a lone entry takes the loop's own port, which
+    // follows the mirrored ones.
+    private void ReadIntoNamedPorts(JsonArray itemsArray)
+    {
+        JsonObject[] entries = [.. itemsArray.OfType<JsonObject>()];
+        var ports = new INodeMember?[entries.Length];
+        List<INodeMember> free = [.. Items];
+        for (int i = 0; i < entries.Length; i++)
+        {
+            if (!Guid.TryParse(entries[i][nameof(Id)]?.ToString(), out Guid id)) continue;
+            // A free one first: a damaged save can give two ports one Id, and each then takes an entry.
+            ports[i] = free.Find(port => port.Id.Value == id) ?? Items.FirstOrDefault(port => port.Id.Value == id);
+            if (ports[i] is { } found) free.Remove(found);
+        }
+
+        INodeMember[] taken = [.. Items.Except(free)];
+        var again = new bool[entries.Length];
+        Match(static (entry, port) => port.GetType() == entry.GetDiscriminator());
+        Match(static (_, _) => true);
+
+        // Those written into a port that another entry has come last.
+        foreach (bool last in (bool[])[false, true])
+        {
+            for (int i = 0; i < entries.Length; i++)
+            {
+                if (ports[i] is not { } port || again[i] != last) continue;
+                JsonObject entry = entries[i].DeepClone().AsObject();
+                if (last) entry.Remove(nameof(Id));
+                // A load finds the loop's own ports by name, so no entry renames them.
+                if (Items.IndexOf(port) >= Items.Count - FixedPortCount) entry.Remove(nameof(Name));
+                CoreSerializer.PopulateFromJsonObject(port, entry);
+            }
+        }
+
+        void Match(Func<JsonObject, INodeMember, bool> fits)
+        {
+            for (int i = entries.Length - 1; i >= 0; i--)
+            {
+                if (ports[i] is not null || !entries[i].TryGetPropertyValueAsJsonValue(nameof(Name), out string? name))
+                    continue;
+                bool Named(INodeMember port) => port.Name.Value == name && fits(entries[i], port);
+                if (free.FindLast(Named) is { } unused)
+                {
+                    free.Remove(unused);
+                    ports[i] = unused;
+                }
+                else if (Array.FindLast(taken, Named) is { } used)
+                {
+                    ports[i] = used;
+                    again[i] = true;
+                }
+            }
+        }
     }
 
     /// <summary>Whether a node inside holds pictures, which stay the same render node from one evaluation to the next.</summary>

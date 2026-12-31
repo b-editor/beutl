@@ -341,18 +341,22 @@ public partial class GroupNode : GraphNode
         }
 
         if (context.GetValue<JsonArray>("Items") is { } itemsArray)
-        {
-            int index = 0;
-            foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())
-            {
-                if (index < Items.Count)
-                {
-                    INodeMember nodeMember = Items[index];
-                    CoreSerializer.PopulateFromJsonObject(nodeMember, itemJson);
-                }
+            ReadItemsByPlace(context, itemsArray);
+    }
 
-                index++;
+    // Reads each saved entry into the port at its place. A loop that a read does not rebuild reads them by Id or name only.
+    private protected virtual void ReadItemsByPlace(ICoreSerializationContext context, JsonArray itemsArray)
+    {
+        int index = 0;
+        foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())
+        {
+            if (index < Items.Count)
+            {
+                INodeMember nodeMember = Items[index];
+                CoreSerializer.PopulateFromJsonObject(nodeMember, itemJson);
             }
+
+            index++;
         }
     }
 

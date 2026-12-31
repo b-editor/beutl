@@ -1,8 +1,12 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Nodes;
 using Beutl.Collections;
 using Beutl.Editor.Services;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes.Group;
+using Beutl.NodeGraph.Nodes.Shaders;
+using Beutl.NodeGraph.Nodes.Utilities;
+using Beutl.Serialization;
 using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.NodeGraph;
@@ -10,6 +14,150 @@ namespace Beutl.UnitTests.NodeGraph;
 [TestFixture]
 public class GroupNodeTests
 {
+    [Test]
+    public void PartialPopulateKeepsLoopPorts([Values] bool replay)
+    {
+        ShaderLoopNode loop = replay ? new ShaderReplayNode() : new ShaderRepeatNode();
+        var ports = loop.Items.ToArray();
+
+        CoreSerializer.PopulateFromJsonObject(loop, new JsonObject { ["Name"] = "Changed" });
+
+        Assert.That(loop.Name.Value, Is.EqualTo("Changed"));
+        Assert.That(loop.Items, Is.EqualTo(ports));
+    }
+
+    // #6720: an Id that no port has, as a new entry's has, goes to the port of the entry's name and $type: a loop has an
+    // input and an output of one name.
+    [Test]
+    public void AnUnknownIdGoesToTheLoopPortOfItsType([Values] bool replay, [Values] bool input)
+    {
+        ShaderLoopNode loop = replay ? new ShaderReplayNode() : new ShaderRepeatNode();
+        INodeMember named = input ? loop.Items.OfType<IInputPort>().First() : loop.Items.OfType<IOutputPort>().First();
+        INodeMember other = loop.Items.Single(port => port.Name.Value == named.Name.Value && port != named);
+        Guid otherId = other.Id.Value;
+        JsonObject entry = CoreSerializer.SerializeToJsonObject(named);
+        entry.WriteDiscriminator(named.GetType());
+        var id = Guid.NewGuid();
+        entry["Id"] = id.ToString();
+
+        CoreSerializer.PopulateFromJsonObject(loop, new JsonObject { ["Items"] = new JsonArray(entry) });
+
+        Assert.That(named.Id.Value, Is.EqualTo(id));
+        Assert.That(other.Id.Value, Is.EqualTo(otherId));
+    }
+
+    // As when a patch writes a value by name: the port already has an entry with its Id, so this one is written into it
+    // after that one, and the port keeps its Id.
+    [Test]
+    public void AnEntryByNameForALoopPortWithAnEntryOfItsOwnIsWrittenAfterIt([Values] bool replay)
+    {
+        ShaderLoopNode loop = replay ? new ShaderReplayNode() : new ShaderRepeatNode();
+        INodeMember own = loop is ShaderRepeatNode repeat ? repeat.Count : ((ShaderReplayNode)loop).StepsPerSecond;
+        Guid[] ids = [.. loop.Items.Select(port => port.Id.Value)];
+        var entries = new JsonArray(new JsonObject
+        {
+            ["Id"] = Guid.NewGuid().ToString(),
+            ["Name"] = own.Name.Value,
+            ["Setter"] = 8,
+        });
+        foreach (INodeMember port in loop.Items)
+            entries.Add(CoreSerializer.SerializeToJsonObject(port));
+
+        CoreSerializer.PopulateFromJsonObject(loop, new JsonObject { ["Items"] = entries });
+
+        Assert.That(own.Property!.GetValue(), Is.EqualTo(8));
+        Assert.That(loop.Items.Select(port => port.Id.Value), Is.EqualTo(ids));
+    }
+
+    // A loop reads an entry with the Id of a port into that port, with a Name or without one, and an entry that names no
+    // port into none.
+    [Test]
+    public void ALoopReadsOnlyTheEntriesThatNameItsPorts()
+    {
+        var loop = new ShaderRepeatNode();
+        Guid[] ids = [.. loop.Items.Select(port => port.Id.Value)];
+        var unnamed = new JsonObject { ["Id"] = loop.Count.Id.Value.ToString(), ["Setter"] = 8 };
+        var nameless = new JsonObject { ["Setter"] = 6 };
+        var stranger = new JsonObject { ["Name"] = "Gone", ["Setter"] = 7 };
+
+        CoreSerializer.PopulateFromJsonObject(loop,
+            new JsonObject { ["Items"] = new JsonArray(unnamed, nameless, stranger, null, "Count") });
+
+        Assert.That(loop.Count.Property!.GetValue(), Is.EqualTo(8));
+        Assert.That(loop.Items.Select(port => port.Id.Value), Is.EqualTo(ids));
+    }
+
+    // Any other node reads an entry only by a Name that is a string.
+    [Test]
+    public void AnOrdinaryNodeReadsOnlyTheEntriesThatHaveAName()
+    {
+        var node = new RandomSingleNode();
+        var nameless = new JsonObject { ["Setter"] = 5 };
+        var named = new JsonObject { ["Name"] = new JsonObject(), ["Setter"] = 6 };
+        var numbered = new JsonObject { ["Name"] = 7, ["Setter"] = 6 };
+        var maximum = new JsonObject { ["Name"] = "Maximum", ["Setter"] = 8 };
+
+        CoreSerializer.PopulateFromJsonObject(node,
+            new JsonObject { ["Items"] = new JsonArray(null, "Maximum", nameless, named, numbered, maximum) });
+
+        Assert.That(node.Maximum.Property!.GetValue(), Is.EqualTo(8));
+    }
+
+    // A loop that #6720 damaged can hold two ports with one Id, which an edit is still allowed to carry: each of their
+    // entries goes to its own port.
+    [Test]
+    public void TwoLoopPortsWithOneIdTakeAnEntryEach()
+    {
+        var loop = new ShaderRepeatNode();
+        loop.Items[0].Id.Value = loop.Count.Id.Value;
+        var entries = new JsonArray([.. loop.Items.Select(port => (JsonNode)CoreSerializer.SerializeToJsonObject(port))]);
+        entries[loop.Items.IndexOf(loop.Count)]!["Setter"] = 8;
+
+        CoreSerializer.PopulateFromJsonObject(loop, new JsonObject { ["Items"] = entries });
+
+        Assert.That(loop.Count.Property!.GetValue(), Is.EqualTo(8));
+        Assert.That(loop.Items[0].Name.Value, Is.EqualTo("Image"));
+    }
+
+    // An entry renames the mirrored port that it names by Id, as in a node group, but none of the loop's own ports, which a
+    // load finds by their names.
+    [Test]
+    public void AnEntryRenamesAMirroredLoopPortButNoneOfItsOwn([Values] bool replay, [Values] bool own)
+    {
+        ShaderLoopNode loop = replay ? new ShaderReplayNode() : new ShaderRepeatNode();
+        INodeMember named = !own ? loop.Items[0]
+            : loop is ShaderRepeatNode repeat ? repeat.Count : ((ShaderReplayNode)loop).StepsPerSecond;
+        (Guid, string)[] expected =
+            [.. loop.Items.Select(port => (port.Id.Value, port == named && !own ? "Caption" : port.Name.Value))];
+        var entry = new JsonObject { ["Id"] = named.Id.Value.ToString(), ["Name"] = "Caption" };
+
+        CoreSerializer.PopulateFromJsonObject(loop, new JsonObject { ["Items"] = new JsonArray(entry) });
+
+        Assert.That(loop.Items.Select(port => (port.Id.Value, port.Name.Value)), Is.EqualTo(expected));
+    }
+
+    // Of a mirrored port and one of the loop's own with one name, entries by name take them in order from the end: a lone
+    // one takes the loop's own, and two keep their order.
+    [Test]
+    public void EntriesNamingAMirroredAndAnOwnLoopPortKeepTheirOrder([Values] bool typed, [Values] bool both)
+    {
+        var loop = new ShaderRepeatNode();
+        loop.Group.Value.Input.Value!.Items.Add(new GroupInput.GroupInputPort<int> { Name = { Value = "Count" } });
+        INodeMember led = loop.Items.First(port => port.Name.Value == "Count");
+        JsonObject Entry(int value)
+        {
+            var entry = new JsonObject { ["Name"] = "Count", ["Setter"] = value };
+            if (typed) entry.WriteDiscriminator(loop.Count.GetType());
+            return entry;
+        }
+
+        CoreSerializer.PopulateFromJsonObject(loop,
+            new JsonObject { ["Items"] = both ? new JsonArray(Entry(5), Entry(6)) : new JsonArray(Entry(6)) });
+
+        Assert.That(led.Property!.GetValue(), Is.EqualTo(both ? 5 : 0));
+        Assert.That(loop.Count.Property!.GetValue(), Is.EqualTo(6));
+    }
+
     [Test]
     public void RemovingAPortAfterTheFirstStopsMirroringIt([Values] bool outputSide)
     {

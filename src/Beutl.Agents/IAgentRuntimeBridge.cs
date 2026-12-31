@@ -62,6 +62,9 @@ public sealed record AgentTurnRequest(Guid ThreadId, Guid TurnId, string Text, A
 public interface IAgentRuntimeBridge : IAsyncDisposable
 {
     event Action<AgentTimelineEvent>? TimelineEventReceived;
+    // The connection to the worker ended by itself, and with it every open session, which say nothing as they go. It comes
+    // before any event of the worker that takes its place. Raised on any thread, so a handler must not block.
+    event Action? ConnectionLost;
     Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
     Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
 

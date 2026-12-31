@@ -5371,4 +5371,43 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Transcript_Error" xml:space="preserve">
     <value>받아쓰기에 실패했습니다. 자세한 내용은 로그를 확인하세요.</value>
   </data>
+  <data name="DuplicateInOtherShape" xml:space="preserve">
+    <value>다른 화면 비율로 복제</value>
+  </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>피사체에 맞추기</value>
+  </data>
+  <data name="FitSubject_WhenNeeded" xml:space="preserve">
+    <value>필요할 때만 움직이기</value>
+  </data>
+  <data name="FitSubject_WhenNeeded_Description" xml:space="preserve">
+    <value>인물이 가운데를 벗어날 때만 보이는 범위가 움직입니다.</value>
+  </data>
+  <data name="FitSubject_Always" xml:space="preserve">
+    <value>항상 따라가기</value>
+  </data>
+  <data name="FitSubject_Always_Description" xml:space="preserve">
+    <value>인물의 모든 움직임을 따라갑니다. 키프레임이 많아집니다.</value>
+  </data>
+  <data name="FitSubject_Fixed" xml:space="preserve">
+    <value>고정하기</value>
+  </data>
+  <data name="FitSubject_Fixed_Description" xml:space="preserve">
+    <value>한 컷 안에서는 보이는 범위가 움직이지 않습니다.</value>
+  </data>
+  <data name="FitSubject_Analyzing" xml:space="preserve">
+    <value>피사체 분석 중 {0}</value>
+  </data>
+  <data name="FitSubject_NotFound" xml:space="preserve">
+    <value>피사체를 찾을 수 없습니다</value>
+  </data>
+  <data name="FitSubject_Failed" xml:space="preserve">
+    <value>동영상을 분석하지 못했습니다</value>
+  </data>
+  <data name="FitSubject_Pick" xml:space="preserve">
+    <value>클릭하면 이 인물에 맞춥니다</value>
+  </data>
+  <data name="FitSubject_PickOther" xml:space="preserve">
+    <value>다른 인물 선택</value>
+  </data>
 </root>

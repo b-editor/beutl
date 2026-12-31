@@ -341,4 +341,7 @@
   <data name="CorrectWords" xml:space="preserve">
     <value>修改词语</value>
   </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>对准主体</value>
+  </data>
 </root>

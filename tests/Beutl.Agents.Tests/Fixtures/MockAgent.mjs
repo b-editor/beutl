@@ -50,6 +50,13 @@ function assertMcp(servers) {
 function acp(frame) {
     assert.equal(frame.jsonrpc, "2.0");
     const { method, id, params, result } = frame;
+    const auth = process.env.BEUTL_MOCK_ACP_AUTH;
+    // Signed out until the user signs in with the provider, which a file stands for. Meanwhile it starts no session.
+    const signedOut = auth === "signed-out" && !existsSync("mock-signed-in");
+    // ACP requires a label. The SDK drops an account without one, so that nothing after it would see any.
+    const snapshot = state => ({ state, accounts: [
+        { label: "Alice at Acme", name: "Alice", email: "alice@example.com", organization: "Acme" },
+    ] });
     const update = value => message("session/update", { sessionId, update: value });
     const text = (text, messageId) =>
         update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text }, messageId });
@@ -93,6 +100,7 @@ function acp(frame) {
             process.stderr.write("mock ACP initialized\n");
             mark("acp initialize");
             reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: process.env.BEUTL_MOCK_ACP_NO_LOAD !== "1",
+                ...(auth && { auth: { status: auth === "null" ? null : {} } }),
                 ...(answer && { sessionCapabilities: { delete: {} } }),
                 ...(acpPreview && { sessionCapabilities: { close: {}, ...(acpPreview !== "unsupported" && { options: {} }) } }) } });
             break;
@@ -122,8 +130,22 @@ function acp(frame) {
             assert.equal(params.sessionId, sessionId);
             reply(id, {});
             break;
+        case "auth/status":
+            mark(method);
+            if (auth === "error") send({ jsonrpc: "2.0", id, error: { code: -32603, message: "Unavailable" } });
+            else if (auth === "race") {
+                message("auth/status_update", snapshot("authenticated"));
+                reply(id, snapshot("unauthenticated"));
+            } else if (auth === "signed-out") reply(id, snapshot(signedOut ? "unauthenticated" : "authenticated"));
+            else if (auth !== "timeout") reply(id, snapshot(auth));
+            break;
         case "session/new":
         case "session/load": {
+            if (signedOut) {
+                mark(method + " refused");
+                send({ jsonrpc: "2.0", id, error: { code: -32000, message: "Authentication required" } });
+                break;
+            }
             if (discovering || answer) assert.deepEqual(params.mcpServers, []);
             else assertMcp(params.mcpServers);
             mark(method);
@@ -161,6 +183,13 @@ function acp(frame) {
             assert.equal(params.sessionId, sessionId);
             const prompt = params.prompt[0].text;
             active = { id, waitForPermission: prompt === "permission pending" };
+            if (prompt.startsWith("auth ")) {
+                const state = prompt.slice(5);
+                if (state === "exit") process.exit(1);
+                if (state !== "check") message("auth/status_update", snapshot(state));
+                reply(id, { stopReason: "end_turn" });
+                break;
+            }
             if (answer) {
                 mark("asked=" + JSON.stringify(prompt));
                 text("Let me look");

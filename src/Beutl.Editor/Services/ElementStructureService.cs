@@ -147,9 +147,9 @@ internal sealed class ElementStructureService : IElementStructureService
         foreach (SplitSource source in sources)
         {
             source.Source.NotifySplitted(false, MediaTime.Zero, -backwardDuration);
-            if (source.Source is IContinuedInput front) front.KeepUncutEnd(forwardDuration + backwardDuration);
+            if (source.Source is IUncutEndInput front) front.KeepUncutEnd(forwardDuration + backwardDuration);
         }
-        foreach (IContinuedInput back in OwnedSplittables(backward).OfType<IContinuedInput>())
+        foreach (IUncutEndInput back in OwnedSplittables(backward).OfType<IUncutEndInput>())
             back.CarryUncutEnd(forwardDuration, backwardDuration);
         return backward;
     }

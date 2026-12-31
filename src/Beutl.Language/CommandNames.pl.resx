@@ -341,4 +341,7 @@
   <data name="CorrectWords" xml:space="preserve">
     <value>Popraw słowa</value>
   </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>Dopasuj kadr do obiektu</value>
+  </data>
 </root>

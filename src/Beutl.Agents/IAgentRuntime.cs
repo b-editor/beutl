@@ -15,6 +15,9 @@ public interface IAgentRuntime
 
     event Action<string>? UsageLimitsChanged { add { } remove { } }
 
+    // What GetAuthState says for a provider has changed.
+    event Action<string>? AuthStatusChanged { add { } remove { } }
+
     event Action<string, AgentThreadMetadata>? ThreadNamed;
 
     // A turn runs that nobody here has asked for, as when somebody writes to the thread on the computer that has it. The arguments are
@@ -117,6 +120,9 @@ public interface IAgentRuntime
     Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
         string projectPath, AgentProviderDescriptor provider, Guid? threadId = null, CancellationToken cancellationToken = default)
         => Task.FromResult<IReadOnlyList<AgentComposerSuggestion>>([]);
+
+    // Whether the user has to sign in to a provider. Another computer does not tell it, so it stays unknown for its projects.
+    AgentAuthState GetAuthState(string providerId) => AgentAuthState.Unknown;
 
     AgentUsageLimits? GetUsageLimits(string providerId) => null;
 

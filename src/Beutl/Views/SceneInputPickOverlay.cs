@@ -41,6 +41,7 @@ internal sealed class SceneInputPickOverlay : Canvas
 
     private readonly Border _tag;
     private readonly List<Border> _badges = [];
+    private readonly List<Polygon> _outlines = [];
 
     public SceneInputPickOverlay()
     {
@@ -63,6 +64,8 @@ internal sealed class SceneInputPickOverlay : Canvas
 
     internal IReadOnlyList<Point> TargetCorners => Target is null ? [] : [.. _box.Points];
 
+    internal bool IsBoxShown => _box.IsVisible;
+
     internal string? TagText => Target is null ? null : _name.Text;
 
     internal IReadOnlyList<(string? Text, Point Center)> Badges
@@ -70,16 +73,43 @@ internal sealed class SceneInputPickOverlay : Canvas
 
     public void ShowTarget(Element? element, IReadOnlyList<Point>? corners)
     {
-        bool isShown = element is not null && corners is not null;
-        Target = isShown ? element : null;
-        _edge.IsVisible = _box.IsVisible = _tag.IsVisible = isShown;
-        if (!isShown) return;
+        Target = corners is not null ? element : null;
+        if (Target is null)
+        {
+            ShowBox(null, null, default);
+            return;
+        }
 
-        _edge.Points = _box.Points = [.. corners!];
-        _name.Text = ElementKind.GetLabel(element!);
-        _icon.Icon = ElementEditability.IsEditable(element) ? ElementKind.GetIcon(ElementKind.FindMainObject(element!)) : Icon.LockClosed;
+        ShowBox(
+            corners, ElementKind.GetLabel(Target),
+            ElementEditability.IsEditable(Target) ? ElementKind.GetIcon(ElementKind.FindMainObject(Target)) : Icon.LockClosed);
+    }
 
-        Rect bounds = FindBounds(corners!);
+    // Thin boxes around whatever else a click could be for.
+    public void ShowOutlines(IReadOnlyList<IReadOnlyList<Point>> boxes)
+    {
+        Children.RemoveAll(_outlines);
+        _outlines.Clear();
+        foreach (IReadOnlyList<Point> corners in boxes)
+        {
+            _outlines.Add(new Polygon { Points = [.. corners], Stroke = s_shade, StrokeThickness = 3, StrokeJoin = PenLineJoin.Round });
+            _outlines.Add(new Polygon { Points = [.. corners], Stroke = Brushes.White, StrokeThickness = 1, StrokeJoin = PenLineJoin.Round });
+        }
+
+        Children.InsertRange(0, _outlines);
+    }
+
+    // What a click is for, at any part of the picture.
+    public void ShowBox(IReadOnlyList<Point>? corners, string? text, Icon icon)
+    {
+        _edge.IsVisible = _box.IsVisible = _tag.IsVisible = corners is not null;
+        if (corners is null) return;
+
+        _edge.Points = _box.Points = [.. corners];
+        _name.Text = text;
+        _icon.Icon = icon;
+
+        Rect bounds = FindBounds(corners);
         _tag.Measure(Size.Infinity);
         double top = bounds.Top - Gap - TagHeight;
         // Within the box where the preview has no room above it.

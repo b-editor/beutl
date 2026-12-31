@@ -61,6 +61,7 @@ public sealed class ProjectAssetTests
         finally
         {
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
+            await SharedMediaFolderCloneTestSupport.Service.RefreshRemotesAsync(CancellationToken.None);
             await TestReset.ResetShellAsync();
             Directory.Delete(work, recursive: true);
         }

@@ -358,35 +358,39 @@ public abstract partial class GraphNode : EngineObject
         }
 
         if (context.GetValue<JsonArray>(nameof(Items)) is { } itemsArray)
-        {
-            foreach (JsonNode? item in itemsArray)
-            {
-                if (item is JsonObject itemObj
-                    && itemObj.TryGetPropertyValue("Name", out var nameNode)
-                    && nameNode is JsonValue nameValue
-                    && nameValue.TryGetValue(out string? itemName))
-                {
-                    INodeMember? nodeMember = Items.FirstOrDefault(x => x.Name.Value == itemName);
-                    // A port is named after its property, which can have been renamed.
-                    if (nodeMember is null && Items.FirstOrDefault(x => FormerPersistedNames.IsMemberKey(
-                            itemName, x.Name.Value, x.Property?.GetEngineProperty()?.GetAttributes())) is { } renamed)
-                    {
-                        nodeMember = renamed;
-                        itemObj = itemObj.DeepClone().AsObject();
-                        itemObj["Name"] = renamed.Name.Value;
-                    }
-
-                    if (nodeMember is ICoreSerializable serializable)
-                    {
-                        CoreSerializer.PopulateFromJsonObject(serializable, itemObj);
-                    }
-                }
-            }
-        }
+            ReadItems(context, itemsArray);
 
         if (context.GetValue<INestedInputPort[]>(nameof(NestedInputPorts)) is { } nestedPorts)
             _nestedInputPorts.Replace(nestedPorts);
         _nestedPortManager.Synchronize();
+    }
+
+    // Reads each saved entry into the port of its name. A loop that a read does not rebuild reads them its own way.
+    private protected virtual void ReadItems(ICoreSerializationContext context, JsonArray itemsArray)
+    {
+        foreach (JsonNode? item in itemsArray)
+        {
+            if (item is JsonObject itemObj
+                && itemObj.TryGetPropertyValue("Name", out var nameNode)
+                && nameNode is JsonValue nameValue
+                && nameValue.TryGetValue(out string? itemName))
+            {
+                INodeMember? nodeMember = Items.FirstOrDefault(x => x.Name.Value == itemName);
+                // A port is named after its property, which can have been renamed.
+                if (nodeMember is null && Items.FirstOrDefault(x => FormerPersistedNames.IsMemberKey(
+                        itemName, x.Name.Value, x.Property?.GetEngineProperty()?.GetAttributes())) is { } renamed)
+                {
+                    nodeMember = renamed;
+                    itemObj = itemObj.DeepClone().AsObject();
+                    itemObj["Name"] = renamed.Name.Value;
+                }
+
+                if (nodeMember is ICoreSerializable serializable)
+                {
+                    CoreSerializer.PopulateFromJsonObject(serializable, itemObj);
+                }
+            }
+        }
     }
 
     public override void Serialize(ICoreSerializationContext context)
