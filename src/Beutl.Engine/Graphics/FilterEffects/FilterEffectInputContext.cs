@@ -107,9 +107,13 @@ public sealed class FilterEffectInputContext
     internal FilterEffectInputSample Evaluate(MediaTime time, MediaTime continuedDuration, MediaTime uncutDuration)
     {
         // At or after the piece's end, the uncut element showed the drawable until its own end. From that end on, and in
-        // a piece never split, only a time controller does, whatever an enclosing sample set.
+        // a piece never split, only a time controller does, whatever an enclosing sample set. The end is a time of the
+        // element that holds the effect, so another element's drawable that reaches it by a reference has none.
         if (time >= _flow.Object.TimeRange.Value.End)
-            return EvaluateCore(time, null, showsOutsideRange: time < InputStart + uncutDuration);
+        {
+            return EvaluateCore(time, null, showsOutsideRange: time < InputStart + uncutDuration
+                && ReferenceEquals(FlowNode.GetClipOwner(Effect.RequireOriginal()), FlowNode.GetClipOwner(_flow.Object)));
+        }
         if (time >= InputStart) return Evaluate(time);
         // With nothing before the start, an enclosing sample past the end must not show it; one that continues before
         // the start still does.

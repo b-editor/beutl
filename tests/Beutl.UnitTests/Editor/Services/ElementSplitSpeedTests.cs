@@ -2103,6 +2103,96 @@ public sealed class ElementSplitSpeedTests
         Assert.That(failures, Is.Empty, $"{failures.Count} changed frames:\n{string.Join("\n", failures)}");
     }
 
+    // A reference draws the effect of A on B, which keeps its own time, so splitting A alone changes no sample of B. The
+    // front piece of A, and a presenter of the drawable of A, still sample as the uncut A did before the cut.
+    [Test]
+    public void Split_ElementsThatReferToTheEffectKeepTheirSamples()
+    {
+        PutSceneInAProject();
+        var fps = new Rational(30);
+        var failures = new List<string>();
+        // A is 12 frames long and is cut at frame 5, as above. B is shorter or longer than A.
+        var combinations =
+            from expression in new[] { false, true }
+            from blur in new[] { false, true }
+            from place in new[] { "video", "group", "effect group" }
+            from length in new[] { 8, 16 }
+            from seconds in new[] { 0, 5 }
+            select (expression, blur, place, length, seconds);
+        foreach (var (expression, blur, place, length, seconds) in combinations)
+        {
+            FilterEffect effect = blur
+                ? new MotionBlur { ShutterAngle = { Value = 3600 }, Samples = { Value = 2 } }
+                : new Echo { Interval = { Value = 0.1f }, Count = { Value = 3 } };
+            var source = CreateGroupedVideo();
+            source.FilterEffect.Value = effect;
+            Element a = AddElement(MediaTime.Zero, MediaTime.FromFrames(12, fps), source);
+
+            var reference = new FilterEffectPresenter();
+            if (expression) reference.Target.Expression = Expression.CreateReference<FilterEffect>(effect.Id.Value);
+            else reference.Target.Value = effect;
+            var video = CreateGroupedVideo(offset: 1);
+            Drawable referring = place == "group" ? new DrawableGroup { Children = { video } } : video;
+            referring.FilterEffect.Value = place == "effect group"
+                ? new FilterEffectGroup { Children = { reference } }
+                : reference;
+            var start = MediaTime.FromSeconds(seconds);
+            _harness.AddElement(start, MediaTime.FromFrames(length, fps), 1).AddObject(referring);
+
+            var presenter = new DrawablePresenter();
+            presenter.Target.Expression = Expression.CreateReference<Drawable>(source.Id.Value);
+            _harness.AddElement(MediaTime.Zero, MediaTime.FromFrames(12, fps), 2).AddObject(presenter);
+            _harness.History.Commit("Setup");
+
+            (string Name, Drawable Drawable, MediaTime[] Times)[] views =
+            [
+                ("B", referring, FramesFrom(start, 0, length, fps)),
+                ("the front piece of A", source, FramesFrom(MediaTime.Zero, 0, 5, fps)),
+                ("the presenter", presenter, FramesFrom(MediaTime.Zero, 0, 5, fps)),
+            ];
+            var expected = views.Select(view => Samples(view.Drawable, view.Times)).ToArray();
+
+            _service.Split(_harness.Scene, [a], MediaTime.FromFrames(5, fps));
+
+            for (int v = 0; v < views.Length; v++)
+            {
+                var actual = Samples(views[v].Drawable, views[v].Times);
+                for (int frame = 0; frame < actual.Length; frame++)
+                {
+                    if (!actual[frame].SequenceEqual(expected[v][frame]))
+                    {
+                        failures.Add($"{(blur ? "Motion Blur" : "Echo")} referred to by "
+                            + $"{(expression ? "expression" : "value")} on the {place} of B, {length} frames long at "
+                            + $"{seconds} s: {views[v].Name}, frame {frame}: {Describe(expected[v][frame])} became "
+                            + Describe(actual[frame]));
+                    }
+                }
+            }
+            _harness.Scene.Children.Clear();
+        }
+
+        Assert.That(failures, Is.Empty, $"{failures.Count} changed frames:\n{string.Join("\n", failures)}");
+
+        MediaTime?[][] Samples(Drawable drawable, MediaTime[] times)
+        {
+            using var compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return times.Select(time =>
+            {
+                var shown = compositor.EvaluateGraphics(time, fps).Objects.OfType<Drawable.Resource>()
+                    .Single(item => item.GetOriginal() == drawable);
+                if (shown is DrawablePresenter.Resource { Target: { } target }) shown = target;
+                return SamplingEffectInputs(Sampling(shown.FilterEffect!)).Select(x => x.Position).ToArray();
+            }).ToArray();
+        }
+
+        static FilterEffect.Resource Sampling(FilterEffect.Resource effect) => effect switch
+        {
+            FilterEffectPresenter.Resource presenter => Sampling(presenter.Target!),
+            FilterEffectGroup.Resource group => Sampling(group.Children.Single()),
+            _ => effect
+        };
+    }
+
     private static Echo LaterEcho(float interval = 0.1f) => new() { Interval = { Value = interval } };
 
     // The two rows of #6372: the copies after the cut were transparent in the front piece.
