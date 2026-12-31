@@ -393,6 +393,7 @@ public sealed class TranscriptTabViewModel : IToolContext
                 .OrderByDescending(static group => group.Key.Clip.SceneStart).ThenBy(static group => group.Key.IsBefore)
                 .Select(group => (group.Key, group.Select(GetRange).OrderBy(static range => range.Start).ToArray())),
         ];
+        CutPlace[] shown = [.. Timeline.Items.Select(static item => item.Cut).OfType<CutPlace>().Distinct()];
         Apply(() =>
         {
             foreach ((CutPlace place, SpeechRange[] ranges) in cuts)
@@ -410,7 +411,11 @@ public sealed class TranscriptTabViewModel : IToolContext
                     ? _cuts.RestoreBefore(_scene, place.Clip.Element, ToTime(place.End), stillOut, CommandNames.RestoreWords)
                     : _cuts.Restore(_scene, place.Clip.Element, ToTime(place.End), stillOut, CommandNames.RestoreWords))
                 {
-                    ChangeCuts(project, place.Clip.Media, transcript => ranges.Aggregate(transcript, static (known, range) => known.WithoutCut(range)));
+                    // The same words can be cut in another place that plays the recording, and stay in its text.
+                    CutPlace[] others = [.. shown.Where(other => other != place && other.Clip.Media == place.Clip.Media)];
+                    ChangeCuts(project, place.Clip.Media, transcript => ranges
+                        .Where(range => !others.Any(other => other.Start < range.End && range.Start < other.End))
+                        .Aggregate(transcript, static (known, range) => known.WithoutCut(range)));
                 }
 
                 MediaTime ToTime(double media) => MediaTime.FromSeconds((media - place.Start) / place.Clip.Speed);

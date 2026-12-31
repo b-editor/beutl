@@ -105,6 +105,23 @@ public class TranscriptTabTests
     }
 
     [AvaloniaTest]
+    public async Task RestoringAWord_LeavesItCut_InTheOtherPlaceOfTheRecording()
+    {
+        await using Host host = await Host.OpenAsync([new("最初", 0, 1), new("途中", 1, 9), new("最後", 9, 10)]);
+        host.AddSound(host.Sounds[0].Objects.OfType<SourceSound>().Single().Source.Value!);
+        HeadlessTestHelpers.Render(3);
+        host.Model.Select(host.Model.Timeline.Items.Where(static item => item.Text == "最初"));
+        host.Model.CutSelection();
+        Assert.That(host.CutWords, Is.EqualTo("最初最初"));
+
+        host.Model.Select([host.Model.Timeline.Items.First(static item => item.IsCut)]);
+        host.Model.RestoreSelection();
+
+        Assert.That(host.CutWords, Is.EqualTo("最初"));
+        Assert.That(host.Sounds[0].Length.Value.ToSeconds(), Is.EqualTo(10).Within(0.01));
+    }
+
+    [AvaloniaTest]
     public async Task Correcting_AWordThatWasScrolledAway_BringsItBack()
     {
         await using Host host = await Host.OpenAsync([.. Enumerable.Range(0, 900).Select(static i => new SpeechWord($"言葉{i}。", i * 0.01, (i + 1) * 0.01))]);

@@ -1,4 +1,6 @@
-﻿using Beutl.Editor.Services;
+﻿using Beutl.Animation;
+using Beutl.Audio;
+using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.UnitTests.Engine.Graphics.Rendering;
@@ -90,10 +92,16 @@ public class SceneRangeCutServiceTests
     }
 
     [Test]
-    public void What_was_cut_at_the_start_comes_back()
+    public void What_was_cut_at_the_start_comes_back_with_its_animation()
     {
+        var gain = new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float> { KeyTime = { Value = Seconds(8) }, Value = { Value = 50 } } } };
+        var sound = new SourceSound();
+        sound.Gain.SetKeyFrameAnimation(gain);
+        _voice.Objects.Add(sound);
+        _harness.History.Commit("Setup");
         Cut(Range(0, 6));
         Element rest = _harness.Scene.Children.Single(element => element.ZIndex.Value == 0);
+        Assert.That(GetKeyTime(), Is.EqualTo(Seconds(2)));
 
         // Of the six seconds the first two stay out.
         bool restored = _service.RestoreBefore(_harness.Scene, rest, Seconds(6), [Range(0, 2)], "Restore");
@@ -104,7 +112,11 @@ public class SceneRangeCutServiceTests
             Assert.That(Pieces(0), Is.EqualTo(new[] { (0.0, 18.0) }));
             Assert.That(Pieces(1), Is.EqualTo(Pieces(0)));
             Assert.That(_title.Start.Value, Is.EqualTo(Seconds(10)));
+            Assert.That(GetKeyTime(), Is.EqualTo(Seconds(6)));
         });
+
+        MediaTime GetKeyTime() => _harness.Scene.Children.Single(static element => element.ZIndex.Value == 0)
+            .Objects.OfType<SourceSound>().Single().Gain.GetKeyFrameAnimation()!.KeyFrames.Single().KeyTime.Value;
     }
 
     [Test]
