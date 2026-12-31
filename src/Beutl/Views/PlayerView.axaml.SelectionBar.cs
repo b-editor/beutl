@@ -52,6 +52,7 @@ public partial class PlayerView
             PlaceInputOverlay();
             PlaceAgentMarks();
             PlaceSubjectOverlay();
+            PlaceCroppedPicture();
         };
     }
 
@@ -130,7 +131,7 @@ public partial class PlayerView
                 Selection.Value: { } selection,
             }
             && _mouseState is null or { IsDragging: false }
-            && _textEdit is null && FindGradient() is null
+            && _textEdit is null && FindGradient() is null && !_showsAllPeople
             && transformHandlesOverlay.SelectedBounds is { } bounds
             && transformHandlesOverlay.TransformToVisual(previewViewport) is { } toViewport)
         {

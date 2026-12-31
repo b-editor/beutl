@@ -350,4 +350,7 @@
   <data name="CorrectWords" xml:space="preserve">
     <value>Sửa từ</value>
   </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>Căn khung theo chủ thể</value>
+  </data>
 </root>

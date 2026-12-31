@@ -5409,4 +5409,43 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="Transcript_Error" xml:space="preserve">
     <value>La transcription a échoué. Consultez le journal pour plus de détails.</value>
   </data>
+  <data name="DuplicateInOtherShape" xml:space="preserve">
+    <value>Dupliquer dans un autre format d'image</value>
+  </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>Recadrer sur le sujet</value>
+  </data>
+  <data name="FitSubject_WhenNeeded" xml:space="preserve">
+    <value>Bouger seulement si nécessaire</value>
+  </data>
+  <data name="FitSubject_WhenNeeded_Description" xml:space="preserve">
+    <value>Le cadre reste fixe et bouge quand la personne quitte le centre.</value>
+  </data>
+  <data name="FitSubject_Always" xml:space="preserve">
+    <value>Toujours suivre</value>
+  </data>
+  <data name="FitSubject_Always_Description" xml:space="preserve">
+    <value>Suit chaque mouvement de la personne, avec beaucoup d’images clés.</value>
+  </data>
+  <data name="FitSubject_Fixed" xml:space="preserve">
+    <value>Garder fixe</value>
+  </data>
+  <data name="FitSubject_Fixed_Description" xml:space="preserve">
+    <value>Le cadre ne bouge pas au sein d’un plan.</value>
+  </data>
+  <data name="FitSubject_Analyzing" xml:space="preserve">
+    <value>Recherche du sujet {0}</value>
+  </data>
+  <data name="FitSubject_NotFound" xml:space="preserve">
+    <value>Aucun sujet trouvé</value>
+  </data>
+  <data name="FitSubject_Failed" xml:space="preserve">
+    <value>La vidéo n'a pas pu être analysée</value>
+  </data>
+  <data name="FitSubject_Pick" xml:space="preserve">
+    <value>Cliquez pour cadrer cette personne</value>
+  </data>
+  <data name="FitSubject_PickOther" xml:space="preserve">
+    <value>Choisir une autre personne</value>
+  </data>
 </root>

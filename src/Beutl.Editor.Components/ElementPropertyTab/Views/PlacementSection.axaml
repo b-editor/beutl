@@ -1,7 +1,6 @@
 <UserControl x:Class="Beutl.Editor.Components.ElementPropertyTab.Views.PlacementSection"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:editorConverters="using:Beutl.Controls.Converters"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
              xmlns:local="using:Beutl.Editor.Components.ElementPropertyTab.Views"
@@ -65,7 +64,6 @@
 
         <ItemsControl x:Name="fields"
                       IsEnabled="{Binding CanEditFields.Value}"
-                      ItemTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Field}"
                       ItemsSource="{Binding Fields}">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>

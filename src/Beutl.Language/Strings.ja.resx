@@ -5405,4 +5405,43 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="Transcript_Error" xml:space="preserve">
     <value>文字起こしに失敗しました。詳細はログを確認してください。</value>
   </data>
+  <data name="DuplicateInOtherShape" xml:space="preserve">
+    <value>別の縦横比で複製</value>
+  </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>被写体に合わせる</value>
+  </data>
+  <data name="FitSubject_WhenNeeded" xml:space="preserve">
+    <value>必要なときだけ動かす</value>
+  </data>
+  <data name="FitSubject_WhenNeeded_Description" xml:space="preserve">
+    <value>人が中央から外れたときだけ、映す範囲が動きます。</value>
+  </data>
+  <data name="FitSubject_Always" xml:space="preserve">
+    <value>常に追う</value>
+  </data>
+  <data name="FitSubject_Always_Description" xml:space="preserve">
+    <value>人の動きにいつも合わせます。キーフレームが多くなります。</value>
+  </data>
+  <data name="FitSubject_Fixed" xml:space="preserve">
+    <value>固定する</value>
+  </data>
+  <data name="FitSubject_Fixed_Description" xml:space="preserve">
+    <value>1つのカットの中では、映す範囲が動きません。</value>
+  </data>
+  <data name="FitSubject_Analyzing" xml:space="preserve">
+    <value>被写体を解析中 {0}</value>
+  </data>
+  <data name="FitSubject_NotFound" xml:space="preserve">
+    <value>被写体が見つかりません</value>
+  </data>
+  <data name="FitSubject_Failed" xml:space="preserve">
+    <value>動画を解析できませんでした</value>
+  </data>
+  <data name="FitSubject_Pick" xml:space="preserve">
+    <value>クリックで、この人に合わせます</value>
+  </data>
+  <data name="FitSubject_PickOther" xml:space="preserve">
+    <value>別の人を選ぶ</value>
+  </data>
 </root>

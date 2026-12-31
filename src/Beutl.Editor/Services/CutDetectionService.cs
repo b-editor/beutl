@@ -69,7 +69,7 @@ internal sealed class CutDetectionService(
     }
 
     // Scene lookups and property reads happen on the calling thread; only decoding reads the file.
-    private static VideoCapture? Capture(Scene scene, Element element, TimeRange? window)
+    internal static VideoCapture? Capture(Scene scene, Element element, TimeRange? window = null)
     {
         SourceVideo? video = FindVideo(element);
         if (video?.Source.Value is not { HasUri: true } source || !source.Uri.IsFile)

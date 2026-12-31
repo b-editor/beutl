@@ -43,20 +43,23 @@ public sealed class TranscriptionService : IDisposable
     private readonly ConcurrentDictionary<(string Project, string Media), byte> _looking = new();
     private readonly Lock _writing = new();
     private readonly Func<DecoderRegistry> _decoders;
-    private readonly RuntimeComponentInstaller? _runtimeInstaller;
-    private readonly RuntimeComponentInstaller? _japaneseInstaller;
-    private readonly RuntimeComponentInstaller? _multilingualInstaller;
+    // Japanese has a model of its own, which writes down more filler words and is more exact there.
+    private readonly (SpeechModelComponent Model, ModelInstallation Installation)? _japanese;
+    private readonly (SpeechModelComponent Model, ModelInstallation Installation)? _multilingual;
 
     private TranscriptionService(RuntimeComponentManager components, Func<DecoderRegistry> decoders, string homeDirectory)
     {
         _decoders = decoders;
-        _runtimeInstaller = components.Find("onnxruntime");
-        if (_runtimeInstaller?.Component is not OnnxRuntimeComponent)
-            return;
-        _japaneseInstaller = components.Register(new JapaneseModelComponent(homeDirectory));
-        _multilingualInstaller = components.Register(new MultilingualModelComponent(homeDirectory));
-        foreach (RuntimeComponentInstaller installer in new[] { _runtimeInstaller, _japaneseInstaller, _multilingualInstaller })
-            installer.StatusChanged += _ => ModelStatusChanged?.Invoke();
+        _japanese = Register(new JapaneseModelComponent(homeDirectory));
+        _multilingual = Register(new MultilingualModelComponent(homeDirectory));
+
+        (SpeechModelComponent, ModelInstallation)? Register(SpeechModelComponent model)
+        {
+            if (ModelInstallation.Create(components, model, model.DownloadSize, () => model.InstalledDirectory) is not { } installation)
+                return null;
+            installation.StatusChanged += () => ModelStatusChanged?.Invoke();
+            return (model, installation);
+        }
     }
 
     /// <summary>Raised on any thread when <see cref="GetModelStatus"/> says something else of a language.</summary>
@@ -66,7 +69,7 @@ public sealed class TranscriptionService : IDisposable
     public event Action<string>? Changed;
 
     /// <summary>Whether this computer can listen at all. There is no ONNX Runtime for Macs with an Intel processor.</summary>
-    public bool IsAvailable => _japaneseInstaller != null;
+    public bool IsAvailable => _japanese != null;
 
     /// <summary>Creates the service. The models are listed among the components from the start.</summary>
     /// <param name="components">Has ONNX Runtime already, which the removal of backgrounds registers.</param>
@@ -81,75 +84,31 @@ public sealed class TranscriptionService : IDisposable
     internal static TranscriptionService Create(RuntimeComponentManager components, Func<DecoderRegistry> decoders, string homeDirectory)
         => new(components, decoders, homeDirectory);
 
-    // Japanese has a model of its own, which writes down more filler words and is more exact there.
-    private RuntimeComponentInstaller? FindInstaller(string language)
-        => language == SpeechLanguages.Japanese ? _japaneseInstaller : _multilingualInstaller;
+    private (SpeechModelComponent Model, ModelInstallation Installation)? FindModel(string language)
+        => language == SpeechLanguages.Japanese ? _japanese : _multilingual;
 
     /// <summary>Whether the models for a language are there, or how far their download is.</summary>
     /// <param name="language">One of <see cref="SpeechLanguages.All"/>.</param>
     public SpeechModelStatus GetModelStatus(string language)
     {
-        if (FindInstaller(language) is not { } modelInstaller)
+        if (FindModel(language) is not (_, { } installation))
             return new SpeechModelStatus(SpeechModelState.Missing, 0, 0);
-        var model = (SpeechModelComponent)modelInstaller.Component;
-        var runtime = (OnnxRuntimeComponent)_runtimeInstaller!.Component;
-        bool hasRuntime = runtime.InstalledDirectory != null;
-        bool hasModel = model.InstalledDirectory != null;
-        long total = (hasRuntime ? 0 : runtime.DownloadSize) + (hasModel ? 0 : model.DownloadSize);
-        if (hasRuntime && hasModel)
-            return new SpeechModelStatus(SpeechModelState.Ready, total, total);
 
-        long done = 0;
-        bool isBusy = false;
-        RuntimeComponentFailure? failure = null;
-        foreach ((RuntimeComponentInstaller installer, bool isThere) in new[] { (_runtimeInstaller, hasRuntime), (modelInstaller, hasModel) })
+        ModelStatus status = installation.GetStatus();
+        SpeechModelState state = status.State switch
         {
-            if (isThere)
-                continue;
-            RuntimeComponentStatus status = installer.Status;
-            isBusy |= status.IsBusy || installer.IsRunning;
-            failure ??= status.Failure;
-            if (status.Progress is { Stage: RuntimeComponentInstallStage.Downloading } progress)
-                done += progress.BytesDone;
-        }
-
-        return new SpeechModelStatus(
-            isBusy ? SpeechModelState.Downloading
-                : failure is { Kind: not RuntimeComponentFailureKind.Declined } ? SpeechModelState.Failed : SpeechModelState.Missing,
-            done, total, failure);
+            ModelState.Downloading => SpeechModelState.Downloading,
+            ModelState.Failed => SpeechModelState.Failed,
+            ModelState.Ready => SpeechModelState.Ready,
+            _ => SpeechModelState.Missing,
+        };
+        return new SpeechModelStatus(state, status.BytesDone, status.BytesTotal, status.Failure);
     }
 
-    /// <summary>
-    /// Downloads the models for a language when they are not there. Returns whether they are. Canceling it stops the downloads that it started.
-    /// </summary>
-    public async Task<bool> InstallModelAsync(string language, CancellationToken cancellationToken)
-    {
-        if (FindInstaller(language) is not { } modelInstaller)
-            return false;
-        // Either may be on its way already for something that goes on needing it, such as another scene or the removal of a background.
-        bool isModelShared = modelInstaller.IsRunning;
-        bool isRuntimeShared = _runtimeInstaller!.IsRunning;
-        try
-        {
-            // Both at once, so that the size of the download is known from the start.
-            await Task.WhenAll(
-                _runtimeInstaller.InstallAsync(reinstall: false, cancellationToken),
-                modelInstaller.InstallAsync(reinstall: false, cancellationToken)).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // Only the waiting has ended. This is not registered with the token: the waits are registered later and so end first, which could
-            // take the registration back before its turn.
-            if (!isModelShared)
-                modelInstaller.Cancel();
-            if (!isRuntimeShared)
-                _runtimeInstaller.Cancel();
-            throw;
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        return GetModelStatus(language).State == SpeechModelState.Ready;
-    }
+    /// <summary>Downloads the models for a language when they are not there. Returns whether they are.</summary>
+    /// <remarks>When the last that waits for them is canceled, the downloads that were started for them stop.</remarks>
+    public Task<bool> InstallModelAsync(string language, CancellationToken cancellationToken)
+        => FindModel(language)?.Installation.InstallAsync(cancellationToken) ?? Task.FromResult(false);
 
     /// <summary>
     /// Gets what is known of a media file without waiting for its disk, which may be one that does not answer. The file is looked at
@@ -230,19 +189,15 @@ public sealed class TranscriptionService : IDisposable
     public async Task TranscribeAsync(
         string project, IReadOnlyList<TranscriptionRequest> requests, string language, IProgress<double>? progress, CancellationToken cancellationToken)
     {
-        if (FindInstaller(language)?.Component is not SpeechModelComponent { InstalledDirectory: { } directory } model
-            || (_runtimeInstaller?.Component as OnnxRuntimeComponent)?.InstalledDirectory is not { } runtime)
-        {
+        if (FindModel(language) is not (var model, { } installation))
             throw new InvalidOperationException("The models are not installed.");
-        }
 
         await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             await Task.Run(() =>
             {
-                OnnxRuntimeLibrary.Load(runtime);
-                ((OnnxRuntimeComponent)_runtimeInstaller.Component).MarkUsed();
+                string directory = installation.Load();
                 // More than a gigabyte in memory, so it is there only while it listens.
                 using SpeechTranscriber transcriber = model.CreateTranscriber(directory, language);
                 Transcribe(project, requests, language, transcriber, progress, cancellationToken);

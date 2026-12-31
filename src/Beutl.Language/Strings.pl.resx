@@ -5409,4 +5409,43 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="Transcript_Error" xml:space="preserve">
     <value>Transkrypcja nie powiodła się. Szczegóły znajdują się w dzienniku.</value>
   </data>
+  <data name="DuplicateInOtherShape" xml:space="preserve">
+    <value>Duplikuj z innymi proporcjami</value>
+  </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>Dopasuj kadr do obiektu</value>
+  </data>
+  <data name="FitSubject_WhenNeeded" xml:space="preserve">
+    <value>Poruszaj tylko w razie potrzeby</value>
+  </data>
+  <data name="FitSubject_WhenNeeded_Description" xml:space="preserve">
+    <value>Kadr pozostaje nieruchomy i przesuwa się, gdy osoba opuści środek.</value>
+  </data>
+  <data name="FitSubject_Always" xml:space="preserve">
+    <value>Zawsze podążaj</value>
+  </data>
+  <data name="FitSubject_Always_Description" xml:space="preserve">
+    <value>Podąża za każdym ruchem osoby; powstaje wiele klatek kluczowych.</value>
+  </data>
+  <data name="FitSubject_Fixed" xml:space="preserve">
+    <value>Trzymaj nieruchomo</value>
+  </data>
+  <data name="FitSubject_Fixed_Description" xml:space="preserve">
+    <value>Kadr nie porusza się w obrębie ujęcia.</value>
+  </data>
+  <data name="FitSubject_Analyzing" xml:space="preserve">
+    <value>Wyszukiwanie obiektu {0}</value>
+  </data>
+  <data name="FitSubject_NotFound" xml:space="preserve">
+    <value>Nie znaleziono obiektu</value>
+  </data>
+  <data name="FitSubject_Failed" xml:space="preserve">
+    <value>Nie udało się przeanalizować wideo</value>
+  </data>
+  <data name="FitSubject_Pick" xml:space="preserve">
+    <value>Kliknij, aby skadrować tę osobę</value>
+  </data>
+  <data name="FitSubject_PickOther" xml:space="preserve">
+    <value>Wybierz inną osobę</value>
+  </data>
 </root>

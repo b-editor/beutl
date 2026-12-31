@@ -1,7 +1,4 @@
-﻿using System.Diagnostics;
-using Beutl.Logging;
-using Microsoft.Extensions.Logging;
-using Microsoft.ML.OnnxRuntime;
+﻿using Microsoft.ML.OnnxRuntime;
 using SkiaSharp;
 
 namespace Beutl.Matting;
@@ -20,7 +17,6 @@ internal sealed class EdgeTamModel : ITrackerModel
     private static readonly TimeSpan s_surelyFaster = TimeSpan.FromMilliseconds(900);
     private static readonly float[] s_mean = [0.485f, 0.456f, 0.406f];
     private static readonly float[] s_deviation = [0.229f, 0.224f, 0.225f];
-    private static readonly ILogger s_logger = Log.CreateLogger<EdgeTamModel>();
 
     private readonly OnnxGraph _encoder;
     private readonly OnnxGraph _click;
@@ -44,7 +40,10 @@ internal sealed class EdgeTamModel : ITrackerModel
         Fill(picture);
         using OrtValue image = OrtValue.CreateTensorValueFromMemory(_input, [1, 3, Side, Side]);
         var inputs = new Dictionary<string, OrtValue> { ["image"] = image };
-        return _usesGpu is { } usesGpu ? Encode(usesGpu, inputs) : Choose(inputs);
+        // The first picture decides where the graphs run, as it does for BiRefNet, and later starts go by that. The encoder does most of the
+        // work, so it speaks for the others.
+        _usesGpu ??= _choice.Choose(_encoder, inputs, s_surelyFaster);
+        return Encode(_usesGpu.Value, inputs);
     }
 
     public TrackedCandidates Click(IEncodedFrame frame, ReadOnlySpan<SubjectClick> clicks, float[]? prior)
@@ -105,45 +104,6 @@ internal sealed class EdgeTamModel : ITrackerModel
         _click.Dispose();
         _remember.Dispose();
         _follow.Dispose();
-    }
-
-    // The first picture decides where the graphs run, as it does for BiRefNet, and later starts go by that. The encoder does most of the
-    // work, so it speaks for the others.
-    private Frame Choose(IReadOnlyDictionary<string, OrtValue> inputs)
-    {
-        bool? known = _choice.UsesGpu;
-        if (!OnnxRuntimeLibrary.HasGpu || known == false)
-        {
-            _usesGpu = false;
-            return Encode(false, inputs);
-        }
-
-        if (known == true)
-        {
-            _usesGpu = true;
-            return Encode(true, inputs);
-        }
-
-        // The first run also compiles the shaders.
-        Encode(true, inputs);
-        long start = Stopwatch.GetTimestamp();
-        Frame frame = Encode(true, inputs);
-        TimeSpan gpuTime = Stopwatch.GetElapsedTime(start);
-        bool usesGpu = gpuTime < s_surelyFaster;
-        if (!usesGpu)
-        {
-            using var processor = new OnnxGraph(_encoder.Path);
-            // The first run also loads the graph, as it does on the graphics card.
-            processor.Run(false, inputs, static _ => 0);
-            long processorStart = Stopwatch.GetTimestamp();
-            processor.Run(false, inputs, static _ => 0);
-            TimeSpan processorTime = Stopwatch.GetElapsedTime(processorStart);
-            usesGpu = gpuTime <= processorTime;
-            s_logger.LogInformation("The graphics card takes {Gpu} to look at a frame, the processor {Processor}", gpuTime, processorTime);
-        }
-
-        _usesGpu = _choice.UsesGpu = usesGpu;
-        return frame;
     }
 
     private Frame Encode(bool usesGpu, IReadOnlyDictionary<string, OrtValue> inputs)
