@@ -165,15 +165,20 @@ public sealed class SceneInputNodeTests
     [Test]
     public void Wires_are_there_after_loading()
     {
-        SceneInput input = AddInput(Scene, "Width", 10);
+        SceneInput input = AddInput(Scene, "Width", 11);
         SceneInputOperations.Connect(Width, input.GetValueProperties()[0]);
+        SceneNode node = AddSceneNode(CreateCard(out _, out SceneInput height));
+        node.InputValues.Add(CreateValue(height, 22));
+        SceneInputOperations.Connect((IInputPort)InputPorts(node)[0], input.GetValueProperties()[0]);
 
-        var graph = (GraphModel)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(_graph), typeof(GraphModel));
-        AddGraph(Scene, graph, MediaTime.Zero);
-        Evaluate(graph, MediaTime.Zero);
+        _graph = (GraphModel)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(_graph), typeof(GraphModel));
+        AddGraph(Scene, _graph, MediaTime.Zero);
+        node = _graph.Nodes.OfType<SceneNode>().Single();
 
-        Assert.That(Received(Port(graph.Nodes.OfType<RectGeometryNode>().Single(), nameof(RectShape.Width))), Is.EqualTo(10));
-        Assert.That(Labels(graph.Nodes.OfType<SceneInputsNode>().Single()), Is.EqualTo(new[] { "Width" }));
+        Assert.That(Draw(node), Is.EqualTo((11, 22)));
+        Assert.That(Received(Port(_graph.Nodes.OfType<RectGeometryNode>().Single(), nameof(RectShape.Width))), Is.EqualTo(11));
+        Assert.That(Labels(_graph.Nodes.OfType<SceneInputsNode>().Single()), Is.EqualTo(new[] { "Width" }));
+        Assert.That(Labels(node), Is.EqualTo(new[] { "Width", "Height" }));
     }
 
     [Test]

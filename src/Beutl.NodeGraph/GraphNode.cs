@@ -164,14 +164,17 @@ public abstract partial class GraphNode : EngineObject
                    || IsPathPrefix(nested.PropertyPath, child.PropertyPath));
     }
 
-    // Re-adds the ports a node creates at run time from their serialized "Items".
-    internal void RestoreDynamicPorts<TPort>(ICoreSerializationContext context)
+    // Re-adds the ports a node creates at run time from their serialized "Items". key is a member that only they have, for a
+    // node that has other members too.
+    internal void RestoreDynamicPorts<TPort>(ICoreSerializationContext context, string? key = null)
         where TPort : INodeMember
     {
         if (context.GetValue<JsonArray>("Items") is { } itemsArray)
         {
             foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())
             {
+                if (key is not null && !itemJson.ContainsKey(key)) continue;
+
                 if (CoreSerializer.DeserializeFromJsonObject(itemJson, typeof(TPort)) is not TPort port)
                 {
                     continue;

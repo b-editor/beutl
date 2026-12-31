@@ -609,6 +609,9 @@
   <data name="PixelRectangle" xml:space="preserve">
     <value>Piksel dikdörtgeni</value>
   </data>
+  <data name="NewSceneInputHint" xml:space="preserve">
+    <value>Girdi oluşturmak için bir bağlantı çizin</value>
+  </data>
   <data name="Port_CenterX" xml:space="preserve">
     <value>Merkez X</value>
   </data>

@@ -50,7 +50,7 @@ public partial class SceneNode : GraphNode
     public override void Deserialize(ICoreSerializationContext context)
     {
         base.Deserialize(context);
-        RestoreDynamicPorts<IInputValuePort>(context);
+        RestoreDynamicPorts<IInputValuePort>(context, nameof(IInputValuePort.InputId));
         context.Populate("Object", Object.Value);
         PinTimeToReferencedScene();
         this.DeserializeInputValues(context);

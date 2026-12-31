@@ -86,6 +86,11 @@ internal static class CompatibleNodeFinder
                 && (source is not IOutputPort { AssociatedType: { } type } || !CanPropagate(type, typeof(RenderNode))))
                 return;
 
+            // Its port is a new input of the scene, which not every value can become.
+            if (typeof(SceneInputsNode).IsAssignableFrom(registry.Type)
+                && !(source is IInputPort field && SceneInputOperations.CanCreateFrom(field)))
+                return;
+
             NodeDescriptor descriptor;
             try
             {
