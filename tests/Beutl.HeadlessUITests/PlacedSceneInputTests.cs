@@ -29,6 +29,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transitions;
 using Beutl.Language;
@@ -1542,8 +1543,8 @@ public sealed class PlacedSceneInputTests
         using Host host = await Host.OpenAsync();
         SceneInput input = host.AddInput("Bar size", host.Bar.Width, host.Bar.Height);
         var sceneValue = (RectShape)input.Holder.Value!;
-        sceneValue.Width.SetKeyFrameAnimation(Movement((0, 100), (4, 500)));
-        sceneValue.Height.SetKeyFrameAnimation(Movement((0, 40), (4, 440)));
+        sceneValue.Width.Value = 100;
+        sceneValue.Height.Value = 40;
         host.AddInput("Bar opacity", host.Bar.Opacity);
         Element other = (await TestShell.AddElementAsync(
             host.Editor, () => new RectShape(), MediaTime.FromSeconds(6), MediaTime.FromSeconds(1), 5)).Elements.Single();
@@ -1554,7 +1555,7 @@ public sealed class PlacedSceneInputTests
 
         List<string> failures = [];
         foreach (string form in new[] { "none", "width", "height", "reversed", "unusable before", "complete" })
-            foreach (int start in new[] { 0, 1 })
+            foreach ((int start, bool moves) in new[] { (0, false), (0, true), (1, true) })
                 foreach (string panel in new[] { "open", "other element", "other and back" })
                 {
                     string? committed = null;
@@ -1563,20 +1564,20 @@ public sealed class PlacedSceneInputTests
                         // Without its panel, the field takes no edit.
                         if (panel == "other element" && follow == "edit of the same field") continue;
 
-                        string context = $"{form}, element at {start} s, panel {panel}, then {follow}";
+                        string context = $"{form}, element at {start} s{(moves ? "" : " without keyframes")}, panel {panel}, then {follow}";
                         try
                         {
-                            string[] without = Run(form, start, panel, follow, preview: false, commit: false, dismiss: false);
-                            Check(context, without, Run(form, start, panel, follow, preview: true, commit: false, dismiss: true));
+                            string[] without = Run(form, start, moves, panel, follow, preview: false, commit: false, dismiss: false);
+                            Check(context, without, Run(form, start, moves, panel, follow, preview: true, commit: false, dismiss: true));
 
                             // With a step committed during the preview, taking back what follows gives what that step left.
-                            committed ??= Run(form, start, panel, null, preview: true, commit: true, dismiss: false)[0];
+                            committed ??= Run(form, start, moves, panel, null, preview: true, commit: true, dismiss: false)[0];
                             string[] expected =
                             [
                                 .. without.Select((state, i) => (follow == "undo" ? i == 1 : i is 2 or 4) ? committed : state)
                             ];
                             Check($"{context}, with a step during the preview", expected,
-                                Run(form, start, panel, follow, preview: true, commit: true, dismiss: true));
+                                Run(form, start, moves, panel, follow, preview: true, commit: true, dismiss: true));
                         }
                         catch (Exception ex)
                         {
@@ -1602,20 +1603,22 @@ public sealed class PlacedSceneInputTests
         }
 
         // The states of one run: after the preview and what the panel does then, and after each step that follows.
-        string[] Run(string form, int start, string panel, string? follow, bool preview, bool commit, bool dismiss)
+        string[] Run(string form, int start, bool moves, string panel, string? follow, bool preview, bool commit, bool dismiss)
         {
             running = $"preview {preview}, commit {commit}, dismiss {dismiss}";
             host.Tab.Element.Value = null;
             HeadlessTestHelpers.Settle();
             host.Element.Start.Value = MediaTime.FromSeconds(start);
+            sceneValue.Width.SetPropertyAnimation(moves ? Movement((0, 100), (4, 500)) : null);
+            sceneValue.Height.SetPropertyAnimation(moves ? Movement((0, 40), (4, 440)) : null);
             host.Placement.InputValues.Clear();
             if (form == "unusable before")
                 host.Placement.InputValues.Add(new SceneInputValue { InputId = { Value = input.Id.Value } });
             if (form != "none")
             {
-                var holder = new RectShape();
-                holder.Width.SetKeyFrameAnimation(Movement((0, 111), (4, 311)));
-                holder.Height.SetKeyFrameAnimation(Movement((0, 77), (4, 277)));
+                var holder = new RectShape { Width = { Value = 111 }, Height = { Value = 77 } };
+                holder.Width.SetPropertyAnimation(moves ? Movement((0, 111), (4, 311)) : null);
+                holder.Height.SetPropertyAnimation(moves ? Movement((0, 77), (4, 277)) : null);
                 var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = holder } };
                 value.PropertyNames.AddRange(form switch
                 {
@@ -1681,7 +1684,9 @@ public sealed class PlacedSceneInputTests
             {
                 CombinedEditorViewModel<float, Size, (float, float)> field = Field();
                 Size shown = field.GetEditingValue();
-                field.SetValue(shown, new Size(shown.Width + 7, 70));
+                // The height alone: the write that makes a value the placement's is not recorded, so of two numbers that change
+                // one would still be kept.
+                field.SetValue(shown, new Size(shown.Width, 70));
             }
             else if (panel == "other element")
             {
@@ -2359,14 +2364,21 @@ public sealed class PlacedSceneInputTests
                 HeadlessTestHelpers.Settle();
         }
 
-        // The size of the bar in what the placement draws at the playhead.
+        // The size of the bar in what the placement draws at the playhead. The editor's preview reads the placement's scene on
+        // the render thread, and a reference that two threads read at once can find nothing, which leaves the frame empty.
+        // Only then is it read again on that thread, as waiting for it each time takes long.
         public Size ShownSize(SceneDrawable placement)
+            => FindShownSize(placement) ?? RenderThread.Dispatcher.Invoke(() => FindShownSize(placement))!.Value;
+
+        private Size? FindShownSize(SceneDrawable placement)
         {
             using var compositor = new SceneCompositor(Editor.Scene, Editor.GetRequiredService<SceneRenderServices>());
             var frame = compositor.EvaluateGraphics(Editor.GetRequiredService<IEditorClock>().CurrentTime.Value);
             SceneDrawable.Resource shown = frame.Objects.OfType<SceneDrawable.Resource>()
                 .Single(resource => ReferenceEquals(resource.GetOriginal(), placement));
-            RectShape.Resource bar = shown.Frame!.Value.Objects.OfType<RectShape.Resource>().Single(resource => ReferenceEquals(resource.GetOriginal(), Bar));
+            if (shown.Frame is not { } drawn) return null;
+
+            RectShape.Resource bar = drawn.Objects.OfType<RectShape.Resource>().Single(resource => ReferenceEquals(resource.GetOriginal(), Bar));
             return new Size(bar.Width, bar.Height);
         }
 
