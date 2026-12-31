@@ -2994,8 +2994,9 @@ public sealed class ElementSplitSpeedTests
             element = Back();
         }
 
-        Assert.That(SlippableMedia.CreateResizeConstraints(element, _decoders).GetMaximumDuration()?.ToSeconds(),
-            expected is { } seconds ? Is.EqualTo(seconds).Within(1e-6) : Is.Null);
+        SlippableMedia.ResizeConstraints constraints = SlippableMedia.CreateResizeConstraints(element, _decoders);
+        Assert.That(constraints.GetMaximumDuration()?.ToSeconds(), expected is { } seconds ? Is.EqualTo(seconds).Within(1e-6) : Is.Null);
+        Assert.That(constraints.ClampLength(MediaTime.FromSeconds(90)).ToSeconds(), Is.EqualTo(expected ?? 90).Within(1e-6));
         if (loops) Assert.That(new ElementSlipService(_harness.History, _decoders).Slip(_harness.Scene, [element], MediaTime.FromSeconds(0.5)), Is.True);
     }
 
