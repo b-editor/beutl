@@ -61,6 +61,9 @@ public abstract partial class AudioVisualizerDrawable : Drawable
 
         public Sound.Resource? Source => _source;
 
+        // The clock time the sound was read on, so the window and hold follow a source that came from a placement.
+        internal MediaTime SampleClockTime { get; private set; }
+
         /// <summary>
         /// Gets the number of valid samples in the cache. Zero means there is nothing to draw.
         /// </summary>
@@ -115,7 +118,9 @@ public abstract partial class AudioVisualizerDrawable : Drawable
             // これにより、プレビュー/エンコード側が保持する共有カウンタを visualizer 側の読み出しで汚染しない。
             var audioContext = context.WithTime(context.Time);
             bool sourceVersionBumped = true;
-            ResourceReconciler.ReconcileChild(this, audioContext, obj.Source, ref _source, ref sourceVersionBumped);
+            ResourceReconciler.ReconcileChildWithClock(this, audioContext, obj.Source, ref _source,
+                ref sourceVersionBumped, out StandInClock? sourceClock);
+            SampleClockTime = sourceClock?.Time ?? context.Time;
 
             if (_source == null || _source.IsDisposed)
             {
@@ -131,7 +136,7 @@ public abstract partial class AudioVisualizerDrawable : Drawable
             }
 
             _composer ??= new Composer { SampleRate = DefaultComposerSampleRate };
-            (MediaTime start, MediaTime duration) = ComputeSampleWindow(context.Time);
+            (MediaTime start, MediaTime duration) = ComputeSampleWindow(SampleClockTime);
             EnsureSamplesComposed(start, duration);
         }
 

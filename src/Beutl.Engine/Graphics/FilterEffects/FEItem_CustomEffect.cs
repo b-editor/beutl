@@ -6,6 +6,9 @@ internal record FEItem_CustomEffect<T>(
 {
     public CustomFilterEffectOptions Options { get; init; }
 
+    /// <inheritdoc cref="IFEItem_Custom.RecordingClockOffset"/>
+    public MediaTime? RecordingClockOffset { get; init; }
+
     /// <summary>
     /// Maps a requested part of the output to the part of the input the callback reads for it, or
     /// <see langword="null"/> when the callback does not declare it.
