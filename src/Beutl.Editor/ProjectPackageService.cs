@@ -3,10 +3,12 @@ using System.IO.Compression;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Beutl.Audio;
 using Beutl.IO;
 using Beutl.Language;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Utilities;
@@ -409,7 +411,7 @@ public sealed class ProjectPackageService
             _logger.LogWarning(ex, "Failed to keep the project's picture in the package");
         }
 
-        await CopyTranscriptsAsync(projectDir, tempProjectDir, cancellationToken);
+        await CopyTranscriptsAsync(project, projectDir, tempProjectDir, cancellationToken);
         foreach (ProjectItem item in project.Items)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -443,7 +445,9 @@ public sealed class ProjectPackageService
         }
     }
 
-    private async Task CopyTranscriptsAsync(string projectDir, string tempProjectDir, CancellationToken cancellationToken)
+    // Only those of the sound that the scenes have now. What was said in a recording that was taken out of the project is not for others.
+    private async Task CopyTranscriptsAsync(
+        Project project, string projectDir, string tempProjectDir, CancellationToken cancellationToken)
     {
         string own = Path.Combine(EditorConstants.BeutlFolder, EditorConstants.TranscriptFolder);
         var folder = new DirectoryInfo(Path.Combine(projectDir, own));
@@ -452,14 +456,50 @@ public sealed class ProjectPackageService
             // What a link leads to is not a part of the project.
             if (!folder.Exists || folder.LinkTarget != null || folder.Parent!.LinkTarget != null)
                 return;
+            string[] media =
+            [
+                .. project.Items.OfType<Scene>().SelectMany(static scene => scene.Children)
+                    .SelectMany(static element => element.Objects.OfType<SourceSound>())
+                    .Select(static sound => sound.Source.Value).OfType<SoundSource>()
+                    .Where(static source => source is { HasUri: true, Uri.IsFile: true })
+                    .Select(static source => source.Uri.LocalPath).Distinct(),
+            ];
+            HashSet<string> used = await Task.Run(() => FindMediaKeys(media, cancellationToken), cancellationToken);
+            FileInfo[] files =
+            [
+                .. folder.EnumerateFiles("*.json")
+                    .Where(file => file.LinkTarget == null && used.Contains(Path.GetFileNameWithoutExtension(file.Name))),
+            ];
+            if (files.Length == 0)
+                return;
             string target = Directory.CreateDirectory(Path.Combine(tempProjectDir, own)).FullName;
-            foreach (FileInfo file in folder.EnumerateFiles("*.json").Where(static file => file.LinkTarget == null))
+            foreach (FileInfo file in files)
                 await ResourceRelocationService.CopyFileAsync(file.FullName, Path.Combine(target, file.Name), cancellationToken);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger.LogWarning(ex, "Failed to keep the transcripts in the package");
         }
+    }
+
+    private HashSet<string> FindMediaKeys(IEnumerable<string> media, CancellationToken cancellationToken)
+    {
+        var keys = new MediaKeys();
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string path in media)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                found.Add(keys.Get(path, default));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "The transcript of a media file that cannot be read is left out of the package");
+            }
+        }
+
+        return found;
     }
 
     private static string PublishImportedDirectory(
