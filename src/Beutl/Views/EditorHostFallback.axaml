@@ -272,12 +272,6 @@
         <Style Selector=":is(Control).secondary.accentText">
             <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
-        <!-- High contrast fills a row of the list that is selected or pointed at with a color that only the text color of
-             the selection can be read on, which the name inherits from the row. ProjectSyncLineView does the same. The
-             tiles have no fill. -->
-        <Style Selector="local|EditorHostFallback.highContrast ListBox#recentList:not(.grid) ListBoxItem:selected :is(Control).secondary, local|EditorHostFallback.highContrast ListBox#recentList:not(.grid) ListBoxItem:pointerover :is(Control).secondary, local|EditorHostFallback.highContrast ListBox#recentList:not(.grid) ListBoxItem:pressed :is(Control).secondary">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
-        </Style>
 
         <Style Selector="ListBox#recentList">
             <Setter Property="ItemTemplate" Value="{StaticResource RecentListItemTemplate}" />

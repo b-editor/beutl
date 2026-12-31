@@ -69,11 +69,6 @@
         <Style Selector="icons|FluentIcon.secondary">
             <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
-        <!-- High contrast fills a row that is selected or pointed at with a color that only the text color of the
-             selection can be read on, which the name inherits from the row. ProjectSyncLineView does the same. -->
-        <Style Selector="views|ProjectListView.highContrast ListBoxItem:selected :is(Control).secondary, views|ProjectListView.highContrast ListBoxItem:pointerover :is(Control).secondary, views|ProjectListView.highContrast ListBoxItem:pressed :is(Control).secondary">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
-        </Style>
         <!-- Pointed at or dragged, the grip marks the divider as a splitter between tool tabs does. Its resting look is
              set here too, since a value on the element itself would outrank the style that changes it. -->
         <Style Selector="Border#resizeGrip > Rectangle">

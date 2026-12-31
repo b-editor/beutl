@@ -130,6 +130,7 @@
 
     <StyleInclude Source="avares://Beutl.Controls/Styling/ToolTabNavigation.axaml" />
     <StyleInclude Source="/Styling/ToolTip.axaml" />
+    <StyleInclude Source="/Styling/HighContrast.axaml" />
 
     <Style Selector="MenuFlyoutPresenter /template/ Border#LayoutRoot">
         <Setter Property="Background" Value="{DynamicResource SurfacePopupBrush}" />

@@ -228,6 +228,15 @@ public sealed class ControlFillTests
                 Application.Current!.TryGetResource(brush, ThemeVariant.Dark, out object? expected);
                 Assert.That(actual, Is.SameAs(expected), key);
             }
+
+            // What makes the rows of a list and a progress ring readable in high contrast.
+            Assert.That(tools.TryGetResource("FilledRowHighlight", FluentAvaloniaTheme.HighContrastTheme, out _), Is.True);
+            Assert.That(
+                Flatten(tools.Styles).OfType<Style>().SelectMany(style => style.Setters).OfType<Setter>().Select(setter => setter.Property),
+                Is.SupersetOf(new AvaloniaProperty[] { HighContrast.RowHighlightProperty, HighContrast.ForegroundProperty }));
         });
+
+        static IEnumerable<IStyle> Flatten(IEnumerable<IStyle> styles)
+            => styles.SelectMany(style => style is Styles nested ? Flatten(nested) : [style]);
     }
 }

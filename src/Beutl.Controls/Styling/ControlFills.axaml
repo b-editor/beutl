@@ -48,6 +48,10 @@
                   that is done. The track is a line in the middle instead, as in light and dark.  -->
             <Thickness x:Key="ProgressBarBorderThemeThickness">0</Thickness>
             <SolidColorBrush x:Key="ProgressBarBackground" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <!--  Only here, for the class HighContrast: FluentAvalonia draws a progress ring in the color of the window, and fills a row
+                  of a list with the color of the selection.  -->
+            <SolidColorBrush x:Key="ProgressRingForeground" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="FilledRowHighlight" Color="{DynamicResource SystemColorHighlightColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 </ResourceDictionary>

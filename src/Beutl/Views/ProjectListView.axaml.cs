@@ -42,7 +42,6 @@ public partial class ProjectListView : UserControl
         resizeGrip.PointerMoved += OnResizeGripPointerMoved;
         resizeGrip.PointerReleased += OnResizeGripPointerReleased;
         resizeGrip.PointerCaptureLost += (_, _) => EndResize();
-        HighContrastClass.Follow(this);
     }
 
     // A project stays where it is, but a hosted repository goes before those updated earlier. An entry that moves is taken

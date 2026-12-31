@@ -10,6 +10,7 @@
         <StyleInclude Source="avares://AsyncImageLoader.Avalonia/AdvancedImage.axaml" />
         <StyleInclude Source="avares://Beutl.Controls/Styling/Placeholder.axaml" />
         <StyleInclude Source="avares://Beutl.Controls/Styling/ToolTip.axaml" />
+        <StyleInclude Source="avares://Beutl.Controls/Styling/HighContrast.axaml" />
 
         <Style Selector="asyncImageLoader|AdvancedImage">
             <Setter Property="Template">

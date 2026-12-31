@@ -14,13 +14,13 @@ using Avalonia.VisualTree;
 using Beutl.Api.Clients;
 using Beutl.Configuration;
 using Beutl.Controls;
+using Beutl.Controls.Styling;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
 using Beutl.ViewModels;
 using Beutl.Views.Tutorial;
-using FluentAvalonia.Styling;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -91,7 +91,6 @@ public partial class EditorHostFallback : UserControl
 
         OnActualThemeVariantChanged(null, EventArgs.Empty);
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
-        HighContrastClass.Follow(this);
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -153,13 +152,11 @@ public partial class EditorHostFallback : UserControl
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
-        ThemeVariant theme = ActualThemeVariant;
+        bool isDark = HighContrast.HasDarkWindow(ActualThemeVariant);
 
         void SetImage(string darkTheme, string lightTheme, Image image)
         {
-            using var stream = AssetLoader.Open(theme == ThemeVariant.Light || theme == FluentAvaloniaTheme.HighContrastTheme
-                ? new Uri(lightTheme)
-                : new Uri(darkTheme));
+            using var stream = AssetLoader.Open(new Uri(isDark ? darkTheme : lightTheme));
             image.Source = new Bitmap(stream);
         }
 

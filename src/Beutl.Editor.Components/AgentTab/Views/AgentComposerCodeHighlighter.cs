@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls.Documents;
 using Avalonia.Styling;
+using Beutl.Controls.Styling;
 using LiveMarkdown.Avalonia;
 using TextMateSharp.Grammars;
 
@@ -16,17 +17,7 @@ internal static class AgentComposerCodeHighlighter
     // The TextMate theme for code in the given theme variant, shared with the timeline's code blocks so a
     // prompt's code looks the same before and after it is sent.
     public static ThemeName ThemeFor(ThemeVariant? variant)
-    {
-        for (ThemeVariant? current = variant; current is not null; current = current.InheritVariant)
-        {
-            if (current == ThemeVariant.Dark)
-                return ThemeName.DarkPlus;
-            if (current == ThemeVariant.Light)
-                return ThemeName.LightPlus;
-        }
-
-        return ThemeName.LightPlus;
-    }
+        => HighContrast.HasDarkWindow(variant) ? ThemeName.DarkPlus : ThemeName.LightPlus;
 
     // Each character's token id from typography.RegisterToken, or null when no code is highlighted.
     public static int[]? Highlight(AgentComposerMarkdownDocument document, ThemeName theme, AgentComposerTypography typography)
