@@ -1114,6 +1114,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>Désactivé, la tête de lecture ne se déplace que depuis la règle ou en faisant glisser sa ligne, et faire glisser une zone vide de la timeline sélectionne des éléments sans touche de modification.</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>Notifier la fin des exportations</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>Tant qu’aucune fenêtre de Beutl n’est au premier plan, une notification du système signale la fin ou l’échec d’une exportation.</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>Les notifications de Beutl sont désactivées dans les réglages du système.</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>Ouvrir les réglages du système</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>Utiliser le thème de Beutl</value>
   </data>

@@ -1114,6 +1114,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>Gdy wyłączone, głowica odtwarzania przesuwa się tylko z linijki lub przez przeciągnięcie jej linii, a przeciągnięcie pustego miejsca na osi czasu zaznacza elementy bez klawisza modyfikującego.</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>Powiadamiaj o zakończeniu eksportu</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>Gdy żadne okno Beutl nie jest na wierzchu, powiadomienie systemowe informuje o zakończeniu lub niepowodzeniu eksportu.</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>Powiadomienia Beutl są wyłączone w ustawieniach systemu.</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>Otwórz ustawienia systemu</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>Użyj motywu Beutl</value>
   </data>

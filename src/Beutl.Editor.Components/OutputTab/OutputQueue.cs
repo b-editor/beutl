@@ -27,6 +27,12 @@ internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotific
     // An output that ran to its end, failed or was stopped. Its Result says which.
     internal event Action<OutputProfileItem>? Ended;
 
+    // Every computer has done what there was for it, or stopped before the rest of it.
+    internal event Action? Idle;
+
+    // Whether something runs, or starts as soon as what has just ended is told.
+    internal bool GoesOn => _running.Count > 0 || (!_stopsAfterCurrent && _waiting.Count > 0);
+
     internal void Add(IEnumerable<OutputProfileItem> items)
     {
         _stopsAfterCurrent = false;
@@ -139,7 +145,7 @@ internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotific
                 }
 
                 if (item.Elsewhere?.StopsQueue == true) _stopsAfterCurrent = true;
-                if (ran) TellEnded(item);
+                if (ran) Tell(() => Ended?.Invoke(item));
             }
         }
         catch (Exception ex)
@@ -151,14 +157,16 @@ internal sealed class OutputQueue(IOutputOperationLeaseProvider leases, INotific
             lease?.Dispose();
             _computers.Remove(computer);
         }
+
+        if (_computers.Count == 0) Tell(() => Idle?.Invoke());
     }
 
     // What follows an export, such as saving the list, is no reason to leave those behind it.
-    private void TellEnded(OutputProfileItem item)
+    private void Tell(Action tell)
     {
         try
         {
-            Ended?.Invoke(item);
+            tell();
         }
         catch (Exception ex)
         {

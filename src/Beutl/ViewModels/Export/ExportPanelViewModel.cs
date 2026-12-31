@@ -3,6 +3,7 @@ using Beutl.Editor.Components.OutputTab;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.Services;
+using Beutl.Services.ExportNotifications;
 using Beutl.Services.OtherComputers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -53,6 +54,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         _computerChanges = new SerialDisposable().DisposeWith(_disposables);
         _remote = editor.GetService<RemoteControlService>();
         _presetStore = editor.GetRequiredService<IOutputPresetStore>();
+        Notifier = editor.GetService<ExportNotifier>();
         Thumbnail = new ExportThumbnail(editor);
 
         IsExportTab = IsOn(static page => page != ExportPage.Queue);
@@ -132,8 +134,10 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         };
         IsOpen.Value = true;
         ShowScene();
-        // The scene can be edited while the panel is open.
-        _edits.Disposable = Observable.FromEventPattern(h => Scene.Edited += h, h => Scene.Edited -= h)
+        // The scene can be edited while the panel is open. Rx lets go of the event in a turn of its own, when the editor can have
+        // closed and has no scene any more.
+        Scene scene = Scene;
+        _edits.Disposable = Observable.FromEventPattern(h => scene.Edited += h, h => scene.Edited -= h)
             .Select(_ => Unit.Default)
             .Merge(ChangesOf(Scene.Start)).Merge(ChangesOf(Scene.Duration)).Merge(ChangesOf(Scene.FrameSize))
             .Merge(ChangesOf(Scene.FrameRate)).Merge(ChangesOf(Scene.SampleRate)).Merge(ChangesOf(Scene.ChannelLayout))

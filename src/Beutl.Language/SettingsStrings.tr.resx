@@ -1114,6 +1114,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>Kapalıyken oynatma kafası yalnızca cetvelden veya çizgisi sürüklenerek taşınır ve zaman çizelgesinin boş bir bölümünü sürüklemek, değiştirici tuş olmadan öğeleri seçer.</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>Dışa aktarma bitince bildir</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>Önde bir Beutl penceresi yokken, dışa aktarma tamamlandığında veya başarısız olduğunda bir sistem bildirimi gösterilir.</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>Beutl bildirimleri sistem ayarlarında kapalı.</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>Sistem ayarlarını aç</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>Beutl temasını kullan</value>
   </data>

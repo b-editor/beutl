@@ -81,6 +81,8 @@ internal sealed partial class ExportPanelViewModel
         IsFailed = Is(ExportButtonState.Failed);
 
         _queue.Ended += OnEnded;
+        _queue.Ended += CollectEnded;
+        _queue.Idle += TellEnded;
         _queue.Waiting.CollectionChanged += (_, _) => UpdateJobs();
         _service.Items.CollectionChanged += (_, _) => UpdateJobs();
         _queue.Running.CollectionChanged += (_, _) => OnRunningChanged();
@@ -302,6 +304,7 @@ internal sealed partial class ExportPanelViewModel
 
     private void OnRunningChanged()
     {
+        if (_queue.Running.Count > 0) Notifier?.Prepare();
         UpdateJobs();
         _progress.Disposable = new CompositeDisposable(_queue.Running.Select(item => ProgressOf(item)
             .ObserveOnUIDispatcher()

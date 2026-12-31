@@ -1,0 +1,234 @@
+﻿using System.Collections.Immutable;
+using System.Reactive.Subjects;
+using System.Xml.Linq;
+using Avalonia.Headless.NUnit;
+using Beutl.Configuration;
+using Beutl.Editor.Components.OutputTab;
+using Beutl.Language;
+using Beutl.Services.ExportNotifications;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels.Export;
+using Reactive.Bindings;
+
+namespace Beutl.HeadlessUITests;
+
+// What the system tells of exports while the user is in another app, with a system of the test's own.
+[TestFixture, NonParallelizable]
+[SetUICulture("en-US")]
+public sealed class ExportNotificationTests
+{
+    [AvaloniaTest]
+    public async Task An_export_is_told_of_when_it_has_ended_and_a_click_opens_what_came_of_it()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-one");
+        using var system = new FakeSystem(harness);
+        await harness.NameSoundAsync("song.mp3");
+        TaskCompletionSource release = harness.Hold();
+        harness.Panel.Export();
+        await harness.WaitUntilHalfWayAsync();
+        Assert.That((system.Prepared, system.Shown.Count), Is.EqualTo((1, 0)), "asked for the permission while the user is there");
+
+        release.SetResult();
+        await harness.WaitUntilIdleAsync();
+        SystemNotification notification = system.Shown.Single();
+        Assert.That(
+            (notification.Title, notification.Body, notification.Button, notification.ButtonNeedsBeutl),
+            Is.EqualTo((ExportStrings.Notification_Completed, "song.mp3", ExportStrings.OpenFolder, false)));
+
+        await system.ClickAsync(notification);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(system.BroughtToFront, Is.EqualTo(1));
+            Assert.That((harness.Panel.IsOpen.Value, harness.Panel.Page.Value), Is.EqualTo((true, ExportPage.Result)));
+            Assert.That(harness.Panel.LastJob.Value?.Title.Value, Is.EqualTo("song.mp3"));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_queue_is_told_of_once_and_a_failure_in_it_at_once()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-queue");
+        using var system = new FakeSystem(harness);
+        foreach (string file in (string[])["a.mp3", "b.mp3", "c.mp3"]) await harness.AddSoundAsync(file);
+        harness.Encoder.Encoding = (_, _) =>
+        {
+            harness.Encoder.Failure = harness.Encoder.Started == 2 ? new IOException("The disk is gone.") : null;
+            // The first one had an end without a word, and the failure was told of before the last one began.
+            Assert.That(system.Shown, Has.Count.EqualTo(harness.Encoder.Started == 3 ? 1 : 0));
+            return Task.CompletedTask;
+        };
+        harness.Panel.ExportAll();
+        await harness.WaitUntilIdleAsync();
+
+        Assert.That(system.Shown.Select(shown => (shown.Title, shown.Body)), Is.EqualTo(new[]
+        {
+            (ExportStrings.FailedTitle, "b.mp3 · The disk is gone."),
+            ("1 of 3 exports failed", Path.GetFileNameWithoutExtension(harness.Scene.Uri!.LocalPath)),
+        }));
+        await system.ClickAsync(system.Shown[1]);
+        Assert.That(harness.Panel.Page.Value, Is.EqualTo(ExportPage.Queue));
+
+        await system.ClickAsync(system.Shown[0], onButton: true);
+        Assert.That((harness.Panel.Page.Value, harness.Panel.FileName.Value), Is.EqualTo((ExportPage.Export, "b.mp3")), "its settings");
+    }
+
+    [AvaloniaTest]
+    public async Task Nothing_is_told_to_a_user_who_is_in_Beutl_who_turned_it_off_or_who_stopped_the_export()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-none");
+        using var system = new FakeSystem(harness) { IsInFront = true };
+        await ExportAsync("front.mp3");
+
+        system.IsInFront = false;
+        system.Config.NotifiesExportEnd.Value = false;
+        await ExportAsync("off.mp3");
+
+        system.Config.NotifiesExportEnd.Value = true;
+        await harness.OpenPanelAsync();
+        await harness.NameSoundAsync("stopped.mp3");
+        harness.Hold();
+        harness.Panel.Export();
+        await harness.WaitUntilHalfWayAsync();
+        harness.Panel.StopAll();
+        await harness.WaitUntilIdleAsync();
+        Assert.That(system.Shown, Is.Empty);
+
+        async Task ExportAsync(string file)
+        {
+            if (!harness.Panel.IsOpen.Value) await harness.OpenPanelAsync();
+            await harness.NameSoundAsync(file);
+            harness.Panel.Export();
+            await harness.WaitUntilIdleAsync();
+        }
+    }
+
+    [AvaloniaTest]
+    public void The_icon_of_the_app_shows_the_mean_of_the_exports_of_every_window_until_they_have_ended()
+    {
+        var display = new FakeDisplay();
+        var follower = new ExportProgressFollower(display);
+        using var first = new BehaviorSubject<ImmutableArray<IRunningOutput>>([]);
+        using var second = new BehaviorSubject<ImmutableArray<IRunningOutput>>([]);
+        follower.Follow(first);
+        IDisposable window = follower.Follow(second);
+        var a = new FakeOutput(0.25);
+        var b = new FakeOutput(0.75);
+
+        Do(() => first.OnNext([a]));
+        // One that no window started is in all of them.
+        Do(() => second.OnNext([a]));
+        Do(() => a.Progress.Value = new OutputProgress(OutputStage.Running, 0.251));
+        Do(() => second.OnNext([a, b]));
+        Do(window.Dispose);
+        Do(() => first.OnNext([]));
+        Do(() => a.Progress.Value = new OutputProgress(OutputStage.Running, 0.9));
+        Assert.That(display.Shown, Is.EqualTo(new double?[] { 0.25, 0.5, 0.25, null }));
+
+        static void Do(Action action)
+        {
+            action();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [Test]
+    public void A_toast_of_Windows_has_what_the_notification_says_whatever_is_in_the_names()
+    {
+        XElement toast = XElement.Parse(WindowsNotifier.CreateXml(new SystemNotification("1", "Done", "a <b> & \"c\".mp4", "Open", Picture: Path.GetFullPath("a b.png"))));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(toast.Descendants("text").Select(text => text.Value), Is.EqualTo(new[] { "Done", "a <b> & \"c\".mp4" }));
+            Assert.That(toast.Descendants("image").Single().Attribute("src")?.Value, Does.StartWith("file:///").And.EndsWith("a%20b.png"));
+            Assert.That(toast.Descendants("action").Single().Attribute("content")?.Value, Is.EqualTo("Open"));
+        }
+    }
+
+    private sealed class FakeDisplay : IExportProgressDisplay
+    {
+        public List<double?> Shown { get; } = [];
+
+        public void Show(double ratio) => Shown.Add(ratio);
+
+        public void Clear() => Shown.Add(null);
+    }
+
+    private sealed class FakeOutput(double ratio) : IRunningOutput
+    {
+        public ReactivePropertySlim<OutputProgress> Progress { get; } = new(new OutputProgress(OutputStage.Running, ratio));
+
+        IReadOnlyReactiveProperty<OutputProgress> IRunningOutput.Progress => Progress;
+
+        public string Name => "";
+
+        public string Title => "";
+
+        public string? DestinationFile => null;
+
+        public bool IsByAgent => false;
+
+        public Guid? AgentThreadId => null;
+
+        public void Stop()
+        {
+        }
+
+        public void StopWithItsQueue()
+        {
+        }
+    }
+
+    private sealed class FakeSystem : ISystemNotifier, IDisposable
+    {
+        private readonly ExportNotifier _notifier;
+
+        public FakeSystem(ExportPanelHarness harness)
+        {
+            _notifier = new ExportNotifier(this, Config, () => IsInFront, () => { });
+            harness.Panel.Notifier = _notifier;
+            harness.Editor.EditorService.ShowInFront = _ =>
+            {
+                BroughtToFront++;
+                return Task.CompletedTask;
+            };
+        }
+
+        public event Action<SystemNotificationClick>? Clicked;
+
+        public EditorConfig Config { get; } = new();
+
+        public bool IsInFront { get; set; }
+
+        public int Prepared { get; private set; }
+
+        public int BroughtToFront { get; private set; }
+
+        public List<SystemNotification> Shown { get; } = [];
+
+        // As the system does, on a thread of its own.
+        public async Task ClickAsync(SystemNotification notification, bool onButton = false)
+        {
+            await Task.Run(() => Clicked?.Invoke(new SystemNotificationClick(notification.Id, onButton)));
+            HeadlessTestHelpers.Settle();
+        }
+
+        public Task PrepareAsync()
+        {
+            Prepared++;
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> IsTurnedOffAsync() => Task.FromResult(false);
+
+        public Task ShowAsync(SystemNotification notification)
+        {
+            Shown.Add(notification);
+            return Task.CompletedTask;
+        }
+
+        public void OpenSettings()
+        {
+        }
+
+        public void Dispose() => _notifier.Dispose();
+    }
+}

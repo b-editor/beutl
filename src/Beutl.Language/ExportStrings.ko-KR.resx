@@ -15,6 +15,9 @@
   <data name="Completed" xml:space="preserve"><value>내보내기 완료</value></data>
   <data name="Failed" xml:space="preserve"><value>내보내기 실패</value></data>
   <data name="FailedTitle" xml:space="preserve"><value>내보내기에 실패했습니다</value></data>
+  <data name="Notification_Completed" xml:space="preserve"><value>내보내기가 완료되었습니다</value></data>
+  <data name="Notification_CompletedSeveral" xml:space="preserve"><value>내보내기 {0}건이 완료되었습니다</value></data>
+  <data name="Notification_FailedOfSeveral" xml:space="preserve"><value>내보내기 {0}건 중 {1}건이 실패했습니다</value></data>
   <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · {1} 남음</value></data>
   <data name="Remaining" xml:space="preserve"><value>{0} 남음</value></data>
   <data name="Purpose_Vertical" xml:space="preserve"><value>세로 영상</value></data>

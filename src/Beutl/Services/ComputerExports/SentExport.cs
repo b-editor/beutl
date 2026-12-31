@@ -128,6 +128,9 @@ internal sealed class SentExport : IRunningOutput
     // Its queue knows what came of it. Kept by SentExports, under its lock.
     public bool IsTold { get; set; }
 
+    // Its queue follows it, and tells of its end. Set on the UI thread.
+    public bool HasQueue { get; set => Volatile.Write(ref field, value); }
+
     public string Name => Path.GetFileName(Info.Destination);
 
     public string Title => Name;

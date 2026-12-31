@@ -15,6 +15,9 @@
   <data name="Completed" xml:space="preserve"><value>Экспорт завершён</value></data>
   <data name="Failed" xml:space="preserve"><value>Ошибка экспорта</value></data>
   <data name="FailedTitle" xml:space="preserve"><value>Не удалось выполнить экспорт</value></data>
+  <data name="Notification_Completed" xml:space="preserve"><value>Экспорт завершён</value></data>
+  <data name="Notification_CompletedSeveral" xml:space="preserve"><value>Завершено экспортов: {0}</value></data>
+  <data name="Notification_FailedOfSeveral" xml:space="preserve"><value>Не удалось экспортов: {1} из {0}</value></data>
   <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · осталось {1}</value></data>
   <data name="Remaining" xml:space="preserve"><value>Осталось {0}</value></data>
   <data name="Purpose_Vertical" xml:space="preserve"><value>Вертикаль</value></data>

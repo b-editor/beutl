@@ -7,6 +7,7 @@ using Beutl.Configuration;
 using Beutl.Editor.VersionControl;
 using Beutl.RuntimeComponents;
 using Beutl.Services;
+using Beutl.Services.ExportNotifications;
 using Beutl.ViewModels.SettingsPages;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -223,7 +224,8 @@ public sealed class SettingsDialogViewModel : IDisposable
                 sharedMediaFolders,
                 thisPC ? owner._clients : null,
                 thisPC ? owner._requestIdentity : null,
-                thisPC ? owner._notifications : null));
+                thisPC ? owner._notifications : null,
+                thisPC ? owner._services.GetService<ExportNotifier>() : null));
             Preview = Page(() => new PreviewSettingsPageViewModel(configuration.EditorConfig) { ShowsReportedDisplay = thisPC });
             Performance = Page(() => new PerformanceSettingsPageViewModel(configuration));
             VersionControl = Page(() => new VersionControlSettingsPageViewModel(configuration.VersionControlConfig));

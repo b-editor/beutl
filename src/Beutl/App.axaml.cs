@@ -37,6 +37,7 @@ using Beutl.Pages;
 using Beutl.Pages.SettingsPages;
 using Beutl.RuntimeComponents;
 using Beutl.Services;
+using Beutl.Services.ExportNotifications;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Services.StartupTasks;
 using Beutl.Services.Tutorials;
@@ -73,6 +74,8 @@ public sealed class App : Application
     private readonly ExtensionComponentRecorder _componentRecorder;
     // Those of the application, which show in the window used last. Each main window has its own.
     private readonly INotificationService _notifications;
+    // Those of the system, for the exports that end while the user is in another app.
+    private readonly ExportNotifier _exportNotifier;
     private readonly AppUpdateController _appUpdateController;
     private readonly ColorPaletteService _colorPalettes = new(Preferences.Default, Preferences.DefaultStore.CanSave);
     private readonly EditorServiceRegistry _appServices;
@@ -95,6 +98,8 @@ public sealed class App : Application
     {
         _configuration = configuration;
         _notifications = new NotificationService(new NotificationServiceHandler(() => _windows?.FindLastUsedView()));
+        _exportNotifier = new ExportNotifier(
+            SystemNotifiers.ForCurrentOS(), configuration.EditorConfig, () => _windows?.IsInFront == true, () => _windows?.BringLastUsedToFront());
         _tutorialService = new TutorialServiceHandler(configuration.TutorialConfig, () => _runtime?.LastUsedWindow);
         _appUpdateController = new AppUpdateController(configuration.UpdateConfig, _notifications, () => _runtime);
         _componentNotifier = new RuntimeComponentNotifier(_components, _notifications);
@@ -134,6 +139,7 @@ public sealed class App : Application
             .Add(() => _people)
             .Add(() => _componentNotifier)
             .Add(() => _notifications)
+            .Add(() => _exportNotifier)
             .Add(() => _sharedMediaFolderService)
             .Add(() => _sharedMediaRepositoryService)
             .AddOwned<IAgentNotificationSoundPlayer>(() => new AgentNotificationSoundPlayer())
@@ -303,6 +309,7 @@ public sealed class App : Application
                 _fontWatcher.Dispose();
                 windows.Dispose();
                 _appServices.Dispose();
+                _exportNotifier.Dispose();
                 _componentNotifier.Dispose();
                 _componentRecorder.Dispose();
                 _components.Dispose();
@@ -435,7 +442,8 @@ public sealed class App : Application
 
     private MainWindows GetWindows()
     {
-        return _windows ??= new MainWindows(GetRuntime(), ApplicationLifetime as IClassicDesktopStyleApplicationLifetime);
+        return _windows ??= new MainWindows(
+            GetRuntime(), ApplicationLifetime as IClassicDesktopStyleApplicationLifetime, showProgress: ExportProgressDisplays.ForCurrentOS());
     }
 
     // Only until its window is made: no window is the main one after that.

@@ -2,6 +2,7 @@
 using System.Collections.Specialized;
 using System.Reactive.Subjects;
 using Avalonia.Threading;
+using Beutl.ProjectSystem;
 using Beutl.ViewModels;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -92,6 +93,10 @@ public sealed partial class EditorService
 
     // Brings the window of a scene to the front, for when the user asks for the scene somewhere; the shell sets it.
     internal Action<SceneInItsOwnWindow>? ShowSceneWindow { get; set; }
+
+    // Brings the window to the front, with a scene of its projects when one is given, for a user who comes from another app; the
+    // shell sets it.
+    internal Func<Scene?, Task>? ShowInFront { get; set; }
 
     // Whether a project transition of the window is under way, which can take a tab away and bring it back; the shell sets it.
     internal Func<bool>? IsTransitionUnderWay { get; set; }

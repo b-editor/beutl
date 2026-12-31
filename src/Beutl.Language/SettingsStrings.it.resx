@@ -1114,6 +1114,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>Se disattivato, l'indicatore di riproduzione si sposta solo dal righello o trascinando la sua linea, e trascinare una parte vuota della timeline seleziona gli elementi senza bisogno di un tasto modificatore.</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>Notifica al termine delle esportazioni</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>Quando nessuna finestra di Beutl è in primo piano, una notifica di sistema segnala il completamento o l’errore di un’esportazione.</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>Le notifiche di Beutl sono disattivate nelle impostazioni di sistema.</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>Apri le impostazioni di sistema</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>Usa il tema di Beutl</value>
   </data>

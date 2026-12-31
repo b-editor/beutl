@@ -1253,6 +1253,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>끄면 눈금자를 사용하거나 재생 위치 막대를 드래그할 때만 재생 위치가 이동하고, 타임라인의 빈 곳을 드래그하면 보조 키 없이 클립을 범위 선택합니다.</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>내보내기 완료 알림</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>Beutl 창이 맨 앞에 없을 때 내보내기의 완료와 실패를 시스템 알림으로 알립니다.</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>시스템 설정에서 Beutl의 알림이 꺼져 있습니다.</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>시스템 설정 열기</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>Beutl 테마 따르기</value>
   </data>

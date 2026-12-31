@@ -16,6 +16,7 @@ using Beutl.Editor.VersionControl;
 using Beutl.Language;
 using Beutl.Serialization;
 using Beutl.Services;
+using Beutl.Services.ExportNotifications;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 using FluentIcon = FluentIcons.Common.Icon;
@@ -469,6 +470,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     private readonly INotificationService? _notifications;
     private readonly HashSet<string> _publishingFolders = new(StringComparer.Ordinal);
     private readonly IDisposable? _authenticatedUserSubscription;
+    private readonly ExportNotifier? _exportNotifier;
     private IReadOnlyList<GitRepositorySummary> _listedHostedRepositories = [];
     private CancellationTokenSource? _hostedListCancellation;
     private CancellationTokenSource? _loadingRowDelayCancellation;
@@ -492,7 +494,8 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         SharedMediaFolderService? sharedMediaFolderService,
         BeutlApiApplication? api,
         Func<CancellationToken, Task<GitIdentity?>>? requestIdentity,
-        INotificationService? notifications)
+        INotificationService? notifications,
+        ExportNotifier? exportNotifier = null)
     {
         EditorConfig config = configuration.EditorConfig;
         _config = config;
@@ -508,6 +511,12 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         ClippingMarkThreshold = SettingBinding.Bind(
             config.ClippingMarkThreshold, v => Math.Round(v, 2), v => (float)v, _disposables, showHeld: true);
         EnablePointerLockInProperty = SettingBinding.Bind(config.EnablePointerLockInProperty, _disposables);
+        _exportNotifier = exportNotifier;
+        NotifiesExportEnd = SettingBinding.Bind(config.NotifiesExportEnd, _disposables);
+        ShowsNotificationsTurnedOff = (exportNotifier?.IsTurnedOff ?? Observable.Return(false))
+            .CombineLatest(NotifiesExportEnd, static (isTurnedOff, wanted) => isTurnedOff && wanted)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
 
         // No folder is the location used last. The text is not set back while typed, so a path keeps its spaces.
         DefaultProjectDirectory = SettingBinding.Bind(
@@ -555,6 +564,11 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         RefreshSharedMediaFolders();
     }
 
+    // The page shows, or the user comes back to it, perhaps from the settings of the system.
+    internal void UpdateNotifications() => _ = _exportNotifier?.UpdateIsTurnedOffAsync();
+
+    public void OpenSystemSettings() => _exportNotifier?.OpenSystemSettings();
+
     // Test seams: replace listing hosted repositories and cloning a folder, so settings tests need no server and no Git.
     internal Func<CancellationToken, AuthenticatedUser, Task<IReadOnlyList<GitRepositorySummary>>>?
         ListHostedMediaFoldersForTesting
@@ -588,6 +602,11 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     public ReactiveProperty<int> TimelineLayerSize { get; }
 
     public ReactiveProperty<bool> EnablePointerLockInProperty { get; }
+
+    public ReactiveProperty<bool> NotifiesExportEnd { get; }
+
+    // The system keeps the notifications from the user, who wants them here.
+    public ReadOnlyReactivePropertySlim<bool> ShowsNotificationsTurnedOff { get; }
 
     public ReactiveProperty<string> DefaultProjectDirectory { get; }
 

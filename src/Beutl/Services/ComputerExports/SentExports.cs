@@ -184,6 +184,7 @@ internal sealed class SentExports : IAsyncDisposable
         {
             if (result.File is { } file) ExportNotices.ShowCompleted(_notifications, file);
             else _notifications.ShowError(ExportStrings.FailedTitle, result.Error ?? ExportStrings.Failed);
+            if (!export.HasQueue) Services.TellEnded?.Invoke(result, Path.GetFileName(result.File ?? export.Info.Destination));
         }
     }
 

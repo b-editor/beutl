@@ -166,6 +166,37 @@
                 </Border>
 
                 <TextBlock Margin="0,16,0,0"
+                           Text="{x:Static lang:ExportStrings.Title}"
+                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
+
+                <Border Classes="options-group">
+                    <ctrls:OptionsGroupPanel>
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.NotifiesExportEnd_Description}" Header="{x:Static lang:SettingsStrings.NotifiesExportEnd}" local:SettingsSyncRow.Keys="Editor.NotifiesExportEnd">
+                            <ctrls:OptionsDisplayItem.DescriptionLine>
+                                <StackPanel IsVisible="{CompiledBinding ShowsNotificationsTurnedOff.Value}"
+                                            Orientation="Horizontal"
+                                            Spacing="8">
+                                    <TextBlock VerticalAlignment="Center"
+                                               Foreground="{DynamicResource WarningBrush}"
+                                               Text="{x:Static lang:SettingsStrings.NotifiesExportEnd_TurnedOff}"
+                                               TextWrapping="Wrap" />
+                                    <HyperlinkButton Padding="4,0"
+                                                     FontSize="12"
+                                                     VerticalAlignment="Center"
+                                                     Command="{CompiledBinding OpenSystemSettings}"
+                                                     Content="{x:Static lang:SettingsStrings.OpenSystemSettings}" />
+                                </StackPanel>
+                            </ctrls:OptionsDisplayItem.DescriptionLine>
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ToggleSwitch Classes="left"
+                                              IsChecked="{CompiledBinding NotifiesExportEnd.Value}"
+                                              Theme="{StaticResource CompactToggleSwitchStyle}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+                    </ctrls:OptionsGroupPanel>
+                </Border>
+
+                <TextBlock Margin="0,16,0,0"
                            Text="{x:Static lang:Strings.FileBrowser}"
                            Theme="{StaticResource BodyStrongTextBlockStyle}" />
 
