@@ -1442,6 +1442,29 @@ public sealed class AgentTabViewModelTests
     }
 
     // A file another composer's draft still lists stays when one composer lets go of it.
+    // #6255: another window has the project meanwhile.
+    [AvaloniaTest]
+    public async Task AProjectThatComesBackShowsTheDraftOfTheOtherWindow()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using (var model = workspace.CreateWorkspace(workspace.Editor))
+        {
+            await model.InitializeAsync();
+            model.Prompt = "one";
+        }
+
+        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "left");
+        var project = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !project.IsLeaving);
+        var other = new AgentDraftStore(workspace.Root);
+        Assert.That((await other.LoadByKeyAsync(workspace.ProjectPath, AgentDraftStore.DefaultDraftKey)).Draft?.Prompt, Is.EqualTo("one"));
+        await other.SaveByKeyAsync(workspace.ProjectPath, AgentDraftStore.DefaultDraftKey, new AgentDraft("two", []));
+
+        using var again = workspace.CreateWorkspace(workspace.Editor);
+        await again.InitializeAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => again.Prompt == "two");
+    }
+
     [AvaloniaTest]
     public async Task KeepsAnUnsentFileThatAnotherDraftStillLists()
     {

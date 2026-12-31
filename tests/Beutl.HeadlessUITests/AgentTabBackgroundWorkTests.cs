@@ -398,6 +398,40 @@ public sealed class AgentTabBackgroundWorkTests
         };
     }
 
+    // #6236: what Stop or a failure leaves in the queue is for the user to send, and what is queued while the agent goes on by itself is not.
+    [AvaloniaTest]
+    public async Task WhatIsHeldBackIsNotSentWhenTheAgentGoesOnByItself([Values] bool isStopped, [Values] bool steers)
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var bridge = workspace.Bridge;
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously), goesOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Guid thread = await LeaveCommandRunningAsync(workspace, model, (_, ct) => goesOn.Task.WaitAsync(ct));
+        Func<AgentTurnRequest, CancellationToken, Task> script = bridge.Script!;
+        bridge.Script = (request, ct) => request.Text == "Tighten the cut" ? answer.Task.WaitAsync(ct) : script(request, ct);
+        model.Prompt = "Tighten the cut";
+        Task sending = model.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning);
+        model.Prompt = "Held back";
+        await model.SendAsync();
+        workspace.SteerOnSend = steers;
+        if (isStopped) await model.StopAsync();
+        else answer.SetException(new InvalidOperationException("It failed."));
+        await sending.WaitAsync(s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning);
+
+        EndCommand(bridge, thread);
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning);
+        model.Prompt = "Said meanwhile";
+        await model.SendAsync();
+        goesOn.SetResult();
+        await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Submissions.Any(item => item.Prompt == "Said meanwhile") && !model.IsRunning);
+
+        Assert.That(workspace.Submissions.Select(item => item.Prompt).Where(prompt => prompt.Length > 0),
+            Is.EqualTo(new[] { "Render the intro and place it.", "Tighten the cut", "Said meanwhile", "Held back" }), "Once the user goes on, so does the queue.");
+    }
+
     // Sends a message in the tab, whose turn leaves a command running, and returns its thread. The turn that the agent
     // begins by itself once the command has ended runs continuation.
     private static async Task<Guid> LeaveCommandRunningAsync(AgentTabTestWorkspace workspace, AgentTabViewModel model,

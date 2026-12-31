@@ -53,6 +53,9 @@ public sealed class AgentDraftStore(string? beutlHome = null)
     public Task DeleteAsync(string projectPath, Guid threadId, CancellationToken cancellationToken = default)
         => UpdateAsync(projectPath, Key(threadId), _ => new(null, []), cancellationToken);
 
+    // Also one that has another name now.
+    public bool IsSameProject(string projectPath, string other) => _threads.ProjectDirectory(projectPath) == _threads.ProjectDirectory(other);
+
     public static string Key(Guid? threadId) => threadId?.ToString("D") ?? DefaultDraftKey;
 
     private async Task UpdateAsync(
