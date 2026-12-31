@@ -76,11 +76,11 @@
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <icons:FluentIcon FontSize="13"
                                   VerticalAlignment="Center"
-                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                  Classes="secondary"
                                   Icon="HardDrive" />
                 <TextBlock VerticalAlignment="Center"
+                           Classes="secondary"
                            FontSize="12"
-                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Text="{x:Static lang:Strings.HostedGit_ClonedProject}" />
             </StackPanel>
         </DataTemplate>
@@ -164,14 +164,14 @@
                         ClipToBounds="True"
                         CornerRadius="4">
                     <Panel>
-                        <icons:FluentIcon FontSize="16"
-                                          Foreground="{DynamicResource TextFaintBrush}"
+                        <icons:FluentIcon Classes="secondary faint"
+                                          FontSize="16"
                                           Icon="VideoClip"
                                           IsVisible="{CompiledBinding HasNoThumbnail.Value}" />
                         <Border Background="{DynamicResource AccentBrush}" Opacity="0.10"
                                 IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}" />
-                        <icons:FluentIcon FontSize="18" Icon="CloudArrowDown"
-                                          Foreground="{DynamicResource AccentTextBrush}"
+                        <icons:FluentIcon Classes="secondary accentText"
+                                          FontSize="18" Icon="CloudArrowDown"
                                           IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}" />
                         <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{CompiledBinding Thumbnail.Value}" />
                     </Panel>
@@ -189,6 +189,7 @@
                                         IsVisible="{CompiledBinding IsLocalCopy.Value}" />
                         <Panel>
                             <TextBlock VerticalAlignment="Center"
+                                       Classes="secondary"
                                        FontSize="12"
                                        IsVisible="{CompiledBinding Sync.Value, Converter={x:Static ObjectConverters.IsNull}}"
                                        Text="{CompiledBinding DirectoryName}"
@@ -201,7 +202,7 @@
                     </DockPanel>
                 </StackPanel>
                 <Panel Grid.Column="2" VerticalAlignment="Center">
-                    <TextBlock MaxWidth="104" VerticalAlignment="Center" FontSize="12"
+                    <TextBlock MaxWidth="104" VerticalAlignment="Center" Classes="secondary" FontSize="12"
                                IsVisible="{Binding !#openingRing.IsVisible}"
                                Text="{CompiledBinding Status.Value}" TextTrimming="CharacterEllipsis"
                                Theme="{StaticResource LabelTextBlockStyle}" />
@@ -259,6 +260,23 @@
         <!-- A project of a computer that is away. -->
         <Style Selector=":is(Panel).away">
             <Setter Property="Opacity" Value="0.38" />
+        </Style>
+
+        <!-- What a recent project shows beside its name. -->
+        <Style Selector=":is(Control).secondary">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        </Style>
+        <Style Selector=":is(Control).secondary.faint">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFaintBrush}" />
+        </Style>
+        <Style Selector=":is(Control).secondary.accentText">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <!-- High contrast fills a row of the list that is selected or pointed at with a color that only the text color of
+             the selection can be read on, which the name inherits from the row. ProjectSyncLineView does the same. The
+             tiles have no fill. -->
+        <Style Selector="local|EditorHostFallback.highContrast ListBox#recentList:not(.grid) ListBoxItem:selected :is(Control).secondary, local|EditorHostFallback.highContrast ListBox#recentList:not(.grid) ListBoxItem:pointerover :is(Control).secondary, local|EditorHostFallback.highContrast ListBox#recentList:not(.grid) ListBoxItem:pressed :is(Control).secondary">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
         </Style>
 
         <Style Selector="ListBox#recentList">

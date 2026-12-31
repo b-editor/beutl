@@ -60,7 +60,7 @@ Beutl.Utilities
   abstract
 [Beutl.Configuration]:EditorConfig
   sealed
-  keys: AutoAdjustSceneDuration, AutoUnloadIdleProject, ClampResizeToOriginalLength, ClippingMarkThreshold, DefaultProjectDirectory, DisplayPeakLuminance, EnablePointerLockInProperty, FileDoubleClickAction, FrameCacheColorType, FrameCacheMaxSize, FrameCacheScale, IdleUnloadTimeoutMinutes, IsFrameCacheEnabled, IsNodeCacheEnabled, IsOnionSkinEnabled, IsPreviewCheckerboardEnabled, IsPreviewGuideEnabled, IsRippleEnabled, IsTimelineSnapEnabled, IsViewport3DSnapEnabled, LastMediaDirectory, LibraryTabDisplayModes, NodeCacheMaxPixels, NodeCacheMinPixels, OnionSkinNextCount, OnionSkinNextOpacity, OnionSkinPrevCount, OnionSkinPrevOpacity, PreviewGuideAspectRatios, PreviewGuideColor, PreviewGuideGridColumns, PreviewGuideGridRows, PreviewGuideKinds, PreviewGuideOpacity, PreviewSourceMode, SeekOnTimelineClick, SharedMediaFolders, ShowMotionPath, ShowPreviewBar, ShowTimelineThumbnailsByDefault, SwapTimelineScrollDirection, TimeDisplayFormat, TimelineAutoScrollMode, TimelineLayerSize, ToneMappingExposure, ToneMappingMode, UseHdrPreview, Viewport3DRotateSnapStep, Viewport3DScaleSnapStep, Viewport3DTranslateSnapStep
+  keys: AutoAdjustSceneDuration, AutoUnloadIdleProject, ClampResizeToOriginalLength, ClippingMarkThreshold, DefaultProjectDirectory, DisplayPeakLuminance, EnablePointerLockInProperty, FileDoubleClickAction, FrameCacheColorType, FrameCacheMaxSize, FrameCacheScale, IdleUnloadTimeoutMinutes, IsFrameCacheEnabled, IsNodeCacheEnabled, IsOnionSkinEnabled, IsPreviewCheckerboardEnabled, IsPreviewGuideEnabled, IsRippleEnabled, IsTimelineSnapEnabled, IsViewport3DSnapEnabled, LastFreezeFrameSeconds, LastMediaDirectory, LibraryTabDisplayModes, NodeCacheMaxPixels, NodeCacheMinPixels, OnionSkinNextCount, OnionSkinNextOpacity, OnionSkinPrevCount, OnionSkinPrevOpacity, PreviewGuideAspectRatios, PreviewGuideColor, PreviewGuideGridColumns, PreviewGuideGridRows, PreviewGuideKinds, PreviewGuideOpacity, PreviewSourceMode, SeekOnTimelineClick, SharedMediaFolders, ShowMotionPath, ShowPreviewBar, ShowTimelineThumbnailsByDefault, SwapTimelineScrollDirection, TimeDisplayFormat, TimelineAutoScrollMode, TimelineLayerSize, ToneMappingExposure, ToneMappingMode, UseHdrPreview, Viewport3DRotateSnapStep, Viewport3DScaleSnapStep, Viewport3DTranslateSnapStep
 [Beutl.Configuration]:ExtensionConfig
   sealed
   keys: DecoderPriority, EditorExtensions
@@ -1360,9 +1360,16 @@ Beutl.Utilities
 [Beutl.NodeGraph].Nodes:RoundedRectGeometryNode
   sealed
   keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, Object, Position
+[Beutl.NodeGraph].Nodes:SceneInputsNode
+  sealed
+  keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, Position
+[Beutl.NodeGraph].Nodes:SceneInputsNode:ValuePort<T>
+  sealed
 [Beutl.NodeGraph].Nodes:SceneNode
   unsealed
   keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, Object, Position
+[Beutl.NodeGraph].Nodes:SceneNode:InputValuePort<T>
+  sealed
 [Beutl.NodeGraph].Nodes:TextNode
   unsealed
   keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, NestedInputPorts, Object, Position
@@ -1741,6 +1748,8 @@ Beutl.Utilities
 [Beutl.NodeGraph]:OutputPort<[System.Private.CoreLib]System:Single>
   unsealed
   keys: Animations, Connections, Expressions, Id, IsEnabled, Name
+[Beutl.NodeGraph]:PortValueHolder<T>
+  sealed
 [Beutl.ProjectSystem]:Element
   unsealed
   keys: AccentColor, FollowBeat, FollowMarker, FollowOffset, Id, IsEnabled, IsLocked, IsVisibleInOutput, Length, MatteMode, MatteSourceKind, MatteSourceZIndex, Name, Objects, Start, ZIndex
@@ -2903,9 +2912,11 @@ timeline.exitSlideMode
 timeline.exitSlipMode
 timeline.fitAll
 timeline.fitSelection
+timeline.freezeToEnd
 timeline.goToNextGap
 timeline.goToPreviousGap
 timeline.group
+timeline.insertFreezeFrame
 timeline.nextEditPoint
 timeline.nudgeLeftFrame
 timeline.nudgeLeftLarge

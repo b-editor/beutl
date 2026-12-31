@@ -25,6 +25,7 @@ internal sealed partial class AgentModelPickerView : UserControl
         PickerListNavigation.ConfirmOnClickOrEnter(ModelRows, OnModelConfirmed);
         PickerListNavigation.ConfirmOnClickOrEnter(EffortRows, OnEffortConfirmed);
         AgentViewModelTracker.Track<IAgentModelPicker>(this, AttachViewModel);
+        HighContrastClass.Follow(this);
     }
 
     public Control? Footer

@@ -1139,6 +1139,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>按当前帧分割</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>帧定格</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>在此处插入</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>从此处到结尾</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>定格时长</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>已定格到结尾</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>存在锁定的元素，无法插入</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>对所选元素分组</value>
   </data>

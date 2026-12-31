@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Tách phần tử</value>
   </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>Chèn khung hình đóng băng</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>Đóng băng đến cuối</value>
+  </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>Nhân bản phần tử</value>
   </data>

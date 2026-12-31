@@ -609,6 +609,9 @@
   <data name="PixelRectangle" xml:space="preserve">
     <value>像素矩形</value>
   </data>
+  <data name="NewSceneInputHint" xml:space="preserve">
+    <value>拉出一条连线以创建输入</value>
+  </data>
   <data name="Port_CenterX" xml:space="preserve">
     <value>中心 X</value>
   </data>

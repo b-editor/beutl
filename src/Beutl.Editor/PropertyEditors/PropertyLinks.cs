@@ -4,6 +4,7 @@ using System.Reactive.Linq;
 using Beutl.Editor.Services;
 using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
+using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 
@@ -162,6 +163,10 @@ internal static class PropertyLinks
         objectId = default;
         propertyName = null;
         if (property is not IExpressionProperty { HasExpression: true, Expression: { } expression })
+            return false;
+
+        // A node has a port for every input of its scene. One without a wire gives the value to nothing.
+        if (property.GetOwnerObject() is ISceneInputPort { IsConnected: false })
             return false;
 
         if (expression is IReferenceExpression reference)

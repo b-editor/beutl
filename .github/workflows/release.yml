@@ -106,6 +106,17 @@ jobs:
           files=$(python3 .github/scripts/release_assets.py uploads artifacts "$VERSION" "$DEB_VERSION")
           echo "files=$files" >> "$GITHUB_OUTPUT"
 
+      # Left to itself, GitHub starts the notes at the newest release, also when that is not a version of Beutl.
+      - name: Find the previous version
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name')
+          previous=$(python3 .github/scripts/previous_release.py "$TAG" <<< "$tags")
+          echo "tag=$previous" >> "$GITHUB_OUTPUT"
+
       - uses: ncipollo/release-action@v1.21.0
         id: create_release
         with:
@@ -113,3 +124,4 @@ jobs:
           draft: true
           makeLatest: true
           generateReleaseNotes: true
+          generateReleaseNotesPreviousTag: ${{ steps.previous.outputs.tag }}

@@ -130,6 +130,14 @@
                                      InputGesture="{h:GetCommandGesture timeline.split,
                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
                                      Text="{x:Static lang:Strings.SplitByCurrentFrame}" />
+                <ui:FAMenuFlyoutSubItem x:Name="freezeFrameMenu" Text="{x:Static lang:Strings.FreezeFrame}">
+                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.InsertFreezeFrame"
+                                         Click="InsertFreezeFrame_Click"
+                                         Text="{x:Static lang:Strings.FreezeFrame_Insert}" />
+                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.FreezeToEnd"
+                                         Click="FreezeToEnd_Click"
+                                         Text="{x:Static lang:Strings.FreezeFrame_ToEnd}" />
+                </ui:FAMenuFlyoutSubItem>
                 <ui:FAMenuFlyoutSeparator />
                 <ui:FAMenuFlyoutItem x:Name="cut"
                                      usage:UsageTracking.Feature="Timeline.Cut"
@@ -379,7 +387,7 @@
                           Classes.folded="{Binding IsFolded.Value}"
                           Classes.on-media="{Binding IsOnMedia.Value}"
                           ClipToBounds="True"
-                          ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
+                          ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
                         <Grid.Styles>
                             <Style Selector="Grid#content">
                                 <Setter Property="VerticalAlignment" Value="Center" />
@@ -467,8 +475,18 @@
                                           IsHitTestVisible="False"
                                           IsVisible="{Binding GroupIcon.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                                           Icon="{Binding GroupIcon.Value, TargetNullValue=Group}" />
+                        <icons:FluentIcon x:Name="standsStillIcon"
+                                          Grid.Column="7"
+                                          Margin="6,0,0,0"
+                                          VerticalAlignment="Center"
+                                          FontSize="12"
+                                          Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
+                                          IconVariant="Filled"
+                                          IsHitTestVisible="False"
+                                          IsVisible="{Binding StandsStill.Value}"
+                                          Icon="Pause" />
                         <Border x:Name="namePlate"
-                                Grid.Column="7"
+                                Grid.Column="8"
                                 Margin="2,0,0,1"
                                 HorizontalAlignment="Left"
                                 VerticalAlignment="Center"
@@ -496,7 +514,7 @@
                                        TextTrimming="CharacterEllipsis" />
                         </Border>
                         <TextBox x:Name="textBox"
-                                 Grid.Column="7"
+                                 Grid.Column="8"
                                  Height="21"
                                  MinHeight="0"
                                  HorizontalAlignment="Stretch"

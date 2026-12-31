@@ -609,6 +609,9 @@
   <data name="PixelRectangle" xml:space="preserve">
     <value>Pixelrechteck</value>
   </data>
+  <data name="NewSceneInputHint" xml:space="preserve">
+    <value>Verbindung ziehen, um eine Eingabe zu erstellen</value>
+  </data>
   <data name="Port_CenterX" xml:space="preserve">
     <value>Mitte X</value>
   </data>

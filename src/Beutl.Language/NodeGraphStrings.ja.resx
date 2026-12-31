@@ -609,6 +609,9 @@
   <data name="PixelRectangle" xml:space="preserve">
     <value>ピクセル矩形</value>
   </data>
+  <data name="NewSceneInputHint" xml:space="preserve">
+    <value>線を引いて入力を作成</value>
+  </data>
   <data name="Port_CenterX" xml:space="preserve">
     <value>中心X</value>
   </data>

@@ -124,6 +124,10 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource, ISceneP
 
         public CompositionFrame? Frame { get; set; }
 
+        // Gives what stands in for the inputs of the scene at a time of it, in place of the values of the drawable: a node that shows
+        // the scene has its own, and wires.
+        internal Func<Scene, MediaTime, ObjectSubstitution?>? Substitute { get; set; }
+
         private Size SceneSize => ReferencedScene?.FrameSize.Value.ToSize(1) ?? Size.Empty;
 
         protected override Size MeasureCore(Size availableSize) => FrameFit.CalculateSize(availableSize, SceneSize);
@@ -202,8 +206,9 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource, ISceneP
         private CompositionFrame? EvaluateFrame(SceneDrawable obj, Scene scene, MediaTime windowTime, CompositionContext context)
         {
             MediaTime sceneTime = scene.FromWindowTime(windowTime);
-            return _compositor?.EvaluateGraphicsWithContext(
-                sceneTime, context, obj.CreateSubstitution(scene, context.Time - sceneTime, context.Substitution));
+            return _compositor?.EvaluateGraphicsWithContext(sceneTime, context, Substitute is { } substitute
+                ? substitute(scene, sceneTime)
+                : obj.CreateSubstitution(scene, context.Time - sceneTime, context.Substitution));
         }
 
         partial void PostDispose(bool disposing)

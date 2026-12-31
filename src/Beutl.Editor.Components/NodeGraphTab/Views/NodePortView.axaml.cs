@@ -1,6 +1,8 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Avalonia.Xaml.Interactivity;
@@ -454,6 +456,20 @@ public partial class NodePortView : UserControl
 
             Grid.SetColumn(_name, 1);
         }
+        else if (obj is NodePortViewModel { Hint: { } hint })
+        {
+            var text = new TextBlock
+            {
+                Margin = new Thickness(FieldLayout.NodeTextInset, 0, ValueInset, 0),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                [!TextBlock.TextProperty] = hint.ToBinding(),
+                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextSecondaryBrush"),
+            };
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(text);
+        }
 
         if (obj is NodePortViewModel)
             grid.MinHeight = _editor is null ? NameHeight : FieldHeight;
@@ -474,7 +490,7 @@ public partial class NodePortView : UserControl
             InitNodePortPoint(portObj);
 
             // The element panel hides these as well, but a wire always has a port to end at.
-            if ((ProvidedEditor?.DataContext ?? portObj.PropertyEditorContext) is IOptionalEditor optional)
+            if (((ProvidedEditor?.DataContext ?? portObj.PropertyEditorContext) as IOptionalEditor ?? portObj as IOptionalEditor) is { } optional)
             {
                 optional.HasContent.CombineLatest(portObj.IsConnected, (hasContent, isConnected) => hasContent || isConnected)
                     .ObserveOnUIDispatcher()

@@ -11,6 +11,7 @@ using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
+using FluentAvalonia.Styling;
 using static Beutl.HeadlessUITests.CommandPaletteTestHost;
 
 namespace Beutl.HeadlessUITests;
@@ -203,6 +204,114 @@ public class CommandPaletteViewLayoutTests
             HandlerCommand("test.moveLeft", "1 フレーム左へ移動", [new("OemComma")]),
             HandlerCommand("test.moveSecond", "1 秒右へ移動", [new("Alt+OemPeriod")]),
             HandlerCommand("test.moveTen", "10 フレーム左へ移動", [new("Shift+OemComma")])
+        ];
+    }
+
+    // #6681: high contrast fills a row that is selected or pointed at with the color of the selection, on which a category or
+    // a description with a color of its own can hardly be read.
+    [AvaloniaTest]
+    public void The_texts_of_a_command_follow_its_row_in_high_contrast()
+    {
+        using var theme = ThemeVariantScope.Use(FluentAvaloniaTheme.HighContrastTheme);
+        var (palette, view, window) = OpenRows(new Handler(_ => Task.CompletedTask));
+        try
+        {
+            ListBox results = view.FindControl<ListBox>("ResultsListBox")!;
+            ListBoxItem[] rows = RowTextColors.Rows(results);
+            Assert.That(rows.Select(row => ((CommandPaletteItemViewModel)row.DataContext!).DisplayName),
+                Is.SupersetOf(["Described command", "Other command", "Plain command"]));
+            RowTextColors.Capture(results, rows[0], rows[1], nameof(CommandPaletteViewLayoutTests), "command-palette");
+
+            RowTextColors.AssertColors(results, rows, (row, mark) =>
+                mark is TextBlock text && row.DataContext is CommandPaletteItemViewModel command
+                    ? text.Text == command.Description ? "TextSecondaryBrush"
+                        : text.Text == command.CategoryName ? "TextFaintBrush"
+                        : null
+                    : null,
+                // The shortcut badge has a fill of its own, which high contrast leaves transparent.
+                grounded: mark => mark.Classes.Contains("shortcut"));
+        }
+        finally
+        {
+            palette.Close();
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_descriptions_of_a_choice_follow_its_row_in_high_contrast()
+    {
+        using var theme = ThemeVariantScope.Use(FluentAvaloniaTheme.HighContrastTheme);
+        var handler = new Handler(async execution => await execution.Interaction!.ShowQuickPickAsync<int>(
+        [
+            new("First choice", 1, "About the first choice"),
+            new("Second choice", 2, "About the second choice"),
+            new("Third choice", 3),
+        ]));
+        var (palette, view, window) = OpenRows(handler);
+        Task? operation = null;
+        try
+        {
+            palette.SelectedCommand.Value = palette.FilteredCommands.Single(command => command.DisplayName == "Described command");
+            operation = palette.ExecuteSelectedAsync();
+            await UntilAsync(() => palette.Prompt.Value?.FilteredChoices.Count == 3);
+            FrameClock.SkipMotion(window);
+            ListBox choices = view.FindControl<ListBox>("ChoicesListBox")!;
+            ListBoxItem[] rows = RowTextColors.Rows(choices);
+            Assert.That(rows, Has.Length.EqualTo(3));
+            RowTextColors.Capture(choices, rows[0], rows[1], nameof(CommandPaletteViewLayoutTests), "command-palette-choices");
+
+            RowTextColors.AssertColors(choices, rows, (row, mark) =>
+                mark is TextBlock text && text.Text == ((CommandPaletteChoiceViewModel)row.DataContext!).Description
+                    ? "TextSecondaryBrush"
+                    : null);
+        }
+        finally
+        {
+            palette.Close();
+            if (operation is not null)
+                await operation;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // The palette with commands that have a category, a description or a shortcut, open in a window of its own.
+    private static (CommandPaletteViewModel Palette, CommandPaletteView View, Window Window) OpenRows(Handler handler)
+    {
+        var extension = new DescribedExtension();
+        var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
+        provider.AddExtensions(-45010, [extension]);
+        var editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions);
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
+        manager.Register(extension);
+        var service = new CommandPaletteService(manager, new FixedHandlerProvider(handler), () => null, editor, provider);
+        var palette = new CommandPaletteViewModel(service, editor);
+        var view = new CommandPaletteView { DataContext = palette };
+        var window = new Window { Content = view, Width = 480, Height = 480 };
+        window.Show();
+        palette.Open();
+        HeadlessTestHelpers.Render();
+        FrameClock.SkipMotion(window);
+        return (palette, view, window);
+    }
+
+    private sealed class DescribedExtension : ViewExtension
+    {
+        public override string DisplayName => "Timeline";
+        public override IEnumerable<ContextCommandDefinition> ContextCommands =>
+        [
+            new ContextCommandDefinition<Handler>("test.described", "Described command", "What the described command does",
+                [new("Ctrl+Shift+K")])
+            {
+                ExecuteOnAsync = (handler, execution) => handler.ExecuteAsync(execution),
+            },
+            new ContextCommandDefinition<Handler>("test.other", "Other command", "What the other command does")
+            {
+                ExecuteOnAsync = (handler, execution) => handler.ExecuteAsync(execution),
+            },
+            HandlerCommand("test.plain", "Plain command", [new("OemPeriod")]),
         ];
     }
 
