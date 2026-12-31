@@ -2788,6 +2788,7 @@ editor.previewZoomOut
 editor.previous
 editor.previousKeyFrame
 editor.previousMarker
+editor.recordNarration
 editor.renameMarker
 editor.seekEnd
 editor.seekStart
@@ -2934,7 +2935,6 @@ timeline.paste
 timeline.pasteSettings
 timeline.playAroundEditPoint
 timeline.previousEditPoint
-timeline.recordNarration
 timeline.rename
 timeline.resetZoom
 timeline.saveAsTemplate

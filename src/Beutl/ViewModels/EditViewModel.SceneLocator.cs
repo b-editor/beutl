@@ -3,6 +3,7 @@ using Beutl.Animation;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.Narration;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Media;
@@ -172,15 +173,29 @@ public partial class EditViewModel : ISceneLocator
     // flashRange flashes the span on the layer, for a place whose object is gone and so has no clip to flash.
     internal void LocateOnTimeline(TimeRange range, int? layer, Element? element = null, bool flashRange = false)
     {
-        if (FindToolTab<TimelineTabViewModel>() is { } timeline)
-            OpenToolTab(timeline);
-        else
-            DockHost.OpenToolTabFromExtension(TimelineTabExtension.Instance, target: null);
+        ShowTimeline();
         // A scene or a timeline that was just opened needs a view before it can scroll and flash.
         Dispatcher.UIThread.Post(() =>
         {
             if (IsDisposingOrDisposed || FindToolTab<TimelineTabViewModel>() is not { } target) return;
             target.PendingLocate.Value = (range, layer, element, flashRange);
         }, DispatcherPriority.Loaded);
+    }
+
+    private void ShowTimeline()
+    {
+        if (FindToolTab<TimelineTabViewModel>() is { } timeline)
+            OpenToolTab(timeline);
+        else
+            DockHost.OpenToolTabFromExtension(TimelineTabExtension.Instance, target: null);
+    }
+
+    // The bar of the recording is over the timeline.
+    internal void RecordNarration()
+    {
+        if (this.GetService<NarrationSession>() is not { } session) return;
+
+        if (session.State.Value == NarrationState.Off) ShowTimeline();
+        session.Advance();
     }
 }

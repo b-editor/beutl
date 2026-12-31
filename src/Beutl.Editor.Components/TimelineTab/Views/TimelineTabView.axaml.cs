@@ -69,7 +69,6 @@ public sealed partial class TimelineTabView : UserControl
         ShowToolTip(SlideModeButton, Strings.SlideTool, Strings.SlideTool_Description, "timeline.toggleSlideMode");
         ShowToolTip(RippleButton, Strings.RippleEdit, Strings.RippleEdit_Description, "timeline.toggleRippleMode");
         ShowToolTip(SnapButton, Strings.TimelineSnap, Strings.TimelineSnap_Description, commandId: null);
-        ShowToolTip(NarrationButton, Strings.Narration_Record, Strings.Narration_Record_Description, "timeline.recordNarration");
 
         gridSplitter.DragDelta += GridSplitter_DragDelta;
         gridSplitter.DragCompleted += (_, _) =>
@@ -77,13 +76,13 @@ public sealed partial class TimelineTabView : UserControl
             if (ViewModel is { } vm)
                 vm.HeaderWidth.Value = grid.ColumnDefinitions[0].ActualWidth;
         };
-        // Keep the six editing controls available at their original width. The buttons after them need more room, and
-        // the context menus do the same when they are hidden.
+        // Keep the six editing controls available at their original width. The search button needs more room,
+        // but the ruler context menu still opens search when the button is hidden.
         PaneScroll.GetObservable(BoundsProperty)
             .Subscribe(bounds =>
             {
                 ToolBar.IsVisible = bounds.Width >= ToolBarMinWidth;
-                ShowOptionalButtons();
+                SearchMarkersButton.IsVisible = bounds.Width >= SearchMarkersMinHeaderWidth;
             });
 
         RulerBar.AddHandler(PointerWheelChangedEvent, ContentScroll_PointerWheelChanged, RoutingStrategies.Tunnel);
@@ -415,8 +414,6 @@ public sealed partial class TimelineTabView : UserControl
     // The layer headers shrink down to the 14 px reorder handle; LayerHeader drops the rest by width.
     internal const double HeaderMinWidth = 14;
     internal const double ToolBarMinWidth = 200;
-    // What the button of the narration needs, which goes before the search.
-    private const double ToolBarButtonWidth = 28;
     private const double SearchMarkersMinHeaderWidth = 236;
     // What a saved header width leaves for the splitter and the timeline when the tab is narrower than it was.
     internal const double TimelineMinWidth = 100;
@@ -464,11 +461,12 @@ public sealed partial class TimelineTabView : UserControl
             (_, _) => ToolTip.SetTip(control, CreateToolTip(name, description, commandId)));
     }
 
-    private static StackPanel CreateToolTip(string name, string description, string? commandId)
+    // extensionType has the command, which is that of the timeline when it is null.
+    private static StackPanel CreateToolTip(string name, string description, string? commandId, Type? extensionType = null)
     {
         KeyGesture? gesture = commandId is null
             ? null
-            : GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), commandId);
+            : GetCommandGestureExtension.GetKeyGesture(extensionType ?? typeof(TimelineTabExtension), commandId);
         var descriptionBlock = new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap };
         descriptionBlock.Bind(TextBlock.ForegroundProperty,
             descriptionBlock.GetResourceObservable("TextSecondaryBrush"));

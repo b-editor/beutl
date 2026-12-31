@@ -15,26 +15,18 @@ public sealed partial class TimelineTabView
     {
         NarrationSession? session = viewModel.Narration;
         NarrationMenuItem.IsVisible = session is not null;
-        ShowOptionalButtons();
         narrationBar.DataContext = session;
         if (session is null) return;
 
-        session.State.Subscribe(state => NarrationButton.IsChecked = state != NarrationState.Off).DisposeWith(_disposables);
-        session.State.Subscribe(state => NarrationButton.Classes.Set("live", state is NarrationState.Counting or NarrationState.Recording)).DisposeWith(_disposables);
+        // The command is that of the editor, which the timeline knows only by its extension.
+        Type editor = viewModel.EditorContext.Extension.GetType();
+        NarrationMenuItem.InputGesture = GetCommandGestureExtension.GetKeyGesture(editor, NarrationSession.CommandId);
+        ToolTip.SetTip(narrationBar.recordButton, CreateToolTip(Strings.Narration_Start, Strings.Narration_Record_Description, NarrationSession.CommandId, editor));
         session.Track.Subscribe(_ => ShowNarrationTrack()).DisposeWith(_disposables);
         viewModel.Options.Skip(1).Subscribe(_ => ShowNarrationTrack()).DisposeWith(_disposables);
         viewModel.LayerHeightChanged.Subscribe(_ => ShowNarrationTrack()).DisposeWith(_disposables);
         session.TrackGrown += ShowNarrationTrack;
         Disposable.Create(() => session.TrackGrown -= ShowNarrationTrack).DisposeWith(_disposables);
-    }
-
-    // Those that a narrow header has no room for.
-    private void ShowOptionalButtons()
-    {
-        double width = PaneScroll.Bounds.Width;
-        bool hasNarration = ViewModel?.Narration is not null;
-        NarrationButton.IsVisible = hasNarration && width >= SearchMarkersMinHeaderWidth;
-        SearchMarkersButton.IsVisible = width >= SearchMarkersMinHeaderWidth + (hasNarration ? ToolBarButtonWidth : 0);
     }
 
     private void ShowNarrationTrack()
@@ -47,13 +39,6 @@ public sealed partial class TimelineTabView
             track,
             track is null ? default : new Rect(track.Start.TimeToPixel(scale), viewModel.CalculateLayerTop(track.Layer), 0, viewModel.LayerRowHeight.Value),
             MediaTime.FromSeconds(1).TimeToPixel(scale));
-    }
-
-    // The session says what the button shows.
-    private void NarrationClick(object? sender, RoutedEventArgs e)
-    {
-        ViewModel?.ToggleNarration();
-        NarrationButton.IsChecked = ViewModel?.Narration?.State.Value is not (null or NarrationState.Off);
     }
 
     // From the menu it starts where it was opened.

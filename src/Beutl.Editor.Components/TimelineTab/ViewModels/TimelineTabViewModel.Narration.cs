@@ -12,8 +12,6 @@ public sealed partial class TimelineTabViewModel
     // Null where nothing is edited, or no microphone can be used.
     internal NarrationSession? Narration { get; private set; }
 
-    public void ToggleNarration() => Narration?.Toggle();
-
     private void TrackNarration()
     {
         if (EditorContext is IReadOnlyEditorContext || EditorContext.GetService<NarrationSession>() is not { } narration) return;

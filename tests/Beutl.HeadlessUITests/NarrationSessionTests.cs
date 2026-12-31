@@ -117,6 +117,23 @@ public sealed class NarrationSessionTests
     }
 
     [AvaloniaTest]
+    public async Task Its_key_alone_opens_the_bar_begins_the_recording_and_ends_it()
+    {
+        using Stage stage = await Stage.CreateAsync("narration-key");
+        stage.Session.CountsDown = false;
+        stage.Session.Advance();
+        await stage.WaitAsync(() => stage.Session.State.Value == NarrationState.Ready && stage.Session.Microphone.Value is not null);
+
+        stage.Session.Advance();
+        await stage.WaitAsync(() => stage.Player.IsPlaying.Value);
+        await stage.SpeakAsync(from: 0.2);
+        Assert.That(stage.Session.State.Value, Is.EqualTo(NarrationState.Recording));
+
+        stage.Session.Advance();
+        Assert.That((await stage.EndAsync()).Element, Is.Not.Null);
+    }
+
+    [AvaloniaTest]
     public async Task What_plays_is_stopped_before_the_count_and_before_the_scene_changes()
     {
         using Stage stage = await Stage.CreateAsync("narration-pause");

@@ -193,18 +193,6 @@
                           StrokeLineCap="Round"
                           StrokeThickness="1" />
                 </ToggleButton>
-                <ToggleButton x:Name="NarrationButton"
-                              usage:UsageTracking.Feature="Timeline.RecordNarration"
-                              AutomationProperties.Name="{x:Static lang:Strings.Narration_Record}"
-                              Click="NarrationClick"
-                              Theme="{StaticResource TimelineToolBarToggleButtonTheme}">
-                    <ToggleButton.Styles>
-                        <Style Selector="ToggleButton.live icons|FluentIcon">
-                            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
-                        </Style>
-                    </ToggleButton.Styles>
-                    <icons:FluentIcon FontSize="16" Icon="Mic" />
-                </ToggleButton>
                 <Button x:Name="SearchMarkersButton"
                         Theme="{StaticResource TransparentButton}"
                         Click="SearchMarkers_Click"
@@ -279,8 +267,6 @@
                         <ui:FAMenuFlyoutItem x:Name="NarrationMenuItem"
                                              usage:UsageTracking.Feature="Timeline.RecordNarration"
                                              Click="NarrationMenuClick"
-                                             InputGesture="{h:GetCommandGesture timeline.recordNarration,
-                                                                              ExtensionType={x:Type p:TimelineTabExtension}}"
                                              Text="{x:Static lang:Strings.Narration_Record}">
                             <ui:FAMenuFlyoutItem.IconSource>
                                 <icons:FluentIconSource Icon="Mic" />

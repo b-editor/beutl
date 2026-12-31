@@ -38,12 +38,14 @@ internal sealed partial class NarrationBar : UserControl
         base.OnAttachedToVisualTree(e);
         _keys = TopLevel.GetTopLevel(this);
         _keys?.AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+        _keys?.AddHandler(KeyDownEvent, OnUnusedKeyDown, RoutingStrategies.Bubble);
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         _keys?.RemoveHandler(KeyDownEvent, OnWindowKeyDown);
+        _keys?.RemoveHandler(KeyDownEvent, OnUnusedKeyDown);
         _keys = null;
     }
 
@@ -57,6 +59,15 @@ internal sealed partial class NarrationBar : UserControl
             session.Stop();
             e.Handled = true;
         }
+    }
+
+    // Before a recording, Escape first ends whatever else it is for, such as a menu or a tool.
+    private void OnUnusedKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e is not { Key: Key.Escape, KeyModifiers: KeyModifiers.None } || Session is not { State.Value: NarrationState.Ready } session) return;
+
+        session.Close();
+        e.Handled = true;
     }
 
     private void Show(NarrationState state, NarrationProblem problem, bool isSilent)

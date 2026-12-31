@@ -3,6 +3,7 @@ using System.Windows.Input;
 using Avalonia;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Narration;
 using Beutl.ViewModels;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,6 +85,8 @@ public sealed partial class SceneEditorExtension
             [new("K")], editor => editor.Player.ShuttleStop()),
         KeyCommand("editor.toggleLoop", Strings.ToggleLoop, Strings.ToggleLoop_Description,
             [new("OemQuestion")], editor => editor.Player.ToggleLoop()),
+        KeyCommand(NarrationSession.CommandId, Strings.Narration_Record, Strings.Narration_Record_Description,
+            [new("Shift+R")], editor => editor.RecordNarration()),
         new ContextCommandDefinition<EditViewModel>("editor.gotoTimecode", Strings.GotoTimecode, Strings.GotoTimecode_Description,
             [new("G")])
         {

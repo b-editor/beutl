@@ -43,6 +43,8 @@ internal sealed record NarrationResult(Element? Element, NarrationEnd End, bool 
 // said into the timeline, where it was said. An editor has one of these. Used on the UI thread.
 internal sealed class NarrationSession : IDisposable
 {
+    // Of the editor, for the key and the menus.
+    public const string CommandId = "editor.recordNarration";
     public const int CountSeconds = 3;
     private const string MicrophoneKey = "Narration.Microphone";
     private const string SkipsCountKey = "Narration.SkipsCount";
@@ -145,12 +147,12 @@ internal sealed class NarrationSession : IDisposable
 
     private bool IsBusy => State.Value is NarrationState.Counting or NarrationState.Recording;
 
-    // The button and its key: what they do goes on or ends, whichever it is.
-    public void Toggle()
+    // What its key does, so that a recording needs no other one: opens the bar, begins the recording, and ends it.
+    public void Advance()
     {
         if (State.Value == NarrationState.Off) _ = OpenAsync();
         else if (IsBusy) Stop();
-        else Close();
+        else Record();
     }
 
     // Listens to the microphone, so that the user sees that it is the right one and hears them.

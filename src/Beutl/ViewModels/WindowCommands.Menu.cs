@@ -2,6 +2,7 @@
 using System.Windows.Input;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.DockLayoutTab;
+using Beutl.Editor.Components.Narration;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels.Dock;
@@ -337,6 +338,8 @@ internal sealed partial class WindowCommands
                     CreateSceneEditorItem("editor.shuttleStop"),
                     CreateSceneEditorItem("editor.shuttleForward"),
                     CreateSceneEditorItem("editor.shuttleForwardFine"),
+                    MainMenuItem.Separator,
+                    CreateSceneEditorItem(NarrationSession.CommandId),
                 ]
             },
         ];

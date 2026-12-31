@@ -148,8 +148,6 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
             [new("C")], timeline => timeline.IsRazorMode),
         ExitToolMode("timeline.exitRazorMode", Strings.ExitRazorTool, Strings.ExitRazorTool_Description,
             timeline => timeline.IsRazorMode),
-        Shortcut("timeline.recordNarration", Strings.Narration_Record, Strings.Narration_Record_Description, [new("Shift+R")],
-            timeline => timeline.ToggleNarration(), null, opensToolTab: true),
         Shortcut("timeline.toggleRippleMode", Strings.RippleEdit, Strings.RippleEdit_Description, [new("B")],
             timeline => timeline.IsRippleEnabled.Value = !timeline.IsRippleEnabled.Value, null, opensToolTab: true),
         ToolMode("timeline.toggleSlipMode", Strings.SlipTool, Strings.SlipTool_Description,
