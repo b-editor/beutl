@@ -1062,9 +1062,11 @@ public sealed class HtmlClipPropertiesEditorTests
         await TestReset.ResetShellAsync();
         string path = WritePromo();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"html-clip-file-change-{Guid.NewGuid():N}");
+        // The scene that has the page follows its file.
+        await TestShell.AddElementAsync(editor, () => ClipOf(path, null), MediaTime.Zero, MediaTime.FromSeconds(8));
         await TestShell.AddElementAsync(editor, () => ClipOf(path, "title"), MediaTime.Zero, MediaTime.FromSeconds(2));
         using var tab = new ElementPropertyTabViewModel(editor);
-        tab.Element.Value = editor.Scene.Children.First();
+        tab.Element.Value = editor.Scene.Children.Single(e => e.Objects.OfType<HtmlClip>().Single().ClipId.Value == "title");
         HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
 
         WritePromo(PromoClipsWithTheSubtitleInTheTitle);
@@ -1077,7 +1079,8 @@ public sealed class HtmlClipPropertiesEditorTests
         using var host = new ControlHost(new Window { Width = 360, Height = 760, Content = new ScrollViewer { Content = view } });
         HeadlessTestHelpers.Render(3);
         TextBox headline = TextBoxOf(view, "headline");
-        ((HtmlTextVariable)vm.Clip.Variables.Single(v => v.Name.Value == "headline")).Value.Value = "Summer sale";
+        HtmlClip page = editor.Scene.Children.SelectMany(e => e.Objects.OfType<HtmlClip>()).Single(clip => clip != vm.Clip);
+        ((HtmlTextVariable)page.Variables.Single(v => v.Name.Value == "headline")).Value.Value = "Summer sale";
         editor.HtmlCompositions.Flush();
         HeadlessTestHelpers.Render(2);
 

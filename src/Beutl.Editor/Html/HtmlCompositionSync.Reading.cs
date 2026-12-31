@@ -133,12 +133,19 @@ internal sealed partial class HtmlCompositionSync
         }
 
         Placement placement = existing;
+        Rewatch(placement);
         if (HoldsOnlyCopies(placement))
         {
+            // Whoever shows what the page declares reads it again.
+            if (TryReadText(placement, out string shown) && !string.Equals(placement.ShownText, shown, StringComparison.Ordinal))
+            {
+                placement.ShownText = shown;
+                Reconciled?.Invoke(this, EventArgs.Empty);
+            }
+
             return HtmlCompositionChanges.None(path);
         }
 
-        Rewatch(placement);
         if (!TryReadText(placement, out string text))
         {
             return HtmlCompositionChanges.None(path);

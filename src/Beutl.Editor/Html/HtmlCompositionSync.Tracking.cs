@@ -286,6 +286,9 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>What the file held when it was last read or written.</summary>
         public string? LastText { get; set; }
 
+        /// <summary>What the file held when others were last told of it, while the scene has only copies of its clips.</summary>
+        public string? ShownText { get; set; }
+
         // A blocked addition has no element yet, so it can require a retry even when Deferred is empty.
         public bool HasSkippedEdits { get; set; }
 
