@@ -237,6 +237,221 @@ public sealed class NodeGraphApplyTests
         });
     }
 
+    // #6720: an edit or a reload that leaves the boundary of a loop as it is applies, and leaves the loop every port in its
+    // order, with its Id, name, value and links. Only the edited value differs after it, after undo and redo, after a second
+    // edit and after the saved scene is opened again.
+    [TestCaseSource(nameof(LoopEdits))]
+    public void Edits_and_reloads_keep_the_ports_of_a_loop(bool replay, int states, bool nested, bool reload, string edit)
+    {
+        (Scene scene, ShaderLoopNode loop, ShaderImageNode source) = CreateLoopScene(replay, states, nested);
+        using var session = new AgentToolkitTestSession(scene);
+        Guid own = loop is ShaderRepeatNode repeat ? repeat.Count.Id.Value : ((ShaderReplayNode)loop).StepsPerSecond.Id.Value;
+        Guid gain = loop.Items.Single(port => port.Name.Value == "Gain").Id.Value;
+        Guid inner = loop.Group.Value.Nodes.OfType<ShaderLoopInfoNode>().Single().Id.Value;
+
+        // A saved file also writes the loop's name on its group, and the group's name wins when the file is read.
+        void Change(JsonObject json, bool saved)
+        {
+            if (edit == "other node") FindObject(json, source.Id.Value)["Name"] = "Renamed";
+            if (edit.Contains("loop name"))
+            {
+                FindObject(json, loop.Id.Value)["Name"] = "Renamed";
+                if (saved) FindObject(json, loop.Group.Value.Id.Value)["Name"] = "Renamed";
+            }
+
+            if (edit == "loop position") FindObject(json, loop.Id.Value)["Position"] = "11,22";
+            if (edit.Contains("own port")) FindObject(json, own)["Setter"] = 7;
+            if (edit.Contains("mirrored input")) FindObject(json, gain)["Setter"] = 17;
+            if (edit.Contains("node inside")) FindObject(json, inner)["Name"] = "Renamed";
+        }
+
+        void Apply(Action<JsonObject, bool> change)
+        {
+            if (reload)
+            {
+                // Another program changes the element file, and the open scene reads it again.
+                string path = scene.Children.Single().Uri!.LocalPath;
+                JsonObject file = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+                change(file, true);
+                File.WriteAllText(path, file.ToJsonString());
+                SceneReload.FromDisk(session, scene.Uri!);
+            }
+            else
+            {
+                JsonObject document = session.Documents.Read(scene);
+                change(document, false);
+                ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+                    .ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
+                Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+            }
+        }
+
+        JsonObject before = CoreSerializer.SerializeToJsonObject(GraphOf(scene));
+        JsonObject edited = before.DeepClone().AsObject();
+        Change(edited, saved: true);
+        JsonObject editedAgain = edited.DeepClone().AsObject();
+        FindObject(editedAgain, gain)["Setter"] = 23;
+
+        Apply(Change);
+        AssertGraph(scene, edited, "edit");
+        Assert.That(session.History.Undo(), Is.True);
+        AssertGraph(scene, before, "undo");
+        Assert.That(session.History.Redo(), Is.True);
+        AssertGraph(scene, edited, "redo");
+        Apply((json, _) => FindObject(json, gain)["Setter"] = 23);
+        AssertGraph(scene, editedAgain, "second edit");
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        AssertGraph(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!), editedAgain, "reopened");
+    }
+
+    // Each edit with both loops and both ways in. The number of states and the nesting rotate over them, so that each of
+    // their values meets each edit, loop and way.
+    private static IEnumerable<object[]> LoopEdits()
+    {
+        string[] edits = ["other node", "loop name", "loop position", "own port", "mirrored input", "node inside",
+            "own port and mirrored input", "loop name and node inside"];
+        for (int edit = 0; edit < edits.Length; edit++)
+        {
+            foreach (bool replay in new[] { false, true })
+            {
+                foreach (bool reload in new[] { false, true })
+                {
+                    int turn = edit + (replay ? 1 : 0);
+                    yield return [replay, 1 + (turn + (reload ? 2 : 0)) % 3, (turn + (reload ? 1 : 0)) % 2 == 1, reload, edits[edit]];
+                }
+            }
+        }
+    }
+
+    // A state that a document adds to the boundary of a loop reaches the ports outside, and the other ports keep their
+    // objects, values and links.
+    [Test]
+    public void Loop_ports_follow_an_added_state()
+    {
+        (Scene scene, ShaderLoopNode loop, _) = CreateLoopScene(replay: false, states: 2, parameter: false);
+        INodeMember[] ports = [.. loop.Items];
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject document = session.Documents.Read(scene);
+        foreach (Guid boundary in new[] { loop.Group.Value.Input.Value!.Id.Value, loop.Group.Value.Output.Value!.Id.Value })
+        {
+            JsonArray items = FindObject(document, boundary)["Items"]!.AsArray();
+            JsonObject state = items.Single(item => item!["Name"]!.GetValue<string>() == "State 1")!.DeepClone().AsObject();
+            state.Remove("Id");
+            state["Name"] = "State 2";
+            items.Add(state);
+        }
+
+        ToolResult<ApplyEditResponse> result = session.CreateEditTools()
+            .ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(loop.Items.Select(port => port.Name.Value),
+            Is.EqualTo(new[] { "Image", "State 1", "State 2", "Image", "State 1", "State 2", "Count", "Error" }));
+        Assert.That(loop.Items, Is.SupersetOf(ports));
+        Assert.That(((ShaderRepeatNode)loop).Count.Property!.GetValue(), Is.EqualTo(3));
+        Assert.That(loop.Items.OfType<DefaultInputPort<float>>().First().GetProperty()!.GetValue(), Is.EqualTo(42));
+        AssertLinks(GraphOf(scene), "added");
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        ShaderLoopNode opened = GraphOf(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!)).Nodes.OfType<ShaderLoopNode>().Single();
+        Assert.That(opened.Items.Select(port => (port.Id.Value, port.Name.Value, port.GetType())),
+            Is.EqualTo(loop.Items.Select(port => (port.Id.Value, port.Name.Value, port.GetType()))));
+    }
+
+    // A scene whose element holds a graph with a loop, inside a node group when nested. A picture is linked into the loop's
+    // first state and its first way out into another node. The further states, the loop's own port and, with a parameter,
+    // one more input hold values that are not their defaults.
+    private static (Scene Scene, ShaderLoopNode Loop, ShaderImageNode Source) CreateLoopScene(
+        bool replay, int states, bool nested = false, bool parameter = true)
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element element = TestWorkspace.AddElement(scene, default, scene.Duration.Value);
+        var drawable = new NodeGraphDrawable();
+        element.AddObject(drawable);
+        // As in the editor: a group node follows a replaced boundary node only while its scene hangs from the application.
+        var project = new Project();
+        project.Items.Add(scene);
+        ((IModifiableHierarchical)new BeutlApplication()).AddChild(project);
+
+        GraphModel graph = drawable.Model.Value!;
+        if (nested)
+        {
+            var group = new GroupNode();
+            graph.Nodes.Add(group);
+            graph = group.Group.Value;
+        }
+
+        ShaderLoopNode loop = replay ? new ShaderReplayNode() : new ShaderRepeatNode();
+        graph.Nodes.Add(loop);
+        GroupInput input = loop.Group.Value.Input.Value!;
+        GroupOutput output = loop.Group.Value.Output.Value!;
+        for (int i = 1; i < states; i++)
+        {
+            input.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = $"State {i}" } });
+            output.Items.Add(new GroupOutput.GroupOutputPort<float> { Name = { Value = $"State {i}" } });
+        }
+
+        if (parameter) input.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = "Gain" } });
+        foreach (DefaultInputPort<float> port in loop.Items.OfType<DefaultInputPort<float>>())
+            port.GetProperty()!.SetValue(42);
+        if (loop is ShaderRepeatNode repeat) repeat.Count.Property!.SetValue(3);
+        else ((ShaderReplayNode)loop).StepsPerSecond.Property!.SetValue(30);
+        loop.Position.Value = (40, 50);
+
+        var source = new ShaderImageNode();
+        var consumer = new ShaderImageNode();
+        graph.Nodes.Add(source);
+        graph.Nodes.Add(consumer);
+        graph.Connect(loop.Items.OfType<IInputPort>().First(), source.Output);
+        graph.Connect(consumer.Like, loop.Items.OfType<IOutputPort>().First());
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        return (scene, loop, source);
+    }
+
+    private static GraphModel GraphOf(Scene scene)
+        => scene.Children.Single().Objects.OfType<NodeGraphDrawable>().Single().Model.Value!;
+
+    // The graph saves as expected, and its links are whole.
+    private static void AssertGraph(Scene scene, JsonObject expected, string stage)
+    {
+        GraphModel root = GraphOf(scene);
+        Assert.That(Differences(expected, CoreSerializer.SerializeToJsonObject(root), "$").Take(5), Is.Empty, stage);
+        AssertLinks(root, stage);
+    }
+
+    // Each link of the graphs ends at ports that their nodes hold, which hold the link in turn.
+    private static void AssertLinks(GraphModel root, string stage)
+    {
+        foreach (GraphModel graph in root.EnumerateGraphs())
+        {
+            Dictionary<Guid, INodeMember> ports = graph.Nodes.SelectMany(node => node.Items).ToDictionary(port => port.Id.Value);
+            foreach (Connection link in graph.AllConnections)
+            {
+                var input = (IInputPort)ports[link.Input.Value.Id];
+                var output = (IOutputPort)ports[link.Output.Value.Id];
+                Assert.That(link.Input.Value.Value, Is.SameAs(input), stage);
+                Assert.That(link.Output.Value.Value, Is.SameAs(output), stage);
+                Assert.That(input.Connection.Value.Value, Is.SameAs(link), stage);
+                Assert.That(output.Connections.Select(reference => reference.Value), Does.Contain(link), stage);
+            }
+        }
+    }
+
+    // Where two documents differ, one line for each value.
+    private static IEnumerable<string> Differences(JsonNode? expected, JsonNode? actual, string path)
+    {
+        if (JsonNode.DeepEquals(expected, actual)) return [];
+        if (expected is JsonObject expectedObject && actual is JsonObject actualObject)
+        {
+            return expectedObject.Select(pair => pair.Key).Union(actualObject.Select(pair => pair.Key))
+                .SelectMany(key => Differences(expectedObject[key], actualObject[key], $"{path}.{key}"));
+        }
+
+        if (expected is JsonArray expectedArray && actual is JsonArray actualArray && expectedArray.Count == actualArray.Count)
+            return expectedArray.SelectMany((item, i) => Differences(item, actualArray[i], $"{path}[{i}]"));
+
+        return [$"{path}: expected {expected?.ToJsonString() ?? "no value"}, was {actual?.ToJsonString() ?? "no value"}"];
+    }
+
     // A scene whose element holds a node graph with one node of nodeType.
     private static (Scene Scene, NodeGraphDrawable Drawable) CreateScene(Type nodeType)
     {

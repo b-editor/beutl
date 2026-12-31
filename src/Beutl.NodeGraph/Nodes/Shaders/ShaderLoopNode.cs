@@ -58,9 +58,14 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
 
     public override void Deserialize(ICoreSerializationContext context)
     {
-        // What the constructor mirrored belongs to the group the save is about to replace.
-        int mirrored = Items.Count - FixedPortCount;
-        if (mirrored > 0) Items.RemoveRange(0, mirrored);
+        // What the constructor mirrored belongs to the group the save is about to replace. A read without node-tree
+        // keeps the group, and nothing would mirror its ports again.
+        if (context.Contains("node-tree"))
+        {
+            int mirrored = Items.Count - FixedPortCount;
+            if (mirrored > 0) Items.RemoveRange(0, mirrored);
+        }
+
         base.Deserialize(context);
     }
 

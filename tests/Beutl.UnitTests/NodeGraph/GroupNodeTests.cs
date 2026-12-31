@@ -1,8 +1,11 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Nodes;
 using Beutl.Collections;
 using Beutl.Editor.Services;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes.Group;
+using Beutl.NodeGraph.Nodes.Shaders;
+using Beutl.Serialization;
 using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.NodeGraph;
@@ -10,6 +13,18 @@ namespace Beutl.UnitTests.NodeGraph;
 [TestFixture]
 public class GroupNodeTests
 {
+    [Test]
+    public void PartialPopulateKeepsLoopPorts([Values] bool replay)
+    {
+        ShaderLoopNode loop = replay ? new ShaderReplayNode() : new ShaderRepeatNode();
+        var ports = loop.Items.ToArray();
+
+        CoreSerializer.PopulateFromJsonObject(loop, new JsonObject { ["Name"] = "Changed" });
+
+        Assert.That(loop.Name.Value, Is.EqualTo("Changed"));
+        Assert.That(loop.Items, Is.EqualTo(ports));
+    }
+
     [Test]
     public void RemovingAPortAfterTheFirstStopsMirroringIt([Values] bool outputSide)
     {
