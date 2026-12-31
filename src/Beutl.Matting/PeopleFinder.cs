@@ -99,11 +99,13 @@ public sealed class PeopleFinder : IDisposable
     {
         var known = new ConcurrentDictionary<int, PeopleInPicture>[requests.Count];
         var missing = new int[requests.Count][];
+        // Two requests can have frames of one file in common.
+        var planned = new HashSet<(object, int)>();
         for (int i = 0; i < known.Length; i++)
         {
             (string path, IReadOnlyList<int>? frames, VideoDeinterlaceOptions deinterlace) = requests[i];
             known[i] = _found.GetOrAdd(_keys.Get(path, deinterlace), static _ => new());
-            missing[i] = [.. (frames ?? s_still).Where(frame => !known[i].ContainsKey(frame)).Distinct().Order()];
+            missing[i] = [.. (frames ?? s_still).Where(frame => !known[i].ContainsKey(frame) && planned.Add((known[i], frame))).Order()];
         }
 
         int total = missing.Sum(static frames => frames.Length);

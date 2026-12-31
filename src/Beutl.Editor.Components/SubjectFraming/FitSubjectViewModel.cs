@@ -40,7 +40,7 @@ internal sealed class FitSubjectViewModel : IDisposable
             ? new FitSubjectViewModel(drawable, scene, session, services.GetService<IEditorSelection>(), services.GetService<IEditorClock>())
             : null;
 
-    public void Start(FramingWay way) => _session.Start([.. FindElements().Where(_session.CanFit)], way);
+    public void Start(FramingWay way) => _session.Start([.. FindElements().Where(element => ElementEditability.IsEditable(element, _scene) && _session.CanFit(element))], way);
 
     // Whether there is anybody else at the present time, whom the picture could follow in place of the one that it does.
     public bool CanPickPerson

@@ -46,7 +46,8 @@ public sealed class PersonDetectorTests
         int looked = 0;
         using PeopleFinder finder = PeopleFinder.Create(() => decoders, () => new Detector(() => looked++));
 
-        await finder.FindAsync([new PeopleRequest(file, [0, 6, 12])], null, CancellationToken.None);
+        // Two elements that show the same part.
+        await finder.FindAsync([new PeopleRequest(file, [0, 6, 12]), new PeopleRequest(file, [0, 6, 12])], null, CancellationToken.None);
         var found = await finder.FindAsync([new PeopleRequest(file, [6, 12, 18, 200])], null, CancellationToken.None);
 
         Assert.Multiple(() =>

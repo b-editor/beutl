@@ -63,14 +63,20 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
 
         public List<SubjectPick> Picks { get; init; } = [];
 
-        public IExpressionProperty<float>? Property { get; set; }
+        public IExpressionProperty<float>? Property { get; private set; }
 
-        public (object? Animation, float Value) Written { get; set; }
+        private (float Value, (MediaTime, float)[] Keys) _written;
 
         // The people that the window follows in the shot that was asked for last.
         public (int Shot, IReadOnlyList<FramingSample> Samples, PersonBox?[] Boxes)? Shown { get; set; }
 
-        public bool IsUnchanged => Property is { } property && ReferenceEquals(property.GetKeyFrameAnimation(), Written.Animation) && property.Value == Written.Value;
+        // Whether the position is still what was written, and not moved by hand since.
+        public bool IsUnchanged => Property is { } property && property.Value == _written.Value && ReadKeys(property).SequenceEqual(_written.Keys);
+
+        public void Remember(IExpressionProperty<float> property) => (Property, _written) = (property, (property.Value, [.. ReadKeys(property)]));
+
+        private static IEnumerable<(MediaTime, float)> ReadKeys(IExpressionProperty<float> property)
+            => property.GetKeyFrameAnimation()?.KeyFrames.OfType<KeyFrame<float>>().Select(static key => (key.KeyTime.Value, key.Value.Value)) ?? [];
     }
 
     public IReadOnlyReactiveProperty<FramingStatus?> Status => _status;
@@ -116,7 +122,7 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
     // Everybody that a video shows at a time but the one that the window follows. Nobody where it was not looked at, or was moved since by hand.
     public IReadOnlyList<PickablePerson> FindPeople(Element element, MediaTime sceneTime)
     {
-        if (!_framed.TryGetValue(element, out Framed? framed) || !framed.IsUnchanged
+        if (!_framed.TryGetValue(element, out Framed? framed) || !framed.IsUnchanged || IsLocked(element)
             || FramedMedia.Find(Scene, element) is not { } media || media.Part != framed.Analysis.Part
             || FindFraming(media) is not { } framing)
         {
@@ -187,6 +193,8 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
         _picking.Dispose();
     }
 
+    private bool IsLocked(Element element) => !ElementEditability.IsEditable(element, Scene);
+
     private static SubjectPick? FindPick(Framed framed, int shot)
         => framed.Picks.Where(pick => framed.Analysis.FindShot(pick.Time) == shot).Select(static pick => (SubjectPick?)pick).LastOrDefault();
 
@@ -225,6 +233,8 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_disposed.Token);
         _running = cancellation;
         using IDisposable? activity = IToolActivityHost.Begin(editor);
+        // The copy of a scene has those framed too that were locked in the scene.
+        Element[] locked = [.. elements.Where(IsLocked)];
         try
         {
             if (!await InstallAsync(people, cancellation))
@@ -237,10 +247,11 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
             FramedMedia[] media = [.. elements.Select(element => FramedMedia.Find(Scene, element)).OfType<FramedMedia>()];
             MediaAnalysis[] analyses = await AnalyzeAsync(people, media, cancellation);
             cancellation.Token.ThrowIfCancellationRequested();
-            // What was edited meanwhile shows another part of the file, or is gone.
+            // What was edited meanwhile shows another part of the file, or is gone, or locked.
             (FramedMedia, Framed)[] results =
             [
-                .. media.Zip(analyses).Where(item => Scene.Children.Contains(item.First.Element) && FramedMedia.Find(Scene, item.First.Element)?.Part == item.First.Part)
+                .. media.Zip(analyses).Where(item => Scene.Children.Contains(item.First.Element) && (!IsLocked(item.First.Element) || locked.Contains(item.First.Element))
+                        && FramedMedia.Find(Scene, item.First.Element)?.Part == item.First.Part)
                     .Select(item => (item.First, new Framed(item.Second, way))),
             ];
             bool isAnyoneThere = Apply(results);
@@ -355,8 +366,7 @@ internal sealed class SubjectFramingSession(IEditorContext editor, PeopleFinder?
         {
             foreach ((PictureFraming framing, List<WindowKnot> path, _, Framed framed) in paths)
             {
-                framed.Property = framing.Write(path, framed.Way, rate);
-                framed.Written = (framed.Property.GetKeyFrameAnimation(), framed.Property.Value);
+                framed.Remember(framing.Write(path, framed.Way, rate));
             }
         }, CommandNames.FitSubject);
         foreach ((_, _, FramedMedia media, Framed framed) in paths)

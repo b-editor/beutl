@@ -108,7 +108,14 @@ public sealed class SceneShapeCopyTests
             Assert.That(host.Editor.Player.FrameMatrix.Value, Is.EqualTo(Matrix.Identity), "as it was");
             Assert.That(Translate(host.Video).X.Value, Is.EqualTo((0.5f - s_small.CenterX) * 1920 * (1920 / 1080f)).Within(1));
             Assert.That(host.Editor.GetRequiredService<IEditorSelection>().SelectedElements, Is.EqualTo(new[] { host.Element }));
+            Assert.That(host.Session.FindPeople(host.Element, MediaTime.Zero), Has.Count.EqualTo(1));
         });
+
+        host.Element.IsLocked.Value = true;
+        Assert.That(host.Session.FindPeople(host.Element, MediaTime.Zero), Is.Empty);
+        host.Element.IsLocked.Value = false;
+        Translate(host.Video).X.Value += 10;
+        Assert.That(host.Session.FindPeople(host.Element, MediaTime.Zero), Is.Empty, "What was moved by hand is not replaced.");
     }
 
     [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]

@@ -7,6 +7,7 @@ using Beutl.Graphics;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.Editor.SubjectFraming;
 
@@ -59,26 +60,33 @@ public sealed class PictureFramingTests
         });
     }
 
-    [Test]
-    public void A_picture_that_grows_covers_the_frame_all_the_time()
+    [TestCase(typeof(LinearEasing), 2, TestName = "At an even pace")]
+    [TestCase(typeof(CubicEaseOut), 2, TestName = "Slowing down")]
+    [TestCase(typeof(LinearEasing), 6, TestName = "At an even pace, with a cut and a movement meanwhile")]
+    [TestCase(typeof(SineEaseInOut), 6, TestName = "Slowing down, with a cut and a movement meanwhile")]
+    public void A_picture_that_shrinks_covers_the_frame_and_keeps_the_place_in_it(Type easing, int keysAtLeast)
     {
         (Element element, SourceVideo video, CanonicalTransformLayoutResult layout) = CreateVideo();
         layout.Scale.Scale.SetKeyFrameAnimation(new KeyFrameAnimation<float>
         {
-            KeyFrames = { Key(0, 150), Key(4, 100) },
+            KeyFrames = { Key(0, 120), Key(4, 100) },
         });
         PictureFraming framing = PictureFraming.Create(element, video, video.FrameFit, s_wide, s_upright)!;
 
-        framing.Write([new(0, 0.02)], FramingWay.WhenNeeded, s_rate);
+        List<WindowKnot> path = keysAtLeast == 2 ? [new(0, 0.02)] : [new(0, 0.02), new(1, 0.4, IsJump: true), new(2, 0.4), new(2.5, 0.02)];
+        framing.Write(path, FramingWay.WhenNeeded, s_rate);
 
-        for (int i = 0; i <= 40; i++)
+        Assert.That(layout.Translate.X.GetKeyFrameAnimation()!.KeyFrames, keysAtLeast == 2 ? Has.Count.EqualTo(2) : Has.Count.AtLeast(keysAtLeast));
+        for (int frame = 0; frame < 120; frame++)
         {
-            Matrix placement = framing.GetPlacement(MediaTime.FromSeconds(i / 10d));
-            Assert.That(placement.Transform(default(Point)).X, Is.LessThanOrEqualTo(0.01), $"at {i / 10d}");
+            Matrix placement = framing.GetPlacement(MediaTime.FromFrames(frame, s_rate));
+            Assert.That(placement.Transform(default(Point)).X, Is.LessThanOrEqualTo(0.01), $"at the frame {frame}");
+            if (keysAtLeast > 2 && frame is >= 30 and < 60)
+                Assert.That(placement.Transform(new Point(0.4f, 0)).X, Is.EqualTo(540).Within(2), $"at the frame {frame}");
         }
 
-        static KeyFrame<float> Key(double time, float value)
-            => new() { KeyTime = { Value = MediaTime.FromSeconds(time) }, Value = { Value = value }, Easing = { Value = new SineEaseInOut() } };
+        KeyFrame<float> Key(double time, float value)
+            => new() { KeyTime = { Value = MediaTime.FromSeconds(time) }, Value = { Value = value }, Easing = { Value = (Easing)Activator.CreateInstance(easing)! } };
     }
 
     [Test]
@@ -92,6 +100,9 @@ public sealed class PictureFramingTests
         layout.Scale.Scale.Value = 40;
         Assert.That(Create(s_upright), Is.Null, "a picture in the picture");
         layout.Scale.Scale.Value = 100;
+        ((TransformGroup)video.Transform.Value!).IsEnabled.Value = false;
+        Assert.That(Create(s_upright), Is.Null, "A position that is switched off moves nothing.");
+        ((TransformGroup)video.Transform.Value!).IsEnabled.Value = true;
         layout.Rotation.Rotation.Value = 10;
         Assert.That(Create(s_upright), Is.Null);
         Assert.That(video.FrameFit.Value, Is.EqualTo(FrameFit.Fit));
@@ -105,6 +116,8 @@ public sealed class PictureFramingTests
         // Anywhere but at the start of the scene.
         var element = new Element { Start = { Value = MediaTime.FromSeconds(7) }, Length = { Value = MediaTime.FromSeconds(4) } };
         element.Objects.Add(video);
+        // The clock of a scale with keyframes is only known in a tree that has a root.
+        ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(element);
         return (element, video, CanonicalTransformLayout.Ensure(video, CompositionContext.Default));
     }
 }

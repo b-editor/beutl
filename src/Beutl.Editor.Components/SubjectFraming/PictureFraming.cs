@@ -18,6 +18,8 @@ internal sealed class PictureFraming
     private const double LeastRatio = 1.01;
     // The edge of the picture stays this far outside the frame, as positions are rounded.
     private const double EdgePixels = 1;
+    // How often the position is written while the scale eases and the picture moves too.
+    private const double StepSeconds = 0.2;
 
     private readonly Element _element;
     private readonly Drawable _drawable;
@@ -25,13 +27,13 @@ internal sealed class PictureFraming
     private readonly FrameFit _fitToUse;
     private readonly PixelSize _picture;
     private readonly PixelSize _frame;
-    // When the picture changes its scale, from the start of the element.
-    private readonly MediaTime[] _scaleTimes;
+    // What changes the scale of the picture, with times from the start of the element.
+    private readonly KeyFrameAnimation<float>[] _scales;
 
     private PictureFraming(
-        Element element, Drawable drawable, IExpressionProperty<FrameFit> fit, FrameFit fitToUse, PixelSize picture, PixelSize frame, MediaTime[] scaleTimes)
+        Element element, Drawable drawable, IExpressionProperty<FrameFit> fit, FrameFit fitToUse, PixelSize picture, PixelSize frame, KeyFrameAnimation<float>[] scales)
     {
-        (_element, _drawable, _fit, _fitToUse, _picture, _frame, _scaleTimes) = (element, drawable, fit, fitToUse, picture, frame, scaleTimes);
+        (_element, _drawable, _fit, _fitToUse, _picture, _frame, _scales) = (element, drawable, fit, fitToUse, picture, frame, scales);
         double across = FindLeastRatio(isVertical: false);
         double down = FindLeastRatio(isVertical: true);
         IsVertical = down > across;
@@ -52,14 +54,14 @@ internal sealed class PictureFraming
     {
         if (picture.Width <= 0 || picture.Height <= 0 || frame.Width <= 0 || frame.Height <= 0
             || fit.HasExpression || drawable.Transform.HasExpression
-            || FindScaleTimes(drawable.Transform.Value) is not { } scaleTimes)
+            || FindScales(drawable.Transform.Value) is not { } scales)
         {
             return null;
         }
 
         // Who has sized the picture by hand keeps that. Otherwise it fills the frame.
         return new[] { fit.Value, FrameFit.Fill }.Distinct()
-            .Select(used => new PictureFraming(element, drawable, fit, used, picture, frame, scaleTimes))
+            .Select(used => new PictureFraming(element, drawable, fit, used, picture, frame, scales))
             .FirstOrDefault(static framing => framing.Covers);
     }
 
@@ -89,10 +91,11 @@ internal sealed class PictureFraming
             Add(MediaTime.FromSeconds(knot.Time), knot.Center, knot.IsJump ? new HoldEasing() : way == FramingWay.Always ? new LinearEasing() : new SineEaseInOut());
         }
 
-        // Where the scale changes, so does the way from the middle of the picture to that of the window.
-        foreach (MediaTime time in _scaleTimes.Where(time => time >= MediaTime.Zero && time <= _element.Length.Value))
+        MediaTime[] scaleTimes = [.. FindScaleTimes()];
+        foreach ((MediaTime from, MediaTime to) in scaleTimes.Zip(scaleTimes.Skip(1)))
         {
-            if (!keys.ContainsKey(ToFrame(time))) Add(time, WindowPath.Evaluate(path, time.ToSeconds()), new SineEaseInOut());
+            if (to > MediaTime.Zero && from < _element.Length.Value && Measure(CreateContext(from), IsVertical) != Measure(CreateContext(to), IsVertical))
+                FollowScale(from, to);
         }
 
         if (keys.Values.Select(static key => key.Value).Distinct().Count() == 1)
@@ -119,6 +122,42 @@ internal sealed class PictureFraming
         long ToFrame(MediaTime time) => time.ToFrame(rate, MidpointRounding.AwayFromZero);
 
         void Add(MediaTime time, double center, Easing easing) => keys[ToFrame(time)] = (FindOffset(time, center), easing);
+
+        void AddMissing(long frame)
+        {
+            MediaTime time = MediaTime.FromFrames(frame, rate);
+            if (!keys.ContainsKey(frame)) Add(time, WindowPath.Evaluate(path, time.ToSeconds()), new LinearEasing());
+        }
+
+        // While the scale changes, so does the way from the middle of the picture to that of the window. The position has to go along at the
+        // same pace, or a place at the edge of the picture leaves a part of the frame bare.
+        void FollowScale(MediaTime from, MediaTime to)
+        {
+            long first = Math.Max(ToFrame(from), 0);
+            long last = Math.Min(ToFrame(to), ToFrame(_element.Length.Value));
+            if (first >= last) return;
+
+            AddMissing(first);
+            Easing? easing = _scales is [var scale] ? scale.KeyFrames.First(key => key.KeyTime.Value == to).Easing.Value : null;
+            long[] jumps = [.. keys.Where(key => key.Key > first && key.Key <= last && key.Value.Easing is HoldEasing).Select(static key => key.Key)];
+            if (easing != null && from >= MediaTime.Zero && to <= _element.Length.Value && jumps.Length == 0 && !keys.Keys.Any(frame => frame > first && frame < last))
+            {
+                AddMissing(last);
+                keys[last] = (keys[last].Value, easing.Copy());
+                return;
+            }
+
+            AddMissing(last);
+            foreach (long jump in jumps) AddMissing(jump - 1);
+            if (easing is not LinearEasing)
+            {
+                long step = Math.Max(1, ToFrame(MediaTime.FromSeconds(StepSeconds)));
+                for (long frame = first + step; frame < last; frame += step) AddMissing(frame);
+            }
+
+            foreach (long frame in keys.Keys.Where(frame => frame > first && frame <= last && !jumps.Contains(frame)).ToArray())
+                keys[frame] = (keys[frame].Value, new LinearEasing());
+        }
     }
 
     // The position that has a place of the picture in the middle of the frame, or as near to it as the edge of the picture lets it be.
@@ -141,7 +180,10 @@ internal sealed class PictureFraming
     }
 
     private double FindLeastRatio(bool isVertical)
-        => _scaleTimes.Prepend(MediaTime.Zero).Min(time => Math.Abs(Measure(CreateContext(time), isVertical).Length)) / Length(_frame, isVertical);
+        => FindScaleTimes().Prepend(MediaTime.Zero).Min(time => Math.Abs(Measure(CreateContext(time), isVertical).Length)) / Length(_frame, isVertical);
+
+    private IEnumerable<MediaTime> FindScaleTimes()
+        => _scales.SelectMany(static animation => animation.KeyFrames).Select(static key => key.KeyTime.Value).Distinct().Order();
 
     // Where the picture starts on one side without its position, and how long it is there. Less than 0 for one that is flipped.
     private (double Start, double Length) Measure(CompositionContext context, bool isVertical)
@@ -163,7 +205,7 @@ internal sealed class PictureFraming
     private static double Length(PixelSize size, bool isVertical) => isVertical ? size.Height : size.Width;
 
     // Null where the picture is moved by more than a position and a scale, or in another order.
-    private static MediaTime[]? FindScaleTimes(Transform? transform)
+    private static KeyFrameAnimation<float>[]? FindScales(Transform? transform)
     {
         Transform[] applied = transform switch
         {
@@ -174,7 +216,7 @@ internal sealed class PictureFraming
         };
         (RotationTransform? rotation, ScaleTransform? scale, TranslateTransform? translate) = CanonicalTransformLayout.FindCanonicalTransforms(transform);
         if (applied.Any(item => item != rotation && item != scale && item != translate)
-            || (translate != null && applied[0] != translate)
+            || (translate != null && applied.FirstOrDefault() != translate)
             || (translate != null && (translate.X.HasExpression || translate.Y.HasExpression))
             || (rotation != null && (rotation.Rotation.Value != 0 || AnimationSampler.IsAnimated(rotation.Rotation))))
         {
@@ -187,6 +229,6 @@ internal sealed class PictureFraming
         KeyFrameAnimation<float>[] animations = [.. scales.Select(static property => property.GetKeyFrameAnimation()).OfType<KeyFrameAnimation<float>>()];
         return scales.Any(static property => property.HasExpression) || animations.Any(static animation => animation.UseGlobalClock.Value)
             ? null
-            : [.. animations.SelectMany(static animation => animation.KeyFrames).Select(static key => key.KeyTime.Value).Distinct()];
+            : animations;
     }
 }
