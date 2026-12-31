@@ -17,6 +17,8 @@ internal sealed class PlacedSceneInput : IDisposable
     private readonly Func<MediaTime> _getTime;
     // The placement's own value while it has only some of the properties.
     private SceneInputValue? _partial;
+    // The one that Value took the place of.
+    private SceneInputValue? _replacedPartial;
     private bool _takesSceneValue;
     private bool _isKeeping;
     private bool _isDisposed;
@@ -63,16 +65,32 @@ internal sealed class PlacedSceneInput : IDisposable
     // Lets the placement show the scene's value again.
     public void Revert() => RemoveValues();
 
-    // An edit that ends where it began, such as a picker's that is dismissed, leaves the scene's value to the placement.
+    // An edit that ends where it began, such as a picker's that is dismissed, leaves the placement what it had before: the scene's
+    // value, or its own for some of the properties.
     public void ReleaseUnchanged()
     {
         if (!IsKept) return;
 
         SceneInputValue value = Value;
-        if (!JsonNode.DeepEquals(Describe(value), Describe(CreateCopy()))) return;
+        FollowPartial(_replacedPartial);
+        if (!JsonNode.DeepEquals(Describe(value), Describe(CreateCopy())))
+        {
+            FollowPartial(null);
+            return;
+        }
 
         value.DraftFor = _placement;
-        _placement.InputValues.Remove(value);
+        _isKeeping = true;
+        try
+        {
+            _placement.InputValues.Remove(value);
+            if (_partial is not null) _placement.InputValues.Add(_partial);
+        }
+        finally
+        {
+            _isKeeping = false;
+        }
+
         CopyRoot.Hold(value, _placement);
         IsChangedChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -156,6 +174,7 @@ internal sealed class PlacedSceneInput : IDisposable
         if (copy.DraftFor is null) return;
 
         copy.DraftFor = null;
+        _replacedPartial = _partial;
         FollowPartial(null);
         _isKeeping = true;
         try

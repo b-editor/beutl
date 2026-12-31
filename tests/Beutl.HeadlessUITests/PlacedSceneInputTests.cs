@@ -920,7 +920,14 @@ public sealed class PlacedSceneInputTests
         host.Render();
         Assert.That(Shown(), Is.EqualTo((220, 120)), "Both are followed.");
 
-        ((CombinedEditorViewModel<float, Size, (float, float)>)host.Field("Bar size")).SetValue(new Size(220, 120), new Size(220, 50));
+        var field = (CombinedEditorViewModel<float, Size, (float, float)>)host.Field("Bar size");
+        field.SetCurrentValueAndGetCoerced(new Size(220, 50));
+        Assert.That(host.Placement.InputValues.Single(), Is.Not.SameAs(partial));
+        field.SetValue(new Size(220, 120), new Size(220, 120));
+        host.Render();
+        Assert.That(host.Placement.InputValues.Single(), Is.SameAs(partial), "A preview that ends where it began leaves the other property to the scene.");
+
+        field.SetValue(new Size(220, 120), new Size(220, 50));
         host.Render();
         var kept = (RectShape)host.Placement.InputValues.Single().Holder.Value!;
         Assert.Multiple(() =>
