@@ -236,7 +236,8 @@ public static class TypeRegistration
 
         Register<SceneInputValue>(typeof(SceneInputValue).FullName!);
         s_descriptions[typeof(SceneInputValue)] =
-            "A value that one placement gives to an input of the scene its SceneDrawable draws (SceneDrawable.InputValues). "
+            "A value that one placement gives to an input of the scene that its SceneDrawable draws or its SceneSound plays (SceneDrawable.InputValues, SceneSound.InputValues). "
+            + "The picture and the sound of a scene are placed by an object each, with values of their own: give one for a sound, such as a volume or an audio file, to the SceneSound. "
             + "InputId is the Id of the SceneInput it replaces for that placement. "
             + "Holder is an object of the type that has the property, written with its usual $type; PropertyNames names the properties of Holder that are the value. "
             + "Read or change the value on Holder.";
