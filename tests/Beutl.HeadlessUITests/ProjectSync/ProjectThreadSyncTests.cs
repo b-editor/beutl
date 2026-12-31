@@ -242,6 +242,38 @@ public sealed class ProjectThreadSyncTests
         });
     }
 
+    // #6760: whoever deletes the original of a picture and goes on with the conversation leaves it to those that have a copy.
+    [Test]
+    public async Task A_picture_whose_original_is_deleted_stays_with_the_others([Values] bool isStartedAgain)
+    {
+        string file = await _all.Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
+        AgentThreadMetadata thread = await Threads(_all.Laptop).CreateAsync(file, "claude-code", "Pictures", AgentPermissionMode.Auto);
+        string picture = _all.Laptop.Drive.WriteImage("desktop/sea.png", SKColors.Blue);
+        await SayAsync(_all.Laptop, file, thread.Id, "Look", Attach(picture));
+        (string here, string there) = await ShareAsync(file);
+        string arrived = (await AttachmentsAsync(_all.Studio, there, thread.Id)).Single().Path;
+        await UntilHasAsync(_all.Studio, there, arrived);
+
+        File.Delete(picture);
+        if (isStartedAgain)
+        {
+            await _all.Laptop.StopAsync();
+            await _all.Laptop.StartAsync();
+        }
+
+        await SayAsync(_all.Laptop, here, thread.Id, "Nice");
+        await CloseAsync(_all.Laptop, here);
+        await SyncedComputer.UntilAsync(() => ReadAsync(_all.Studio, there).Result.Single().Contains("Nice", StringComparison.Ordinal), () => "The reply did not arrive.");
+        await UntilSameAsync(here, there);
+
+        Assert.Multiple(async () =>
+        {
+            Assert.That((await AttachmentsAsync(_all.Studio, there, thread.Id)).Single().Path, Is.EqualTo(arrived));
+            Assert.That(File.Exists(arrived), Is.True);
+            Assert.That((await AttachmentsAsync(_all.Laptop, here, thread.Id)).Single().Path, Is.EqualTo(picture));
+        });
+    }
+
     // The computer that has gone on with it heard first that it was deleted, and has told both.
     [Test]
     public async Task A_deleted_conversation_that_goes_on_comes_back()
