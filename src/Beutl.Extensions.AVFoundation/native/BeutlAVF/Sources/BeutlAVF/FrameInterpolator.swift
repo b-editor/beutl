@@ -21,6 +21,8 @@ enum InterpolatedPixelFormat: Int32 {
 @_cdecl("beutl_vt_interpolator_is_supported")
 public func beutl_vt_interpolator_is_supported() -> Int32 {
     guard #available(macOS 15.4, *) else { return 0 }
+    // The headers have `isSupported` for macOS 15.4 as well, but it ends the application there: macOS 15 has only the older name.
+    guard #available(macOS 26.0, *) else { return VTFrameRateConversionConfiguration.processorSupported ? 1 : 0 }
     return VTFrameRateConversionConfiguration.isSupported ? 1 : 0
 }
 
