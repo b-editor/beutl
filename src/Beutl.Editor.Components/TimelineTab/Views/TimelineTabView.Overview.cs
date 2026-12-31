@@ -25,7 +25,7 @@ public sealed partial class TimelineTabView
 
         Thickness margin = selectionBar.Margin;
         Overview.GetObservable(TimelineOverview.OpennessProperty)
-            .Subscribe(openness => selectionBar.Margin = new Thickness(
+            .Subscribe(openness => selectionBar.Margin = noticeCard.Margin = new Thickness(
                 margin.Left, margin.Top, margin.Right, margin.Bottom + (openness * (TimelineOverview.OpenHeight - TimelineOverview.LineReach))));
     }
 

@@ -18,7 +18,8 @@ internal sealed class CaptionTemplateChooser(IEditorWindowHost? host = null)
         return Task.FromResult(host?.IsWindowClosed == true ? null : templates[0]);
     }
 
-    public async Task<CaptionTemplate?> ChooseAsync(Control target, IReadOnlyList<CaptionTemplate> templates)
+    // The current one has a mark.
+    public async Task<CaptionTemplate?> ChooseAsync(Control target, IReadOnlyList<CaptionTemplate> templates, string? current = null)
     {
         var closed = new TaskCompletionSource<CaptionTemplate?>(TaskCreationOptions.RunContinuationsAsynchronously);
         CaptionTemplate? chosen = null;
@@ -27,9 +28,11 @@ internal sealed class CaptionTemplateChooser(IEditorWindowHost? host = null)
         menu.Items.Add(new FAMenuFlyoutItem { Text = Strings.Subtitle_Template, IsEnabled = false });
         foreach (CaptionTemplate template in templates.OrderByDescending(item => item.Descriptor.Id == _lastChoice))
         {
-            var item = new FAMenuFlyoutItem { Text = template.Descriptor.Name };
-            item.Click += (_, _) => chosen = template;
-            menu.Items.Add(item);
+            FAMenuFlyoutItemBase entry = current == null
+                ? new FAMenuFlyoutItem { Text = template.Descriptor.Name }
+                : new FAToggleMenuFlyoutItem { Text = template.Descriptor.Name, IsChecked = template.Descriptor.Id.Value == current };
+            entry.AddHandler(FAMenuFlyoutItem.ClickEvent, (_, _) => chosen = template);
+            menu.Items.Add(entry);
         }
 
         // An item reports its click before the menu closes.

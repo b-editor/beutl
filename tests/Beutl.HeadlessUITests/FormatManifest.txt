@@ -2740,6 +2740,8 @@ Beutl.Utilities
   id: Beutl.Editor.Components.UndisplayableDataTab.UndisplayableDataTabExtension
 [Beutl.Editor.Components].VersionControlTab:VersionControlTabExtension
   id: Beutl.Editor.Components.VersionControlTab.VersionControlTabExtension
+[Beutl.Editor.Components].VolumeLevelsTab:VolumeLevelsTabExtension
+  id: Beutl.Editor.Components.VolumeLevelsTab.VolumeLevelsTabExtension
 [Beutl.Editor.Components].WebBrowserTab:WebBrowserTabExtension
   id: Beutl.Editor.Components.WebBrowserTab.WebBrowserTabExtension#<guid>
 [Beutl.Editor.Components]Beutl.Services.PrimitiveImpls:TimelineTabExtension

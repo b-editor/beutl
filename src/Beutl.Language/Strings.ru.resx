@@ -2257,6 +2257,84 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="EstimateBpmMenu" xml:space="preserve">
     <value>Определить BPM…</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Выровнять громкость</value>
+  </data>
+  <data name="LevelVolume_ToElement" xml:space="preserve">
+    <value>По этому элементу</value>
+  </data>
+  <data name="LevelVolume_ToAverage" xml:space="preserve">
+    <value>По среднему</value>
+  </data>
+  <data name="LevelVolume_ToValue" xml:space="preserve">
+    <value>Задать значение…</value>
+  </data>
+  <data name="LevelVolume_Measuring" xml:space="preserve">
+    <value>Измерение громкости {0}</value>
+  </data>
+  <data name="LevelVolume_Done" xml:space="preserve">
+    <value>Громкость выровнена</value>
+  </data>
+  <data name="LevelVolume_DoneWithLimiter" xml:space="preserve">
+    <value>Громкость выровнена (лимитер добавлен: {0})</value>
+  </data>
+  <data name="LevelVolume_Skipped" xml:space="preserve">
+    <value>{0}. Без изменений: {1}</value>
+  </data>
+  <data name="LevelVolume_Even" xml:space="preserve">
+    <value>Громкость уже одинаковая</value>
+  </data>
+  <data name="LevelVolume_Failed" xml:space="preserve">
+    <value>Не удалось выровнять громкость</value>
+  </data>
+  <data name="LevelVolume_List" xml:space="preserve">
+    <value>Список</value>
+  </data>
+  <data name="LevelVolume_Basis" xml:space="preserve">
+    <value>Ориентир</value>
+  </data>
+  <data name="LevelVolume_Average" xml:space="preserve">
+    <value>Среднее</value>
+  </data>
+  <data name="LevelVolume_Value" xml:space="preserve">
+    <value>Значение</value>
+  </data>
+  <data name="LevelVolume_Element_Tip" xml:space="preserve">
+    <value>По элементу, на котором нажата правая кнопка</value>
+  </data>
+  <data name="LevelVolume_Average_Tip" xml:space="preserve">
+    <value>По среднему выбранных элементов</value>
+  </data>
+  <data name="LevelVolume_Value_Tip" xml:space="preserve">
+    <value>По значению в LUFS</value>
+  </data>
+  <data name="LevelVolume_Target" xml:space="preserve">
+    <value>Цель</value>
+  </data>
+  <data name="LevelVolume_Media" xml:space="preserve">
+    <value>Файл</value>
+  </data>
+  <data name="LevelVolume_Elements" xml:space="preserve">
+    <value>Элемент</value>
+  </data>
+  <data name="LevelVolume_Current" xml:space="preserve">
+    <value>Сейчас</value>
+  </data>
+  <data name="LevelVolume_Change" xml:space="preserve">
+    <value>Изменение</value>
+  </data>
+  <data name="LevelVolume_ElementCount" xml:space="preserve">
+    <value>Элементов: {0}</value>
+  </data>
+  <data name="LevelVolume_AddsLimiter" xml:space="preserve">
+    <value>К элементам выше 0 дБ добавляется лимитер</value>
+  </data>
+  <data name="LevelVolume_Apply" xml:space="preserve">
+    <value>Применить</value>
+  </data>
+  <data name="LevelVolume_Select" xml:space="preserve">
+    <value>Выберите на шкале времени два или более элемента со звуком, затем в их меню — «Выровнять громкость»</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Анализ звука элемента…</value>
   </data>
@@ -5135,6 +5213,18 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>Эти слова нельзя восстановить здесь. Используйте отмену действия.</value>
+  </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Добавить субтитры</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Добавляет текст для каждой фразы. Если потом удалить или исправить слова, субтитры изменятся вместе с ними.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Шаблон субтитров</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Слои для расшифровки</value>
   </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} с</value>

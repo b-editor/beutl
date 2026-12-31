@@ -13,6 +13,18 @@ public readonly record struct SpeechRange(double Start, double End)
     public bool Contains(double time) => time >= Start && time < End;
 }
 
+/// <summary>A subtitle that was made from words, and changes with them.</summary>
+/// <param name="Scene">The scene that it is in.</param>
+/// <param name="Elements">Its elements, or none while all of its words are cut.</param>
+/// <param name="Start">Where its words begin in the sound, in seconds.</param>
+/// <param name="End">Where they end.</param>
+/// <param name="Text">What it said when it was last changed with the words. One that says something else was edited by hand.</param>
+/// <param name="Length">How long it lasted then, in seconds of the scene.</param>
+/// <param name="At">Where it was in the scene then, in seconds, by which two places that play the same words are told apart.</param>
+/// <param name="Template">What it looks like.</param>
+public sealed record SpeechSubtitle(
+    Guid Scene, ImmutableArray<Guid> Elements, double Start, double End, string Text, double Length, double At, string Template);
+
 /// <summary>What is said in a media file, as far as it was listened to. The times are those of the file.</summary>
 public sealed record Transcript(ImmutableArray<SpeechRange> Ranges, ImmutableArray<SpeechWord> Words)
 {
@@ -21,6 +33,9 @@ public sealed record Transcript(ImmutableArray<SpeechRange> Ranges, ImmutableArr
 
     /// <summary>What was cut out of the scene by its words. An element whose edge is at such a part shows its words there.</summary>
     public ImmutableArray<SpeechRange> Cuts { get; init; } = [];
+
+    /// <summary>The subtitles that were made from the words, in all scenes.</summary>
+    public ImmutableArray<SpeechSubtitle> Subtitles { get; init; } = [];
 
     /// <summary>One of nothing.</summary>
     public static Transcript Empty { get; } = new([], []);
@@ -74,6 +89,48 @@ public sealed record Transcript(ImmutableArray<SpeechRange> Ranges, ImmutableArr
             ? this with { Words = Words.RemoveRange(from, words.Count).InsertRange(from, others) }
             : this;
     }
+
+    /// <summary>The same with a part of the sound in one subtitle, the first one that has some of it, before its words become a single one.</summary>
+    public Transcript WithOneSubtitle(SpeechRange part)
+    {
+        return this with
+        {
+            Subtitles =
+            [
+                .. Subtitles.Select(subtitle => !HasSome(subtitle) ? subtitle
+                    : Subtitles.Any(other => other.Scene == subtitle.Scene && HasSome(other) && other.Start < subtitle.Start)
+                        ? subtitle with { Start = part.End, End = Math.Max(subtitle.End, part.End) }
+                        : subtitle with { Start = Math.Min(subtitle.Start, part.Start), End = Math.Max(subtitle.End, part.End) }),
+            ],
+        };
+
+        bool HasSome(SpeechSubtitle subtitle) => subtitle.Start < part.End && subtitle.End > part.Start;
+    }
+
+    /// <summary>
+    /// The same with subtitles that go from the ranges of some to those of others, which are the same ones in the same order. What else has
+    /// changed in them since then stays.
+    /// </summary>
+    public Transcript WithRanges(IReadOnlyList<SpeechSubtitle> from, IReadOnlyList<SpeechSubtitle> to)
+        => this with
+        {
+            Subtitles =
+            [
+                .. Subtitles.Select(subtitle =>
+                {
+                    for (int i = 0; i < from.Count; i++)
+                    {
+                        if (from[i].Scene == subtitle.Scene && from[i].Start == subtitle.Start && from[i].End == subtitle.End
+                            && from[i].Elements.SequenceEqual(subtitle.Elements))
+                        {
+                            return subtitle with { Start = to[i].Start, End = to[i].End };
+                        }
+                    }
+
+                    return subtitle;
+                }),
+            ],
+        };
 
     /// <summary>The same with another part that was cut out of the scene.</summary>
     public Transcript WithCut(SpeechRange cut)
@@ -132,6 +189,8 @@ internal static class TranscriptFiles
             Transcript? read = JsonSerializer.Deserialize(stream, TranscriptJson.Default.Transcript);
             if (read is { Cuts.IsDefault: true })
                 read = read with { Cuts = [] };
+            if (read is { Subtitles.IsDefault: true })
+                read = read with { Subtitles = [] };
             return read != null && IsValid(read) ? read : null;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
@@ -194,7 +253,10 @@ internal static class TranscriptFiles
             last = word.Start;
         }
 
-        return IsInOrder(transcript.Ranges) && IsInOrder(transcript.Cuts);
+        return IsInOrder(transcript.Ranges) && IsInOrder(transcript.Cuts) && transcript.Subtitles.All(static subtitle => subtitle is
+        {
+            Elements.IsDefault: false, Text: not null, Template: not null,
+        } && IsTime(subtitle.Start) && IsTime(subtitle.End) && IsTime(subtitle.Length) && IsTime(subtitle.At));
     }
 
     private static bool IsTime(double seconds) => Math.Abs(seconds) <= MaxTime;

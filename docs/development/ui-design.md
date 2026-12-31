@@ -181,7 +181,9 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - Words are selected as in a text: with a click, by dragging, with Shift, and with the arrow keys. A click also moves the playhead there. **Delete** cuts them out of the picture and the sound that are linked, and what comes later moves up on every layer.
 - What was cut stays in the text, struck through, and comes back alone with **Restore**. The menu of the bar hides it.
 - Filler words have a dotted line below them, and a long silence is a small fill with its length. The buttons of the bar select all of a kind, and a click on one of them leaves it out.
-- The foot has what can be done with the selection. Without one it shows how long the speech is, or how far the transcription is.
+- The foot has what can be done with the selection. Without one it shows how long the speech is, or how far the transcription is, and **Add Subtitles**, in the accent color while there are words without a subtitle, and then **Subtitle Template**.
+- Subtitles follow the words that they were made from (`TranscriptSubtitles`): a cut or a correction changes their text and their time, one without words goes, and comes back with them. One that is locked, or whose text or length was changed by hand, stays as it is. Its place and its look do not count.
+- Music can have words too. **Layers to Transcribe** in the menu of the bar chooses the layers that are listened to, and the menu of an element starts with its layer alone.
 
 ## The property panel
 
@@ -248,6 +250,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - The handle of the start of the scene is the right half of the one at the present time, and that of the end is its left half (`TimelineScale`). The present time is drawn over both.
 - Where the sound is over 0 dB by more than the settings say, 1 dB at first, is red (`ClippingMonitor`): over the waveform of an element that is too loud on its own, and on the lower edge of the ruler where the scene as a whole is, which several quiet elements can be together. A mark is at least one pixel wide, and its tooltip has the peak. While nothing is too loud, nothing is there. The panel of the element has a row below the volume then, with a link that lowers it.
 - The horizontal scroll bar is a line that grows into a picture of the whole timeline while the pointer is on it (`TimelineOverview`). It lies over the lowest layer then and moves none. A drag of its frame scrolls, a drag of the frame's edges zooms, and a double click shows everything and then what was there before. It moves the view and never the playhead. It stays shut while an element is dragged over it, while one scrolls, and in a scene without elements.
+- What the timeline does with several elements over a while, such as measuring how loud they are, is told by a card in the place of the bar for the selection (`TimelineNotice`): how far it is, with the button that stops it, then what came of it, with the way back. What has changed on an element is a label on it. Both go with the next edit or selection.
 
 ## The library
 
