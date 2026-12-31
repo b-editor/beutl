@@ -161,11 +161,11 @@ public sealed partial class BackgroundMatteSubjectTests
     }
 
     [Test]
-    public void Where_the_model_finds_no_subject_what_is_painted_is_the_subject([Values] bool keeps)
+    public void Where_the_model_finds_no_subject_what_is_painted_is_the_subject([Values] bool keeps, [Values(0, 1)] int reach)
     {
         using var models = new Models { Making = static _ => Even(0) };
         using BackgroundMatteService service = Create(models);
-        var strokes = new BackgroundRemovalStrokes([Dot(1, keeps, 0.5f, 0)]);
+        var strokes = new BackgroundRemovalStrokes([Dot(1, keeps, 0.5f, reach)]);
         using IBackgroundMatteAnalysis analysis = service.Open(Painted(strokes));
 
         analysis.Want(MatteFrameSet.Range(0, 3));

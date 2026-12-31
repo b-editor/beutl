@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Beutl.Editor;
 using Beutl.Editor.Components.BackgroundMattes;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.ProjectSystem;
@@ -26,7 +27,7 @@ public partial class PlayerViewModel : IPreviewCutoutBrush
         ArgumentNullException.ThrowIfNull(effect);
         if (_isDisposing || IsFrameOnlyView.Value || !CanBrush(effect)
             || EditViewModel.GetService(typeof(BackgroundRemovalSession)) is not BackgroundRemovalSession mattes
-            || effect.FindHierarchicalParent<Element>() is not { } element
+            || effect.FindHierarchicalParent<Element>() is not { } element || !ElementEditability.IsEditable(element)
             || effect.FindHierarchicalParent<Drawable>() is not { } drawable)
         {
             return;
@@ -59,6 +60,7 @@ public partial class PlayerViewModel : IPreviewCutoutBrush
             .Subscribe(_ => FinishBrush())
             .DisposeWith(subscriptions);
         IsFrameOnlyView.Where(static frameOnly => frameOnly).Subscribe(_ => FinishBrush()).DisposeWith(subscriptions);
+        ElementEditability.Observe(element).Where(static editable => !editable).Subscribe(_ => FinishBrush()).DisposeWith(subscriptions);
         CurrentFrame.Skip(1).Subscribe(_ => session.Refresh()).DisposeWith(subscriptions);
         // On the render thread, where the frame has just been drawn: while mattes are added, the renderer soon forgets it again.
         AfterRendered

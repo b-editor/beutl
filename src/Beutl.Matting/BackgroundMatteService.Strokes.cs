@@ -184,7 +184,7 @@ public sealed partial class BackgroundMatteService
     // A frame to which something painted was followed may have all of it now.
     private void OnStrokesFollowed(string source, int frame)
     {
-        bool isAffected = false;
+        List<Analysis> affected = [];
         bool wasDrawn;
         lock (_lock)
         {
@@ -200,13 +200,15 @@ public sealed partial class BackgroundMatteService
                 analysis.Missing.Remove(frame);
                 analysis.MissingSet = null;
                 analysis.Made++;
-                isAffected = true;
+                affected.Add(analysis);
             }
 
             wasDrawn = _uncorrected.Remove((source, frame));
         }
 
-        if (isAffected)
+        foreach (Analysis analysis in affected)
+            Conclude(analysis);
+        if (affected.Count > 0)
             Changed();
         if (wasDrawn)
             MatteAdded?.Invoke(this, EventArgs.Empty);

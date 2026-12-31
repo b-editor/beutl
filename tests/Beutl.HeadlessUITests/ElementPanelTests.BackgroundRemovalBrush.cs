@@ -142,6 +142,26 @@ public sealed partial class ElementPanelTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task Locking_the_element_ends_the_painting_and_a_locked_one_starts_none()
+    {
+        using var picking = await Picking.OpenAsync();
+        await StartBrushAsync(picking);
+        picking.Drag(s_box, (0.8f, 0.5f), lifts: false);
+
+        picking.Panel.Element.IsLocked.Value = true;
+        HeadlessTestHelpers.Render();
+        picking.Lift((0.8f, 0.5f));
+        Assert.Multiple(() =>
+        {
+            Assert.That(picking.Editor.Player.CutoutBrush.Value, Is.Null);
+            Assert.That(picking.Effect.Strokes.Value, Is.Empty);
+        });
+
+        picking.Editor.Player.StartBrush(picking.Effect);
+        Assert.That(picking.Editor.Player.CutoutBrush.Value, Is.Null);
+    }
+
     [AvaloniaTest, SetCulture("de-DE"), SetUICulture("de-DE")]
     public async Task The_bar_of_the_brush_fits_a_narrow_preview()
     {
