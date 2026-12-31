@@ -370,7 +370,7 @@ public sealed class ExportPanelNoticesTests
                 await ChooseAsync(harness, !isAnother ? shown : shown == "Gif" ? "Editing" : "Gif");
                 if (isAnother)
                 {
-                    await harness.ActOnAsync(ExportStrings.Install);
+                    await computer.InstallAsync(harness);
                     await ChooseAsync(harness, shown);
                 }
 
@@ -378,7 +378,7 @@ public sealed class ExportPanelNoticesTests
                 (string Name, Action Make)[] changes = [.. Changes(harness, shown).Where(_ => !isAnother || random.Next(2) == 0)];
                 foreach ((string _, Action make) in changes) make();
                 await harness.SettleAsync();
-                if (!isAnother) await harness.ActOnAsync(ExportStrings.Install);
+                if (!isAnother) await computer.InstallAsync(harness);
 
                 string which = $"{shown}{(isAnother ? " chosen while it installs" : "")}, {(succeeds ? "installed" : "failed")}, "
                                + string.Join(", ", changes.Select(change => change.Name));
@@ -386,12 +386,9 @@ public sealed class ExportPanelNoticesTests
                 string before = SettingsOf(draft).ToJsonString();
                 string rows = RowsOf(harness);
                 (CodecRecord video, CodecRecord audio) = CodecsOf(harness);
-                // The panel looks again once the installation has ended.
-                Task looked = harness.Panel.Checking;
                 if (succeeds) computer.Succeed();
                 else computer.Fail();
-                await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.Checking != looked, TestLimits.Hang, which);
-                await harness.SettleAsync();
+                await computer.UntilFollowedAsync(harness, which);
 
                 (CodecRecord videoNow, CodecRecord audioNow) = CodecsOf(harness);
                 bool canExport = succeeds || shown == "Mp4";
@@ -449,7 +446,7 @@ public sealed class ExportPanelNoticesTests
         using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-ffmpeg-details");
         using var computer = new WithoutFFmpeg();
         await harness.SelectAsync(ExportPurpose.Editing);
-        await harness.ActOnAsync(ExportStrings.Install);
+        await computer.InstallAsync(harness);
         harness.Panel.ShowDetails();
         KeyFramesOf(harness.Panel.Details.Value!).Text.Value = "5";
         (CodecRecord video, CodecRecord audio) = CodecsOf(harness);
@@ -457,12 +454,14 @@ public sealed class ExportPanelNoticesTests
         Assert.That((video.LongName, audio.LongName), Is.EqualTo(("prores_ks", "pcm_s16le")));
 
         computer.Succeed();
-        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.CanExport.Value, TestLimits.Hang);
+        // The check of the key frames can find FFmpeg there before the panel has heard that the installation ended.
+        await computer.UntilFollowedAsync(harness);
 
         ExportDetailsViewModel details = harness.Panel.Details.Value!;
         (video, audio) = CodecsOf(harness);
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(harness.Panel.CanExport.Value, Is.True);
             Assert.That(details.Output, Is.SameAs(harness.Panel.Draft.Value));
             Assert.That((video.LongName, audio.LongName), Is.EqualTo(("ProRes", "PCM")));
             Assert.That((KeyFramesOf(details).Text.Value, harness.Video.KeyframeRate.Value), Is.EqualTo(("5", 5)));
@@ -545,11 +544,15 @@ public sealed class ExportPanelNoticesTests
         {
             "Gif" => [(ExportStrings.FrameSize, ExportStrings.Large), (ExportStrings.FrameRate, "24 fps")],
             "Editing" => [(ExportStrings.Background, ExportStrings.Transparent), (ExportStrings.FrameSize, "720p")],
-            Preset => [(ExportStrings.FrameSize, "1080p")],
-            _ => [(ExportStrings.Quality, ExportStrings.High)],
+            Preset => [(ExportStrings.FrameSize, "1080p"), (ExportStrings.Loudness, ExportFormat.Number(-14))],
+            _ => [(ExportStrings.Quality, ExportStrings.High), (ExportStrings.Loudness, ExportFormat.Number(-14))],
         };
         foreach ((string row, string option) in rows)
             yield return (option, () => harness.Panel.Choices.Single(choice => choice.Name == row).Options.Single(item => item.Text == option).Select());
+
+        // A purpose with a loudness has a limit of the peaks too.
+        if (rows.Any(item => item.Row == ExportStrings.Loudness))
+            yield return ("peak limit", () => harness.Panel.Draft.Value.PeakLimit.Value = -3);
 
         yield return ("supersampling", () => harness.Panel.Draft.Value.SupersampleFactor.Value = 2);
         yield return ("size", () => harness.Video.DestinationSize.Value = new PixelSize(640, 360));
@@ -647,6 +650,7 @@ public sealed class ExportPanelNoticesTests
     {
         private readonly TaskCompletionSource _installation = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly MissingFFmpeg _component;
+        private readonly AsyncVoidContext _panel = new();
 
         public WithoutFFmpeg()
         {
@@ -654,6 +658,23 @@ public sealed class ExportPanelNoticesTests
             Assume.That(TestShell.Components.Installers.Where(installer => installer.Component.Id == _component.Id), Is.Empty);
             TestShell.Components.Register(_component);
             FFmpegWorkerCodecCache.Set([CodecRecord.Default], [CodecRecord.Default]);
+        }
+
+        // Clicks Install in the notice, as the user does.
+        public async Task InstallAsync(ExportPanelHarness harness)
+        {
+            ExportNoticeViewModel notice = harness.Panel.Notices.Single(item => item.Action == ExportStrings.Install);
+            _panel.Run(notice.Act);
+            Assert.That(_panel.HasEnded, Is.False, "The panel did not begin to install.");
+            await harness.SettleAsync();
+        }
+
+        // Until the panel has done what it does at the end of that installation, and has looked again. Neither a check nor a notice
+        // need show that: a purpose without FFmpeg has no notice, and checks that end at once share one completed Task.
+        public async Task UntilFollowedAsync(ExportPanelHarness harness, string? which = null)
+        {
+            await HeadlessTestHelpers.WaitUntilAsync(() => _panel.HasEnded, TestLimits.Hang, which);
+            await harness.SettleAsync();
         }
 
         public void Succeed(bool incomplete = false)
@@ -672,6 +693,39 @@ public sealed class ExportPanelNoticesTests
             _installation.TrySetResult();
             TestShell.Components.Unregister(_component);
         }
+    }
+
+    // The panel installs in an async method that returns nothing to await. Such a method tells the context that it was begun on
+    // when it has ended.
+    private sealed class AsyncVoidContext : SynchronizationContext
+    {
+        private SynchronizationContext? _test;
+        private int _begun;
+        private int _ended;
+
+        public bool HasEnded => _begun > 0 && _begun == _ended;
+
+        public void Run(Action action)
+        {
+            _test = Current!;
+            SetSynchronizationContext(this);
+            try
+            {
+                action();
+            }
+            finally
+            {
+                SetSynchronizationContext(_test);
+            }
+        }
+
+        public override void OperationStarted() => _begun++;
+
+        public override void OperationCompleted() => _ended++;
+
+        public override void Post(SendOrPostCallback d, object? state) => _test!.Post(d, state);
+
+        public override void Send(SendOrPostCallback d, object? state) => _test!.Send(d, state);
     }
 
     // A preset of HEVC in HDR with FFmpeg, at another size and rate than the scene's and with mono sound, until the test ends.
