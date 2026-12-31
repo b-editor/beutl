@@ -195,9 +195,9 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
         // Without a cut the delayed clock stays as it was, so an element that was never split draws as before.
         if (clock.ContinuedDuration != MediaTime.Zero && clock.Host is { } host)
         {
+            // No controller target is copied: the delayed clock of an element never split has none, and with one, the
+            // copies that a brush's own Echo or Motion Blur takes past the end would show only in a piece.
             context.ContinuesBeforeStart = clock.ContinuesBeforeStart;
-            context.ControllerTarget = clock.ControllerTarget;
-            context.TimeRemappedTarget = clock.TimeRemappedTarget;
             context.ControllerStartsBeforeTarget = clock.ControllerStartsBeforeTarget;
             bool? continues = context.ContinuesInputAt(delayedTime, clock.HostStart, clock.ContinuedDuration);
             context.ContinueInput(host, continues, continues == true || clock.IsContinuedInputSample);
@@ -221,8 +221,7 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
     // context once it has reconciled its target, and the delayed resources are made later, while drawing.
     private readonly record struct DelayClock(
         MediaTime Time, MediaTime ContinuedDuration, Drawable? Host, MediaTime HostStart, bool ContinuesBeforeStart,
-        Drawable? ControllerTarget, Drawable? TimeRemappedTarget, bool ControllerStartsBeforeTarget,
-        bool IsContinuedInputSample);
+        bool ControllerStartsBeforeTarget, bool IsContinuedInputSample);
 
     public new class Resource : FilterEffect.Resource
     {
@@ -291,8 +290,6 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
                 host,
                 host?.Start ?? MediaTime.Zero,
                 context.ContinuesBeforeStart,
-                context.ControllerTarget,
-                context.TimeRemappedTarget,
                 context.ControllerStartsBeforeTarget,
                 context.IsContinuedInputSample);
             _disableResourceShare = context.DisableResourceShare;

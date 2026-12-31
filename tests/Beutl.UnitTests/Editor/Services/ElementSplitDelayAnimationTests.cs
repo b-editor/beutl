@@ -363,6 +363,42 @@ public sealed class ElementSplitDelayAnimationTests
             => (DelayAnimationEffect)((RectShape)element.Objects.Single()).FilterEffect.Value!;
     }
 
+    // A brush with copies of its own reaches past the end of its element and before its start. In every part those
+    // copies show what the uncut element showed there, also under a time controller.
+    [Test]
+    public void Split_DelayedBrushWithCopies_ShowsWhatTheUncutElementShowed()
+    {
+        Sources sources = CreateSources();
+        var failures = new List<string>();
+        double[][] cutSets = [[0.8], [0.5, 1.25]];
+        foreach (Placement placement in new[] { Placement.ControllerOffset, Placement.ControllerWait })
+            foreach (float interval in new[] { 0.1f, -0.1f })
+                foreach (float delay in new[] { 0f, -400f })
+                {
+                    var value = new Case("video 100", 1.5, false, delay, DelayAnimationMode.PerStep, placement, false);
+                    Element element = Build(value, sources);
+                    RectShape host = element.Objects.OfType<RectShape>().Single();
+                    var blend = (BlendEffect)((DelayAnimationEffect)host.FilterEffect.Value!).Effect.Value!;
+                    var video = (SourceVideo)((DrawableBrush)blend.Brush.Value!).Drawable.Value!;
+                    video.FilterEffect.Value = new Echo { Interval = { Value = interval } };
+                    _harness.History.Commit("Add copies");
+                    MediaTime[] times = SampleTimes(value, cutSets);
+                    double[][] uncut = ReadParts(times, ReadCopies);
+                    foreach (double[] cuts in cutSets)
+                    {
+                        Cut(element, cuts);
+                        AddDifference(failures, $"{value} copies every {interval} s, cuts={string.Join('/', cuts)}", times,
+                            uncut, ReadParts(times, ReadCopies));
+                        foreach (double _ in cuts) _harness.History.Undo();
+                        Assert.That(_harness.Scene.Children, Has.Count.EqualTo(1));
+                    }
+
+                    Clear();
+                }
+
+        Assert.That(failures, Is.Empty, string.Join(Environment.NewLine, failures.Take(12)));
+    }
+
     [Test]
     public void Split_OnlyTheBackPieceSavesTheHistory()
     {
@@ -662,10 +698,11 @@ public sealed class ElementSplitDelayAnimationTests
     }
 
     // Where in its file, or at what time in its scene, each target's brush is at each time.
-    private double[][] ReadParts(MediaTime[] times)
+    private double[][] ReadParts(
+        MediaTime[] times, Func<FilterEffect.Resource, IEnumerable<double>>? read = null)
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        return [.. times.Select(time => ReadParts(FindHost(compositor.EvaluateGraphics(time))))];
+        return [.. times.Select(time => ReadParts(FindHost(compositor.EvaluateGraphics(time)), read))];
     }
 
     // The same as a placement of the scene in outer shows it, at outer's times.
@@ -676,7 +713,8 @@ public sealed class ElementSplitDelayAnimationTests
             compositor.EvaluateGraphics(time).Objects.OfType<SceneDrawable.Resource>().Single().Frame!.Value)))];
     }
 
-    private static double[] ReadParts(Drawable.Resource host)
+    private static double[] ReadParts(
+        Drawable.Resource host, Func<FilterEffect.Resource, IEnumerable<double>>? read = null)
     {
         DelayAnimationEffect.Resource delay = FindDelay(host.FilterEffect)!;
 
@@ -691,7 +729,17 @@ public sealed class ElementSplitDelayAnimationTests
         ((IFEItem_Custom)context.GetOrderedItems().Single()).Accepts(
             new CustomFilterEffectContext(targets, new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary)));
         foreach (FilterEffect.Resource part in previous) part.Dispose();
-        return [.. delay.DelayedResources.Select(ReadPart)];
+        return [.. delay.DelayedResources.SelectMany(read ?? (part => [ReadPart(part)]))];
+    }
+
+    // Where in its file each copy of a target's brush video reads, and NaN for a copy that is not shown.
+    private static IEnumerable<double> ReadCopies(FilterEffect.Resource part)
+    {
+        var brush = (DrawableBrush.Resource)((BlendEffect.Resource)part).Brush!;
+        var echo = (Echo.Resource)((SourceVideo.Resource)brush.Drawable!).FilterEffect!;
+        return echo.TimeSamples.Select(x => x.Sample.IsVisible && x.Sample.Resource is SourceVideo.Resource copy
+            ? (copy.RequestedPosition + copy.OffsetPosition).ToSeconds()
+            : double.NaN);
     }
 
     // The drawable on screen that applies a Delay Animation, through a time controller.
