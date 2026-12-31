@@ -559,8 +559,13 @@ public sealed class TranscriptTabViewModel : IToolContext
         SpeechWord[] corrected = [new SpeechWord(text, heard[0].Start, heard[^1].End)];
         Apply(() =>
         {
-            // They may have been said in two subtitles.
-            Change(project, media, transcript => transcript.WithOneSubtitle(new SpeechRange(corrected[0].Start, corrected[0].End)));
+            // They may have been said in two subtitles, also in another scene.
+            ImmutableArray<SpeechSubtitle> before = Find(project, media)?.Subtitles ?? [];
+            _service.Update(project, media, transcript => transcript.WithOneSubtitle(new SpeechRange(corrected[0].Start, corrected[0].End)));
+            ImmutableArray<SpeechSubtitle> after = Find(project, media)?.Subtitles ?? [];
+            _history.Record(
+                () => _service.Update(project, media, transcript => transcript.WithRanges(before, after)),
+                () => _service.Update(project, media, transcript => transcript.WithRanges(after, before)));
             List<SubtitleLine> lines = ReadSubtitles(project);
             _service.Update(project, media, transcript => transcript.Replace(heard, corrected));
             _history.Record(

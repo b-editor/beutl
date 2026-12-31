@@ -365,6 +365,12 @@ public class TranscriptTabTests
         host.AddSubtitles();
         (string, double, double)[] before = host.Subtitles;
         Assert.That(before, Has.Length.EqualTo(3));
+        var elsewhere = Guid.NewGuid();
+        host.Change(transcript => transcript with
+        {
+            Subtitles = [.. transcript.Subtitles, .. transcript.Subtitles.Select(line => line with { Scene = elsewhere, Elements = [Guid.NewGuid()] })],
+        });
+        SpeechSubtitle[] others = [.. host.Known.Subtitles.Where(line => line.Scene == elsewhere)];
 
         host.Model.Select(host.Model.Timeline.Items.Where(static item => item.Text is "一。" or "二。"));
         host.Model.CorrectSelection("一と二。");
@@ -372,6 +378,7 @@ public class TranscriptTabTests
         Assert.That(host.Subtitles, Is.EqualTo(new[] { ("一と二", 0, 2.4), ("三", 2.4, 3.2) }));
         host.Editor.HistoryManager.Undo();
         Assert.That(host.Subtitles, Is.EqualTo(before));
+        Assert.That(host.Known.Subtitles.Where(line => line.Scene == elsewhere), Is.EqualTo(others));
     }
 
     [AvaloniaTest]

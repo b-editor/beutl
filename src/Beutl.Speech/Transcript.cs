@@ -107,6 +107,31 @@ public sealed record Transcript(ImmutableArray<SpeechRange> Ranges, ImmutableArr
         bool HasSome(SpeechSubtitle subtitle) => subtitle.Start < part.End && subtitle.End > part.Start;
     }
 
+    /// <summary>
+    /// The same with subtitles that go from the ranges of some to those of others, which are the same ones in the same order. What else has
+    /// changed in them since then stays.
+    /// </summary>
+    public Transcript WithRanges(IReadOnlyList<SpeechSubtitle> from, IReadOnlyList<SpeechSubtitle> to)
+        => this with
+        {
+            Subtitles =
+            [
+                .. Subtitles.Select(subtitle =>
+                {
+                    for (int i = 0; i < from.Count; i++)
+                    {
+                        if (from[i].Scene == subtitle.Scene && from[i].Start == subtitle.Start && from[i].End == subtitle.End
+                            && from[i].Elements.SequenceEqual(subtitle.Elements))
+                        {
+                            return subtitle with { Start = to[i].Start, End = to[i].End };
+                        }
+                    }
+
+                    return subtitle;
+                }),
+            ],
+        };
+
     /// <summary>The same with another part that was cut out of the scene.</summary>
     public Transcript WithCut(SpeechRange cut)
     {

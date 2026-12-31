@@ -224,12 +224,7 @@ internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuratio
         layer ??= beside?.ZIndex.Value;
         Element[] elements = Make(layer ?? scene.GetFirstFreeLayer(), out ImmutableHashSet<Guid>[] groups);
         // Beside the others, or on the next layer that has room for it, which the ones after it then find too.
-        while (elements.Any(element => scene.IsLayerLocked(element.ZIndex.Value) || scene.Children.Any(
-                   other => other.ZIndex.Value == element.ZIndex.Value && other.Start.Value < range.End && other.Range.End > range.Start)))
-        {
-            foreach (Element element in elements)
-                element.ZIndex.Value++;
-        }
+        ElementPlacementHelper.PlaceOnFreeLayers(scene, elements);
 
         foreach (Element element in elements)
         {
