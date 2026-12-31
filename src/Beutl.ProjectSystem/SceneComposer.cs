@@ -140,7 +140,8 @@ public sealed class SceneComposer : Composer
             return _cachedLatency;
         }
 
-        int latency = _compositor.ComputePlaybackLatency(this, scanRange, immediateRange, _isEmbedded);
+        int latency = _compositor.ComputePlaybackLatency(
+            this, scanRange, immediateRange, _isEmbedded, Substitute?.Invoke(scanRange.Start));
         _cachedLatencyVersion = version;
         _cachedLatencyDecodersVersion = decodersVersion;
         _cachedLatencyRange = scanRange;
@@ -228,10 +229,13 @@ public sealed class SceneComposer : Composer
 
     private void DiscardInputBuffer() => Interlocked.Exchange(ref _inputBuffer, null)?.Dispose();
 
+    internal CompositionFrame EvaluateFrame(TimeRange timeRange)
+        => _compositor.EvaluateAudio(timeRange, null, Substitute?.Invoke(timeRange.Start));
+
     private AudioBuffer? ComposeRaw(TimeRange timeRange, int? playbackLatency)
     {
         MasterGain = _compositor.Scene.MasterGain;
-        var frame = _compositor.EvaluateAudio(timeRange);
+        CompositionFrame frame = EvaluateFrame(timeRange);
         _hasComposed = true;
         AudioBuffer? result = base.Compose(timeRange, frame, playbackLatency);
         _drainEligibility = frame.Eligibility;

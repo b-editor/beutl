@@ -192,7 +192,7 @@ public static class MergePatch
                 || s_directives.Any(item.ContainsKey));
         }
 
-        // Scene.Markers, Element.Markers, Scene.Inputs and SceneDrawable.InputValues are always Id-keyed, even when
+        // Scene.Markers, Element.Markers, Scene.Inputs and the InputValues of a placed scene are always Id-keyed, even when
         // the list is absent or empty, so Id-less inserts still mint Ids deterministically.
         return path.EndsWith("/Markers", StringComparison.Ordinal)
                || path.EndsWith("/Inputs", StringComparison.Ordinal)
@@ -279,7 +279,9 @@ public static class MergePatch
 
         bool isPlacement = target.Parent is JsonObject owner
                            && target.GetPropertyName() == nameof(SceneDrawable.InputValues)
-                           && ReadType(owner) == IdentityHelper.WriteDiscriminator(typeof(SceneDrawable));
+                           && ReadType(owner) is { } type
+                           && (type == IdentityHelper.WriteDiscriminator(typeof(SceneDrawable))
+                               || type == IdentityHelper.WriteDiscriminator(typeof(SceneSound)));
         if (path != "$/Inputs" && !isPlacement)
             return;
 

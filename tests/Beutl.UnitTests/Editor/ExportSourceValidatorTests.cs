@@ -2218,6 +2218,29 @@ public sealed class ExportSourceValidatorTests
         Assert.That(Sources(root, 0, 9), Is.EqualTo(new[] { placedFile }));
     }
 
+    [Test]
+    public void CollectRenderableSources_PlacedSoundValueReplacesTheMediaOfTheScene()
+    {
+        string sceneFile = Path.Combine(_root, "scene.wav"), placedFile = Path.Combine(_root, "placed.wav");
+        var inner = new Scene();
+        SourceSound holder = SoundDrawable(sceneFile);
+        var input = new SceneInput { Holder = { Value = holder } };
+        input.PropertyNames.Add(nameof(SourceSound.Source));
+        inner.Inputs.Add(input);
+        var follower = new SourceSound { Source = { Expression = new ReferenceExpression<SoundSource?>(holder.Id.Value, nameof(SourceSound.Source)) } };
+        inner.Children.Add(ElementWith(_root, follower, length: MediaTime.FromSeconds(20)));
+        var root = new Scene();
+        var sound = new SceneSound();
+        root.Children.Add(ElementWith(_root, sound, MediaTime.Zero, MediaTime.FromSeconds(4)));
+        sound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(root, inner);
+        Assert.That(Sources(root, 0, 4), Is.EqualTo(new[] { sceneFile }));
+
+        var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = SoundDrawable(placedFile) } };
+        value.PropertyNames.Add(nameof(SourceSound.Source));
+        sound.InputValues.Add(value);
+        Assert.That(Sources(root, 0, 4), Is.EqualTo(new[] { placedFile }));
+    }
+
     // The keyframes of a placement's value count from the start of its element, whatever part of the scene it shows.
     [TestCase(false)]
     [TestCase(true)]

@@ -72,6 +72,13 @@ public partial class Composer : IComposer
     // peaks that the parent gain could have brought back under full scale.
     internal bool ClampsToFullScale { get; init; } = true;
 
+    // What stands in for objects that the expressions of the sounds refer to, at the time these are evaluated for.
+    internal Func<MediaTime, ObjectSubstitution?>? Substitute
+    {
+        get => _animationSampler.Substitute;
+        set => _animationSampler.Substitute = value;
+    }
+
     /// <summary>
     /// The gain of the whole mix, applied before the master limiter. 1 leaves the mix as it is.
     /// </summary>
