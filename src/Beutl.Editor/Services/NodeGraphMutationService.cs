@@ -160,6 +160,8 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
                 .SelectMany(GraphModel.GetPortConnections)
                 .Select(conn => graph.AllConnections.FirstOrDefault(a => a.Id.Value == conn.Id))
                 .OfType<Connection>()
+                // The ports whose type is missing have some, too.
+                .Concat(graph.AllConnections.Where(c => node.UnreadPortIds.Any(id => id == c.Input.Value.Id || id == c.Output.Value.Id)))
                 // A connection a node makes to itself is listed by both of its ports.
                 .Distinct()];
 
