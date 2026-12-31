@@ -191,7 +191,8 @@ internal sealed class VolumeLevels : IDisposable
         int skipped = changes.Where(change => change.Lufs is null).Sum(change => change.Group.Elements.Count);
         foreach (VolumeChange change in changes.Where(change => change.IsNeeded))
         {
-            foreach (Element element in change.Group.Elements)
+            // Without those that were deleted while their effects were tried.
+            foreach (Element element in change.Group.Elements.Intersect(Elements))
             {
                 if (_scene.IsElementLocked(element) || !SoundVolume.CanScale(element)) skipped++;
                 else changed.Add(element, change.GainDb);

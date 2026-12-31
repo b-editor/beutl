@@ -109,6 +109,24 @@ public sealed class VolumeLevelsTests
     }
 
     [Test]
+    public async Task One_that_is_deleted_while_its_effects_are_tried_stays_as_it_was()
+    {
+        Element a = Add("a.wav", 0.3, start: 0), b = Add("b.wav", 0.1, start: 4);
+        ((AudioEffectGroup)((Sound)b.Objects[0]).Effect.Value!).Children.Add(new CompressorEffect());
+        using VolumeLevels levels = Open(a, b);
+        // The first half is what is measured before.
+        var progress = new OnProgress(value =>
+        {
+            if (value > 0.5) _scene.Scene.Children.Remove(b);
+        });
+
+        VolumeResult result = (await levels.LevelAsync(
+            VolumeLevels.Group([a, b]), VolumeTarget.Average, _scene.History, progress, CancellationToken.None))!;
+
+        Assert.That((result.Changes.ContainsKey(b), GainOf(b)), Is.EqualTo((false, 100f)));
+    }
+
+    [Test]
     public async Task Keyframes_keep_their_shape_and_what_cannot_change_is_counted()
     {
         Element a = Add("a.wav", 0.3, start: 0), animated = Add("b.wav", 0.1, start: 4), locked = Add("c.wav", 0.1, start: 8);
@@ -167,6 +185,11 @@ public sealed class VolumeLevelsTests
 
     private Task<VolumeResult?> LevelAsync(VolumeLevels levels, VolumeTarget target)
         => levels.LevelAsync(VolumeLevels.Group(levels.Elements), target, _scene.History, null, CancellationToken.None);
+
+    private sealed class OnProgress(Action<double> action) : IProgress<double>
+    {
+        public void Report(double value) => action(value);
+    }
 
     private static float GainOf(Element element) => ((Sound)element.Objects[0]).Gain.Value;
 
