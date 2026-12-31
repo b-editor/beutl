@@ -66,6 +66,18 @@ public static class AgentMcpCliCommands
         };
     }
 
+    // The file in which the CLI keeps what it registers. `claude mcp get` would start the server to check on it.
+    internal static string? GetConfigPath(string agentId, AgentInstallScope scope, string userProfile)
+    {
+        return (agentId, scope) switch
+        {
+            ("claude-code", AgentInstallScope.Global) => Path.Combine(
+                Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") is { Length: > 0 } directory ? directory : userProfile,
+                ".claude.json"),
+            _ => null,
+        };
+    }
+
     private static IEnumerable<string> EnvFlags(IReadOnlyDictionary<string, string> environment)
     {
         foreach (KeyValuePair<string, string> pair in environment)
