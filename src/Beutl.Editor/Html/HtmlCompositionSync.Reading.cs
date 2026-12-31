@@ -499,7 +499,7 @@ internal sealed partial class HtmlCompositionSync
                 Guid putAway;
                 lock (_gate)
                 {
-                    putAway = placement.PutAway.GetValueOrDefault(item.ClipId);
+                    putAway = placement.PutAway.GetValueOrDefault(item.ClipId).Sound;
                 }
 
                 if (pictures.ContainsKey(item.ClipId) && putAway == existing.Element.Id.Value)

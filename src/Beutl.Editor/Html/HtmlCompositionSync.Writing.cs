@@ -315,7 +315,8 @@ internal sealed partial class HtmlCompositionSync
         Dictionary<string, DirtyKinds> dirty = FoldDirty(touched, following);
         List<(string ClipId, Guid Element)> takeovers = AddTakeovers(placement, plan, tied, dirty);
 
-        List<HtmlClipEdit> edits = BuildEdits(placement, plan, tied, dirty, out List<MediaFollow> follows);
+        HashSet<Element> changed = new(touched.Select(edit => edit.Key.Owner), ReferenceEqualityComparer.Instance);
+        List<HtmlClipEdit> edits = BuildEdits(placement, plan, tied, dirty, changed, out List<MediaFollow> follows);
         Dictionary<string, HtmlCompositionElements.TiedElement> primaries = FindPrimaries(plan.Composition, tied);
         foreach ((string id, (string? before, string? after)) in (replayed ?? []).SelectMany(followUp => followUp.Links))
         {
@@ -379,6 +380,7 @@ internal sealed partial class HtmlCompositionSync
         HtmlCompositionPlan plan,
         List<HtmlCompositionElements.TiedElement> tied,
         Dictionary<string, DirtyKinds> dirty,
+        HashSet<Element> changed,
         out List<MediaFollow> follows)
     {
         follows = [];
@@ -396,7 +398,10 @@ internal sealed partial class HtmlCompositionSync
             }
 
             Element element = primary.Element;
-            if ((kinds & DirtyKinds.Timing) != 0)
+            // An edit of the sound writes nothing of a picture that a lock keeps from what the file says.
+            bool isKeptBack = placement.Deferred.ContainsKey(element.Id.Value)
+                && !changed.Contains(element) && tied.Any(t => t.ClipId == id && changed.Contains(t.Element));
+            if ((kinds & DirtyKinds.Timing) != 0 && !isKeptBack)
             {
                 // Only what was changed, and only where the file does not say it already: a move is a change of the start, and a clip
                 // that says nothing of its length keeps saying nothing of it, whatever length its element has.
@@ -427,7 +432,7 @@ internal sealed partial class HtmlCompositionSync
                     // The picture is the element of the clip, and the sound that comes with it is another, which can be what was changed. Where the picture
                     // was deleted, the sound is the element of the clip, and both.
                     Element? sound = tied.FirstOrDefault(t => t.ClipId == id && t.Content == HtmlElementContent.Sound && !t.IsOfAnotherPiece)?.Element;
-                    edit = EditVideoMedia(edit, clip, element, sound, follows);
+                    edit = EditVideoMedia(edit, clip, element, sound, kinds.HasFlag(DirtyKinds.Part), changed, follows);
                 }
                 else
                 {
@@ -504,12 +509,26 @@ internal sealed partial class HtmlCompositionSync
 
     // The offset and the speed of a video are the file's for the picture and for the sound alike, and the gain is the sound's. Whichever
     // of the two has left what the file says is the one that was changed (the picture first, when both have); the other is to follow it.
-    private static HtmlClipEdit EditVideoMedia(HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement, List<MediaFollow> follows)
+    // Where neither was changed, the picture has taken the clip over: what it shows is written, and a sound beside it that plays something
+    // else is not its own.
+    private HtmlClipEdit EditVideoMedia(
+        HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement, bool isPartChanged, HashSet<Element> changed, List<MediaFollow> follows)
     {
         SourceVideo? video = picture.Objects.OfType<SourceVideo>().FirstOrDefault();
         Sound? sound = soundElement?.Objects.OfType<Sound>().FirstOrDefault();
         double fileStart = HtmlMediaDefaults.Start(clip.MediaStart);
         double fileRate = HtmlMediaDefaults.Rate(clip.PlaybackRate);
+
+        if (!isPartChanged)
+        {
+            return sound is null ? edit : edit with { Volume = sound.Gain.Value / 100d };
+        }
+
+        if (video is not null && sound is not null && !changed.Contains(picture) && !changed.Contains(soundElement!)
+            && !(SameTime(video.OffsetPosition.Value, sound.OffsetPosition.Value) && Math.Abs(video.Speed.Value - sound.Speed.Value) < 0.001f))
+        {
+            (soundElement, sound) = (null, null);
+        }
 
         double start = ChooseChanged(fileStart, video?.OffsetPosition.Value.ToSeconds(), sound?.OffsetPosition.Value.ToSeconds());
         double rate = ChooseChanged(fileRate, video is null ? null : video.Speed.Value / 100d, sound is null ? null : sound.Speed.Value / 100d);
@@ -553,7 +572,7 @@ internal sealed partial class HtmlCompositionSync
         using (HistoryReplay.Enter())
         using (Suppress())
         {
-            foreach (MediaFollow follow in follows)
+            foreach (MediaFollow follow in follows.Where(follow => !_scene.IsElementLocked(follow.Element)))
             {
                 foreach (EngineObject obj in follow.Element.Objects)
                 {
