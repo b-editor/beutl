@@ -337,4 +337,7 @@
   <data name="CorrectWords" xml:space="preserve">
     <value>言葉を修正</value>
   </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>被写体に合わせる</value>
+  </data>
 </root>

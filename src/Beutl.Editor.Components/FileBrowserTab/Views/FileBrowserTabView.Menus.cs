@@ -7,7 +7,9 @@ using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.SubjectFraming;
 using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
 using FluentIconSource = FluentIcons.Avalonia.Fluent.FluentIconSource;
 using Icon = FluentIcons.Common.Icon;
 
@@ -174,6 +176,17 @@ public partial class FileBrowserTabView
 
         if (isSingle && item.Entry.Scene != null)
             menu.Items.Add(CreateItem(Strings.Open, () => viewModel.OpenScene(item), Icon.Open, "OpenScene", tag: "OpenScene"));
+        if (isSingle && item.Entry.Scene is { Children.Count: > 0 } scene && viewModel.EditorContext.GetService<ISceneShapeCopier>() is { } copier)
+        {
+            var shapes = new FAMenuFlyoutSubItem
+            {
+                Text = Strings.DuplicateInOtherShape,
+                IconSource = new FluentIconSource { Icon = Icon.DocumentCopy },
+                Tag = "DuplicateInOtherShape",
+            };
+            foreach (FAMenuFlyoutItem shape in SceneShapeMenu.CreateItems(copier, scene, "FileBrowser.DuplicateInOtherShape")) shapes.Items.Add(shape);
+            menu.Items.Add(shapes);
+        }
         if (isSingle && item.IsMissing.Value && viewModel.CanRelink)
             menu.Items.Add(CreateItem(MissingMediaStrings.Title, () => _ = viewModel.RelinkAsync(item), Icon.Link, "Relink", tag: "Relink"));
         if (isSingle && viewModel.IsUsed(item))

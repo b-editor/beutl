@@ -45,6 +45,9 @@ public sealed class TestApp : Application
     // None unless a test gives one: it would list its models among the components.
     internal Beutl.Speech.TranscriptionService? Transcription { get; set; }
 
+    // The same.
+    internal Beutl.Matting.PeopleFinder? People { get; set; }
+
     private readonly Beutl.Services.SharedMediaFolderService _sharedMediaFolders;
     private readonly Beutl.Services.SharedMediaRepositoryService _sharedMediaRepositories;
 
@@ -65,6 +68,7 @@ public sealed class TestApp : Application
             .Add(() => Decoders)
             .Add(() => Components)
             .Add<Beutl.Speech.TranscriptionService>(() => Transcription)
+            .Add<Beutl.Matting.PeopleFinder>(() => People)
             .Add(() => _sharedMediaFolders)
             .Add(() => _sharedMediaRepositories)
             .AddOwned(() => new Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService(Decoders, Templates))

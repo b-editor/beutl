@@ -5371,4 +5371,43 @@ cuando el registro del historial está activado.</value>
   <data name="Transcript_Error" xml:space="preserve">
     <value>La transcripción ha fallado. Consulte el registro para más detalles.</value>
   </data>
+  <data name="DuplicateInOtherShape" xml:space="preserve">
+    <value>Duplicar con otra relación de aspecto</value>
+  </data>
+  <data name="FitSubject" xml:space="preserve">
+    <value>Encuadrar al sujeto</value>
+  </data>
+  <data name="FitSubject_WhenNeeded" xml:space="preserve">
+    <value>Mover solo cuando haga falta</value>
+  </data>
+  <data name="FitSubject_WhenNeeded_Description" xml:space="preserve">
+    <value>El encuadre se queda quieto y se mueve cuando la persona sale del centro.</value>
+  </data>
+  <data name="FitSubject_Always" xml:space="preserve">
+    <value>Seguir siempre</value>
+  </data>
+  <data name="FitSubject_Always_Description" xml:space="preserve">
+    <value>Sigue cada movimiento de la persona, con muchos fotogramas clave.</value>
+  </data>
+  <data name="FitSubject_Fixed" xml:space="preserve">
+    <value>Mantener fijo</value>
+  </data>
+  <data name="FitSubject_Fixed_Description" xml:space="preserve">
+    <value>El encuadre no se mueve dentro de un plano.</value>
+  </data>
+  <data name="FitSubject_Analyzing" xml:space="preserve">
+    <value>Buscando al sujeto {0}</value>
+  </data>
+  <data name="FitSubject_NotFound" xml:space="preserve">
+    <value>No se encontró ningún sujeto</value>
+  </data>
+  <data name="FitSubject_Failed" xml:space="preserve">
+    <value>No se pudo analizar el vídeo</value>
+  </data>
+  <data name="FitSubject_Pick" xml:space="preserve">
+    <value>Haz clic para encuadrar a esta persona</value>
+  </data>
+  <data name="FitSubject_PickOther" xml:space="preserve">
+    <value>Elegir a otra persona</value>
+  </data>
 </root>

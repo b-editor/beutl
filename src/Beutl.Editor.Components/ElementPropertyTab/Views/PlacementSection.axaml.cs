@@ -1,10 +1,13 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Beutl.Controls.Converters;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.SubjectFraming;
 using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.Views;
@@ -16,11 +19,13 @@ internal sealed partial class PlacementSection : UserControl
     private const double IconsWidth = 149;
 
     private readonly OwnObjectRow _ownRow;
+    private readonly FitSubjectButton _fitSubjectButton = new();
     private FAMenuFlyout? _transforms;
 
     public PlacementSection()
     {
         InitializeComponent();
+        fields.ItemTemplate = new FuncDataTemplate<IPropertyEditorContext>(static _ => true, (context, _) => CreateField(context));
         _ownRow = new OwnObjectRow(ownRow);
         PropertyFieldsPanel.SetSharedRow(iconsX, new SharedRowField(null, IconsWidth));
         PropertyFieldsPanel.SetSharedRow(iconsY, new SharedRowField(null, IconsWidth));
@@ -38,12 +43,23 @@ internal sealed partial class PlacementSection : UserControl
     {
         base.OnDataContextChanged(e);
         var viewModel = DataContext as PlacementSectionViewModel;
+        _fitSubjectButton.DataContext = viewModel?.FitSubject;
         if (viewModel is not null) PlaceButtons(viewModel.Title is not null);
         _ownRow.Follow(viewModel?.Transform);
         ShowIcons(alignmentX, viewModel?.AlignmentX);
         ShowIcons(alignmentY, viewModel?.AlignmentY);
         // Without those of an alignment the icons are few enough for one row at any width.
         icons.SharesNarrowRows = viewModel is { AlignmentX: null, AlignmentY: null };
+    }
+
+    // Right below how the picture is fitted into the frame is what the frame shows of it.
+    private Control? CreateField(IPropertyEditorContext context)
+    {
+        Control? field = PropertyEditorContextToViewConverter.Field.Build(context);
+        if (field is null || context is not FrameFitEditorViewModel) return field;
+
+        (_fitSubjectButton.Parent as Panel)?.Children.Remove(_fitSubjectButton);
+        return new StackPanel { Spacing = PropertyFieldsPanel.Gap, Children = { field, _fitSubjectButton } };
     }
 
     // Without a title its buttons come first among the icons.

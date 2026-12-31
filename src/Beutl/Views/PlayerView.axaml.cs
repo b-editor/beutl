@@ -95,6 +95,7 @@ public partial class PlayerView : UserControl
         });
         SetupPointPicking();
         SetupSubjectPicking();
+        SetupSubjectFraming();
         SetupCutoutBrush();
 
         framePanel.Focusable = true;
@@ -433,6 +434,8 @@ public partial class PlayerView : UserControl
             SubscribeAgentMarks(vm);
             SubscribeTurnPlayback(vm);
             SubscribeArrivals(vm);
+            SubscribeSubjectFraming(vm);
+            SubscribeCroppedPicture(vm);
             SubscribeNewTexts(vm);
             vm.OverlayDrawableResolver = ResolveOverlayDrawable;
             Disposable.Create(() => vm.OverlayDrawableResolver = null).DisposeWith(_disposables);
@@ -470,6 +473,8 @@ public partial class PlayerView : UserControl
                 PlaceAgentMarks();
                 PlaceSubjectOverlay();
                 PlaceBrushOverlay();
+                PlaceCroppedPicture();
+                ShowPersonAt(null);
             })
             .DisposeWith(_disposables);
     }

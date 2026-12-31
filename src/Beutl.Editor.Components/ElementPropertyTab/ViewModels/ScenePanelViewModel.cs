@@ -1,9 +1,11 @@
 ﻿using Avalonia.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.SceneInputs.ViewModels;
+using Beutl.Editor.Components.SubjectFraming;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 using Beutl.Services;
+using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
@@ -90,6 +92,10 @@ internal sealed class ScenePanelViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
+        CanCopy = IsEmpty.Select(isEmpty => !isEmpty && editorContext.GetService<ISceneShapeCopier>() is not null)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+
         Inputs = new SceneInputListViewModel(editorContext, scene).DisposeWith(_disposables);
 
         ReadOnlyReactivePropertySlim<T> Follow<T>(IProperty<T> property)
@@ -127,6 +133,9 @@ internal sealed class ScenePanelViewModel : IDisposable
 
     // Whether the scene ends before or after its last element does.
     public ReadOnlyReactivePropertySlim<bool> CanFitDuration { get; }
+
+    // Whether a copy of the scene can be made in a frame of another shape, for which there has to be something in it.
+    public ReadOnlyReactivePropertySlim<bool> CanCopy { get; }
 
     public SceneInputListViewModel Inputs { get; }
 
@@ -198,6 +207,9 @@ internal sealed class ScenePanelViewModel : IDisposable
 
     public Task ImportMediaAsync(Control target, CaptionTemplateChooser captionChooser)
         => MediaImport.PickAndAddAsync(_editorContext, _scene, target, captionChooser);
+
+    public IEnumerable<FAMenuFlyoutItem> CreateCopyItems()
+        => _editorContext.GetService<ISceneShapeCopier>() is { } copier ? SceneShapeMenu.CreateItems(copier, _scene, "ScenePanel.DuplicateInOtherShape") : [];
 
     public void Dispose()
     {

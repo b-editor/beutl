@@ -7,6 +7,7 @@ using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using FluentAvalonia.UI.Controls;
 using Reactive.Bindings;
 using PixelSize = Beutl.Media.PixelSize;
 
@@ -21,6 +22,9 @@ internal sealed partial class ScenePanelView : UserControl
     private readonly CompositeDisposable _disposables = [];
     private readonly CaptionTemplateChooser _captionTemplateChooser = new();
     private bool _restoresScroll;
+
+    // The menu of the shapes that was opened last, for tests.
+    internal FAMenuFlyout? CopyMenu { get; private set; }
 
     public ScenePanelView()
     {
@@ -137,6 +141,16 @@ internal sealed partial class ScenePanelView : UserControl
     private async void FitDurationClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is { } viewModel) await viewModel.FitDurationAsync();
+    }
+
+    private void CopyClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } viewModel) return;
+
+        var menu = new FAMenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        foreach (FAMenuFlyoutItem item in viewModel.CreateCopyItems()) menu.Items.Add(item);
+        CopyMenu = menu;
+        menu.ShowAt(copyButton);
     }
 
     // For the tab, which stays when the panel gives way to an element while the picker is open.

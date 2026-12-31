@@ -731,6 +731,34 @@ public class TranscriptTabTests
         await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus(SpeechLanguages.Japanese).State == SpeechModelState.Missing);
     }
 
+    [AvaloniaTest]
+    public async Task CanceledDownload_GoesOnForAnotherThatNeedsIt()
+    {
+        await using Host host = await Host.OpenAsync();
+        int requests = 0;
+        int stoppedRequests = 0;
+        using TranscriptionService service = host.CreateService(() => new Silent(token =>
+        {
+            Interlocked.Increment(ref requests);
+            token.Register(() => Interlocked.Increment(ref stoppedRequests));
+        }));
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        Task<bool> stopped = service.InstallModelAsync(SpeechLanguages.Japanese, first.Token);
+        Task<bool> needed = service.InstallModelAsync(SpeechLanguages.Japanese, second.Token);
+        // ONNX Runtime and the model.
+        await HeadlessTestHelpers.WaitUntilAsync(() => Volatile.Read(ref requests) == 2);
+
+        first.Cancel();
+        await HeadlessTestHelpers.WaitUntilAsync(() => stopped.IsCanceled);
+
+        Assert.That((Volatile.Read(ref stoppedRequests), needed.IsCompleted), Is.EqualTo((0, false)));
+
+        second.Cancel();
+        await HeadlessTestHelpers.WaitUntilAsync(() => needed.IsCanceled && Volatile.Read(ref stoppedRequests) == 2);
+        await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus(SpeechLanguages.Japanese).State == SpeechModelState.Missing);
+    }
+
     private sealed class Broken : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -738,10 +766,11 @@ public class TranscriptTabTests
     }
 
     // A server that never answers.
-    private sealed class Silent : HttpMessageHandler
+    private sealed class Silent(Action<CancellationToken>? onRequest = null) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            onRequest?.Invoke(cancellationToken);
             await Task.Delay(Timeout.Infinite, cancellationToken);
             throw new InvalidOperationException();
         }

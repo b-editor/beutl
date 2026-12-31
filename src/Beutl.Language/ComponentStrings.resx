@@ -46,6 +46,7 @@
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Follows the subjects that you pick when removing a background</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>Writes Japanese down, to edit by text</value></data>
   <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>Writes down 13 other languages than Japanese, to edit by text</value></data>
+  <data name="Yolox_Purpose" xml:space="preserve"><value>Finds people to keep them in the frame</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Installations</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Open additional components</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>It is being installed. The file is added when it is done.</value></data>
