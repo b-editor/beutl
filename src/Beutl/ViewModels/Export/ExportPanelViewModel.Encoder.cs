@@ -41,6 +41,7 @@ internal sealed partial class ExportPanelViewModel
             {
                 QualityChoice => HasQuality(encoder),
                 LoudnessChoice => encoder.IsAudioEnabled,
+                ChaptersChoice => TakesChapters,
                 _ => true,
             };
         }
@@ -48,6 +49,7 @@ internal sealed partial class ExportPanelViewModel
         UpdateThumbnail();
         Describe();
         ShowLoudness();
+        ShowChapters();
         Check();
     }
 

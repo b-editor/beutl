@@ -194,9 +194,10 @@ internal sealed partial class MediaTimeMapping
     }
 
     // The positions the source reads over the range with OffsetPosition at offset. With plainOnly, those it would
-    // read without looping, which are what moves with the offset.
+    // read without looping, which are what moves with the offset. forwardOnly leaves out what a video reads back from its end
+    // before it starts, which is the same for each length.
     public Interval? SampledRange(MediaTime from, MediaTime to, MediaTime startDelta = default, MediaTime lengthDelta = default,
-        bool conservative = true, MediaTime offset = default, bool plainOnly = false)
+        bool conservative = true, MediaTime offset = default, bool plainOnly = false, bool forwardOnly = false)
     {
         var elementRange = new TimeRange(_elementRange.Start + startDelta, _elementRange.Duration + lengthDelta);
         Interval range = Interval.Between(from, to).Shift(elementRange.Start);
@@ -208,7 +209,7 @@ internal sealed partial class MediaTimeMapping
             if (range.Max <= visible.Start || range.Min >= visible.End) return null;
             range = new Interval(Max(range.Min, visible.Start), Min(range.Max, visible.End));
         }
-        return Map(range, elementRange, extrapolate: false, conservative, sourceOffset: false, offset, plainOnly);
+        return Map(range, elementRange, extrapolate: false, conservative, sourceOffset: false, offset, plainOnly, forwardOnly);
     }
 
     // Whether the source loops all through the range, so that it reads any offset within its duration.
@@ -223,21 +224,32 @@ internal sealed partial class MediaTimeMapping
     }
 
     private Interval Map(Interval range, TimeRange elementRange, bool extrapolate, bool conservative, bool sourceOffset,
-        MediaTime offset = default, bool plainOnly = false)
+        MediaTime offset = default, bool plainOnly = false, bool forwardOnly = false)
     {
         bool continuesBeforeStart = false;
+        bool waits = false;
         foreach (Controller controller in _controllers)
         {
             range = controller.Map(range, elementRange, out bool continued, out bool replaces);
             continuesBeforeStart = replaces ? continued : continuesBeforeStart | continued;
+            waits = replaces && !continued;
         }
 
         TimeRange sourceRange = _sourceClock.GetRange(elementRange);
         Interval sourceTime = range;
         // Playback checks the innermost remapped target, even when an outer controller set the flag.
-        continuesBeforeStart = continuesBeforeStart && _sharesTargetClock && range.Min < sourceRange.Start
+        bool isBeforeTarget = _sharesTargetClock && range.Min < sourceRange.Start
             && _controllers[^1].TargetStart(elementRange) == sourceRange.Start;
-        range = _speed.Map(range.Shift(-sourceRange.Start), sourceRange.Start, extrapolate, conservative);
+        continuesBeforeStart &= isBeforeTarget;
+        range = range.Shift(-sourceRange.Start);
+        if (waits && isBeforeTarget && _speed.HasLocalKeys)
+        {
+            // Until the uncut clip begins, a keyed speed stays where it started, which the cut moved before this start.
+            MediaTime uncutStart = -_controllers[^1].GridOffset;
+            range = new Interval(Max(range.Min, uncutStart), Max(range.Max, uncutStart));
+            continuesBeforeStart = true;
+        }
+        range = _speed.Map(range, sourceRange.Start, extrapolate || (continuesBeforeStart && _speed.HasLocalKeys), conservative);
         // Offset writes use the speed integral, while bounds use the positions SourceVideo reads:
         // a loop wraps the position with OffsetPosition added, and plain playback adds it last.
         if (sourceOffset) return range;
@@ -248,8 +260,9 @@ internal sealed partial class MediaTimeMapping
         if (wrapped.HasValue && !plain && !plainOnly) return wrapped.Value;
         if (!extrapolate && !continuesBeforeStart && _videoDuration is { } original && range.Min < MediaTime.Zero)
         {
-            range = range.Max < MediaTime.Zero
-                ? range.Shift(original)
+            // A cycle of a loop is counted from what is read first, also from there.
+            range = forwardOnly && !_countsOneCycle ? new Interval(MediaTime.Zero, Max(range.Max, MediaTime.Zero))
+                : range.Max < MediaTime.Zero ? range.Shift(original)
                 : Interval.Between(Min(range.Min + original, MediaTime.Zero), Max(original, range.Max));
         }
         range = range.Shift(offset);

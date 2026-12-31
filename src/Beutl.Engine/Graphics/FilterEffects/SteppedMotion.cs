@@ -15,6 +15,7 @@ public sealed partial class SteppedMotion : FilterEffect, ISplittable
 {
     private const double MinimumRate = 0.01;
     private const float MaximumRate = 240f;
+    private static readonly MediaTime s_slack = new(2);
 
     public SteppedMotion()
     {
@@ -65,7 +66,9 @@ public sealed partial class SteppedMotion : FilterEffect, ISplittable
                 // A fixed rate, or an expression's: only evaluating an expression tells its rate, so the current one
                 // applies to the whole time since the start.
                 Rational rate = ToRate(Math.Clamp(FrameRate, (float)MinimumRate, MaximumRate));
-                heldTime = start + (time - start).RoundToFrame(rate, MidpointRounding.ToNegativeInfinity);
+                // Time controllers and other effects cut fractions off, so a step can be reached a flick or two short. How many differs
+                // between a clip and the pieces of a split.
+                heldTime = start + (time - start + s_slack).RoundToFrame(rate, MidpointRounding.ToNegativeInfinity);
             }
 
             // Only a held time on the stretch the clip this one was split from covered shows as that clip showed it.

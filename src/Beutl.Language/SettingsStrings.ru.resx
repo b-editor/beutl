@@ -1114,6 +1114,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>Когда выключено, маркер воспроизведения перемещается только по линейке или перетаскиванием его линии, а перетаскивание пустой части таймлайна выделяет элементы без клавиши-модификатора.</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>Уведомлять о завершении экспорта</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>Пока ни одно окно Beutl не находится на переднем плане, системное уведомление сообщает о завершении экспорта или ошибке.</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>Уведомления Beutl отключены в настройках системы.</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>Открыть настройки системы</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>Использовать тему Beutl</value>
   </data>

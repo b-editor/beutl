@@ -56,6 +56,9 @@ internal sealed class ExportJobViewModel(OutputProfileItem item, ExportPanelView
 
     public ReactivePropertySlim<bool> IsCompleted { get; } = new();
 
+    // Its chapters can be copied for a description.
+    public ReactivePropertySlim<bool> HasChapters { get; } = new();
+
     // It is done and there is a file to show.
     public ReactivePropertySlim<bool> HasFile { get; } = new();
 
@@ -96,6 +99,7 @@ internal sealed class ExportJobViewModel(OutputProfileItem item, ExportPanelView
         IsPast.Value = state == ExportJobState.Past;
         OutputEnd? end = IsPast.Value ? result?.End : null;
         IsCompleted.Value = end == OutputEnd.Finished;
+        HasChapters.Value = IsCompleted.Value && result!.Chapters is not null;
         HasFile.Value = IsCompleted.Value && result!.File is not null;
         IsFailed.Value = end == OutputEnd.Failed;
         CanRetry.Value = end is OutputEnd.Failed or OutputEnd.Stopped;

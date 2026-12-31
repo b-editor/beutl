@@ -65,12 +65,10 @@ public sealed class UnlistableProjectFolderTests
 
     [AvaloniaTest]
     [Platform(Exclude = "Win")]
-    public async Task Version_control_commits_a_project_under_a_folder_that_cannot_be_listed()
+    public async Task Version_control_works_for_a_project_under_a_folder_that_cannot_be_listed()
     {
         await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnSave: false, autoCommitOnClose: false);
-        // Git answers with the links followed, such as the one in macOS's temporary folder, which the fallback does not.
-        string parent = Path.Combine(
-            Beutl.FilePathComparison.ResolveCanonicalPath(TestShell.NewWorkspace($"unlistable-{Guid.NewGuid():N}")), "parent");
+        string parent = Path.Combine(TestShell.NewWorkspace($"unlistable-{Guid.NewGuid():N}"), "parent");
         Project project = await git.CreateProjectAsync(Path.Combine(parent, "inside"), "inside");
         string file = project.Uri!.LocalPath;
         string root = Path.GetDirectoryName(file)!;
@@ -97,8 +95,7 @@ public sealed class UnlistableProjectFolderTests
                     Assert.That(subject.Trim(), Is.EqualTo("change"));
                 });
 
-                // Reopening checks that the project's file is inside the project, which cannot be told here. What would
-                // close the project for a moment is therefore refused while it is still open.
+                // #6112: this closes the project for a moment, and checks before and after that its file is inside its folder.
                 string branch = (await GitTestSupport.RunGitAsync(git.GitPath, root, "branch", "--show-current")).Trim();
                 Assert.That(await TestShell.VersionControl.CreateBranchAsync("other"), Is.True);
                 TestShell.VersionControl.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
@@ -109,11 +106,26 @@ public sealed class UnlistableProjectFolderTests
                 string current = await GitTestSupport.RunGitAsync(git.GitPath, root, "branch", "--show-current");
                 Assert.Multiple(() =>
                 {
-                    Assert.That(switched, Is.False);
-                    Assert.That(current.Trim(), Is.EqualTo("other"));
+                    Assert.That(switched, Is.True);
+                    Assert.That(current.Trim(), Is.EqualTo(branch));
                     Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath, Is.EqualTo(file));
-                    Assert.That(notifications.All, Has.Count.EqualTo(1));
+                    Assert.That(notifications.All, Is.Empty);
                 });
+
+                // It looks for the file of the project in the earlier version.
+                string first = (await GitTestSupport.RunGitAsync(git.GitPath, root, "rev-list", "--max-parents=0", "HEAD")).Trim();
+                TestShell.VersionControl.ConfirmRestoreAsync = _ => Task.FromResult(true);
+                Assert.That(await TestShell.VersionControl.RestoreAsync(first), Is.True);
+                Assert.That(File.Exists(Path.Combine(root, "inside.palettes.json")), Is.False);
+
+                // A link that leads somewhere else is no file of the project, as before.
+                string outside = Path.Combine(Path.GetDirectoryName(parent)!, "outside.bep");
+                File.Move(file, outside);
+                File.CreateSymbolicLink(file, outside);
+                Assert.That(VersionControlCoordinator.IsProjectFileContained(root, file), Is.False);
+                File.Delete(file);
+                File.Move(outside, file);
+                Assert.That(VersionControlCoordinator.IsProjectFileContained(root, file), Is.True);
             }
             finally
             {

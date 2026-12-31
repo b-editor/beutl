@@ -27,7 +27,7 @@ public partial class PlayerView
         var storage = e.DataTransfer.TryGetValue(StorageDragData.Format);
         using var consumption = storage?.Consumption?.Claim();
         if (DataContext is not PlayerViewModel { Scene: { } scene, EditViewModel: { } editViewModel } viewModel) return;
-        MediaTime frame = viewModel.CurrentFrame.Value;
+        MediaTime frame = viewModel.DisplayedTime;
 
         if (ViewportTransform is not { } viewport) return;
         AvaPoint position = e.GetPosition(image);

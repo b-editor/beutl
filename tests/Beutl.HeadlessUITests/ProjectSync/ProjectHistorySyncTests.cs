@@ -317,7 +317,7 @@ public sealed class ProjectHistorySyncTests
         await File.WriteAllBytesAsync(file, bytes);
     }
 
-    // What an earlier attempt has left does not count as a part of it.
+    // What an earlier attempt has left does not count as a part of it, and takes no room.
     [Test]
     public async Task A_large_history_waits_until_there_is_room()
     {
@@ -334,8 +334,9 @@ public sealed class ProjectHistorySyncTests
         string there = await SendAsync(here);
         string left = new SyncedProjectStore(Path.Combine(_all.Studio.Drive.Path, "home", "projects")).GetCommitsPath(_all.Studio.Sync.Find(there)!.Id, _all.Laptop.Key) + ".later.tmp";
         await File.WriteAllTextAsync(left + ".test", "another one");
+        await File.WriteAllTextAsync(left + ".0123456789abcdef.part", "a part of another one");
         File.Move(left + ".test", left);
-        await SyncedComputer.UntilAsync(() => !File.Exists(left), () => "There was no other attempt.");
+        await SyncedComputer.UntilAsync(() => !File.Exists(left) && !File.Exists(left + ".0123456789abcdef.part"), () => "There was no other attempt.");
         await SyncedComputer.UntilAsync(() => _all.Laptop.GetStatus(here)?.ProblemThere == ProjectSyncProblem.StorageFull, () => $"The laptop hears {_all.Laptop.GetStatus(here)}.");
         Assert.That(ProjectHistory.IsThere(there), Is.False);
 
@@ -343,6 +344,77 @@ public sealed class ProjectHistorySyncTests
 
         await AssertVersionsAsync(
             here, there, ["Small", "Large", "beutl: initialize version control"], [$"Small ({Laptop})", $"Large ({Laptop})", $"beutl: initialize version control ({Laptop})"]);
+    }
+
+    // #6612: a large history is still on its way when the next version comes, which waits as its project is open.
+    [Test]
+    public async Task A_large_history_leaves_a_newer_version_in_its_place()
+    {
+        string here = await _all.Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
+        await TestGit.InitializeAsync(_all.Laptop, here);
+        await WriteLargeAsync(Path.Combine(Path.GetDirectoryName(here)!, "notes.bin"));
+        await TestGit.CommitAsync(_all.Laptop, here, "Large");
+        TaskCompletionSource reached = new(TaskCreationOptions.RunContinuationsAsynchronously), goesOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _all.Laptop.Wrap = way => new HeldStream(way, token =>
+        {
+            reached.TrySetResult();
+            return goesOn.Task.WaitAsync(token);
+        });
+        string there = await SendAsync(here);
+        await reached.Task.WaitAsync(TestLimits.Hang);
+        await _all.Studio.OpenAsync(there);
+        await _all.Laptop.EditAsync(here, "Two");
+        SyncedPartner Partner() => _all.Studio.Sync.Find(there)!.Partners.Values.Single();
+        await SyncedComputer.UntilAsync(() => Partner().Arrived is not null, () => "The newer version did not come.");
+        IReadOnlyDictionary<string, long> newer = Partner().Arrived!.Changes;
+        string history = new SyncedProjectStore(Path.Combine(_all.Studio.Drive.Path, "home", "projects")).GetCommitsPath(_all.Studio.Sync.Find(there)!.Id, _all.Laptop.Key);
+        Assert.That(File.Exists(history), Is.False);
+
+        goesOn.SetResult();
+
+        await SyncedComputer.UntilAsync(() => File.Exists(history), () => $"The history did not come. {Partner()}");
+        Assert.That(Partner().Arrived?.Changes, Is.EqualTo(newer));
+    }
+
+    // Holds up what is large once a part of it is over.
+    private sealed class HeldStream(Stream way, Func<CancellationToken, Task> hold) : Stream
+    {
+        private long _written;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => way.ReadAsync(buffer, cancellationToken);
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if ((_written += buffer.Length) > 1_000_000) await hold(cancellationToken);
+            await way.WriteAsync(buffer, cancellationToken);
+        }
+
+        public override Task FlushAsync(CancellationToken cancellationToken) => way.FlushAsync(cancellationToken);
+
+        public override void Flush() => way.Flush();
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) way.Dispose();
+        }
     }
 
     [Test]

@@ -198,9 +198,8 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
             // No controller target is copied: the delayed clock of an element never split has none, and with one, the
             // copies that a brush's own Echo or Motion Blur takes past the end would show only in a piece.
             context.ContinuesBeforeStart = clock.ContinuesBeforeStart;
-            context.ControllerStartsBeforeTarget = clock.ControllerStartsBeforeTarget;
             bool? continues = context.ContinuesInputAt(delayedTime, clock.HostStart, clock.ContinuedDuration);
-            context.ContinueInput(host, continues, continues == true || clock.IsContinuedInputSample);
+            context.ContinueInput(host, continues);
             // From the start of the piece on it continues nothing, as in the uncut element. An outer controller that does would
             // go on into a brush that follows another element, whose video would then not wait for its own start.
             context.ContinuesBeforeStart = continues == true;
@@ -223,8 +222,7 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
     // What the effect reads of its drawable's clock, kept by value while it reconciles: a time controller restores the
     // context once it has reconciled its target, and the delayed resources are made later, while drawing.
     private readonly record struct DelayClock(
-        MediaTime Time, MediaTime ContinuedDuration, Drawable? Host, MediaTime HostStart, bool ContinuesBeforeStart,
-        bool ControllerStartsBeforeTarget, bool IsContinuedInputSample);
+        MediaTime Time, MediaTime ContinuedDuration, Drawable? Host, MediaTime HostStart, bool ContinuesBeforeStart);
 
     public new class Resource : FilterEffect.Resource
     {
@@ -292,9 +290,7 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
                 context.Get(typed.ContinuedDuration),
                 host,
                 host?.Start ?? MediaTime.Zero,
-                context.ContinuesBeforeStart,
-                context.ControllerStartsBeforeTarget,
-                context.IsContinuedInputSample);
+                context.ContinuesBeforeStart);
             _disableResourceShare = context.DisableResourceShare;
             _conditions = context.Conditions;
             _childGlobalTime = effectClock?.Time ?? context.Time;

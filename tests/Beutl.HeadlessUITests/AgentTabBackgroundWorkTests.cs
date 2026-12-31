@@ -398,6 +398,52 @@ public sealed class AgentTabBackgroundWorkTests
         };
     }
 
+    // #6236: what Stop or a failure leaves in the queue is for the user to send, and what is queued while the agent goes on by itself is not.
+    [AvaloniaTest]
+    public async Task WhatIsHeldBackIsNotSentWhenTheAgentGoesOnByItself([Values] bool isStopped, [Values] bool steers)
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var bridge = workspace.Bridge;
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously), goesOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool isGoingOn = false;
+        Guid thread = await LeaveCommandRunningAsync(workspace, model, (_, ct) =>
+        {
+            Volatile.Write(ref isGoingOn, true);
+            return goesOn.Task.WaitAsync(ct);
+        });
+        Func<AgentTurnRequest, CancellationToken, Task> script = bridge.Script!;
+        bridge.Script = (request, ct) =>
+        {
+            if (request.Text != "Tighten the cut") return script(request, ct);
+            bridge.Emit(Says(request, "On it."));
+            return answer.Task.WaitAsync(ct);
+        };
+        model.Prompt = "Tighten the cut";
+        Task sending = model.SendAsync();
+        // Stopped before it has arrived, the message would go back into the queue.
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentMessageItem>().Any(item => item.Text == "On it."));
+        model.Prompt = "Held back";
+        await model.SendAsync();
+        workspace.SteerOnSend = steers;
+        if (isStopped) await model.StopAsync();
+        else answer.SetException(new InvalidOperationException("It failed."));
+        await sending.WaitAsync(s_timeout);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning);
+
+        EndCommand(bridge, thread);
+        // The agent takes a message in the middle of a turn only once that has begun.
+        await HeadlessTestHelpers.WaitUntilAsync(() => Volatile.Read(ref isGoingOn));
+        model.Prompt = "Said meanwhile";
+        await model.SendAsync();
+        goesOn.SetResult();
+        await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Submissions.Any(item => item.Prompt == "Said meanwhile") && !model.IsRunning);
+
+        Assert.That(workspace.Submissions.Select(item => item.Prompt).Where(prompt => prompt.Length > 0),
+            Is.EqualTo(new[] { "Render the intro and place it.", "Tighten the cut", "Said meanwhile", "Held back" }), "Once the user goes on, so does the queue.");
+    }
+
     // Sends a message in the tab, whose turn leaves a command running, and returns its thread. The turn that the agent
     // begins by itself once the command has ended runs continuation.
     private static async Task<Guid> LeaveCommandRunningAsync(AgentTabTestWorkspace workspace, AgentTabViewModel model,

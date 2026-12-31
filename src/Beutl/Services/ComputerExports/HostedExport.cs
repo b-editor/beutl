@@ -247,7 +247,7 @@ internal sealed class HostedExport : IRunningOutput
     {
         HostedExportFile[] files =
         [
-            .. FindSources(scene, new TimeRange(scene.Start.Value, scene.Duration.Value), source.Settings.Format)
+            .. FindSources(scene, ExportRange.PartOf(scene), source.Settings.Format)
                 .Select(file => new HostedExportFile(file.Uri.LocalPath, MediaCheck.StreamsOf(file))).Distinct(),
         ];
         string[] unreadable = [.. source.FindUnreadable(files, _services.Decoders, cancellationToken)];
@@ -263,7 +263,7 @@ internal sealed class HostedExport : IRunningOutput
             {
                 using SceneRenderer renderer = ExportRendererFactory.Create(
                     scene, fonts, _services.Decoders, ExportPicture.GetScale(scene.FrameSize.Value));
-                return ExportPicture.Draw(renderer, ExportPicture.GetTime(new TimeRange(scene.Start.Value, scene.Duration.Value), isPart: false), output, fit);
+                return ExportPicture.Draw(renderer, ExportPicture.GetTime(ExportRange.PartOf(scene), isPart: false), output, fit);
             }).ConfigureAwait(false);
             Dispatcher.UIThread.Post(() =>
             {

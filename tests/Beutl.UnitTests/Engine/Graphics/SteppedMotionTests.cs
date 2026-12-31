@@ -28,10 +28,11 @@ public sealed class SteppedMotionTests
             Objects = { shape },
         };
         var rate = new Rational(numerator, denominator);
-        var flick = new MediaTime(1);
+        // Two flicks before the boundary count as reaching it.
+        var step = new MediaTime(3);
         MediaTime earlier = element.Start.Value + MediaTime.FromFrames(frame - 1, rate);
         MediaTime boundary = element.Start.Value + MediaTime.FromFrames(frame, rate);
-        var context = new CompositionContext(boundary - flick);
+        var context = new CompositionContext(boundary - step);
         using var resource = shape.ToResource(context);
         var effect = (SteppedMotion.Resource)resource.FilterEffect!;
         FilterEffectInputSample first = effect.Sample!;
@@ -41,8 +42,8 @@ public sealed class SteppedMotionTests
         Seek(boundary, boundary);
         Assert.That(first.IsDisposed, Is.True);
         Assert.That(effect.Sample!.Resource, Is.SameAs(sampledDrawable));
-        Seek(boundary + flick, boundary);
-        Seek(boundary - flick, earlier);
+        Seek(boundary + step, boundary);
+        Seek(boundary - step, earlier);
 
         void Seek(MediaTime time, MediaTime expected)
         {

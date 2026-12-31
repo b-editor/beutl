@@ -6,6 +6,7 @@ using Beutl.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using SkiaSharp;
 
 // One MCP server for both ways of working: a call that carries an instanceId is forwarded to that
 // running Beutl editor; a call without one edits project files headlessly.
@@ -29,6 +30,9 @@ builder.Services
     .AddMcpServer()
     .WithStdioServerTransport()
     .WithAgentToolkitTools(optionalSkills);
+
+// Lets Skia use AVX2 and AVX-512 for what it draws and converts in main memory, as the editor does.
+SKGraphics.Init();
 
 var host = builder.Build();
 Log.LoggerFactory = host.Services.GetRequiredService<ILoggerFactory>();

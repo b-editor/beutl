@@ -30,7 +30,7 @@ public sealed partial class ElementView
         private bool _isSlipDrag;
         private Element[] _slipTargets = [];
         private SlipPreviewEntry[] _slipPreviewElements = [];
-        private List<SlippableMedia.Target> _slipMediaTargets = [];
+        private ElementSlipService.SlipMedia _slipMedia = ElementSlipService.SlipMedia.Empty;
         private SlippableMedia.Target? _slipReadoutTarget;
         private readonly List<Control> _ghosts = [];
         private IReadOnlyList<ElementViewModel> _relatedElements = [];
@@ -85,7 +85,7 @@ public sealed partial class ElementView
             _slipTargets = [];
             SlipPreviewEntry[] slipPreviewElements = _slipPreviewElements;
             _slipPreviewElements = [];
-            _slipMediaTargets = [];
+            _slipMedia = ElementSlipService.SlipMedia.Empty;
             _slipReadoutTarget = null;
             foreach (SlipPreviewEntry entry in slipPreviewElements)
             {
@@ -155,7 +155,7 @@ public sealed partial class ElementView
                     SnapResult slipSnap = view.SnapTime(pointerFrame, scale, _lastAlt);
                     MediaTime requestedDelta = view.GetSnappedDragDelta(
                         _start.X, slipSnap.Time, scale, _lastAlt, viewModel.Timeline.FrameRate.Value);
-                    var slipPlan = ElementSlipService.PlanSlip(_slipMediaTargets, requestedDelta);
+                    var slipPlan = ElementSlipService.PlanSlip(_slipMedia, requestedDelta);
                     MediaTime previewDelta = slipPlan?.Delta ?? MediaTime.Zero;
                     double offsetX = -previewDelta.TimeToPixel(scale);
                     foreach (SlipPreviewEntry entry in _slipPreviewElements)
@@ -360,21 +360,11 @@ public sealed partial class ElementView
 
         private void PrepareSlipPreview(ElementViewModel viewModel, Element[] targets)
         {
-            Scene scene = viewModel.Scene;
-            DecoderRegistry decoders = viewModel.Timeline.EditorContext.GetRequiredService<DecoderRegistry>();
-            var seen = new HashSet<Element>();
-            var mediaTargets = new List<SlippableMedia.Target>();
+            ElementSlipService.SlipMedia media = ElementSlipService.CollectMedia(
+                viewModel.Scene, targets, viewModel.Timeline.EditorContext.GetRequiredService<DecoderRegistry>());
             var previewElements = new List<SlipPreviewEntry>();
-            foreach (Element element in targets)
+            foreach ((Element element, List<SlippableMedia.Target> collected) in media.Elements)
             {
-                if (!seen.Add(element)) continue;
-                if (!scene.Children.Contains(element)) continue;
-                if (scene.IsElementLocked(element)) continue;
-
-                List<SlippableMedia.Target> collected = SlippableMedia.Collect(element, decoders);
-                if (collected.Count == 0) continue;
-
-                mediaTargets.AddRange(collected);
                 if (element == viewModel.Model) _slipReadoutTarget = collected[0];
                 if (viewModel.Timeline.GetViewModelFor(element) is { } vm)
                 {
@@ -382,8 +372,8 @@ public sealed partial class ElementView
                 }
             }
 
-            _slipMediaTargets = mediaTargets;
-            _slipReadoutTarget ??= mediaTargets.FirstOrDefault();
+            _slipMedia = media;
+            _slipReadoutTarget ??= media.Targets.FirstOrDefault();
             _slipPreviewElements = [.. previewElements];
         }
 
@@ -391,17 +381,17 @@ public sealed partial class ElementView
         {
             Element[] targets = _slipTargets;
             SlipPreviewEntry[] previewElements = _slipPreviewElements;
-            List<SlippableMedia.Target> mediaTargets = _slipMediaTargets;
+            ElementSlipService.SlipMedia media = _slipMedia;
             _slipTargets = [];
             _slipPreviewElements = [];
-            _slipMediaTargets = [];
+            _slipMedia = ElementSlipService.SlipMedia.Empty;
             _slipReadoutTarget = null;
 
             float scale = viewModel.Timeline.Options.Value.Scale;
             Rational rate = viewModel.Scene.GetFrameRate();
             MediaTime snapTime = view.SnapTime(_lastPosition.X.PixelToTime(scale), scale, _lastAlt).Time;
             MediaTime delta = view.GetSnappedDragDelta(_start.X, snapTime, scale, _lastAlt, rate);
-            MediaTime effectiveDelta = ElementSlipService.PlanSlip(mediaTargets, delta)?.Delta ?? MediaTime.Zero;
+            MediaTime effectiveDelta = ElementSlipService.PlanSlip(media, delta)?.Delta ?? MediaTime.Zero;
             bool applied = false;
             if (delta != MediaTime.Zero && targets.Length > 0)
             {

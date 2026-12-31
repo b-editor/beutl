@@ -235,20 +235,19 @@ public sealed class LiveMcpBrokerTests
             });
         await server.Client.ListToolsAsync();
         // An editor whose port accepts connections but closes them at once: alive, yet not answering.
-        var listener = new TcpListener(IPAddress.Loopback, 0);
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var stop = new CancellationTokenSource();
         Task closing = Task.Run(async () =>
         {
             try
             {
                 while (true)
-                    (await listener.AcceptTcpClientAsync()).Dispose();
+                    (await listener.AcceptTcpClientAsync(stop.Token)).Dispose();
             }
-            catch (ObjectDisposedException) { }
-            catch (SocketException) { }
+            catch (OperationCanceledException) { }
         });
-        using var stop = new CancellationTokenSource();
         Task watcher = server.Services.GetRequiredService<LiveMcpBroker>().WatchAsync(TimeSpan.FromMilliseconds(50), stop.Token);
         try
         {
@@ -256,14 +255,13 @@ public sealed class LiveMcpBrokerTests
             using AgentHostInstanceLease lease = registry.Register(Guid.NewGuid().ToString("N"), new Uri($"http://127.0.0.1:{port}/mcp"));
             Assert.That(await changes.WaitAsync(TestLimits.Hang), Is.True, "A starting editor is announced.");
             Assert.That((await server.Client.ListToolsAsync()).Select(tool => tool.Name), Does.Not.Contain("list_scenes"));
-            // Its tools come back only when the registry changes or the client lists again.
+            // Its tools come back only when it answers, the registry changes or the client lists again.
             Assert.That(await changes.WaitAsync(TimeSpan.FromMilliseconds(300)), Is.False, "Nothing else is announced.");
         }
         finally
         {
             stop.Cancel();
             await watcher;
-            listener.Stop();
             await closing;
         }
     }

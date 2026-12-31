@@ -156,7 +156,7 @@ internal sealed class SentExports : IAsyncDisposable
             var record = new SentExport.Record(
                 id, request.Output, request.SceneId, request.Computer.Key.Value, request.Computer.Name, request.Destination, DateTimeOffset.Now,
                 IsSceneThere: request.Source is SceneThere, IsByAgent: request.IsByAgent,
-                KeepsExistingFiles: request.KeepsExistingFiles);
+                KeepsExistingFiles: request.KeepsExistingFiles, Chapters: request.Chapters);
             export = new SentExport(this, Path.Combine(_directory, id.ToString("N")), record, request.Computer.Key, request);
             _exports[request.Output] = export;
         }
@@ -183,9 +183,14 @@ internal sealed class SentExports : IAsyncDisposable
         }
         else if (OutputResult.FromJson(export.Info.Result) is { } result)
         {
+            if (export.LacksChapters) _notifications.ShowWarning(ExportStrings.Title, ExportStrings.Chapters_NotAdded);
             if (result.File is { } file) ExportNotices.ShowCompleted(_notifications, file);
             else _notifications.ShowError(ExportStrings.FailedTitle, result.Error ?? ExportStrings.Failed);
-            if (!export.IsByAgent) return;
+            if (!export.IsByAgent)
+            {
+                if (!export.HasQueue) Services.TellEnded?.Invoke(result, Path.GetFileName(result.File ?? export.Info.Destination));
+                return;
+            }
 
             // An agent has it from the export itself, or is gone. Nobody asks for this output again.
             TakeResult(export.Info.Output);

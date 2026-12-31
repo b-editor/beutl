@@ -117,7 +117,7 @@ public sealed class ElementSplitSpeedTests
 
     // Every frame, and whether the scene shows anything, stays the uncut element's for scenes in 3D containers.
     // A card given through the flow is left out under the frame rate controller because it shows nothing even
-    // before the cut, as on main; #6447, #6320 and #6352 also keep their under-controller differences on main,
+    // before the cut, as on main; #6320 and #6352 also keep their under-controller differences on main,
     // so those cases are not required here.
     [TestCase("card", -31, "controller", "one", 15)]
     [TestCase("card", 0, "innerStep", "two", 0)]
@@ -1869,8 +1869,7 @@ public sealed class ElementSplitSpeedTests
         }
     }
 
-    // Under a frame-rate controller a cut inside a step keeps the main picture at the step the uncut element showed,
-    // and a cut on its grid keeps every sample.
+    // Under a frame-rate controller a cut keeps every sample, inside a step and on its grid.
     [TestCase(false)]
     [TestCase(true)]
     public void Split_TrailUnderAFrameRateController_KeepsTheStepAtTheCut(bool blur)
@@ -1887,33 +1886,13 @@ public sealed class ElementSplitSpeedTests
         var fps = new Rational(30);
         MediaTime[] times = FramesFrom(MediaTime.Zero, 45, 120, fps);
         var uncut = Read();
-        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(47, fps));
-        var actual = Read();
-        const int at47 = 47 - 45;
-        const int at48 = 48 - 45;
-        MediaTime oneAndAHalfSeconds = MediaTime.FromSeconds(1.5);
-        if (blur)
+        foreach (int cut in (int[])[47, 45])
         {
-            Assert.Multiple(() =>
-            {
-                Assert.That(actual[at47], Has.All.Matches<(MediaTime Time, MediaTime Position)>(
-                    x => x.Position == oneAndAHalfSeconds), "Frame 47 main copy");
-                Assert.That(actual[at48], Has.All.Matches<(MediaTime Time, MediaTime Position)>(
-                    x => x.Position == oneAndAHalfSeconds), "Frame 48 main copy");
-            });
+            _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cut, fps));
+            // The piece in front of the cut shows its own frames.
+            Assert.That(Read()[(cut - 45)..], Is.EqualTo(uncut[(cut - 45)..]), $"Cut at frame {cut}");
+            _harness.History.Undo();
         }
-        else
-        {
-            Assert.Multiple(() =>
-            {
-                Assert.That(actual[at47][0].Position, Is.EqualTo(oneAndAHalfSeconds), "Frame 47 main copy");
-                Assert.That(actual[at48][0].Position, Is.EqualTo(oneAndAHalfSeconds), "Frame 48 main copy");
-            });
-        }
-
-        _harness.History.Undo();
-        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(45, fps));
-        Assert.That(Read(), Is.EqualTo(uncut));
 
         (MediaTime Time, MediaTime Position)[][] Read()
         {
@@ -2027,10 +2006,9 @@ public sealed class ElementSplitSpeedTests
         string[] layouts = ["video", "group", "both", "controller", "target", "controllerBoth"];
         string[] effects = ["positive", "negative", "start", "center", "end", "mix", "echoBlur", "negativeBlur", "blurEcho", "stepEcho"];
         // The element is 12 frames long. The copies reach 6 frames past the frame shown and Motion Blur up to 8, so a cut at
-        // frame 10 is nearer to the uncut end than they reach. Frames 5 and 10 are on Stepped Motion's 12 fps grid; a cut off
-        // it moves the grid under a changed clock (#6447). Comparing after each cut covers one cut at either place and two
-        // cuts in either order.
-        int[][] sequences = [[5, 10], [10, 5]];
+        // frame 10 is nearer to the uncut end than they reach. Frame 10 is on Stepped Motion's 12 fps grid and frame 4 is not
+        // (#6447). Comparing after each cut covers one cut at either place and two cuts in either order.
+        int[][] sequences = [[4, 10], [10, 4]];
         static Echo Copies(float interval) => new() { Interval = { Value = interval }, Count = { Value = 3 } };
         var failures = new List<string>();
         // Every effect and placement runs both sequences, with the start and the speeds taking turns. Undo puts the uncut
@@ -2521,28 +2499,10 @@ public sealed class ElementSplitSpeedTests
         var cut = times[0];
         var uncut = Read();
         _service.Split(_harness.Scene, [element], cut);
-        var back = BackObject<SourceVideo>(Back());
-        var shifted = (KeyFrameAnimation<float>)back.Speed.GetKeyFrameAnimation()!;
-        using var integral = new SpeedIntegrator();
-        // The split measures the offset with negative local times clamped to zero.
-        // Until the controller reaches the new start, playback used to hold this picture.
-        var offset = integral.Integrate(cut - wait, keys);
-        Assert.That(back.OffsetPosition.Value, Is.EqualTo(offset));
         var actual = Read();
         for (int i = 0; i < times.Length; i++)
-        {
-            for (int j = 0; j < actual[i].Length; j++)
-            {
-                var (time, position) = actual[i][j];
-                var baseline = offset + integral.Integrate(time - cut, shifted);
-                var original = uncut[i][j].Position;
-                if (effect is "plain" or "step" || baseline == original)
-                    Assert.That(position, Is.EqualTo(baseline), $"Frame {frame + i}, sample {j}");
-                else
-                    Assert.That(Math.Abs((position - original).Flicks), Is.LessThanOrEqualTo(Math.Abs((baseline - original).Flicks)),
-                        $"Frame {frame + i}, sample {j}, position {position}, uncut {original}");
-            }
-        }
+            Assert.That(actual[i].Select(sample => sample.Position.ToSeconds()),
+                Is.EqualTo(uncut[i].Select(sample => sample.Position.ToSeconds())).Within(1e-6), $"Frame {frame + i}");
 
         (MediaTime Time, MediaTime Position)[][] Read()
         {
@@ -2943,17 +2903,31 @@ public sealed class ElementSplitSpeedTests
     }
 
     // The back piece's controller counts frames where the uncut clip's did, stored or expression rate, forward or reversed (#3894).
+    // With key frames, the video's speed goes on from before the back piece as well (#6447).
     [TestCase(false, "0.75", 30, false)]
     [TestCase(true, "0.75", 30, false)]
     [TestCase(false, "10", 31, false)]
     [TestCase(true, "10", 31, false)]
     [TestCase(false, "10", 31, true)]
-    public void Split_ControllerFrameRate_ShowsTheFramesTheUncutClipShowed(bool expression, string frameRate, int cutFrame, bool reverse)
+    [TestCase(false, "10", 31, false, true)]
+    public void Split_ControllerFrameRate_ShowsTheFramesTheUncutClipShowed(
+        bool expression, string frameRate, int cutFrame, bool reverse, bool isKeyed = false)
     {
         var controller = new DrawableTimeController { Speed = { Value = 200f }, Reverse = { Value = reverse } };
         if (expression) controller.FrameRate.Expression = Expression.Create<float>(frameRate);
         else controller.FrameRate.Value = float.Parse(frameRate, System.Globalization.CultureInfo.InvariantCulture);
         Element element = AddVideoUnder(controller);
+        if (isKeyed)
+        {
+            element.Objects.OfType<SourceVideo>().Single().Speed.SetKeyFrameAnimation(new KeyFrameAnimation<float>
+            {
+                KeyFrames =
+                {
+                    new KeyFrame<float> { Value = { Value = 100 } },
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(10) }, Value = { Value = 200 } },
+                },
+            });
+        }
         var rate = new Rational(30);
         // Played in reverse at 200%, the 4 s clip reaches the video's start at 2 s, past which the uncut clip reads the end.
         int end = reverse ? 60 : 120;
@@ -2963,6 +2937,67 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
 
         Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    // At 70 % the controller's clock reaches some steps a flick short, as playback cuts fractions off.
+    [Test]
+    public void Split_SteppedMotionUnderAController_HoldsThePicturesTheUncutClipHeld([Values(70f, 200f)] float speed)
+    {
+        Element element = AddVideoUnder(new DrawableTimeController { Speed = { Value = speed } });
+        element.Objects.OfType<SourceVideo>().Single().FilterEffect.Value = new SteppedMotion();
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 10, 120, new Rational(30));
+        double[] uncut = Read();
+
+        _service.Split(_harness.Scene, [element], times[0]);
+
+        Assert.That(Read(), Is.EqualTo(uncut).Within(1e-6));
+
+        double[] Read()
+        {
+            using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return [.. times.Select(time =>
+            {
+                var root = compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single();
+                var step = (SteppedMotion.Resource)SingleResource<SourceVideo.Resource>(root).FilterEffect!;
+                var video = (SourceVideo.Resource)step.Sample!.Resource!;
+                return (video.RequestedPosition + video.OffsetPosition).ToSeconds();
+            })];
+        }
+    }
+
+    // #6322: the right edge follows the pointer up to the end of the file, and a loop has none.
+    [TestCase("offset -1", 15, 60.5)]
+    [TestCase("own start", 0, 60.5)]
+    [TestCase("loop, frame rate 4", 31, null)]
+    [TestCase("loop, offset -1", 45, null)]
+    [TestCase("loop, keyed speed", 0, null)]
+    public void TheLongestLengthEndsWithTheFile(string kind, int cutFrame, double? expected)
+    {
+        bool loops = kind.StartsWith("loop", StringComparison.Ordinal);
+        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(loops ? 10 : 60) }, IsLoop = { Value = loops } };
+        if (kind == "loop, keyed speed") video.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(false));
+        EngineObject[] objects = [video];
+        if (kind.Contains("offset")) objects = [video, new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } }];
+        if (kind.Contains("frame rate")) objects = [video, new DrawableTimeController { FrameRate = { Value = 4 } }];
+        if (kind == "own start") objects = [new DrawableGroup { Children = { video } }];
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), objects);
+        if (kind == "own start")
+        {
+            video.IsTimeAnchor.Value = true;
+            video.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(4));
+            video.OffsetPosition.Value = MediaTime.FromSeconds(1);
+        }
+
+        if (cutFrame > 0)
+        {
+            _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, new Rational(30)));
+            element = Back();
+        }
+
+        SlippableMedia.ResizeConstraints constraints = SlippableMedia.CreateResizeConstraints(element, _decoders);
+        Assert.That(constraints.GetMaximumDuration()?.ToSeconds(), expected is { } seconds ? Is.EqualTo(seconds).Within(1e-6) : Is.Null);
+        Assert.That(constraints.ClampLength(MediaTime.FromSeconds(90)).ToSeconds(), Is.EqualTo(expected ?? 90).Within(1e-6));
+        if (loops) Assert.That(new ElementSlipService(_harness.History, _decoders).Slip(_harness.Scene, [element], MediaTime.FromSeconds(0.5)), Is.True);
     }
 
     // The source position, in seconds, that the clip playing at each of the times shows.
@@ -4290,21 +4325,18 @@ public sealed class ElementSplitSpeedTests
             Is.EqualTo(MediaTime.FromSeconds(2)));
     }
 
-    // Only a split follows the sound a visualizer holds. Slip, roll and resize treat the visualizer as before, so its
-    // sound stays where it is and gives the element no original length.
+    // The sound a visualizer holds gives the element no original length, and limits neither a roll nor a resize.
     [Test]
-    public void SlipRollAndResize_OfAVisualizerAlone_LeaveItsSoundAsItIs()
+    public void RollAndResize_OfAVisualizerAlone_AreNotLimitedByItsSound()
         => WithRampSound(source =>
         {
             SourceSound sound = RampSound(source);
             Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(1), new RectShape());
             Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(3), Waveform(sound));
-            var slip = new ElementSlipService(_harness.History, decoders: _decoders);
             var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
 
             Assert.That(SlippableMedia.HasOriginalDuration(element, _decoders), Is.False);
             Assert.That(SlippableMedia.GetOriginalDuration(element, _decoders), Is.Null);
-            Assert.That(slip.Slip(_harness.Scene, [element], MediaTime.FromSeconds(1)), Is.False);
             // Rolls the in point before the start of the sound, and resizes past its twelve seconds.
             Assert.That(
                 resize.Roll(_harness.Scene, [new ElementTrimPair(front, element)], MediaTime.FromSeconds(-0.5)), Is.True);

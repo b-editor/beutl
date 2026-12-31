@@ -243,6 +243,29 @@ public sealed class ProjectThreadSyncTests
         });
     }
 
+    // #6612: pictures go to the home folder, which can be on another drive than the project.
+    [Test]
+    public async Task The_room_for_a_picture_is_looked_for_where_it_goes([Values] bool isHomeFull)
+    {
+        (string here, string there) = await ShareAsync(await _all.Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One")));
+        var studio = _all.Studio.Drive.Services;
+        studio.FullFolder = isHomeFull ? Threads(_all.Studio).SharedAttachments : Path.GetDirectoryName(there);
+        studio.FreeSpace = 10;
+        _all.Studio.Sync.GetPause = _ => TimeSpan.FromMilliseconds(50);
+        AgentThreadMetadata thread = await Threads(_all.Laptop).CreateAsync(here, "claude-code", "Pictures", AgentPermissionMode.Auto);
+        await SayAsync(_all.Laptop, here, thread.Id, "Look", Attach(_all.Laptop.Drive.WriteImage("desktop/sea.png", SKColors.Blue)));
+        await CloseAsync(_all.Laptop, here);
+
+        if (isHomeFull)
+        {
+            await SyncedComputer.UntilAsync(() => _all.Laptop.GetStatus(here)?.ProblemThere == ProjectSyncProblem.StorageFull, () => $"The laptop hears {_all.Laptop.GetStatus(here)}.");
+            studio.FreeSpace = null;
+        }
+
+        await UntilSameAsync(here, there);
+        await UntilHasAsync(_all.Studio, there, (await AttachmentsAsync(_all.Studio, there, thread.Id)).Single().Path);
+    }
+
     // #6760: whoever deletes the original of a picture and goes on with the conversation leaves it to those that have a copy.
     [Test]
     public async Task A_picture_whose_original_is_deleted_stays_with_the_others([Values] bool isStartedAgain)

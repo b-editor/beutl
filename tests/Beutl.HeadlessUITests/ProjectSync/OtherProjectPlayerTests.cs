@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using Avalonia.Headless.NUnit;
+using Avalonia.Threading;
 using Beutl.Api;
 using Beutl.FFmpegIpc;
 using Beutl.HeadlessUITests.ComputerExports;
@@ -334,9 +335,33 @@ public sealed class OtherProjectPlayerTests
 
         await UntilAsync(() => Playback.Asked.LastOrDefault() == "offer" && Playback.Asked.Contains("Quarter") && State == OtherProjectStreamState.Connected,
             "The stream does not come back");
-        // The lost connection may have been asked for again before the project was open.
-        Assert.That(TakeAsked().SkipWhile(asked => asked == "offer"), Is.EqualTo(new[] { "state", "seek 0.5", "Quarter", "offer" }));
+        // The lost connection may have been asked for again meanwhile, but not after the new one (#6819).
+        Assert.That(TakeAsked().Where(asked => asked != "offer"), Is.EqualTo(new[] { "state", "seek 0.5", "Quarter" }));
         Assert.That(Player.Position.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)));
         await UntilShownAsync(5);
+    }
+
+    // #6682: the end of the old connection can be noticed only then.
+    [AvaloniaTest]
+    public async Task The_lost_connection_is_not_made_again_beside_the_new_one()
+    {
+        await StartConnectedAsync();
+        TakeAsked();
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Playback.StateReady = ready.Task;
+
+        await _studio.StopAsync();
+        await _studio.StartAsync();
+        await UntilAsync(() => Playback.Asked.Contains("state"), "The project is not open again");
+        bool isTold = false;
+        // After the stream, which has heard it first.
+        _session.Told += (_, _) => Dispatcher.UIThread.Post(() => isTold = true);
+        Playback.Lose();
+        await UntilAsync(() => isTold, "Nobody hears that it is lost");
+        Assert.That(State, Is.EqualTo(OtherProjectStreamState.None));
+        ready.SetResult();
+
+        await UntilAsync(() => Playback.Asked.LastOrDefault() == "offer" && State == OtherProjectStreamState.Connected, "The stream does not come back");
+        Assert.That(TakeAsked().Where(asked => asked != "offer"), Is.EqualTo(new[] { "state" }));
     }
 }

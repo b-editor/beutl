@@ -36,6 +36,7 @@ internal sealed partial class HtmlCompositionSync
             lock (_gate)
             {
                 placement.Dirty[key] = placement.Dirty.GetValueOrDefault(key) | kind;
+                placement.NoteReplay();
             }
 
             _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
@@ -181,6 +182,18 @@ internal sealed partial class HtmlCompositionSync
 
     private void FlushPlacement(Placement placement, bool isReported)
     {
+        if (HoldsOnlyCopies(placement))
+        {
+            lock (_gate)
+            {
+                placement.Dirty.Clear();
+                placement.DirtyVariables.Clear();
+                placement.HasChangedElements = false;
+            }
+
+            return;
+        }
+
         if (!TryReadText(placement, out string text))
         {
             return;
@@ -195,8 +208,19 @@ internal sealed partial class HtmlCompositionSync
         }
 
         WrittenEdits written = WriteEdits(placement, text, touched, variables);
+        // What somebody else has done to the file is read on its own, and what the edits change of it is not known before.
+        bool isKnown = placement is { LastText: { } last, ReadAnyway: false } && string.Equals(last, text, StringComparison.Ordinal);
+        FollowUp[] replayed = isKnown ? TakeReplayed(placement, FindChangedTimes(written.Plan, PlanWritten(placement, written))) : [];
+        if (replayed.Length > 0)
+        {
+            if (placement.IsUndo == true) PutLayersBack(replayed);
+            written = WriteEdits(placement, text, touched, variables, replayed);
+        }
+
         if (!string.Equals(written.Text, text, StringComparison.Ordinal) && !TryWriteText(placement, written.Text, isReported))
         {
+            // The next try is to find them again.
+            (placement.IsUndo == true ? placement.FollowUps : placement.UndoneFollowUps).AddRange(replayed.Reverse());
             return;
         }
 
@@ -217,7 +241,7 @@ internal sealed partial class HtmlCompositionSync
 
         CopyVariables(written.Following, written.Variables);
         // The picture and the sound of a video are two elements that take the offset and the speed that the file gives the clip.
-        ApplyMediaFollows(written.Follows);
+        ApplyMediaFollows(placement, written.Follows);
 
         lock (_gate)
         {
@@ -229,12 +253,12 @@ internal sealed partial class HtmlCompositionSync
             placement.DirtyVariables.RemoveAll(d => Array.IndexOf(variables, d) >= 0);
             placement.HasChangedElements = false;
             placement.Undone.Clear();
+            placement.Cuts.ExceptWith(placement.UndoneCuts);
+            placement.UndoneCuts.Clear();
         }
 
         // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
-        HtmlCompositionPlan plan = string.Equals(written.Text, written.TextBefore, StringComparison.Ordinal)
-            ? written.Plan
-            : HtmlCompositionPlanner.Plan(placement.Path, written.Text, GetMediaLength);
+        HtmlCompositionPlan plan = PlanWritten(placement, written);
         UpdateRaw(placement, plan, written.Dirty);
         UpdateZIndexes(placement, written.Plan.Composition, plan.Composition, written.Dirty, written.Following);
         if (!string.Equals(written.Text, known, StringComparison.Ordinal))
@@ -243,8 +267,28 @@ internal sealed partial class HtmlCompositionSync
             // have not been brought to the file yet, more than that can be new to them, and this is a step. The host can do more as it makes one, so
             // the text is planned again there.
             bool isStep = placement.LastText is null || placement.ReadAnyway;
+            bool isUndone = placement.IsUndo == true;
+            Dictionary<IProperty, int?> layers = ReadLayers();
             ReconcileText(placement, written.Text,
-                historyName: isStep ? ReloadName : null, beforeWrite: written.Plan, textPlan: isStep ? null : plan);
+                historyName: isStep ? ReloadName : null, beforeWrite: written.Plan, textPlan: isStep ? null : plan,
+                arranges: !isUndone || replayed.Length == 0);
+            if (isUndone)
+            {
+                placement.UndoneFollowUps.AddRange(replayed);
+            }
+            else if (isKnown)
+            {
+                LayerChange[] moved = FindChangedLayers(layers);
+                if (replayed.Length > 0)
+                {
+                    placement.FollowUps.AddRange(replayed.Select((followUp, i) => followUp with { Layers = i == replayed.Length - 1 ? moved : [] }));
+                }
+                else
+                {
+                    if (placement.IsUndo is null) placement.UndoneFollowUps.Clear();
+                    Remember(placement, new FollowUp(FindChangedTimes(written.Plan, plan), moved, []));
+                }
+            }
         }
         else
         {
@@ -265,8 +309,14 @@ internal sealed partial class HtmlCompositionSync
         List<HtmlCompositionElements.TiedElement> Following,
         IReadOnlyCollection<HtmlVariable> Variables);
 
+    private HtmlCompositionPlan PlanWritten(Placement placement, WrittenEdits written)
+        => string.Equals(written.Text, written.TextBefore, StringComparison.Ordinal)
+            ? written.Plan
+            : HtmlCompositionPlanner.Plan(placement.Path, written.Text, GetMediaLength);
+
     // Writes the edits into the text, and changes neither the file nor the scene.
-    private WrittenEdits WriteEdits(Placement placement, string text, KeyValuePair<DirtyKey, DirtyKinds>[] touched, DirtyVariable[] variables)
+    private WrittenEdits WriteEdits(
+        Placement placement, string text, KeyValuePair<DirtyKey, DirtyKinds>[] touched, DirtyVariable[] variables, FollowUp[]? replayed = null)
     {
         (text, IReadOnlyCollection<string> putBack) = PutTagsBack(placement, text);
         HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, text, GetMediaLength);
@@ -277,7 +327,23 @@ internal sealed partial class HtmlCompositionSync
         Dictionary<string, DirtyKinds> dirty = FoldDirty(touched, following);
         List<(string ClipId, Guid Element)> takeovers = AddTakeovers(placement, plan, tied, dirty);
 
-        List<HtmlClipEdit> edits = BuildEdits(placement, plan, tied, dirty, out List<MediaFollow> follows);
+        ILookup<Element, DirtyKinds> changed = touched.ToLookup(edit => edit.Key.Owner, edit => edit.Value);
+        List<HtmlClipEdit> edits = BuildEdits(placement, plan, tied, dirty, changed, out List<MediaFollow> follows);
+        Dictionary<string, HtmlCompositionElements.TiedElement> primaries = FindPrimaries(plan.Composition, tied);
+        foreach ((string id, (string? before, string? after)) in (replayed ?? []).SelectMany(followUp => followUp.Links))
+        {
+            if (!primaries.TryGetValue(id, out HtmlCompositionElements.TiedElement? linked)) continue;
+
+            int index = edits.FindIndex(edit => edit.ClipId == id);
+            HtmlClipEdit edit = (index < 0 ? new HtmlClipEdit(id) : edits[index]) with
+            {
+                Start = linked.Element.Start.Value.ToSeconds(),
+                Link = new HtmlClipLink(placement.IsUndo == true ? before : after),
+            };
+            if (index < 0) edits.Add(edit);
+            else edits[index] = edit;
+        }
+
         HtmlWriteResult written = HtmlCompositionWriter.Apply(text, edits, src => GetMediaLength(placement, src));
         string result = written.Text;
         var problems = new List<string>(written.Problems);
@@ -319,13 +385,14 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // What an element is to be given because another element of the same clip was changed.
-    private sealed record MediaFollow(Element Element, double MediaStart, double PlaybackRate);
+    private sealed record MediaFollow(string ClipId, Element Element, double MediaStart, double PlaybackRate);
 
     private List<HtmlClipEdit> BuildEdits(
         Placement placement,
         HtmlCompositionPlan plan,
         List<HtmlCompositionElements.TiedElement> tied,
         Dictionary<string, DirtyKinds> dirty,
+        ILookup<Element, DirtyKinds> changed,
         out List<MediaFollow> follows)
     {
         follows = [];
@@ -343,7 +410,10 @@ internal sealed partial class HtmlCompositionSync
             }
 
             Element element = primary.Element;
-            if ((kinds & DirtyKinds.Timing) != 0)
+            // An edit of the sound writes nothing of a picture that a lock keeps from what the file says.
+            bool isKeptBack = placement.Deferred.ContainsKey(element.Id.Value)
+                && !IsChanged(element, DirtyKinds.Timing) && tied.Any(t => t.ClipId == id && IsChanged(t.Element, DirtyKinds.Timing));
+            if ((kinds & DirtyKinds.Timing) != 0 && !isKeptBack)
             {
                 // Only what was changed, and only where the file does not say it already: a move is a change of the start, and a clip
                 // that says nothing of its length keeps saying nothing of it, whatever length its element has.
@@ -374,7 +444,7 @@ internal sealed partial class HtmlCompositionSync
                     // The picture is the element of the clip, and the sound that comes with it is another, which can be what was changed. Where the picture
                     // was deleted, the sound is the element of the clip, and both.
                     Element? sound = tied.FirstOrDefault(t => t.ClipId == id && t.Content == HtmlElementContent.Sound && !t.IsOfAnotherPiece)?.Element;
-                    edit = EditVideoMedia(edit, clip, element, sound, follows);
+                    edit = EditVideoMedia(edit, clip, element, sound, kinds.HasFlag(DirtyKinds.Part), e => IsChanged(e, DirtyKinds.Part), follows);
                 }
                 else
                 {
@@ -393,8 +463,53 @@ internal sealed partial class HtmlCompositionSync
             }
         }
 
+        KeepFollowersOfCuts(placement, plan, tied, primaries, edits);
         AddLayerEdits(plan, primaries, FindPageLayer(placement, tied), dirty, edits);
         return [.. edits.Values];
+
+        bool IsChanged(Element element, DirtyKinds kinds) => changed[element].Any(own => (own & kinds) != 0);
+    }
+
+    // A clip that starts after another one follows the end of that one. A cut moves the end in the file to the end of the front piece, and what
+    // plays when does not change with it: the following clips get another distance, and the one that they had when the cut is undone.
+    private static void KeepFollowersOfCuts(
+        Placement placement,
+        HtmlCompositionPlan plan,
+        List<HtmlCompositionElements.TiedElement> tied,
+        Dictionary<string, HtmlCompositionElements.TiedElement> primaries,
+        Dictionary<string, HtmlClipEdit> edits)
+    {
+        foreach (HtmlClipEdit edit in edits.Values.Where(edit => edit.Duration is not null).ToArray())
+        {
+            if (plan.Elements.FirstOrDefault(p => p.ClipId == edit.ClipId && p.Role == HtmlElementRole.Clip) is not { } planned) continue;
+
+            HtmlCompositionElements.TiedElement primary = primaries[edit.ClipId];
+            TimeRange front = primary.Element.Range;
+            MediaTime end = planned.Start + planned.Length;
+            // The pieces play up to where the clip ended, which a copy that a person has put there does not.
+            MediaTime reached = front.End;
+            while (reached < end
+                && tied.FirstOrDefault(t => t.ClipId == edit.ClipId && t.Content == primary.Content
+                    && SameTime(t.Element.Start.Value, reached) && t.Element.Range.End > reached) is { } piece)
+            {
+                reached = piece.Element.Range.End;
+            }
+
+            bool isCut = front.End < end && SameTime(reached, end);
+            if (isCut) placement.Cuts.Add((edit.ClipId, front.End, end));
+            else if (placement.Cuts.Where(cut => cut.ClipId == edit.ClipId && SameTime(cut.Cut, end) && SameTime(cut.End, front.End)).ToArray() is { Length: > 0 } undone)
+                placement.UndoneCuts.UnionWith(undone);
+            else continue;
+
+            foreach (HtmlClipInfo follower in plan.Composition.Clips.Where(clip => clip.ReferenceId == edit.ClipId))
+            {
+                if (primaries.TryGetValue(follower.Id, out HtmlCompositionElements.TiedElement? own)
+                    && (!edits.TryGetValue(follower.Id, out HtmlClipEdit? known) || known.Start is null))
+                {
+                    edits[follower.Id] = (known ?? new HtmlClipEdit(follower.Id)) with { Start = own.Element.Start.Value.ToSeconds() };
+                }
+            }
+        }
     }
 
     // Whether the element is as long as its clip is without saying so, from where the element starts. A composition that says no length ends with its clips,
@@ -408,13 +523,29 @@ internal sealed partial class HtmlCompositionSync
 
     // The offset and the speed of a video are the file's for the picture and for the sound alike, and the gain is the sound's. Whichever
     // of the two has left what the file says is the one that was changed (the picture first, when both have); the other is to follow it.
-    private static HtmlClipEdit EditVideoMedia(HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement, List<MediaFollow> follows)
+    // Where neither was changed, the picture has taken the clip over: what it shows is written, and a sound beside it that plays something
+    // else is not its own.
+    private HtmlClipEdit EditVideoMedia(
+        HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement, bool isPartChanged, Func<Element, bool> isChanged, List<MediaFollow> follows)
     {
         SourceVideo? video = picture.Objects.OfType<SourceVideo>().FirstOrDefault();
         Sound? sound = soundElement?.Objects.OfType<Sound>().FirstOrDefault();
         double fileStart = HtmlMediaDefaults.Start(clip.MediaStart);
         double fileRate = HtmlMediaDefaults.Rate(clip.PlaybackRate);
 
+        if (!isPartChanged)
+        {
+            return sound is null ? edit : edit with { Volume = sound.Gain.Value / 100d };
+        }
+
+        if (video is not null && sound is not null && !isChanged(picture) && !isChanged(soundElement!)
+            && !(SameTime(video.OffsetPosition.Value, sound.OffsetPosition.Value) && Math.Abs(video.Speed.Value - sound.Speed.Value) < 0.001f))
+        {
+            (soundElement, sound) = (null, null);
+        }
+
+        // A picture that a lock keeps back can differ from the file without having been changed.
+        if (sound is not null && isChanged(soundElement!) && !isChanged(picture)) video = null;
         double start = ChooseChanged(fileStart, video?.OffsetPosition.Value.ToSeconds(), sound?.OffsetPosition.Value.ToSeconds());
         double rate = ChooseChanged(fileRate, video is null ? null : video.Speed.Value / 100d, sound is null ? null : sound.Speed.Value / 100d);
         edit = edit with { MediaStart = start, PlaybackRate = rate };
@@ -423,10 +554,10 @@ internal sealed partial class HtmlCompositionSync
             edit = edit with { Volume = sound.Gain.Value / 100d };
         }
 
-        follows.Add(new MediaFollow(picture, start, rate));
+        follows.Add(new MediaFollow(clip.Id, picture, start, rate));
         if (soundElement is not null)
         {
-            follows.Add(new MediaFollow(soundElement, start, rate));
+            follows.Add(new MediaFollow(clip.Id, soundElement, start, rate));
         }
 
         return edit;
@@ -447,7 +578,7 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
-    private void ApplyMediaFollows(List<MediaFollow> follows)
+    private void ApplyMediaFollows(Placement placement, List<MediaFollow> follows)
     {
         if (follows.Count == 0)
         {
@@ -459,6 +590,14 @@ internal sealed partial class HtmlCompositionSync
         {
             foreach (MediaFollow follow in follows)
             {
+                if (_scene.IsElementLocked(follow.Element))
+                {
+                    // It is compared with what it was last given once it is unlocked.
+                    if (placement.Raw.TryGetValue(follow.ClipId, out ClipRaw raw))
+                        placement.Deferred.TryAdd(follow.Element.Id.Value, new DeferredEdit(raw, placement.Defaults));
+                    continue;
+                }
+
                 foreach (EngineObject obj in follow.Element.Objects)
                 {
                     switch (obj)

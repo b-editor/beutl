@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Beutl.Controls;
 using Beutl.Editor.Components.Views;
+using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Components.Helpers;
@@ -10,7 +11,7 @@ namespace Beutl.Editor.Components.Helpers;
 internal static class MarkerEditing
 {
     // The name a new marker gets, numbered after the markers already in its list, as Toggle marker names one.
-    internal static string DefaultName(int count) => $"Marker {count + 1}";
+    internal static string DefaultName(int count) => MarkerNames.GetDefault(count);
 
     // The frame of sceneTime as a time from the element's start, kept inside the element.
     internal static MediaTime ToElementTime(Element element, MediaTime sceneTime)

@@ -1,4 +1,6 @@
 ﻿using Beutl.AgentToolkit.Tests.Helpers;
+using Beutl.Api.Services;
+using Beutl.Configuration;
 using Beutl.Extensibility;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -86,6 +88,30 @@ public class ExportJobTests
         Assert.That(result.AudioEnabled, Is.True);
         Assert.That(result.FrameCount, Is.Zero);
         Assert.That(File.ReadAllText(_destination), Is.EqualTo("audio"));
+    }
+
+    // Issue #6802.
+    [Test]
+    public async Task The_package_of_the_encoder_is_removed_only_after_the_export()
+    {
+        var provider = new ExtensionProvider(new ExtensionConfig());
+        Task? removal = null;
+        bool isRemoved = true;
+        DelegateEncoder encoder = null!;
+        encoder = new DelegateEncoder(".mp4", async (controller, _, _, _) =>
+        {
+            removal = provider.RemoveExtensions(1).DrainAsync().AsTask();
+            await Task.Yield();
+            isRemoved = removal.IsCompleted;
+            File.WriteAllText(controller.OutputFile, "new");
+        });
+        provider.AddExtensions(1, [encoder]);
+
+        await CreateJob().RunAsync(encoder, _destination, CancellationToken.None);
+
+        Assert.That(isRemoved, Is.False);
+        await removal!.WaitAsync(TestLimits.Hang);
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await CreateJob().RunAsync(encoder, _destination, CancellationToken.None));
     }
 
     [Test]

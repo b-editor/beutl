@@ -15,6 +15,9 @@
   <data name="Completed" xml:space="preserve"><value>Exportation terminée</value></data>
   <data name="Failed" xml:space="preserve"><value>Échec de l'exportation</value></data>
   <data name="FailedTitle" xml:space="preserve"><value>L'exportation a échoué</value></data>
+  <data name="Notification_Completed" xml:space="preserve"><value>Exportation terminée</value></data>
+  <data name="Notification_CompletedSeveral" xml:space="preserve"><value>{0} exportations terminées</value></data>
+  <data name="Notification_FailedOfSeveral" xml:space="preserve"><value>{1} exportations sur {0} ont échoué</value></data>
   <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · reste {1}</value></data>
   <data name="Remaining" xml:space="preserve"><value>Reste {0}</value></data>
   <data name="Purpose_Vertical" xml:space="preserve"><value>Vertical</value></data>
@@ -48,6 +51,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>Mesure en cours… {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>Aucun son</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>Réduit les crêtes de {0} au maximum</value></data>
+  <data name="Chapters" xml:space="preserve"><value>Chapitres</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>Aucun</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>Marqueurs</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>Les marqueurs de la scène deviennent les chapitres du fichier, que les lecteurs affichent sur leur barre de lecture.</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>Aucun marqueur dans la plage ne peut devenir un chapitre.</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>Les chapitres YouTube doivent commencer à 0:00.</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>Ajouter à 0:00</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>Introduction</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>YouTube exige au moins {0} chapitres.</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>« {0} » dure moins que les {1} secondes exigées par YouTube.</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>Le fichier a été exporté, mais les chapitres n’ont pas pu y être ajoutés.</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>Copier les chapitres</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>Copie les temps et les noms, à coller dans la description de la vidéo sur YouTube.</value></data>
+  <data name="Copied" xml:space="preserve"><value>Copié</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>Limite des crêtes</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>La crête la plus haute que le son peut avoir quand sa sonie est modifiée.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Cadence d'images</value></data>

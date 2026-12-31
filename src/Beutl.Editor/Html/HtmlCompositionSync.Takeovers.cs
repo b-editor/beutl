@@ -55,6 +55,7 @@ internal sealed partial class HtmlCompositionSync
             }
 
             placement.HasChangedElements = true;
+            placement.NoteReplay();
             if (!isGone)
             {
                 placement.Undone.Remove(element.Id.Value);
@@ -106,7 +107,9 @@ internal sealed partial class HtmlCompositionSync
                 continue;
             }
 
-            DirtyKinds kinds = !isLeftByItsPicture && clip.Kind is HtmlClipKind.Video or HtmlClipKind.Audio ? DirtyKinds.Media : DirtyKinds.None;
+            DirtyKinds kinds = !isLeftByItsPicture && clip.Kind is HtmlClipKind.Video or HtmlClipKind.Audio
+                ? DirtyKinds.Media | DirtyKinds.Part
+                : DirtyKinds.None;
             // Where such a sound last followed the file tells where it has been put since, also where a lock held it, or the picture, from the file meanwhile:
             // the place of the clip can be another by now.
             (MediaTime start, MediaTime length) = (last.Start, last.Length);
@@ -136,7 +139,7 @@ internal sealed partial class HtmlCompositionSync
                 // Whether it had been put away from that picture, which undo brings back without it then.
                 lock (_gate)
                 {
-                    placement.PutAway[item.ClipId] = kinds == DirtyKinds.None ? Guid.Empty : element.Id.Value;
+                    placement.PutAway[item.ClipId] = (kinds == DirtyKinds.None ? Guid.Empty : element.Id.Value, last.Element);
                 }
             }
 
@@ -217,12 +220,13 @@ internal sealed partial class HtmlCompositionSync
             }
 
             clipElement = element;
-            // With its picture back, the sound follows the file again from the next reading on.
+            // With its own picture back, the sound follows the file again from the next reading on.
             if (element is not null)
             {
                 lock (_gate)
                 {
-                    placement.PutAway.Remove(item.ClipId);
+                    if (placement.PutAway.TryGetValue(item.ClipId, out (Guid Sound, Guid Picture) putAway) && putAway.Picture == element.Id.Value)
+                        placement.PutAway.Remove(item.ClipId);
                 }
             }
 

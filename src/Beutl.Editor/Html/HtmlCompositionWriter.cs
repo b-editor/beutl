@@ -11,6 +11,9 @@ internal sealed record HtmlClipEdit(string ClipId)
     /// <summary>Where the clip starts in the composition, in seconds.</summary>
     public double? Start { get; init; }
 
+    /// <summary>What <see cref="Start"/> is written from when that changes; null keeps the clip that the file names, or none.</summary>
+    public HtmlClipLink? Link { get; init; }
+
     public double? Duration { get; init; }
 
     public int? TrackIndex { get; init; }
@@ -24,6 +27,9 @@ internal sealed record HtmlClipEdit(string ClipId)
 
     public double? Volume { get; init; }
 }
+
+/// <summary>The clip that another one is to follow with its start; null for a start in seconds.</summary>
+internal readonly record struct HtmlClipLink(string? ClipId);
 
 /// <summary>The text of a composition after an edit, and what could not be done.</summary>
 internal sealed record HtmlWriteResult(string Text, IReadOnlyList<string> Problems)
@@ -150,6 +156,8 @@ internal static class HtmlCompositionWriter
         return HtmlCompositionReader.ResolveStarts(inputs, []);
     }
 
+    private static string? GetReference(HtmlClipInfo clip, HtmlClipEdit? edit) => edit?.Link is { } link ? link.ClipId : clip.ReferenceId;
+
     // The clips whose start can be measured from the one that it names, once the edits are made and the length of every video and sound is known, whose
     // file can be away for now. A start that leads to a clip that is gone, or back to the clip itself, never can.
     private static HashSet<string> FindFollowers(HtmlComposition composition, Dictionary<string, HtmlClipEdit> edits)
@@ -157,7 +165,7 @@ internal static class HtmlCompositionWriter
         IEnumerable<HtmlCompositionReader.StartInput> inputs = composition.Clips.Select(clip => new HtmlCompositionReader.StartInput(
             clip.Id,
             clip.ReferenceId is not null || clip.IsStartResolved,
-            clip.ReferenceId,
+            GetReference(clip, edits.GetValueOrDefault(clip.Id)),
             Value: 0,
             edits.GetValueOrDefault(clip.Id)?.Duration ?? clip.Duration ?? (clip.Kind is HtmlClipKind.Video or HtmlClipKind.Audio ? 0 : null)));
         return [.. HtmlCompositionReader.ResolveStarts([.. inputs], []).Where(start => start.Value is not null).Select(start => start.Key)];
@@ -177,7 +185,8 @@ internal static class HtmlCompositionWriter
         if (edit.Start is { } start)
         {
             // A name that leads nowhere gives way to the seconds, as nothing else can say where the clip is.
-            if (info.ReferenceId is { } reference && followers.Contains(info.Id))
+            bool isRelinked = GetReference(info, edit) != info.ReferenceId;
+            if (GetReference(info, edit) is { } reference && followers.Contains(info.Id))
             {
                 HtmlClipInfo? followed = composition.Clips.FirstOrDefault(c => c.Id == reference);
                 double? followedDuration = followed is null ? null : edits.GetValueOrDefault(reference)?.Duration ?? followed.Duration;
@@ -188,13 +197,13 @@ internal static class HtmlCompositionWriter
                 else
                 {
                     double offset = start - (followedStart + followedDuration.Value);
-                    if (!SameSeconds(offset, info.ReferenceOffset) || !info.IsStartResolved)
+                    if (isRelinked || !SameSeconds(offset, info.ReferenceOffset) || !info.IsStartResolved)
                     {
                         patches.SetAttribute(element, "data-start", FormatReference(reference, offset));
                     }
                 }
             }
-            else if (!SameSeconds(info.Start, start) || !info.IsStartResolved)
+            else if ((isRelinked && info.ReferenceId is not null) || !SameSeconds(info.Start, start) || !info.IsStartResolved)
             {
                 patches.SetAttribute(element, "data-start", FormatSeconds(Math.Max(0, start)));
             }

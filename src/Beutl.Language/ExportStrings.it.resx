@@ -15,6 +15,9 @@
   <data name="Completed" xml:space="preserve"><value>Esportazione completata</value></data>
   <data name="Failed" xml:space="preserve"><value>Esportazione non riuscita</value></data>
   <data name="FailedTitle" xml:space="preserve"><value>L'esportazione non è riuscita</value></data>
+  <data name="Notification_Completed" xml:space="preserve"><value>Esportazione completata</value></data>
+  <data name="Notification_CompletedSeveral" xml:space="preserve"><value>{0} esportazioni completate</value></data>
+  <data name="Notification_FailedOfSeveral" xml:space="preserve"><value>{1} esportazioni su {0} non riuscite</value></data>
   <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · {1} rimanenti</value></data>
   <data name="Remaining" xml:space="preserve"><value>{0} rimanenti</value></data>
   <data name="Purpose_Vertical" xml:space="preserve"><value>Verticale</value></data>
@@ -48,6 +51,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>Misurazione… {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>Nessun suono</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>Riduce i picchi fino a {0}</value></data>
+  <data name="Chapters" xml:space="preserve"><value>Capitoli</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>Nessuno</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>Marcatori</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>I marcatori della scena diventano capitoli del file, che i lettori mostrano nella barra di avanzamento.</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>Nell’intervallo non c’è alcun marcatore da usare come capitolo.</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>I capitoli di YouTube devono iniziare da 0:00.</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>Aggiungi a 0:00</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>Introduzione</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>YouTube richiede almeno {0} capitoli.</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>“{0}” dura meno dei {1} secondi richiesti da YouTube.</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>Il file è stato esportato, ma non è stato possibile aggiungere i capitoli.</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>Copia capitoli</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>Copia tempi e nomi da incollare nella descrizione del video su YouTube.</value></data>
+  <data name="Copied" xml:space="preserve"><value>Copiato</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>Limite dei picchi</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>Il picco più alto che il suono può avere quando se ne cambia il loudness.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Frequenza fotogrammi</value></data>

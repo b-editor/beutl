@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Reactive;
+using Avalonia.Threading;
 using Beutl.Agents;
 using Beutl.Api;
 using Beutl.Api.Services;
@@ -16,6 +17,7 @@ using Beutl.Models;
 using Beutl.RemoteControl;
 using Beutl.RuntimeComponents;
 using Beutl.Services.ComputerExports;
+using Beutl.Services.ExportNotifications;
 using Beutl.Services.ProjectSync;
 using Beutl.Services.SleepPrevention;
 using Beutl.Views;
@@ -90,7 +92,10 @@ internal sealed partial class AppRuntime
             new ComputerExportServices(ExtensionProvider, appServices.GetRequiredService<Media.FontManager>(),
                 appServices.GetRequiredService<DecoderRegistry>(), appServices.GetService<RuntimeComponentManager>(), ShowOutput,
                 ApiApplication.GetResource<PackageManager>(),
-                package => ReceivedExtensions.InstallAsync(ApiApplication, ExtensionStartupRestrictedMode, notifications, package)),
+                package => ReceivedExtensions.InstallAsync(ApiApplication, ExtensionStartupRestrictedMode, notifications, package))
+            {
+                TellEnded = (result, name) => Dispatcher.UIThread.Post(() => appServices.GetService<ExportNotifier>()?.Tell(ExportNotice.Of(result, name))),
+            },
             hashes => new AppProjectSyncServices(LoadedProjects, Configuration, appServices.GetService<SharedMediaFolderService>(),
                 appServices.GetRequiredService<Media.FontManager>(), hashes, agentThreads));
         // The files that linked computers send and get, for exports and for projects, are on their way for longer than an export runs.

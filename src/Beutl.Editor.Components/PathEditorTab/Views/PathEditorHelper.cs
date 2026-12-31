@@ -5,6 +5,7 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Xaml.Interactivity;
 using Beutl.Composition;
 using Beutl.Controls;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PathEditorTab.Services;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Services;
@@ -99,13 +100,13 @@ public static class PathEditorHelper
         if (context.PathFigure.Value is { } figure
             && context.FigureContext.Value is IPathFigureEditorContext figureContext)
         {
-            var clock = context.EditorContext.GetRequiredService<IEditorClock>();
+            MediaTime shown = context.EditorContext.GetShownTime();
             int index = figure.Segments.Count;
             BtlPoint lastPoint = default;
             if (index > 0)
             {
                 lastPoint = PathEditingOperations.EndPoint(figure, index - 1)
-                    .Evaluate(new CompositionContext(clock.CurrentTime.Value));
+                    .Evaluate(new CompositionContext(shown));
             }
 
             BtlPoint point = (click / scale).ToBtlPoint();

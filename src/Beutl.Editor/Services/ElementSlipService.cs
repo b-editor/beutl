@@ -28,40 +28,50 @@ internal sealed class ElementSlipService : IElementSlipService
 
         if (delta == MediaTime.Zero) return false;
 
-        // Re-check membership and lock at the mutation boundary (matching Resize): a direct
-        // caller may pass an off-scene element, and a clip or its layer may have been locked
-        // after the drag began, so the press-time IsEditable gate is not enough. Disqualified
-        // members are dropped rather than blocking the rest of the group.
-        var seen = new HashSet<Element>();
-        var applicable = new List<SlippableMedia.Target>();
-        foreach (Element element in elements)
-        {
-            if (!seen.Add(element)) continue;
-            if (!scene.Children.Contains(element)) continue;
-            if (scene.IsElementLocked(element)) continue;
-
-            List<SlippableMedia.Target> targets = SlippableMedia.Collect(element, _decoders);
-            if (targets.Count == 0) continue;
-
-            applicable.AddRange(targets);
-        }
-
-        if (PlanSlip(applicable, delta) is not { } plan) return false;
+        if (PlanSlip(CollectMedia(scene, elements, _decoders), delta) is not { } plan) return false;
         SlippableMedia.ApplyOffsetChanges(plan.Changes);
 
         _historyManager.CommitUnlessJoined(CommandNames.SlipElement);
         return true;
     }
 
-    internal static (MediaTime Delta, Dictionary<IProperty<MediaTime>, MediaTime> Changes)? PlanSlip(
-        IReadOnlyList<SlippableMedia.Target> targets, MediaTime delta)
+    // The media of each element that has some, and what goes along without a limit on the slip.
+    internal sealed record SlipMedia(
+        IReadOnlyList<(Element Element, List<SlippableMedia.Target> Targets)> Elements, List<SlippableMedia.Target> Followers)
     {
+        public static readonly SlipMedia Empty = new([], []);
+
+        public IReadOnlyList<SlippableMedia.Target> Targets { get; } = [.. Elements.SelectMany(static entry => entry.Targets)];
+    }
+
+    internal static SlipMedia CollectMedia(Scene scene, IEnumerable<Element> elements, DecoderRegistry decoders)
+    {
+        // Re-check membership and lock at the mutation boundary (matching Resize): a direct
+        // caller may pass an off-scene element, and a clip or its layer may have been locked
+        // after the drag began, so the press-time IsEditable gate is not enough. Disqualified
+        // members are dropped rather than blocking the rest of the group.
+        Element[] applicable = [.. elements.Distinct().Where(element => scene.Children.Contains(element) && !scene.IsElementLocked(element))];
+        var followers = new List<SlippableMedia.Target>();
+        var media = new SlipMedia(Collect(element => SlippableMedia.Collect(element, decoders, followers: followers)), followers);
+        // With nothing to follow, such as a visualizer alone, that is the media to slip.
+        return media.Targets.Count > 0 || followers.Count == 0
+            ? media
+            : new SlipMedia(Collect(element => SlippableMedia.Collect(element, decoders, forSplit: true)), []);
+
+        (Element, List<SlippableMedia.Target>)[] Collect(Func<Element, List<SlippableMedia.Target>> collect)
+            => [.. applicable.Select(element => (element, collect(element))).Where(static entry => entry.Item2.Count > 0)];
+    }
+
+    internal static (MediaTime Delta, Dictionary<IProperty<MediaTime>, MediaTime> Changes)? PlanSlip(SlipMedia media, MediaTime delta)
+    {
+        IReadOnlyList<SlippableMedia.Target> targets = media.Targets;
         if (delta == MediaTime.Zero || targets.Count == 0) return null;
         MediaTime effective = SlippableMedia.ClampSharedDelta(targets, delta);
         if (effective == MediaTime.Zero
             || !SlippableMedia.TryGetOffsetChanges(targets, effective, trim: false, out var changes)
             || changes.Values.All(change => change == MediaTime.Zero)) return null;
 
+        SlippableMedia.AddFollowerChanges(media.Followers, effective, trim: false, changes);
         return (effective, changes);
     }
 }

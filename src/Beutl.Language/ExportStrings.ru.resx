@@ -15,6 +15,9 @@
   <data name="Completed" xml:space="preserve"><value>Экспорт завершён</value></data>
   <data name="Failed" xml:space="preserve"><value>Ошибка экспорта</value></data>
   <data name="FailedTitle" xml:space="preserve"><value>Не удалось выполнить экспорт</value></data>
+  <data name="Notification_Completed" xml:space="preserve"><value>Экспорт завершён</value></data>
+  <data name="Notification_CompletedSeveral" xml:space="preserve"><value>Завершено экспортов: {0}</value></data>
+  <data name="Notification_FailedOfSeveral" xml:space="preserve"><value>Экспортов с ошибкой: {1} из {0}</value></data>
   <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · осталось {1}</value></data>
   <data name="Remaining" xml:space="preserve"><value>Осталось {0}</value></data>
   <data name="Purpose_Vertical" xml:space="preserve"><value>Вертикаль</value></data>
@@ -48,6 +51,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>Измерение… {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>Нет звука</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>Снижает пики не более чем на {0}</value></data>
+  <data name="Chapters" xml:space="preserve"><value>Главы</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>Нет</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>Маркеры</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>Маркеры сцены становятся главами файла, которые проигрыватели показывают на шкале воспроизведения.</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>В диапазоне нет маркеров, которые можно сделать главами.</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>Главы на YouTube должны начинаться с 0:00.</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>Добавить в 0:00</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>Вступление</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>Для YouTube нужно не меньше {0} глав.</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>Глава «{0}» короче {1} секунд, которые нужны YouTube.</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>Файл экспортирован, но добавить главы не удалось.</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>Копировать главы</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>Копирует время и названия, чтобы вставить их в описание видео на YouTube.</value></data>
+  <data name="Copied" xml:space="preserve"><value>Скопировано</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>Предел пиков</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>Самый высокий пик, допустимый в звуке при изменении громкости.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Частота кадров</value></data>

@@ -260,7 +260,7 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         if (canceled) return new OutputResult(OutputEnd.Stopped, now, took);
         if (report is not null)
             return report.Written is { } written
-                ? new OutputResult(OutputEnd.Finished, now, took, written.File, written.Bytes) { Preparation = report.Preparation, Loudness = report.Loudness }
+                ? new OutputResult(OutputEnd.Finished, now, took, written.File, written.Bytes) { Preparation = report.Preparation, Loudness = report.Loudness, Chapters = report.Chapters }
                 : new OutputResult(OutputEnd.Finished, now, took) { Preparation = report.Preparation };
 
         // One of an extension that names its file.

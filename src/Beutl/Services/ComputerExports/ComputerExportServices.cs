@@ -32,6 +32,9 @@ internal sealed class ComputerExportServices(
 
     public IDisposable ShowOutput(IRunningOutput output) => showOutput(output);
 
+    // Tells of one that ended while no queue followed it, as its project was closed. From any thread.
+    public Action<OutputResult, string>? TellEnded { get; init; }
+
     // The extension that brings a type, or null for a type of Beutl.
     public Func<string, PackagedExtension?> FindExtension
     {

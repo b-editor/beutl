@@ -238,6 +238,8 @@
     <!-- The light icon that WindowsAppIconIntegration points the user's shortcuts at. It ships next to Beutl.exe, so the
          installer installs it and uninstalling removes it. -->
     <None Include="..\Beutl.Controls\Assets\logo-light.ico" Link="AppIcons\logo-light.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The icon in the notifications that WindowsNotifier shows. -->
+    <None Include="..\Beutl.Controls\Assets\logo.png" Link="AppIcons\logo-notification.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Beutl.Configuration\Beutl.Configuration.csproj" />

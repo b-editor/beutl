@@ -60,6 +60,7 @@ public partial class PropertyConversionGoldenTests
                 TimelineLayerSize = { Value = TimelineLayerSize.Large },
                 TimelineAutoScrollMode = { Value = TimelineAutoScrollMode.AlwaysFollow },
                 FileDoubleClickAction = { Value = FileDoubleClickAction.OpenWithDefaultApp },
+                NotifiesExportEnd = { Value = false },
                 ToneMappingMode = { Value = UIToneMappingOperator.ACES },
                 ToneMappingExposure = { Value = 0.5f },
                 OnionSkinPrevCount = { Value = 2 },

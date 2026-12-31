@@ -1,9 +1,12 @@
 ﻿using System.Reactive.Subjects;
+using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.UnitTests.Engine.Graphics.Backend;
+using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.Editor;
 
@@ -151,6 +154,54 @@ public sealed class ExportFrameCountTests
         using var sampleProgress = new Subject<MediaTime>();
         using var sampleProvider = new SampleProviderImpl(scene, composer, sampleRate, sampleProgress);
         Assert.That(sampleProvider.SampleCount, Is.EqualTo(sampleRate * frames / rate));
+    }
+
+    // #6775: the inner copy was late by the start of the part.
+    [Test]
+    public async Task A_part_of_a_scene_that_shows_itself_has_the_frames_of_the_whole_export()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        var rate = new Rational(30);
+        var scene = new Scene(32, 32, "Itself") { Duration = { Value = MediaTime.FromSeconds(4) } };
+        scene.Children.Add(new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(1) },
+            Length = { Value = MediaTime.FromFrames(1, rate) },
+            Objects = { new RectShape { Width = { Value = 32 }, Height = { Value = 32 }, Fill = { Value = new SolidColorBrush(Colors.White) } } },
+        });
+        var inner = new SceneDrawable();
+        inner.ReferencedScene.Expression = SceneReferenceTestHelper.Create(scene, scene);
+        scene.Children.Add(new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(2) },
+            Length = { Value = MediaTime.FromSeconds(2) },
+            ZIndex = { Value = 1 },
+            Objects = { inner },
+        });
+
+        int[] all = await FindWhiteFramesAsync();
+        scene.ExportedPart = new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(3));
+        int[] part = await FindWhiteFramesAsync();
+
+        Assert.That((all, part), Is.EqualTo((new[] { 30, 90 }, new[] { 0, 60 })));
+
+        async Task<int[]> FindWhiteFramesAsync()
+        {
+            using var renderer = new SceneRenderer(scene, TestFonts.RenderServices, RenderIntent.Preview);
+            using var progress = new Subject<MediaTime>();
+            using var frames = new FrameProviderImpl(scene, rate, renderer, progress);
+            var white = new List<int>();
+            for (int i = 0; await frames.ReadNextFrame() is { } frame; i++)
+            {
+                using (frame)
+                {
+                    // Red comes first.
+                    if (frame.GetPixelSpan<Half>()[0] > (Half)0.5) white.Add(i);
+                }
+            }
+
+            return [.. white];
+        }
     }
 
     // Encoders plan the export from the count they read at its start.

@@ -19,6 +19,9 @@ internal sealed partial class MediaTimeMapping
 
         public bool IsSupported { get; }
 
+        // Whether key frames that move with a cut set the speed.
+        public bool HasLocalKeys => _animation is { UseGlobalClock.Value: false };
+
         public bool IsMappingSupported => IsSupported || _expression != null;
 
         // A broad range can bound resize safely without giving an accurate point

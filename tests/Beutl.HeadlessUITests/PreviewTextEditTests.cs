@@ -632,6 +632,28 @@ public sealed class PreviewTextEditTests
         Assert.That((Edit(host), text.Text.Value), Is.EqualTo(((object?)null, "other")));
     }
 
+    // #6399: the preview shows the first frame of the text while the playhead is right before that.
+    [AvaloniaTest]
+    public async Task A_text_that_shows_before_its_element_begins_can_be_edited()
+    {
+        TextBlock text = PreviewEditingHost.Text(size: 160);
+        using PreviewEditingHost host = await OpenAsync(text);
+        MediaTime frame = MediaTime.FromFrames(1, host.Editor.Scene.FrameRate.Value);
+        host.Elements[1].Start.Value = frame;
+        host.History.Commit("Setup");
+        host.Editor.GetRequiredService<IEditorClock>().Seek(new MediaTime(frame.Flicks * 7 / 10));
+        await host.RenderAsync();
+
+        host.View.BeginTextEdit(host.Player, host.Elements[1], text);
+        await host.RenderAsync();
+        int steps = host.History.UndoCount;
+        await host.TypeAsync("new");
+        host.View.framePanel.Focus();
+        HeadlessTestHelpers.Render(2);
+
+        Assert.That((Edit(host), text.Text.Value, host.History.UndoCount), Is.EqualTo(((TextEditViewModel?)null, "new", steps + 1)));
+    }
+
     [AvaloniaTest]
     public async Task The_editing_ends_when_something_else_takes_the_focus_or_the_text_or_the_time()
     {

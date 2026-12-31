@@ -488,7 +488,7 @@ internal sealed class ElementStructureService : IElementStructureService
         Dictionary<ISplittable, SlippableMedia.Target> backTargets = CollectSplitTargets(backward, copies, batch, decoders);
         if (ContinueControllerFrames(copies, sources, backTargets, forwardDuration))
             backTargets = CollectSplitTargets(backward, copies, batch, decoders);
-        var durations = new Dictionary<IContinuedInput, MediaTime>(ReferenceEqualityComparer.Instance);
+        var durations = new Dictionary<ISplittable, MediaTime>(ReferenceEqualityComparer.Instance);
         var applied = new Dictionary<IKeyFrameAnimation, MediaTime>(ReferenceEqualityComparer.Instance);
         var supported = new bool[copies.Count];
         bool shifted = false;
@@ -513,9 +513,9 @@ internal sealed class ElementStructureService : IElementStructureService
 
         for (int i = 0; i < copies.Count; i++)
         {
-            if (copies[i] is IContinuedInput effect && durations.TryGetValue(effect, out MediaTime duration))
+            if (durations.TryGetValue(copies[i], out MediaTime duration))
             {
-                effect.NotifySplitted(true, duration, -forwardDuration);
+                copies[i].NotifySplitted(true, duration, -forwardDuration);
                 continue;
             }
             if (!supported[i] || !backTargets.TryGetValue(copies[i], out SlippableMedia.Target? backTarget)
@@ -529,10 +529,10 @@ internal sealed class ElementStructureService : IElementStructureService
             copies[i].NotifySplitted(true, delta, -forwardDuration);
         }
 
-        // Only effects sampling earlier pictures use the measured shift of their drawable's clock.
+        // Only effects that sample other pictures of their drawable use the measured shift of its clock.
         void RecordDuration(FilterEffect? effect, MediaTime duration)
         {
-            if (effect is IContinuedInput input) durations.TryAdd(input, duration);
+            if (effect is IContinuedInput or SteppedMotion) durations.TryAdd((ISplittable)effect, duration);
             if (effect != null)
                 foreach (FilterEffect child in effect.GetNestedEffects()) RecordDuration(child, duration);
         }

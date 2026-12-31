@@ -286,7 +286,7 @@ public sealed class AgentTabUsageLimitTests
             Assert.That(workspace.Submissions, Is.Empty);
         });
 
-        // Closing the project leaves the message in the queue, for the user to send. Its row says no more when it goes out.
+        // Closing the project puts the message back into the composer, for the user to send. Its row says no more when it goes out.
         string?[] labels = [];
         model.QueuedMessages.Single().PropertyChanged += (sender, e) =>
         {
@@ -294,9 +294,9 @@ public sealed class AgentTabUsageLimitTests
                 labels = [.. labels, ((AgentQueuedMessage)sender!).SendAtLabel];
         };
         workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "closed");
-        Assert.That(model.QueuedMessages.Single().SendAt, Is.Null);
         Assert.That(labels, Is.EqualTo(new string?[] { null }));
-        await model.PromoteQueuedMessageAsync(model.QueuedMessages.Single());
+        await HeadlessTestHelpers.WaitUntilAsync(() => model is { QueuedMessages.Count: 0, Prompt: "Tighten the ending, please" });
+        await model.SendAsync();
         Assert.That(workspace.Submissions.Single().Prompt, Is.EqualTo("Tighten the ending, please"));
     }
 
@@ -535,15 +535,12 @@ public sealed class AgentTabUsageLimitTests
 
         workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "left");
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(model.QueuedMessages.Single().SendAt, Is.Null, "The message stays for the user.");
-            Assert.That((leases.Held, leases.Begun), Is.EqualTo((0, 1)));
-        });
+        Assert.That((leases.Held, leases.Begun), Is.EqualTo((0, 1)));
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.Prompt == "Tighten the ending", message: "The message stays for the user.");
     }
 
     [AvaloniaTest]
-    public async Task DisposingTheThreadSessionsEndsTheLeaseOfAWaitingMessage()
+    public async Task DisposingTheThreadSessionsEndsTheLeaseOfAWaitingMessageAndKeepsIt()
     {
         await using var workspace = new AgentTabTestWorkspace();
         var resetsAt = DateTimeOffset.UtcNow.AddDays(2);
@@ -555,10 +552,19 @@ public sealed class AgentTabUsageLimitTests
         await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { CanSend: true });
         await model.SendLimitedAsync();
         Assert.That((leases.Held, leases.Begun), Is.EqualTo((1, 1)));
+        string picture = Path.Combine(workspace.Root, "picture.png");
+        await File.WriteAllTextAsync(picture, "picture");
+        await model.AddFilesAsync([picture]);
+        model.Prompt = "And the beginning";
+        Guid thread = model.SelectedThread!.Id;
 
         await workspace.ThreadSessions.DisposeAsync();
 
         Assert.That((leases.Held, leases.Begun), Is.EqualTo((0, 1)));
+        // #6253: it waited in memory alone.
+        AgentDraft draft = (await new AgentDraftStore(workspace.Root).LoadByKeyAsync(workspace.ProjectPath, AgentDraftStore.Key(thread))).Draft!;
+        Assert.That(draft.Prompt, Is.EqualTo("Tighten the ending\n\nAnd the beginning"));
+        Assert.That(draft.Attachments.Select(file => file.Label ?? Path.GetFileName(file.Path)), Is.EqualTo(new[] { "picture.png" }));
     }
 
     // A project holds exactly one lease while one of its threads runs or a message waits for its time, and it is the same

@@ -94,31 +94,33 @@ internal static partial class SlippableMedia
         }
 
         public bool Fits(MediaTime length, MediaTime startDelta = default, MediaTime offsetDelta = default,
-            bool clampEnd = true, bool allowRecovery = false)
+            bool clampEnd = true, bool allowRecovery = false, bool forwardOnly = false)
         {
             if (!IsSupported) return false;
             MediaTime offset = InitialOffset + offsetDelta;
-            if (offset < MediaTime.Zero) return false;
+            // A split in a loop can leave the back piece an offset from before the file, which the loop wraps. No edit makes one.
+            if (offset < MediaTime.Zero && (offset < InitialOffset || !SampleMappings.All(m => m.LoopsThrough(MediaTime.Zero, length)))) return false;
             foreach (MediaTimeMapping sampleMapping in SampleMappings)
             {
-                if (sampleMapping.SampledRange(MediaTime.Zero, length, startDelta, length - Length, offset: offset) is not { } range) continue;
+                if (sampleMapping.SampledRange(MediaTime.Zero, length, startDelta, length - Length, offset: offset, forwardOnly: forwardOnly) is not { } range) continue;
                 if (allowRecovery)
                 {
                     MediaTimeMapping.Interval nominal = sampleMapping.SampledRange(MediaTime.Zero, length, startDelta,
-                        length - Length, conservative: false, offset: offset)!.Value;
-                    MediaTimeMapping.Interval before = InitialWindow(sampleMapping, conservative: false);
+                        length - Length, conservative: false, offset: offset, forwardOnly: forwardOnly)!.Value;
+                    MediaTimeMapping.Interval before = InitialWindow(sampleMapping, conservative: false, forwardOnly: forwardOnly);
                     MediaTime minimum = before.Min < MediaTime.Zero ? before.Min : MediaTime.Zero;
                     MediaTime? maximum = clampEnd ? Total : null;
                     if (maximum is { } limit && before.Max > limit) maximum = before.Max;
                     if (nominal.Min < minimum || maximum is { } end && nominal.Max > end) return false;
                 }
-                (MediaTime lower, MediaTime? upper) = SourceLimits(sampleMapping, clampEnd, allowRecovery);
+                (MediaTime lower, MediaTime? upper) = SourceLimits(sampleMapping, clampEnd, allowRecovery, forwardOnly);
                 if (range.Min < lower || upper is { } sourceEnd && range.Max > sourceEnd) return false;
             }
             return true;
         }
 
-        private (MediaTime Lower, MediaTime? Upper) SourceLimits(MediaTimeMapping sampleMapping, bool clampEnd, bool allowRecovery)
+        private (MediaTime Lower, MediaTime? Upper) SourceLimits(
+            MediaTimeMapping sampleMapping, bool clampEnd, bool allowRecovery, bool forwardOnly = false)
         {
             // Conservative source bounds round down, so the source start can be one flick below zero.
             MediaTime lower = allowRecovery ? MediaTime.Zero : new MediaTime(-1);
@@ -127,7 +129,7 @@ internal static partial class SlippableMedia
             {
                 // Existing projects may already be out of range. Permit a trim/slip
                 // towards valid media without granting any additional overrun.
-                MediaTimeMapping.Interval before = InitialWindow(sampleMapping);
+                MediaTimeMapping.Interval before = InitialWindow(sampleMapping, forwardOnly: forwardOnly);
                 // Admit the current numerical allowance while the separate nominal
                 // check prevents any additional nominal overrun.
                 if (before.Min < lower) lower = before.Min;
@@ -136,14 +138,17 @@ internal static partial class SlippableMedia
             return (lower, upper);
         }
 
-        private MediaTimeMapping.Interval InitialWindow(MediaTimeMapping sampleMapping, bool conservative = true, bool plainOnly = false)
-            => sampleMapping.SampledRange(MediaTime.Zero, Length, conservative: conservative, offset: InitialOffset, plainOnly: plainOnly)
+        private MediaTimeMapping.Interval InitialWindow(
+            MediaTimeMapping sampleMapping, bool conservative = true, bool plainOnly = false, bool forwardOnly = false)
+            => sampleMapping.SampledRange(
+                    MediaTime.Zero, Length, conservative: conservative, offset: InitialOffset, plainOnly: plainOnly, forwardOnly: forwardOnly)
                 ?? new MediaTimeMapping.Interval(MediaTime.Zero, MediaTime.Zero);
     }
 
     public static List<Target> Collect(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers = null,
-        bool ignoreLoops = false, IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles = null, SplitBatch? batch = null, bool forSplit = false)
-        => new TargetCollector(element, decoders, timingPeers, ignoreLoops, timingRoles, batch: batch, forSplit: forSplit).Collect();
+        bool ignoreLoops = false, IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles = null, SplitBatch? batch = null, bool forSplit = false,
+        List<Target>? followers = null)
+        => new TargetCollector(element, decoders, timingPeers, ignoreLoops, timingRoles, batch: batch, forSplit: forSplit, followers: followers).Collect();
 
     public static MediaTime ClampSharedDelta(IReadOnlyList<Target> targets, MediaTime delta)
     {
@@ -175,6 +180,18 @@ internal static partial class SlippableMedia
             changes[target.Offset] = change;
         }
         return true;
+    }
+
+    // Takes along what does not limit the edit, as far as the start of its file.
+    public static void AddFollowerChanges(IEnumerable<Target> followers, MediaTime delta, bool trim,
+        Dictionary<IProperty<MediaTime>, MediaTime> changes)
+    {
+        foreach (Target follower in followers.Where(static follower => follower.CanWriteOffsets))
+        {
+            MediaTime change = follower.SourceDelta(delta, trim);
+            if (change < MediaTime.Zero && change < -follower.InitialOffset) change = -follower.InitialOffset;
+            changes.TryAdd(follower.Offset, change);
+        }
     }
 
     public static void ApplyOffsetChanges(Dictionary<IProperty<MediaTime>, MediaTime> changes)

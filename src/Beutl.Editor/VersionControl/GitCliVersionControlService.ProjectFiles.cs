@@ -12,16 +12,15 @@ internal sealed partial class GitCliVersionControlService
         RepositoryInfo repository,
         string projectFile)
     {
-        string canonicalProjectRoot = FilePathComparison.ResolveCanonicalPath(repository.ProjectRoot);
+        string canonicalProjectRoot = RepositoryInfo.ResolveOrKeep(repository.ProjectRoot);
         string fullPath = Path.GetFullPath(projectFile);
-        string canonicalParent = FilePathComparison.ResolveCanonicalPath(
-            Path.GetDirectoryName(fullPath) ?? fullPath);
+        string canonicalParent = RepositoryInfo.ResolveOrKeep(Path.GetDirectoryName(fullPath) ?? fullPath);
         // Containment is decided on canonical paths compared ordinally, like every other repository
         // check; a relative path could compare the two parents by platform case rules instead. An
         // entry whose parent sits outside the project root can only be tracked as its resolved target.
-        string trackedProjectFile = FilePathComparison.IsSameOrDescendant(canonicalProjectRoot, canonicalParent)
+        string trackedProjectFile = FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalProjectRoot, canonicalParent)
             ? ResolveTrackedProjectEntry(canonicalParent, Path.GetFileName(fullPath))
-            : FilePathComparison.ResolveCanonicalPath(projectFile);
+            : RepositoryInfo.ResolveOrKeep(projectFile);
         string projectRelativePath = NormalizeGitPath(
             Path.GetRelativePath(canonicalProjectRoot, trackedProjectFile));
         return repository.Pathspec == "."

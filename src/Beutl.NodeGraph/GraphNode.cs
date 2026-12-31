@@ -171,7 +171,7 @@ public abstract partial class GraphNode : EngineObject
     {
         if (context.GetValue<JsonArray>("Items") is { } itemsArray)
         {
-            foreach ((int index, JsonObject itemJson) in itemsArray.OfType<JsonObject>().Index())
+            foreach ((int index, JsonObject itemJson) in TakeReadablePorts(itemsArray, typeof(TPort)))
             {
                 if (key is not null && !itemJson.ContainsKey(key)) continue;
 
@@ -402,6 +402,7 @@ public abstract partial class GraphNode : EngineObject
         if (this is FallbackGraphNode { Json: not null }) return;
 
         context.SetValue(nameof(Items), Items);
+        if (context is JsonSerializationContext json && json.GetNode(nameof(Items)) is JsonArray items) WriteUnreadPorts(items);
         if (_nestedInputPorts.Count > 0)
             context.SetValue(nameof(NestedInputPorts), _nestedInputPorts);
     }

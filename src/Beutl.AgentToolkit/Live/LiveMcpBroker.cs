@@ -36,6 +36,8 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
     private AgentHostPeerClient? _peers;
     private McpServer? _server;
     private string[]? _advertisedKeys;
+    // The keys of the editors that did not answer the last tools/list.
+    private readonly HashSet<string> _silentKeys = new(StringComparer.Ordinal);
 
     public LiveMcpBroker(AgentHostInstanceRegistry registry, Func<string> tokenProvider, ILogger? logger = null,
         Guid? agentThreadId = null)
@@ -97,8 +99,8 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
         });
     }
 
-    // Sends tools/list_changed while editors start and exit, so an agent that connected before
-    // Beutl was open (or whose editor was replaced) refreshes the live-only tools.
+    // Sends tools/list_changed while editors start and exit, and once one that was too busy answers, so an agent
+    // that connected before Beutl was open (or whose editor was replaced) refreshes the live-only tools.
     public Task WatchAsync(CancellationToken cancellationToken)
         => WatchAsync(s_defaultWatchInterval, cancellationToken);
 
@@ -109,6 +111,7 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
             while (true)
             {
                 string[] current = ReadAdvertisedKeys();
+                string[] answering = await FindAnsweringAsync(cancellationToken).ConfigureAwait(false);
                 McpServer? server;
                 bool changed;
                 lock (_lock)
@@ -118,6 +121,8 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
                     changed = _advertisedKeys is not null && !current.SequenceEqual(_advertisedKeys);
                     if (changed)
                         _advertisedKeys = current;
+                    foreach (string key in answering)
+                        changed |= _silentKeys.Remove(key);
                     server = _server;
                 }
 
@@ -140,6 +145,34 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+        }
+    }
+
+    // Those whose tools the client does not know yet, as they did not answer when it asked for the list.
+    private async Task<string[]> FindAnsweringAsync(CancellationToken cancellationToken)
+    {
+        string[] silent;
+        lock (_lock)
+            silent = [.. _silentKeys];
+        if (silent.Length == 0 || !TryGetPeers(out AgentHostPeerClient? peers, out _))
+            return [];
+
+        string?[] answering = await Task.WhenAll(
+            _registry.Read().Where(registration => silent.Contains(AdvertisedKey(registration))).Select(AskAsync)).ConfigureAwait(false);
+        return [.. answering.OfType<string>()];
+
+        async Task<string?> AskAsync(AgentHostInstanceRegistration registration)
+        {
+            try
+            {
+                return await peers.ListToolsAsync(registration, cancellationToken).ConfigureAwait(false) is null ? null : AdvertisedKey(registration);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The server would end with the watcher.
+                _logger.LogDebug(ex, "An editor could not be asked for its MCP tools.");
+                return null;
+            }
         }
     }
 
@@ -182,6 +215,7 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
         }
 
         IReadOnlyList<AgentHostInstanceRegistration> registrations = _registry.Read();
+        var silent = new List<string>();
 
         // Tools that exist only inside an editor (scene discovery, extension tools)
         // always need an instanceId. Every running instance is asked, oldest first, so a package
@@ -194,7 +228,10 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
             for (int i = 0; i < ordered.Length; i++)
             {
                 if (remote[i] is not { } listed)
+                {
+                    silent.Add(AdvertisedKey(ordered[i]));
                     continue;
+                }
 
                 foreach (Tool tool in listed)
                 {
@@ -204,11 +241,11 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
             }
         }
 
-        // An editor that did not answer is listed again only once the registry changes or the client lists
-        // again on its own.
         lock (_lock)
         {
             _advertisedKeys = registrations.Select(AdvertisedKey).Order(StringComparer.Ordinal).ToArray();
+            _silentKeys.Clear();
+            _silentKeys.UnionWith(silent);
         }
 
         local.Tools = tools;

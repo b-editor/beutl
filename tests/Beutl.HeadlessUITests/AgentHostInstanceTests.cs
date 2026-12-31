@@ -2,6 +2,7 @@
 using System.IO.Pipes;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
@@ -83,7 +84,7 @@ public sealed class AgentHostInstanceTests
             await using AgentServerHarness server = await AgentServerHarness.StartAsync(directory);
             McpClient client = server.Client;
 
-            var tools = await client.ListToolsAsync();
+            IList<McpClientTool> tools = await ListLiveToolsAsync(client);
             McpClientTool applyEdit = tools.Single(tool => tool.Name == "apply_edit");
             McpClientTool listScenes = tools.Single(tool => tool.Name == "list_scenes");
             string?[] applyRequired = applyEdit.JsonSchema.TryGetProperty("required", out JsonElement required)
@@ -173,10 +174,7 @@ public sealed class AgentHostInstanceTests
             try
             {
                 Assert.That(await changes.WaitAsync(TestLimits.Hang), Is.True, "A starting editor must announce its tools.");
-                // A list leaves out an editor that is too busy to answer, as a starting one can be. The next list asks it again.
-                var listing = Stopwatch.StartNew();
-                while ((await server.Client.ListToolsAsync()).All(tool => tool.Name != "list_scenes"))
-                    Assert.That(listing.Elapsed, Is.LessThan(TestLimits.Hang), "The tools of the editor are not listed.");
+                await ListLiveToolsAsync(server.Client);
                 JsonObject scenes = Payload(await server.Client.CallToolAsync("list_scenes",
                     new Dictionary<string, object?> { ["instanceId"] = worker.InstanceId }));
                 Assert.That(scenes["value"]!["scenes"]!.AsArray().Single()!["sceneId"]!.GetValue<string>(), Is.EqualTo(worker.SceneId));
@@ -189,6 +187,83 @@ public sealed class AgentHostInstanceTests
                 new Dictionary<string, object?> { ["instanceId"] = worker.InstanceId }), "instance_unavailable");
         }
         finally { Directory.Delete(directory, true); }
+    }
+
+    // #6607: an editor that is busy starting is there before it answers.
+    [AvaloniaTest]
+    public async Task Agent_server_announces_the_tools_of_an_editor_that_answers_late()
+    {
+        await TestReset.ResetShellAsync();
+        string directory = CreateDirectory("beutl-instance-tests-"), agents = CreateDirectory("beutl-instance-tests-");
+        await using AgentHostEndpoint host = CreateHost(TestShell.Editor, directory, AgentHostInstanceTestWorker.Token);
+        using var door = new TcpListener(IPAddress.Loopback, 0);
+        door.Start();
+        bool isOpen = false;
+        try
+        {
+            await host.StartAsync();
+            Task passing = PassAsync();
+            using (new AgentHostInstanceRegistry(agents).Register(host.InstanceId, new Uri($"http://127.0.0.1:{((IPEndPoint)door.LocalEndpoint).Port}/mcp")))
+            await using (AgentServerHarness server = await AgentServerHarness.StartAsync(agents, TimeSpan.FromSeconds(0.05)))
+            {
+                var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                await using IAsyncDisposable subscription = server.Client.RegisterNotificationHandler(
+                    NotificationMethods.ToolListChangedNotification, (_, _) =>
+                    {
+                        changed.TrySetResult();
+                        return default;
+                    });
+                Assert.That((await server.Client.ListToolsAsync()).Select(tool => tool.Name), Does.Not.Contain("list_scenes"));
+                Volatile.Write(ref isOpen, true);
+                await changed.Task.WaitAsync(TestLimits.Hang);
+                await ListLiveToolsAsync(server.Client);
+            }
+
+            door.Stop();
+            await passing;
+        }
+        finally
+        {
+            await host.StopAsync();
+            Directory.Delete(directory, true);
+            Directory.Delete(agents, true);
+        }
+
+        async Task PassAsync()
+        {
+            try
+            {
+                while (true) _ = PassOneAsync(await door.AcceptTcpClientAsync());
+            }
+            catch (Exception ex) when (ex is ObjectDisposedException or SocketException)
+            {
+            }
+        }
+
+        async Task PassOneAsync(TcpClient from)
+        {
+            using (from)
+            {
+                if (!Volatile.Read(ref isOpen)) return;
+
+                using var to = new TcpClient();
+                await to.ConnectAsync(IPAddress.Loopback, host.EndpointUri!.Port);
+                await Task.WhenAny(from.GetStream().CopyToAsync(to.GetStream()), to.GetStream().CopyToAsync(from.GetStream()));
+            }
+        }
+    }
+
+    // A list leaves out an editor that is too busy to answer, as a starting one can be. The next list asks it again.
+    private static async Task<IList<McpClientTool>> ListLiveToolsAsync(McpClient client)
+    {
+        var listing = Stopwatch.StartNew();
+        while (true)
+        {
+            IList<McpClientTool> tools = await client.ListToolsAsync();
+            if (tools.Any(tool => tool.Name == "list_scenes")) return tools;
+
+            Assert.That(listing.Elapsed, Is.LessThan(TestLimits.Hang), "The tools of the editor are not listed.");
+        }
     }
 
     // An agent reads skills from the server it is connected to, and an editor's host serves no optional skill. So

@@ -15,6 +15,9 @@
   <data name="Completed" xml:space="preserve"><value>Dışa aktarma tamamlandı</value></data>
   <data name="Failed" xml:space="preserve"><value>Dışa aktarma başarısız</value></data>
   <data name="FailedTitle" xml:space="preserve"><value>Dışa aktarma başarısız oldu</value></data>
+  <data name="Notification_Completed" xml:space="preserve"><value>Dışa aktarma tamamlandı</value></data>
+  <data name="Notification_CompletedSeveral" xml:space="preserve"><value>{0} dışa aktarma tamamlandı</value></data>
+  <data name="Notification_FailedOfSeveral" xml:space="preserve"><value>{0} dışa aktarmadan {1} tanesi başarısız oldu</value></data>
   <data name="PercentAndRemaining" xml:space="preserve"><value>{0} · {1} kaldı</value></data>
   <data name="Remaining" xml:space="preserve"><value>{0} kaldı</value></data>
   <data name="Purpose_Vertical" xml:space="preserve"><value>Dikey</value></data>
@@ -48,6 +51,20 @@
   <data name="Loudness_Measuring" xml:space="preserve"><value>Ölçülüyor… {0}</value></data>
   <data name="Loudness_NoSound" xml:space="preserve"><value>Ses yok</value></data>
   <data name="Loudness_Limiting" xml:space="preserve"><value>Tepeleri en fazla {0} düşürür</value></data>
+  <data name="Chapters" xml:space="preserve"><value>Bölümler</value></data>
+  <data name="Chapters_None" xml:space="preserve"><value>Yok</value></data>
+  <data name="Chapters_Markers" xml:space="preserve"><value>İşaretçiler</value></data>
+  <data name="Chapters_Markers_Tip" xml:space="preserve"><value>Sahnedeki işaretçiler dosyanın bölümleri olur; oynatıcılar bunları ilerleme çubuğunda gösterir.</value></data>
+  <data name="Chapters_Empty" xml:space="preserve"><value>Aralıkta bölüm yapılacak bir işaretçi yok.</value></data>
+  <data name="Chapters_NoStart" xml:space="preserve"><value>YouTube bölümleri 0:00’da başlamalıdır.</value></data>
+  <data name="Chapters_AddStart" xml:space="preserve"><value>0:00’a ekle</value></data>
+  <data name="Chapters_First" xml:space="preserve"><value>Giriş</value></data>
+  <data name="Chapters_TooFew" xml:space="preserve"><value>YouTube en az {0} bölüm ister.</value></data>
+  <data name="Chapters_TooShort" xml:space="preserve"><value>“{0}”, YouTube’un istediği {1} saniyeden kısa.</value></data>
+  <data name="Chapters_NotAdded" xml:space="preserve"><value>Dosya dışa aktarıldı ancak bölümler eklenemedi.</value></data>
+  <data name="CopyChapters" xml:space="preserve"><value>Bölümleri kopyala</value></data>
+  <data name="CopyChapters_Tip" xml:space="preserve"><value>Süreleri ve adları, YouTube’daki video açıklamasına yapıştırmak için kopyalar.</value></data>
+  <data name="Copied" xml:space="preserve"><value>Kopyalandı</value></data>
   <data name="PeakLimit" xml:space="preserve"><value>Tepe sınırı</value></data>
   <data name="PeakLimit_Tip" xml:space="preserve"><value>Ses yüksekliği değiştirildiğinde sesin ulaşabileceği en yüksek tepe.</value></data>
   <data name="FrameRate" xml:space="preserve"><value>Kare hızı</value></data>

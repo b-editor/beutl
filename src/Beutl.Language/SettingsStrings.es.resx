@@ -1253,6 +1253,18 @@
   <data name="SeekOnTimelineClick_Description" xml:space="preserve">
     <value>Si se desactiva, el cabezal de reproducción solo se mueve con la regla o arrastrando su línea, y arrastrar en una zona vacía de la línea de tiempo selecciona clips sin tecla modificadora.</value>
   </data>
+  <data name="NotifiesExportEnd" xml:space="preserve">
+    <value>Notificar al terminar las exportaciones</value>
+  </data>
+  <data name="NotifiesExportEnd_Description" xml:space="preserve">
+    <value>Mientras ninguna ventana de Beutl está delante, una notificación del sistema avisa cuando una exportación termina o falla.</value>
+  </data>
+  <data name="NotifiesExportEnd_TurnedOff" xml:space="preserve">
+    <value>Las notificaciones de Beutl están desactivadas en los ajustes del sistema.</value>
+  </data>
+  <data name="OpenSystemSettings" xml:space="preserve">
+    <value>Abrir los ajustes del sistema</value>
+  </data>
   <data name="TerminalFollowApplication" xml:space="preserve">
     <value>Usar el tema de Beutl</value>
   </data>

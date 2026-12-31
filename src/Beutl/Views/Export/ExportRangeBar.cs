@@ -5,6 +5,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Beutl.Controls;
 using Beutl.ProjectSystem;
+using Beutl.ViewModels.Export;
 
 namespace Beutl.Views.Export;
 
@@ -24,6 +25,9 @@ internal sealed class ExportRangeBar : Control
 
     public static readonly StyledProperty<int> SceneVersionProperty = AvaloniaProperty.Register<ExportRangeBar, int>(nameof(SceneVersion));
 
+    public static readonly StyledProperty<IReadOnlyList<ExportRangeMark>?> MarksProperty =
+        AvaloniaProperty.Register<ExportRangeBar, IReadOnlyList<ExportRangeMark>?>(nameof(Marks));
+
     private const double HandleWidth = 10;
     private const int MaxRows = 6;
 
@@ -32,7 +36,7 @@ internal sealed class ExportRangeBar : Control
 
     static ExportRangeBar()
     {
-        AffectsRender<ExportRangeBar>(SceneProperty, SceneVersionProperty, StartProperty, EndProperty);
+        AffectsRender<ExportRangeBar>(SceneProperty, SceneVersionProperty, StartProperty, EndProperty, MarksProperty);
         CursorProperty.OverrideDefaultValue<ExportRangeBar>(new Cursor(StandardCursorType.SizeWestEast));
     }
 
@@ -59,6 +63,12 @@ internal sealed class ExportRangeBar : Control
     {
         get => GetValue(EndProperty);
         set => SetValue(EndProperty, value);
+    }
+
+    public IReadOnlyList<ExportRangeMark>? Marks
+    {
+        get => GetValue(MarksProperty);
+        set => SetValue(MarksProperty, value);
     }
 
     public bool IsEndDragged
@@ -132,6 +142,11 @@ internal sealed class ExportRangeBar : Control
             context.FillRectangle(Brushes.Transparent, bounds);
             if (field is not null) context.FillRectangle(field, bounds);
             if (Scene is { } scene) DrawElements(context, scene);
+            foreach (ExportRangeMark mark in Marks ?? [])
+            {
+                context.DrawRectangle(
+                    new ImmutableSolidColorBrush(mark.Color), null, new Rect(HandleWidth + (mark.At * Track) - 1, (bounds.Height / 2) - 7, 2, 14), 1, 1);
+            }
 
             double left = Start * Track;
             double right = (End * Track) + HandleWidth;

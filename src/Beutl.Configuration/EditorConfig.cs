@@ -161,6 +161,10 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> SwapTimelineScrollDirection { get; } = Property.CreateValue(false);
 
+    // The system tells of the end of an export while no window of Beutl is in front.
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<bool> NotifiesExportEnd { get; } = Property.CreateValue(true);
+
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> SeekOnTimelineClick { get; } = Property.CreateValue(true);
 

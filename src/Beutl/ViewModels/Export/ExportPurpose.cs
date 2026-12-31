@@ -70,15 +70,15 @@ internal sealed class ExportChoiceViewModel
     private readonly Action<int> _select;
     private int _selected;
 
-    // custom is the field for a value of one's own, which the last option stands for. loudness goes below the row that decides it.
+    // custom is the field for a value of one's own, which the last option stands for. below tells more under the row that decides it.
     public ExportChoiceViewModel(
         string id, string name, IReadOnlyList<(string Text, string? Tip)> options, int selected, Action<int> select, ExportFieldViewModel? custom = null,
-        ExportLoudnessViewModel? loudness = null)
+        object? below = null)
     {
         Id = id;
         Name = name;
         Custom = custom;
-        Loudness = loudness;
+        Below = below;
         _select = select;
         _selected = selected;
         Options = [.. options.Select((option, i) => new ExportOptionViewModel(option.Text, option.Tip, () => Select(i)))];
@@ -93,7 +93,9 @@ internal sealed class ExportChoiceViewModel
 
     public ExportFieldViewModel? Custom { get; }
 
-    public ExportLoudnessViewModel? Loudness { get; }
+    public object? Below { get; }
+
+    public ExportLoudnessViewModel? Loudness => Below as ExportLoudnessViewModel;
 
     public ReactivePropertySlim<bool> IsCustom { get; } = new();
 
