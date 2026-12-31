@@ -56,8 +56,6 @@ public class ExpressionGlobals
         var context = _context.WithTime(MediaTime.FromSeconds(Start + time));
         if (context.TryGetPropertyValue<T>(path, out var value))
         {
-            if (context.GetStandInClock(value) is { } clock)
-                _context.SetStandInClock(value!, clock);
             return value!;
         }
         return default!;
@@ -68,8 +66,6 @@ public class ExpressionGlobals
         var context = _context.WithTime(MediaTime.FromSeconds(Start + time));
         if (context.TryGetPropertyValue<T>(objectId, propertyName, out var value))
         {
-            if (context.GetStandInClock(value) is { } clock)
-                _context.SetStandInClock(value!, clock);
             return value!;
         }
         return default!;

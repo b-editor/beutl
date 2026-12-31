@@ -1381,21 +1381,19 @@ public class SceneInputValueTests
                 : "The chained value is on the outer placement's clock: 4 s in.");
     }
 
-    [Test]
-    public void An_expression_reading_the_same_stand_in_object_on_two_clocks_uses_the_last_read()
+    [TestCase(false, "1.0")]
+    [TestCase(false, "Time - 1.0")]
+    [TestCase(true, "1.0")]
+    [TestCase(true, "Time - 1.0")]
+    public void A_timed_read_of_a_placement_object_ignores_the_read_time_when_the_element_starts_at_0(bool byId, string time)
     {
         Scene inner = NewScene("inner");
         var sceneHolder = new RectShape { Fill = { Value = new SolidColorBrush() } };
         SceneInput input = AddInput(inner, "Fill", sceneHolder, nameof(RectShape.Fill));
-        string path = $"{sceneHolder.Id.Value}.{nameof(RectShape.Fill)}";
-        var follower = new RectShape
-        {
-            Fill =
-            {
-                Expression = new StringExpression<Brush?>(
-                    $"var first = GetProperty<Brush>(\"{path}\", 1.0); var last = GetProperty<Brush>(\"{path}\", 3.0); return last;")
-            }
-        };
+        string read = byId
+            ? $"GetProperty<Brush>(new Guid(\"{sceneHolder.Id.Value}\"), \"{nameof(RectShape.Fill)}\", {time})"
+            : $"GetProperty<Brush>(\"{sceneHolder.Id.Value}.{nameof(RectShape.Fill)}\", {time})";
+        var follower = new RectShape { Fill = { Expression = new StringExpression<Brush?>(read) } };
         AddElement(inner, follower, MediaTime.Zero, Seconds(10));
         Scene outer = NewScene("outer");
         AddProject(outer, inner);
@@ -1403,15 +1401,15 @@ public class SceneInputValueTests
         var placementBrush = new SolidColorBrush();
         placementBrush.Opacity.SetKeyFrameAnimation(CreateAnimation(0, 100, 10));
         var placementHolder = new RectShape { Fill = { Value = placementBrush } };
-        var (_, drawable) = AddPlacement(outer, inner, Seconds(2), Seconds(10),
+        var (_, drawable) = AddPlacement(outer, inner, MediaTime.Zero, Seconds(10),
             [CreateValue(input.Id.Value, placementHolder, nameof(RectShape.Fill))]);
 
         using var compositor = CreateCompositor(outer);
-        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(5));
+        CompositionFrame frame = compositor.EvaluateGraphics(Seconds(3));
         CompositionFrame innerFrame = DrawableResource(frame, drawable).Frame!.Value;
 
         Assert.That(ShapeResource(innerFrame, follower).Fill!.Opacity, Is.EqualTo(30).Within(0.01),
-            "The last read of the same object at placement time 5 s wins over the read at 3 s.");
+            $"{read}: the object is drawn at the frame time 3 s, as in a scene, not at the time of the read.");
     }
 
     [Test]
