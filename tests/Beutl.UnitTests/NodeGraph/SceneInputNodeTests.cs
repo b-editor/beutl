@@ -1,0 +1,334 @@
+﻿using Beutl.Animation;
+using Beutl.Composition;
+using Beutl.Editor.Services;
+using Beutl.Engine;
+using Beutl.Engine.Expressions;
+using Beutl.Graphics.Shapes;
+using Beutl.NodeGraph;
+using Beutl.NodeGraph.Composition;
+using Beutl.NodeGraph.Nodes;
+using Beutl.ProjectSystem;
+using Beutl.Serialization;
+using Beutl.UnitTests.TestInfrastructure;
+
+namespace Beutl.UnitTests.NodeGraph;
+
+// The inputs of the scene in node graphs: the node that gives their values, and the ports of a node that draws another scene.
+[TestFixture]
+public sealed class SceneInputNodeTests
+{
+    private SceneHistoryHarness _harness = null!;
+    private Element _element = null!;
+    private GraphModel _graph = null!;
+    private RectGeometryNode _rect = null!;
+
+    private Scene Scene => _harness.Scene;
+
+    private IInputPort Width => Port(_rect, nameof(RectShape.Width));
+
+    [SetUp]
+    public void SetUp()
+    {
+        _harness = new SceneHistoryHarness("scene-input-nodes");
+        var project = new Project { Items = { Scene } };
+        _ = new BeutlApplication { Projects = { project } };
+        _graph = new GraphModel();
+        _rect = new RectGeometryNode();
+        _graph.Nodes.Add(_rect);
+        _element = AddGraph(Scene, _graph, MediaTime.FromSeconds(2));
+        _element.Name.Value = "Band";
+        _harness.History.Commit("Setup");
+    }
+
+    [TearDown]
+    public void TearDown() => _harness.Dispose();
+
+    [Test]
+    public void The_node_has_a_port_for_each_input_in_the_order_of_the_scene()
+    {
+        SceneInput first = AddInput(Scene, "First", 10);
+        var node = new SceneInputsNode();
+        _graph.Nodes.Add(node);
+        SceneInput size = AddInput(Scene, "Size", 20, nameof(RectShape.Width), nameof(RectShape.Height));
+        Assert.That(Labels(node), Is.EqualTo(new[] { "First", "Size Width", "Size Height" }));
+
+        Scene.Inputs.Move(1, 0);
+        first.Name.Value = "Renamed";
+        Assert.That(Labels(node), Is.EqualTo(new[] { "Size Width", "Size Height", "Renamed" }));
+
+        INodeMember port = node.Items[2];
+        _harness.History.Commit("Setup");
+        Scene.Inputs.Remove(first);
+        _harness.History.Commit("Remove");
+        Assert.That(Labels(node), Has.Length.EqualTo(2));
+        _harness.History.Undo();
+        Assert.That(node.Items[2], Is.SameAs(port), "What the history knows of a port still holds after an undo.");
+        Assert.That(size.Name.Value, Is.EqualTo("Size"));
+    }
+
+    [Test]
+    public void A_wire_gives_the_value_that_the_input_has_at_the_time()
+    {
+        SceneInput input = AddInput(Scene, "Width", 10);
+        input.GetValueProperties()[0].SetPropertyAnimation(TestKeyFrames(0, 1, 100));
+        SceneInputOperations.Connect(Width, input.GetValueProperties()[0]);
+
+        Evaluate(_graph, MediaTime.FromSeconds(0.5));
+
+        Assert.That(Received(Width), Is.EqualTo(50).Within(0.01));
+    }
+
+    [Test]
+    public void A_placement_draws_the_graph_with_its_own_value()
+    {
+        SceneInput input = AddInput(Scene, "Width", 10);
+        SceneInputOperations.Connect(Width, input.GetValueProperties()[0]);
+        var outer = new Scene(100, 100, "outer") { Uri = new Uri(Path.Combine(_harness.BasePath, "outer.scene")) };
+        var drawable = new SceneDrawable();
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(5) }, Uri = new Uri(Path.Combine(_harness.BasePath, "outer.belm")) };
+        element.AddObject(drawable);
+        outer.Children.Add(element);
+        _ = SceneReferenceTestHelper.Create(Scene, outer);
+        drawable.ReferencedScene.Expression = new ReferenceExpression<Scene?>(Scene.Id.Value);
+        drawable.InputValues.Add(CreateValue(input, 77));
+
+        using var compositor = new SceneCompositor(outer, TestFonts.RenderServices);
+        compositor.EvaluateGraphics(MediaTime.FromSeconds(3));
+
+        Assert.That(Received(Width), Is.EqualTo(77));
+    }
+
+    [Test]
+    public void A_wire_from_the_free_port_makes_an_input_of_the_value_in_the_field()
+    {
+        _rect.Object.Value.Width.Value = 24;
+        var node = new SceneInputsNode();
+        _graph.Nodes.Add(node);
+        _harness.History.Commit("Setup");
+        var service = new NodeGraphMutationService(_harness.History);
+
+        Assert.That(service.TryConnect(_graph, node, null, _rect, Width), Is.EqualTo(NodeConnectOutcome.PortAdded));
+
+        SceneInput input = Scene.Inputs.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(input.Name.Value, Is.EqualTo("Band Width"));
+            Assert.That(input.GetValueProperties().Single().Value, Is.EqualTo(24));
+            Assert.That(SceneInputOperations.FindWires(Scene, input), Has.Count.EqualTo(1));
+            Assert.That(new SceneInputUses(Scene).IsUsedByPictures(input), Is.True);
+        });
+
+        _harness.History.Undo();
+        Assert.That((Scene.Inputs.Count, _graph.AllConnections.Count, node.Items.Count), Is.EqualTo((0, 0, 0)));
+        _harness.History.Redo();
+        Evaluate(_graph, MediaTime.Zero);
+        Assert.That(Received(Width), Is.EqualTo(24));
+    }
+
+    // The value of such a port is no property of an object.
+    [Test]
+    public void A_port_with_a_value_of_its_own_gives_it_to_a_new_input()
+    {
+        var scene = new SceneNode();
+        _graph.Nodes.Add(scene);
+        scene.Time.Property!.SetValue(MediaTime.FromSeconds(3));
+
+        Assert.That(SceneInputOperations.ConnectNew(scene.Time, MediaTime.Zero), Is.True);
+
+        Assert.That(Scene.Inputs.Single().GetValueProperties().Single().Value, Is.EqualTo(MediaTime.FromSeconds(3)));
+        var loaded = (SceneInput)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(Scene.Inputs.Single()), typeof(SceneInput));
+        Assert.That(loaded.GetValueProperties().Single().Value, Is.EqualTo(MediaTime.FromSeconds(3)));
+    }
+
+    [Test]
+    public void Deleting_an_input_leaves_its_value_in_the_field()
+    {
+        _rect.Object.Value.Width.Value = 24;
+        SceneInput input = AddInput(Scene, "Width", 10);
+        input.GetValueProperties()[0].SetPropertyAnimation(TestKeyFrames(2, 3, 100));
+        SceneInputOperations.Connect(Width, input.GetValueProperties()[0]);
+        _harness.History.Commit("Setup");
+
+        Assert.That(SceneInputOperations.Delete(Scene, input, MediaTime.FromSeconds(2)), Is.Empty);
+        _harness.History.Commit("Delete");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_graph.AllConnections, Is.Empty);
+            Assert.That(_rect.Object.Value.Width.Evaluate(new EvaluationContext(MediaTime.FromSeconds(2.5))), Is.EqualTo(50).Within(0.01));
+        });
+        _harness.History.Undo();
+        Evaluate(_graph, MediaTime.FromSeconds(2.5));
+        Assert.That(Received(Width), Is.EqualTo(50).Within(0.01));
+    }
+
+    [Test]
+    public void Wires_are_there_after_loading()
+    {
+        SceneInput input = AddInput(Scene, "Width", 10);
+        SceneInputOperations.Connect(Width, input.GetValueProperties()[0]);
+
+        var graph = (GraphModel)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(_graph), typeof(GraphModel));
+        AddGraph(Scene, graph, MediaTime.Zero);
+        Evaluate(graph, MediaTime.Zero);
+
+        Assert.That(Received(Port(graph.Nodes.OfType<RectGeometryNode>().Single(), nameof(RectShape.Width))), Is.EqualTo(10));
+        Assert.That(Labels(graph.Nodes.OfType<SceneInputsNode>().Single()), Is.EqualTo(new[] { "Width" }));
+    }
+
+    [Test]
+    public void A_node_that_draws_a_scene_gives_it_values()
+    {
+        Scene card = CreateCard(out SceneInput width, out _);
+        SceneNode node = AddSceneNode(card);
+        Assert.That(Labels(node), Is.EqualTo(new[] { "Width", "Height" }));
+        Assert.That(Draw(node), Is.EqualTo((10, 20)), "The values of the scene.");
+
+        node.InputValues.Add(CreateValue(width, 33));
+        Assert.That(Draw(node), Is.EqualTo((33, 20)), "A value of the node.");
+
+        SceneInput outer = AddInput(Scene, "Outer", 44);
+        SceneInputOperations.Connect((IInputPort)InputPorts(node)[0], outer.GetValueProperties()[0]);
+        Assert.That(Draw(node), Is.EqualTo((44, 20)), "What the wire gives.");
+        outer.GetValueProperties()[0].Value = 55f;
+        Assert.That(Draw(node), Is.EqualTo((55, 20)));
+    }
+
+    // Keyframes of the node's own values count from the start of the element, as those of its other fields do.
+    [Test]
+    public void Keyframes_of_a_value_of_the_node_follow_the_element()
+    {
+        Scene card = CreateCard(out SceneInput width, out _);
+        SceneNode node = AddSceneNode(card);
+        SceneInputValue value = CreateValue(width, 0);
+        value.GetValueProperties()[0].SetPropertyAnimation(TestKeyFrames(0, 1, 100));
+        node.InputValues.Add(value);
+
+        Assert.That(Draw(node, MediaTime.FromSeconds(2.5)).Width, Is.EqualTo(50).Within(0.01));
+    }
+
+    [Test]
+    public void Choosing_another_scene_replaces_the_ports_and_an_undo_brings_the_wires_back()
+    {
+        Scene card = CreateCard(out _, out _);
+        Scene title = CreateScene("title");
+        AddInput(title, "Title", 5);
+        SceneNode node = AddSceneNode(card);
+        SceneInput outer = AddInput(Scene, "Outer", 44);
+        SceneInputOperations.Connect((IInputPort)InputPorts(node)[0], outer.GetValueProperties()[0]);
+        _harness.History.Commit("Setup");
+
+        node.Object.Value.ReferencedScene.Expression = new ReferenceExpression<Scene?>(title.Id.Value);
+        _harness.History.Commit("Choose");
+        Assert.That(Labels(node), Is.EqualTo(new[] { "Title" }));
+        Assert.That(_graph.AllConnections, Is.Empty);
+
+        _harness.History.Undo();
+        Assert.That(Labels(node), Is.EqualTo(new[] { "Width", "Height" }));
+        Assert.That(Draw(node).Width, Is.EqualTo(44));
+    }
+
+    private static IInputPort Port(GraphNode node, string name) => node.Items.OfType<IInputPort>().Single(port => port.Name.Value == name);
+
+    private static float Received(IInputPort port)
+        => ((NodePortExpression<float>)((IExpressionProperty)port.Property!.GetEngineProperty()!).Expression!).Value;
+
+    private static ISceneInputPort[] InputPorts(GraphNode node) => [.. node.Items.OfType<ISceneInputPort>()];
+
+    private static string[] Labels(GraphNode node) => [.. InputPorts(node).Select(port => port.Display.Value!.GetName()!)];
+
+    private static KeyFrameAnimation<float> TestKeyFrames(double start, double end, float value) => new()
+    {
+        KeyFrames =
+        {
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(start) }, Value = { Value = 0 }, Easing = { Value = new Beutl.Animation.Easings.LinearEasing() } },
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(end) }, Value = { Value = value }, Easing = { Value = new Beutl.Animation.Easings.LinearEasing() } },
+        },
+    };
+
+    private static void Evaluate(GraphModel graph, MediaTime time)
+    {
+        using var snapshot = new GraphSnapshot();
+        var context = new CompositionContext(time) { Fonts = TestFonts.Manager };
+        snapshot.Build(graph, context);
+        snapshot.Evaluate(context);
+    }
+
+    // The width and the height of the card that the node draws.
+    private (float Width, float Height) Draw(SceneNode node, MediaTime? time = null)
+    {
+        using var snapshot = new GraphSnapshot();
+        var context = new CompositionContext(time ?? MediaTime.FromSeconds(2)) { Fonts = TestFonts.Manager };
+        snapshot.Build(_graph, context);
+        snapshot.Evaluate(context);
+        var resource = (SceneNode.Resource)snapshot.GetResource(snapshot.FindSlotIndex(node))!;
+        var shape = (RectShape.Resource)resource.SceneResource!.Frame!.Value.Objects.Single();
+        return (shape.Width, shape.Height);
+    }
+
+    private SceneNode AddSceneNode(Scene scene)
+    {
+        var node = new SceneNode();
+        node.Object.Value.ReferencedScene.Expression = SceneReferenceTestHelper.Create(Scene, scene);
+        _graph.Nodes.Add(node);
+        return node;
+    }
+
+    private Scene CreateScene(string name)
+    {
+        var scene = new Scene(100, 100, name) { Uri = new Uri(Path.Combine(_harness.BasePath, $"{name}.scene")) };
+        _ = SceneReferenceTestHelper.Create(Scene, scene);
+        return scene;
+    }
+
+    // A scene with a rectangle whose width and height follow inputs.
+    private Scene CreateCard(out SceneInput width, out SceneInput height)
+    {
+        Scene card = CreateScene("card");
+        width = AddInput(card, "Width", 10);
+        height = AddInput(card, "Height", 20, nameof(RectShape.Height));
+        var shape = new RectShape();
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(5) }, Uri = new Uri(Path.Combine(_harness.BasePath, "card.belm")) };
+        element.AddObject(shape);
+        card.Children.Add(element);
+        SceneInputOperations.Link(width, [shape.Width]);
+        SceneInputOperations.Link(height, [shape.Height]);
+        return card;
+    }
+
+    private Element AddGraph(Scene scene, GraphModel graph, MediaTime start)
+    {
+        var drawable = new NodeGraphDrawable();
+        drawable.Model.Value = graph;
+        var element = new Element
+        {
+            Start = { Value = start },
+            Length = { Value = MediaTime.FromSeconds(5) },
+            Uri = new Uri(Path.Combine(_harness.BasePath, $"{Guid.NewGuid():N}.belm")),
+        };
+        element.AddObject(drawable);
+        scene.Children.Add(element);
+        return element;
+    }
+
+    private static SceneInput AddInput(Scene scene, string name, float value, params string[] propertyNames)
+    {
+        var input = new SceneInput { Name = { Value = name } };
+        Fill(input, value, propertyNames is [] ? [nameof(RectShape.Width)] : propertyNames);
+        scene.Inputs.Add(input);
+        return input;
+    }
+
+    private static SceneInputValue CreateValue(SceneInput input, float value)
+    {
+        var result = new SceneInputValue { InputId = { Value = input.Id.Value } };
+        Fill(result, value, [.. input.PropertyNames]);
+        return result;
+    }
+
+    private static void Fill(SceneInputContent content, float value, string[] propertyNames)
+    {
+        content.PropertyNames.AddRange(propertyNames);
+        content.Holder.Value = new RectShape { Width = { Value = value }, Height = { Value = value } };
+    }
+}

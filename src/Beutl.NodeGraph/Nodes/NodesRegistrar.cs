@@ -15,6 +15,7 @@ public static class NodesRegistrar
         GraphNodeRegistry.RegisterNodes(NodeGraphStrings.InputAndOutput, Colors.Crimson)
             .WithId("Beutl.Nodes.InputAndOutput")
             .Add<LayerInputNode>(NodeGraphStrings.GraphInputs)
+            .Add<SceneInputsNode>(Strings.SceneInputs)
             .Add<OutputNode>(NodeGraphStrings.GraphOutput)
             .Add<FilterEffectInputNode>(NodeGraphStrings.EffectInput)
             .Register();

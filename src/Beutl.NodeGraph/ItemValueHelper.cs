@@ -140,6 +140,8 @@ public static class ItemValueHelper
         (typeof(PixelSize), typeof(PixelRect))
     ];
 
+    internal static bool IsNumber(Type type) => s_numberSources.Contains(type);
+
     /// <summary>
     /// Whether an item value of <paramref name="valueType"/> made by <see cref="NodeMember{T}.CreateItemValue"/>
     /// can take a value from an output of <paramref name="sourceType"/>, through <see cref="ItemValue{T}.PropagateFrom"/>,

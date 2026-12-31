@@ -26,6 +26,7 @@ public partial class SceneNode : GraphNode
         AddInput(Object.Value, Object.Value.ReferencedScene);
         Time = AddInput<MediaTime>("Time", NodePortDisplays.Time);
         ErrorMonitor = AddTextMonitor("Error", NodePortDisplays.Error);
+        _inputPorts = new SceneInputPorts(this, () => Items.IndexOf(Time) + 1, CreateInputPort);
     }
 
     public OutputPort<DrawableRenderNode?> Output { get; }
@@ -43,13 +44,16 @@ public partial class SceneNode : GraphNode
     {
         base.Serialize(context);
         context.SetValue("Object", Object.Value);
+        this.SerializeInputValues(context);
     }
 
     public override void Deserialize(ICoreSerializationContext context)
     {
         base.Deserialize(context);
+        RestoreDynamicPorts<IInputValuePort>(context);
         context.Populate("Object", Object.Value);
         PinTimeToReferencedScene();
+        this.DeserializeInputValues(context);
     }
 
     /// <summary>
@@ -82,15 +86,10 @@ public partial class SceneNode : GraphNode
             };
 
             // A scene that contains this graph draws one copy of itself here, as the scene element does.
-            if (_sceneResource is null)
-            {
-                _sceneResource = (SceneDrawable.Resource)node.Object.Value.ToResource(sceneContext);
-            }
-            else
-            {
-                bool versionBumped = false;
-                _sceneResource.Reconcile(node.Object.Value, sceneContext, ref versionBumped);
-            }
+            _sceneResource ??= new SceneDrawable.Resource();
+            _sceneResource.Substitute = (scene, sceneTime) => CreateSubstitution(node, scene, sceneTime, context);
+            bool versionBumped = false;
+            _sceneResource.Reconcile(node.Object.Value, sceneContext, ref versionBumped);
 
             DrawableRenderNode? output = Output;
             if (output == null || output.IsDisposed)

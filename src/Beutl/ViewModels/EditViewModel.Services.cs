@@ -153,7 +153,8 @@ public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
         .AddOwned<ILayerAttributeService>(() => new LayerAttributeService(HistoryManager))
         .AddOwned<ISceneSettingsService>(() => new SceneSettingsService(HistoryManager))
         .AddOwned<IKeyFrameClipboardService>(() => new KeyFrameClipboardService(HistoryManager))
-        .AddOwned<INodeGraphMutationService>(() => new NodeGraphMutationService(HistoryManager))
+        .AddOwned<INodeGraphMutationService>(() => new NodeGraphMutationService(
+            HistoryManager, () => this.GetRequiredService<IEditorClock>().CurrentTime.Value))
         .AddOwned<IElementObjectService>(() => new ElementObjectService(HistoryManager))
         .AddOwned<IPropertyEditorFactory>(() => new Beutl.Editor.Components.PropertyEditors.Services.PropertyEditorFactoryAdapter(ExtensionProvider))
         .AddOwned<IPropertiesEditorFactory>(() => new Beutl.Editor.Components.PropertyEditors.Services.PropertiesEditorFactoryImpl(ExtensionProvider));
