@@ -72,7 +72,7 @@ public partial class PlayerViewModel : IEffectComparisonSelection
         else
         {
             StopPuppetPinPlacement();
-            FinishPickingSubjects();
+            FinishMatteTools();
             SetEffectComparisonDivider(0.5);
             IsEffectComparisonActive.Value = true;
             BeginEffectComparisonSelection();

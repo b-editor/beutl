@@ -19,7 +19,7 @@ namespace Beutl.UnitTests.Matting;
 // The picked subjects. The videos have 30 frames, and frame n has the brightness that tells n. The tracker puts a square where the
 // subject was clicked and says on which frames it is not there, and the matte model gives the number of the frame that it looked at.
 [TestFixture]
-public sealed class BackgroundMatteSubjectTests
+public sealed partial class BackgroundMatteSubjectTests
 {
     private static readonly TimeSpan s_limit = TimeSpan.FromSeconds(30);
     private string _folder = null!;
@@ -856,7 +856,7 @@ public sealed class BackgroundMatteSubjectTests
         {
             int number = NumberOf(picture);
             owner.Found.Enqueue(number);
-            return new BackgroundMatte(1, 1, [ValueOf(number)]);
+            return owner.Making?.Invoke(number) ?? new BackgroundMatte(1, 1, [ValueOf(number)]);
         }
 
         public void Dispose()
@@ -867,6 +867,9 @@ public sealed class BackgroundMatteSubjectTests
     private sealed class Models : IMatteModelSource
     {
         public Tracker Tracker { get; } = new();
+
+        // The matte of a frame by its number, where it is not one value that belongs to a picture without a subject.
+        public Func<int, BackgroundMatte>? Making { get; init; }
 
         public string Standard { get; init; } = MatteModelNames.BiRefNetForStandard;
 

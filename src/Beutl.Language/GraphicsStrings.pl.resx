@@ -344,6 +344,57 @@
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>Nie można wybrać obiektów</value>
   </data>
+  <data name="BackgroundRemoval_Brush" xml:space="preserve">
+    <value>Popraw pędzlem</value>
+  </data>
+  <data name="BackgroundRemoval_BrushFixes" xml:space="preserve">
+    <value>Poprawki pędzlem</value>
+  </data>
+  <data name="BackgroundRemoval_BrushPlace" xml:space="preserve">
+    <value>1 miejsce</value>
+  </data>
+  <data name="BackgroundRemoval_BrushPlaces" xml:space="preserve">
+    <value>Miejsca: {0}</value>
+  </data>
+  <data name="BackgroundRemoval_ClearBrushFixes" xml:space="preserve">
+    <value>Usuń wszystkie poprawki pędzlem</value>
+  </data>
+  <data name="BackgroundRemoval_BrushKeeps" xml:space="preserve">
+    <value>Zachowaj</value>
+  </data>
+  <data name="BackgroundRemoval_BrushKeeps_Tip" xml:space="preserve">
+    <value>Zamaluj to, czego brakuje</value>
+  </data>
+  <data name="BackgroundRemoval_BrushRemoves" xml:space="preserve">
+    <value>Usuń</value>
+  </data>
+  <data name="BackgroundRemoval_BrushRemoves_Tip" xml:space="preserve">
+    <value>Zamaluj to, co ma zniknąć. Także z wciśniętym klawiszem Alt.</value>
+  </data>
+  <data name="BackgroundRemoval_BrushSize" xml:space="preserve">
+    <value>Rozmiar</value>
+  </data>
+  <data name="BackgroundRemoval_BrushReach" xml:space="preserve">
+    <value>Zakres</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrame" xml:space="preserve">
+    <value>Tylko ta klatka</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrame_Tip" xml:space="preserve">
+    <value>Działa dokładnie tak, jak namalowano</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrames" xml:space="preserve">
+    <value>{0} klatek przed i po</value>
+  </data>
+  <data name="BackgroundRemoval_ReachVideo" xml:space="preserve">
+    <value>Całe wideo</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrames_Tip" xml:space="preserve">
+    <value>Znajduje krawędź zamalowanego obiektu i śledzi go na innych klatkach</value>
+  </data>
+  <data name="BackgroundRemoval_BrushFollowing" xml:space="preserve">
+    <value>Stosowanie {0}%</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma key</value>
   </data>

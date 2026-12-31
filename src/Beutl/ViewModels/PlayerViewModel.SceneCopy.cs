@@ -25,7 +25,7 @@ public partial class PlayerViewModel
     {
         EndEffectComparison();
         StopPuppetPinPlacement();
-        FinishPickingSubjects();
+        FinishMatteTools();
         _review = review;
         IsReviewing.Value = true;
     }

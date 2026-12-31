@@ -575,6 +575,10 @@ public sealed partial class EditViewModel
         if (Player.SubjectPicking.Value?.TakeBackWaitingClick() == true)
             return ValueTask.FromResult(true);
 
+        // So is a stroke that is still being painted.
+        if (Player.CutoutBrush.Value?.Drop() == true)
+            return ValueTask.FromResult(true);
+
         return ExecuteHistoryMutationAsync(
             "Undo",
             "Undoing last command.",

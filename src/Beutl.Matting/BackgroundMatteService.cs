@@ -29,6 +29,8 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
     // The frame itself, and the two on each side of it, from the inside out.
     private static readonly int[] s_around = [0, 1, -1, 2, -2];
     private static readonly ILogger s_logger = Log.CreateLogger<BackgroundMatteService>();
+    private static readonly BackgroundMatte s_nothing = new(IMatteModel.Side, IMatteModel.Side, new byte[IMatteModel.Side * IMatteModel.Side]);
+    private static readonly BackgroundMatte s_everything = CreateFull();
 
     private readonly Lock _lock = new();
     private readonly IMatteModelSource _models;
@@ -80,6 +82,8 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
         public Analysis? Analysis { get; init; }
         // What the picked subjects are followed by, where the matte is of them.
         public TrackPlan? Plan { get; init; }
+        // What was painted is followed by this one, where the matte is there and a render waits for that.
+        public TrackPlan? StrokePlan { get; init; }
         // Cancels a render's wait, which following subjects to a far frame can make long.
         public CancellationToken CancellationToken { get; init; }
     }
@@ -91,12 +95,47 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
 
         int index = frame.Index ?? 0;
         var subject = new BackgroundMatteSubject(
-            frame.Path, frame.Deinterlace, frame.Index == null, request.Folder, request.Accuracy, request.Picks);
+            frame.Path, frame.Deinterlace, frame.Index == null, request.Folder, request.Accuracy, request.Picks, request.Strokes);
+        BackgroundMatte? matte = FindUncorrected(frame, request, subject, source, index);
+        if (matte == null || StrokeCorrections.Of(request.Strokes, subject.IsStill) is not { } strokes)
+            return matte;
+
+        BackgroundMatte corrected = Correct(matte, subject, source, strokes, index, out bool isComplete);
+        if (isComplete || !_models.HasTracker)
+            return corrected;
+
+        if (request.Waits && _models.GetName(request.Accuracy) is { } model)
+        {
+            MatteSources sources = FindSources(subject, source, model, GetAnchors(subject));
+            Wait(
+                new Job(sources.Own(index), (UInt128)index, model, frame, source, null, new())
+                {
+                    StrokePlan = new TrackPlan(subject, sources),
+                    CancellationToken = request.CancellationToken,
+                },
+                request);
+            return Correct(matte, subject, source, strokes, index, out _);
+        }
+
+        // A preview follows nothing: it draws again when the analysis has got to the frame.
+        lock (_lock)
+            _uncorrected.Add((source, index));
+        return corrected;
+    }
+
+    // The matte as the models make it, before what was painted.
+    private BackgroundMatte? FindUncorrected(
+        MediaFrame frame, in BackgroundMatteRequest request, BackgroundMatteSubject subject, string source, int index)
+    {
         SubjectAnchors? anchors = GetAnchors(subject);
         (bool isHeldBack, bool foundNoSubject) = LookUp(subject, source);
-        // Where no subject is found anywhere, the picture stays as it is rather than leave nothing of it.
+        // Where no subject is found anywhere, the picture stays as it is rather than leave nothing of it. Once something is painted to be
+        // kept, that is the subject.
         if (foundNoSubject)
-            return null;
+        {
+            return StrokeCorrections.Of(request.Strokes, subject.IsStill) is not { } strokes ? null
+                : strokes.KeepsAnything ? s_nothing : s_everything;
+        }
 
         bool usesNeighbors = request.ReducesFlicker && frame.Index != null;
         if (Choose(request, source, (UInt128)index, usesNeighbors, anchors) is not { } chosen)
@@ -184,6 +223,13 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
 
         Wait(new Job(chosen.File, key, model, null, null, copy, new()), request);
         return chosen.File.TryGet(key, out matte) ? matte : null;
+    }
+
+    private static BackgroundMatte CreateFull()
+    {
+        var values = new byte[IMatteModel.Side * IMatteModel.Side];
+        values.AsSpan().Fill(byte.MaxValue);
+        return new BackgroundMatte(IMatteModel.Side, IMatteModel.Side, values);
     }
 
     public void Dispose()
@@ -542,6 +588,13 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
     {
         try
         {
+            if (job.StrokePlan is { } strokes)
+            {
+                FollowStrokes(job, strokes);
+                job.Done?.TrySetResult();
+                return true;
+            }
+
             if (!job.File.Contains(job.Key))
             {
                 IMatteModel? model = job.Done != null ? _models.Get(job.Model, _disposed.Token) : _models.TryGet(job.Model);

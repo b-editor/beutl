@@ -536,6 +536,9 @@
                       what is over it.  -->
                 <local:SubjectPickOverlay Name="subjectPickOverlay" />
 
+                <!--  The same frame with what goes in red, while the cutout is corrected with the brush.  -->
+                <local:CutoutBrushOverlay Name="cutoutBrushOverlay" />
+
                 <!--  What is missing from the picture as it is still on its way from another computer. It lies on the picture, so its
                       colors do not follow the theme.  -->
                 <Border Name="arrivalTag"
@@ -702,6 +705,103 @@
                                     Content="{x:Static lang:Strings.Done}" />
                         </StackPanel>
                     </WrapPanel>
+                </Border>
+
+                <!--  The brush that corrects a cutout, and what ends the painting. Where the preview is narrow it takes more lines.  -->
+                <Border Name="cutoutBrushBar"
+                        Padding="6"
+                        Margin="12"
+                        MaxWidth="640"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Bottom"
+                        Background="{DynamicResource SurfacePanelBrush}"
+                        BorderBrush="{DynamicResource LineOutlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource ControlCornerRadius}"
+                        controls:RevealMotion.IsShown="False"
+                        controls:RevealMotion.From="0,12"
+                        controls:RevealMotion.Mode="Slide">
+                    <Border.Styles>
+                        <Style Selector="Button">
+                            <Setter Property="Height" Value="28" />
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="MinWidth" Value="28" />
+                            <Setter Property="Padding" Value="10,0" />
+                            <Setter Property="VerticalContentAlignment" Value="Center" />
+                            <Setter Property="HorizontalContentAlignment" Value="Center" />
+                            <!--  The keys of the preview keep working after a click.  -->
+                            <Setter Property="Focusable" Value="False" />
+                        </Style>
+                    </Border.Styles>
+                    <WrapPanel ItemSpacing="8" LineSpacing="4" ItemsAlignment="Center">
+                        <TabStrip Name="brushKind"
+                                  VerticalAlignment="Center"
+                                  Theme="{StaticResource SegmentedTabStrip}">
+                            <TabStripItem Name="brushKeeps">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <icons:FluentIcon FontSize="16" Icon="PaintBrush" />
+                                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:GraphicsStrings.BackgroundRemoval_BrushKeeps}" />
+                                </StackPanel>
+                            </TabStripItem>
+                            <TabStripItem Name="brushRemoves">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <icons:FluentIcon FontSize="16" Icon="Eraser" />
+                                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:GraphicsStrings.BackgroundRemoval_BrushRemoves}" />
+                                </StackPanel>
+                            </TabStripItem>
+                        </TabStrip>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       Text="{x:Static lang:GraphicsStrings.BackgroundRemoval_BrushSize}" />
+                            <!--  It keeps room above and below its track, which the bar has already.  -->
+                            <Slider Name="brushSize"
+                                    Width="96"
+                                    Margin="0,-10"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="{x:Static lang:GraphicsStrings.BackgroundRemoval_BrushSize}"
+                                    Focusable="False" />
+                        </StackPanel>
+                        <ComboBox Name="brushReach"
+                                  VerticalAlignment="Center"
+                                  AutomationProperties.Name="{x:Static lang:GraphicsStrings.BackgroundRemoval_BrushReach}"
+                                  Theme="{StaticResource LiteComboBoxStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <Button Name="brushUndoButton"
+                                    Padding="0"
+                                    Click="OnBrushUndoClick"
+                                    Theme="{StaticResource TransparentButton}"
+                                    AutomationProperties.Name="{x:Static lang:Strings.Undo}"
+                                    ToolTip.Tip="{x:Static lang:Strings.Undo}">
+                                <icons:FluentIcon FontSize="16" Icon="ArrowUndo" />
+                            </Button>
+                            <Button Name="brushCancelButton"
+                                    Click="OnBrushCancelClick"
+                                    Theme="{StaticResource TransparentButton}"
+                                    Content="{x:Static lang:Strings.Cancel}" />
+                            <Button Name="brushDoneButton"
+                                    Classes="accent"
+                                    Click="OnBrushDoneClick"
+                                    Content="{x:Static lang:Strings.Done}" />
+                        </StackPanel>
+                    </WrapPanel>
+                </Border>
+
+                <!--  How far what was painted has been followed to the frames around.  -->
+                <Border Name="cutoutBrushProgress"
+                        Margin="12"
+                        Padding="10,4"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Background="{DynamicResource SurfacePanelBrush}"
+                        BorderBrush="{DynamicResource LineOutlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource ControlCornerRadius}"
+                        IsHitTestVisible="False"
+                        controls:RevealMotion.IsShown="False"
+                        controls:RevealMotion.From="0,-12"
+                        controls:RevealMotion.Mode="Slide">
+                    <TextBlock Name="cutoutBrushProgressText" FontFeatures="tnum" />
                 </Border>
 
                 <Border Name="previewRenderWarning"

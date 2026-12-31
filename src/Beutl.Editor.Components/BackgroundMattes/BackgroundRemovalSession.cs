@@ -30,6 +30,15 @@ internal sealed record BackgroundRemovalEffectStatus(
     BackgroundMatteFailure? Failure,
     bool FoundNoSubject);
 
+// What was picked and painted on an element, as fractions of its length.
+internal sealed record ElementMatteMarks(IReadOnlyList<double> Frames, IReadOnlyList<(double Start, double End)> Parts)
+{
+    public bool Equals(ElementMatteMarks? other)
+        => other is not null && Frames.SequenceEqual(other.Frames) && Parts.SequenceEqual(other.Parts);
+
+    public override int GetHashCode() => HashCode.Combine(Frames.Count, Parts.Count);
+}
+
 // Keeps the analyses of an open scene in step with its edits: it finds the frames of the videos and images that the effects are on, asks
 // for their analyses, and tells them where the playhead is. It runs on the UI thread, and has the elements looked at on the render thread.
 internal sealed class BackgroundRemovalSession : IDisposable
@@ -130,6 +139,31 @@ internal sealed class BackgroundRemovalSession : IDisposable
     public Task<IReadOnlyList<BackgroundMattePickedSubject>> FindPickedSubjectsAsync(BackgroundMatteSubject subject, int frame)
         => Task.Run(() => _analyzer.FindPickedSubjects(subject, frame));
 
+    // The matte of a frame as the preview would draw it now, or null while there is none.
+    public Task<BackgroundMatte?> FindMatteAsync(BackgroundRemovalShot shot)
+        => Task.Run(() => _analyzer.FindMatte(shot.Subject, shot.Frame, shot.ReducesFlicker));
+
+    // How much of what was painted over the mattes of effect has been followed, from 0 to 1, or null where nothing is left to follow.
+    public double? GetStrokeProgress(BackgroundRemoval effect)
+    {
+        int made = 0, wanted = 0;
+        foreach (Track track in _elements.Values.SelectMany(frames => frames.Tracks).Where(track => ReferenceEquals(track.Effect, effect)))
+        {
+            if (track.Subject.Strokes is not { } strokes || _analyses.GetValueOrDefault(track.Subject)?.Status.Missing is not { } missing)
+                continue;
+
+            foreach (int frame in track.Frames.Where(static frame => frame >= 0).Distinct())
+            {
+                if (!strokes.Any(stroke => stroke.Reach > 0 && stroke.Covers(frame)))
+                    continue;
+                wanted++;
+                made += missing.Contains(frame) ? 0 : 1;
+            }
+        }
+
+        return made < wanted ? (double)made / wanted : null;
+    }
+
     // The first time of the scene at which effect shows a frame without one of its picked subjects, or null where none is known.
     public MediaTime? FindFirstHidden(BackgroundRemoval effect)
     {
@@ -153,31 +187,49 @@ internal sealed class BackgroundRemovalSession : IDisposable
         return first;
     }
 
-    // Where the frames that have clicks are on element, as fractions of its length, or null where it has none.
-    public IReadOnlyList<double>? GetElementPicks(Element element)
+    // What was picked and painted on element: the frames with clicks or strokes, and the parts to which the strokes have been followed, all as
+    // fractions of its length. Null where there is none.
+    public ElementMatteMarks? GetElementMarks(Element element)
     {
         if (!_elements.TryGetValue(element, out ElementFrames? frames) || element.Length.Value <= MediaTime.Zero)
             return null;
 
         double length = element.Length.Value.ToSeconds();
         double start = element.Start.Value.ToSeconds();
+        double At(int index) => Math.Clamp((frames.TimeOf(index).ToSeconds() - start) / length, 0, 1);
         var marks = new SortedSet<double>();
+        var parts = new List<(double Start, double End)>();
         foreach (Track track in frames.Tracks)
         {
-            if (track.Effect.Subjects.Value != BackgroundRemovalSubjects.Picked)
+            BackgroundRemovalStrokes strokes = track.Effect.Strokes.Value;
+            var touched = strokes.Select(stroke => stroke.Frame).ToHashSet();
+            if (track.Effect.Subjects.Value == BackgroundRemovalSubjects.Picked)
+                touched.UnionWith(track.Effect.Picks.Value.Select(pick => pick.Frame));
+            if (touched.Count == 0)
                 continue;
 
-            var picked = track.Effect.Picks.Value.Select(pick => pick.Frame).ToHashSet();
+            MatteFrameSet? missing = _analyses.GetValueOrDefault(track.Subject)?.Status.Missing;
             for (int i = 0; i < frames.Count; i++)
             {
-                // A frame that stays for a while, as with a freeze frame, has one mark, where it begins.
                 int frame = track.Frames[i];
-                if (picked.Contains(frame) && (i == 0 || track.Frames[i - 1] != frame))
-                    marks.Add(Math.Clamp((frames.TimeOf(i).ToSeconds() - start) / length, 0, 1));
+                if (frame < 0)
+                    continue;
+
+                // A frame that stays for a while, as with a freeze frame, has one mark, where it begins.
+                if (touched.Contains(frame) && (i == 0 || track.Frames[i - 1] != frame))
+                    marks.Add(At(i));
+                if (missing?.Contains(frame) == true || !strokes.Any(stroke => stroke.Reach > 0 && stroke.Covers(frame)))
+                    continue;
+
+                double from = At(i), to = At(i + 1);
+                if (parts.Count > 0 && parts[^1].End >= from - 1e-9 && parts[^1].Start <= from)
+                    parts[^1] = (parts[^1].Start, Math.Max(parts[^1].End, to));
+                else
+                    parts.Add((from, to));
             }
         }
 
-        return marks.Count == 0 ? null : [.. marks];
+        return marks.Count == 0 && parts.Count == 0 ? null : new ElementMatteMarks([.. marks], parts);
     }
 
     public void Dispose()
@@ -282,11 +334,9 @@ internal sealed class BackgroundRemovalSession : IDisposable
         if (!_elements.TryGetValue(element, out ElementFrames? frames) || frames.Tracks.Count == 0 || element.Length.Value <= MediaTime.Zero)
             return null;
 
-        MatteFrameSet?[] missing =
-        [
-            .. frames.Tracks.Select(track => _analyses.GetValueOrDefault(track.Subject)?.Status is { } status ? status.Missing : null),
-        ];
-        if (missing.All(set => set == null || set.IsEmpty))
+        BackgroundMatteAnalysisStatus?[] statuses = [.. frames.Tracks.Select(track => _analyses.GetValueOrDefault(track.Subject)?.Status)];
+        // What was painted has a line of its own, among the marks.
+        if (statuses.All(status => status == null || status.Missing.Count == status.Uncorrected.Count))
             return null;
 
         double length = element.Length.Value.ToSeconds();
@@ -299,7 +349,7 @@ internal sealed class BackgroundRemovalSession : IDisposable
             for (int track = 0; track < frames.Tracks.Count; track++)
             {
                 int frame = frames.Tracks[track].Frames[i];
-                if (frame >= 0 && missing[track]?.Contains(frame) == true)
+                if (frame >= 0 && statuses[track] is { } status && status.Missing.Contains(frame) && !status.Uncorrected.Contains(frame))
                 {
                     isDone = false;
                     break;

@@ -8,13 +8,24 @@ namespace Beutl.Matting;
 // A click on the frame of an anchor, as the tracker takes it.
 internal readonly record struct SubjectClick(float X, float Y, bool Adds);
 
-// The clicks of one subject on one frame, from which it is followed. Its hash names what is followed from it: the same clicks on the same
-// frame give the same track, whoever made them and whichever number the subject has.
-internal sealed class SubjectAnchor
+// Where a track starts: what is followed, as it is on one frame. Its hash names what is followed from it: the same start on the same frame
+// gives the same track, whoever made it.
+internal abstract class TrackAnchor(int frame)
+{
+    public int Frame { get; } = frame;
+
+    public abstract string Hash { get; }
+
+    // What is on the frame itself, by which the memory of the tracker starts.
+    public abstract TrackEntry Start(ITrackerModel model, IEncodedFrame frame);
+}
+
+// The clicks of one subject on one frame, whichever number the subject has.
+internal sealed class SubjectAnchor : TrackAnchor
 {
     public SubjectAnchor(int frame, ImmutableArray<SubjectClick> clicks)
+        : base(frame)
     {
-        Frame = frame;
         Clicks = clicks;
         var bytes = new byte[4 + (clicks.Length * 9)];
         BinaryPrimitives.WriteInt32LittleEndian(bytes, frame);
@@ -29,12 +40,13 @@ internal sealed class SubjectAnchor
         Hash = Convert.ToHexStringLower(SHA256.HashData(bytes).AsSpan(0, 16));
     }
 
-    public int Frame { get; }
-
     // In the order they were made, which decides what they pick.
     public ImmutableArray<SubjectClick> Clicks { get; }
 
-    public string Hash { get; }
+    public override string Hash { get; }
+
+    public override TrackEntry Start(ITrackerModel model, IEncodedFrame frame)
+        => TrackEntry.Of(SubjectTracker.Select(model, frame, Clicks));
 }
 
 // The anchors of the picked subjects of one file. The mask of a subject on a frame comes from its last anchor at or before the frame,
