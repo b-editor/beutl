@@ -302,4 +302,16 @@
   <data name="AddTransform" xml:space="preserve">
     <value>Aggiungi trasformazione</value>
   </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>Trascrivi di nuovo</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>Elimina parole</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>Ripristina parole</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>Correggi parole</value>
+  </data>
 </root>

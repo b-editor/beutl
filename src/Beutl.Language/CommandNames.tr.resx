@@ -302,4 +302,16 @@
   <data name="AddTransform" xml:space="preserve">
     <value>Dönüşüm ekle</value>
   </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>Yeniden yazıya dök</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>Sözcükleri sil</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>Sözcükleri geri getir</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>Sözcükleri düzelt</value>
+  </data>
 </root>

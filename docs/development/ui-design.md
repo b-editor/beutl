@@ -175,6 +175,14 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - What changes at once needs no buttons to confirm it. A popup that does has a foot like that of the export panel: **Cancel**, and then the main action in the accent color. Such a popup has no close button in its head.
 - One with many things to pick one from, such as an effect or a font, looks like the library tab, with the same headings, tiles, and rows (`LibraryItemPickerFlyoutPresenter`). A search field that has the focus takes the place of the title. A click or Enter picks a thing and closes the popup, so it has no foot. Its size stays while one searches.
 
+## The transcript
+
+- What is said in the scene is running text, one paragraph after another with the time of its first word before it (`TranscriptTabView`). It is made from the elements as they are now, so an edit on the timeline changes the text, and an edit of the text the timeline.
+- Words are selected as in a text: with a click, by dragging, with Shift, and with the arrow keys. A click also moves the playhead there. **Delete** cuts them out of the picture and the sound that are linked, and what comes later moves up on every layer.
+- What was cut stays in the text, struck through, and comes back alone with **Restore**. The menu of the bar hides it.
+- Filler words have a dotted line below them, and a long silence is a small fill with its length. The buttons of the bar select all of a kind, and a click on one of them leaves it out.
+- The foot has what can be done with the selection. Without one it shows how long the speech is, or how far the transcription is.
+
 ## The property panel
 
 - While nothing is selected, it shows the scene (`ScenePanelView`), with the head and the fields that an element has. A scene without elements starts with the first steps, such as importing media.

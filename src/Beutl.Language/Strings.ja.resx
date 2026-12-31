@@ -5090,4 +5090,94 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>検索を消す</value>
   </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>文字起こし</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>文字起こし</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>文字起こしをやり直す</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>つなぎ言葉</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>「えーと」「あの」などをすべて選択します。残す言葉は、押すと選択から外れます。</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>無音</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>長い無音をすべて選択します。削除しても0.3秒残ります。</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>削除した言葉を表示</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>テキストをコピー</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>修正</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>聞き取りの間違いを直します。映像と音は変わりません。</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>言葉を映像と音ごと削除し、後ろを詰めます。</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>元に戻す</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>この言葉はここでは復元できません。編集メニューの「元に戻す」を使ってください。</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0}秒</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0}か所</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>要素がロックされています</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>文字起こし中 {0}%</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>まだ文字にしていない音声 {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>文字起こしがありません</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>日本語の音声を、このコンピューターで文字にします。</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>はじめにモデルをダウンロードします（約{0} MB）。</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>モデルをダウンロード中</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>モデルをダウンロードできません</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>ネットワーク接続を確認して、再試行してください。</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>音声がありません</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>音声のある動画か音声ファイルを、タイムラインに追加してください。</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>利用できません</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>このコンピューターの種類では、文字起こしを利用できません。</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>文字起こしに失敗しました。詳細はログを確認してください。</value>
+  </data>
 </root>

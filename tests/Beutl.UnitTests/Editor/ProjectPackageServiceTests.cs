@@ -927,6 +927,15 @@ public class ProjectPackageServiceTests
         // The project's own view state, and anything else under .beutl, stays on this machine.
         File.WriteAllText(Path.Combine(beutl, EditorConstants.ViewStateFolder, "test_with_items.bep.config"), "{}");
         File.WriteAllText(Path.Combine(beutl, "state.json"), "{}");
+        // What is said in the sound of a scene goes along, and not what is said in a recording that is no longer used.
+        string talk = Path.Combine(_projectDir, "talk.wav");
+        File.WriteAllText(talk, "speech");
+        project.Items.OfType<Scene>().First().Children.Add(
+            new Element { Objects = { new Beutl.Audio.SourceSound { Source = { Value = Beutl.Media.Source.SoundSource.Open(talk) } } } });
+        string transcript = new Beutl.Media.Decoding.MediaKeys().Get(talk, default) + ".json";
+        Directory.CreateDirectory(Path.Combine(beutl, EditorConstants.TranscriptFolder));
+        File.WriteAllText(Path.Combine(beutl, EditorConstants.TranscriptFolder, transcript), "{}");
+        File.WriteAllText(Path.Combine(beutl, EditorConstants.TranscriptFolder, "removed.json"), "{}");
         string outputPath = Path.Combine(_exportDir, "template.beutl");
 
         ExportResult result = await ProjectPackageService.Current.ExportAsync(
@@ -936,7 +945,10 @@ public class ProjectPackageServiceTests
         using ZipArchive archive = ZipFile.OpenRead(outputPath);
         Assert.That(
             archive.Entries.Select(entry => entry.FullName).Where(name => name.StartsWith(".beutl/", StringComparison.Ordinal)),
-            Is.EquivalentTo(new[] { ".beutl/thumbnails/test_with_items.bep.png", ".beutl/view-state/test_scene.config" }));
+            Is.EquivalentTo(new[]
+            {
+                ".beutl/thumbnails/test_with_items.bep.png", ".beutl/view-state/test_scene.config", ".beutl/transcripts/" + transcript,
+            }));
         using var reader = new StreamReader(archive.GetEntry(".beutl/view-state/test_scene.config")!.Open());
         var layout = (JsonObject)JsonNode.Parse(reader.ReadToEnd())!;
         var tools = (JsonArray)layout["DockLayout"]!["children"]![0]!["tools"]!;

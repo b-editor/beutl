@@ -41,9 +41,10 @@
   <data name="Cef_Purpose" xml:space="preserve"><value>Rysuje klipy HTML</value></data>
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>Odczytuje i zapisuje wideo i audio</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>Uruchamia agentów AI</value></data>
-  <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Uruchamia modele usuwające tło</value></data>
+  <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Uruchamia modele usuwające tło i transkrybujące mowę</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Znajduje osoby i przedmioty, aby usunąć tło</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Śledzi obiekty wybrane przy usuwaniu tła</value></data>
+  <data name="Haas_Purpose" xml:space="preserve"><value>Zapisuje wypowiedzi, aby montować według tekstu</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Instalacje</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Otwórz dodatkowe składniki</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Trwa instalacja. Plik zostanie dodany po jej zakończeniu.</value></data>

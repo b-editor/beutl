@@ -3,10 +3,12 @@ using System.IO.Compression;
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Beutl.Audio;
 using Beutl.IO;
 using Beutl.Language;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Utilities;
@@ -388,9 +390,9 @@ public sealed class ProjectPackageService
             File.Move(source, EditorConstants.GetProjectSidecarPath(renamed, folder, extension));
     }
 
-    // A package keeps what makes the project a template: its picture, and each scene's dock layout. The rest of the
-    // .beutl folders stays out, as this machine's view of the project. Neither is needed to open the project, so a
-    // file that cannot be read leaves only itself out.
+    // A package keeps what makes the project a template, its picture and each scene's dock layout, and the transcripts, whose words may
+    // have been corrected by hand. The rest of the .beutl folders stays out, as this machine's view of the project. None of it is needed
+    // to open the project, so a file that cannot be read leaves only itself out.
     private async Task CopyTemplateSidecarsAsync(
         Project project, string projectDir, string tempProjectDir, CancellationToken cancellationToken)
     {
@@ -409,6 +411,7 @@ public sealed class ProjectPackageService
             _logger.LogWarning(ex, "Failed to keep the project's picture in the package");
         }
 
+        await CopyTranscriptsAsync(project, projectDir, tempProjectDir, cancellationToken);
         foreach (ProjectItem item in project.Items)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -440,6 +443,74 @@ public sealed class ProjectPackageService
                 _logger.LogWarning(ex, "Failed to keep the dock layout of {Scene} in the package", uri.LocalPath);
             }
         }
+    }
+
+    // Only those of the sound that the scenes have now. What was said in a recording that was taken out of the project is not for others.
+    private async Task CopyTranscriptsAsync(
+        Project project, string projectDir, string tempProjectDir, CancellationToken cancellationToken)
+    {
+        string own = Path.Combine(EditorConstants.BeutlFolder, EditorConstants.TranscriptFolder);
+        var folder = new DirectoryInfo(Path.Combine(projectDir, own));
+        try
+        {
+            // What a link leads to is not a part of the project.
+            if (!folder.Exists || folder.LinkTarget != null || folder.Parent!.LinkTarget != null)
+                return;
+            string[] media =
+            [
+                .. project.Items.OfType<Scene>().SelectMany(static scene => scene.Children)
+                    .SelectMany(static element => element.Objects.OfType<SourceSound>())
+                    .Select(static sound => sound.Source.Value).OfType<SoundSource>()
+                    .Where(static source => source is { HasUri: true, Uri.IsFile: true })
+                    .Select(static source => source.Uri.LocalPath).Distinct(),
+            ];
+            HashSet<string> used = await Task.Run(() => FindMediaKeys(media, cancellationToken), cancellationToken);
+            FileInfo[] files =
+            [
+                .. folder.EnumerateFiles("*.json")
+                    .Where(file => file.LinkTarget == null && used.Contains(Path.GetFileNameWithoutExtension(file.Name))),
+            ];
+            if (files.Length == 0)
+                return;
+            string target = Directory.CreateDirectory(Path.Combine(tempProjectDir, own)).FullName;
+            foreach (FileInfo file in files)
+            {
+                string copy = Path.Combine(target, file.Name);
+                try
+                {
+                    await ResourceRelocationService.CopyFileAsync(file.FullName, copy, cancellationToken);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger.LogWarning(ex, "Failed to keep a transcript in the package");
+                    File.Delete(copy);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Failed to keep the transcripts in the package");
+        }
+    }
+
+    private HashSet<string> FindMediaKeys(IEnumerable<string> media, CancellationToken cancellationToken)
+    {
+        var keys = new MediaKeys();
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string path in media)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                found.Add(keys.Get(path, default));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "The transcript of a media file that cannot be read is left out of the package");
+            }
+        }
+
+        return found;
     }
 
     private static string PublishImportedDirectory(

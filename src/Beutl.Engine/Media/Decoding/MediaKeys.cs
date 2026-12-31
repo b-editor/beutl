@@ -1,11 +1,10 @@
 ﻿using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
-using Beutl.Media.Decoding;
 
-namespace Beutl.Matting;
+namespace Beutl.Media.Decoding;
 
-// Names a media file by what is in it, so that its mattes are found again after it was moved, and on another computer. Reading all of a
+// Names a media file by what is in it, so that its mattes and its transcript are found again after it was moved, and on another computer. Reading all of a
 // long video would take seconds: its length and pieces from all over it tell two files apart as well.
 internal sealed class MediaKeys
 {
