@@ -611,6 +611,15 @@
                                               Theme="{StaticResource CompactToggleSwitchStyle}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AiAgents_FootageEditingSkill_Description}" Header="{x:Static lang:SettingsStrings.AiAgents_FootageEditingSkill}">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ToggleSwitch x:Name="EnableFootageEditingSkill"
+                                              Classes="left"
+                                              AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_FootageEditingSkill}"
+                                              IsChecked="{Binding EnableFootageEditingSkill.Value}"
+                                              Theme="{StaticResource CompactToggleSwitchStyle}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>
                 </Border>
 
