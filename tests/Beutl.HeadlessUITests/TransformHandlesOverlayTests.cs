@@ -805,7 +805,7 @@ public partial class TransformHandlesOverlayTests
             ?? throw new AssertionException("The drawable is not in the rendered frame."));
 
     // The box's corners in the preview image's coordinates, in the order the overlay draws them.
-    private static AvaPoint[] Corners(TransformHandlesOverlay overlay)
+    internal static AvaPoint[] Corners(TransformHandlesOverlay overlay)
     {
         BtlRect bounds = overlay.LocalBounds;
         return [.. new[] { bounds.TopLeft, bounds.TopRight, bounds.BottomRight, bounds.BottomLeft }.Select(local =>
@@ -815,7 +815,7 @@ public partial class TransformHandlesOverlayTests
         })];
     }
 
-    private static AvaPoint Midpoint(AvaPoint a, AvaPoint b) => new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+    internal static AvaPoint Midpoint(AvaPoint a, AvaPoint b) => new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
 
     private static AvaPoint ToWindow(PlayerView view, Window window, AvaPoint imagePoint)
         => view.image.TranslatePoint(imagePoint, window)!.Value;

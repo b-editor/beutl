@@ -262,6 +262,7 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
                             _dragState!.GetInterpolatedValue(keyTime), keyframe.Value.Value, viewModel.Symmetry.Value);
                     }
 
+                    c.Hold();
                     // Mirroring can move the two keys by different amounts.
                     if (c.Previous != null && c.Next != null) c.Easings.Hold(c.Animation, c.Next);
                     Set(c.Previous);

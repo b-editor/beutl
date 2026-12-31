@@ -124,7 +124,10 @@ public partial class PlayerView
 
         private static bool ApplyDelta(KeyFrameState<float>? kf, (float prev, float next) start, float delta)
         {
-            if (kf is null || !KeyFrameDeltaHelper.ApplyDelta(kf.Previous, kf.Next, start.prev, start.next, delta)) return false;
+            if (kf is null) return false;
+            // Before the write: an undo leaves this drag running and gives the keyframes back the easings they had.
+            kf.Hold();
+            if (!KeyFrameDeltaHelper.ApplyDelta(kf.Previous, kf.Next, start.prev, start.next, delta)) return false;
             kf.Easings.FitEasings();
             return true;
         }

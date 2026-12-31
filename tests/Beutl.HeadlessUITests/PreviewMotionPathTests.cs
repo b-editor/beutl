@@ -639,7 +639,11 @@ public sealed class PreviewMotionPathTests
         await SeekAsync(host, 2);
         MotionPath path = PathOf(host, box);
         var point = path.AllKeys.Single(k => k.X != null && k.Y != null);
+        float[] before = Sample(translate.X);
         new MotionPathEdit(path, point, null, NullLogger.Instance).Move(new(60, 0), 12, false);
+        float[] after = Sample(translate.X);
+        Assert.That(after.Min(), Is.GreaterThanOrEqualTo(before.Min() - 60));
+        Assert.That(after.Max(), Is.LessThanOrEqualTo(before.Max() + 60));
         Assert.That(Values(translate.X), Is.EqualTo(new float[] { 60, 1 }));
         Assert.That(Values(translate.Y), Is.EqualTo(new float[] { 0, 1 }));
         foreach (var (key, easing) in y.KeyFrames.Zip(original))

@@ -21,11 +21,18 @@ public partial class PlayerView
     private sealed class KeyFrameState<T>(KeyFrame<T>? previous, KeyFrame<T>? next)
     {
         public AddedKeyFrames Easings { get; init; } = new();
+        public KeyFrameAnimation<T>? Animation { get; init; }
         public IComponentAnimation<T>? Components { get; init; }
         public MediaTime Time { get; init; }
         public KeyFrame<T>? Previous { get; } = previous;
 
         public KeyFrame<T>? Next { get; } = next;
+
+        // Holds the parts beside the pair, unless they are held as they are now.
+        public void Hold()
+        {
+            if (Animation is { } animation) Easings.HoldForDelta(animation, Previous, Next);
+        }
     }
 
     // edit holds the parts beside the pair for all the states that one edit makes, so that a property that is found again
@@ -42,8 +49,8 @@ public partial class PlayerView
         if (property.GetKeyFrameAnimation() is KeyFrameAnimation<T> animation)
         {
             (KeyFrame<T>? previous, KeyFrame<T>? next) = AnimationOperations.FindKeyFramePair(animation, globalKeyTime, rate);
-            var state = new KeyFrameState<T>(previous, next) { Easings = edit ?? new() };
-            state.Easings.HoldForDelta(animation, previous, next);
+            var state = new KeyFrameState<T>(previous, next) { Animation = animation, Easings = edit ?? new() };
+            state.Hold();
             return state;
         }
 
