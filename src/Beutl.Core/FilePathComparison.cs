@@ -139,6 +139,20 @@ public static partial class FilePathComparison
         return CreateResolutionContext().ResolveCanonicalPath(path);
     }
 
+    // Follows links as ResolveCanonicalPath does, and keeps the given spelling of what is in a folder that refuses to be listed. Two results
+    // that are the same are the same path. Two that differ need not be different ones. Null when anything else is in the way.
+    internal static string? TryResolveAsFarAsListed(string path)
+    {
+        try
+        {
+            return ResolveCanonicalPath(path, CreateResolutionContext(), requireListing: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     internal static ResolutionContext CreateResolutionContext()
     {
         return new ResolutionContext();

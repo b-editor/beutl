@@ -66,7 +66,7 @@ internal partial class VersionControlCoordinator
         }
     }
 
-    private static bool IsProjectFileContained(string projectRoot, string projectFile)
+    internal static bool IsProjectFileContained(string projectRoot, string projectFile)
     {
         try
         {
@@ -74,6 +74,11 @@ internal partial class VersionControlCoordinator
         }
         catch (Exception ex) when (IsPathResolutionFailure(ex))
         {
+            // A folder above the project can be passed through and not listed. The links below it are followed all the same, so a file that
+            // leads outside is refused here, too.
+            if (FilePathComparison.TryResolveAsFarAsListed(projectRoot) is { } root && FilePathComparison.TryResolveAsFarAsListed(projectFile) is { } file)
+                return FilePathComparison.IsSameOrDescendantCanonicalPath(root, file);
+
             // Only when the path cannot be canonicalized at all - a symbolic-link cycle, or a
             // component that cannot be read. A resolvable path that lands outside has already
             // returned false above, so this fallback cannot turn an escape into containment.
