@@ -127,6 +127,11 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
         Command("timeline.ungroup", Strings.UngroupSelectedElements, "",
             [new("Ctrl+Shift+G"), new("Cmd+Shift+G", OSPlatform.OSX)],
             timeline => timeline.UngroupSelection(), timeline => timeline.CanUngroupSelection()),
+        Command("timeline.collectIntoScene", Strings.CollectIntoScene, "", [],
+            timeline => timeline.CollectSelection(), timeline => timeline.CanCollectSelection()),
+        Command("timeline.expandScene", Strings.ExpandScene, "", [],
+            timeline => timeline.ExpandScene(timeline.SelectedElements.First().Model),
+            timeline => timeline.SelectedElements.Count == 1 && timeline.CanExpandScene(timeline.SelectedElements.First().Model)),
         // Links elements, or takes them apart. It had the name and the keys of a group before there were groups to make.
         Command(ToggleGroupCommandId, Strings.LinkSelectedElements, "",
             [new("Ctrl+L"), new("Cmd+L", OSPlatform.OSX)],

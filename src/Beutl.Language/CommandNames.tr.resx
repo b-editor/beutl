@@ -59,6 +59,15 @@
   <data name="GroupElements" xml:space="preserve">
     <value>Öğeleri grupla</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Sahnede birleştir</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Sahneyi genişlet</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Metinleri girdi yap</value>
+  </data>
   <data name="UngroupElements" xml:space="preserve">
     <value>Öğelerin grubunu çöz</value>
   </data>

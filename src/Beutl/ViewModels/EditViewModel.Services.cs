@@ -109,6 +109,7 @@ public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
         .Add<Beutl.Editor.Components.UndisplayableDataTab.IUndisplayableDataNavigator>(() => this)
         .Add<Beutl.Editor.Components.Scene3DTab.IScene3DTabHost>(() => this)
         .Add<Beutl.Editor.Services.ISceneLocator>(() => this)
+        .Add<IProjectScenes>(() => this)
         .Add<PathEditorViewModel>(() => Player?.PathEditor)
         .Add<FrameCacheManager>(() => FrameCacheManager.Value)
         .Add<IBufferStatus>(() => BufferStatus)

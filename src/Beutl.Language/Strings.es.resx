@@ -95,6 +95,36 @@
   <data name="OpenScene" xml:space="preserve">
     <value>Abrir escena</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Combinar en una escena</value>
+  </data>
+  <data name="CollectIntoScene_Done" xml:space="preserve">
+    <value>Combinado en «{0}»</value>
+  </data>
+  <data name="CollectIntoScene_OrderChanged" xml:space="preserve">
+    <value>Ahora está delante de «{0}»</value>
+  </data>
+  <data name="CollectIntoScene_Locked" xml:space="preserve">
+    <value>{0} bloqueados, sin cambios</value>
+  </data>
+  <data name="CollectIntoScene_Backdrop" xml:space="preserve">
+    <value>Ya no se mezcla con la imagen de abajo</value>
+  </data>
+  <data name="CollectIntoScene_Failed" xml:space="preserve">
+    <value>No se pudieron combinar los elementos en una escena</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Expandir escena</value>
+  </data>
+  <data name="ExpandScene_SettingsLost" xml:space="preserve">
+    <value>No se conservaron la posición ni los efectos de la escena</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Convertir textos en entradas</value>
+  </data>
+  <data name="MakeTextsInputs_Done" xml:space="preserve">
+    <value>{0} textos convertidos en entradas</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Cerrar</value>
   </data>

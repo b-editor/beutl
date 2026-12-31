@@ -156,7 +156,7 @@ internal static class PropertyLinks
         return true;
     }
 
-    private static bool TryGetLink(
+    internal static bool TryGetLink(
         IProperty? property, out Guid objectId, [NotNullWhen(true)] out string? propertyName)
     {
         objectId = default;

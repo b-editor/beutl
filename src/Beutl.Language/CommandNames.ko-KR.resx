@@ -59,6 +59,15 @@
   <data name="GroupElements" xml:space="preserve">
     <value>요소 그룹화</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>장면으로 묶기</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>장면 펼치기</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>텍스트를 입력으로 만들기</value>
+  </data>
   <data name="UngroupElements" xml:space="preserve">
     <value>요소 그룹 해제</value>
   </data>

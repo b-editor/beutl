@@ -54,6 +54,15 @@
   <data name="GroupElements" xml:space="preserve">
     <value>要素をグループ化</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>シーンにまとめる</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>シーンを展開</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>文字を入力にする</value>
+  </data>
   <data name="UngroupElements" xml:space="preserve">
     <value>グループを解除</value>
   </data>

@@ -1,5 +1,6 @@
 ﻿using Beutl.Animation;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -20,6 +21,23 @@ internal static class PlacedScene
         };
         return scene?.Uri is null || ReferenceEquals(scene, content!.FindHierarchicalParent<Scene>()) ? null : scene;
     }
+
+    // An element that shows the scene in another one, or that plays its sound.
+    public static Element CreatePicture(Scene placed, PixelSize frame, string name, TimeRange range, int layer)
+        => Create(
+            new SceneDrawable
+            {
+                ReferencedScene = { Expression = new ReferenceExpression<Scene?>(placed.Id.Value) },
+                FrameFit = { Value = InitialFrameFit.Of(placed.FrameSize.Value, frame) },
+            },
+            name, range, layer);
+
+    public static Element CreateSound(Scene placed, string name, TimeRange range, int layer)
+        => Create(new SceneSound { ReferencedScene = { Expression = new ReferenceExpression<Scene?>(placed.Id.Value) } }, name, range, layer);
+
+    // A scene fills a frame of its own, so it is in the middle of the other one.
+    private static Element Create(EngineObject content, string name, TimeRange range, int layer)
+        => ElementDescriptionMaterializer.CreateElement(content, name, range.Start, range.Duration, layer, position: null);
 
     public static bool CanOpen(IEditorContext editor, EngineObject? content)
         => Find(content) is not null && editor.GetService<ISceneLocator>() is not null;

@@ -95,6 +95,36 @@
   <data name="OpenScene" xml:space="preserve">
     <value>Szene öffnen</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Zu Szene zusammenfassen</value>
+  </data>
+  <data name="CollectIntoScene_Done" xml:space="preserve">
+    <value>Zu „{0}“ zusammengefasst</value>
+  </data>
+  <data name="CollectIntoScene_OrderChanged" xml:space="preserve">
+    <value>Liegt jetzt vor „{0}“</value>
+  </data>
+  <data name="CollectIntoScene_Locked" xml:space="preserve">
+    <value>{0} gesperrt, unverändert gelassen</value>
+  </data>
+  <data name="CollectIntoScene_Backdrop" xml:space="preserve">
+    <value>Wird nicht mehr mit dem Bild darunter gemischt</value>
+  </data>
+  <data name="CollectIntoScene_Failed" xml:space="preserve">
+    <value>Die Elemente konnten nicht zu einer Szene zusammengefasst werden</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Szene auflösen</value>
+  </data>
+  <data name="ExpandScene_SettingsLost" xml:space="preserve">
+    <value>Position und Effekte der Szene wurden nicht übernommen</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Texte zu Eingaben machen</value>
+  </data>
+  <data name="MakeTextsInputs_Done" xml:space="preserve">
+    <value>{0} Texte sind jetzt Eingaben</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Schließen</value>
   </data>

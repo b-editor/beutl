@@ -95,6 +95,36 @@
   <data name="OpenScene" xml:space="preserve">
     <value>Mở cảnh</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Gộp thành cảnh</value>
+  </data>
+  <data name="CollectIntoScene_Done" xml:space="preserve">
+    <value>Đã gộp thành “{0}”</value>
+  </data>
+  <data name="CollectIntoScene_OrderChanged" xml:space="preserve">
+    <value>Giờ nằm trước “{0}”</value>
+  </data>
+  <data name="CollectIntoScene_Locked" xml:space="preserve">
+    <value>{0} phần tử bị khóa được giữ nguyên</value>
+  </data>
+  <data name="CollectIntoScene_Backdrop" xml:space="preserve">
+    <value>Không còn hòa trộn với hình bên dưới</value>
+  </data>
+  <data name="CollectIntoScene_Failed" xml:space="preserve">
+    <value>Không thể gộp các phần tử thành cảnh</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Mở rộng cảnh</value>
+  </data>
+  <data name="ExpandScene_SettingsLost" xml:space="preserve">
+    <value>Vị trí và hiệu ứng của cảnh không được giữ lại</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Biến văn bản thành đầu vào</value>
+  </data>
+  <data name="MakeTextsInputs_Done" xml:space="preserve">
+    <value>Đã biến {0} văn bản thành đầu vào</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Đóng</value>
   </data>

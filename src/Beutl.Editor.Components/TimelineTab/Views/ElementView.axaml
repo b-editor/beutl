@@ -114,6 +114,10 @@
                                      usage:UsageTracking.Feature="Timeline.OpenScene"
                                      Click="OpenScene_Click"
                                      Text="{x:Static lang:Strings.OpenScene}" />
+                <ui:FAMenuFlyoutItem x:Name="expandScene"
+                                     usage:UsageTracking.Feature="Timeline.ExpandScene"
+                                     Click="ExpandScene_Click"
+                                     Text="{x:Static lang:Strings.ExpandScene}" />
                 <ui:FAMenuFlyoutSeparator />
                 <ui:FAMenuFlyoutItem x:Name="closeInlines"
                                      usage:UsageTracking.Feature="Timeline.FinishEditingAnimation"
@@ -215,6 +219,10 @@
                                      usage:UsageTracking.Feature="Timeline.UngroupSelectedElements"
                                      Command="{Binding UngroupSelectedElements}"
                                      Text="{x:Static lang:Strings.Element_Unlink}" />
+                <ui:FAMenuFlyoutItem x:Name="collectIntoScene"
+                                     usage:UsageTracking.Feature="Timeline.CollectIntoScene"
+                                     Click="CollectIntoScene_Click"
+                                     Text="{x:Static lang:Strings.CollectIntoScene}" />
                 <ui:FAMenuFlyoutSubItem x:Name="alignMenu" Text="{x:Static lang:Strings.AlignTime}">
                     <ui:FAMenuFlyoutItem Click="Align_Click"
                                          Tag="{x:Static services:ElementAlignment.Start}"

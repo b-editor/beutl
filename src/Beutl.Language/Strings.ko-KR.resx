@@ -95,6 +95,36 @@
   <data name="OpenScene" xml:space="preserve">
     <value>장면 열기</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>장면으로 묶기</value>
+  </data>
+  <data name="CollectIntoScene_Done" xml:space="preserve">
+    <value>“{0}”(으)로 묶었습니다</value>
+  </data>
+  <data name="CollectIntoScene_OrderChanged" xml:space="preserve">
+    <value>“{0}”과(와) 겹치는 순서가 바뀌었습니다</value>
+  </data>
+  <data name="CollectIntoScene_Locked" xml:space="preserve">
+    <value>잠긴 {0}개는 그대로 두었습니다</value>
+  </data>
+  <data name="CollectIntoScene_Backdrop" xml:space="preserve">
+    <value>아래 영상과 합성되지 않아 모양이 바뀌었습니다</value>
+  </data>
+  <data name="CollectIntoScene_Failed" xml:space="preserve">
+    <value>장면으로 묶지 못했습니다</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>장면 펼치기</value>
+  </data>
+  <data name="ExpandScene_SettingsLost" xml:space="preserve">
+    <value>장면에 적용한 위치와 효과는 옮기지 않았습니다</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>텍스트를 입력으로 만들기</value>
+  </data>
+  <data name="MakeTextsInputs_Done" xml:space="preserve">
+    <value>텍스트 {0}개를 입력으로 만들었습니다</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>닫기</value>
   </data>

@@ -320,6 +320,13 @@ internal static class SceneInputOperations
             TakeValue(from, to, context, key => clock.FromScene(key) - start, usesOwnClock: true);
     }
 
+    // Gives property what value has at time, and its keyframes, in place of its link.
+    internal static void Replace(IExpressionProperty property, IProperty value, MediaTime time)
+    {
+        property.Expression = null;
+        TakeValue(value, property, time);
+    }
+
     private static void TakeValue(IProperty from, IProperty to, MediaTime time)
     {
         MediaTime delta = StartOf(from) - StartOf(to);

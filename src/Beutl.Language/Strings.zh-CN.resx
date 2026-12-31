@@ -95,6 +95,36 @@
   <data name="OpenScene" xml:space="preserve">
     <value>打开场景</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>合并为场景</value>
+  </data>
+  <data name="CollectIntoScene_Done" xml:space="preserve">
+    <value>已合并为“{0}”</value>
+  </data>
+  <data name="CollectIntoScene_OrderChanged" xml:space="preserve">
+    <value>与“{0}”的叠放顺序已改变</value>
+  </data>
+  <data name="CollectIntoScene_Locked" xml:space="preserve">
+    <value>{0} 个锁定的元素保持不变</value>
+  </data>
+  <data name="CollectIntoScene_Backdrop" xml:space="preserve">
+    <value>不再与下方画面混合，外观已改变</value>
+  </data>
+  <data name="CollectIntoScene_Failed" xml:space="preserve">
+    <value>无法将元素合并为场景</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>展开场景</value>
+  </data>
+  <data name="ExpandScene_SettingsLost" xml:space="preserve">
+    <value>未保留场景的位置和效果</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>将文本设为输入</value>
+  </data>
+  <data name="MakeTextsInputs_Done" xml:space="preserve">
+    <value>已将 {0} 个文本设为输入</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>关闭</value>
   </data>
