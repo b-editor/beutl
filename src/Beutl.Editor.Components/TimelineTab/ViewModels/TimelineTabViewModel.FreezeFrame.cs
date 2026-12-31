@@ -44,6 +44,10 @@ public sealed partial class TimelineTabViewModel
         {
             Choice = new TimelineNoticeChoice(Strings.FreezeFrame_Length, s_freezeFrameLengths, choice, index =>
             {
+                // An edit that was still waiting, such as a nudge, is the last step then, and closes the notice.
+                History.FlushPendingMutations();
+                if (CurrentTransaction != _noticedTransaction) return;
+
                 EditorConfig.LastFreezeFrameSeconds.Value = s_freezeFrameSeconds[index];
                 _isRedoingNoticed = true;
                 try

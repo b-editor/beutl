@@ -157,6 +157,20 @@ public sealed class FreezeFrameServiceTests
     }
 
     [Test]
+    public void Keyframes_below_an_expression_of_the_speed_do_not_come_back()
+    {
+        SourceVideo video = _picture.Objects.OfType<SourceVideo>().Single();
+        video.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: false));
+        video.Speed.Expression = Expression.Create<float>("100");
+        _harness.History.Commit("Setup");
+
+        Element still = _service.Insert(_harness.Scene, _picture, Seconds(6), Seconds(3))![0];
+
+        Assert.That(FreezeFrameService.StandsStill(still), Is.True);
+        Assert.That(ShownAt(8.9), Is.EqualTo(ShownAt(6)));
+    }
+
+    [Test]
     public async Task The_sound_is_silent_while_the_picture_stands_still_and_then_goes_on()
     {
         // The music would be heard too.

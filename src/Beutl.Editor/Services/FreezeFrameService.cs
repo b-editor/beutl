@@ -195,6 +195,8 @@ internal sealed class FreezeFrameService(HistoryManager history, EditorConfig co
     private static void SetConstant(IExpressionProperty<float> property, float value)
     {
         property.Expression = null;
+        // It would come back from below the expression.
+        property.SetPropertyAnimation(null);
         property.Value = value;
     }
 
