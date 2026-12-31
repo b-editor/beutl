@@ -361,8 +361,17 @@ internal sealed partial class AgentThreadController : AgentBindable
     public void CancelSchedule()
     {
         foreach (var message in _queue)
-            message.SendAt = null;
+            (message.SendAt, message.IsHeld) = (null, true);
         UpdateQueue();
+    }
+
+    // The messages that wait, which are not in the queue any more.
+    public IReadOnlyList<AgentQueuedMessage> TakeQueue()
+    {
+        AgentQueuedMessage[] messages = [.. _queue];
+        _queue.Clear();
+        UpdateQueue();
+        return messages;
     }
 
     public bool RemoveQueuedMessage(AgentQueuedMessage message)
@@ -393,7 +402,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         foreach (var message in messages)
             _queue.Add(message);
         UpdateQueue();
-        if (before.ActiveTurnId is { } last && CanSubmit && !IsRunning && _queue.FirstOrDefault(message => !message.IsKeptForLater) is { } next
+        if (before.ActiveTurnId is { } last && CanSubmit && !IsRunning && _queue.FirstOrDefault(message => message is { IsKeptForLater: false, IsHeld: false }) is { } next
             && Timeline.OfType<AgentTurnStatsItem>().Any(item => item.TurnId == last && item.HasCompleted))
             _run = RunQueueAsync(next);
     }
@@ -549,6 +558,8 @@ internal sealed partial class AgentThreadController : AgentBindable
             {
                 _lastRun = (message.Provider, message.Scene);
                 _queue.Remove(message);
+                foreach (var waiting in _queue)
+                    waiting.IsHeld = false;
                 UpdateQueue();
                 _transcript.ShowSending(request);
             }
@@ -628,9 +639,17 @@ internal sealed partial class AgentThreadController : AgentBindable
             UpdateQueue();
         }
 
-        return turn.StopRequested || _project.Lifetime.IsCancellationRequested ? null :
-            turn.Promoted ?? (outcome is { Status: AgentTurnStatus.Completed } && failure is null
-                && (turn.PromptPublished || turn.Message.IsContinuation) ? _queue.FirstOrDefault(message => !message.IsKeptForLater) : null);
+        if (!turn.StopRequested && !_project.Lifetime.IsCancellationRequested)
+        {
+            if (turn.Promoted is { } promoted)
+                return promoted;
+            if (outcome is { Status: AgentTurnStatus.Completed } && failure is null && (turn.PromptPublished || turn.Message.IsContinuation))
+                return _queue.FirstOrDefault(message => message is { IsKeptForLater: false, IsHeld: false });
+        }
+
+        foreach (var message in _queue)
+            message.IsHeld = true;
+        return null;
     }
 
     // Written after the runtime has written the stopped turn, so the thread shows the reason under it when it loads again,
@@ -785,7 +804,8 @@ internal sealed partial class AgentThreadController : AgentBindable
         _project.PublishState(ThreadId);
     }
 
-    public async Task ShutdownAsync()
+    // Gives the messages that were still waiting.
+    public async Task<IReadOnlyList<AgentQueuedMessage>> ShutdownAsync()
     {
         _closed = true;
         _host.Runtime.BackgroundEventReceived -= OnBackgroundEvent;
@@ -806,9 +826,9 @@ internal sealed partial class AgentThreadController : AgentBindable
                 s_logger.LogDebug(ex, "Agent thread {ThreadId} closed before its transcript loaded.", ThreadId);
             }
         }
-        _queue.Clear();
-        UpdateQueue();
+        IReadOnlyList<AgentQueuedMessage> messages = TakeQueue();
         _transcript.Clear();
+        return messages;
     }
 
     private sealed class ActiveTurn(CancellationTokenSource cancellation, AgentQueuedMessage message)

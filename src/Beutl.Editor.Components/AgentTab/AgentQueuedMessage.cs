@@ -36,6 +36,9 @@ internal sealed class AgentQueuedMessage(
     }
     // A little longer than that, as the provider's clock and this one differ.
     public bool IsKeptForLater => SendAt is { } time && DateTimeOffset.UtcNow < time.AddSeconds(30);
+    // The user has stopped the turn before it, or that has failed. The queue passes it over until the user sends something, and not when
+    // the agent goes on by itself.
+    public bool IsHeld { get; set; }
     public string? SendAtLabel => SendAt is { } time
         ? string.Format(CultureInfo.CurrentCulture, AgentStrings.QueuedMessageSendAt, AgentUsageFormat.Time(time)) : null;
     // Stands for what the agent does by itself (AgentTurnRequest.IsContinuation), and is no message to show or to queue.
@@ -60,6 +63,18 @@ internal sealed class AgentQueuedMessage(
         Notes = Notes,
         IsContinuation = IsContinuation
     };
+
+    // What the user has written and not sent: the messages of a queue, and then what is in the composer.
+    public static AgentDraft Join(IReadOnlyList<AgentQueuedMessage> messages, AgentDraft? draft)
+    {
+        AgentReviewNote[] notes = [.. messages.SelectMany(message => message.Notes ?? []).Concat(draft?.Notes ?? []).Distinct()];
+        return new AgentDraft(
+            string.Join("\n\n", messages.Select(message => message.Text).Append(draft?.Prompt).Where(text => !string.IsNullOrWhiteSpace(text))),
+            [.. messages.SelectMany(message => message.Attachments).Concat(draft?.Attachments ?? []).DistinctBy(file => file.Path, AgentThreadSessionHub.PathComparer)],
+            messages.Any(message => message.IncludeSceneContext) || draft?.IncludeSceneContext == true,
+            [.. messages.SelectMany(message => message.Mentions ?? []).Concat(draft?.Mentions ?? []).Distinct()],
+            notes.Length > 0 ? notes : null);
+    }
 
     public void SetProvider(AgentProviderDescriptor descriptor)
     {

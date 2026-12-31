@@ -42,7 +42,7 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
         ObjectDisposedException.ThrowIf(_lifetime.IsCancellationRequested, this);
         string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
         if (!_projects.TryGetValue(path, out var project))
-            _projects.Add(path, project = new(path, _drafts, _lifetime.Token, soundPlayer, NotifyRunningChanged));
+            _projects.Add(path, project = new(path, _drafts, _lifetime.Token, soundPlayer, NotifyRunningChanged, ShowDraftElsewhere));
         return project;
     }
 
@@ -55,8 +55,8 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
     }
 
     // Stops the running turns of each project that isLoaded no longer finds in the window, as one the user closed, moved to
-    // another window or renamed, and leaves reason in their threads. Their queued messages stay for the next time. The
-    // provider sessions of its threads end too, with the commands in their background.
+    // another window or renamed, and leaves reason in their threads. Their queued messages go into the drafts of their threads,
+    // which follow the project. The provider sessions of its threads end too, with the commands in their background.
     public void StopTurnsOfProjectsNotLoaded(Func<string, bool> isLoaded, string reason)
     {
         if (_lifetime.IsCancellationRequested)
@@ -64,8 +64,18 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
 
         foreach ((string path, AgentProjectThreadSessions project) in _projects.ToArray())
         {
-            if ((project.HasSessions || project.HasScheduledMessages) && !isLoaded(path))
+            if (project.HasSomethingToLeave && !isLoaded(path))
                 project.Leave(reason);
+        }
+    }
+
+    // A renamed project can be open again by its new name before it has left the old one.
+    private void ShowDraftElsewhere(AgentProjectThreadSessions from, string draftKey, AgentDraft draft)
+    {
+        foreach (AgentProjectThreadSessions project in _projects.Values.ToArray())
+        {
+            if (project != from && _drafts.IsSameProject(project.ProjectPath, from.ProjectPath))
+                project.ShowDraft(draftKey, draft);
         }
     }
 
@@ -132,7 +142,7 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
 internal enum AgentThreadNotificationKind { Approval, Question, Completed, Failed }
 
 internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore drafts, CancellationToken lifetime,
-    IAgentNotificationSoundPlayer? soundPlayer, Action onRunningChanged)
+    IAgentNotificationSoundPlayer? soundPlayer, Action onRunningChanged, Action<AgentProjectThreadSessions, string, AgentDraft> onDraftKept)
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentProjectThreadSessions>();
     private readonly Dictionary<Guid, AgentThreadController> _controllers = [];
@@ -173,6 +183,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public AgentThreadController? Find(Guid threadId) => _controllers.GetValueOrDefault(threadId);
 
     public bool HasSessions => _sessions.Count > 0;
+    public bool HasSomethingToLeave => HasSessions || HasQueuedMessages || _liveDrafts.Count > 0;
     public bool HasScheduledMessages => _controllers.Values.Any(controller => controller.HasScheduledMessages);
     public bool HasQueuedMessages => _controllers.Values.Any(controller => controller.QueuedMessages.Count > 0);
 
@@ -199,26 +210,67 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
 
     public void Leave(string reason)
     {
+        FlushingDrafts?.Invoke();
+        var stopping = new List<Task>();
         foreach (AgentThreadController controller in _controllers.Values.ToArray())
         {
             controller.CancelSchedule();
             if (controller.IsRunning)
-                TrackMetadataWork(controller.StopAsync(reason));
+                stopping.Add(controller.StopAsync(reason));
         }
         IsLeaving = true;
-        TrackMetadataWork(LeaveCoreAsync());
+        TrackMetadataWork(LeaveCoreAsync(stopping));
     }
 
-    private async Task LeaveCoreAsync()
+    private async Task LeaveCoreAsync(List<Task> stopping)
     {
         try
         {
+            // A message that the agent did not get goes back into the queue.
+            await Task.WhenAll(stopping);
+            foreach ((Guid threadId, AgentThreadController controller) in _controllers.ToArray())
+                await KeepInDraftAsync(threadId, controller.TakeQueue());
+            await ForgetDraftsAsync();
             await CloseSessionsAsync();
         }
         finally
         {
             IsLeaving = false;
         }
+    }
+
+    // Another window can write them from now on. One that could not be saved stays.
+    private async Task ForgetDraftsAsync()
+    {
+        KeyValuePair<string, AgentDraft?>[] known = [.. _liveDrafts];
+        await _draftWrites;
+        if (DraftWriteFailed)
+            return;
+        foreach ((string key, AgentDraft? draft) in known)
+        {
+            if (_liveDrafts.TryGetValue(key, out AgentDraft? now) && ReferenceEquals(now, draft))
+                _liveDrafts.Remove(key);
+        }
+    }
+
+    // The messages that nobody has sent are in the composer the next time.
+    private async Task KeepInDraftAsync(Guid threadId, IReadOnlyList<AgentQueuedMessage> messages)
+    {
+        if (messages.Count == 0)
+            return;
+        string key = AgentDraftStore.Key(threadId);
+        AgentDraft? draft = _liveDrafts.TryGetValue(key, out AgentDraft? live) ? live
+            : (await LoadDraftByKeyAsync(key, CancellationToken.None)).Draft;
+        AgentDraft joined = AgentQueuedMessage.Join(messages, draft);
+        await SaveDraftByKeyAsync(key, joined);
+        onDraftKept(this, key, joined);
+    }
+
+    // Unless something was written here meanwhile.
+    public void ShowDraft(string draftKey, AgentDraft draft)
+    {
+        if (!_liveDrafts.ContainsKey(draftKey))
+            DraftChanged?.Invoke(draftKey, draft, null);
     }
 
     // Each closes once its running turn has ended.
@@ -518,7 +570,8 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public async Task ShutdownAsync()
     {
         FlushingDrafts?.Invoke();
-        await Task.WhenAll(_controllers.Values.Select(controller => controller.ShutdownAsync()));
+        await Task.WhenAll(_controllers.ToArray().Select(async entry => await ObserveMetadataWorkAsync(
+            KeepInDraftAsync(entry.Key, await entry.Value.ShutdownAsync()))));
         await ObserveMetadataWorkAsync(CloseSessionsAsync());
         await _metadataWork;
         await _draftWrites;
