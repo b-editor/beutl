@@ -120,7 +120,8 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
         // A preview follows nothing: it draws again when the analysis has got to the frame.
         lock (_lock)
             _uncorrected.Add((source, index));
-        return corrected;
+        // It may have got there meanwhile, when nobody waited to be told.
+        return IsCorrected(subject, source, index) ? Correct(matte, subject, source, strokes, index, out _) : corrected;
     }
 
     // The matte as the models make it, before what was painted.

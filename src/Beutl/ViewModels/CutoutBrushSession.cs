@@ -56,8 +56,8 @@ internal sealed class CutoutBrushSession : IDisposable
     private readonly HistoryManager _history;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _ended = new();
-    // The steps of the history that the strokes of this painting made, each with the strokes before it.
-    private readonly List<(HistoryTransaction Step, BackgroundRemovalStrokes Before)> _steps = [];
+    // The strokes of this painting, each with the step of the history that it made.
+    private readonly List<(HistoryTransaction Step, BackgroundRemovalStroke Painted)> _steps = [];
     // The matte that is shown, or null after a stroke was painted over it.
     private BackgroundMatte? _matte;
     // The same with the stroke that is being painted, and the red over what goes by it.
@@ -114,7 +114,7 @@ internal sealed class CutoutBrushSession : IDisposable
         _logger = logger;
         Effect = effect;
         Element = element;
-        _values.AsSpan().Fill(byte.MaxValue);
+        ShowAll();
         // Only this computer's tracker carries a stroke to other frames.
         CanReach = mattes.CanPickSubjects;
         if (!CanReach) _keepingReach = 0;
@@ -282,7 +282,7 @@ internal sealed class CutoutBrushSession : IDisposable
         Effect.Strokes.Value = before.Add(painted);
         _history.Commit(CommandNames.CorrectCutout);
         if (_history.PeekUndo() is { } step && !ReferenceEquals(step, top))
-            _steps.Add((step, before));
+            _steps.Add((step, painted));
         Refresh();
         Changed?.Invoke();
     }
@@ -307,7 +307,7 @@ internal sealed class CutoutBrushSession : IDisposable
         int last = FindLastStep();
         if (last < 0) return;
 
-        (HistoryTransaction step, BackgroundRemovalStrokes before) = _steps[last];
+        (HistoryTransaction step, BackgroundRemovalStroke painted) = _steps[last];
         if (ReferenceEquals(_history.PeekUndo(), step))
         {
             _history.Undo();
@@ -316,23 +316,27 @@ internal sealed class CutoutBrushSession : IDisposable
         {
             // Something else was edited since, which stays.
             _steps.RemoveAt(last);
-            Effect.Strokes.Value = before;
-            _history.Commit(CommandNames.CancelCutoutBrush);
+            Remove([painted]);
         }
+    }
+
+    // Leaves what was painted before this, and what was changed since elsewhere, such as in the panel.
+    private void Remove(IReadOnlyCollection<BackgroundRemovalStroke> painted)
+    {
+        BackgroundRemovalStrokes strokes = Effect.Strokes.Value;
+        BackgroundRemovalStroke[] left = [.. strokes.Where(stroke => !painted.Contains(stroke))];
+        if (left.Length == strokes.Count) return;
+
+        Effect.Strokes.Value = new BackgroundRemovalStrokes(left);
+        _history.Commit(CommandNames.CancelCutoutBrush);
     }
 
     // Takes back all the strokes of this painting.
     public void TakeBack()
     {
         Drop();
-        if (_steps is not [var first, ..] || Effect.Strokes.Value.Equals(first.Before)
-            || !ReferenceEquals(Effect.FindHierarchicalParent<Element>(), Element))
-        {
-            return;
-        }
-
-        Effect.Strokes.Value = first.Before;
-        _history.Commit(CommandNames.CancelCutoutBrush);
+        if (ReferenceEquals(Effect.FindHierarchicalParent<Element>(), Element))
+            Remove([.. _steps.Select(static item => item.Painted)]);
     }
 
     // The analysis went on, which can have changed the matte of the frame.
@@ -453,16 +457,29 @@ internal sealed class CutoutBrushSession : IDisposable
         if (matte != null && ReferenceEquals(matte, _matte) && _isInverted == Effect.Invert.Value) return;
 
         _matte = matte;
-        // Until it is known, nothing goes.
-        if (matte == null) _values.AsSpan().Fill(byte.MaxValue);
-        else Resample(matte, _values);
-        _isInverted = matte != null && Effect.Invert.Value;
+        if (matte == null)
+        {
+            ShowAll();
+        }
+        else
+        {
+            _isInverted = Effect.Invert.Value;
+            Resample(matte, _values);
+        }
+
         Tint(new PixelRect(0, 0, Side, Side));
         Publish();
     }
 
     // The strokes as they are now, which the picture of the element can be behind.
     private BackgroundRemovalStrokes? Painted => Effect.Strokes.Value is { Count: > 0 } strokes ? strokes : null;
+
+    // Until the matte is known, nothing goes.
+    private void ShowAll()
+    {
+        _isInverted = Effect.Invert.Value;
+        _values.AsSpan().Fill(_isInverted ? (byte)0 : byte.MaxValue);
+    }
 
     private static void Resample(BackgroundMatte matte, byte[] values)
     {

@@ -61,6 +61,8 @@ public partial class PlayerView
             ToolTip.SetTip(item, index == 0 ? GraphicsStrings.BackgroundRemoval_ReachFrame_Tip : GraphicsStrings.BackgroundRemoval_ReachFrames_Tip);
             return item;
         }).ToArray();
+        // The keys of the brush are those of the preview.
+        brushReach.DropDownClosed += (_, _) => framePanel.Focus();
         brushKind.SelectionChanged += (_, _) =>
         {
             if (!_isShowingBrush) CutoutBrush?.Removes = brushKind.SelectedIndex == 1;
@@ -264,6 +266,8 @@ public partial class PlayerView
         switch (e.Key)
         {
             case Key.Enter:
+                // Also the stroke that is still being painted.
+                session.Finish();
                 viewModel.FinishBrush();
                 return true;
             // First the stroke that is being painted, and then all of them.

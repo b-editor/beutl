@@ -218,7 +218,8 @@ internal sealed class BackgroundRemovalSession : IDisposable
                 // A frame that stays for a while, as with a freeze frame, has one mark, where it begins.
                 if (touched.Contains(frame) && (i == 0 || track.Frames[i - 1] != frame))
                     marks.Add(At(i));
-                if (missing?.Contains(frame) == true || !strokes.Any(stroke => stroke.Reach > 0 && stroke.Covers(frame)))
+                // Without the tracker nothing is followed here, and nothing is missing either.
+                if (!CanPickSubjects || missing?.Contains(frame) == true || !strokes.Any(stroke => stroke.Reach > 0 && stroke.Covers(frame)))
                     continue;
 
                 double from = At(i), to = At(i + 1);

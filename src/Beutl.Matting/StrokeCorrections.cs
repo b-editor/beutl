@@ -226,7 +226,7 @@ internal sealed class StrokeCorrections
             .Where(item => !isStill || item.Stroke.Frame == 0)
             .GroupBy(static item => item.Stroke.Frame)
             .ToDictionary(static frame => frame.Key, static frame => new PaintedFrame([.. frame]));
-        KeepsAnything = strokes.Any(static stroke => stroke.Keeps);
+        KeepsAnything = _frames.Values.Any(static frame => frame.Strokes.Any(static item => item.Stroke.Keeps));
         var patches = new List<(int Order, PaintedPatch Patch)>();
         foreach ((int number, PaintedFrame frame) in _frames)
             AddPatches(patches, number, frame);

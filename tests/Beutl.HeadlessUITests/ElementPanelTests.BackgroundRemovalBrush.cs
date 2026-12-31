@@ -93,6 +93,18 @@ public sealed partial class ElementPanelTests
             Assert.That(picking.Editor.Player.CutoutBrush.Value, Is.Null);
             Assert.That(picking.Effect.Strokes.Value, Has.Count.EqualTo(1), "what was painted before this stays");
         });
+
+        // Enter keeps the stroke that is still being painted, and what the panel took back does not return with Escape.
+        await StartBrushAsync(picking);
+        picking.Drag(s_disc, (0.3f, 0.5f), lifts: false);
+        picking.Key(Key.Enter, PhysicalKey.Enter);
+        picking.Lift((0.3f, 0.5f));
+        Assert.That(picking.Effect.Strokes.Value, Has.Count.EqualTo(2));
+        await StartBrushAsync(picking);
+        picking.Drag(s_disc, (0.3f, 0.6f));
+        Model(picking.Panel).ClearBrushFixes();
+        picking.Editor.Player.CancelBrush();
+        Assert.That(picking.Effect.Strokes.Value, Is.Empty);
     }
 
     [AvaloniaTest]
@@ -105,7 +117,8 @@ public sealed partial class ElementPanelTests
         var kind = picking.Find<TabStrip>("brushKind");
         Assert.That(reach.SelectedIndex, Is.EqualTo(1));
 
-        kind.SelectedIndex = 1;
+        picking.Press(picking.Find<TabStripItem>("brushRemoves"));
+        Assert.That(kind.SelectedIndex, Is.EqualTo(1));
         Assert.That(reach.SelectedIndex, Is.Zero);
         reach.SelectedIndex = 2;
         double size = picking.Find<Slider>("brushSize").Value;
