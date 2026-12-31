@@ -246,6 +246,8 @@ internal sealed class SceneCollectionService(
                     copy.IsEnabled.Value = false;
                 else
                     foreach (EngineObject obj in off) obj.IsEnabled.Value = false;
+                if (picture is { IsVisibleInOutput.Value: false } && HasPicture(copy))
+                    copy.IsVisibleInOutput.Value = false;
             }
 
             Add(scene, copies);
@@ -282,27 +284,29 @@ internal sealed class SceneCollectionService(
         static bool IsOn(Element item) => item.IsEnabled.Value && FindPlacement(item) is not { Content.IsEnabled.Value: false };
     }
 
-    // Leaves what lies in the range.
+    // Leaves what lies in the range. The scene can have more frames than this one, so what is cut off can be shorter than one of them, but
+    // nothing shorter stays.
     private Element[] Trim(Scene scene, Element[] elements, TimeRange range)
     {
-        IReadOnlyList<Element> backs = Split(range.Start);
+        MediaTime frame = SceneTimeRangeService.GetFrameDuration(scene);
+        IReadOnlyList<Element> backs = Split(
+            range.Start, element => SceneTimeRangeService.SnapToFrame(scene, element.Range.End) - range.Start >= frame);
         Remove(elements.Where(element => element.Start.Value < range.Start));
         elements = [.. elements.Where(element => element.Start.Value >= range.Start), .. backs];
-        Remove(Split(range.End));
-        return elements;
+        Remove(Split(range.End, element => range.End - SceneTimeRangeService.SnapToFrame(scene, element.Start.Value) >= frame));
+        Element[] late = [.. elements.Where(element => element.Range.End > range.End)];
+        Remove(late);
+        return [.. elements.Except(late)];
 
-        IReadOnlyList<Element> Split(MediaTime at)
+        IReadOnlyList<Element> Split(MediaTime at, Func<Element, bool> leavesAFrame)
         {
-            Element[] crossing =
-            [
-                .. elements.Where(element => element.Range.Contains(at) && element.Start.Value != at
-                    && ElementStructureService.LeavesAFrameOnEachSide(scene, element, at)),
-            ];
+            Element[] crossing = [.. elements.Where(element => element.Range.Contains(at) && element.Start.Value != at && leavesAFrame(element))];
             // One that is locked ends there too, and both parts stay locked.
             Element[] locked = [.. crossing.Where(static element => element.IsLocked.Value)];
             foreach (Element element in locked)
                 element.IsLocked.Value = false;
-            IReadOnlyList<Element> parts = ElementStructureService.SplitCore(scene, crossing, at, decoders, autoAdjustDuration: false);
+            IReadOnlyList<Element> parts = ElementStructureService.SplitCore(
+                scene, crossing, at, decoders, autoAdjustDuration: false, allowsShortParts: true);
             foreach ((Element front, Element back) in crossing.Zip(parts).Where(pair => locked.Contains(pair.First)))
                 front.IsLocked.Value = back.IsLocked.Value = true;
             return parts;

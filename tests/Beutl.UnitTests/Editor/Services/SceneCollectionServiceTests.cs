@@ -249,6 +249,47 @@ public sealed class SceneCollectionServiceTests
             Is.EquivalentTo(new[] { (("線", 2.0, 2.0, 1), true), (("名前", 2.0, 2.0, 2), false) }));
     }
 
+    // #6757: the scene has 60 frames a second and this one 30. The placement shows it from its second frame on for 2 s, so it begins and ends
+    // between two frames of this one.
+    [Test]
+    public void Less_than_a_frame_before_and_after_what_is_shown_is_cut_off()
+    {
+        SceneCollection collected = _service.Collect(Scene, [_line, _name, _job]);
+        collected.Scene.FrameRate.Value = new Rational(60);
+        MediaTime half = MediaTime.FromFrames(1, new Rational(60));
+        Element[] inner = [.. collected.Scene.Children];
+        inner[1].Length.Value = Seconds(2) + half + half;
+        inner[2].Start.Value = Seconds(2);
+        Element placed = collected.Placed.Single();
+        placed.Length.Value = Seconds(2);
+        ((SceneDrawable)placed.Objects[0]).OffsetPosition.Value = half;
+        _harness.History.Commit("Setup");
+
+        IReadOnlyList<Element> expanded = _service.Expand(Scene, placed).Elements;
+
+        // The third begins half a frame before the end, where no frame of this scene shows it.
+        Assert.That(expanded.Select(Describe), Is.EquivalentTo(new[] { ("線", 2.0, 2.0, 1), ("名前", 2.0, 2.0, 2) }));
+        Assert.That(Scene.Children, Is.EquivalentTo(expanded.Append(_video)));
+        _harness.History.Undo();
+        Assert.That(Scene.Children, Is.EquivalentTo(new[] { _video, placed }));
+    }
+
+    // #6758: as when it only serves as a matte. The sound is played on.
+    [Test]
+    public void What_a_placement_hides_in_the_output_stays_hidden()
+    {
+        Element bell = Add("ベル", new SourceSound(), 3, 1, 4);
+        Element picture = _service.Collect(Scene, [_line, _name, bell]).Placed[0];
+        picture.IsVisibleInOutput.Value = false;
+        _harness.History.Commit("Setup");
+
+        SceneExpansion expanded = _service.Expand(Scene, picture);
+
+        Assert.That(expanded.Elements.Select(element => (element.Name.Value, element.IsVisibleInOutput.Value, element.IsEnabled.Value)),
+            Is.EquivalentTo(new[] { ("線", false, true), ("名前", false, true), ("ベル", true, true) }));
+        Assert.That(expanded.HasLostSettings, Is.False);
+    }
+
     // They are linked, but the sound was moved within its placement.
     [Test]
     public void A_sound_that_plays_another_part_stays_placed()
