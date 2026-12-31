@@ -310,7 +310,10 @@ internal sealed class MainWindows : IDisposable
     private void OnAnyWindowActivated(object? sender, EventArgs e)
     {
         if (sender is Window window && FindMainWindow(window) is { } entry)
+        {
             _runtime.MarkUsed(entry.ViewModel);
+            entry.ViewModel.EditorService.CheckMediaOfOpenScenes();
+        }
     }
 
     // The main window that window is, or belongs to: tool windows, the settings and the extensions are owned by it. The
