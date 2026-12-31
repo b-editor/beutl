@@ -7,7 +7,7 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.TimelineTab.ViewModels;
 
-// The bar at the bottom of the timeline, with what can be done with several selected elements.
+// The bar at the bottom of the timeline, with what can be done with several selected elements. A notice takes its place.
 public sealed partial class TimelineTabViewModel
 {
     private bool _isSelectionBarUpdateQueued;
@@ -69,7 +69,7 @@ public sealed partial class TimelineTabViewModel
 
     private void UpdateSelectionBar()
     {
-        bool shows = _selection.SelectedElements.Count > 1 && !IsPointerDragging.Value;
+        bool shows = _selection.SelectedElements.Count > 1 && !IsPointerDragging.Value && Notice.Value is null;
         if (shows)
         {
             CanGroupSelected.Value = CanGroupSelection();

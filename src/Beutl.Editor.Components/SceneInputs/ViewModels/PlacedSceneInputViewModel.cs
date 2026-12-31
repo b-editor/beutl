@@ -10,22 +10,37 @@ using Reactive.Bindings;
 namespace Beutl.Editor.Components.SceneInputs.ViewModels;
 
 // A field for an input of the scene that a placement shows: the ordinary editor of the value there, whose services it gives.
+// While several placements are edited together, placement is the one shown, and each of the others has a value of its own that
+// takes the edits too.
 internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedSceneInputCommands, IDisposable
 {
     private readonly PlacedSceneInput _input;
+    private readonly PlacedSceneInput[] _others;
     private readonly IServiceProvider _services;
     private readonly ReactivePropertySlim<bool> _isChanged;
     private readonly SerialDisposable _preview = new();
+    // Those whose value a preview made the placement's.
+    private readonly HashSet<PlacedSceneInput> _keptByPreview = [];
+    private IPropertyEditorMirror? _mirror;
     private bool _isPreviewing;
-    private bool _keptByPreview;
 
-    public PlacedSceneInputViewModel(SceneDrawable placement, Scene scene, SceneInput input, IServiceProvider services)
+    public PlacedSceneInputViewModel(
+        IScenePlacement placement, IReadOnlyList<IScenePlacement> others, Scene scene, SceneInput input, IServiceProvider services)
     {
         _services = services;
-        _input = new PlacedSceneInput(
-            placement, scene, input, () => services.GetService<IEditorClock>()?.CurrentTime.Value ?? MediaTime.Zero);
-        _isChanged = new ReactivePropertySlim<bool>(_input.IsChanged);
-        _input.IsChangedChanged += OnIsChangedChanged;
+        _input = new PlacedSceneInput(placement, scene, input, GetTime);
+        // As far into each placement as the playhead is into the one shown.
+        _others = [.. others.Select(other => new PlacedSceneInput(
+            other, scene, input, () => GetTime() + other.TimeRange.Value.Start - placement.TimeRange.Value.Start))];
+        _isChanged = new ReactivePropertySlim<bool>(All.Any(each => each.IsChanged));
+        foreach (PlacedSceneInput each in All)
+            each.IsChangedChanged += OnIsChangedChanged;
+        foreach (PlacedSceneInput other in _others)
+        {
+            other.Placement.InputValues.CollectionChanged += OnOtherValuesChanged;
+            other.Replaced += OnOtherReplaced;
+        }
+
         _input.Replaced += OnReplaced;
         input.Name.ValueChanged += OnNameChanged;
         Editor = CreateEditor();
@@ -42,50 +57,98 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
 
     public IReadOnlyReactiveProperty<bool> IsChanged => _isChanged;
 
+    private IEnumerable<PlacedSceneInput> All => _others.Append(_input);
+
     public void Keep()
     {
-        if (_input.IsChanged) return;
+        if (All.All(each => each.IsChanged)) return;
 
-        _input.Keep();
+        OnEach(static each => each.Keep());
         _services.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
     }
 
     public void Revert()
     {
-        if (!_input.IsChanged || Editor is not { CanEditProperty.Value: true }) return;
+        if (!_isChanged.Value || Editor is not { CanEditProperty.Value: true }) return;
 
-        _input.Revert();
+        OnEach(static each => each.Revert());
         _services.GetService<HistoryManager>()?.Commit(CommandNames.RevertToSceneValue);
     }
 
     public void Update() => _input.Update();
 
-    public void Refresh() => _input.Refresh();
+    public void Refresh()
+    {
+        foreach (PlacedSceneInput each in All)
+            each.Refresh();
+    }
 
-    public void RefreshDerived() => _input.RefreshDerived();
+    public void RefreshDerived()
+    {
+        foreach (PlacedSceneInput each in All)
+            each.RefreshDerived();
+    }
 
     // Lets the field take its services again, once those of the panel come from elsewhere.
     public void TakeServices() => Editor?.Accept(new ChildVisitor(this));
 
     public object? GetService(Type serviceType)
-        => serviceType == typeof(IPlacedSceneInputCommands) ? this : _services.GetService(serviceType);
+        => serviceType == typeof(IPlacedSceneInputCommands) ? this
+            : serviceType == typeof(IPropertyEditorMirror) ? _mirror
+            : _services.GetService(serviceType);
 
     public void Dispose()
     {
         Input.Name.ValueChanged -= OnNameChanged;
-        _input.IsChangedChanged -= OnIsChangedChanged;
         _input.Replaced -= OnReplaced;
-        _input.Dispose();
+        foreach (PlacedSceneInput other in _others)
+        {
+            other.Placement.InputValues.CollectionChanged -= OnOtherValuesChanged;
+            other.Replaced -= OnOtherReplaced;
+        }
+
+        foreach (PlacedSceneInput each in All)
+        {
+            each.IsChangedChanged -= OnIsChangedChanged;
+            each.Dispose();
+        }
+
         _preview.Dispose();
         Editor?.Dispose();
         Editor = null;
         _isChanged.Dispose();
     }
 
+    private MediaTime GetTime() => _services.GetService<IEditorClock>()?.CurrentTime.Value ?? MediaTime.Zero;
+
+    // Runs command on the value of each placement. A list of values does not tell by the places in it which are for the same
+    // input, so what is done to the one shown is not repeated on the others.
+    private void OnEach(Action<PlacedSceneInput> command)
+    {
+        if (_mirror is null) Run();
+        else _mirror.RunAlone(Run);
+
+        void Run()
+        {
+            foreach (PlacedSceneInput each in All)
+                command(each);
+        }
+    }
+
+    // What the placement that has the list of values takes an edit in.
+    private SceneInputValue? FindValue(IProperty values)
+        => Array.Find(_others, other => ReferenceEquals(other.Placement.InputValues, values)) is { } other
+            ? other.Value
+            : (values as IListProperty<SceneInputValue>)?.FirstOrDefault(value => value.InputId.Value == Input.Id.Value);
+
     private PropertyEditorViewModel? CreateEditor()
     {
-        if (_input.Value.Holder.Value is not { } holder || Properties is not { Count: > 0 } properties
-            || CoreObjectPropertyEditorBuilder.CreateRow(properties, holder, _services.GetService<ExtensionProvider>()) is not { } editor)
+        IPropertyEditorMirror? mirror = _services.GetService<IPropertyEditorMirror>();
+        _mirror = mirror?.WithCounterparts(_input.Value, _input.Placement.InputValues, FindValue);
+        if ((_mirror is null) != (mirror is null)
+            || _input.Value.Holder.Value is not { } holder || Properties is not { Count: > 0 } properties
+            || CoreObjectPropertyEditorBuilder.CreateRow(
+                properties, holder, _services.GetService<ExtensionProvider>(), standsForOthers: _mirror is not null) is not { } editor)
         {
             _preview.Disposable = null;
             return null;
@@ -93,30 +156,48 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
 
         editor.RowName = Input.Name.Value;
         editor.Accept(new ChildVisitor(this));
-        _keptByPreview = false;
+        _keptByPreview.Clear();
         // A preview that ends without a change is not committed, and what it wrote would stay the placement's.
         _preview.Disposable = editor.ObservePreviewing().Subscribe(previewing =>
         {
             _isPreviewing = previewing;
-            if (previewing || !_keptByPreview) return;
+            if (previewing || _keptByPreview.Count == 0) return;
 
-            _keptByPreview = false;
-            _input.ReleaseUnchanged();
+            PlacedSceneInput[] kept = [.. _keptByPreview];
+            _keptByPreview.Clear();
+            OnEach(each =>
+            {
+                if (kept.Contains(each)) each.ReleaseUnchanged();
+            });
         });
         return editor;
     }
 
     private void OnIsChangedChanged(object? sender, EventArgs e)
     {
-        _keptByPreview = _isPreviewing && _input.IsChanged;
-        _isChanged.Value = _input.IsChanged;
+        var changed = (PlacedSceneInput)sender!;
+        if (_isPreviewing && changed.IsChanged)
+            _keptByPreview.Add(changed);
+        else
+            _keptByPreview.Remove(changed);
+        UpdateIsChanged();
     }
 
     private void OnReplaced(object? sender, EventArgs e)
     {
-        _isChanged.Value = _input.IsChanged;
+        UpdateIsChanged();
         ReplaceEditor();
     }
+
+    private void OnOtherReplaced(object? sender, EventArgs e) => UpdateIsChanged();
+
+    private void OnOtherValuesChanged(object? sender, EventArgs e)
+    {
+        foreach (PlacedSceneInput other in _others)
+            other.Update();
+    }
+
+    private void UpdateIsChanged() => _isChanged.Value = All.Any(each => each.IsChanged);
 
     private void OnNameChanged(object? sender, PropertyValueChangedEventArgs<string> e) => ReplaceEditor();
 

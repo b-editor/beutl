@@ -22,7 +22,7 @@ coverage:
 # the Windows-only Media Foundation decoder and its media type color calls (mediafoundation-tests runs them without
 # coverage), the macOS-only autorelease pools, the macOS-only Metal/MoltenVK interop that pairs Skia's Metal queue with the
 # engine's Vulkan one, nor what finds the subjects of a picture: ONNX Runtime and a model of 94 MB, which are downloaded
-# when they are first needed, and Vision of macOS.
+# when they are first needed, and Vision of macOS, nor what writes down speech: models and a dictionary of 746 MB.
 ignore:
   - "src/Beutl.Editor.Components/WebBrowserTab/WindowsBrowserDownloadHandler.cs"
   - "src/Beutl.Editor.Components/WebBrowserTab/WindowsReferrerNavigation.cs"
@@ -52,3 +52,6 @@ ignore:
   - "src/Beutl.Matting/BiRefNetModel.cs"
   - "src/Beutl.Matting/OnnxRuntimeLibrary.cs"
   - "src/Beutl.Matting/VisionModel.cs"
+  - "src/Beutl.Speech/HaasModel.cs"
+  - "src/Beutl.Speech/JapaneseDictionary.cs"
+  - "src/Beutl.Speech/JapaneseTranscriber.cs"

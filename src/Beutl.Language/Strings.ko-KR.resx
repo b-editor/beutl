@@ -1184,6 +1184,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>그룹화</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>최대 {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0}만으로 클리핑이 발생합니다</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>합쳐서 최대 {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>1곳에서 클리핑</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>{0}곳에서 클리핑</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>{0}(으)로 낮추기</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>낮추기</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} 외 {1}개</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>접기</value>
   </data>
@@ -2035,6 +2059,84 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="EstimateBpmMenu" xml:space="preserve">
     <value>BPM 추정…</value>
+  </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>음량 맞추기</value>
+  </data>
+  <data name="LevelVolume_ToElement" xml:space="preserve">
+    <value>이 요소에 맞추기</value>
+  </data>
+  <data name="LevelVolume_ToAverage" xml:space="preserve">
+    <value>평균에 맞추기</value>
+  </data>
+  <data name="LevelVolume_ToValue" xml:space="preserve">
+    <value>값 지정…</value>
+  </data>
+  <data name="LevelVolume_Measuring" xml:space="preserve">
+    <value>음량 측정 중 {0}</value>
+  </data>
+  <data name="LevelVolume_Done" xml:space="preserve">
+    <value>음량을 맞췄습니다</value>
+  </data>
+  <data name="LevelVolume_DoneWithLimiter" xml:space="preserve">
+    <value>음량을 맞췄습니다(요소 {0}개에 리미터 추가)</value>
+  </data>
+  <data name="LevelVolume_Skipped" xml:space="preserve">
+    <value>{0}. {1}개는 변경하지 않았습니다</value>
+  </data>
+  <data name="LevelVolume_Even" xml:space="preserve">
+    <value>음량이 이미 같습니다</value>
+  </data>
+  <data name="LevelVolume_Failed" xml:space="preserve">
+    <value>음량을 맞추지 못했습니다</value>
+  </data>
+  <data name="LevelVolume_List" xml:space="preserve">
+    <value>목록</value>
+  </data>
+  <data name="LevelVolume_Basis" xml:space="preserve">
+    <value>기준</value>
+  </data>
+  <data name="LevelVolume_Average" xml:space="preserve">
+    <value>평균</value>
+  </data>
+  <data name="LevelVolume_Value" xml:space="preserve">
+    <value>값</value>
+  </data>
+  <data name="LevelVolume_Element_Tip" xml:space="preserve">
+    <value>오른쪽 클릭한 요소의 음량에 맞춥니다</value>
+  </data>
+  <data name="LevelVolume_Average_Tip" xml:space="preserve">
+    <value>선택한 요소의 평균에 맞춥니다</value>
+  </data>
+  <data name="LevelVolume_Value_Tip" xml:space="preserve">
+    <value>LUFS 값으로 지정합니다</value>
+  </data>
+  <data name="LevelVolume_Target" xml:space="preserve">
+    <value>목표</value>
+  </data>
+  <data name="LevelVolume_Media" xml:space="preserve">
+    <value>미디어</value>
+  </data>
+  <data name="LevelVolume_Elements" xml:space="preserve">
+    <value>요소</value>
+  </data>
+  <data name="LevelVolume_Current" xml:space="preserve">
+    <value>현재</value>
+  </data>
+  <data name="LevelVolume_Change" xml:space="preserve">
+    <value>변경</value>
+  </data>
+  <data name="LevelVolume_ElementCount" xml:space="preserve">
+    <value>요소 {0}개</value>
+  </data>
+  <data name="LevelVolume_AddsLimiter" xml:space="preserve">
+    <value>0 dB를 넘는 요소에 리미터를 추가합니다</value>
+  </data>
+  <data name="LevelVolume_Apply" xml:space="preserve">
+    <value>적용</value>
+  </data>
+  <data name="LevelVolume_Select" xml:space="preserve">
+    <value>타임라인에서 소리가 있는 요소를 두 개 이상 선택한 다음 메뉴에서 ‘음량 맞추기’를 선택하세요</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>요소의 오디오를 분석하는 중…</value>
@@ -4291,6 +4393,24 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>화면비</value>
   </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram 릴스</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>릴스</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>{0}의 버튼과 설명에 가려지는 영역을 어둡게 표시합니다. 영역은 공식 광고 가이드를 따릅니다.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>세로(9:16) 장면에서 사용할 수 있습니다</value>
+  </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>가이드 색상</value>
   </data>
@@ -4696,6 +4816,51 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>미디어 오프셋 {0}</value>
   </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>이전 편집 지점</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>다음 편집 지점</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>편집 지점 전후 재생</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>편집 지점 선택 해제</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>미디어의 시작에 도달했습니다</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>미디어의 끝에 도달했습니다</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>더 이상 줄일 수 없습니다</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>인접한 요소에 닿았습니다</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>장면의 시작에 도달했습니다</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>연결된 요소가 잠겨 있습니다</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>인접한 요소가 잠겨 있습니다</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>영상보다 {0} 앞섬</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>영상보다 {0} 늦음</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>소리보다 {0} 앞섬</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>소리보다 {0} 늦음</value>
+  </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>프로젝트</value>
   </data>
@@ -5007,5 +5172,107 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>검색 지우기</value>
+  </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>받아쓰기</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>받아쓰기</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>다시 받아쓰기</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>군말</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>‘음’, ‘어’ 같은 말을 모두 선택합니다. 남길 말을 누르면 선택에서 빠집니다.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>무음</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>긴 무음을 모두 선택합니다. 삭제해도 0.3초가 남습니다.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>삭제한 말 표시</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>텍스트 복사</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>수정</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>잘못 알아들은 글자를 고칩니다. 영상과 소리는 그대로입니다.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>말을 영상, 소리와 함께 삭제하고 뒤를 당깁니다.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>되돌리기</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>이 말은 여기에 되돌릴 수 없습니다. 대신 실행 취소를 사용하세요.</value>
+  </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>자막 추가</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>문장마다 텍스트를 추가합니다. 나중에 말을 삭제하거나 수정하면 자막도 함께 바뀝니다.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>자막 템플릿</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>받아쓸 레이어</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0}초</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0}곳</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>요소가 잠겨 있습니다</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>받아쓰는 중 {0}%</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>아직 받아쓰지 않은 음성 {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>받아쓴 내용이 없습니다</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>일본어 음성을 이 컴퓨터에서 글로 옮깁니다.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>먼저 모델을 다운로드합니다(약 {0} MB).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>모델 다운로드 중</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>모델을 다운로드할 수 없습니다</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>네트워크 연결을 확인하고 다시 시도하세요.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>음성이 없습니다</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>소리가 있는 동영상이나 오디오 파일을 타임라인에 추가하세요.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>사용할 수 없음</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>이 종류의 컴퓨터에서는 받아쓰기를 사용할 수 없습니다.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>받아쓰기에 실패했습니다. 자세한 내용은 로그를 확인하세요.</value>
   </data>
 </root>

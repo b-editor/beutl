@@ -1,6 +1,7 @@
 <UserControl x:Class="Beutl.Editor.Components.TimelineTab.Views.ElementView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:clipping="using:Beutl.Editor.Components.Clipping"
              xmlns:ctrls="using:Beutl.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:h="using:Beutl.Editor.Components.Helpers"
@@ -155,6 +156,10 @@
                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
                                      Text="{x:Static lang:Strings.Delete}" />
                 <ui:FAMenuFlyoutSeparator />
+                <ui:FAMenuFlyoutItem x:Name="transcribe"
+                                     usage:UsageTracking.Feature="Timeline.Transcript"
+                                     Click="Transcribe_Click"
+                                     Text="{x:Static lang:Strings.Transcript_Transcribe}" />
                 <ui:FAMenuFlyoutItem x:Name="autoSplitBySilence"
                                      usage:UsageTracking.Feature="Timeline.AutoSplitBySilence"
                                      Click="AutoSplitBySilence_Click"
@@ -163,6 +168,19 @@
                                      usage:UsageTracking.Feature="Timeline.EstimateBpm"
                                      Click="EstimateBpm_Click"
                                      Text="{x:Static lang:Strings.EstimateBpmMenu}" />
+                <!--  To the loudness of the element that was clicked, or of all that are selected.  -->
+                <ui:FAMenuFlyoutSubItem x:Name="levelVolumeMenu" Text="{x:Static lang:Strings.LevelVolume}">
+                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.LevelVolumeToElement"
+                                         Click="LevelVolumeToElement_Click"
+                                         Text="{x:Static lang:Strings.LevelVolume_ToElement}" />
+                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.LevelVolumeToAverage"
+                                         Click="LevelVolumeToAverage_Click"
+                                         Text="{x:Static lang:Strings.LevelVolume_ToAverage}" />
+                    <ui:FAMenuFlyoutSeparator />
+                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.OpenVolumeLevels"
+                                         Click="OpenVolumeLevels_Click"
+                                         Text="{x:Static lang:Strings.LevelVolume_ToValue}" />
+                </ui:FAMenuFlyoutSubItem>
                 <ui:FAMenuFlyoutItem x:Name="detectCuts"
                                      usage:UsageTracking.Feature="Timeline.DetectCuts"
                                      Click="DetectCuts_Click"
@@ -294,6 +312,11 @@
                                        ContentWidth="{Binding ThumbnailContentWidth.Value}"
                                        IsPreviewActive="{Binding IsThumbnailPreviewActive.Value}"
                                        IsVisible="{Binding IsThumbnailsKindAudio.Value}" />
+                    <clipping:ClippingMarks x:Name="clippingMarks"
+                                            ContentOffsetX="{Binding ThumbnailContentOffsetX.Value}"
+                                            ContentWidth="{Binding ThumbnailContentWidth.Value}"
+                                            IsVisible="{Binding IsThumbnailsKindAudio.Value}"
+                                            MarkBrush="{DynamicResource ErrorBrush}" />
                 </Panel>
             </Border>
             <v:TimeOutsideHatching x:Name="timeOutsideHatching"
@@ -565,6 +588,32 @@
                          IsVisible="{Binding !AgentMark.Value.IsLatest, FallbackValue=False}" />
             </Panel>
 
+            <!--  What the notice of the timeline says of this element, over its waveform.  -->
+            <Border x:Name="noticeLabel"
+                    Height="21"
+                    Padding="7,0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Background="#F2F2F2"
+                    CornerRadius="3"
+                    IsHitTestVisible="False"
+                    IsVisible="{Binding NoticeLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock VerticalAlignment="Center"
+                           FontSize="12"
+                           FontWeight="Medium"
+                           Foreground="#111111"
+                           Text="{Binding NoticeLabel.Value}" />
+            </Border>
+
+            <!--  The edges that the chosen edit point moves, over the border.  -->
+            <v:ElementEdgeMarks x:Name="edgeMarks"
+                                Margin="-1"
+                                Brush="{DynamicResource TextControlForeground}"
+                                CornerRadius="{Binding #border.CornerRadius}"
+                                IsVisible="{Binding !EdgeMark.Value.IsEmpty}"
+                                Mark="{Binding EdgeMark.Value}"
+                                StopBrush="{DynamicResource ErrorBrush}" />
+
             <!--  Which parts of a removed background are analyzed, along the bottom edge below the keyframe marks, which make room
                   for it. It is there only while something is missing.  -->
             <v:ElementAnalysisLine x:Name="analysisLine"
@@ -596,13 +645,14 @@
                 </v:ElementKeyFrameMarks.Styles>
             </v:ElementKeyFrameMarks>
 
-            <!--  The frames that have clicks which pick subjects, over the keyframe marks and clear of the line of the
-                  analysis.  -->
+            <!--  The frames on which subjects were picked and mattes painted over, above the keyframe marks and clear of the line
+                  of the analysis.  -->
             <v:ElementPickMarks x:Name="pickMarks"
                                 Margin="{Binding PickMarksMargin.Value}"
                                 VerticalAlignment="Bottom"
-                                IsVisible="{Binding PickedAt.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                Positions="{Binding PickedAt.Value}" />
+                                IsVisible="{Binding MatteMarks.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Parts="{Binding MatteMarks.Value.Parts}"
+                                Positions="{Binding MatteMarks.Value.Frames}" />
 
             <!--  The element's markers, along its top edge over the name. Like the keyframe marks it spans the border, so a
                   time maps to the same x as on the clip. Only the pins take the pointer.  -->

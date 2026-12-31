@@ -16,10 +16,14 @@ internal static class SceneReference
 
     // The one scene that property names for the whole clip. Null as above, and where the scene can change.
     public static Scene? Find(IHierarchical owner, IExpressionProperty<Scene?> property)
+        => Find(owner.FindHierarchicalParent<Project>(), property);
+
+    // The same for a property whose owner is not in project itself, as the copy that is shown for several elements.
+    public static Scene? Find(Project? project, IExpressionProperty<Scene?> property)
         => property.Expression switch
         {
             null => property.Value,
-            IReferenceExpression { HasPropertyPath: false } reference => owner.FindHierarchicalParent<Project>()?.Items
+            IReferenceExpression { HasPropertyPath: false } reference => project?.Items
                 .FirstOrDefault(item => item.Id.Value == reference.ObjectId) as Scene,
             _ => null
         };

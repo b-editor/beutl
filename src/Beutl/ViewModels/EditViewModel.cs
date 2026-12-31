@@ -115,11 +115,7 @@ public sealed partial class EditViewModel
                 (Scene.FrameSize.Value, Scene.GetSampleRate(), Scene.GetChannelLayout()))
             .DisposeWith(_disposables);
         Composer = composerSettings
-            .Select(t => new SceneComposer(Scene, this.GetRequiredService<SceneRenderServices>())
-            {
-                SampleRate = t.SampleRate,
-                ChannelLayout = t.ChannelLayout
-            })
+            .Select(t => CreateComposer(Scene, t.SampleRate, t.ChannelLayout))
             .DisposePreviousValue()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables)!;
@@ -132,16 +128,7 @@ public sealed partial class EditViewModel
 
         // Derived from Renderer so the swap is ordered: cache subscribers see the new Renderer.
         FrameCacheManager = Renderer
-            .Select(r =>
-            {
-                var cache = new FrameCacheManager(
-                    r.FrameSize, CreateFrameCacheOptions(), CreateFrameCacheMaxSize(), frameCacheBudget)
-                {
-                    IsEnabled = config.IsFrameCacheEnabled.Value
-                };
-                frameCacheBudget.SetOnScreen(cache, _isOnScreen.Value);
-                return cache;
-            })
+            .Select(CreateFrameCache)
             .DisposePreviousValue()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables)!;
@@ -367,6 +354,28 @@ public sealed partial class EditViewModel
             maxWorkingScale: WorkingScaleCeiling.Preview(scale));
     }
 
+    internal FrameCacheManager CreateFrameCache(SceneRenderer renderer)
+    {
+        FrameCacheBudget budget = EditorService.FrameCacheBudget;
+        var cache = new FrameCacheManager(renderer.FrameSize, CreateFrameCacheOptions(), CreateFrameCacheMaxSize(), budget)
+        {
+            IsEnabled = this.GetRequiredService<GlobalConfiguration>().EditorConfig.IsFrameCacheEnabled.Value
+        };
+        budget.SetOnScreen(cache, _isOnScreen.Value);
+        return cache;
+    }
+
+    // At the rate and with the channels of the scene that is edited, whichever scene it plays.
+    internal SceneComposer CreateComposer(Scene scene, bool disableResourceShare)
+        => CreateComposer(scene, Scene.GetSampleRate(), Scene.GetChannelLayout(), disableResourceShare);
+
+    private SceneComposer CreateComposer(Scene scene, int sampleRate, AudioChannelLayout channelLayout, bool disableResourceShare = false)
+        => new(scene, this.GetRequiredService<SceneRenderServices>(), disableResourceShare)
+        {
+            SampleRate = sampleRate,
+            ChannelLayout = channelLayout
+        };
+
     private IObservable<long> CreateFrameCacheMaxSize()
     {
         return this.GetRequiredService<GlobalConfiguration>().EditorConfig
@@ -564,6 +573,10 @@ public sealed partial class EditViewModel
 
         // A click that picks a subject and still waits for the model is what was done last.
         if (Player.SubjectPicking.Value?.TakeBackWaitingClick() == true)
+            return ValueTask.FromResult(true);
+
+        // So is a stroke that is still being painted.
+        if (Player.CutoutBrush.Value?.Drop() == true)
             return ValueTask.FromResult(true);
 
         return ExecuteHistoryMutationAsync(

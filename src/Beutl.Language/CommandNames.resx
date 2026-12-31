@@ -143,6 +143,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>Cancel Picking Subjects</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>Correct Cutout</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>Remove Brush Fixes</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>Cancel Brush</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Paste Key Frame</value>
   </data>
@@ -272,6 +281,12 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>Change Transition Duration</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>Lower volume</value>
+  </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Level volume</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Change Track Matte</value>
   </data>
@@ -289,5 +304,23 @@
   </data>
   <data name="AddTransform" xml:space="preserve">
     <value>Add Transform</value>
+  </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>Transcribe Again</value>
+  </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>Add Subtitles</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>Change Subtitle Template</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>Delete Words</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>Restore Words</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>Correct Words</value>
   </data>
 </root>

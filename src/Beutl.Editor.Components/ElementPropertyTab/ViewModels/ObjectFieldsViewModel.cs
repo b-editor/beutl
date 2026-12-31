@@ -1,4 +1,6 @@
-﻿using Beutl.Editor.Components.Helpers;
+﻿using Beutl.Audio;
+using Beutl.Editor.Components.Clipping;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
@@ -15,6 +17,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
     private readonly List<PropertySectionViewModel> _sections;
     private readonly IProperty[] _ownInputs;
     private readonly Element? _element;
+    private readonly SoundClippingViewModel? _clipping;
     private readonly CompositeDisposable _optionalEditors = [];
     private IServiceProvider _services;
     private bool _isDisposed;
@@ -37,6 +40,9 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
                 context.Accept(this);
             },
             PropertyEditorSurface.Field);
+        // The marks are those of one sound, so several elements have no such row.
+        if (target is Sound sound && this.GetService<IPropertyEditorMirror>() is null)
+            _clipping = new SoundClippingViewModel(sound, this);
         _sections = CreateSections();
         _ownInputs = [.. _contexts.SelectMany(EngineObjectPropertyViewModel.GetEngineProperties).Where(IsOwnInput)];
         foreach (IProperty property in _ownInputs) property.Edited += OnOwnInputEdited;
@@ -46,6 +52,8 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
         UpdateSections();
         foreach (IOptionalEditor editor in _contexts.OfType<IOptionalEditor>())
             _optionalEditors.Add(editor.HasContent.Skip(1).Subscribe(_ => UpdateSections()));
+        if (_clipping is not null)
+            _optionalEditors.Add(_clipping.HasContent.Skip(1).Subscribe(_ => UpdateSections()));
     }
 
     public ICoreObject Target { get; }
@@ -95,6 +103,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
             section.Dispose();
         foreach (IPropertyEditorContext context in _contexts)
             context.Dispose();
+        _clipping?.Dispose();
         _contexts.Clear();
     }
 
@@ -123,6 +132,18 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
         Sections.Update([.. _sections.Where(section => section is not FieldsSectionViewModel { Fields.Count: 0 })]);
     }
 
+    // The row that tells of clipping is below the one with the volume, which the speed shares.
+    private List<IPropertyEditorContext> WithClipping(IEnumerable<IPropertyEditorContext> fields)
+    {
+        List<IPropertyEditorContext> result = [.. fields];
+        if (_clipping is null || Target is not Sound sound) return result;
+
+        int above = result.FindLastIndex(field => EngineObjectPropertyViewModel.GetEngineProperties(field)
+            .Any(property => property == sound.Gain || property == sound.Speed));
+        if (above >= 0) result.Insert(above + 1, _clipping);
+        return result;
+    }
+
     private List<PropertySectionViewModel> CreateSections()
     {
         var sections = new List<PropertySectionViewModel>();
@@ -143,13 +164,21 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
                 _ => null,
             };
             if (shared is not null)
+            {
                 shared.AddRange(group);
-            else
-                sections.Add(new FieldsSectionViewModel(GroupName(group.First()), [.. group]));
+                continue;
+            }
+
+            // An editor with a title of its own is a section below that of its group.
+            ILookup<bool, IPropertyEditorContext> hasOwnTitle = group.ToLookup(context => context is ISectionEditorViewModel);
+            if (hasOwnTitle[false].Any())
+                sections.Add(new FieldsSectionViewModel(GroupName(group.First()), WithClipping(hasOwnTitle[false])));
+            foreach (IPropertyEditorContext titled in hasOwnTitle[true])
+                sections.Add(new FieldsSectionViewModel(null, [titled]));
         }
 
-        // What a placed scene is given comes right after which scene it is. Several placements have no values in common yet.
-        if (Target is SceneDrawable placed && this.GetService<IPropertyEditorMirror>() is null)
+        // What a placed scene is given comes right after which scene it is.
+        if (Target is IScenePlacement placed)
         {
             var inputs = new PlacedSceneInputsSectionViewModel(placed, this);
             inputs.FieldsChanged += (_, _) =>

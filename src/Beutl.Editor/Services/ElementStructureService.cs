@@ -302,6 +302,18 @@ internal sealed class ElementStructureService : IElementStructureService
         }
     }
 
+    internal static void MoveLocalKeyFrames(object root, Func<MediaTime, MediaTime> move)
+    {
+        foreach (IKeyFrame keyframe in ChildObjects.Walk(root, static obj => obj is ProjectItem)
+                     .OfType<IKeyFrameAnimation>()
+                     .Where(anim => !anim.UseGlobalClock.Value)
+                     .SelectMany(anim => anim.KeyFrames)
+                     .ToArray())
+        {
+            keyframe.KeyTime.Value = move(keyframe.KeyTime.Value);
+        }
+    }
+
     internal static bool ShiftLocalKeyFrames(object root, MediaTime delta,
         Dictionary<IKeyFrameAnimation, MediaTime>? applied = null)
     {

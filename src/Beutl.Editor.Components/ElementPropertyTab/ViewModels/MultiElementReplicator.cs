@@ -149,8 +149,8 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
             case ICollectionChangeOperation collection:
                 ReplicateCollection(operation, collection);
                 // The elements' editors follow their own keyframes, and one that is previewing an edit goes on with it when
-                // the edit adds one.
-                if (collection.Object is IPropertyAnimation) _correspondence.Invalidate();
+                // the edit adds one, or gives a placement a value for an input of its scene.
+                if (collection.Object is IPropertyAnimation || IsInputValues(collection)) _correspondence.Invalidate();
                 else TellStructureChanged();
                 break;
             case IUpdatePropertyValueOperation update:
@@ -161,6 +161,9 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
                 break;
         }
     }
+
+    private static bool IsInputValues(ICollectionChangeOperation change)
+        => change.Object is IScenePlacement && PropertyPathHelper.GetPropertyNameFromPath(change.PropertyPath) == nameof(IScenePlacement.InputValues);
 
     // After a change of what objects the elements hold.
     public void TellStructureChanged()
@@ -184,8 +187,8 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
 
         // A keyframe that moved is found where it was.
         bool movesKeyFrame = update.Object is IKeyFrame && name == nameof(IKeyFrame.KeyTime);
-        // An HTML variable being renamed is found by its previous name.
-        bool renamesHtmlVariable = update.Object is HtmlVariable && name == nameof(HtmlVariable.Name);
+        // What is found by its name, such as an HTML variable, is found by the previous one while it is renamed.
+        bool renames = MultiElementCorrespondence.IsFoundByName(update.Object) && name == nameof(CoreObject.Name);
         // Read at the first other element: while a drag runs, each other element runs the edit itself.
         bool? reachesOthers = null;
         var written = new List<Element>();
@@ -198,8 +201,8 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
 
             CoreObject? owner = movesKeyFrame
                 ? FindKeyFrame((IKeyFrame)update.Object, target, (MediaTime)update.OldValue!)
-                : renamesHtmlVariable
-                    ? FindHtmlVariable((HtmlVariable)update.Object, target, update.OldValue as string)
+                : renames
+                    ? FindByName(update.Object, target, update.OldValue as string)
                     : Find(update.Object, target);
             if (owner is null || MultiElementCorrespondence.FindProperty(owner, source) is not { } property) continue;
 
@@ -230,8 +233,8 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         // The elements that ran the edit themselves took the value too.
         if (slot == PropertyPathSlot.Value) ValueReached?.Invoke([.. written, .. RanThemselves.Except(written)]);
 
-        // A new object, a new chain, a moved keyframe, or a renamed HTML variable changes what stands where.
-        if (slot != PropertyPathSlot.Value || update.NewValue is CoreObject || update.OldValue is CoreObject || movesKeyFrame || renamesHtmlVariable)
+        // A new object, a new chain, a moved keyframe, or a new name changes what stands where.
+        if (slot != PropertyPathSlot.Value || update.NewValue is CoreObject || update.OldValue is CoreObject || movesKeyFrame || renames)
             TellStructureChanged();
 
         Invalidate(written);
@@ -278,19 +281,20 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
             .FirstOrDefault(found => found != null) as CoreObject;
     }
 
-    // The HTML variable of target that stands for the copy's variable when that had oldName.
-    private CoreObject? FindHtmlVariable(HtmlVariable variable, Element target, string? oldName)
+    // The object of target that stands for the copy's obj when that had oldName.
+    private CoreObject? FindByName(CoreObject obj, Element target, string? oldName)
     {
         if (oldName is null
-            || ((IHierarchical)variable).HierarchicalParent is not HtmlClip clip
-            || Find(clip, target) is not HtmlClip targetClip)
+            || (obj as IHierarchical)?.HierarchicalParent is not CoreObject owner
+            || owner.Properties.OfType<IListProperty>().FirstOrDefault(list => MultiElementCorrespondence.Contains(list, obj)) is not { } source
+            || Find(owner, target) is not { } targetOwner
+            || MultiElementCorrespondence.FindProperty(targetOwner, source) is not IListProperty targetList)
         {
             return null;
         }
 
-        Type type = variable.GetType();
-        return targetClip.Variables.FirstOrDefault(
-            v => v.GetType() == type && string.Equals(v.Name.Value, oldName, StringComparison.Ordinal));
+        return targetList.OfType<CoreObject>().FirstOrDefault(
+            item => item.GetType() == obj.GetType() && string.Equals(item.Name.Value, oldName, StringComparison.Ordinal));
     }
 
     private void ReplicateCollection(ChangeOperation operation, ICollectionChangeOperation collection)
@@ -624,9 +628,11 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         {
             if ((current as IHierarchical)?.HierarchicalParent is not CoreObject parent) return false;
 
-            // The keyframes of an animation show in the editor of the property it animates.
+            // The keyframes of an animation show in the editor of the property it animates, and the values that a placement
+            // gives to the inputs of its scene in fields of their own.
             if (parent is not IPropertyAnimation
-                && (HoldingProperty(parent, current) is not { } holding || !IsShown(parent, holding)))
+                && (HoldingProperty(parent, current) is not { } holding
+                    || !(IsShown(parent, holding) || ReferenceEquals(holding, (parent as IScenePlacement)?.InputValues))))
             {
                 return false;
             }

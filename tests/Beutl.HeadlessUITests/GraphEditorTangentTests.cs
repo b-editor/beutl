@@ -414,7 +414,7 @@ public class GraphEditorTangentTests
         if (keyboard && mode != "Linear")
         {
             graph.View.Focus();
-            var modifiers = mode == "EaseIn" ? RawInputModifiers.Shift : mode == "EaseOut" ? GraphScope.CommandModifier : RawInputModifiers.None;
+            var modifiers = mode == "EaseIn" ? RawInputModifiers.Shift : mode == "EaseOut" ? GraphScope.ShortcutModifier : RawInputModifiers.None;
             graph.Window.KeyPress(Key.F9, modifiers, PhysicalKey.None, null);
             graph.Window.KeyRelease(Key.F9, modifiers, PhysicalKey.None, null);
         }

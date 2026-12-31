@@ -32,11 +32,13 @@ internal sealed record AgentElementEdit(Element Element, AgentElementChange Chan
         _ => Format(AgentStrings.EditMark_ElementChanged, ElementKind.GetLabel(Element), PropertyText),
     };
 
-    private string PropertyText => Properties switch
+    private string PropertyText => JoinNames(Properties);
+
+    internal static string JoinNames(ImmutableArray<string> names) => names switch
     {
         [var only] => only,
         [var first, var second] => Format(AgentStrings.EditMark_Two, first, second),
-        [var first, ..] => Format(AgentStrings.EditMark_More, first, Properties.Length - 1),
+        [var first, ..] => Format(AgentStrings.EditMark_More, first, names.Length - 1),
         _ => "",
     };
 

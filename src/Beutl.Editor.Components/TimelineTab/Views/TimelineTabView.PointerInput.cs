@@ -106,6 +106,7 @@ public sealed partial class TimelineTabView
             Scale.Cursor = ReviewSession(viewModel)?.IsMarking.Value == true ? Cursors.Cross : Cursors.Arrow;
         }
 
+        TellClipping(viewModel, Scale.IsPointerOver ? Scale.HitTestClipping(pointerPt.Position.X, posScale.Y) : null);
         if (Scale.IsPointerOver && posScale.Y > Scale.Bounds.Height - 8)
         {
             CacheBlock[] cacheBlocks = viewModel.BufferStatus.CacheBlocks.Value;
@@ -296,6 +297,7 @@ public sealed partial class TimelineTabView
             bool command = (e.KeyModifiers & commandModifier) == commandModifier;
             bool additive = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
             bool onClip = IsOnClip(e);
+            if (!onRuler && !onClip) viewModel.ClearEditPoint();
             // The ruler keeps seeking unless the range modifier asks for a selection; empty content adds a
             // range with Shift too, which is the selection modifier a click uses.
             bool rangeGesture = onRuler ? command : command || additive || !seeks;

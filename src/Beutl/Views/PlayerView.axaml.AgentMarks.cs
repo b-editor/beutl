@@ -93,7 +93,7 @@ public partial class PlayerView
             try
             {
                 (Element Element, Point[]? Corners)[] boxes = await RenderThread.Dispatcher.InvokeAsync(
-                    () => renderer.IsDisposed ? [] : shown.Select(item => (item.Element, FindCorners(renderer, item.Drawables, frame))).ToArray());
+                    () => renderer.IsDisposed ? [] : shown.Select(item => (item.Element, PlayerViewModel.FindCorners(renderer, item.Drawables, frame))).ToArray());
                 Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 {
                     if (generation != _agentBoxesGeneration || _agentMarks is not { } marks) return;
@@ -116,20 +116,10 @@ public partial class PlayerView
         }
     }
 
-    // Around all objects of an element that are drawn. One alone keeps its own shape.
-    private static Point[]? FindCorners(SceneRenderer renderer, Drawable[] drawables, Size frame)
-    {
-        Point[][] drawn = [.. drawables.Select(drawable => FindCorners(renderer, drawable, frame)).OfType<Point[]>()];
-        if (drawn.Length <= 1) return drawn.FirstOrDefault();
-
-        Point[] points = [.. drawn.SelectMany(corners => corners)];
-        float left = points.Min(point => point.X), top = points.Min(point => point.Y);
-        float right = points.Max(point => point.X), bottom = points.Max(point => point.Y);
-        return [new(left, top), new(right, top), new(right, bottom), new(left, bottom)];
-    }
-
     private void PlaceAgentMarks()
     {
+        if (PlaceTurnMarks()) return;
+
         if (_agentMarks?.Marks.Value is not { IsEmpty: false } marks
             || DataContext is not PlayerViewModel { IsPlaybackActive: false, IsFrameOnlyView.Value: false } viewModel
             || ViewportTransform is not { } viewport || image.TransformToVisual(agentMarkOverlay) is not { } toOverlay)

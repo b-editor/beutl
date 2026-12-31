@@ -290,6 +290,82 @@ public sealed class HistoryOriginTests
         });
     }
 
+    // RunAfterEditAsync records an edit with the origin of whoever handed it over, whether it ran at once or waited,
+    // and whoever ended the session that it waited for (#6670).
+    [Test]
+    public void An_edit_run_after_a_session_is_recorded_with_the_origin_of_its_caller()
+    {
+        // Null is the user, who works in no scope.
+        HistoryOrigin?[] actors =
+        [
+            null,
+            HistoryOrigin.ForAgentTurn(Guid.NewGuid(), Guid.NewGuid()),
+            HistoryOrigin.ForExternalMcp("client", "Client"),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            foreach (HistoryOrigin? caller in actors)
+            {
+                foreach (EditWrite write in Enum.GetValues<EditWrite>())
+                {
+                    AssertEditRunAtOnce(caller, write);
+                    foreach (HistoryOrigin? drainer in actors)
+                    {
+                        foreach (SessionEnding ending in Enum.GetValues<SessionEnding>())
+                            AssertQueuedEdit(caller, write, drainer, ending);
+                    }
+                }
+            }
+        });
+    }
+
+    [Test]
+    public void A_queued_edit_that_throws_leaves_its_origin_neither_to_the_next_edit_nor_to_the_caller()
+    {
+        using var manager = new HistoryManager(_sequenceGenerator);
+        var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid());
+        var client = HistoryOrigin.ForExternalMcp("client");
+        EditSession session = manager.BeginEdit("Drag");
+        Task failing;
+        using (HistoryOriginScope.Enter(agent))
+            failing = manager.RunAfterEditAsync(() => throw new InvalidOperationException("boom"));
+        Task next = manager.RunAfterEditAsync(() => Write(manager, EditWrite.Transaction));
+
+        using (HistoryOriginScope.Enter(client))
+        {
+            session.Complete();
+            Assert.That(HistoryOriginScope.Current, Is.EqualTo(client));
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(failing.IsFaulted, Is.True);
+            Assert.That(next.IsCompletedSuccessfully, Is.True);
+            Assert.That(manager.PeekUndo()!.Origin, Is.EqualTo(HistoryOrigin.User));
+        });
+    }
+
+    [Test]
+    public void A_queued_edit_keeps_the_origin_of_a_scope_that_its_caller_has_left()
+    {
+        using var manager = new HistoryManager(_sequenceGenerator);
+        var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid(), Guid.NewGuid());
+        EditSession session = manager.BeginEdit("Drag");
+        Task queued;
+        using (HistoryOriginScope.Enter(agent))
+            queued = manager.RunAfterEditAsync(() => Write(manager, EditWrite.RecordAndCommit));
+        Assert.That(HistoryOriginScope.Current, Is.Null);
+
+        session.Complete();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(queued.IsCompletedSuccessfully, Is.True);
+            Assert.That(manager.PeekUndo()!.Origin, Is.EqualTo(agent));
+        });
+    }
+
     [Test]
     public void The_last_committed_transaction_boundary_survives_a_branched_undo()
     {
@@ -483,6 +559,126 @@ public sealed class HistoryOriginTests
         scope.Dispose();
         Assert.That(HistoryOriginScope.Current, Is.Null);
     }
+
+    private enum EditWrite
+    {
+        Transaction,
+        RecordAndCommit,
+        OwnSession
+    }
+
+    private enum SessionEnding
+    {
+        Complete,
+        Cancel,
+        Dispose,
+        // A commit of edits made outside a yielding session completes it first.
+        YieldingCommit,
+        // A BeforeMutation listener completes the session, and the transaction that fired it empties the queue.
+        ListenerFlush
+    }
+
+    private void AssertEditRunAtOnce(HistoryOrigin? caller, EditWrite write)
+    {
+        string combination = $"{Name(caller)} caller, {write}, run at once";
+        using var manager = new HistoryManager(_sequenceGenerator);
+        Task edit;
+        using (HistoryOriginScope.Enter(caller))
+        {
+            edit = manager.RunAfterEditAsync(() => Write(manager, write));
+            Assert.That(HistoryOriginScope.Current, Is.EqualTo(caller), combination);
+        }
+
+        AssertRecordedAs(manager, edit, caller, combination);
+    }
+
+    private void AssertQueuedEdit(HistoryOrigin? caller, EditWrite write, HistoryOrigin? drainer, SessionEnding ending)
+    {
+        string combination = $"{Name(caller)} caller, {write}, queue emptied by {Name(drainer)} through {ending}";
+        using var manager = new HistoryManager(_sequenceGenerator);
+        EditSession session = ending == SessionEnding.YieldingCommit
+            ? manager.BeginYieldingEdit("Drag")
+            : manager.BeginEdit("Drag");
+        using (session.Enter())
+            manager.Record(() => { }, () => { });
+
+        Task edit;
+        using (HistoryOriginScope.Enter(caller))
+            edit = manager.RunAfterEditAsync(() => Write(manager, write));
+        Assert.That(edit.IsCompleted, Is.False, combination);
+
+        using (HistoryOriginScope.Enter(drainer))
+        {
+            Assert.That(() => End(manager, session, ending), Throws.Nothing, combination);
+            Assert.That(HistoryOriginScope.Current, Is.EqualTo(drainer), combination);
+        }
+
+        AssertRecordedAs(manager, edit, caller, combination);
+    }
+
+    private static void Write(HistoryManager manager, EditWrite write)
+    {
+        switch (write)
+        {
+            case EditWrite.Transaction:
+                manager.ExecuteInTransaction(() => manager.Record(() => { }, () => { }), "Edit");
+                break;
+            case EditWrite.RecordAndCommit:
+                manager.Record(() => { }, () => { });
+                manager.Commit("Edit");
+                break;
+            case EditWrite.OwnSession:
+                using (EditSession own = manager.BeginEdit("Edit"))
+                {
+                    using (own.Enter())
+                        manager.Record(() => { }, () => { });
+                    own.Complete();
+                }
+
+                break;
+        }
+    }
+
+    private static void End(HistoryManager manager, EditSession session, SessionEnding ending)
+    {
+        switch (ending)
+        {
+            case SessionEnding.Complete:
+                session.Complete();
+                break;
+            case SessionEnding.Cancel:
+                session.Cancel();
+                break;
+            case SessionEnding.Dispose:
+                session.Dispose();
+                break;
+            case SessionEnding.YieldingCommit:
+                manager.Record(() => { }, () => { });
+                manager.Commit("Other");
+                break;
+            case SessionEnding.ListenerFlush:
+                using (manager.BeforeMutation.Subscribe(_ =>
+                       {
+                           if (session.IsOpen)
+                               session.Complete();
+                       }))
+                {
+                    manager.ExecuteInTransaction(() => manager.Record(() => { }, () => { }), "Other");
+                }
+
+                break;
+        }
+    }
+
+    private static void AssertRecordedAs(HistoryManager manager, Task edit, HistoryOrigin? caller, string combination)
+    {
+        Assert.That(edit.IsCompletedSuccessfully, Is.True, $"{combination}: {edit.Exception?.InnerException?.Message}");
+        HistoryTransaction? entry = manager.GetUndoTransactionsSnapshot()
+            .SingleOrDefault(transaction => transaction.DisplayName == "Edit");
+        Assert.That(entry?.Origin, Is.EqualTo(caller ?? HistoryOrigin.User), combination);
+    }
+
+    private static string Name(HistoryOrigin? origin) => origin?.Kind.ToString() ?? "User";
 
     private static long Commit(HistoryManager manager, string name)
     {

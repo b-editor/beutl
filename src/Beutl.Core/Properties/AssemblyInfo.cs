@@ -3,6 +3,7 @@
 [assembly: InternalsVisibleTo("Beutl")]
 [assembly: InternalsVisibleTo("Beutl.Editor")]
 [assembly: InternalsVisibleTo("Beutl.Matting")]
+[assembly: InternalsVisibleTo("Beutl.Speech")]
 [assembly: InternalsVisibleTo("Beutl.Editor.Components")]
 [assembly: InternalsVisibleTo("Beutl.UnitTests")]
 [assembly: InternalsVisibleTo("Beutl.HeadlessUITests")]

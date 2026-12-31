@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Grupla</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Tepe {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} tek başına kırpılıyor</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Karışımın tepesi {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>1 yerde kırpılma</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>{0} yerde kırpılma</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>{0} değerine düşür</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Düşür</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} ve {1} diğer</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Daralt</value>
   </data>
@@ -2232,6 +2256,84 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
   </data>
   <data name="EstimateBpmMenu" xml:space="preserve">
     <value>BPM'i tahmin et…</value>
+  </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Ses düzeyini eşitle</value>
+  </data>
+  <data name="LevelVolume_ToElement" xml:space="preserve">
+    <value>Bu öğeye eşitle</value>
+  </data>
+  <data name="LevelVolume_ToAverage" xml:space="preserve">
+    <value>Ortalamaya eşitle</value>
+  </data>
+  <data name="LevelVolume_ToValue" xml:space="preserve">
+    <value>Değer belirle…</value>
+  </data>
+  <data name="LevelVolume_Measuring" xml:space="preserve">
+    <value>Ses düzeyi ölçülüyor {0}</value>
+  </data>
+  <data name="LevelVolume_Done" xml:space="preserve">
+    <value>Ses düzeyi eşitlendi</value>
+  </data>
+  <data name="LevelVolume_DoneWithLimiter" xml:space="preserve">
+    <value>Ses düzeyi eşitlendi ({0} öğeye sınırlayıcı eklendi)</value>
+  </data>
+  <data name="LevelVolume_Skipped" xml:space="preserve">
+    <value>{0}. {1} öğe değişmedi</value>
+  </data>
+  <data name="LevelVolume_Even" xml:space="preserve">
+    <value>Ses düzeyi zaten eşit</value>
+  </data>
+  <data name="LevelVolume_Failed" xml:space="preserve">
+    <value>Ses düzeyi eşitlenemedi</value>
+  </data>
+  <data name="LevelVolume_List" xml:space="preserve">
+    <value>Liste</value>
+  </data>
+  <data name="LevelVolume_Basis" xml:space="preserve">
+    <value>Ölçüt</value>
+  </data>
+  <data name="LevelVolume_Average" xml:space="preserve">
+    <value>Ortalama</value>
+  </data>
+  <data name="LevelVolume_Value" xml:space="preserve">
+    <value>Değer</value>
+  </data>
+  <data name="LevelVolume_Element_Tip" xml:space="preserve">
+    <value>Sağ tıklanan öğeye eşitler</value>
+  </data>
+  <data name="LevelVolume_Average_Tip" xml:space="preserve">
+    <value>Seçili öğelerin ortalamasına eşitler</value>
+  </data>
+  <data name="LevelVolume_Value_Tip" xml:space="preserve">
+    <value>LUFS değerine eşitler</value>
+  </data>
+  <data name="LevelVolume_Target" xml:space="preserve">
+    <value>Hedef</value>
+  </data>
+  <data name="LevelVolume_Media" xml:space="preserve">
+    <value>Medya</value>
+  </data>
+  <data name="LevelVolume_Elements" xml:space="preserve">
+    <value>Öğe</value>
+  </data>
+  <data name="LevelVolume_Current" xml:space="preserve">
+    <value>Şu an</value>
+  </data>
+  <data name="LevelVolume_Change" xml:space="preserve">
+    <value>Değişim</value>
+  </data>
+  <data name="LevelVolume_ElementCount" xml:space="preserve">
+    <value>{0} öğe</value>
+  </data>
+  <data name="LevelVolume_AddsLimiter" xml:space="preserve">
+    <value>0 dB üzerindeki öğelere sınırlayıcı eklenir</value>
+  </data>
+  <data name="LevelVolume_Apply" xml:space="preserve">
+    <value>Uygula</value>
+  </data>
+  <data name="LevelVolume_Select" xml:space="preserve">
+    <value>Zaman çizelgesinde sesi olan iki veya daha fazla öğe seçin, ardından menülerinden Ses düzeyini eşitle’yi seçin</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Öğenin sesi çözümleniyor…</value>
@@ -4293,6 +4395,24 @@ indirilen medya burada görünür.</value>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>En boy oranları</value>
   </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>{0} düğmelerinin ve metinlerinin kapattığı alanı, reklam yönergelerine göre karartır.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>9:16 sahneler için</value>
+  </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>Kılavuz rengi</value>
   </data>
@@ -4695,6 +4815,51 @@ indirilen medya burada görünür.</value>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Medya kaydırması {0}</value>
   </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Önceki Düzenleme Noktası</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Sonraki Düzenleme Noktası</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Düzenleme Noktasının Çevresini Oynat</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Düzenleme Noktasının Seçimini Kaldır</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Medyanın başına ulaşıldı</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Medyanın sonuna ulaşıldı</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Daha fazla kısaltılamaz</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Bitişik öğe sınırlıyor</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Sahnenin başına ulaşıldı</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Bağlı bir öğe kilitli</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>Bitişik öğe kilitli</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>Görüntüden {0} önce</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>Görüntüden {0} sonra</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>Sesten {0} önce</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>Sesten {0} sonra</value>
+  </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Projeler</value>
   </data>
@@ -5006,5 +5171,107 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>Aramayı temizle</value>
+  </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>Döküm</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>Yazıya dök</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>Yeniden yazıya dök</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>Dolgu sözcükler</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>“Iıı” gibi olanların tümünü seçer. Dışarıda bırakmak için bir sözcüğe basın.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>Sessizlikler</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>Tüm uzun sessizlikleri seçer. Silinenden 0,3 saniye kalır.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>Silinen sözcükleri göster</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>Metni kopyala</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>Düzelt</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>Yanlış duyulan metni değiştirir. Görüntü ve ses aynı kalır.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>Sözcükleri görüntüsü ve sesiyle siler, arkasını öne çeker.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>Geri getir</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Bu sözcükler buraya geri getirilemiyor. Bunun yerine Geri Al’ı kullanın.</value>
+  </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Altyazı ekle</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Her cümle için bir metin ekler. Sonradan sözcük siler veya düzeltirseniz altyazılar da değişir.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Altyazı şablonu</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Yazıya dökülecek katmanlar</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0} sn</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0} yer</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>Öğe kilitli</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>Yazıya dökülüyor: %{0}</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>Henüz yazıya dökülmedi: {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>Döküm yok</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>Japonca konuşmayı bu bilgisayarda yazıya döker.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>Önce modeller indirilir (yaklaşık {0} MB).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>Modeller indiriliyor</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>Modeller indirilemedi</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>Ağ bağlantısını denetleyip yeniden deneyin.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>Ses yok</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>Zaman çizelgesine sesli bir video veya ses dosyası ekleyin.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>Kullanılamıyor</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>Bu tür bir bilgisayarda döküm yapılamaz.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>Yazıya dökme başarısız oldu. Ayrıntılar için günlüğe bakın.</value>
   </data>
 </root>

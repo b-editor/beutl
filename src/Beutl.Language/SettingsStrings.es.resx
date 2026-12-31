@@ -351,6 +351,12 @@
     <value>Evita que los elementos de la línea de tiempo se redimensionen más allá de la duración original del medio</value>
     <comment />
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>Umbral de las marcas de saturación (dB)</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>La línea de tiempo marca en rojo dónde el sonido supera 0 dB en más de este valor.</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>Mostrar miniaturas en la línea de tiempo de forma predeterminada</value>
     <comment />
@@ -844,6 +850,12 @@
   </data>
   <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
     <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install.</value>
+  </data>
+  <data name="AiAgents_FootageEditingSkill" xml:space="preserve">
+    <value>Footage editing skill</value>
+  </data>
+  <data name="AiAgents_FootageEditingSkill_Description" xml:space="preserve">
+    <value>Adds guidance on editing shot footage, such as dialogue scenes, interviews and vlogs, to the Agent tab and to the skills you install.</value>
   </data>
   <data name="AiAgents_Reinstall" xml:space="preserve">
     <value>Reinstalar</value>

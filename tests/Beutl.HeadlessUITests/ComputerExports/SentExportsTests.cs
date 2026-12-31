@@ -4,6 +4,7 @@ using Avalonia.Headless.NUnit;
 using Beutl.Audio;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
+using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Media;
@@ -47,6 +48,135 @@ public sealed class SentExportsTests
         Assert.That(File.ReadAllText(Path.Combine(Destination, names[2])), Is.EqualTo("0002.parts"));
     }
 
+    [AvaloniaTest]
+    [TestCase("frame.parts", "_0", "frame_0.parts")]
+    [TestCase("frame.parts", "-0001", "frame-0001.parts")]
+    [TestCase("frame.parts", ".02", "frame.02.parts")]
+    [TestCase("frame.parts", " 3", "frame 3.parts")]
+    [TestCase("2026.parts", "0004", "20260004.parts")]
+    public async Task A_sequence_of_one_keeps_its_number(string requested, string suffix, string numbered)
+    {
+        await using AppWithComputers app = await AppWithComputers.StartAsync();
+        var encoder = new FrameEncoder { PartCount = 1, PartName = (stem, _) => $"{stem}{suffix}.parts" };
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+        Directory.CreateDirectory(Destination);
+        string original = Path.Combine(Destination, requested);
+        File.WriteAllText(original, "earlier");
+
+        SentExport export = app.Exports.Start(await CreateRequestAsync(studio, encoder, requested));
+        (string file, long bytes) = await export.Completion.WaitAsync(TestLimits.Hang);
+
+        Assert.That(File.ReadAllText(original), Is.EqualTo("earlier"));
+        Assert.That((file, bytes), Is.EqualTo((Path.Combine(Destination, numbered), 10)));
+        Assert.That(File.ReadAllText(file), Is.EqualTo(numbered[^10..]));
+    }
+
+    // The other computer names the files of a sequence after the name that it has cleaned up for its own system. Whatever that takes
+    // out of the name that was asked for, they arrive under the names that an export on this computer gives, and neither the file of
+    // that name nor one of the sequence that the cleaned name stands for is changed.
+    [AvaloniaTest]
+    public async Task A_numbered_result_gets_the_name_that_an_export_here_gives()
+    {
+        await using AppWithComputers app = await AppWithComputers.StartAsync();
+        bool asOnWindows = false;
+        var there = new FrameEncoder
+        {
+            PartName = (stem, i) =>
+            {
+                // The other computer is this one, so its name is cleaned up again where it has to stand for a Windows computer.
+                if (asOnWindows) stem = Path.GetFileNameWithoutExtension(CleanUpAsOnWindows(stem + ".parts"));
+                return $"{stem}_{i:0000}.parts";
+            },
+        };
+        LinkedComputer studio = await app.AddAsync("Studio PC", there);
+        SentExportRequest request = await CreateRequestAsync(studio, there, "frame.parts");
+        var scene = new Scene(64, 36, "here") { Duration = { Value = MediaTime.FromSeconds(0.1) } };
+        // Each name, with the start of the names of the sequence that a computer which cleans it up may write.
+        (string Name, string Neighbour)[] names =
+        [
+            ("frame.parts", "frame"),
+            (" frame.parts", "frame"),
+            ("frame .parts", "frame"),
+            ("frame..parts", "frame"),
+            ("fr\u0001ame.parts", "frame"),
+            ("\u0001.parts", ""),
+            ("?.parts", ""),
+            ("what?.parts", "what"),
+            ("? frame.parts", "frame"),
+            ("a<b>c:d\"e|f*g\\h.parts", "abcdefgh"),
+        ];
+        // Windows cannot have the files of some of these names, which are left out there.
+        var combinations =
+            from isWindows in (bool[])[false, true]
+            from count in (int[])[1, 3]
+            from entry in names
+            where !OperatingSystem.IsWindows() || entry.Name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+            select (isWindows, count, entry.Name, entry.Neighbour);
+        using (Assert.EnterMultipleScope())
+        {
+            foreach ((int index, (bool isWindows, int count, string name, string neighbour)) in combinations.Index())
+            {
+                string combination =
+                    $"'{name.Replace("\u0001", "\\u0001")}', {count} file(s), named {(isWindows ? "as on Windows" : "as on this computer")}";
+                var job = new ExportJob(scene, TestShell.FontManager, TestShell.Decoders) { FrameRate = new Rational(30, 1), SampleRate = 44100 };
+                string here = Directory.CreateDirectory(Path.Combine(_folder, "here", $"{index}")).FullName;
+                ExportJobResult local = await job.RunAsync(new FrameEncoder { PartCount = count }, Path.Combine(here, name), CancellationToken.None);
+                string[] expected = [.. local.PublishedFiles.Select(path => Path.GetFileName(path))];
+
+                string folder = Directory.CreateDirectory(Path.Combine(Destination, $"{index}")).FullName;
+                int neighbours = neighbour == Path.GetFileNameWithoutExtension(name) ? 0 : count;
+                string[] kept = [name, .. Enumerable.Range(0, neighbours).Select(i => $"{neighbour}_{i:0000}.parts")];
+                foreach (string file in kept) File.WriteAllText(Path.Combine(folder, file), "earlier");
+
+                (asOnWindows, there.PartCount) = (isWindows, count);
+                SentExport export = app.Exports.Start(request with
+                {
+                    Output = Guid.NewGuid(),
+                    Destination = Path.Combine(folder, name),
+                    Settings = request.Settings with { FileName = name },
+                });
+                (string First, long Bytes) result = default;
+                Exception? failure = null;
+                try
+                {
+                    result = await export.Completion.WaitAsync(TestLimits.Hang);
+                }
+                catch (SentExportException ex)
+                {
+                    failure = ex;
+                }
+
+                Assert.That(failure, Is.Null, combination);
+                Assert.That(result, Is.EqualTo((Path.Combine(folder, expected[0]), 10L * count)), combination);
+                Assert.That(
+                    Directory.GetFiles(folder).Select(path => $"{Path.GetFileName(path)}: {File.ReadAllText(path)}"),
+                    Is.EquivalentTo((string[])[.. kept.Select(file => $"{file}: earlier"), .. expected.Select((file, i) => $"{file}: {i:0000}.parts")]),
+                    combination);
+            }
+        }
+    }
+
+    // What a Windows computer makes of a name before it hands it to its encoder.
+    private static string CleanUpAsOnWindows(string name)
+        => string.Concat(name.Where(c => !char.IsControl(c) && !"<>:\"/\\|?*".Contains(c))).Trim().TrimEnd('.');
+
+    [AvaloniaTest]
+    [TestCase("frame2.parts")]
+    [TestCase("other_0.parts")]
+    [TestCase("frame2_0.other")]
+    public async Task Any_other_single_file_goes_to_the_requested_path(string name)
+    {
+        await using AppWithComputers app = await AppWithComputers.StartAsync();
+        var encoder = new FrameEncoder { PartCount = 1, PartName = (_, _) => name };
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+
+        SentExport export = app.Exports.Start(await CreateRequestAsync(studio, encoder, "frame2.parts"));
+        (string file, long bytes) = await export.Completion.WaitAsync(TestLimits.Hang);
+
+        Assert.That((file, bytes), Is.EqualTo((Path.Combine(Destination, "frame2.parts"), 10)));
+        Assert.That(File.ReadAllText(file), Is.EqualTo(name[^10..]));
+    }
+
     // As when this one is away from home: neither has an address for the other one, and they find each other with WebRTC.
     [AvaloniaTest]
     public async Task A_computer_in_another_network_makes_the_export()
@@ -68,6 +198,21 @@ public sealed class SentExportsTests
 
         Assert.That(bytes, Is.Positive.And.EqualTo(new FileInfo(file).Length));
         Assert.That(studio.Contents.Contains(await ContentHashes.ComputeAsync(Media, CancellationToken.None)), Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task It_says_how_loud_the_sound_came_out()
+    {
+        await using AppWithComputers app = await AppWithComputers.StartAsync();
+        var encoder = new FrameEncoder();
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+        SentExportRequest request = await CreateRequestAsync(studio, encoder, "song.samples");
+
+        SentExport export = app.Exports.Start(request with { Settings = request.Settings with { Loudness = new LoudnessTarget(-20) } });
+        await export.Completion.WaitAsync(TestLimits.Hang);
+
+        Assert.That(export.Loudness, Is.EqualTo(-20).Within(0.3));
+        Assert.That(OutputResult.FromJson(export.Info.Result)?.Loudness, Is.EqualTo(export.Loudness));
     }
 
     // As with an export on this computer, nothing is left half new.

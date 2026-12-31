@@ -154,6 +154,14 @@ public sealed class RemoteRelayClientTests
         _ = third.Start();
 
         Assert.That(await ended.WaitAsync(s_timeout), Is.Null);
+        var arrived = RemotePair.NewSource<RemoteRelayTransport>();
+        phone.TransportOpened += transport => arrived.TrySetResult(transport);
+        // SendAsync sends the close of an earlier connection before it reads ordinary messages,
+        // so a frame that has reached the phone proves the close was dequeued before third ends.
+        RemoteRelayTransport later = third.Open(phoneKey.PublicKey.Fingerprint);
+        await later.SendAsync("after", default);
+        await arrived.Task.WaitAsync(s_timeout);
+        await later.DisposeAsync();
         await third.DisposeAsync();
         Assert.That(third.LostConnections, Is.Empty);
     }

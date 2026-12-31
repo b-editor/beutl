@@ -12,12 +12,13 @@ using Beutl.Configuration;
 
 namespace Beutl.Controls;
 
-[PseudoClasses(ShuttlingClass, CompactClass, TinyClass, EditingClass, FrameOnlyClass, RevealedClass)]
+[PseudoClasses(ShuttlingClass, CompactClass, TinyClass, EditingClass, FrameOnlyClass, RevealedClass, CoveredClass)]
 public partial class Player : RangeBase
 {
     private const string ShuttlingClass = ":shuttling";
     private const string CompactClass = ":compact";
     private const string TinyClass = ":tiny";
+    private const string CoveredClass = ":covered";
 
     // While the current time is being edited, in a box wider than the time it replaces.
     private const string EditingClass = ":editing";
@@ -71,6 +72,13 @@ public partial class Player : RangeBase
     /// <summary>Gets or sets the controls at the trailing end of the footer, beside the transport buttons.</summary>
     [GeneratedStyledProperty]
     public partial object? FooterRightContent { get; set; }
+
+    /// <summary>
+    /// Gets or sets the controls that take the place of the seek bar and the footer. They get the room of those, which keep
+    /// their height, so the frame above does not move. Null for the footer itself.
+    /// </summary>
+    [GeneratedStyledProperty]
+    public partial object? FooterCover { get; set; }
 
     /// <summary>Gets or sets the shuttle's rate, such as 2×, shown beside the time. Null while there is none to show.</summary>
     [GeneratedStyledProperty]
@@ -174,6 +182,10 @@ public partial class Player : RangeBase
         if (change.Property == PlaybackRateTextProperty)
         {
             PseudoClasses.Set(ShuttlingClass, !string.IsNullOrEmpty(change.GetNewValue<string?>()));
+        }
+        else if (change.Property == FooterCoverProperty)
+        {
+            PseudoClasses.Set(CoveredClass, change.NewValue is not null);
         }
         else if (change.Property == IsFrameOnlyProperty)
         {

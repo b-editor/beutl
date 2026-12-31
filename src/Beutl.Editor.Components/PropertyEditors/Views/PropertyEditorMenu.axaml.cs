@@ -12,7 +12,6 @@ using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.LutLibrary;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -84,9 +83,11 @@ public sealed partial class PropertyEditorMenu : UserControl
     private FAMenuFlyoutItem? deleteSceneInputItem;
     private FAMenuFlyoutSeparator? fieldResetSeparator;
     private FAMenuFlyoutItem? revertToSceneValueItem;
-    private FAMenuFlyoutSeparator? htmlVariableSeparator;
-    private FAMenuFlyoutItem? renameHtmlVariableItem;
-    private FAMenuFlyoutItem? deleteHtmlVariableItem;
+    private FAMenuFlyoutSeparator? namedValueSeparator;
+    private FAMenuFlyoutItem? renameNamedValueItem;
+    private FAMenuFlyoutItem? moveNamedValueUpItem;
+    private FAMenuFlyoutItem? moveNamedValueDownItem;
+    private FAMenuFlyoutItem? deleteNamedValueItem;
     private FAMenuFlyoutSeparator? markerSeparator;
     private FAMenuFlyoutItem? addMarkerItem;
     private FAMenuFlyoutSeparator? copyPropertyPathSeparator;
@@ -474,23 +475,39 @@ public sealed partial class PropertyEditorMenu : UserControl
         };
         deleteSceneInputItem.Click += DeleteSceneInput_Click;
 
-        htmlVariableSeparator = new FAMenuFlyoutSeparator { Name = nameof(htmlVariableSeparator), IsVisible = false };
-        renameHtmlVariableItem = new FAMenuFlyoutItem
+        namedValueSeparator = new FAMenuFlyoutSeparator { Name = nameof(namedValueSeparator), IsVisible = false };
+        renameNamedValueItem = new FAMenuFlyoutItem
         {
-            Name = nameof(renameHtmlVariableItem),
+            Name = nameof(renameNamedValueItem),
             IsVisible = false,
             Text = Strings.Rename
         };
-        renameHtmlVariableItem.Click += RenameHtmlVariable_Click;
+        renameNamedValueItem.Click += RenameNamedValue_Click;
 
-        deleteHtmlVariableItem = new FAMenuFlyoutItem
+        moveNamedValueUpItem = new FAMenuFlyoutItem
         {
-            Name = nameof(deleteHtmlVariableItem),
+            Name = nameof(moveNamedValueUpItem),
+            IsVisible = false,
+            Text = Strings.ColorPalette_MoveUp
+        };
+        moveNamedValueUpItem.Click += (_, _) => NamedValueCommands?.Move(-1);
+
+        moveNamedValueDownItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(moveNamedValueDownItem),
+            IsVisible = false,
+            Text = Strings.ColorPalette_MoveDown
+        };
+        moveNamedValueDownItem.Click += (_, _) => NamedValueCommands?.Move(1);
+
+        deleteNamedValueItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(deleteNamedValueItem),
             IsVisible = false,
             Text = Strings.Delete,
             IconSource = new FluentIconSource { Icon = Icon.Delete }
         };
-        deleteHtmlVariableItem.Click += DeleteHtmlVariable_Click;
+        deleteNamedValueItem.Click += DeleteNamedValue_Click;
 
         markerSeparator = new FAMenuFlyoutSeparator { Name = nameof(markerSeparator), IsVisible = false };
         addMarkerItem = new FAMenuFlyoutItem
@@ -556,9 +573,11 @@ public sealed partial class PropertyEditorMenu : UserControl
         MenuFlyout.Items.Add(showConnectedPropertiesItem);
         MenuFlyout.Items.Add(renameSceneInputItem);
         MenuFlyout.Items.Add(deleteSceneInputItem);
-        MenuFlyout.Items.Add(htmlVariableSeparator);
-        MenuFlyout.Items.Add(renameHtmlVariableItem);
-        MenuFlyout.Items.Add(deleteHtmlVariableItem);
+        MenuFlyout.Items.Add(namedValueSeparator);
+        MenuFlyout.Items.Add(renameNamedValueItem);
+        MenuFlyout.Items.Add(moveNamedValueUpItem);
+        MenuFlyout.Items.Add(moveNamedValueDownItem);
+        MenuFlyout.Items.Add(deleteNamedValueItem);
         MenuFlyout.Items.Add(markerSeparator);
         MenuFlyout.Items.Add(addMarkerItem);
         MenuFlyout.Items.Add(copyPropertyPathSeparator);
@@ -806,7 +825,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             RefreshMarkerItems(menu);
         RefreshLutFoldersMenu();
         RefreshSceneInputMenu();
-        RefreshHtmlVariableMenu();
+        RefreshNamedValueMenu();
         _deinterlaceProbeVersion++;
         if (deinterlaceStatusItem is not null)
             deinterlaceStatusItem.IsVisible = false;
@@ -1059,7 +1078,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         renameSceneInputItem!.IsVisible = isSceneInput;
         deleteSceneInputItem!.IsVisible = isSceneInput;
 
-        RefreshHtmlVariableMenu(own);
+        RefreshNamedValueMenu(own);
 
         // Nothing can refer to a value that is not in the project.
         bool canReferTo = engineProperty is null || !SceneInputValue.IsDraft(engineProperty);
@@ -1326,38 +1345,39 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private void DeleteSceneInput_Click(object? sender, RoutedEventArgs e) => SceneInputCommands?.Delete();
 
-    private static IHtmlVariableCommands? HtmlVariableCommandsOf(PropertyEditorViewModel? own)
-        => own is { IsDisposed: false, EngineProperties: [var first] }
-           && first.GetOwnerObject() is HtmlVariable
-            ? own.GetService<IHtmlVariableCommands>()
+    internal static INamedValueCommands? NamedValueCommandsOf(PropertyEditorViewModel? own)
+        => own is { IsDisposed: false, EngineProperties: [var first] } && own.GetService<INamedValueCommands>() is { } commands
+           && ReferenceEquals(first.GetOwnerObject(), commands.Target)
+            ? commands
             : null;
 
-    private void RefreshHtmlVariableMenu()
-        => RefreshHtmlVariableMenu(DataContext is PropertyEditorViewModel model ? RowEditor(model) : null);
+    private void RefreshNamedValueMenu()
+        => RefreshNamedValueMenu(DataContext is PropertyEditorViewModel model ? RowEditor(model) : null);
 
-    private void RefreshHtmlVariableMenu(PropertyEditorViewModel? own)
+    private void RefreshNamedValueMenu(PropertyEditorViewModel? own)
     {
         if (!_menuInitialized) return;
 
-        IHtmlVariableCommands? htmlVarCommands = HtmlVariableCommandsOf(own);
-        bool canRenameHtmlVar = htmlVarCommands?.CanRename == true;
-        bool canDeleteHtmlVar = htmlVarCommands?.CanDelete == true;
-        htmlVariableSeparator!.IsVisible = canRenameHtmlVar || canDeleteHtmlVar;
-        renameHtmlVariableItem!.IsVisible = canRenameHtmlVar;
-        deleteHtmlVariableItem!.IsVisible = canDeleteHtmlVar;
+        INamedValueCommands? commands = NamedValueCommandsOf(own);
+        renameNamedValueItem!.IsVisible = commands?.CanRename == true;
+        moveNamedValueUpItem!.IsVisible = commands?.CanMove(-1) == true;
+        moveNamedValueDownItem!.IsVisible = commands?.CanMove(1) == true;
+        deleteNamedValueItem!.IsVisible = commands?.CanDelete == true;
+        namedValueSeparator!.IsVisible = renameNamedValueItem.IsVisible || moveNamedValueUpItem.IsVisible
+            || moveNamedValueDownItem.IsVisible || deleteNamedValueItem.IsVisible;
     }
 
-    private IHtmlVariableCommands? HtmlVariableCommands
-        => DataContext is PropertyEditorViewModel model ? HtmlVariableCommandsOf(RowEditor(model)) : null;
+    private INamedValueCommands? NamedValueCommands
+        => DataContext is PropertyEditorViewModel model ? NamedValueCommandsOf(RowEditor(model)) : null;
 
-    private void RenameHtmlVariable_Click(object? sender, RoutedEventArgs e)
+    private void RenameNamedValue_Click(object? sender, RoutedEventArgs e)
     {
-        if (HtmlVariableCommands is { CanRename: true } commands) ShowRename(commands.Name, commands.Rename);
+        if (NamedValueCommands is { CanRename: true } commands) NamedValueRename.Show(commands, WindowAnchor);
     }
 
-    private void DeleteHtmlVariable_Click(object? sender, RoutedEventArgs e)
+    private void DeleteNamedValue_Click(object? sender, RoutedEventArgs e)
     {
-        if (HtmlVariableCommands is { CanDelete: true } commands)
+        if (NamedValueCommands is { CanDelete: true } commands)
             commands.Delete();
     }
 

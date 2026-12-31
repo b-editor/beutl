@@ -48,6 +48,7 @@
                                BufferStart="{Binding BufferStatus.Start.Value}"
                                CacheBlockBrush="{DynamicResource SuccessBrush}"
                                CacheBlocks="{Binding BufferStatus.CacheBlocks.Value}"
+                               ClippingBrush="{DynamicResource ErrorBrush}"
                                ContextRequested="Scale_ContextRequested"
                                EndingBarBrush="{DynamicResource ErrorBrush}"
                                EndingBarMargin="{CompiledBinding EndingBarMargin.Value}"
@@ -64,6 +65,7 @@
                                SeekBarMargin="{CompiledBinding SeekBarMargin.Value}"
                                StartingBarBrush="{DynamicResource ErrorBrush}"
                                StartingBarMargin="{CompiledBinding StartingBarMargin.Value}"
+                               TurnBrush="{DynamicResource AgentBrush}"
                                TickBrush="{DynamicResource LineStrongBrush}"
                                TimeDisplayFormat="{CompiledBinding TimeDisplayFormat.Value}"
                                Offset="{Binding #ContentScroll.Offset, Mode=OneWay}">
@@ -400,12 +402,14 @@
                                      ReadoutBackground="{DynamicResource SurfacePopupBrush}"
                                      ReadoutBorderBrush="{DynamicResource LineOutlineBrush}"
                                      ReadoutForeground="{DynamicResource TextPrimaryBrush}"
+                                     ReadoutStopBrush="{DynamicResource ErrorBrush}"
                                      SeekBarBrush="{DynamicResource BeutlSelectionIndicatorBrush}"
                                      SeekBarMargin="{CompiledBinding SeekBarMargin.Value}"
                                      SnapBarBrush="{DynamicResource AccentBrush}"
                                      SnapBarPosition="{CompiledBinding SnapBarPosition.Value}"
                                      StartingBarBrush="{DynamicResource ErrorBrush}"
                                      StartingBarMargin="{CompiledBinding StartingBarMargin.Value}"
+                                     TurnBrush="{DynamicResource AgentBrush}"
                                      Viewport="{Binding #ContentScroll.Viewport, Mode=OneWay}"
                                      ZIndex="6"
                                      Offset="{Binding #ContentScroll.Offset, Mode=OneWay}" />
@@ -428,5 +432,10 @@
                                     Grid.Column="2"
                                     Margin="12,0,12,20"
                                     VerticalAlignment="Bottom" />
+        <local:TimelineNoticeCard x:Name="noticeCard"
+                                  Grid.Row="1"
+                                  Grid.Column="2"
+                                  Margin="12,0,12,20"
+                                  VerticalAlignment="Bottom" />
     </Grid>
 </UserControl>

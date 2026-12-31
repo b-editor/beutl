@@ -2,8 +2,10 @@
 
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PreviewSettingsTab.Models;
 
 using Reactive.Bindings;
+using PixelSize = Beutl.Media.PixelSize;
 
 namespace Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 
@@ -13,7 +15,8 @@ public sealed class PreviewGuideSettingsViewModel : IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
 
-    public PreviewGuideSettingsViewModel(EditorConfig config)
+    // Without the size of a scene, as in the settings, no guide is unavailable.
+    public PreviewGuideSettingsViewModel(EditorConfig config, IObservable<PixelSize>? frameSize = null)
     {
         IsEnabled = SettingBinding.Bind(config.IsPreviewGuideEnabled, _disposables);
 
@@ -26,6 +29,9 @@ public sealed class PreviewGuideSettingsViewModel : IDisposable
             new(config, PreviewGuideKinds.Diagonals, Strings.PreviewGuide_Diagonals),
             new(config, PreviewGuideKinds.CustomGrid, Strings.PreviewGuide_CustomGrid),
             new(config, PreviewGuideKinds.AspectRatio, Strings.PreviewGuide_AspectRatio),
+            .. AppSafeArea.All.Select(area => new PreviewGuideKindItem(
+                config, area.Kind, area.DisplayName, frameSize?.Select(size => AppSafeArea.Fits(size.Width, size.Height)),
+                string.Format(CultureInfo.CurrentCulture, Strings.PreviewGuide_AppSafeArea_Tip, area.DisplayName))),
         ];
         foreach (PreviewGuideKindItem item in Kinds)
         {
@@ -116,10 +122,16 @@ public sealed class PreviewGuideKindItem : IDisposable
 {
     private readonly IDisposable _subscription;
 
-    internal PreviewGuideKindItem(EditorConfig config, PreviewGuideKinds kind, string displayName)
+    internal PreviewGuideKindItem(
+        EditorConfig config, PreviewGuideKinds kind, string displayName,
+        IObservable<bool>? isAvailable = null, string? description = null)
     {
         Kind = kind;
         DisplayName = displayName;
+        IsAvailable = (isAvailable ?? Observable.Return(true)).ToReadOnlyReactivePropertySlim(true);
+        ToolTip = IsAvailable
+            .Select(available => available ? description : Strings.PreviewGuide_AppSafeArea_Unavailable)
+            .ToReadOnlyReactivePropertySlim();
         IsChecked = config.PreviewGuideKinds.GetObservable()
             .Select(kinds => kinds.HasFlag(kind))
             .ToReactiveProperty();
@@ -136,10 +148,17 @@ public sealed class PreviewGuideKindItem : IDisposable
 
     public ReactiveProperty<bool> IsChecked { get; }
 
+    // Whether the guide says anything about the scene.
+    public IReadOnlyReactiveProperty<bool> IsAvailable { get; }
+
+    public IReadOnlyReactiveProperty<string?> ToolTip { get; }
+
     public void Dispose()
     {
         _subscription.Dispose();
         IsChecked.Dispose();
+        ToolTip.Dispose();
+        IsAvailable.Dispose();
     }
 }
 

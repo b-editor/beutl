@@ -143,6 +143,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>Cancelar a escolha</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>Corrigir recorte</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>Remover correções com pincel</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>Cancelar pincel</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Colar quadro-chave</value>
   </data>
@@ -272,6 +281,12 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>Alterar duração da transição</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>Baixar volume</value>
+  </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Igualar volume</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Alterar matte de faixa</value>
   </data>
@@ -289,5 +304,23 @@
   </data>
   <data name="AddTransform" xml:space="preserve">
     <value>Adicionar transformação</value>
+  </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>Transcrever novamente</value>
+  </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>Adicionar legendas</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>Alterar modelo de legenda</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>Excluir palavras</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>Restaurar palavras</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>Corrigir palavras</value>
   </data>
 </root>

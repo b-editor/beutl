@@ -21,6 +21,7 @@
     <InternalsVisibleTo Include="Beutl.Extensions.FFmpeg" />
     <InternalsVisibleTo Include="Beutl.Html" />
     <InternalsVisibleTo Include="Beutl.Matting" />
+    <InternalsVisibleTo Include="Beutl.Speech" />
     <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
   </ItemGroup>
 

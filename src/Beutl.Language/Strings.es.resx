@@ -1184,6 +1184,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Agrupar</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Pico {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} satura por sí solo</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Pico de la mezcla {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Satura en 1 punto</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Satura en {0} puntos</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Bajar a {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Bajar</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} y {1} más</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Contraer</value>
   </data>
@@ -2035,6 +2059,84 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="EstimateBpmMenu" xml:space="preserve">
     <value>Estimar BPM…</value>
+  </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Igualar volumen</value>
+  </data>
+  <data name="LevelVolume_ToElement" xml:space="preserve">
+    <value>Igualar a este elemento</value>
+  </data>
+  <data name="LevelVolume_ToAverage" xml:space="preserve">
+    <value>Igualar al promedio</value>
+  </data>
+  <data name="LevelVolume_ToValue" xml:space="preserve">
+    <value>Definir un valor…</value>
+  </data>
+  <data name="LevelVolume_Measuring" xml:space="preserve">
+    <value>Midiendo el volumen {0}</value>
+  </data>
+  <data name="LevelVolume_Done" xml:space="preserve">
+    <value>Volumen igualado</value>
+  </data>
+  <data name="LevelVolume_DoneWithLimiter" xml:space="preserve">
+    <value>Volumen igualado (limitador añadido a {0})</value>
+  </data>
+  <data name="LevelVolume_Skipped" xml:space="preserve">
+    <value>{0}. {1} sin cambios</value>
+  </data>
+  <data name="LevelVolume_Even" xml:space="preserve">
+    <value>El volumen ya está igualado</value>
+  </data>
+  <data name="LevelVolume_Failed" xml:space="preserve">
+    <value>No se pudo igualar el volumen</value>
+  </data>
+  <data name="LevelVolume_List" xml:space="preserve">
+    <value>Lista</value>
+  </data>
+  <data name="LevelVolume_Basis" xml:space="preserve">
+    <value>Igualar a</value>
+  </data>
+  <data name="LevelVolume_Average" xml:space="preserve">
+    <value>Promedio</value>
+  </data>
+  <data name="LevelVolume_Value" xml:space="preserve">
+    <value>Valor</value>
+  </data>
+  <data name="LevelVolume_Element_Tip" xml:space="preserve">
+    <value>Igualar al elemento en el que se hizo clic derecho</value>
+  </data>
+  <data name="LevelVolume_Average_Tip" xml:space="preserve">
+    <value>Igualar al promedio de los elementos seleccionados</value>
+  </data>
+  <data name="LevelVolume_Value_Tip" xml:space="preserve">
+    <value>Igualar a un valor en LUFS</value>
+  </data>
+  <data name="LevelVolume_Target" xml:space="preserve">
+    <value>Objetivo</value>
+  </data>
+  <data name="LevelVolume_Media" xml:space="preserve">
+    <value>Medio</value>
+  </data>
+  <data name="LevelVolume_Elements" xml:space="preserve">
+    <value>Elemento</value>
+  </data>
+  <data name="LevelVolume_Current" xml:space="preserve">
+    <value>Actual</value>
+  </data>
+  <data name="LevelVolume_Change" xml:space="preserve">
+    <value>Cambio</value>
+  </data>
+  <data name="LevelVolume_ElementCount" xml:space="preserve">
+    <value>{0} elementos</value>
+  </data>
+  <data name="LevelVolume_AddsLimiter" xml:space="preserve">
+    <value>Se añade un limitador a los elementos que superan 0 dB</value>
+  </data>
+  <data name="LevelVolume_Apply" xml:space="preserve">
+    <value>Aplicar</value>
+  </data>
+  <data name="LevelVolume_Select" xml:space="preserve">
+    <value>Seleccione dos o más elementos con sonido en la línea de tiempo y elija Igualar volumen en su menú</value>
   </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Analizando el audio del elemento…</value>
@@ -4291,6 +4393,24 @@ cuando el registro del historial está activado.</value>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>Relaciones de aspecto</value>
   </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>Oscurece lo que tapan los botones y textos de {0}, según sus especificaciones para anuncios.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>Para escenas en 9:16</value>
+  </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>Color de las guías</value>
   </data>
@@ -4696,6 +4816,51 @@ cuando el registro del historial está activado.</value>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Desfase del medio {0}</value>
   </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Punto de edición anterior</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Punto de edición siguiente</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Reproducir alrededor del punto de edición</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Anular la selección del punto de edición</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Se alcanzó el inicio del medio</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Se alcanzó el final del medio</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>No se puede acortar más</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Limitado por el elemento contiguo</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Se alcanzó el inicio de la escena</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Un elemento vinculado está bloqueado</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>El elemento contiguo está bloqueado</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>{0} antes que la imagen</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>{0} después que la imagen</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>{0} antes que el sonido</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>{0} después que el sonido</value>
+  </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Proyectos</value>
   </data>
@@ -5007,5 +5172,107 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>Borrar la búsqueda</value>
+  </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>Transcripción</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>Transcribir</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>Volver a transcribir</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>Muletillas</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>Selecciona todas, como «eh». Pulse una para excluirla.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>Silencios</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>Selecciona todos los silencios largos. Al eliminar uno quedan 0,3 segundos.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>Mostrar palabras eliminadas</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>Copiar texto</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>Corregir</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>Cambia el texto donde se entendió mal. La imagen y el sonido no cambian.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>Elimina las palabras con su imagen y sonido, y adelanta lo que sigue.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>Restaurar</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Estas palabras no se pueden restaurar aquí. Use Deshacer en su lugar.</value>
+  </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Añadir subtítulos</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Añade un texto por cada frase. Si después elimina o corrige palabras, los subtítulos cambian con ellas.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Plantilla de subtítulos</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Capas que se transcriben</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0} s</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0} lugares</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>El elemento está bloqueado</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>Transcribiendo {0} %</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>Aún sin transcribir: {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>Sin transcripción</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>Transcribe el habla en japonés en este equipo.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>Primero se descargan los modelos (unos {0} MB).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>Descargando los modelos</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>No se pudieron descargar los modelos</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>Compruebe la conexión de red e inténtelo de nuevo.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>Sin sonido</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>Añada a la línea de tiempo un vídeo con sonido o un archivo de audio.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>No disponible</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>En este tipo de equipo no se pueden hacer transcripciones.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>La transcripción ha fallado. Consulte el registro para más detalles.</value>
   </data>
 </root>

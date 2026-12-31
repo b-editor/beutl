@@ -16,6 +16,8 @@ public static class ComponentAnimations
     private static readonly Dictionary<Type, object> s_maskedReplacements = [];
     private static readonly Dictionary<Type, Func<object, int, object?>> s_componentValues = [];
     private static readonly Dictionary<Type, Func<object, object, int>> s_differences = [];
+    private static readonly Dictionary<Type, Func<object, object, double[]?>> s_rises = [];
+    private static readonly Dictionary<Type, Func<object, int, double>> s_blended = [];
 
     static ComponentAnimations()
     {
@@ -76,11 +78,12 @@ public static class ComponentAnimations
             new("Z", v => v.Z, (v, n) => new Vector4(v.X, v.Y, n, v.W)),
             new("W", v => v.W, (v, n) => new Vector4(v.X, v.Y, v.Z, n)));
 
+        // Its animator blends red, green and blue in linear light, and the alpha as it is.
         Register<Media.Color, byte>(
-            new("R", v => v.R, (v, n) => Media.Color.FromArgb(v.A, n, v.G, v.B)),
-            new("G", v => v.G, (v, n) => Media.Color.FromArgb(v.A, v.R, n, v.B)),
-            new("B", v => v.B, (v, n) => Media.Color.FromArgb(v.A, v.R, v.G, n)),
-            new("A", v => v.A, (v, n) => Media.Color.FromArgb(n, v.R, v.G, v.B), Wiggles: false));
+            new("R", v => v.R, (v, n) => Media.Color.FromArgb(v.A, n, v.G, v.B), Blended: InLinearLight),
+            new("G", v => v.G, (v, n) => Media.Color.FromArgb(v.A, v.R, n, v.B), Blended: InLinearLight),
+            new("B", v => v.B, (v, n) => Media.Color.FromArgb(v.A, v.R, v.G, n), Blended: InLinearLight),
+            new("A", v => v.A, (v, n) => Media.Color.FromArgb(n, v.R, v.G, v.B), Wiggles: false, Blended: n => n / 255.0));
         Register<Media.GradingColor, float>(
             new("R", v => v.R, (v, n) => new(n, v.G, v.B)),
             new("G", v => v.G, (v, n) => new(v.R, n, v.B)),
@@ -95,7 +98,13 @@ public static class ComponentAnimations
             new("Y", v => v.Rect.Y, (v, n) => new(new Graphics.Rect(v.Rect.X, n, v.Rect.Width, v.Rect.Height), v.Unit)),
             new("Width", v => v.Rect.Width, (v, n) => new(new Graphics.Rect(v.Rect.X, v.Rect.Y, n, v.Rect.Height), v.Unit)),
             new("Height", v => v.Rect.Height, (v, n) => new(new Graphics.Rect(v.Rect.X, v.Rect.Y, v.Rect.Width, n), v.Unit)));
+
+        // A mesh has no components to separate, so it has a rise alone.
+        s_rises[typeof(Graphics.MeshWarpGrid)] = (from, to)
+            => Animators.MeshWarpGridAnimator.FindRise((Graphics.MeshWarpGrid)from, (Graphics.MeshWarpGrid)to);
     }
+
+    private static double InLinearLight(byte channel) => Media.Color.SrgbToLinear(channel / 255f);
 
     private static void Register<T, TComponent>(params ComponentDefinition<T, TComponent>[] components)
         where TComponent : INumber<TComponent>
@@ -108,6 +117,12 @@ public static class ComponentAnimations
         where TComponent : INumber<TComponent>
     {
         s_definitions[typeof(T)] = new ComponentSet<T, TComponent>(components, unitChanged);
+        static double Blend(ComponentDefinition<T, TComponent> component, TComponent number)
+            => component.Blended?.Invoke(number) ?? double.CreateChecked(number);
+        s_rises[typeof(T)] = (from, to) => unitChanged?.Invoke((T)from, (T)to) == true
+            ? null
+            : [.. components.Select(component => Blend(component, component.Get((T)to)) - Blend(component, component.Get((T)from)))];
+        s_blended[typeof(T)] = (number, index) => Blend(components[index], (TComponent)number);
         s_differences[typeof(T)] = (x, y) =>
         {
             if (unitChanged?.Invoke((T)x, (T)y) == true) return AllComponents;
@@ -300,6 +315,40 @@ public static class ComponentAnimations
             ? find(x, y)
             : Equals(x, y) ? 0 : AllComponents;
 
+    // How far the second value lies from the first, number by number, in the space that the type is interpolated in: a
+    // number itself, each component of a value that has them, or each point of a mesh. Null between two units, and for any
+    // other type.
+    internal static double[]? FindRise(object from, object to)
+    {
+        Type type = from.GetType();
+        if (to.GetType() != type) return null;
+        if (s_rises.TryGetValue(type, out Func<object, object, double[]?>? rise)) return rise(from, to);
+
+        return from is IConvertible number && IsNumber(type)
+            ? [((IConvertible)to).ToDouble(null) - number.ToDouble(null)]
+            : null;
+    }
+
+    // As FindRise, for the values of two keyframes of animation, as its interpolation takes them at time. A track of a
+    // separated component holds numbers alone, which are blended as that component of the whole value is.
+    internal static double[]? FindRise(IKeyFrameAnimation animation, object from, object to, MediaTime time)
+    {
+        if (animation.HierarchicalParent is IComponentAnimation separated
+            && s_blended.TryGetValue(separated.ValueType, out Func<object, int, double>? blend))
+        {
+            for (int i = 0; i < separated.Components.Count; i++)
+            {
+                if (ReferenceEquals(separated.Components[i].GetKeyFrameAnimation(), animation))
+                    return [blend(to, i) - blend(from, i)];
+            }
+        }
+
+        if (animation.HierarchicalParent is IInterpolationForm form)
+            (from, to) = (form.ToInterpolationForm(animation, from, time), form.ToInterpolationForm(animation, to, time));
+
+        return FindRise(from, to);
+    }
+
     // The value component takes from a whole value of the property it is a separated component of, as separating the
     // property splits its value; null when it is no such component.
     internal static object? GetComponentValue(IProperty component, object? value)
@@ -320,8 +369,11 @@ public static class ComponentAnimations
     }
 }
 
+// Blended gives where a number of the component lies in the space that the whole value is interpolated in, when that is
+// not the number itself.
 internal sealed record ComponentDefinition<T, TComponent>(
-    string Name, Func<T, TComponent> Get, Func<T, TComponent, T> Set, bool Wiggles = true);
+    string Name, Func<T, TComponent> Get, Func<T, TComponent, T> Set, bool Wiggles = true,
+    Func<TComponent, double>? Blended = null);
 
 internal sealed record ComponentSet<T, TComponent>(
     ComponentDefinition<T, TComponent>[] Components, Func<T, T, bool>? UnitChanged);

@@ -518,7 +518,11 @@ internal sealed partial class ElementAdderImpl
                                 videoElement,
                                 [soundElement],
                                 [ImmutableHashSet.Create(videoElement.Id.Value, soundElement.Id.Value)],
-                                resources));
+                                resources)
+                            {
+                                KeepsArrangement = true,
+                                KeepsStart = true
+                            });
 
                     case FileSourceKind.Audio:
                         Element audioElement = CreateElementFor<SourceSound>(

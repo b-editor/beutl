@@ -236,7 +236,7 @@ public partial class PlayerView
 
     private void OnFrameKeyDown(object? sender, KeyEventArgs e)
     {
-        if (HandleSubjectPickKey(e))
+        if (HandleSubjectPickKey(e) || HandleBrushKey(e))
         {
             e.Handled = true;
             return;
@@ -268,6 +268,7 @@ public partial class PlayerView
 
     private void OnFrameKeyUp(object? sender, KeyEventArgs e)
     {
+        HandleBrushKeyUp(e);
         _mouseState?.OnKeyUp(e);
     }
 

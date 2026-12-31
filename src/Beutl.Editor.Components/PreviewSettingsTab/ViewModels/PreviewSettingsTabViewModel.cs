@@ -4,6 +4,7 @@ using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Models;
+using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
@@ -46,7 +47,8 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
             new EnginePropertyAdapter<float>(config.OnionSkinPrevOpacity, config),
             new EnginePropertyAdapter<float>(config.OnionSkinNextOpacity, config));
 
-        Guides = new PreviewGuideSettingsViewModel(config).DisposeWith(_disposables);
+        Guides = new PreviewGuideSettingsViewModel(config, editorContext.GetService<Scene>()?.FrameSize.GetObservable())
+            .DisposeWith(_disposables);
         AddEditors(factory, GridProperties,
             new EnginePropertyAdapter<int>(config.PreviewGuideGridColumns, config),
             new EnginePropertyAdapter<int>(config.PreviewGuideGridRows, config));

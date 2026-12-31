@@ -139,6 +139,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>被写体の選択を取り消し</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>切り抜きを直す</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>ブラシの修正を消す</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>ブラシを取りやめる</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>キーフレームを貼り付け</value>
   </data>
@@ -268,6 +277,12 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>トランジションの長さを変更</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>音量を下げる</value>
+  </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>音量を揃える</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>トラックマットを変更</value>
   </data>
@@ -285,5 +300,23 @@
   </data>
   <data name="AddTransform" xml:space="preserve">
     <value>トランスフォームを追加</value>
+  </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>文字起こしをやり直す</value>
+  </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>字幕を追加</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>字幕のテンプレートを変更</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>言葉を削除</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>言葉を元に戻す</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>言葉を修正</value>
   </data>
 </root>

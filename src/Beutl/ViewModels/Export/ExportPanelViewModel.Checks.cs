@@ -191,6 +191,7 @@ internal sealed partial class ExportPanelViewModel
                 : await FindNoticesAsync(notices, Draft.Value, version);
             if (IsOutdated()) return;
 
+            MeasureLoudness();
             // What an earlier check found is not of an export that ended up without one, such as that of an extension.
             if (_analysisVersion != version) SetAnalysis([], null, version);
             if (Purpose.Value == ExportPurpose.Extension || _computer is not { } computer || Draft.Value.Controller.Value is not { } controller)
@@ -268,7 +269,8 @@ internal sealed partial class ExportPanelViewModel
         double? bytes = EstimateBytes(controller);
         (IReadOnlyList<string> missing, bool exists, long? free) = await Task.Run(
             () => (ExportSourceValidator.GetMissingPaths(sources), File.Exists(file), GetFreeSpace(Path.GetDirectoryName(file))));
-        if (missing.Count > 0)
+        _lacksMedia = missing.Count > 0;
+        if (_lacksMedia)
         {
             notices.Add(new ExportNoticeViewModel(
                 string.Format(ExportStrings.MissingMedia, missing.Count), ExportStrings.Relink, () => _ = (_editor as EditViewModel)?.ShowMissingMediaAsync()));
@@ -361,9 +363,10 @@ internal sealed partial class ExportPanelViewModel
 
         _isInstalling = true;
         Check(atOnce: true);
+        bool isInstalled = false;
         try
         {
-            await installer.InstallAsync(reinstall: false, CancellationToken.None);
+            isInstalled = (await installer.InstallAsync(reinstall: false, CancellationToken.None)).IsInstalled;
         }
         catch (Exception ex)
         {
@@ -372,8 +375,12 @@ internal sealed partial class ExportPanelViewModel
         finally
         {
             _isInstalling = false;
-            // The lists of codecs were empty without it.
-            if (!_isDisposed && Purpose.Value != ExportPurpose.Extension) SelectPurpose(Purpose.Value);
+            if (!_isDisposed && Purpose.Value != ExportPurpose.Extension)
+            {
+                if (isInstalled) FollowFFmpeg();
+                // Nothing has changed but the notice.
+                else Check(atOnce: true);
+            }
         }
     }
 }

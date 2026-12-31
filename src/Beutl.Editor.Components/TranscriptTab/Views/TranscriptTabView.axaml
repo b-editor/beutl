@@ -1,0 +1,142 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             x:Class="Beutl.Editor.Components.TranscriptTab.Views.TranscriptTabView"
+             x:CompileBindings="True">
+    <UserControl.Resources>
+        <!--  As the other buttons of a bar without a fill at rest, and in the color of the words that it selects.  -->
+        <ControlTheme x:Key="TranscriptGroupButtonTheme" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="9,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="PART_Root" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
+                            CornerRadius="{DynamicResource ControlCornerRadius}">
+                        <ContentPresenter Name="PART_ContentPresenter" VerticalAlignment="Center" Content="{TemplateBinding Content}"
+                                          Foreground="{TemplateBinding Foreground}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#PART_Root">
+                <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
+            </Style>
+            <Style Selector="^:pressed /template/ Border#PART_Root">
+                <Setter Property="Background" Value="{DynamicResource FillPressedBrush}" />
+            </Style>
+            <Style Selector="^:checked">
+                <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+                <Style Selector="^ /template/ Border#PART_Root">
+                    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+                </Style>
+                <Style Selector="^:pointerover /template/ Border#PART_Root">
+                    <Setter Property="Background" Value="{DynamicResource AccentPointerOverBrush}" />
+                </Style>
+                <Style Selector="^:pressed /template/ Border#PART_Root">
+                    <Setter Property="Background" Value="{DynamicResource AccentPressedBrush}" />
+                </Style>
+            </Style>
+            <Style Selector="^:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
+            </Style>
+        </ControlTheme>
+    </UserControl.Resources>
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
+        <controls:ToolTabBar x:Name="Bar">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+                <TextBox x:Name="SearchBox" Padding="6,0,3,0" Theme="{StaticResource ToolTabBarTextBoxTheme}"
+                         PlaceholderText="{x:Static lang:Strings.Search}" TextChanged="OnSearchChanged"
+                         AutomationProperties.Name="{x:Static lang:Strings.Search}">
+                    <TextBox.InnerLeftContent>
+                        <icons:FluentIcon Margin="6,0,0,0" FontSize="16" Foreground="{DynamicResource TextSecondaryBrush}" Icon="Search" />
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+                <ToggleButton x:Name="FillersButton" Grid.Column="1" Click="OnFillersClick" Theme="{StaticResource TranscriptGroupButtonTheme}"
+                              ToolTip.Tip="{x:Static lang:Strings.Transcript_Fillers_Tip}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{x:Static lang:Strings.Transcript_Fillers}" />
+                        <TextBlock x:Name="FillersCount" Opacity="0.7" />
+                    </StackPanel>
+                </ToggleButton>
+                <ToggleButton x:Name="SilencesButton" Grid.Column="2" Click="OnSilencesClick" Theme="{StaticResource TranscriptGroupButtonTheme}"
+                              ToolTip.Tip="{x:Static lang:Strings.Transcript_Silences_Tip}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{x:Static lang:Strings.Transcript_Silences}" />
+                        <TextBlock x:Name="SilencesCount" Opacity="0.7" />
+                    </StackPanel>
+                </ToggleButton>
+                <Button x:Name="MoreButton" Grid.Column="3" Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                        AutomationProperties.Name="{x:Static lang:ExportStrings.More}" ToolTip.Tip="{x:Static lang:ExportStrings.More}">
+                    <icons:FluentIcon FontSize="16" Icon="MoreVertical" />
+                    <Button.Flyout>
+                        <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnMenuOpening">
+                            <ui:FAToggleMenuFlyoutItem x:Name="ShowCutItem" Text="{x:Static lang:Strings.Transcript_ShowCutWords}" Click="OnShowCutClick" />
+                            <ui:FAMenuFlyoutSubItem x:Name="LayersItem" Text="{x:Static lang:Strings.Transcript_Layers}" />
+                            <ui:FAMenuFlyoutItem x:Name="CopyItem" Text="{x:Static lang:Strings.Transcript_CopyText}" Click="OnCopyTextClick" />
+                            <ui:FAMenuFlyoutSeparator />
+                            <ui:FAMenuFlyoutItem x:Name="AgainItem" Text="{x:Static lang:Strings.Transcript_Again}" Click="OnAgainClick" />
+                        </ui:FAMenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </Grid>
+        </controls:ToolTabBar>
+
+        <!--  What is there in place of a text.  -->
+        <StackPanel x:Name="Empty" Grid.Row="1" MaxWidth="320" Margin="16" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <controls:EmptyState x:Name="EmptyText" Margin="0">
+                <controls:EmptyState.Icon>
+                    <icons:FluentIcon Icon="SlideText" />
+                </controls:EmptyState.Icon>
+            </controls:EmptyState>
+            <ProgressBar x:Name="DownloadBar" Width="230" Height="4" Maximum="1" />
+            <Button x:Name="EmptyButton" HorizontalAlignment="Center" Classes="accent" Click="OnEmptyButtonClick" />
+        </StackPanel>
+
+        <ScrollViewer x:Name="Scroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" Focusable="True"
+                      AutomationProperties.Name="{x:Static lang:Strings.Transcript}">
+            <Panel x:Name="TextPanel" Background="Transparent" Margin="5,8,12,8">
+                <ItemsRepeater x:Name="TextList">
+                    <ItemsRepeater.Layout>
+                        <StackLayout />
+                    </ItemsRepeater.Layout>
+                </ItemsRepeater>
+                <Canvas>
+                    <!--  It lies on the words, which must not show through.  -->
+                    <Border x:Name="CorrectionFrame" IsVisible="False" Background="{DynamicResource SurfacePopupBrush}"
+                            CornerRadius="{DynamicResource ControlCornerRadius}">
+                        <TextBox x:Name="CorrectionBox" MinHeight="0" Height="26" Padding="4,2" MinWidth="48"
+                                 VerticalContentAlignment="Center" KeyDown="OnCorrectionKeyDown" LostFocus="OnCorrectionLostFocus"
+                                 AutomationProperties.Name="{x:Static lang:Strings.Transcript_Correct}" />
+                    </Border>
+                </Canvas>
+            </Panel>
+        </ScrollViewer>
+
+        <Border x:Name="Missing" Grid.Row="2" BorderBrush="{DynamicResource LineDividerBrush}" BorderThickness="0,1,0,0" Padding="11,6,8,6">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock x:Name="MissingText" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                           TextTrimming="CharacterEllipsis" />
+                <Button Grid.Column="1" Content="{x:Static lang:Strings.Transcript_Transcribe}" Click="OnListenClick" Height="28" MinHeight="0" Padding="11,0" />
+            </Grid>
+        </Border>
+
+        <Border x:Name="Foot" Grid.Row="3" BorderBrush="{DynamicResource LineDividerBrush}" BorderThickness="0,1,0,0">
+            <Panel>
+                <ProgressBar x:Name="ListenBar" VerticalAlignment="Top" Height="3" MinHeight="0" Maximum="1" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="11,8,8,8" Height="32">
+                    <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                    <Button x:Name="CorrectButton" Grid.Column="1" Content="{x:Static lang:Strings.Transcript_Correct}" Click="OnCorrectClick"
+                            Height="32" ToolTip.Tip="{x:Static lang:Strings.Transcript_Correct_Tip}" />
+                    <Button x:Name="MainButton" Grid.Column="2" Click="OnMainClick" Height="32" />
+                </Grid>
+            </Panel>
+        </Border>
+    </Grid>
+</UserControl>

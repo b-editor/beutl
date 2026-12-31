@@ -263,7 +263,7 @@ public sealed class AgentTurnChangesTests
     {
         AgentHistoryItem Create(params AgentTurnSceneEdits[] scenes) => new(new AgentTurnHistoryRecorded(Guid.NewGuid(), Guid.NewGuid(),
             DateTimeOffset.UtcNow, 3, ["Move title", "Agent edit", "Agent edit"], scenes), "Opening", new(_ => Task.CompletedTask, _ => { },
-            _ => null, _ => Task.FromResult<AgentTurnFrames?>(null)));
+            _ => null, _ => Task.FromResult<AgentTurnFrames?>(null), _ => null, (_, _) => { }));
         var described = new AgentTurnSceneEdits("Opening", 2, Guid.NewGuid().ToString(), [],
             [new(Guid.NewGuid().ToString(), "Title", AgentElementStatus.Added, 0, 1, 0, [])], 1, 1);
         AgentHistoryItem all = Create(described), some = Create(described, new AgentTurnSceneEdits("End card", 1));
@@ -292,7 +292,7 @@ public sealed class AgentTurnChangesTests
         _ => ((AgentChangeRow)row).Description
     })];
 
-    private static string Name<T>(string? property = null) => property is null ? TypeDisplayHelpers.GetLocalizedName(typeof(T))
+    internal static string Name<T>(string? property = null) => property is null ? TypeDisplayHelpers.GetLocalizedName(typeof(T))
         : TypeDisplayHelpers.GetLocalizedName(typeof(T).GetProperty(property, BindingFlags.Public | BindingFlags.Instance)!);
 
     // Waits until what has come into the tab stands still.
@@ -303,7 +303,7 @@ public sealed class AgentTurnChangesTests
     }
 
     // A scene with a title and, later, a logo, and an agent that edits it as its tools would.
-    private sealed class SceneAgent : IAsyncDisposable
+    internal sealed class SceneAgent : IAsyncDisposable
     {
         public required AgentEditorTestWorkspace Workspace { get; init; }
         public required Scene Scene { get; init; }

@@ -460,6 +460,120 @@ public sealed class PreviewMotionPathTests
         });
     }
 
+    // #6485: a drag adds a keyframe of X on frame 44 of 120, where its spline passes its end, and writes it at each step.
+    [AvaloniaTest]
+    public async Task A_drag_next_to_where_the_spline_passes_its_end_moves_no_further_than_the_drag()
+    {
+        var overshoot = new SplineEasing(0.34f, 1.56f, 0.64f, 1f);
+        using PreviewEditingHost host = await OpenAsync(
+            () => Overshooting(Moving(Box(), [(0, -300), (4, 300)], [(0, 200), (44 / 30.0, -100), (4, -150)]), overshoot));
+        TranslateTransform translate = TranslateOf(host);
+        host.History.Commit("test setup");
+        float[] before = Sample(translate.X);
+        Assert.That(Shown(host).Keys[1].Axis, Is.EqualTo("Y"));
+
+        await DragAsync(host, At(host, 1), new Vector(80, 0), over: [new Vector(130, 10), new Vector(-90, 0)]);
+        float added = Values(translate.X)[1];
+        Assert.Multiple(() =>
+        {
+            Assert.That(Times(translate.X), Is.EqualTo(new[] { 0, 44 / 30.0, 4 }).Within(1e-6));
+            Assert.That(added, Is.EqualTo(378).Within(1));
+            Assert.That(Sample(translate.X).Min(), Is.GreaterThanOrEqualTo(before.Min() - 80));
+            Assert.That(Sample(translate.X).Max(), Is.LessThanOrEqualTo(before.Max() + 80));
+        });
+        float[] after = Sample(translate.X);
+
+        host.History.Undo();
+        await host.RenderAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Values(translate.X), Is.EqualTo(new[] { -300f, 300 }));
+            Assert.That(translate.X.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value, Is.SameAs(overshoot));
+            Assert.That(Sample(translate.X), Is.EqualTo(before));
+        });
+
+        host.History.Redo();
+        await host.RenderAsync();
+        Assert.That(Sample(translate.X), Is.EqualTo(after));
+        host.History.Undo();
+        await host.RenderAsync();
+
+        // Back on the line, nothing that the drag added to X is left.
+        await DragAsync(host, At(host, 1), new Vector(1, 20), over: new Vector(90, 20));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Values(translate.X), Is.EqualTo(new[] { -300f, 300 }));
+            Assert.That(translate.X.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value, Is.SameAs(overshoot));
+        });
+    }
+
+    // Both points rest where X is 0, so that a drag gives each a keyframe of X in the one gap between its two. The part
+    // between them is split off last, where the spline passes its end twice as high, and gets huge control points.
+    [AvaloniaTest]
+    public async Task Two_keyframes_that_a_drag_adds_in_one_gap_stay_between_the_values_of_their_parts()
+    {
+        var overshoot = new SplineEasing(0.34f, 1.56f, 0.64f, 1f);
+        var scale = new ScaleTransform();
+        // The same drag takes the second point twice as far in the position as the first.
+        Animate(scale.ScaleX, (0, 100), (57 / 30.0, 100), (83 / 30.0, 50), (4, 100));
+        using PreviewEditingHost host = await OpenAsync(() =>
+        {
+            RectShape shape = Overshooting(
+                Moving(Box(), [(0, 0), (4, 0)], [(0, 200), (57 / 30.0, 0), (83 / 30.0, 0), (4, -200)]), overshoot);
+            ((TransformGroup)shape.Transform.Value!).Children.Insert(0, scale);
+            return shape;
+        });
+        TranslateTransform translate = TranslateOf(host);
+        host.History.Commit("test setup");
+
+        await DragAsync(host, At(host, 1), new Vector(50, 0), over: [new Vector(90, 0)]);
+
+        var animation = (KeyFrameAnimation<float>)translate.X.GetKeyFrameAnimation()!;
+        Assert.That(Values(translate.X), Is.EqualTo(new[] { 0f, 50, 100, 0 }).Within(1));
+        Assert.Multiple(() =>
+        {
+            for (int i = 1; i < animation.KeyFrames.Count; i++)
+            {
+                (var start, var end) = ((KeyFrame<float>)animation.KeyFrames[i - 1], (KeyFrame<float>)animation.KeyFrames[i]);
+                double begin = start.KeyTime.Value.ToSeconds(), length = end.KeyTime.Value.ToSeconds() - begin;
+                float[] part = [.. Enumerable.Range(0, 101).Select(j => animation.Interpolate(MediaTime.FromSeconds(begin + (length * j / 100))))];
+                Assert.That(part.Min(), Is.GreaterThanOrEqualTo(Math.Min(start.Value.Value, end.Value.Value) - 0.5f), $"part {i}");
+                Assert.That(part.Max(), Is.LessThanOrEqualTo(Math.Max(start.Value.Value, end.Value.Value) + 0.5f), $"part {i}");
+            }
+        });
+
+        host.History.Undo();
+        await host.RenderAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Values(translate.X), Is.EqualTo(new[] { 0f, 0 }));
+            Assert.That(translate.X.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value, Is.SameAs(overshoot));
+        });
+
+        // Ending on the line, both are taken out again.
+        await DragAsync(host, At(host, 1), new Vector(1, 20), over: [new Vector(90, 0)]);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Values(translate.X), Is.EqualTo(new[] { 0f, 0 }));
+            Assert.That(translate.X.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value, Is.SameAs(overshoot));
+        });
+    }
+
+    // Gives the last keyframe of X the spline.
+    private static T Overshooting<T>(T drawable, SplineEasing easing) where T : Drawable
+    {
+        var translate = (TranslateTransform)((TransformGroup)drawable.Transform.Value!).Children[0];
+        translate.X.GetKeyFrameAnimation()!.KeyFrames[^1].Easing.Value = easing;
+        return drawable;
+    }
+
+    // The value of X or Y at thirty times in every frame of its four seconds.
+    private static float[] Sample(IProperty<float> property)
+    {
+        var animation = (KeyFrameAnimation<float>)property.GetKeyFrameAnimation()!;
+        return [.. Enumerable.Range(0, 3601).Select(i => animation.Interpolate(MediaTime.FromSeconds(i / 900.0)))];
+    }
+
     [AvaloniaTest]
     public async Task A_drag_off_the_line_of_an_object_that_moves_in_one_direction_leaves_the_other_points_where_they_are()
     {

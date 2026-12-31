@@ -75,17 +75,21 @@ internal sealed class ExportPanelHarness : IDisposable
     {
         var encoder = new PanelEncoder();
         TestShell.Extensions.AddExtensions(PackageId, [encoder, new FFmpegControlledEncodingExtension()]);
-        // Whatever FFmpeg this computer has.
-        FFmpegWorkerCodecCache.Set(
-            [CodecRecord.Default, new CodecRecord("libx265", "H.265"), new CodecRecord("prores_ks", "ProRes")],
-            [CodecRecord.Default, new CodecRecord("pcm_s16le", "PCM")]);
+        ListCodecs();
         Directory.CreateDirectory(folder);
         // The panel starts as the last export was set, which another test may have left.
         Preferences.Default.Set("Export.Folder", folder);
         Preferences.Default.Set("Export.Purpose", "");
         Preferences.Default.Set("Export.Computer", "");
+        foreach (ExportPurpose purpose in Enum.GetValues<ExportPurpose>()) Preferences.Default.Set($"Export.Loudness.{purpose}", "");
         return new ExportPanelHarness(editor, findPanel, encoder, folder);
     }
+
+    // Whatever FFmpeg this computer has.
+    public static void ListCodecs()
+        => FFmpegWorkerCodecCache.Set(
+            [CodecRecord.Default, new CodecRecord("libx265", "H.265"), new CodecRecord("prores_ks", "ProRes")],
+            [CodecRecord.Default, new CodecRecord("pcm_s16le", "PCM")]);
 
     public async Task OpenPanelAsync()
     {

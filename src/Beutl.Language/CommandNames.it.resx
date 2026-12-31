@@ -143,6 +143,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>Annulla la scelta dei soggetti</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>Correggi scontorno</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>Rimuovi correzioni con il pennello</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>Annulla pennello</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Incolla fotogramma chiave</value>
   </data>
@@ -272,6 +281,12 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>Cambia durata transizione</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>Abbassa volume</value>
+  </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Uniforma volume</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Cambia track matte</value>
   </data>
@@ -289,5 +304,23 @@
   </data>
   <data name="AddTransform" xml:space="preserve">
     <value>Aggiungi trasformazione</value>
+  </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>Trascrivi di nuovo</value>
+  </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>Aggiungi sottotitoli</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>Cambia modello di sottotitoli</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>Elimina parole</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>Ripristina parole</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>Correggi parole</value>
   </data>
 </root>

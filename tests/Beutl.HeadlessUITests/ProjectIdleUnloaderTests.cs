@@ -3,6 +3,7 @@ using Beutl.Agents;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.VersionControl;
+using Beutl.Extensibility;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
@@ -261,7 +262,7 @@ public sealed class ProjectIdleUnloaderTests
             Assert.That(TestShell.Editor.TryGetInactiveTabs(background.Project, out EditorService.InactiveTabSet? tabs), Is.True);
             EditViewModel editor = tabs!.Items.Select(item => item.Context.Value).OfType<EditViewModel>().First();
 
-            IDisposable work = Beutl.Editor.Components.Helpers.IToolActivityHost.Begin(editor)!;
+            IDisposable work = IToolActivityHost.Begin(editor)!;
             Assert.That(activity.CountOf(SessionActivityKind.ToolWork), Is.EqualTo(1));
             await SweepAsync(unloader, Due(activity.LastIdleSince, TimeSpan.FromDays(1)));
             Assert.That(Registry.Sessions, Does.Contain(background), "A tab's work is running for it.");

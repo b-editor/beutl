@@ -1652,7 +1652,7 @@ public sealed class HtmlCompositionSyncTests
 
         _host.Run(() => At("intro").Start.Value = MediaTime.FromSeconds(2));
 
-        Assert.That(SpinWait.SpinUntil(() => File.ReadAllText(_file).Contains("data-start=\"2\""), TestLimits.Hang), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => _host.Run(() => Text).Contains("data-start=\"2\""), TestLimits.Hang), Is.True);
     }
 
     [Test]
@@ -1667,6 +1667,32 @@ public sealed class HtmlCompositionSyncTests
         bool read = SpinWait.SpinUntil(
             () => _host.Run(() => At("title").Start.Value) == MediaTime.FromSeconds(3), TimeSpan.FromSeconds(30));
         Assert.That(read, Is.True, "the watcher of the folder saw the file change");
+    }
+
+    // A step that the host makes from a timer of the sync would otherwise be recorded as the work of whoever made the sync (#6670).
+    [Test]
+    public void The_timers_hand_the_host_no_history_origin_of_whoever_made_the_sync()
+    {
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+        // The editor makes the sync as it opens a scene, which a tool call of an agent can ask for.
+        using (HistoryOriginScope.Enter(HistoryOrigin.ForExternalMcp("client")))
+        {
+            _sync = new HtmlCompositionSync(_scene, _host) { Watches = true, WriteDelay = TimeSpan.FromMilliseconds(50), ReadDelay = TimeSpan.FromMilliseconds(100) };
+            _sync.Start();
+        }
+
+        _host.ForgetOrigins();
+
+        // One timer writes what is done to an element, the other reads what is done to the file.
+        _host.Run(() => At("intro").Start.Value = MediaTime.FromSeconds(2));
+        Assert.That(SpinWait.SpinUntil(() => _host.Run(() => Text).Contains("data-start=\"2\""), TestLimits.Hang), Is.True);
+        File.WriteAllText(_file, Text.Replace("""data-start="1" data-duration="4" data-track-index="2">Title""", """data-start="3" data-duration="4" data-track-index="2">Title"""));
+        Assert.That(
+            SpinWait.SpinUntil(() => _host.Run(() => At("title").Start.Value) == MediaTime.FromSeconds(3), TestLimits.Hang), Is.True);
+
+        HistoryOrigin?[] origins = _host.Origins;
+        Assert.That(origins, Is.Not.Empty);
+        Assert.That(origins, Is.All.Null);
     }
 
     private const string ExistingImage = """<img id="photo" src="photo.png" data-start="0" data-duration="2" data-track-index="4">""";
@@ -4234,7 +4260,7 @@ public sealed class HtmlCompositionSyncTests
             UndoAll(history);
         });
         Thread.Sleep(delay * 4);
-        Assert.That(Text, Does.Contain("data-start=\"2\""));
+        Assert.That(_host.Run(() => Text), Does.Contain("data-start=\"2\""));
 
         _host.Run(() => history.History.Redo());
 
@@ -6289,10 +6315,33 @@ public sealed class HtmlCompositionSyncTests
         // Where a reading is a step, as in the editor. The tests that have none commit it themselves.
         public HistoryManager? History { get; set; }
 
+        private readonly List<HistoryOrigin?> _origins = [];
+
+        // The history origin of each call of Invoke and InvokeEdit, oldest first.
+        public HistoryOrigin?[] Origins
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return [.. _origins];
+                }
+            }
+        }
+
+        public void ForgetOrigins()
+        {
+            lock (_gate)
+            {
+                _origins.Clear();
+            }
+        }
+
         public void Invoke(Action action)
         {
             lock (_gate)
             {
+                _origins.Add(HistoryOriginScope.Current);
                 action();
             }
         }

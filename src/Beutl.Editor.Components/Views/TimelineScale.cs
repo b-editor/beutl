@@ -10,11 +10,13 @@ using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Components.Clipping;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.Models;
 using Beutl.Editor.Models;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
+using TimeRange = Beutl.Media.TimeRange;
 
 namespace Beutl.Editor.Components.Views;
 
@@ -40,6 +42,10 @@ public sealed partial class TimelineScale : TimelineBarsControl
     private const double BareMarkerWidth = 8;
     // How near the time of a marker a press still takes it.
     private const double MarkerReach = 6;
+    // The marks of clipping along the lower edge, and how near the pointer takes one.
+    private const double ClippingHeight = 4;
+    private const double ClippingReachX = 3;
+    private const double ClippingReachY = 10;
     // The name in a tag, from its line and from its end, and the least room that it takes.
     private const double MarkerNameLeft = 7;
     private const double MarkerNameRight = 5;
@@ -58,6 +64,9 @@ public sealed partial class TimelineScale : TimelineBarsControl
     private INotifyCollectionChanged? _trackedMarkers;
     private FrameSelectionRange? _frameSelection;
     private IReadOnlyList<TimelineNoteRange> _noteRanges = [];
+    private IReadOnlyList<TimeRange> _turnRanges = [];
+    private int _currentTurnRange;
+    private IReadOnlyList<ClippingRange> _clippings = [];
     private readonly Dictionary<SceneMarker, IDisposable> _markerSubscriptions = new();
     // The ruler is drawn again on every frame of playback, since it draws the seek bar, while its texts stay the same.
     private readonly TextLayoutCache _tickLabels = new(12);
@@ -87,6 +96,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
             CacheBlockBrushProperty,
             LockedCacheBlockBrushProperty,
             BufferBrushProperty,
+            ClippingBrushProperty,
             MarkersProperty,
             MarkerLabelBackgroundProperty,
             MarkerLabelForegroundProperty,
@@ -156,6 +166,14 @@ public sealed partial class TimelineScale : TimelineBarsControl
     [GeneratedStyledProperty(AddOwnerFrom = typeof(PlayerSeekBar))]
     public partial TimeDisplayFormat TimeDisplayFormat { get; set; }
 
+    /// <summary>Gets or sets the brush of what is played of a turn of an agent.</summary>
+    [GeneratedStyledProperty]
+    public partial IBrush? TurnBrush { get; set; }
+
+    /// <summary>Gets or sets the brush of where the sound of the scene is over 0 dB.</summary>
+    [GeneratedStyledProperty]
+    public partial IBrush? ClippingBrush { get; set; }
+
     // The layouts made for the ruler's texts so far; tests check that a render that only moves the seek bar makes none.
     internal int LabelLayoutsMade => _tickLabels.Made + _markerLabels.Made;
 
@@ -185,6 +203,39 @@ public sealed partial class TimelineScale : TimelineBarsControl
     }
 
     internal IReadOnlyList<TimelineNoteRange> NoteRanges => _noteRanges;
+
+    // The stretches that a turn of an agent changed, while they are played, and which of them it is.
+    internal void SetTurnRanges(IReadOnlyList<TimeRange> ranges, int current)
+    {
+        if (_currentTurnRange == current && _turnRanges.SequenceEqual(ranges)) return;
+        _turnRanges = ranges;
+        _currentTurnRange = current;
+        InvalidateVisual();
+    }
+
+    // Where the mix of the scene is over 0 dB, in order.
+    internal void SetClippings(IReadOnlyList<ClippingRange> ranges)
+    {
+        if (_clippings.SequenceEqual(ranges)) return;
+        _clippings = ranges;
+        InvalidateVisual();
+    }
+
+    internal IReadOnlyList<ClippingRange> Clippings => _clippings;
+
+    // The mark at a point of the ruler, whose x is from the start of the timeline.
+    internal ClippingRange? HitTestClipping(double x, double y)
+    {
+        if (y < Bounds.Height - ClippingReachY || y > Bounds.Height) return null;
+
+        foreach (ClippingRange range in _clippings)
+        {
+            (double left, double right) = PlaceClipping(range);
+            if (x >= left - ClippingReachX && x <= right + ClippingReachX) return range;
+        }
+
+        return null;
+    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -366,6 +417,8 @@ public sealed partial class TimelineScale : TimelineBarsControl
                 context.DrawRectangle(s_noteFill, null, NoteBounds(range, height));
             DrawTicks(context, viewport);
             DrawBufferAndCacheBlocks(context, viewport);
+            DrawClippings(context, viewport);
+            DrawTurnRanges(context, height);
             DrawBars(context, height);
             DrawRangeHandles(context);
             // The tags of the first markers appear while the times make room for them.
@@ -377,6 +430,42 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
         _tickLabels.EndRender();
         _markerLabels.EndRender();
+    }
+
+    // Over the line of the frames that are kept, which stays visible beside the marks.
+    private void DrawClippings(DrawingContext context, Rect viewport)
+    {
+        double drawnTo = double.NegativeInfinity;
+        foreach (ClippingRange range in _clippings)
+        {
+            (double left, double right) = PlaceClipping(range);
+            left = Math.Max(left, drawnTo);
+            if (right <= left || right <= viewport.Left) continue;
+            if (left >= viewport.Right) break;
+
+            context.FillRectangle(ClippingBrush ?? Brushes.Red, new Rect(left, viewport.Height - ClippingHeight, right - left, ClippingHeight));
+            drawnTo = right;
+        }
+    }
+
+    // Wide enough to be seen at any zoom.
+    private (double Left, double Right) PlaceClipping(ClippingRange range)
+    {
+        double left = range.Start.TimeToPixel(Scale);
+        return (left, Math.Max(range.End.TimeToPixel(Scale), left + 1.5));
+    }
+
+    // On the lower edge, where the frames that are kept have their line, which means nothing for what is played meanwhile.
+    private void DrawTurnRanges(DrawingContext context, double height)
+    {
+        for (int i = 0; i < _turnRanges.Count; i++)
+        {
+            using (context.PushOpacity(i == _currentTurnRange ? 1 : 0.5))
+            {
+                context.DrawRectangle(TurnBrush, null, new Rect(
+                    _turnRanges[i].Start.TimeToPixel(Scale), height - 3, _turnRanges[i].Duration.TimeToPixel(Scale), 3), 1.5, 1.5);
+            }
+        }
     }
 
     private Rect NoteBounds(TimelineNoteRange range, double height)

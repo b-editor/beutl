@@ -196,6 +196,33 @@ public sealed partial class TimelineEditToolsTests
     }
 
     [Test]
+    public async Task Roll_without_the_linked_elements_moves_only_the_sound()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        AddElement(scene, 0, 2);
+        Element picture = AddElement(scene, 2, 3);
+        Element before = AddElement(scene, 0, 2, layer: 1);
+        Element sound = AddElement(scene, 2, 3, layer: 1);
+        var voice = new SourceSound { OffsetPosition = { Value = MediaTime.FromSeconds(1) } };
+        sound.Objects.Add(voice);
+        scene.Groups.Add(ImmutableHashSet.Create(picture.Id.Value, sound.Id.Value));
+        using var session = new AgentToolkitTestSession(scene);
+        await using InProcessAgentToolkitServer server = await StartAsync(session);
+
+        var result = await CallAsync(server.Client, "roll_elements",
+            ("elementId", Id(sound)), ("edge", "start"), ("deltaSeconds", -0.5), ("includeLinked", false));
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Value!.ChangedElementIds, Is.EquivalentTo(new[] { Id(before), Id(sound) }));
+            Assert.That(sound.Range, Is.EqualTo(TimeRange.FromSeconds(1.5, 3.5)));
+            Assert.That(voice.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)));
+            Assert.That(picture.Range, Is.EqualTo(TimeRange.FromSeconds(2, 3)));
+        });
+    }
+
+    [Test]
     public async Task Slide_moves_contiguous_grouped_blocks_and_undoes_with_the_adjacent_trims()
     {
         Scene scene = TestWorkspace.CreateScene();

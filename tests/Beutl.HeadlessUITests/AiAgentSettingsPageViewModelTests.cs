@@ -311,6 +311,10 @@ public sealed class AiAgentSettingsPageViewModelTests
         viewModel.EnableFilmCraftSkill.Value = true;
         Assert.That(viewModel.ResolvedMcpConfigPath.Value,
             Does.Contain($"{AgentToolkitOptionalGroups.EnvironmentVariable}={AgentToolkitOptionalGroups.FilmCraft}"));
+        viewModel.EnableFilmCraftSkill.Value = false;
+        viewModel.EnableFootageEditingSkill.Value = true;
+        Assert.That(viewModel.ResolvedMcpConfigPath.Value,
+            Does.Contain($"{AgentToolkitOptionalGroups.EnvironmentVariable}={AgentToolkitOptionalGroups.FootageEditing}"));
     }
 
     [AvaloniaTest]
@@ -1052,6 +1056,7 @@ public sealed class AiAgentSettingsPageViewModelTests
             viewModel.McpConfigFileName.Value = "custom-mcp.json";
             viewModel.FollowLiveMcpEdits.Value = true;
             viewModel.EnableFilmCraftSkill.Value = true;
+            viewModel.EnableFootageEditingSkill.Value = true;
         }
 
         Assert.Multiple(() =>
@@ -1063,6 +1068,7 @@ public sealed class AiAgentSettingsPageViewModelTests
             Assert.That(config.McpConfigFileName.Value, Is.EqualTo("custom-mcp.json"));
             Assert.That(config.FollowLiveMcpEdits.Value, Is.True);
             Assert.That(config.EnableFilmCraftSkill.Value, Is.True);
+            Assert.That(config.EnableFootageEditingSkill.Value, Is.True);
         });
 
         using var restored = new AiAgentSettingsPageViewModel(config);
@@ -1074,6 +1080,7 @@ public sealed class AiAgentSettingsPageViewModelTests
             Assert.That(restored.InstallMcp.Value, Is.False);
             Assert.That(restored.FollowLiveMcpEdits.Value, Is.True);
             Assert.That(restored.EnableFilmCraftSkill.Value, Is.True);
+            Assert.That(restored.EnableFootageEditingSkill.Value, Is.True);
             Assert.That(
                 restored.ResolvedMcpConfigPath.Value,
                 Is.EqualTo(Path.Combine("/repo", "custom-mcp.json")));

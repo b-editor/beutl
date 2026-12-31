@@ -228,6 +228,14 @@ internal sealed partial class ExportPanelViewModel
     private ComputerAnswer Describe(RemoteComputer computer, SentExportForecast forecast, string minAppVersion, double? bytes)
     {
         List<ExportNoticeViewModel> notices = [.. forecast.Problems.Select(problem => DescribeProblem(computer, problem, minAppVersion))];
+        if (Draft.Value is { Loudness.Value: not null, Controller.Value.IsAudioEnabled: true } && !forecast.SetsLoudness)
+        {
+            notices.Add(new ExportNoticeViewModel(Text(ExportStrings.Computer_NoLoudness, computer))
+            {
+                Detail = string.Format(ExportStrings.Computer_Update, computer.Name, BeutlApplication.Version),
+            });
+        }
+
         double needed = forecast.ToSend + (bytes ?? 0);
         if (needed > forecast.FreeSpace)
         {

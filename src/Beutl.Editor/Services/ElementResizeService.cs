@@ -190,7 +190,7 @@ internal sealed partial class ElementResizeService : IElementResizeService
         ResizePeerGroup[] peerGroups = CreatePeerGroups(requests);
         var mediaConstraints = new Dictionary<Element, SlippableMedia.ResizeConstraints>();
         requests = ClampToMedia(requests, peerGroups, mediaConstraints, minLength, cachedConstraints);
-        ElementResizeRequest[] prepared = ClampSharedResizeEdges(requests, peerGroups, mediaConstraints);
+        ElementResizeRequest[] prepared = ClampSharedResizeEdges(scene, requests, peerGroups, mediaConstraints);
         return (prepared, ripple ? ResolveRippleRanges(scene, prepared, peerGroups, mediaConstraints, minLength) : null);
     }
 
@@ -253,7 +253,7 @@ internal sealed partial class ElementResizeService : IElementResizeService
             NewStart = clamped[req.Element].Start,
             NewLength = clamped[req.Element].Duration
         }).ToArray();
-        foreach (ElementResizeRequest req in ClampSharedResizeEdges(finalRequests, peerGroups, mediaConstraints))
+        foreach (ElementResizeRequest req in ClampSharedResizeEdges(scene, finalRequests, peerGroups, mediaConstraints))
             clamped[req.Element] = new TimeRange(req.NewStart, req.NewLength);
 
         return clamped;
@@ -337,29 +337,33 @@ internal sealed partial class ElementResizeService : IElementResizeService
         return null;
     }
 
-    private static ElementResizeRequest[] ClampSharedResizeEdges(IReadOnlyList<ElementResizeRequest> requests,
+    private static ElementResizeRequest[] ClampSharedResizeEdges(Scene scene, IReadOnlyList<ElementResizeRequest> requests,
         IReadOnlyList<ResizePeerGroup> groups, Dictionary<Element, SlippableMedia.ResizeConstraints> constraints)
     {
         ElementResizeRequest[] result = requests.ToArray();
         foreach (ResizePeerGroup group in groups)
         {
-            var limits = group.Elements.Select(element => constraints.GetValueOrDefault(element))
-                .OfType<SlippableMedia.ResizeConstraints>().ToArray();
-            if (!limits.Any(limit => limit.HasSharedClock)) continue;
-            int[] indices = Enumerable.Range(0, result.Length).Where(i => group.Elements.Contains(result[i].Element)).ToArray();
-            MediaTime delta = indices.Select(i => group.LeftEdge
-                    ? result[i].NewStart - result[i].Element.Start.Value
-                    : result[i].NewLength - result[i].Element.Length.Value)
-                .MinBy(value => Math.Abs(value.Flicks));
-            delta = SlippableMedia.ClampSharedResizeDelta(limits, delta, group.LeftEdge);
-            foreach (int i in indices)
+            bool sharesClock = group.Elements.Any(element => constraints.GetValueOrDefault(element)?.HasSharedClock == true);
+            foreach (HashSet<Element> joined in TrimGroupCollector.CollectJoined(scene, group.Elements, sharesClock))
             {
-                Element element = result[i].Element;
-                result[i] = group.LeftEdge
-                    ? result[i] with { NewStart = element.Start.Value + delta, NewLength = element.Length.Value - delta }
-                    : result[i] with { NewLength = element.Length.Value + delta };
+                var limits = joined.Select(element => constraints.GetValueOrDefault(element))
+                    .OfType<SlippableMedia.ResizeConstraints>().ToArray();
+                int[] indices = Enumerable.Range(0, result.Length).Where(i => joined.Contains(result[i].Element)).ToArray();
+                MediaTime delta = indices.Select(i => group.LeftEdge
+                        ? result[i].NewStart - result[i].Element.Start.Value
+                        : result[i].NewLength - result[i].Element.Length.Value)
+                    .MinBy(value => Math.Abs(value.Flicks));
+                delta = SlippableMedia.ClampSharedResizeDelta(limits, delta, group.LeftEdge);
+                foreach (int i in indices)
+                {
+                    Element element = result[i].Element;
+                    result[i] = group.LeftEdge
+                        ? result[i] with { NewStart = element.Start.Value + delta, NewLength = element.Length.Value - delta }
+                        : result[i] with { NewLength = element.Length.Value + delta };
+                }
             }
         }
+
         return result;
     }
 

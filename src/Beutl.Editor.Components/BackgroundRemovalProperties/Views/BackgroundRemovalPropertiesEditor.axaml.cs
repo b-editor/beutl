@@ -41,6 +41,8 @@ public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
         stopButton.Click += OnActionClick;
         linkButton.Click += OnActionClick;
         pickButton.Click += (_, _) => (DataContext as BackgroundRemovalPropertiesViewModel)?.TogglePicking();
+        brushButton.Click += (_, _) => (DataContext as BackgroundRemovalPropertiesViewModel)?.ToggleBrush();
+        clearBrushButton.Click += (_, _) => (DataContext as BackgroundRemovalPropertiesViewModel)?.ClearBrushFixes();
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -70,7 +72,13 @@ public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
 
         _subscriptions.Add(viewModel.ShowsSubjects.Subscribe(shows => subjects.IsVisible = shows));
         _subscriptions.Add(viewModel.ShowsPickButton.Subscribe(shows => pickButton.IsVisible = shows));
-        _subscriptions.Add(viewModel.CanStartPicking.Subscribe(can => pickButton.IsEnabled = can));
+        _subscriptions.Add(viewModel.CanStartPicking.Subscribe(can => pickButton.IsEnabled = brushButton.IsEnabled = can));
+        _subscriptions.Add(viewModel.ShowsBrush.Subscribe(shows => brushButton.IsVisible = shows));
+        _subscriptions.Add(viewModel.BrushPlaces.Subscribe(places =>
+        {
+            brushFixes.IsVisible = places is not null;
+            brushPlaces.Text = places;
+        }));
         _subscriptions.Add(viewModel.Row.Subscribe(Show));
     }
 

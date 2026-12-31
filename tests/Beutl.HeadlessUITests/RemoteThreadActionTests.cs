@@ -406,6 +406,97 @@ public sealed class RemoteThreadActionTests
             new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D")))), Is.EqualTo(RemoteErrorCodes.CapabilityNotNegotiated));
     }
 
+    [AvaloniaTest]
+    public async Task Another_computer_stops_a_background_command_of_a_thread()
+    {
+        await using var harness = await Harness.StartAsync(isComputer: true);
+        AgentThreadMetadata thread = await harness.Workspace.Runtime.CreateThreadAsync(
+            harness.ProjectFile, harness.Workspace.GetProviders().Single(), "Render");
+        harness.Workspace.Bridge.Script = (request, _) =>
+        {
+            harness.Workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "render", "Bash",
+                IsBackground: true));
+            harness.Workspace.Bridge.Emit(new AgentBackgroundWorkChanged(request.ThreadId, null, DateTimeOffset.UtcNow,
+                [new AgentBackgroundCall(request.TurnId, "render")], WaitsForTurn: false));
+            return Task.CompletedTask;
+        };
+        RemoteThreadSent sent = await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, thread.Id.ToString("D"), "Render it"));
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Workspace.Runtime.GetBackgroundWork(thread.Id) is not null);
+
+        (Guid Thread, Guid Turn, string ToolCall)? stopped = null;
+        harness.Workspace.Bridge.StopTask = (stoppedThread, stoppedTurn, toolCall) =>
+        {
+            stopped = (stoppedThread, stoppedTurn, toolCall);
+            return AgentBackgroundStopResult.Requested;
+        };
+        var request = new RemoteThreadBackgroundStopParams(harness.ProjectId, thread.Id.ToString("D"), sent.TurnId!, "render");
+        RemoteBackgroundStopResult result = await harness.RequestAsync<RemoteBackgroundStopResult>(
+            RemoteThreadWriteMethods.StopBackgroundTask, request);
+        int badTurn = await CodeOfAsync(harness.RequestAsync<RemoteBackgroundStopResult>(
+            RemoteThreadWriteMethods.StopBackgroundTask, request with { TurnId = "turn" }));
+        int badTool = await CodeOfAsync(harness.RequestAsync<RemoteBackgroundStopResult>(
+            RemoteThreadWriteMethods.StopBackgroundTask, request with { ToolCallId = " " }));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(RemoteBackgroundStopResult.Requested));
+            Assert.That(stopped, Is.EqualTo((thread.Id, Guid.Parse(sent.TurnId!), "render")));
+            Assert.That(badTurn, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+            Assert.That(badTool, Is.EqualTo(RemoteErrorCodes.InvalidParams));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Another_computer_hears_why_a_background_command_is_not_stopped()
+    {
+        await using var harness = await Harness.StartAsync(isComputer: true);
+        AgentThreadMetadata thread = await harness.Workspace.Runtime.CreateThreadAsync(
+            harness.ProjectFile, harness.Workspace.GetProviders().Single(), "Render");
+        harness.Workspace.Bridge.Script = (request, _) =>
+        {
+            harness.Workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "render", "Bash",
+                IsBackground: true));
+            harness.Workspace.Bridge.Emit(new AgentBackgroundWorkChanged(request.ThreadId, null, DateTimeOffset.UtcNow,
+                [new AgentBackgroundCall(request.TurnId, "render")], WaitsForTurn: false));
+            return Task.CompletedTask;
+        };
+        RemoteThreadSent sent = await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
+            new RemoteThreadSendParams(harness.ProjectId, thread.Id.ToString("D"), "Render it"));
+        // The command goes on after its turn.
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Workspace.Runtime.GetBackgroundWork(thread.Id) is not null
+            && harness.Workspace.Runtime.GetActiveThreads().Count == 0);
+        var asked = new List<string>();
+        harness.Workspace.Bridge.StopTask = (_, _, toolCall) =>
+        {
+            asked.Add(toolCall);
+            return AgentBackgroundStopResult.Unsupported;
+        };
+
+        var request = new RemoteThreadBackgroundStopParams(harness.ProjectId, thread.Id.ToString("D"), sent.TurnId!, "render");
+        RemoteBackgroundStopResult unsupported = await harness.RequestAsync<RemoteBackgroundStopResult>(
+            RemoteThreadWriteMethods.StopBackgroundTask, request);
+        // No such command runs, so the agent is not asked.
+        RemoteBackgroundStopResult unavailable = await harness.RequestAsync<RemoteBackgroundStopResult>(
+            RemoteThreadWriteMethods.StopBackgroundTask, request with { ToolCallId = "another" });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(unsupported, Is.EqualTo(RemoteBackgroundStopResult.Unsupported));
+            Assert.That(unavailable, Is.EqualTo(RemoteBackgroundStopResult.Unavailable));
+            Assert.That(asked, Is.EqualTo(new[] { "render" }));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_phone_cannot_stop_a_background_command()
+    {
+        await using var harness = await Harness.StartAsync();
+        Assert.That(await CodeOfAsync(harness.RequestAsync<RemoteBackgroundStopResult>(RemoteThreadWriteMethods.StopBackgroundTask,
+            new RemoteThreadBackgroundStopParams(harness.ProjectId, Guid.NewGuid().ToString("D"), Guid.NewGuid().ToString("D"), "render"))),
+            Is.EqualTo(RemoteErrorCodes.CapabilityNotNegotiated));
+    }
+
     private static async Task<int> CodeOfAsync(Task task)
     {
         try
@@ -455,7 +546,7 @@ public sealed class RemoteThreadActionTests
             await RemoteTestPhone.StartAsync(harness._service, phone, isComputer);
             var client = RemoteTestPhone.CreateClient(harness._service, phone,
                 [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability, RemoteThreadWriteMethods.Capability,
-                    RemoteThreadWriteMethods.FrameCapability, RemoteThreadWriteMethods.EditCapability],
+                    RemoteThreadWriteMethods.FrameCapability, RemoteThreadWriteMethods.EditCapability, RemoteThreadWriteMethods.BackgroundCapability],
                 (_, method, parameters) =>
                 {
                     if (method != RemoteThreadMethods.Event)
