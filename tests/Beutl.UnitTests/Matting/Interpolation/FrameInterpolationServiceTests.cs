@@ -335,6 +335,48 @@ public sealed class FrameInterpolationServiceTests
     }
 
     [Test]
+    public async Task A_render_that_waits_gets_ready_again_where_other_sizes_took_its_place()
+    {
+        var ready = new ManualResetEventSlim();
+        var asked = new ManualResetEventSlim();
+        int first = 0;
+        using var service = new FrameInterpolationService(
+            new Models { Name = null },
+            size =>
+            {
+                if (size.Width == 16)
+                {
+                    Interlocked.Increment(ref first);
+                    asked.Set();
+                }
+
+                if (!ready.Wait(s_limit))
+                    throw new TimeoutException();
+                return new Live();
+            },
+            () => MovingSquareVideo.CreateDecoders(_videos), Path.Combine(_folder, "cache"));
+
+        Task<IReadOnlyList<InterpolatedFrame>?> render = Task.Run(() => FindOfWidth(16, waits: true));
+        Assert.That(asked.Wait(s_limit), Is.True);
+        FindOfWidth(32, waits: false);
+        FindOfWidth(48, waits: false);
+        ready.Set();
+        IReadOnlyList<InterpolatedFrame>? made = await render.WaitAsync(s_limit);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(made, Has.Count.EqualTo(1));
+            Assert.That(first, Is.EqualTo(2), "The one that was let go of is not used.");
+        });
+
+        IReadOnlyList<InterpolatedFrame>? FindOfWidth(int width, bool waits)
+        {
+            using var pair = new VideoFramePair(frame => Ref<Bitmap>.Create(DrawTransparent(frame, width)));
+            return Find(service, new FrameMoment(1, 32), waits, pair: pair);
+        }
+    }
+
+    [Test]
     public void Only_the_colors_go_through_the_system_so_the_transparency_is_made_apart()
     {
         using FrameInterpolationService service = CreateLive();
@@ -429,9 +471,9 @@ public sealed class FrameInterpolationServiceTests
             : frame.Picture.Value.GetRow<Bgra8888>(MovingSquareVideo.Height / 2).ToArray().ToList().FindIndex(pixel => pixel.G > 120);
 
     // One gray that is 40 opaque on the frame 1 and 80 on the frame 2.
-    private static Bitmap DrawTransparent(int frame)
+    private static Bitmap DrawTransparent(int frame, int width = 16)
     {
-        var picture = new Bitmap(16, 16, alphaType: BitmapAlphaType.Premul);
+        var picture = new Bitmap(width, 16, alphaType: BitmapAlphaType.Premul);
         var value = (byte)(frame * 40);
         picture.GetPixelSpan<Bgra8888>().Fill(new Bgra8888(value, value, value, value));
         return picture;

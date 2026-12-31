@@ -120,24 +120,31 @@ internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> creat
     // Null while it gets ready, or where it could not, unless the request waits.
     private Bitmap[]? Make(Bitmap before, Bitmap after, int[] phases, in FrameInterpolationRequest request)
     {
-        Task<ILiveInterpolator> starting = Start(new PixelSize(before.Width, before.Height));
-        if (request.Waits)
-            starting.WaitAsync(request.CancellationToken).GetAwaiter().GetResult();
-        else if (!starting.IsCompletedSuccessfully)
-            return null;
-
-        // One at a time, and none is let go of while it is used.
-        lock (_lock)
+        while (true)
         {
-            ObjectDisposedException.ThrowIf(_isDisposed, this);
-            try
-            {
-                return starting.Result.Make(before, after, Array.ConvertAll(phases, static phase => new FrameMoment(0, phase).Time));
-            }
-            catch (FrameInterpolationException ex) when (!request.Waits)
-            {
-                s_logger.LogWarning(ex, "A frame could not be interpolated");
+            Task<ILiveInterpolator> starting = Start(new PixelSize(before.Width, before.Height));
+            if (request.Waits)
+                starting.WaitAsync(request.CancellationToken).GetAwaiter().GetResult();
+            else if (!starting.IsCompletedSuccessfully)
                 return null;
+
+            // One at a time, and none is let go of while it is used.
+            lock (_lock)
+            {
+                ObjectDisposedException.ThrowIf(_isDisposed, this);
+                // While it got ready, others may have asked for so many other sizes that it was let go of.
+                if (!_sizes.Exists(item => item.Interpolator == starting))
+                    continue;
+
+                try
+                {
+                    return starting.Result.Make(before, after, Array.ConvertAll(phases, static phase => new FrameMoment(0, phase).Time));
+                }
+                catch (FrameInterpolationException ex) when (!request.Waits)
+                {
+                    s_logger.LogWarning(ex, "A frame could not be interpolated");
+                    return null;
+                }
             }
         }
     }

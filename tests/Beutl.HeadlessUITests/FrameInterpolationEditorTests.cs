@@ -6,6 +6,8 @@ using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Media;
+using Beutl.Media.Mattes;
+using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -120,6 +122,21 @@ public sealed class FrameInterpolationEditorTests
         => Assert.That(
             ExportFormat.Progress(new OutputProgress(OutputStage.AnalyzingMotion, 0.43, TimeSpan.FromMinutes(4))),
             Is.EqualTo("動きを解析中 43% ・ 残り4分"));
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void An_export_that_waits_for_a_model_shows_the_download(bool isMotion)
+    {
+        var downloading = new BackgroundMattePreparationProgress(0, 180, DownloadedBytes: 3, DownloadSize: 12) { IsMotion = isMotion };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(SceneExport.DescribePreparation(downloading), Is.EqualTo(new OutputProgress(OutputStage.Downloading, 0.25)));
+            Assert.That(
+                SceneExport.DescribePreparation(downloading with { MadeFrames = 90, DownloadSize = null }),
+                Is.EqualTo(new OutputProgress(isMotion ? OutputStage.AnalyzingMotion : OutputStage.Analyzing, 0.5)));
+        });
+    }
 
     private static async Task<Element> AddVideoAsync(
         EditViewModel editor, Scene scene, FrameInterpolationTestHost host, string name, int layer)
