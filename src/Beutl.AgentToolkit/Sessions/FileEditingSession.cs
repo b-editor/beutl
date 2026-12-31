@@ -447,9 +447,11 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             if (FilePathComparison.IsSameOrDescendant(source, target) && FilePathComparison.IsSameOrDescendant(target, source))
                 return;
 
+            var paths = new ProjectAssetPaths(Project);
             foreach ((string key, string file) in ProjectTranscriptFiles.Find(source))
             {
-                if (ProjectTranscriptFiles.GetPath(target, key) is not { } copy || (!overwrite && File.Exists(copy)))
+                // A copy goes through a link that has the name already.
+                if (ProjectTranscriptFiles.GetPath(paths.Root, key) is not { } copy || !paths.IsWritable(copy) || (!overwrite && File.Exists(copy)))
                     continue;
                 Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
                 File.Copy(file, copy, overwrite);

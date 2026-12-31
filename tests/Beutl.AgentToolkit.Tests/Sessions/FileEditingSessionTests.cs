@@ -244,10 +244,21 @@ public sealed class FileEditingSessionTests
         string transcript = ProjectTranscriptFiles.GetPath(root, "0a")!;
         Directory.CreateDirectory(Path.GetDirectoryName(transcript)!);
         File.WriteAllText(transcript, "{}");
+        // Links need a privilege on Windows.
+        string other = Path.Combine(root, "other.txt");
+        File.WriteAllText(other, "other");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.WriteAllText(ProjectTranscriptFiles.GetPath(root, "0b")!, "{}");
+            string link = ProjectTranscriptFiles.GetPath(elsewhere, "0b")!;
+            Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+            File.CreateSymbolicLink(link, other);
+        }
 
         session.SaveAs(Path.Combine(elsewhere, "copy.bep"), skipConflictCheck: true);
 
         Assert.That(ProjectTranscriptFiles.Find(elsewhere).Select(static file => file.Key), Is.EqualTo(new[] { "0a" }));
+        Assert.That(File.ReadAllText(other), Is.EqualTo("other"));
     }
 
     [Test]
