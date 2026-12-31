@@ -218,6 +218,70 @@ public class ThemeServiceTests
         });
     }
 
+    // A theme of an extension on the light theme can set a key of FluentAvalonia to its own color key, and another to the accent color.
+    [AvaloniaTest]
+    public void A_theme_file_that_reads_color_keys_keeps_the_colors_of_the_light_theme_and_follows_the_accent()
+    {
+        using var scope = new ThemeScope();
+        scope.Config.Theme.Value = BuiltinThemeIds.Light;
+        scope.Service.Start();
+        Dispatcher.UIThread.RunJobs();
+        (string Key, string Token, Color Base)[] own =
+        [
+            ("SolidBackgroundFillColorBase", "SurfaceWindowBrush", ColorOf("SurfaceWindowBrush")),
+            ("TextFillColorPrimary", "TextPrimaryBrush", ColorOf("TextPrimaryBrush")),
+            ("CardStrokeColorDefault", "LineDividerBrush", ColorOf("LineDividerBrush")),
+        ];
+        Color secondary = ColorOf("TextSecondaryBrush");
+
+        ThemeRegistry.Register(new ThemeDescriptor(
+            "test.colorkeys", "Color keys", ThemeVariant.Light,
+            new Uri("avares://Beutl.HeadlessUITests/Assets/ColorKeyTheme.axaml")));
+        scope.Config.Theme.Value = "test.colorkeys";
+        Dispatcher.UIThread.RunJobs();
+        foreach (Color accent in new[] { Colors.DarkGreen, Colors.DarkRed })
+        {
+            scope.Config.UseCustomAccentColor.Value = true;
+            scope.Config.CustomAccentColor.Value = accent.ToString();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(ColorOf("MainWindowBackground"), Is.EqualTo(own[0].Base));
+                Assert.That(ColorOf("TextFillColorPrimaryBrush"), Is.EqualTo(own[1].Base));
+                Assert.That(ColorOf("CardStrokeColorDefaultBrush"), Is.EqualTo(own[2].Base));
+                foreach ((string key, string token, Color expected) in own)
+                {
+                    Assert.That(Resource(key), Is.EqualTo(expected), key);
+                    Assert.That(ColorOf(token), Is.EqualTo(expected), token);
+                }
+
+                Assert.That(ColorOf("TextSecondaryBrush"), Is.EqualTo(accent));
+                Assert.That(Resource("TextFillColorSecondary"), Is.EqualTo(accent));
+            });
+        }
+
+        scope.Config.Theme.Value = BuiltinThemeIds.Light;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Multiple(() =>
+        {
+            foreach ((string key, string token, Color expected) in own)
+            {
+                Assert.That(Resource(key), Is.EqualTo(expected), key);
+                Assert.That(ColorOf(token), Is.EqualTo(expected), token);
+            }
+
+            Assert.That(ColorOf("TextSecondaryBrush"), Is.EqualTo(secondary));
+            Assert.That(Resource("TextFillColorSecondary"), Is.EqualTo(secondary));
+        });
+
+        static object? Resource(string key)
+            => Application.Current!.TryGetResource(key, ThemeVariant.Light, out object? value) ? value : null;
+
+        static Color ColorOf(string key) => ((ISolidColorBrush)Resource(key)!).Color;
+    }
+
     // The accent picker offers the whole named-color palette, so a light accent is one click away while
     // the theme's text-on-accent tokens are authored for its own dark blue.
     [AvaloniaTest]

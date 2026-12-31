@@ -68,6 +68,53 @@ public sealed class ControlFillTests
         return ((ISolidColorBrush)value!).Color;
     }
 
+    // A theme of an extension can give the track of a slider another brush than what is switched off.
+    [AvaloniaTest]
+    public void A_slider_takes_the_track_brush_of_a_theme_and_a_switch_its_off_brush([Values] bool light)
+    {
+        ThemeVariant variant = light ? ThemeVariant.Light : ThemeVariant.Dark;
+        using var app = new ExtensionThemeScope(variant);
+        var off = new SolidColorBrush(Colors.Red);
+        var track = new SolidColorBrush(Colors.Blue);
+        object? fallback = Find("FillOffBrush");
+        string[] sliders = ["SliderTrackFill", "SliderTrackFillPointerOver", "SliderTrackFillPressed"];
+        string[] switches =
+        [
+            "SwitchOffBackground",
+            .. ControlFillResources.Brushes.Where(pair => pair.Value == "SwitchOffBackground").Select(pair => pair.Key),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            using (app.Apply(new ResourceDictionary { ["SwitchOffBackground"] = off, ["SliderTrackBackground"] = track }))
+            {
+                AssertBrush(sliders, track);
+                AssertBrush(switches, off);
+            }
+
+            // Without a track of its own, a slider takes FillOffBrush, which the theme's switch brush fills.
+            using (app.Apply(new ResourceDictionary { ["SwitchOffBackground"] = off }))
+            {
+                AssertBrush([.. sliders, "FillOffBrush"], off);
+                AssertBrush(switches, off);
+            }
+
+            using (app.Apply(new ResourceDictionary()))
+            {
+                AssertBrush(sliders, fallback);
+                AssertBrush(switches, fallback);
+            }
+        });
+
+        object? Find(string key) => Application.Current!.TryGetResource(key, variant, out object? value) ? value : null;
+
+        void AssertBrush(string[] keys, object? expected)
+        {
+            foreach (string key in keys)
+                Assert.That(Find(key), Is.Not.Null.And.SameAs(expected), key);
+        }
+    }
+
     // It draws borders, which are all that shows a box there. Only the outline of the box being edited is not its own.
     [AvaloniaTest]
     public void High_contrast_keeps_the_brushes_of_FluentAvalonia()

@@ -71,9 +71,9 @@ internal sealed class ControlFillResources : ResourceProvider
             ["ExpanderHeaderDisabledBorderBrush"] = NoBorder,
             ["ExpanderContentBackground"] = "ControlFillColorTransparentBrush",
             ["ExpanderContentBorderBrush"] = NoBorder,
-            ["SliderTrackFill"] = "FillOffBrush",
-            ["SliderTrackFillPointerOver"] = "FillOffBrush",
-            ["SliderTrackFillPressed"] = "FillOffBrush",
+            ["SliderTrackFill"] = "SliderTrackBackground",
+            ["SliderTrackFillPointerOver"] = "SliderTrackBackground",
+            ["SliderTrackFillPressed"] = "SliderTrackBackground",
         };
 
         foreach (string state in (string[])["", "PointerOver", "Pressed", "Disabled"])

@@ -1,6 +1,9 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Beutl.Controls.Styling;
 
 namespace Beutl.Services;
 
@@ -33,7 +36,7 @@ internal static class ThemeColorTokens
         ("AccentBrush", ["AccentFillColorDefaultBrush"]),
         ("AccentMarkBrush", ["FocusStrokeColorOuterBrush"]),
         ("AccentTextBrush", ["AccentTextFillColorPrimaryBrush"]),
-        ("OnAccentBrush", ["TextOnAccentFillColorPrimaryBrush"]),
+        ("OnAccentBrush", ["TextOnAccentFillColorPrimaryBrush", "TextOnAccentFillColorSelectedTextBrush"]),
         ("SuccessBrush", ["SystemFillColorSuccessBrush"]),
         ("WarningBrush", ["SystemFillColorCautionBrush"]),
         ("ErrorBrush", ["SystemFillColorCriticalBrush"]),
@@ -43,9 +46,12 @@ internal static class ThemeColorTokens
         ("AnimatedBrush", ["GraphEditorKeyFrameBrush", "SystemFillColorCautionBrush"]),
     ];
 
+    // By token, the keys that it is filled from, the closest one first.
+    internal static IReadOnlyList<(string Token, string[] Keys)> Keys => s_keys;
+
     /// <summary>
     /// Returns <paramref name="theme"/> with a brush for each token that it leaves out while it has a key that stood for it, or
-    /// <paramref name="theme"/> itself when there is none.
+    /// <paramref name="theme"/> itself when there is none. A brush that would read its own color as a token is not taken for it.
     /// </summary>
     public static IResourceProvider Complete(IResourceProvider theme, ThemeVariant variant)
     {
@@ -57,15 +63,42 @@ internal static class ThemeColorTokens
 
             foreach (string key in keys)
             {
-                if (theme.TryGetResource(key, variant, out object? value) && value is IBrush)
+                if (theme.TryGetResource(key, variant, out object? value) && value is IBrush brush)
                 {
-                    completed ??= new ResourceDictionary { MergedDictionaries = { theme } };
-                    completed[token] = value;
+                    // A brush that would read itself names the color that the token has in the base theme, so that token stays.
+                    if (!ReadsItsToken(brush, token, theme, variant))
+                    {
+                        completed ??= new ResourceDictionary { MergedDictionaries = { theme } };
+                        completed[token] = brush;
+                    }
+
                     break;
                 }
             }
         }
 
         return completed ?? theme;
+    }
+
+    // Whether `brush` reads a color key that reads `token`, so that as `token` it would read its own color. Only the light theme, which
+    // a theme that follows the system can be, gives color keys the colors of the tokens (ColorTokens.axaml). A color that the theme
+    // defines itself comes from the theme.
+    private static bool ReadsItsToken(IBrush brush, string token, IResourceProvider theme, ThemeVariant variant)
+    {
+        // The description of its binding is the one public way to tell the key that a DynamicResource reads.
+        const string DynamicResource = "DynamicResource ";
+
+        if ((variant != ThemeVariant.Light && variant != ThemeVariant.Default)
+            || brush is not SolidColorBrush solid
+            || BindingOperations.GetBindingExpressionBase(solid, SolidColorBrush.ColorProperty) is not IDescription { Description: { } description }
+            || !description.StartsWith(DynamicResource, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string colorKey = description[DynamicResource.Length..];
+        return FluentColorResources.Colors.TryGetValue(colorKey, out string? read)
+            && read == token
+            && !theme.TryGetResource(colorKey, variant, out _);
     }
 }

@@ -150,6 +150,117 @@ public sealed partial class ColorTokenTests
         Assert.That(ThemeColorTokens.Complete(border, ThemeVariant.Dark), Is.SameAs(border));
     }
 
+    // A theme of an extension can name the color of the selected text on the accent color alone.
+    [AvaloniaTest]
+    public void The_color_of_the_selected_text_on_the_accent_stands_for_the_color_of_what_lies_on_it()
+    {
+        var selected = new SolidColorBrush(Colors.Red);
+        var primary = new SolidColorBrush(Colors.Green);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(OnAccent(new() { ["TextOnAccentFillColorSelectedTextBrush"] = selected }), Is.SameAs(selected));
+            Assert.That(OnAccent(new()
+            {
+                ["TextOnAccentFillColorSelectedTextBrush"] = selected,
+                ["TextOnAccentFillColorPrimaryBrush"] = primary,
+            }), Is.SameAs(primary));
+        });
+
+        static object? OnAccent(ResourceDictionary theme)
+            => ThemeColorTokens.Complete(theme, ThemeVariant.Dark).TryGetResource("OnAccentBrush", ThemeVariant.Dark, out object? value)
+                ? value : null;
+    }
+
+    // A color key reads the token that it stands for, so as that token a brush that reads the key would read its own color.
+    [AvaloniaTest]
+    public void A_brush_of_a_theme_that_reads_a_color_key_of_its_token_keeps_the_color_of_the_base_theme([Values] bool light)
+    {
+        ThemeVariant variant = light ? ThemeVariant.Light : ThemeVariant.Dark;
+        using var app = new ExtensionThemeScope(variant);
+        var pairs = ColorKeyPairs().ToArray();
+        Assert.That(pairs, Is.Not.Empty);
+
+        Assert.Multiple(() =>
+        {
+            foreach ((string colorKey, string token, string brushKey) in pairs)
+            {
+                // Dark (Classic) has color keys of its own, which do not read the tokens.
+                Color expected = light ? Solid(token, variant).Color : (Color)Find(colorKey, variant)!;
+                using (app.Apply(Reading(brushKey, colorKey)))
+                {
+                    string pair = $"{brushKey} reading {colorKey}, as {token}";
+                    Assert.That(Find(colorKey, variant), Is.EqualTo(expected), pair);
+                    Assert.That(Solid(brushKey, variant).Color, Is.EqualTo(expected), pair);
+                    Assert.That(Solid(token, variant).Color, Is.EqualTo(expected), pair);
+                }
+            }
+        });
+    }
+
+    [AvaloniaTest]
+    public void A_color_key_that_the_theme_defines_is_the_color_of_the_brush_that_reads_it([Values] bool light)
+    {
+        ThemeVariant variant = light ? ThemeVariant.Light : ThemeVariant.Dark;
+        using var app = new ExtensionThemeScope(variant);
+
+        Assert.Multiple(() =>
+        {
+            foreach ((string colorKey, string token, string brushKey) in ColorKeyPairs())
+            {
+                ResourceDictionary theme = Reading(brushKey, colorKey);
+                theme[colorKey] = Colors.Magenta;
+                using (app.Apply(theme))
+                {
+                    string pair = $"{brushKey} reading {colorKey}, as {token}";
+                    Assert.That(Find(colorKey, variant), Is.EqualTo(Colors.Magenta), pair);
+                    Assert.That(Solid(brushKey, variant).Color, Is.EqualTo(Colors.Magenta), pair);
+                    Assert.That(Solid(token, variant).Color, Is.EqualTo(Colors.Magenta), pair);
+                }
+            }
+        });
+    }
+
+    [AvaloniaTest]
+    public void A_brush_of_a_theme_with_a_color_of_its_own_is_its_token([Values] bool light)
+    {
+        ThemeVariant variant = light ? ThemeVariant.Light : ThemeVariant.Dark;
+        using var app = new ExtensionThemeScope(variant);
+
+        Assert.Multiple(() =>
+        {
+            foreach ((string colorKey, string token, string brushKey) in ColorKeyPairs())
+            {
+                var brush = new SolidColorBrush(Colors.Magenta);
+                // The color keys of the dark theme do not read the tokens.
+                Color expected = light ? Colors.Magenta : (Color)Find(colorKey, variant)!;
+                using (app.Apply(new ResourceDictionary { [brushKey] = brush }))
+                {
+                    string pair = $"{brushKey} as {token}, with {colorKey}";
+                    Assert.That(Find(token, variant), Is.SameAs(brush), pair);
+                    Assert.That(Find(colorKey, variant), Is.EqualTo(expected), pair);
+                }
+            }
+        });
+    }
+
+    // Each color key with the token that answers for it and each brush key that fills that token.
+    private static IEnumerable<(string ColorKey, string Token, string BrushKey)> ColorKeyPairs()
+        => from color in FluentColorResources.Colors
+           from filled in ThemeColorTokens.Keys
+           where filled.Token == color.Value
+           from brushKey in filled.Keys
+           select (color.Key, color.Value, brushKey);
+
+    // A theme that sets `brushKey` to a brush that reads `colorKey`, as a theme file does.
+    private static ResourceDictionary Reading(string brushKey, string colorKey)
+    {
+        var theme = (ResourceDictionary)AvaloniaXamlLoader.Load(new Uri("avares://Beutl.HeadlessUITests/Assets/ColorKeyBrushes.axaml"), null)!;
+        Assert.That(theme.TryGetResource($"Reads.{colorKey}", null, out object? brush), Is.True, $"ColorKeyBrushes.axaml lacks {colorKey}.");
+        theme[brushKey] = brush;
+        return theme;
+    }
+
     // 4.5 to 1 is what WCAG asks of a text, and 3 to 1 of a mark. Disabled texts have no limit.
     [AvaloniaTest]
     public void Texts_and_marks_stand_out_from_their_surfaces([Values] bool light)
