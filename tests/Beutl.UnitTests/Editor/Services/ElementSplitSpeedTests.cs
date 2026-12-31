@@ -2939,6 +2939,32 @@ public sealed class ElementSplitSpeedTests
         Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
     }
 
+    // At 70 % the controller's clock reaches some steps a flick short, as playback cuts fractions off.
+    [Test]
+    public void Split_SteppedMotionUnderAController_HoldsThePicturesTheUncutClipHeld([Values(70f, 200f)] float speed)
+    {
+        Element element = AddVideoUnder(new DrawableTimeController { Speed = { Value = speed } });
+        element.Objects.OfType<SourceVideo>().Single().FilterEffect.Value = new SteppedMotion();
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 10, 120, new Rational(30));
+        double[] uncut = Read();
+
+        _service.Split(_harness.Scene, [element], times[0]);
+
+        Assert.That(Read(), Is.EqualTo(uncut).Within(1e-6));
+
+        double[] Read()
+        {
+            using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            return [.. times.Select(time =>
+            {
+                var root = compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single();
+                var step = (SteppedMotion.Resource)SingleResource<SourceVideo.Resource>(root).FilterEffect!;
+                var video = (SourceVideo.Resource)step.Sample!.Resource!;
+                return (video.RequestedPosition + video.OffsetPosition).ToSeconds();
+            })];
+        }
+    }
+
     // The source position, in seconds, that the clip playing at each of the times shows.
     private double[] ComposedPositions(MediaTime[] times)
     {

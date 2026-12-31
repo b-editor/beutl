@@ -65,7 +65,8 @@ public sealed partial class SteppedMotion : FilterEffect, ISplittable
                 // A fixed rate, or an expression's: only evaluating an expression tells its rate, so the current one
                 // applies to the whole time since the start.
                 Rational rate = ToRate(Math.Clamp(FrameRate, (float)MinimumRate, MaximumRate));
-                heldTime = start + (time - start).RoundToFrame(rate, MidpointRounding.ToNegativeInfinity);
+                // A time controller's clock can reach a step a flick or two short, as it cuts fractions off.
+                heldTime = start + (time - start + new MediaTime(2)).RoundToFrame(rate, MidpointRounding.ToNegativeInfinity);
             }
 
             // Only a held time on the stretch the clip this one was split from covered shows as that clip showed it.
