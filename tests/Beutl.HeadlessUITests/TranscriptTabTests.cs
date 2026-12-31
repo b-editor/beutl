@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Beutl.AgentHost;
 using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -23,9 +24,11 @@ using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.RuntimeComponents;
 using Beutl.Speech;
+using Beutl.Speech.Editing;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
+using ModelContextProtocol.Client;
 using TextBlock = Beutl.Graphics.Shapes.TextBlock;
 
 namespace Beutl.HeadlessUITests;
@@ -130,6 +133,29 @@ public class TranscriptTabTests
 
         Assert.That(host.CutWords, Is.EqualTo("最初"));
         Assert.That(host.Sounds[0].Length.Value.ToSeconds(), Is.EqualTo(10).Within(0.01));
+    }
+
+    [AvaloniaTest]
+    public async Task CutsOfAnAgent_ShowInTheTab_AndAreOneStepToUndo()
+    {
+        await using Host host = await Host.OpenAsync();
+        await using AgentHostEndpoint endpoint = AgentHostTestHelpers.CreateHost(TestShell.Editor, host.Home, "transcript-test");
+        await endpoint.StartAsync();
+        await using McpClient client = await AgentHostTestHelpers.ConnectAsync(endpoint);
+        var scene = new Dictionary<string, object?> { ["sceneId"] = host.Editor.Scene.Id.Value };
+        JsonObject read = AgentHostTestHelpers.Success(await client.CallToolAsync("read_transcript", scene));
+        string name = read["recordings"]![0]!["id"]!.GetValue<string>();
+
+        AgentHostTestHelpers.Success(await client.CallToolAsync(
+            "cut_transcript_words", new Dictionary<string, object?>(scene) { ["words"] = new[] { $"{name}:1" }, ["fillers"] = true }));
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => host.CutWords.Length > 0);
+        Assert.That(host.CutWords, Is.EqualTo("えーと、今日はあの、"));
+        Assert.That(host.Sounds.Select(static element => element.Range), Is.EqualTo(host.Pictures.Select(static element => element.Range)));
+
+        host.Editor.HistoryManager.Undo();
+        await HeadlessTestHelpers.WaitUntilAsync(() => host.CutWords.Length == 0);
+        Assert.That(host.Sounds, Has.Length.EqualTo(1));
     }
 
     [AvaloniaTest]
@@ -796,6 +822,8 @@ public class TranscriptTabTests
         private string _media = "";
 
         private Host() => _service = CreateService();
+
+        public string Home => _home;
 
         public Transcript Known => _service.TryFind(_folder, _media, out Transcript? known) ? known! : throw new InvalidOperationException("It is still being read.");
 

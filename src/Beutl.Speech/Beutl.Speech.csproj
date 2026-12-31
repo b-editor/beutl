@@ -12,12 +12,17 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Beutl.Core\Beutl.Core.csproj" />
+    <!-- The editing of a scene by its text, which the editor and the agents share. -->
+    <ProjectReference Include="..\Beutl.Editor\Beutl.Editor.csproj" />
     <ProjectReference Include="..\Beutl.Engine\Beutl.Engine.csproj" />
     <!-- ONNX Runtime is downloaded and loaded there, once for all models. -->
     <ProjectReference Include="..\Beutl.Matting\Beutl.Matting.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Beutl.AgentToolkit" />
+    <InternalsVisibleTo Include="Beutl.AgentToolkit.Tests" />
+    <InternalsVisibleTo Include="Beutl.Editor.Components" />
     <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
     <InternalsVisibleTo Include="Beutl.UnitTests" />
   </ItemGroup>

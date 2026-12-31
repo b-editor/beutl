@@ -12,6 +12,7 @@ using Beutl.ProjectSystem;
 using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Speech;
+using Beutl.Speech.Editing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -51,13 +52,9 @@ public sealed class TranscriptTabViewModel : IToolContext
     private readonly Scene _scene;
     private readonly HistoryManager _history;
     private readonly TranscriptionService _service;
-    private readonly SceneRangeCutService _cuts;
-    private readonly TranscriptSubtitles _subtitles;
+    private readonly TranscriptEditor _editing;
     private readonly CompositeDisposable _disposables = [];
     private readonly HashSet<TranscriptItem> _selection = new(ReferenceEqualityComparer.Instance);
-    // The next item of the same element or cut, and the items that are one.
-    private readonly Dictionary<TranscriptItem, TranscriptItem> _following = new(ReferenceEqualityComparer.Instance);
-    private readonly HashSet<TranscriptItem> _preceded = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<TranscriptItem> _found = new(ReferenceEqualityComparer.Instance);
     private List<TranscriptItem> _shown = [];
     private List<SubtitleLine> _lines = [];
@@ -85,10 +82,9 @@ public sealed class TranscriptTabViewModel : IToolContext
         _scene = editor.GetRequiredService<Scene>();
         _history = editor.GetRequiredService<HistoryManager>();
         _service = service;
-        _cuts = new SceneRangeCutService(
-            _history, editor.GetRequiredService<GlobalConfiguration>().EditorConfig,
+        _editing = new TranscriptEditor(
+            _scene, _history, _service, editor.GetRequiredService<ObjectTemplateService>(), editor.GetRequiredService<GlobalConfiguration>().EditorConfig,
             ExtensionGuard.RequireService<Beutl.Media.Decoding.DecoderRegistry>(editor));
-        _subtitles = new TranscriptSubtitles(_scene, editor.GetRequiredService<GlobalConfiguration>().EditorConfig);
         Language = Preferences.Default.Get(LanguageKey, "") is var last && SpeechLanguages.All.Contains(last) ? last : SpeechLanguages.Default;
         _history.StateChanged.Subscribe(_ => RefreshLater()).AddTo(_disposables);
         _service.Changed += OnTranscriptChanged;
@@ -170,13 +166,12 @@ public sealed class TranscriptTabViewModel : IToolContext
 
     internal IEnumerable<TranscriptItem> Silences => _shown.Where(static item => item is { IsSilence: true, IsCut: false });
 
-    internal bool CanCut => _selection.Any(static item => !item.IsCut) && !_selection.Any(static item => item.Clip.IsLocked);
+    internal bool CanCut => GetSelection().CanCut;
 
-    internal bool CanRestore => _selection.Count > 0 && _selection.All(static item => item is { IsCut: true, Clip.IsLocked: false });
+    internal bool CanRestore => GetSelection().CanRestore;
 
     // Not a word that is about to be heard anew.
-    internal bool CanCorrect
-        => _selection.Count > 0 && !_isListeningAgain && _selection.All(static item => item is { IsCut: false, IsSilence: false }) && GetRuns().Count == 1;
+    internal bool CanCorrect => !_isListeningAgain && GetSelection().CanCorrect;
 
     public object? GetService(Type serviceType) => _editor.GetService(serviceType);
 
@@ -237,7 +232,7 @@ public sealed class TranscriptTabViewModel : IToolContext
     // Downloads the models where they are missing, and then writes down what is not written down yet, or everything again.
     internal async Task ListenAsync(bool again = false)
     {
-        if (_running != null || _isLoading || !_service.IsAvailable || Layers is { IsEmpty: true } || GetProjectFolder() is not { } project)
+        if (_running != null || _isLoading || !_service.IsAvailable || Layers is { IsEmpty: true } || _editing.FindProjectFolder() is not { } project)
             return;
         using var running = new CancellationTokenSource();
         _running = running;
@@ -268,7 +263,7 @@ public sealed class TranscriptTabViewModel : IToolContext
             });
             IReadOnlyList<TranscriptionRequest> requests = again ? Timeline.GetAll() : Timeline.Missing;
             if (again)
-                before = [.. requests.Select(static request => request.Media).Distinct().Select(media => (media, Find(project, media)))];
+                before = _editing.Remember(project, requests);
             await _service.TranscribeAsync(project, requests, language, progress, running.Token);
         }
         catch (OperationCanceledException) when (running.IsCancellationRequested)
@@ -285,35 +280,10 @@ public sealed class TranscriptTabViewModel : IToolContext
             _isListeningAgain = false;
             if (!_disposed)
             {
-                RecordAgain(project, before);
+                _editing.RecordAgain(project, before);
                 Refresh();
             }
         }
-    }
-
-    // Words that were corrected by hand are heard anew, so this can be undone.
-    private void RecordAgain(string project, (string Media, Transcript? Transcript)[] before)
-    {
-        (string Media, Transcript Before, Transcript After)[] changes =
-        [
-            .. from known in before
-               let after = Find(project, known.Media)
-               where known.Transcript != null && after != null && after != known.Transcript
-               select (known.Media, known.Transcript, after),
-        ];
-        if (changes.Length == 0)
-            return;
-        List<SubtitleLine> lines = ReadSubtitles(project);
-        _history.ExecuteInTransaction(() =>
-        {
-            _history.Record(
-                () => Array.ForEach(changes, change => PutBack(change.Media, change.After)),
-                () => Array.ForEach(changes, change => PutBack(change.Media, change.Before)));
-            UpdateSubtitles(project, lines, all: true);
-        }, CommandNames.TranscribeAgain);
-
-        void PutBack(string media, Transcript transcript)
-            => _service.Update(project, media, known => known with { Ranges = transcript.Ranges, Words = transcript.Words, Language = transcript.Language });
     }
 
     private void ListenOnceLoaded()
@@ -503,178 +473,43 @@ public sealed class TranscriptTabViewModel : IToolContext
         return next;
     }
 
-    internal double SelectedSeconds
-        => GetRuns().Sum(run => GetRange(run) is var range ? Math.Max(0, range.End - range.Start) / run[0].Clip.Speed : 0);
+    internal double SelectedSeconds => GetSelection().Seconds;
 
-    internal int SelectedPlaces => GetRuns().Count;
+    internal int SelectedPlaces => GetSelection().Runs.Count;
+
+    private TranscriptSelection GetSelection() => new(Timeline, _shown, _selection);
 
     internal void CutSelection()
     {
-        if (!CanCut)
-            return;
-        if (GetProjectFolder() is not { } project)
-            return;
-        // On frames, so that what is kept of the cuts is what is missing afterwards.
-        (SpeechClip Clip, IReadOnlyList<TimeRange> Ranges)[] cuts =
-        [
-            .. GetRuns().Where(static run => !run[0].IsCut).Select(run => (run[0].Clip, Range: GetRange(run)))
-                .Where(static cut => cut.Range.End > cut.Range.Start)
-                .GroupBy(static cut => cut.Clip)
-                .Select(group => (group.Key, SceneRangeCutService.Plan(_scene, group.Key.Element, group.Select(cut => TimeRange.FromRange(
-                    MediaTime.FromSeconds(cut.Clip.ToScene(cut.Range.Start)), MediaTime.FromSeconds(cut.Clip.ToScene(cut.Range.End))))))),
-        ];
-        List<SubtitleLine> lines = ReadSubtitles(project);
-        Apply(() =>
-        {
-            if (!_cuts.Cut(_scene, [.. cuts.Select(static cut => new SceneRangeCut(cut.Clip.Element, cut.Ranges))], CommandNames.CutWords))
-                return;
-            foreach ((SpeechClip clip, IReadOnlyList<TimeRange> ranges) in cuts)
-            {
-                Change(project, clip.Media, transcript => ranges.Aggregate(transcript, (known, range) => known.WithCut(new SpeechRange(
-                    clip.ToMedia(range.Start.ToSeconds()), clip.ToMedia(range.End.ToSeconds())))));
-            }
-
-            UpdateSubtitles(project, lines);
-        }, CommandNames.CutWords);
+        TranscriptSelection selection = GetSelection();
+        if (selection.CanCut && _editing.FindProjectFolder() is { } project)
+            Apply(() => _editing.Cut(project, selection));
     }
 
     internal void RestoreSelection()
     {
-        if (!CanRestore || GetProjectFolder() is not { } project)
-            return;
-        // From the last cut on, as each one that comes back moves what follows it.
-        (CutPlace Place, SpeechRange[] Ranges)[] cuts =
-        [
-            .. GetRuns().GroupBy(static run => run[0].Cut!)
-                .OrderByDescending(static group => group.Key.Clip.SceneStart).ThenBy(static group => group.Key.IsBefore)
-                .Select(group => (group.Key, group.Select(GetRange).OrderBy(static range => range.Start).ToArray())),
-        ];
-        List<SubtitleLine> lines = ReadSubtitles(project);
-        // In all layers, also those that are not shown.
-        CutPlace[] known = [.. SpeechTimeline.Create(_scene, media => Find(project, media)).Items.Select(static item => item.Cut).OfType<CutPlace>().Distinct()];
-        Apply(() =>
-        {
-            foreach ((CutPlace place, SpeechRange[] ranges) in cuts)
-            {
-                var stillOut = new List<TimeRange>();
-                double at = place.Start;
-                foreach (SpeechRange range in ranges.Append(new SpeechRange(place.End, place.End)))
-                {
-                    if (range.Start > at)
-                        stillOut.Add(TimeRange.FromRange(ToTime(at), ToTime(range.Start)));
-                    at = Math.Max(at, range.End);
-                }
-
-                if (place.IsBefore
-                    ? _cuts.RestoreBefore(_scene, place.Clip.Element, ToTime(place.End), stillOut, CommandNames.RestoreWords)
-                    : _cuts.Restore(_scene, place.Clip.Element, ToTime(place.End), stillOut, CommandNames.RestoreWords))
-                {
-                    // The same words can be cut in another place that plays the recording, and stay in its text.
-                    CutPlace[] others = [.. known.Where(other => other != place && other.Clip.Media == place.Clip.Media)];
-                    Change(project, place.Clip.Media, transcript => ranges
-                        .Where(range => !others.Any(other => other.Start < range.End && range.Start < other.End))
-                        .Aggregate(transcript, static (rest, range) => rest.WithoutCut(range)));
-                }
-
-                MediaTime ToTime(double media) => MediaTime.FromSeconds((media - place.Start) / place.Clip.Speed);
-            }
-
-            UpdateSubtitles(project, lines);
-        }, CommandNames.RestoreWords);
+        TranscriptSelection selection = GetSelection();
+        if (selection.CanRestore && _editing.FindProjectFolder() is { } project)
+            Apply(() => _editing.Restore(project, selection));
     }
 
-    // Goes back with the edit of the scene that it belongs to.
-    private void Change(string project, string media, Func<Transcript, Transcript> change)
-    {
-        Transcript before = Find(project, media) ?? Transcript.Empty;
-        _service.Update(project, media, change);
-        Transcript after = Find(project, media) ?? Transcript.Empty;
-        _history.Record(() => PutBack(after), () => PutBack(before));
-
-        // Another scene has a history of its own.
-        void PutBack(Transcript known)
-            => _service.Update(project, media, transcript => transcript with
-            {
-                Cuts = known.Cuts,
-                Subtitles =
-                [
-                    .. transcript.Subtitles.Where(subtitle => subtitle.Scene != _scene.Id.Value),
-                    .. known.Subtitles.Where(subtitle => subtitle.Scene == _scene.Id.Value),
-                ],
-            });
-    }
-
-    // Those of all layers, as a cut in one moves the others too. They do not hold up what follows them.
-    private List<SubtitleLine> ReadSubtitles(string project)
-    {
-        List<SubtitleLine> lines = _subtitles.Read(SpeechTimeline.Create(_scene, media => Find(project, media)), media => Find(project, media));
-        _cuts.Yielding = lines.SelectMany(static line => line.Elements).Where(element => !_scene.IsElementLocked(element)).ToHashSet();
-        return lines;
-    }
-
-    private void UpdateSubtitles(string project, List<SubtitleLine> lines, bool all = false)
-        => _subtitles.Update(lines, media => Find(project, media), GetTemplate, (media, change) => Change(project, media, change), all);
-
-    internal IReadOnlyList<CaptionTemplate> GetTemplates()
-        => CaptionFileImport.GetTemplates(_editor.GetRequiredService<ObjectTemplateService>());
-
-    // The default one in place of one that was deleted.
-    private CaptionTemplate GetTemplate(string id)
-    {
-        IReadOnlyList<CaptionTemplate> templates = GetTemplates();
-        return templates.FirstOrDefault(template => template.Descriptor.Id.Value == id) ?? templates[0];
-    }
+    internal IReadOnlyList<CaptionTemplate> GetTemplates() => _editing.GetTemplates();
 
     // For the words that have none yet, or another look for those that are there.
     internal void SetSubtitles(CaptionTemplate template)
     {
-        if (GetProjectFolder() is not { } project)
-            return;
-        List<SubtitleLine> lines = ReadSubtitles(project);
-        if (CanAddSubtitles)
-        {
-            SpeechTimeline timeline = SpeechTimeline.Create(_scene, media => Find(project, media));
-            lines = _subtitles.Read(timeline, media => Find(project, media));
-            Apply(() => _subtitles.Add(timeline, lines, template, Layers, (media, change) => Change(project, media, change)), CommandNames.AddSubtitles);
-        }
-        else
-        {
-            Apply(() => _subtitles.ChangeTemplate(lines, template, (media, change) => Change(project, media, change)), CommandNames.ChangeSubtitles);
-        }
+        if (_editing.FindProjectFolder() is { } project)
+            Apply(() => _editing.SetSubtitles(project, template, Layers));
     }
 
     // Other letters for the selected words. Picture and sound stay as they are.
     internal void CorrectSelection(string text)
     {
-        text = text.Trim();
-        if (!CanCorrect || text.Length == 0 || GetProjectFolder() is not { } project)
+        if (!CanCorrect || _editing.FindProjectFolder() is not { } project)
             return;
-        TranscriptItem[] run = GetRuns()[0];
-        string media = run[0].Clip.Media;
-        string before = string.Concat(run.Select(static item => item.Text));
-        if (before.TrimEnd() == text)
-            return;
-        // The space to the next word is not a part of what is corrected.
-        text += before[before.TrimEnd().Length..];
-        // Only these words, as more of the file may be written down before this is undone.
-        SpeechWord[] heard = [.. run.Select(static item => item.Word!)];
-        SpeechWord[] corrected = [new SpeechWord(text, heard[0].Start, heard[^1].End)];
-        Apply(() =>
-        {
-            // They may have been said in two subtitles, also in another scene.
-            ImmutableArray<SpeechSubtitle> known = Find(project, media)?.Subtitles ?? [];
-            _service.Update(project, media, transcript => transcript.WithOneSubtitle(new SpeechRange(corrected[0].Start, corrected[0].End)));
-            ImmutableArray<SpeechSubtitle> after = Find(project, media)?.Subtitles ?? [];
-            _history.Record(
-                () => _service.Update(project, media, transcript => transcript.WithRanges(known, after)),
-                () => _service.Update(project, media, transcript => transcript.WithRanges(after, known)));
-            List<SubtitleLine> lines = ReadSubtitles(project);
-            _service.Update(project, media, transcript => transcript.Replace(heard, corrected));
-            _history.Record(
-                () => _service.Update(project, media, transcript => transcript.Replace(heard, corrected)),
-                () => _service.Update(project, media, transcript => transcript.Replace(corrected, heard)));
-            UpdateSubtitles(project, lines);
-        }, CommandNames.CorrectWords);
+        TranscriptItem[] run = GetSelection().Runs[0];
+        if (TranscriptEditor.IsCorrection(run, text))
+            Apply(() => _editing.Correct(project, run, text));
     }
 
     internal string GetText()
@@ -687,11 +522,11 @@ public sealed class TranscriptTabViewModel : IToolContext
         => string.Concat(_shown.Where(_selection.Contains).Where(static item => !item.IsSilence).Select(static item => item.Text)).TrimEnd();
 
     // One step of the history, or none when a part of it cannot be done.
-    private void Apply(Action edit, string name)
+    private void Apply(Action edit)
     {
         try
         {
-            _history.ExecuteInTransaction(edit, name);
+            edit();
             ClearSelection();
         }
         catch (InvalidOperationException ex)
@@ -701,65 +536,6 @@ public sealed class TranscriptTabViewModel : IToolContext
         }
 
         Refresh();
-    }
-
-    // The selected words that follow each other, in one element and all of them there or all of them cut.
-    private List<TranscriptItem[]> GetRuns()
-    {
-        var runs = new List<TranscriptItem[]>();
-        var current = new List<TranscriptItem>();
-        foreach (TranscriptItem item in _shown)
-        {
-            if (current.Count > 0
-                && (!_selection.Contains(item) || current[^1].Clip != item.Clip || current[^1].Cut != item.Cut))
-            {
-                runs.Add([.. current]);
-                current.Clear();
-            }
-
-            if (_selection.Contains(item))
-                current.Add(item);
-        }
-
-        if (current.Count > 0)
-            runs.Add([.. current]);
-        return runs;
-    }
-
-    // Up to the next word where that follows at once. A silence at an end of it keeps a breath.
-    private SpeechRange GetRange(TranscriptItem[] run)
-    {
-        (TranscriptItem first, TranscriptItem last) = (run[0], run[^1]);
-        (double least, double most) = first.Cut is { } cut ? (cut.Start, cut.End) : (first.Clip.MediaStart, first.Clip.MediaEnd);
-        // As long in the scene at every speed.
-        double breath = SpeechTimeline.Breath * first.Clip.Speed;
-        double start = first.MediaStart + (first is { IsSilence: true, IsCut: false } ? breath : 0);
-        double end = last.MediaEnd - (last is { IsSilence: true, IsCut: false } ? breath : 0);
-        // Nor does a moment stay in front of the first word.
-        if (!first.IsSilence && start - least < 0.25 && !_preceded.Contains(first))
-            start = least;
-        if (!last.IsSilence)
-        {
-            double next = _following.TryGetValue(last, out TranscriptItem? following) ? Math.Min(following.MediaStart, most) : most;
-            if (next - end < 0.25)
-                end = Math.Max(end, next);
-        }
-
-        return new SpeechRange(start, end);
-    }
-
-    private Transcript? Find(string project, string media) => _service.TryFind(project, media, out Transcript? transcript) ? transcript : null;
-
-    private string? GetProjectFolder()
-    {
-        string? folder = null;
-        for (IHierarchical? item = _scene; item != null; item = item.HierarchicalParent)
-        {
-            if (item is CoreObject { Uri: { IsFile: true } uri })
-                folder = Path.GetDirectoryName(uri.LocalPath);
-        }
-
-        return folder;
     }
 
     private void OnTranscriptChanged(string media) => RefreshLater();
@@ -780,7 +556,7 @@ public sealed class TranscriptTabViewModel : IToolContext
 
     private void Refresh()
     {
-        string? project = GetProjectFolder();
+        string? project = _editing.FindProjectFolder();
         bool isLoading = false;
         SoundLayers = SpeechTimeline.FindLayers(_scene);
         ModelStatus = _service.GetModelStatus(Language);
@@ -795,7 +571,7 @@ public sealed class TranscriptTabViewModel : IToolContext
         SpeechTimeline whole = project == null ? SpeechTimeline.Empty : SpeechTimeline.Create(_scene, FindLater);
         Timeline = Layers == null || project == null ? whole : SpeechTimeline.Create(_scene, FindLater, Layers);
         _isLoading = isLoading;
-        _lines = project == null ? [] : _subtitles.Read(whole, FindLater);
+        _lines = project == null ? [] : _editing.ReadSubtitles(whole, FindLater);
         CanAddSubtitles = TranscriptSubtitles.HasWordsWithout(whole, _lines, Layers);
         Paragraphs = ShowsCutWords
             ? Timeline.Paragraphs
@@ -814,19 +590,6 @@ public sealed class TranscriptTabViewModel : IToolContext
                     .Select(static transcript => transcript!.Language ?? SpeechLanguages.Japanese).Distinct(),
             ];
         FindText();
-        _following.Clear();
-        _preceded.Clear();
-        TranscriptItem? previous = null;
-        foreach (TranscriptItem item in Timeline.Items)
-        {
-            if (previous != null && previous.Clip == item.Clip && previous.Cut == item.Cut)
-            {
-                _following[previous] = item;
-                _preceded.Add(item);
-            }
-
-            previous = item;
-        }
 
         State = GetState();
 

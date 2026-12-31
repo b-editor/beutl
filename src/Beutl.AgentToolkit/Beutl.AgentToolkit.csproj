@@ -101,6 +101,7 @@
     <ProjectReference Include="..\Beutl.Extensions.AVFoundation\Beutl.Extensions.AVFoundation.csproj" />
     <ProjectReference Include="..\Beutl.Html\Beutl.Html.csproj" />
     <ProjectReference Include="..\Beutl.Matting\Beutl.Matting.csproj" />
+    <ProjectReference Include="..\Beutl.Speech\Beutl.Speech.csproj" />
   </ItemGroup>
 
   <ItemGroup>

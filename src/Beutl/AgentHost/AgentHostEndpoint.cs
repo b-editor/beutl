@@ -478,6 +478,9 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddSingleton<Beutl.AgentToolkit.Browser.IBrowserDriver>(new EditorBrowserDriver(_editorService));
         if (Encoders is { } encoders)
             builder.Services.AddSingleton(encoders);
+        // The one of the Transcript tab, so that both have the same text.
+        if (_editorService.AppServices.GetService<Speech.TranscriptionService>() is { } transcription)
+            builder.Services.AddSingleton(transcription);
 
         JsonSerializerOptions toolSerializerOptions = ToolResultExtensions.CreateToolSerializerOptions();
         builder.Services
