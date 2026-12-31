@@ -154,6 +154,9 @@ public sealed partial class RenderTools
                ?? encoders.FirstOrDefault();
     }
 
+    // The factors that the panel has.
+    private static bool IsPresetScale(float renderScale) => renderScale is 1 or 2 or 4;
+
     // What the export panel would save with these settings.
     private static ExportPreset CreatePreset(
         string name, Scene scene, ControllableEncodingExtension encoder, EncodingController controller, ExportOutputOptions options, float renderScale)
@@ -163,8 +166,7 @@ public sealed partial class RenderTools
             [ExportPresetFormat.Encoder] = EncoderRegistration.GetPersistedType(encoder),
             [ExportPresetFormat.Video] = EncoderSettingsJson.Serialize(controller.VideoSettings),
             [ExportPresetFormat.Audio] = EncoderSettingsJson.Serialize(controller.AudioSettings),
-            // The panel has these factors.
-            [ExportPresetFormat.Supersampling] = renderScale is 2 or 4 ? (int)renderScale : 1,
+            [ExportPresetFormat.Supersampling] = IsPresetScale(renderScale) ? (int)renderScale : 1,
             [ExportPresetFormat.FileExtension] = Path.GetExtension(controller.OutputFile),
         };
         if (options.Fit != FrameFitMode.Letterbox) settings[ExportPresetFormat.FrameFit] = options.Fit.ToString();

@@ -1,4 +1,6 @@
 ﻿using System.Collections.Frozen;
+using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.Editor.Services;
@@ -71,7 +73,18 @@ internal static class EncoderSettingValues
         {
             throw ReconcileException.Rejected($"These values cannot be used for {string.Join(", ", others.Select(pair => pair.Key))}: {ex.GetBaseException().Message}", parameter);
         }
+
+        // A number out of the range of its setting becomes the nearest one without a word.
+        JsonObject now = EncoderSettingsJson.Serialize(settings)!;
+        foreach ((string name, JsonNode? value) in others)
+        {
+            if (ReadNumber(value) is { } asked && ReadNumber(now[name]) is { } used && Math.Abs(asked - used) > 1e-4 * Math.Max(1, Math.Abs(asked)))
+                throw ReconcileException.Rejected(FormattableString.Invariant($"{name} cannot be {asked}. The nearest value is {used}."), parameter);
+        }
     }
+
+    private static double? ReadNumber(JsonNode? node)
+        => node?.GetValueKind() == JsonValueKind.Number ? double.Parse(node.ToJsonString(), CultureInfo.InvariantCulture) : null;
 
     private static IEnumerable<IProperty> Find(MediaEncoderSettings settings) => settings.Properties.Where(property => !s_others.ContainsKey(property.Name));
 

@@ -152,6 +152,9 @@ public sealed class AgentExportTargetTests
             AssertError(await client.CallToolAsync("export_video", Target(scene,
                 ("outputPath", output), ("computer", "Nobody"), ("confirmOverwrite", true))), ErrorCode.ValidationRejected);
 
+            AssertError(await client.CallToolAsync("export_video", Target(scene,
+                ("outputPath", output), ("computer", "Studio PC"), ("renderScale", 1.5), ("confirmOverwrite", true))), ErrorCode.ValidationRejected);
+
             // The user stops it, and the agent hears who did.
             there.Release = new TaskCompletionSource().Task;
             JsonObject held = Success(await client.CallToolAsync("export_video", Target(scene,

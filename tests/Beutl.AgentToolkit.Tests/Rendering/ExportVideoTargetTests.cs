@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Tests.Helpers;
@@ -34,7 +35,7 @@ public sealed class ExportVideoTargetTests
 
         ExportVideoResponse exported = Value(await host.Tools.ExportVideo(
             host.Output, encoder: "secondencoder",
-            videoSettings: new JsonObject { ["look"] = "warm", ["Bitrate"] = 1234 }, audioSettings: new JsonObject { ["Bitrate"] = 64000 }));
+            videoSettings: new JsonObject { ["look"] = "warm", ["Bitrate"] = 1234, ["Quality"] = 0.3 }, audioSettings: new JsonObject { ["Bitrate"] = 64000 }));
         (ToneController? unused, ToneController used) = (first.Last, second.Last!);
         ToolResult<ExportOptionsResponse> options = await host.Tools.ListExportOptions("tone");
 
@@ -44,6 +45,7 @@ public sealed class ExportVideoTargetTests
             Assert.That(exported.Encoder, Is.EqualTo(nameof(SecondEncoder)));
             Assert.That(used.VideoSettings.Look.Value, Is.EqualTo(ToneLook.Warm));
             Assert.That(used.VideoSettings.Bitrate.Value, Is.EqualTo(1234));
+            Assert.That(used.VideoSettings.Quality.Value, Is.EqualTo(0.3f));
             Assert.That(used.VideoSettings.KeyframeRate.Value, Is.EqualTo(12), "what is not named stays");
             Assert.That(used.AudioSettings.Bitrate.Value, Is.EqualTo(64000));
             Assert.That(options.Value!.Encoders.Select(encoder => encoder.Name), Is.EqualTo(new[] { nameof(ToneEncoder), nameof(SecondEncoder) }));
@@ -126,6 +128,8 @@ public sealed class ExportVideoTargetTests
             ("videoSettings", await host.Tools.ExportVideo(host.Output, videoSettings: new JsonObject { ["Nothing"] = 1 })),
             ("videoSettings", await host.Tools.ExportVideo(host.Output, videoSettings: new JsonObject { ["FrameRate"] = "10" })),
             ("videoSettings", await host.Tools.ExportVideo(host.Output, videoSettings: new JsonObject { ["Look"] = "Blue" })),
+            // The setting takes the nearest value in place of it.
+            ("videoSettings", await host.Tools.ExportVideo(host.Output, videoSettings: new JsonObject { ["Quality"] = 2 })),
             ("audioSettings", await host.Tools.ExportVideo(host.Output, audioSettings: new JsonObject { ["Bitrate"] = "fast" })),
             ("encoder", await host.Tools.ExportVideo(host.Output, encoder: nameof(ToneEncoder), videoCodec: "libx264")),
             ("computer", await host.Tools.ExportVideo(host.Output, computer: "Studio PC")),
@@ -161,9 +165,11 @@ public sealed class ExportVideoTargetTests
         });
     }
 
-    [TestCase(null, 2)]
-    [TestCase(1f, 1)]
-    public async Task The_supersampling_of_a_preset_can_be_turned_off(float? renderScale, int width)
+    // A preset has the factors of the panel, and what it cannot keep is told.
+    [TestCase(null, 2, 0)]
+    [TestCase(1f, 1, 0)]
+    [TestCase(3f, 1, 1)]
+    public async Task The_supersampling_of_a_preset_can_be_changed(float? renderScale, int saved, int warnings)
     {
         new ProfileExportPresets(PresetFile).Save(new ExportPreset("Fine", new JsonObject
         {
@@ -172,9 +178,10 @@ public sealed class ExportVideoTargetTests
         }));
         using var host = new Host(CreateScene(), PresetFile, new ToneEncoder());
 
-        Value(await host.Tools.ExportVideo(host.Output, preset: "Fine", renderScale: renderScale, savePresetAs: "Used"));
+        ExportVideoResponse exported = Value(await host.Tools.ExportVideo(host.Output, preset: "Fine", renderScale: renderScale, savePresetAs: "Used"));
 
-        Assert.That(host.Presets.List().Single(preset => preset.Name == "Used").Supersampling, Is.EqualTo(width));
+        Assert.That(host.Presets.List().Single(preset => preset.Name == "Used").Supersampling, Is.EqualTo(saved));
+        Assert.That(exported.Warnings.Count(warning => warning.Contains("does not keep renderScale")), Is.EqualTo(warnings));
     }
 
     // The panel names the encoder of the editor, which the installed server does not have.
@@ -322,6 +329,9 @@ public sealed class ExportVideoTargetTests
         public ToneVideoSettings() => ScanProperties<ToneVideoSettings>();
 
         public IProperty<ToneLook> Look { get; } = Property.CreateValue(ToneLook.Cold);
+
+        [System.ComponentModel.DataAnnotations.Range(0f, 1f)]
+        public IProperty<float> Quality { get; } = Property.CreateValue(0.8f);
     }
 
     // Writes as many numbered files as parts says, or the one that was asked for.

@@ -397,6 +397,8 @@ internal sealed class SentExport : IRunningOutput
         if (Info.KeepsExistingFiles
             && (names is null ? [Info.Destination] : names.Select(name => Path.Combine(directory, name))).FirstOrDefault(Path.Exists) is { } existing)
         {
+            // An earlier run of Beutl can have left a part of the file.
+            if (aside is not null) Delete(here[0].PartPath);
             throw new SentExportException(MessageStrings.AlreadyExists, existing);
         }
 

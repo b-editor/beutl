@@ -185,8 +185,11 @@ internal sealed class SentExports : IAsyncDisposable
         {
             if (result.File is { } file) ExportNotices.ShowCompleted(_notifications, file);
             else _notifications.ShowError(ExportStrings.FailedTitle, result.Error ?? ExportStrings.Failed);
-            // An agent has it from the export itself, or is gone.
-            if (export.IsByAgent) TakeResult(export.Info.Output);
+            if (!export.IsByAgent) return;
+
+            // An agent has it from the export itself, or is gone. Nobody asks for this output again.
+            TakeResult(export.Info.Output);
+            lock (_gate) _exports.Remove(export.Info.Output);
         }
     }
 

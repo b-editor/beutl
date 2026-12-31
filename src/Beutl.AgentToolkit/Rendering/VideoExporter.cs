@@ -258,7 +258,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         return new ExportVideoResponse(
             file,
             controller.IsVideoEnabled ? ExportRange.FrameCount(scene, range, controller.VideoSettings.FrameRate.Value) : 0,
-            controller.IsAudioEnabled ? (long)(range.Duration.ToSeconds() * controller.AudioSettings.SampleRate.Value) : 0,
+            controller.IsAudioEnabled ? FrameProviderImpl.ToFrameCount(range.Duration, new Rational(controller.AudioSettings.SampleRate.Value)) : 0,
             range.Duration.ToTimeSpan().ToString("c"),
             EncoderRegistration.GetName(encoder),
             warnings)

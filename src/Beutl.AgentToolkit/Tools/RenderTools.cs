@@ -390,6 +390,9 @@ public sealed partial class RenderTools(
                 if (encoderSettings?.PixelFormat is { } format && VideoExporter.FindPixelFormat(format) is null)
                     throw ReconcileException.Rejected($"The pixel format '{format}' cannot be sent to another computer.", nameof(pixelFormat));
 
+                if (scale != MathF.Round(scale) || scale < 1)
+                    throw ReconcileException.Rejected("Another computer renders at a whole renderScale only, from 1.", nameof(renderScale));
+
                 // The settings of FFmpeg go with its encoder, also when it cannot run here.
                 ControllableEncodingExtension sent = outputOptions.Encoder
                     ?? (encoderSettings is null ? FindFirst(resolvedPath)
@@ -413,7 +416,7 @@ public sealed partial class RenderTools(
                     Video = EncoderSettingsJson.Serialize(controller.VideoSettings),
                     Audio = EncoderSettingsJson.Serialize(controller.AudioSettings),
                     Fit = outputOptions.Fit,
-                    Supersampling = Math.Max(1, (int)Math.Round(scale)),
+                    Supersampling = (int)scale,
                     Loudness = outputOptions.Loudness,
                     KeepsExistingFiles = outputOptions.KeepsExistingFiles,
                 };
@@ -488,10 +491,15 @@ public sealed partial class RenderTools(
                 try
                 {
                     presets!.Save(CreatePreset(newPreset, scene, encoder, SetUp(encoder), outputOptions, scale));
-                    exported = exported with { SavedPreset = newPreset };
-                    return encoderSettings?.PixelFormat is { } format && VideoExporter.FindPixelFormat(format) is null
-                        ? exported with { Warnings = [.. exported.Warnings, $"The preset '{newPreset}' does not keep the pixel format '{format}', which has to be passed with it."] }
-                        : exported;
+                    List<string> lost = [];
+                    if (encoderSettings?.PixelFormat is { } format && VideoExporter.FindPixelFormat(format) is null) lost.Add($"pixelFormat '{format}'");
+                    if (!IsPresetScale(scale)) lost.Add(FormattableString.Invariant($"renderScale {scale}"));
+                    return exported with
+                    {
+                        SavedPreset = newPreset,
+                        Warnings = lost.Count == 0 ? exported.Warnings
+                            : [.. exported.Warnings, $"The preset '{newPreset}' does not keep {string.Join(" and ", lost)}, to be passed with it."],
+                    };
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
