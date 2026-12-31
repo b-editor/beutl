@@ -59,6 +59,15 @@ internal sealed class AgentTurnHistoryTracker
         return turn;
     }
 
+    // The project was renamed, and the turns of its threads go on in it.
+    internal void MoveProject(string file, string renamed)
+    {
+        foreach (Turn turn in _activeTurns.Values)
+        {
+            if (turn.ProjectFile is { } own && FilePathComparison.AreSameCanonicalPath(own, file)) turn.ProjectFile = renamed;
+        }
+    }
+
     // The scene and the number of transactions of each history the turn left edits in, in the order it first edited them.
     internal IReadOnlyList<(HistoryManager History, string Scene, int Count)> Finish(Turn turn)
     {
@@ -184,7 +193,7 @@ internal sealed class AgentTurnHistoryTracker
         internal HistoryManager? History { get; } = history;
         // The project the thread belongs to. Live calls of the turn resolve a scene ID that several loaded projects share
         // to this project's scene.
-        internal string? ProjectFile { get; } = projectFile;
+        internal string? ProjectFile { get; set; } = projectFile;
         // The editor of the thread's Agent tab. A live call of the turn without a sceneId works there rather than in the tab
         // the user selected, which can be of another project.
         internal IEditorContext? Editor { get; } = editor;

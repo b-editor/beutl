@@ -1,5 +1,6 @@
 ﻿using Beutl.Editor;
 using Beutl.Editor.VersionControl;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 
@@ -43,6 +44,13 @@ internal interface IProjectSceneRemovalGateway
     ValueTask<SceneRemoval> RemoveSceneAsync(Guid sceneId, CancellationToken cancellationToken);
 }
 
+// Writes the project of a session into a package, with the edits that are not saved yet, which it saves.
+internal interface IProjectPackageGateway
+{
+    ValueTask<ExportResult> ExportPackageAsync(
+        IEditingSession session, DecoderRegistry decoders, string outputPath, CancellationToken cancellationToken);
+}
+
 internal interface ILiveProjectVersionControlGateway
 {
     IProjectVersionControlService? GetVersionControl(IEditingSession activeSession);
@@ -68,7 +76,7 @@ public interface ILoadedProjectLocator
 public sealed class FileProjectSessionGateway(
     FileSessionSource fileSessions,
     AgentSessionManager sessions,
-    ILoadedProjectLocator? liveProjects = null) : IProjectSessionGateway, IProjectSceneRemovalGateway
+    ILoadedProjectLocator? liveProjects = null) : IProjectSessionGateway, IProjectSceneRemovalGateway, IProjectPackageGateway
 {
     public ValueTask<ProjectSessionResult> OpenProjectAsync(string fullPath, CancellationToken cancellationToken = default)
         => OpenProjectAsync(fullPath, null, cancellationToken);
@@ -144,6 +152,20 @@ public sealed class FileProjectSessionGateway(
             session.SetActiveScene(scene);
         });
         return ValueTask.FromResult(new ProjectSceneResult(scene, session.Project, session));
+    }
+
+    async ValueTask<ExportResult> IProjectPackageGateway.ExportPackageAsync(
+        IEditingSession session, DecoderRegistry decoders, string outputPath, CancellationToken cancellationToken)
+    {
+        if (session is not FileEditingSession file) throw new SessionUnavailableException();
+
+        // The package is made of the files, so no other call edits, saves or moves the project until it is there.
+        return await Task.Run(() => file.EditOnSession(() =>
+        {
+            if (file.IsDirty) file.Save(skipConflictCheck: false);
+            return ProjectPackageService.Current.ExportAsync(
+                file.Project, file.Fonts, decoders, outputPath, cancellationToken: cancellationToken).GetAwaiter().GetResult();
+        }, cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     ValueTask<SceneRemoval> IProjectSceneRemovalGateway.RemoveSceneAsync(Guid sceneId, CancellationToken cancellationToken)

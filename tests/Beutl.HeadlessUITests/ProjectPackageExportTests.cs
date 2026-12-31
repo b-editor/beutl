@@ -429,7 +429,7 @@ public class ProjectPackageExportTests
         guards.Push(Disposable.Create(() => throw new InvalidOperationException("release failed")));
 
         var failure = Assert.Throws<AggregateException>(
-            () => MainViewModel.ReleaseExportGuards(guards, null, NullLogger.Instance));
+            () => ProjectPackageExporter.ReleaseExportGuards(guards, null, NullLogger.Instance));
         Assert.That(failure!.InnerExceptions.Single().Message, Is.EqualTo("release failed"));
         Assert.That(guards, Is.Empty);
 

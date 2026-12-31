@@ -16,18 +16,21 @@ internal sealed record ProjectDiskRenameTarget(string ProjectFile, string Path, 
 // Renames a project on disk (its own folder and .bep file when laid out as <name>/<name>.bep, otherwise
 // the .bep file alone) along with its sidecars (.palettes.json, thumbnail, view-state) and updates
 // recent-project entries. Loaded projects are saved, closed, renamed, and reopened when they were active.
-internal sealed class ProjectDiskRename(ProjectService projectService, EditorService editorService)
+//
+// reports is told why something keeps its name. It is the user unless another one is given, such as for an agent.
+internal sealed class ProjectDiskRename(
+    ProjectService projectService, EditorService editorService, INotificationService? reports = null)
 {
     private static readonly ILogger s_logger = Log.CreateLogger<ProjectDiskRename>();
 
-    private INotificationService Notifications => editorService.AppServices.GetRequiredService<INotificationService>();
+    private INotificationService Notifications => reports ?? editorService.AppServices.GetRequiredService<INotificationService>();
 
     private ViewConfig ViewConfig => editorService.AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig;
 
     // Test seam: shows the rename dialog and returns its result. Without it the dialog shows in the window it was asked for in.
     internal Func<FAContentDialog, Task<FAContentDialogResult>>? ConfirmAsync { get; set; }
 
-    // Test seam: replaces the dialog prompt directly when set.
+    // Gives the new name in place of the dialog when set, for an agent and for tests.
     internal Func<ProjectDiskRenameTarget, Task<string?>>? PromptNewNameAsync { get; set; }
 
     public Task<string?> RenameAsync(string projectFile) => RenameAsync(projectFile, editorService);
@@ -136,7 +139,10 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
                 using IDisposable? files = await projectService.HoldSyncedFilesAsync(target.ProjectFile);
                 outcome = await Task.Run(() => RenameIfUnchanged(projectFile, target, newName, protectedFolders));
                 if (outcome == DocumentRenameOutcome.Renamed)
+                {
                     projectService.Synchronizer?.OnMoved(target.ProjectFile, newProjectFile);
+                    editorService.AgentHost?.TurnHistory.MoveProject(target.ProjectFile, newProjectFile);
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
