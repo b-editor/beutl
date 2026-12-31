@@ -171,10 +171,9 @@ public abstract partial class GraphNode : EngineObject
     {
         if (context.GetValue<JsonArray>("Items") is { } itemsArray)
         {
-            foreach ((int index, JsonObject itemJson) in itemsArray.OfType<JsonObject>().Index())
+            foreach ((int index, JsonObject itemJson) in TakeReadablePorts(itemsArray, typeof(TPort)))
             {
                 if (key is not null && !itemJson.ContainsKey(key)) continue;
-                if (KeepUnread(itemJson, index, typeof(TPort))) continue;
 
                 if (CoreSerializer.DeserializeFromJsonObject(itemJson, typeof(TPort)) is not TPort port)
                 {

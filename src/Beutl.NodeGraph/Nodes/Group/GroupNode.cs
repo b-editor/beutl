@@ -357,7 +357,18 @@ public partial class GroupNode : GraphNode
 
     // Without those of a type that is missing, which the inner graph has no port for either.
     private JsonObject[] TakeReadable(JsonArray itemsArray)
-        => [.. itemsArray.OfType<JsonObject>().Where((entry, index) => !KeepUnread(entry, index, typeof(INodeMember)))];
+        => [.. TakeReadablePorts(itemsArray, typeof(INodeMember)).Select(static port => port.Json)];
+
+    // Where the ports inside are that they mirror: other ports can have come and gone since they were read.
+    internal override IEnumerable<int> PlaceUnreadPorts()
+    {
+        GraphNode? output = Group.Value.Output.Value, input = Group.Value.Input.Value;
+        int[] outputs = output is null ? [] : [.. output.PlaceUnreadPorts()], inputs = input is null ? [] : [.. input.PlaceUnreadPorts()];
+        if (outputs.Length + inputs.Length != UnreadPorts.Count) return base.PlaceUnreadPorts();
+
+        int first = (output?.Items.Count ?? 0) + outputs.Length;
+        return [.. outputs, .. inputs.Select(place => first + place)];
+    }
 
     // The ports that the inner graph gave have Ids of their own, and an input and an output can share a name. A save lists all
     // of them in their order. A document that adds a node may name only some.

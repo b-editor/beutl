@@ -795,6 +795,24 @@ public sealed class NodeGraphApplyTests
         Assert.That(GraphOf(scene).Nodes.Single(node => node.Id.Value == group.Id.Value).Position.Value, Is.EqualTo((12d, 34d)));
         GraphOf(scene).Nodes.Single(node => node.Id.Value == group.Id.Value).Position.Value = group.Position.Value;
         Assert.That(CoreSerializer.SerializeToJsonString(GraphOf(scene)), Is.EqualTo(before));
+
+        // A patch names only the ports that it changes.
+        var patch = new JsonObject
+        {
+            ["Id"] = group.Id.Value.ToString(),
+            ["Items"] = new JsonArray([.. GraphOf(scene).Nodes.Single(node => node.Id.Value == group.Id.Value).Items
+                .Select(port => (JsonNode)new JsonObject { ["Id"] = port.Id.Value.ToString(), ["Name"] = port.Name.Value })]),
+        };
+        result = session.CreateEditTools().ApplyEdit(patch: GraphPatch(scene, patch), schemaVersion: SchemaVersion.Current);
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(CoreSerializer.SerializeToJsonString(GraphOf(scene)), Is.EqualTo(before));
+
+        // Another copy of the project removes it.
+        Reload(session, scene, changed => ((JsonArray)FindObject(changed, group.Id.Value)["Items"]!).RemoveAll(IsMissing));
+        Reload(session, scene, changed => ((JsonArray)FindObject(changed, group.Group.Value.Input.Value!.Id.Value)["Items"]!).RemoveAll(IsMissing));
+        Assert.That(CoreSerializer.SerializeToJsonString(GraphOf(scene)), Does.Not.Contain("[Missing.Extension]"));
+
+        static bool IsMissing(JsonNode? port) => port!["$type"]!.GetValue<string>().StartsWith("[Missing.Extension]", StringComparison.Ordinal);
     }
 
     [Test]

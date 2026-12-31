@@ -600,9 +600,18 @@ public class GroupNodeTests
         GraphModel back = Read(again);
         Assert.That(JsonNode.DeepEquals(CoreSerializer.SerializeToJsonObject(back), saved), Is.True);
 
-        // A link goes with the node at its other end.
+        // Another port goes meanwhile, before the one whose type is missing.
+        without.Group.Value.Output.Value!.Items.RemoveAt(0);
+        JsonObject moved = JsonNode.Parse(CoreSerializer.SerializeToJsonString(opened).Replace("[Missing.Extension]", "", StringComparison.Ordinal))!.AsObject();
+        Assert.That(Read(moved).Nodes.OfType<GroupNode>().Single().Items.OfType<IInputPort>().Select(port => (port.Name.Value, port.Property!.GetValue())),
+            Is.EqualTo(group.Items.OfType<IInputPort>().Select(port => (port.Name.Value, port.Property!.GetValue()))));
+
+        // A link goes with the node at its other end, whichever that is.
+        GraphModel both = Read(hidden);
+        NodeGraphMutationService.RemoveNodeCore(both, both.Nodes.OfType<GroupNode>().Single());
+        Assert.That(both.AllConnections, Is.Empty);
         NodeGraphMutationService.RemoveNodeCore(opened, opened.Nodes.OfType<RandomSingleNode>().Single());
-        Assert.That(CoreSerializer.SerializeToJsonObject(opened)["Nodes"]![0]!["Items"]![4]!["Connection"]!.GetValue<Guid>(), Is.EqualTo(Guid.Empty));
+        Assert.That(CoreSerializer.SerializeToJsonObject(opened)["Nodes"]![0]!["Items"]![3]!["Connection"]!.GetValue<Guid>(), Is.EqualTo(Guid.Empty));
 
         void ForMissing(JsonObject json, Func<string, string> change)
         {
