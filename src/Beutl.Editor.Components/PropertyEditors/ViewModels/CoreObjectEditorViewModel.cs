@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia.Input;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -178,7 +179,12 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
             if (Activator.CreateInstance(presenterType) is not IPresenter<T> p) return;
 
             presenter = p;
+            PlacedSceneInputEdits.Prepare(this);
             PropertyAdapter.SetValue(presenter);
+        }
+        else
+        {
+            PlacedSceneInputEdits.Prepare(this);
         }
 
         PresenterEditorHelper.AssignTarget(presenter, target as T);

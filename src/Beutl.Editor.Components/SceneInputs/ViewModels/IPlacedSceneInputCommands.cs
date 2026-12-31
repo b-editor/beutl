@@ -14,6 +14,10 @@ internal interface IPlacedSceneInputCommands
     // Makes the value shown the placement's, for what can show it only in the project, such as the graph editor.
     void Keep();
 
+    // Makes the value shown that of each placement that is edited, as the first part of an edit that is not committed yet. A
+    // preview that ends where it began gives it back.
+    void KeepForEdit();
+
     // Goes back to the scene's value, as one step of the history.
     void Revert();
 }

@@ -203,7 +203,7 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
     public override void WriteToJson(JsonObject json) => json[KeepsSeparatedKey] = _adapter.Pair.KeepsSeparated.Value;
 
     // The properties take the edit at the time it began, also those that its first values leave alone.
-    private protected override void BeginPreview()
+    internal override void BeginPreview()
     {
         base.BeginPreview();
         foreach (NumberEditorViewModel<T> component in _adapter.Components)
