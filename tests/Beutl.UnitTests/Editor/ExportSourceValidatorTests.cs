@@ -2,6 +2,7 @@
 using Beutl.Audio;
 using Beutl.Composition;
 using Beutl.Editor;
+using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics;
@@ -2218,8 +2219,10 @@ public sealed class ExportSourceValidatorTests
         Assert.That(Sources(root, 0, 9), Is.EqualTo(new[] { placedFile }));
     }
 
-    [Test]
-    public void CollectRenderableSources_PlacedSoundValueReplacesTheMediaOfTheScene()
+    // An audio visualizer draws the sound that it holds as the scene plays it.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CollectRenderableSources_PlacedSoundValueReplacesTheMediaOfTheScene(bool inVisualizer)
     {
         string sceneFile = Path.Combine(_root, "scene.wav"), placedFile = Path.Combine(_root, "placed.wav");
         var inner = new Scene();
@@ -2231,7 +2234,10 @@ public sealed class ExportSourceValidatorTests
         inner.Children.Add(ElementWith(_root, follower, length: MediaTime.FromSeconds(20)));
         var root = new Scene();
         var sound = new SceneSound();
-        root.Children.Add(ElementWith(_root, sound, MediaTime.Zero, MediaTime.FromSeconds(4)));
+        EngineObject content = inVisualizer
+            ? new Beutl.Graphics.AudioVisualizers.AudioWaveformDrawable { Source = { Value = sound } }
+            : sound;
+        root.Children.Add(ElementWith(_root, content, MediaTime.Zero, MediaTime.FromSeconds(4)));
         sound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(root, inner);
         Assert.That(HeardSources(), Is.EqualTo(new[] { sceneFile }));
 
@@ -2239,9 +2245,11 @@ public sealed class ExportSourceValidatorTests
         value.PropertyNames.Add(nameof(SourceSound.Source));
         sound.InputValues.Add(value);
         Assert.That(HeardSources(), Is.EqualTo(new[] { placedFile }));
+        // What is packed with the project is still both.
+        Assert.That(ProxySourceEnumerator.EnumerateFileSources(root.FindHierarchicalParent<Project>()!), Is.SupersetOf(new[] { sceneFile, placedFile }));
 
         string[] HeardSources()
-            => [.. ExportSourceValidator.CollectRenderableSources(root, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4)), false, true)];
+            => [.. ExportSourceValidator.CollectRenderableSources(root, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4)), inVisualizer, !inVisualizer)];
     }
 
     // The keyframes of a placement's value count from the start of its element, whatever part of the scene it shows.

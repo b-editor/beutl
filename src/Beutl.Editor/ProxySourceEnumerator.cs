@@ -310,40 +310,15 @@ public static partial class ProxySourceEnumerator
             }
         }
 
-        // The holders of a placement's input values store media the placement carries, like its own properties do.
-        if (obj is IScenePlacement { InputValues.Count: > 0 } placement)
+        if (obj is IScenePlacement placement)
         {
-            // The frame leaves out a value whose input the scene no longer has, so it must not demand the file. Which scene an
-            // expression picks is not known here, so the files of every value count then.
-            bool leavesOut = skipDisabledElements && !SceneReference.IsDynamic(placement.ReferencedScene);
-            Scene? placed = leavesOut
-                ? ResolveExpressionValue<Scene>(obj, placement.ReferencedScene, walkContext: walkContext) : null;
-            foreach (SceneInputValue value in placement.InputValues)
-            {
-                if (value.Holder.Value is not { } holder
-                    || (leavesOut && (placed is null || value.FindInput(placed) is null)))
-                {
-                    continue;
-                }
-
-                foreach (FileSourceUse source in EnumeratePropertyFileSources(
-                    holder, localRange, skipDisabledElements, sceneWindow: walkContext.SceneWindow, walkContext: walkContext))
-                    yield return source;
-            }
+            foreach (FileSourceUse source in EnumerateInputValueSources(placement, localRange, walkContext, skipDisabledElements))
+                yield return source;
         }
 
-        // A SceneSound's referenced scene contributes only audio, so narrow to Audio. localRange maps
-        // directly only when its offset and speed are identity; any other remap falls back to the full walk.
-        if (obj is SceneSound sceneSound
-            && ResolveExpressionValue<Scene>(sceneSound, sceneSound.ReferencedScene, walkContext: walkContext) is { } soundScene)
+        if (obj is SceneSound sceneSound)
         {
-            // Shifted into referenced-scene time, like the embed composes it.
-            TimeRange? soundWindow = IsIdentityAudioMap(sceneSound) ? localRange?.AddStart(soundScene.Start.Value) : null;
-            ObjectSubstitution? placed = skipDisabledElements
-                ? sceneSound.CreateSubstitution(soundScene, sceneSound.Start - soundScene.Start.Value, walkContext.Placed) : null;
-            foreach (FileSourceUse source in EnumerateReferencedSceneSources(
-                soundScene, walkContext.VisitedScenes, skipDisabledElements, CompositionTarget.Audio, soundWindow, soundWindow,
-                walkContext.FrameRate, walkContext.FrameGrid?.Shifted(soundScene.Start.Value - sceneSound.Start), placed))
+            foreach (FileSourceUse source in EnumeratePlayedSceneSources(sceneSound, localRange, walkContext, skipDisabledElements))
                 yield return source;
         }
 
@@ -499,6 +474,48 @@ public static partial class ProxySourceEnumerator
 
         // What the placement that draws this scene gives in place of the scene's inputs, as a frame reads them.
         public ObjectSubstitution? Placed { get; init; }
+    }
+
+    // The holders of a placement's input values store media the placement carries, like its own properties do.
+    private static IEnumerable<FileSourceUse> EnumerateInputValueSources(
+        IScenePlacement placement, TimeRange? localRange, ObjectWalkContext walkContext, bool skipDisabledElements)
+    {
+        if (placement.InputValues.Count == 0) yield break;
+
+        // The frame leaves out a value whose input the scene no longer has, so it must not demand the file. Which scene an
+        // expression picks is not known here, so the files of every value count then.
+        bool leavesOut = skipDisabledElements && !SceneReference.IsDynamic(placement.ReferencedScene);
+        Scene? placed = leavesOut
+            ? ResolveExpressionValue<Scene>((EngineObject)placement, placement.ReferencedScene, walkContext: walkContext) : null;
+        foreach (SceneInputValue value in placement.InputValues)
+        {
+            if (value.Holder.Value is not { } holder
+                || (leavesOut && (placed is null || value.FindInput(placed) is null)))
+            {
+                continue;
+            }
+
+            foreach (FileSourceUse source in EnumeratePropertyFileSources(
+                holder, localRange, skipDisabledElements, sceneWindow: walkContext.SceneWindow, walkContext: walkContext))
+                yield return source;
+        }
+    }
+
+    // A SceneSound's referenced scene contributes only audio, so narrow to Audio. localRange maps
+    // directly only when its offset and speed are identity; any other remap falls back to the full walk.
+    private static IEnumerable<FileSourceUse> EnumeratePlayedSceneSources(
+        SceneSound sceneSound, TimeRange? localRange, ObjectWalkContext walkContext, bool skipDisabledElements)
+    {
+        if (ResolveExpressionValue<Scene>(sceneSound, sceneSound.ReferencedScene, walkContext: walkContext) is not { } scene)
+            return [];
+
+        // Shifted into referenced-scene time, like the embed composes it.
+        TimeRange? window = IsIdentityAudioMap(sceneSound) ? localRange?.AddStart(scene.Start.Value) : null;
+        ObjectSubstitution? placed = skipDisabledElements
+            ? sceneSound.CreateSubstitution(scene, sceneSound.Start - scene.Start.Value, walkContext.Placed) : null;
+        return EnumerateReferencedSceneSources(
+            scene, walkContext.VisitedScenes, skipDisabledElements, CompositionTarget.Audio, window, window,
+            walkContext.FrameRate, walkContext.FrameGrid?.Shifted(scene.Start.Value - sceneSound.Start), placed);
     }
 
     // The SceneSound audio graph is a pass-through (no time remap) only when Shift and Speed are both
