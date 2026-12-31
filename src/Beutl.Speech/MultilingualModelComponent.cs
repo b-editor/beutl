@@ -4,7 +4,7 @@ using Beutl.RuntimeComponents;
 namespace Beutl.Speech;
 
 // What writes the other languages down, all with one model.
-internal sealed class MultilingualModelComponent(string homeDirectory) : SpeechModelComponent(homeDirectory, "multilingual")
+internal sealed class MultilingualModelComponent(string homeDirectory) : TranscriptionModelComponent(homeDirectory, "multilingual")
 {
     private const string Source = "https://huggingface.co/onnx-community/cohere-transcribe-2.0-nano-ONNX/resolve/772ddbc4c50b683b944afd58dc48e1bbc9040797/";
 

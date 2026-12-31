@@ -312,7 +312,7 @@ public class SceneAudioEvaluationPerformanceTests
             ("equalizer", () => new EqualizerEffect()),
             ("fade", () => new FadeEffect()),
             ("gate", () => new GateEffect()),
-            ("noise reduction", () => new NoiseReductionEffect()),
+            ("noise reduction", () => new NoiseReductionEffect { Keep = { Value = NoiseReductionKeep.OtherSounds } }),
             ("pitch shift", () => new PitchShiftEffect()),
             ("ring modulator", () => new RingModulatorEffect()),
             ("ducking", () => new DuckingEffect()),

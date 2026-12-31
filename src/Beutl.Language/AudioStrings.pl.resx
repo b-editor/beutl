@@ -242,6 +242,33 @@
   <data name="NoiseReductionEffect" xml:space="preserve">
     <value>Redukcja szumów</value>
   </data>
+  <data name="NoiseReductionEffect_Keep" xml:space="preserve">
+    <value>Zachowaj</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly" xml:space="preserve">
+    <value>Tylko głos</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds" xml:space="preserve">
+    <value>Także inne dźwięki</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly_Description" xml:space="preserve">
+    <value>Zachowuje głosy i ścisza wszystko inne. Muzyka i odgłosy otoczenia też stają się cichsze.</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds_Description" xml:space="preserve">
+    <value>Ścisza tylko stały szum. Muzyka i odgłosy otoczenia pozostają.</value>
+  </data>
+  <data name="NoiseReductionEffect_VoiceReduction_Description" xml:space="preserve">
+    <value>O ile tłumione jest wszystko poza głosem. 0 dB pozostawia dźwięk bez zmian; wyższe wartości usuwają więcej szumu, ale mogą też usuwać ciche fragmenty głosu.</value>
+  </data>
+  <data name="NoiseReduction_DownloadStopped" xml:space="preserve">
+    <value>Pobieranie zatrzymane</value>
+  </data>
+  <data name="NoiseReduction_StopDownload" xml:space="preserve">
+    <value>Zatrzymaj pobieranie</value>
+  </data>
+  <data name="NoiseReduction_VoiceUnavailable" xml:space="preserve">
+    <value>„{0}” nie działa na tym komputerze</value>
+  </data>
   <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
     <value>Redukcja (dB)</value>
   </data>
@@ -387,7 +414,7 @@
     <value>Zmienia prędkość odtwarzania dźwięku, zachowując jego wysokość (time stretch, speed change, preserve pitch).</value>
   </data>
   <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
-    <value>Redukuje stały szum tła, taki jak syczenie lub buczenie (denoise, noise removal).</value>
+    <value>Zachowuje głosy i usuwa szum wokół nich albo redukuje stały szum, taki jak syczenie lub buczenie (denoise, noise removal, voice isolation).</value>
   </data>
   <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
     <value>Podnosi lub obniża wysokość dźwięku w krokach półtonowych (pitch shifter, transpose).</value>

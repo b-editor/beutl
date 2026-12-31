@@ -272,6 +272,12 @@
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>Falta analizar la eliminación del fondo de «{0}» y otros. Se analiza antes de exportar.</value>
   </data>
+  <data name="VoiceModelPending" xml:space="preserve">
+    <value>Falta el modelo para la reducción de ruido de «{0}». Se descarga antes de exportar.</value>
+  </data>
+  <data name="VoiceModelPendingMany" xml:space="preserve">
+    <value>Falta el modelo para la reducción de ruido de «{0}» y otros. Se descarga antes de exportar.</value>
+  </data>
   <data name="TimeWithAnalysis" xml:space="preserve">
     <value>{0} (análisis {1})</value>
   </data>

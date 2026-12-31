@@ -272,6 +272,12 @@
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>“{0}” ve diğerlerinin arka plan kaldırma analizi tamamlanmadı. Dışa aktarmadan önce analiz edilir.</value>
   </data>
+  <data name="VoiceModelPending" xml:space="preserve">
+    <value>“{0}” öğesinin gürültü azaltma modeli henüz yok. Dışa aktarmadan önce indirilir.</value>
+  </data>
+  <data name="VoiceModelPendingMany" xml:space="preserve">
+    <value>“{0}” ve diğerlerinin gürültü azaltma modeli henüz yok. Dışa aktarmadan önce indirilir.</value>
+  </data>
   <data name="TimeWithAnalysis" xml:space="preserve">
     <value>{0} (analiz {1})</value>
   </data>

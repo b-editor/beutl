@@ -46,8 +46,8 @@ public sealed class TranscriptionService : IDisposable
     private readonly Lock _writing = new();
     private readonly Func<DecoderRegistry> _decoders;
     // Japanese has a model of its own, which writes down more filler words and is more exact there.
-    private readonly (SpeechModelComponent Model, ModelInstallation Installation)? _japanese;
-    private readonly (SpeechModelComponent Model, ModelInstallation Installation)? _multilingual;
+    private readonly (TranscriptionModelComponent Model, ModelInstallation Installation)? _japanese;
+    private readonly (TranscriptionModelComponent Model, ModelInstallation Installation)? _multilingual;
 
     // With how its file was when it was read or written last.
     private sealed record KnownTranscript(TranscriptFile File, FileStamp Stamp);
@@ -61,7 +61,7 @@ public sealed class TranscriptionService : IDisposable
         _japanese = Register(new JapaneseModelComponent(homeDirectory));
         _multilingual = Register(new MultilingualModelComponent(homeDirectory));
 
-        (SpeechModelComponent, ModelInstallation)? Register(SpeechModelComponent model)
+        (TranscriptionModelComponent, ModelInstallation)? Register(TranscriptionModelComponent model)
         {
             if (ModelInstallation.Create(components, model, model.DownloadSize, () => model.InstalledDirectory) is not { } installation)
                 return null;
@@ -95,7 +95,7 @@ public sealed class TranscriptionService : IDisposable
     internal static TranscriptionService Create(RuntimeComponentManager components, Func<DecoderRegistry> decoders, string homeDirectory)
         => new(components, decoders, homeDirectory);
 
-    private (SpeechModelComponent Model, ModelInstallation Installation)? FindModel(string language)
+    private (TranscriptionModelComponent Model, ModelInstallation Installation)? FindModel(string language)
         => language == SpeechLanguages.Japanese ? _japanese : _multilingual;
 
     /// <summary>Whether the models for a language are there, or how far their download is.</summary>

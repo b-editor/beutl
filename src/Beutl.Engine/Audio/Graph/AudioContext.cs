@@ -1,6 +1,7 @@
 ﻿using Beutl.Audio.Effects;
 using Beutl.Audio.Graph.Nodes;
 using Beutl.Engine;
+using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 
 namespace Beutl.Audio.Graph;
@@ -23,6 +24,9 @@ public sealed class AudioContext : IDisposable
     public AudioChannelLayout ChannelLayout { get; }
 
     public int ChannelCount => ChannelLayout.ChannelCount;
+
+    // Has what effects need of the host.
+    internal DecoderRegistry? Decoders { get; set; }
 
     // The sample rate of the audio at the end of the chain being composed. A sound whose source runs at another rate
     // sets it before its effects, and a node that converts to SampleRate sets it back, so that the next stage knows
@@ -703,7 +707,7 @@ public sealed class AudioContext : IDisposable
     // A context for a child sound that takes its reused nodes from this context's pool.
     internal AudioContext CreateChildContext()
     {
-        var child = new AudioContext(SampleRate, ChannelLayout);
+        var child = new AudioContext(SampleRate, ChannelLayout) { Decoders = Decoders };
         child._previousNodes = _previousNodes;
         return child;
     }

@@ -6,6 +6,8 @@ internal enum OutputStage
 {
     // It has to wait for its turn.
     Waiting,
+    // The model that isolates voices is downloaded before the sound is mixed.
+    Downloading,
     // The subjects of the pictures whose backgrounds are removed are looked for before anything renders.
     Analyzing,
     // The loudness of the sound is measured, so that it can be given another one.

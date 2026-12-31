@@ -1,13 +1,14 @@
 ﻿using Beutl.Animation;
 using Beutl.Audio.Effects;
+using Beutl.Audio.VoiceIsolation;
 using Beutl.Engine;
 using Beutl.Media;
 
 namespace Beutl.Audio.Graph.Nodes;
 
 /// <summary>
-/// Reduces steady background noise such as hiss, hum, and room tone. The node reads its input ahead of
-/// the output instead of reporting the spectral analysis delay as latency, so the processed audio stays
+/// Reduces steady background noise such as hiss, hum, and room tone, or everything but voices. The node reads its
+/// input ahead of the output instead of reporting the delay of the analysis as latency, so the processed audio stays
 /// aligned with the timeline.
 /// </summary>
 public sealed class NoiseReductionNode : AudioNode
@@ -20,7 +21,7 @@ public sealed class NoiseReductionNode : AudioNode
     private const double SeedSeconds = 1;
 
     private readonly Func<long, NoiseReductionSettings> _settingsAt;
-    private SpectralNoiseReducer? _reducer;
+    private INoiseReducer? _reducer;
     private ReadAheadFeed? _feed;
     private List<AudioNode>? _upstreamSnapshot;
     private int _sampleRate;
@@ -47,6 +48,11 @@ public sealed class NoiseReductionNode : AudioNode
 
     public required IProperty<float> Adaptation { get; init; }
 
+    // With both, only voices are kept, and VoiceReduction is all that counts of the controls.
+    internal IVoiceIsolationProvider? Voices { get; init; }
+
+    internal IProperty<float>? VoiceReduction { get; init; }
+
     public override AudioBuffer Process(AudioProcessContext context)
         => RecordProcessedOutput(ProcessCore(context, draining: false));
 
@@ -68,6 +74,13 @@ public sealed class NoiseReductionNode : AudioNode
         if (Inputs.Count != 1)
             throw new InvalidOperationException("NoiseReductionNode requires exactly one input.");
 
+        if (!EnsureReducer(context.SampleRate))
+        {
+            // The sound stays as it is until the model is there.
+            _lastTimeRangeEnd = null;
+            return draining ? Inputs[0].Flush(context) : Inputs[0].Process(context);
+        }
+
         int count = context.GetSampleCount();
         var output = new AudioBuffer(context.SampleRate, ChannelCount, count);
 
@@ -79,7 +92,7 @@ public sealed class NoiseReductionNode : AudioNode
         {
             if (Prepare(context, draining))
             {
-                SpectralNoiseReducer reducer = _reducer!;
+                INoiseReducer reducer = _reducer!;
                 _feed!.Fill(reducer.GetRequiredInputEnd(reducer.OutputPosition + count), context);
                 reducer.Read(output, _settingsAt);
                 _lastTimeRangeEnd = context.TimeRange.Start + context.TimeRange.Duration;
@@ -100,19 +113,45 @@ public sealed class NoiseReductionNode : AudioNode
         }
     }
 
+    // Returns false while the model is missing that isolates voices.
+    private bool EnsureReducer(int sampleRate)
+    {
+        bool upstreamChanged = AudioSourceStream.UpstreamChangedAndCapture(this, ref _upstreamSnapshot);
+        INoiseReducer? current = _reducer;
+        if (current is not null && _sampleRate == sampleRate && current.ChannelCount == ChannelCount && !upstreamChanged)
+            return true;
+
+        INoiseReducer reducer;
+        if (Voices is not { } voices)
+        {
+            reducer = new SpectralNoiseReducer(sampleRate, ChannelCount);
+        }
+        else if (current is VoiceNoiseReducer same && same.ChannelCount == ChannelCount)
+        {
+            // Loading its state anew takes longer than starting over, which the restart below does.
+            reducer = same;
+        }
+        else if (voices.TryCreate() is { } isolator)
+        {
+            (current as IDisposable)?.Dispose();
+            reducer = new VoiceNoiseReducer(voices, isolator, ChannelCount);
+        }
+        else
+        {
+            return false;
+        }
+
+        _reducer = reducer;
+        _feed = new ReadAheadFeed(this, reducer, sampleRate, ChannelCount);
+        _sampleRate = sampleRate;
+        _lastTimeRangeEnd = null;
+        return true;
+    }
+
     // Returns false when a drain has nothing to release.
     private bool Prepare(AudioProcessContext context, bool draining)
     {
-        int sampleRate = context.SampleRate;
-        bool upstreamChanged = AudioSourceStream.UpstreamChangedAndCapture(this, ref _upstreamSnapshot);
-        if (_reducer is null || _sampleRate != sampleRate || _reducer.ChannelCount != ChannelCount || upstreamChanged)
-        {
-            _reducer = new SpectralNoiseReducer(sampleRate, ChannelCount);
-            _feed = new ReadAheadFeed(this, _reducer, sampleRate, ChannelCount);
-            _sampleRate = sampleRate;
-            _lastTimeRangeEnd = null;
-        }
-
+        INoiseReducer reducer = _reducer!;
         CaptureSettings(context);
         bool contiguous = _lastTimeRangeEnd is { } end && context.ContinuesFrom(end);
         if (draining)
@@ -122,7 +161,7 @@ public sealed class NoiseReductionNode : AudioNode
                 return false;
 
             // The source is exhausted where the last block ended.
-            _feed!.BeginDrain(_reducer.OutputPosition);
+            _feed!.BeginDrain(reducer.OutputPosition);
             return true;
         }
 
@@ -140,7 +179,7 @@ public sealed class NoiseReductionNode : AudioNode
         else if (_inputStale)
         {
             // A changed upstream gain or source would leave the old floor wrong until it aged out.
-            Restart(context, _reducer.OutputPosition, terminal);
+            Restart(context, reducer.OutputPosition, terminal);
         }
         else
         {
@@ -154,7 +193,7 @@ public sealed class NoiseReductionNode : AudioNode
     // in audio that is never played.
     private void Restart(AudioProcessContext context, long outputStart, long? terminal)
     {
-        SpectralNoiseReducer reducer = _reducer!;
+        INoiseReducer reducer = _reducer!;
         _inputStale = false;
         long seed = (long)(SeedSeconds * _sampleRate);
 
@@ -165,15 +204,26 @@ public sealed class NoiseReductionNode : AudioNode
         reducer.Reset(origin, outputStart);
         _feed!.Restart(outputStart, origin, terminal);
 
+        // The model that isolates voices has heard enough in the pre-roll.
+        if (reducer is not SpectralNoiseReducer spectral)
+            return;
+
         long seedEnd = origin + seed;
         _feed.Fill(seedEnd, context);
-        reducer.Seed(seedEnd);
+        spectral.Seed(seedEnd);
     }
 
     private void CaptureSettings(AudioProcessContext context)
     {
         _sampler = context.AnimationSampler;
         _processedControls = ReadControls();
+        if (VoiceReduction is { } voiceReduction)
+        {
+            _animated = AnimationSampler.IsAnimated(voiceReduction);
+            _staticSettings = NoiseReductionParameters.NormalizeVoices(voiceReduction.Value);
+            return;
+        }
+
         _animated = AnimationSampler.IsAnimated(Reduction)
                     || AnimationSampler.IsAnimated(Sensitivity)
                     || AnimationSampler.IsAnimated(Smoothing)
@@ -188,6 +238,9 @@ public sealed class NoiseReductionNode : AudioNode
     // Animated controls are compared by their keyframes or expression; static ones by value.
     private Controls ReadControls()
     {
+        if (VoiceReduction is { } voiceReduction)
+            return new Controls(GetAnimation(voiceReduction), GetStaticValue(voiceReduction), null, 0, null, 0, null, 0);
+
         return new Controls(
             GetAnimation(Reduction), GetStaticValue(Reduction),
             GetAnimation(Sensitivity), GetStaticValue(Sensitivity),
@@ -206,6 +259,9 @@ public sealed class NoiseReductionNode : AudioNode
             return _staticSettings;
 
         var time = MediaTime.FromSeconds(position / (double)_sampleRate);
+        if (VoiceReduction is { } voiceReduction)
+            return NoiseReductionParameters.NormalizeVoices(_sampler!.SampleAt(voiceReduction, time, _sampleRate));
+
         return NoiseReductionParameters.Normalize(
             _sampler!.SampleAt(Reduction, time, _sampleRate),
             _sampler!.SampleAt(Sensitivity, time, _sampleRate),
@@ -228,6 +284,7 @@ public sealed class NoiseReductionNode : AudioNode
 
     protected override void Dispose(bool disposing)
     {
+        (_reducer as IDisposable)?.Dispose();
         _reducer = null;
         _feed = null;
         _upstreamSnapshot = null;

@@ -243,6 +243,33 @@
   <data name="NoiseReductionEffect" xml:space="preserve">
     <value>Noise Reduction</value>
   </data>
+  <data name="NoiseReductionEffect_Keep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly" xml:space="preserve">
+    <value>Voice Only</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds" xml:space="preserve">
+    <value>Other Sounds Too</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly_Description" xml:space="preserve">
+    <value>Keeps voices and turns down everything else. Music and ambience become quieter too.</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds_Description" xml:space="preserve">
+    <value>Turns down only steady noise. Music and ambience stay.</value>
+  </data>
+  <data name="NoiseReductionEffect_VoiceReduction_Description" xml:space="preserve">
+    <value>How much everything but the voice is attenuated. 0 dB leaves the audio unchanged; higher values remove more noise but can also remove quiet parts of the voice.</value>
+  </data>
+  <data name="NoiseReduction_DownloadStopped" xml:space="preserve">
+    <value>Download stopped</value>
+  </data>
+  <data name="NoiseReduction_StopDownload" xml:space="preserve">
+    <value>Stop Download</value>
+  </data>
+  <data name="NoiseReduction_VoiceUnavailable" xml:space="preserve">
+    <value>“{0}” does not work on this computer</value>
+  </data>
   <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
     <value>Reduction (dB)</value>
   </data>
@@ -388,7 +415,7 @@
     <value>Changes audio playback speed while preserving pitch (time stretch, speed change, preserve pitch).</value>
   </data>
   <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
-    <value>Reduces steady background noise such as hiss or hum (denoise, noise removal).</value>
+    <value>Keeps voices and removes the noise around them, or reduces steady noise such as hiss or hum (denoise, noise removal, voice isolation).</value>
   </data>
   <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
     <value>Raises or lowers the pitch of audio in semitone steps (pitch shifter, transpose).</value>

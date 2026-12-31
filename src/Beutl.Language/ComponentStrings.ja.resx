@@ -47,6 +47,7 @@
   <data name="Haas_Purpose" xml:space="preserve"><value>日本語の音声を文字起こしします</value></data>
   <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>日本語以外の13言語の音声を文字起こしします</value></data>
   <data name="Yolox_Purpose" xml:space="preserve"><value>人物を見つけて、枠に収めます</value></data>
+  <data name="DpdfNet_Purpose" xml:space="preserve"><value>声だけを取り出して、雑音を取り除きます</value></data>
   <data name="Status_Label" xml:space="preserve"><value>インストール</value></data>
   <data name="Status_Open" xml:space="preserve"><value>追加コンポーネントを開く</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>インストールしています。終わりしだい、ファイルを追加します。</value></data>

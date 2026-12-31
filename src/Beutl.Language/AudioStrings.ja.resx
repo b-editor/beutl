@@ -238,6 +238,33 @@
   <data name="NoiseReductionEffect" xml:space="preserve">
     <value>ノイズ除去</value>
   </data>
+  <data name="NoiseReductionEffect_Keep" xml:space="preserve">
+    <value>残す音</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly" xml:space="preserve">
+    <value>声だけ</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds" xml:space="preserve">
+    <value>声以外も</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly_Description" xml:space="preserve">
+    <value>声を残し、ほかの音を下げます。音楽や環境音も小さくなります。</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds_Description" xml:space="preserve">
+    <value>ずっと続く雑音だけを下げます。音楽や環境音も残ります。</value>
+  </data>
+  <data name="NoiseReductionEffect_VoiceReduction_Description" xml:space="preserve">
+    <value>声以外の音を減衰させる量。0 dB では音声を変更せず、大きくするほど雑音を強く除去しますが、小さな声も削れやすくなります。</value>
+  </data>
+  <data name="NoiseReduction_DownloadStopped" xml:space="preserve">
+    <value>ダウンロードを停止中</value>
+  </data>
+  <data name="NoiseReduction_StopDownload" xml:space="preserve">
+    <value>ダウンロードを停止</value>
+  </data>
+  <data name="NoiseReduction_VoiceUnavailable" xml:space="preserve">
+    <value>このパソコンでは「{0}」を使えません</value>
+  </data>
   <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
     <value>低減量 (dB)</value>
   </data>
@@ -383,7 +410,7 @@
     <value>音の高さを保ったまま再生速度を変えます（タイムストレッチ、速度変更、ピッチ維持 / time stretch, speed change, preserve pitch）。</value>
   </data>
   <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
-    <value>ヒスノイズやハムノイズなどの持続的な雑音を抑えます（ノイズ除去、デノイズ / denoise, noise removal）。</value>
+    <value>声を残してまわりの雑音を取り除くか、ヒスノイズなどの持続的な雑音を抑えます（ノイズ除去、デノイズ、声の抽出 / denoise, noise removal, voice isolation）。</value>
   </data>
   <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
     <value>音の高さを半音単位で上げ下げします（ピッチシフター、移調 / pitch shifter, transpose）。</value>

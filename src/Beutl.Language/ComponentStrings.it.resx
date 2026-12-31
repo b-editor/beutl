@@ -47,6 +47,7 @@
   <data name="Haas_Purpose" xml:space="preserve"><value>Trascrive il giapponese per montare dal testo</value></data>
   <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>Trascrive altre 13 lingue oltre al giapponese per montare dal testo</value></data>
   <data name="Yolox_Purpose" xml:space="preserve"><value>Trova le persone per tenerle nell'inquadratura</value></data>
+  <data name="DpdfNet_Purpose" xml:space="preserve"><value>Isola le voci per rimuovere il rumore intorno</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Installazioni</value></data>
   <data name="Status_Open" xml:space="preserve"><value>Apri i componenti aggiuntivi</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Installazione in corso. Il file verrà aggiunto al termine.</value></data>

@@ -242,6 +242,33 @@
   <data name="NoiseReductionEffect" xml:space="preserve">
     <value>Шумоподавление</value>
   </data>
+  <data name="NoiseReductionEffect_Keep" xml:space="preserve">
+    <value>Оставить</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly" xml:space="preserve">
+    <value>Только голос</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds" xml:space="preserve">
+    <value>И другие звуки</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly_Description" xml:space="preserve">
+    <value>Оставляет голоса и приглушает всё остальное. Музыка и звуки окружения тоже становятся тише.</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds_Description" xml:space="preserve">
+    <value>Приглушает только постоянный шум. Музыка и звуки окружения остаются.</value>
+  </data>
+  <data name="NoiseReductionEffect_VoiceReduction_Description" xml:space="preserve">
+    <value>Насколько ослабляется всё, кроме голоса. 0 дБ оставляет звук без изменений; большие значения убирают больше шума, но могут убрать и тихие части голоса.</value>
+  </data>
+  <data name="NoiseReduction_DownloadStopped" xml:space="preserve">
+    <value>Загрузка остановлена</value>
+  </data>
+  <data name="NoiseReduction_StopDownload" xml:space="preserve">
+    <value>Остановить загрузку</value>
+  </data>
+  <data name="NoiseReduction_VoiceUnavailable" xml:space="preserve">
+    <value>«{0}» не работает на этом компьютере</value>
+  </data>
   <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
     <value>Подавление (дБ)</value>
   </data>
@@ -387,7 +414,7 @@
     <value>Меняет скорость воспроизведения звука с сохранением высоты тона (растяжение времени, изменение скорости, сохранение высоты тона / time stretch, speed change, preserve pitch).</value>
   </data>
   <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
-    <value>Уменьшает постоянный фоновый шум, например шипение или гул (шумоподавление, удаление шума / denoise, noise removal).</value>
+    <value>Оставляет голоса и убирает шум вокруг них либо уменьшает постоянный шум, например шипение или гул (шумоподавление, удаление шума / denoise, noise removal, voice isolation).</value>
   </data>
   <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
     <value>Повышает или понижает высоту звука шагами в полутон (сдвиг высоты тона, транспонирование / pitch shifter, transpose).</value>
