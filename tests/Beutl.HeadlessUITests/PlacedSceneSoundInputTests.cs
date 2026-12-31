@@ -224,7 +224,7 @@ public sealed class PlacedSceneSoundInputTests
         public IReadOnlyList<PropertySectionViewModel> Sections => _tab.Items[0].Fields.Sections;
 
         // Of the inputs, in the order of the panel.
-        public string?[] Names => [.. Fields.Select(field => field.RowName)];
+        public string?[] Names => [.. Fields.Select(item => item.RowName)];
 
         private IEnumerable<PropertyEditorViewModel> Fields
             => Sections.OfType<PlacedSceneInputsSectionViewModel>().SelectMany(section => section.Fields).Cast<PropertyEditorViewModel>();
