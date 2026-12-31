@@ -16,6 +16,7 @@ const goOnDelay = 1000;
 
 export interface ClaudeConnectionOwner {
     readonly host: AdapterHost;
+    readonly effectiveWindows: Map<string, number>;
     readonly contextWindows: Map<string, number>;
     readonly todos: ClaudeTodos;
     saveSession(id: string): void;
@@ -219,6 +220,13 @@ export class ClaudeConnection {
         // The CLI answers a message that came in between in a turn of its own.
         if (!running.answers(message)) return;
         const result = await this.readResult(message, running, model);
+        if (this.running !== running) return;
+        if (running.turn.signal.aborted) {
+            this.finish({ status: "cancelled" });
+            return;
+        }
+        // A steer may have arrived while the context query was pending.
+        if (running.hasUnansweredInput) return;
         // Its subagents edit the scene and ask for approvals, and the CLI goes on when they end.
         if (this.events.hasRunningAgents) {
             running.idleResult = result;
@@ -236,17 +244,21 @@ export class ClaudeConnection {
                 isUsageLimit: USAGE_LIMIT_ERROR_PREFIXES.some(prefix => error.startsWith(prefix)) };
         }
         const { turn } = running;
-        const contextWindowTokens = this.contextWindow(model);
+        // The session may compact well before the model's advertised window.
+        const current = typeof this.messages.getContextUsage === "function"
+            ? await withTimeout(this.messages.getContextUsage({ detail: "summary" }), 1800,
+                "Claude Code did not report context usage.", turn.signal).catch(() => undefined)
+            : undefined;
+        if (turn.signal.aborted) return { status: "cancelled" };
+        const effective = current && Number.isSafeInteger(current.maxTokens) && current.maxTokens > 0
+            ? current.maxTokens : undefined;
+        if (model && effective) this.owner.effectiveWindows.set(model, effective);
+        const contextWindowTokens = effective ?? this.contextWindow(model);
         if (turn.contextUsage) {
             const usage = turn.contextUsage;
-            // A compaction boundary reports the old window. Ask the session for the new size.
-            const current = usage.usedTokens === undefined && typeof this.messages.getContextUsage === "function"
-                ? await withTimeout(this.messages.getContextUsage({ detail: "summary" }), 1800,
-                    "Claude Code did not report context usage.").catch(() => undefined)
-                : undefined;
-            turn.reportContextUsage(current
-                ? { ...claudeTokenUsage(current.apiUsage ?? undefined), usedTokens: current.totalTokens,
-                    contextWindowTokens: current.maxTokens > 0 ? current.maxTokens : contextWindowTokens }
+            // Only a compaction boundary lacks the last request's counts.
+            turn.reportContextUsage(current && usage.usedTokens === undefined
+                ? { ...claudeTokenUsage(current.apiUsage ?? undefined), usedTokens: current.totalTokens, contextWindowTokens }
                 : { ...usage, contextWindowTokens });
         } else if (!running.isManualCompact && (message.num_turns === 1 || message.num_turns === undefined)) {
             // Of this turn. The totals by model cover the whole session.
@@ -304,7 +316,8 @@ export class ClaudeConnection {
     }
 
     private contextWindow(model?: string): number {
-        return this.owner.contextWindows.get(model ?? "") ?? fallbackContextWindow(model);
+        return this.owner.effectiveWindows.get(model ?? "")
+            ?? this.owner.contextWindows.get(model ?? "") ?? fallbackContextWindow(model);
     }
 }
 
@@ -319,6 +332,8 @@ class RunningTurn {
     private readonly unanswered = new Set<string>();
 
     constructor(readonly turn: Turn, readonly isManualCompact: boolean) {}
+
+    get hasUnansweredInput(): boolean { return this.unanswered.size > 0; }
 
     expect(messageId: string): void {
         this.unanswered.add(messageId);
@@ -344,7 +359,7 @@ class RunningTurn {
             // Older CLIs report a single result without input IDs.
             this.unanswered.clear();
         }
-        return this.unanswered.size === 0;
+        return !this.hasUnansweredInput;
     }
 }
 

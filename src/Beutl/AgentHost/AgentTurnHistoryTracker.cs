@@ -53,7 +53,10 @@ internal sealed class AgentTurnHistoryTracker
     {
         Dispatcher.UIThread.VerifyAccess();
         var turn = new Turn(threadId, turnId, history, projectFile, editor);
-        return _activeTurns.TryAdd(threadId, turn) ? turn : null;
+        if (!_activeTurns.TryAdd(threadId, turn)) return null;
+
+        AgentEditObserver.BeginTurn(history, turnId);
+        return turn;
     }
 
     // The scene and the number of transactions of each history the turn left edits in, in the order it first edited them.
@@ -70,6 +73,7 @@ internal sealed class AgentTurnHistoryTracker
         }
         if (edited.Count > 0)
             _turnScenes[turn.Id] = [.. edited.Select(edit => (new WeakReference<HistoryManager>(edit.History), edit.Scene))];
+        AgentEditObserver.EndTurn(turn.Id);
         return [.. edited.Select(edit => (edit.History, edit.Scene, edit.Transactions.Length))];
     }
 
@@ -265,6 +269,9 @@ internal sealed class AgentTurnHistoryTracker
             var touched = new HashSet<Guid>();
             foreach (ChangeOperation operation in edits.SelectMany(edit => edit.Operations))
             {
+                // A custom operation with no values of its own names no object either; the rest of the edits say what the turn touched.
+                if (operation is CustomOperation { RetainsNoValues: true })
+                    continue;
                 var (target, items) = ChangeOperationTargets.Find(operation);
                 if (target is not CoreObject changed)
                     return null;

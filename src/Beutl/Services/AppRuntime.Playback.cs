@@ -1,5 +1,7 @@
 ﻿using Avalonia.Threading;
+using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
@@ -14,18 +16,31 @@ internal sealed partial class AppRuntime
     public void PauseOtherWindows(EditViewModel started)
     {
         Dispatcher.UIThread.VerifyAccess();
+        _ = AppServices.GetService<ISoundFilePlayer>()?.StopAsync();
         if (_windows.Count < 2 && _windows.TrueForAll(static window => window.EditorService.DetachedScenes.Count == 0))
             return;
 
-        foreach (EditViewModel editor in _windows.SelectMany(static window => window.EditorService.AllTabItems)
-                     .Select(static tab => tab.Context.Value)
-                     .OfType<EditViewModel>())
+        foreach (EditViewModel editor in FindPlaying())
         {
-            // Not IsPlaying, which is false for a moment between two rounds of a loop.
-            if (!AreInOneWindow(editor, started) && !editor.IsDisposingOrDisposed && editor.Player.IsPlaybackActive)
+            if (!AreInOneWindow(editor, started))
                 _ = PauseAsync(editor);
         }
     }
+
+    // For a sound of the file tab, which is heard without them.
+    public void PauseScenes()
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        foreach (EditViewModel editor in FindPlaying())
+            _ = PauseAsync(editor);
+    }
+
+    // Not by IsPlaying, which is false for a moment between two rounds of a loop.
+    private EditViewModel[] FindPlaying()
+        => [.. _windows.SelectMany(static window => window.EditorService.AllTabItems)
+            .Select(static tab => tab.Context.Value)
+            .OfType<EditViewModel>()
+            .Where(static editor => !editor.IsDisposingOrDisposed && editor.Player.IsPlaybackActive)];
 
     // Every editor of a main window is in that window, also one whose scene it does not show now, except for those of scenes in
     // windows of their own.

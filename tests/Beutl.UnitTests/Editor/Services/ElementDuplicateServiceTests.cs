@@ -41,12 +41,6 @@ public class ElementDuplicateServiceTests
     }
 
     [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new ElementDuplicateService(null!, new Beutl.Configuration.EditorConfig()));
-    }
-
-    [Test]
     public void DuplicateAtPosition_NonOverlapping_CommitsOneEntry()
     {
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));

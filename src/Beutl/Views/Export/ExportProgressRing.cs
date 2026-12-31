@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Media;
 
 namespace Beutl.Views.Export;
@@ -9,12 +10,20 @@ internal sealed class ExportProgressRing : Control
 {
     public static readonly StyledProperty<double> RatioProperty = AvaloniaProperty.Register<ExportProgressRing, double>(nameof(Ratio));
 
-    static ExportProgressRing() => AffectsRender<ExportProgressRing>(RatioProperty);
+    public static readonly StyledProperty<IBrush?> ForegroundProperty = TextElement.ForegroundProperty.AddOwner<ExportProgressRing>();
+
+    static ExportProgressRing() => AffectsRender<ExportProgressRing>(RatioProperty, ForegroundProperty);
 
     public double Ratio
     {
         get => GetValue(RatioProperty);
         set => SetValue(RatioProperty, value);
+    }
+
+    public IBrush? Foreground
+    {
+        get => GetValue(ForegroundProperty);
+        set => SetValue(ForegroundProperty, value);
     }
 
     public override void Render(DrawingContext context)
@@ -23,7 +32,11 @@ internal sealed class ExportProgressRing : Control
         const double Thickness = 2.4;
         double radius = (Math.Min(Bounds.Width, Bounds.Height) - Thickness) / 2;
         var center = new Point(Bounds.Width / 2, Bounds.Height / 2);
-        context.DrawEllipse(null, new Pen(new SolidColorBrush(Colors.White, 0.3), Thickness), center, radius, radius);
+        using (context.PushOpacity(0.3))
+        {
+            context.DrawEllipse(null, new Pen(Foreground, Thickness), center, radius, radius);
+        }
+
         double ratio = Math.Clamp(Ratio, 0, 0.9999);
         if (ratio <= 0) return;
 
@@ -36,6 +49,6 @@ internal sealed class ExportProgressRing : Control
             arc.ArcTo(end, new Size(radius, radius), 0, angle > Math.PI, SweepDirection.Clockwise);
         }
 
-        context.DrawGeometry(null, new Pen(Brushes.White, Thickness, lineCap: PenLineCap.Round), geometry);
+        context.DrawGeometry(null, new Pen(Foreground, Thickness, lineCap: PenLineCap.Round), geometry);
     }
 }

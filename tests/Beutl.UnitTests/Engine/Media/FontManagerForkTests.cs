@@ -42,6 +42,96 @@ public class FontManagerForkTests
         });
     }
 
+    // Beutl's own face goes before one that is installed, wherever that is, and the project's own font before both.
+    [Test]
+    public void TheFontsOfAnExportGoBeforeBeutlsOnlyWhenTheyAreOfTheProject()
+    {
+        FontManager host = CreateManager();
+        string own = TestFontFiles.WriteVariable(Path.Combine(_root, "own.ttf"), 0x00010000);
+        host.RegisterFont(new Typeface(s_family), () => File.OpenRead(own));
+        FontManager project = host.Fork(), export = host.Fork(), installed = host.Fork();
+
+        project.LoadProjectFonts(CreateProject("project", 0x00020000));
+        export.LoadExportFonts(CreateProject("export", 0x00020000));
+        installed.LoadExportFonts(CreateProject("installed", 0x00020000, "installed"));
+
+        Assert.That(FontRevision(project), Is.EqualTo(0x00020000));
+        Assert.That(FontRevision(export), Is.EqualTo(0x00020000));
+        Assert.That(FontRevision(installed), Is.EqualTo(0x00010000));
+        Assert.That(TestFontFiles.Revision(installed.ResolveSkia(new Typeface(s_family, weight: FontWeight.Black))), Is.EqualTo(0x00020000),
+            "a weight that Beutl does not bring");
+    }
+
+    // What is regular on one system can be medium on another one, in a family of another name.
+    [Test]
+    public void TheFontsOfAnExportAreKnownAsOnTheComputerThatAsksForIt([Values] bool inACollection)
+    {
+        string directory = Path.Combine(_root, "export", "resources", "fonts", "installed");
+        Directory.CreateDirectory(directory);
+        string[] files = ["Roboto-Regular.ttf", "Roboto-Medium.ttf"];
+        if (inACollection) File.WriteAllBytes(Path.Combine(directory, "fonts.ttc"), FontCollectionTests.CreateCollection(files));
+        else foreach (string file in files) File.WriteAllBytes(Path.Combine(directory, file), TestFontFiles.Read(file));
+        var family = new FontFamily("Beutl Test Roboto");
+        FontManager host = CreateManager(), export = host.Fork();
+
+        export.LoadExportFonts(
+            new Project { Uri = new Uri(Path.Combine(_root, "export", "project.bep")) },
+            new ExportFonts(
+                new Dictionary<string, Typeface>
+                {
+                    ["Roboto-Regular"] = new(family, weight: FontWeight.Light),
+                    ["Roboto-Medium"] = new(family, weight: FontWeight.Regular),
+                },
+                family, [s_family], null));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(NameOf(new Typeface(family)), Is.EqualTo("Roboto-Medium"));
+            Assert.That(NameOf(new Typeface(family, weight: FontWeight.Light)), Is.EqualTo("Roboto-Regular"));
+            Assert.That(export.IsRegistered(TestFontFiles.Roboto), Is.EqualTo(host.IsRegistered(TestFontFiles.Roboto)));
+            // A text with a font that is not there, or without one as in a script, is in the default font of that computer.
+            Assert.That(NameOf(new Typeface(new FontFamily("Beutl Test Missing"))), Is.EqualTo("Roboto-Medium"));
+            Assert.That(MeasureScriptText(""), Is.EqualTo(MeasureScriptText(family.Name)));
+            Assert.That(export.GetFallbackFamilies().Families, Is.EqualTo(new[] { s_family }));
+            Assert.That(host.GetFallbackFamilies().Families, Is.Empty);
+        });
+
+        string? NameOf(Typeface typeface) => export.ResolveSkia(typeface).PostScriptName;
+
+        float MeasureScriptText(string font)
+        {
+            using var bitmap = new SKBitmap(1, 1);
+            using var target = new SKCanvas(bitmap);
+            using var canvas = new CSharpScriptCanvas(target, export);
+            canvas.SetFont(font, 40);
+            return canvas.MeasureText("Beutl 123").Width;
+        }
+    }
+
+    [Test]
+    public void TheFontsAreDescribedAsThisComputerKnowsThem()
+    {
+        string installed = Path.Combine(_root, "installed");
+        Directory.CreateDirectory(installed);
+        File.WriteAllBytes(Path.Combine(installed, "fonts.ttc"), FontCollectionTests.CreateCollection("Roboto-Regular.ttf", "Roboto-Medium.ttf"));
+        FontManager host = TestFontFiles.CreateManager(installed), project = host.Fork();
+        string own = Path.Combine(_root, "project", "resources", "fonts");
+        Directory.CreateDirectory(own);
+        File.WriteAllBytes(Path.Combine(own, "axes.ttf"), TestFontFiles.Read("BeutlTestAxes.ttf"));
+        project.LoadProjectFonts(new Project { Uri = new Uri(Path.Combine(_root, "project", "project.bep")) });
+        host.SetFallbackFonts([TestFontFiles.Roboto], s_family);
+
+        ExportFonts fonts = project.DescribeFonts([TestFontFiles.Roboto.Name, "Beutl Test Axes", "Beutl Test Missing"]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fonts.Faces.Keys, Is.EquivalentTo(new[] { "Roboto-Regular", "Roboto-Medium", "BeutlTestAxes-Regular" }));
+            Assert.That(fonts.Faces["Roboto-Medium"], Is.EqualTo(new Typeface(TestFontFiles.Roboto, weight: FontWeight.Medium)));
+            Assert.That((fonts.Default, fonts.Emoji), Is.EqualTo((host.DefaultTypeface.FontFamily, s_family)));
+            Assert.That(fonts.Fallback, Is.EqualTo(new[] { TestFontFiles.Roboto }));
+        });
+    }
+
     [Test]
     public void ASceneForkSeesItsProjectsFontsAndTheInstalledOnes()
     {
@@ -256,10 +346,10 @@ public class FontManagerForkTests
 
     private static uint FontRevision(FontManager fonts) => TestFontFiles.VariableRevision(fonts);
 
-    private Project CreateProject(string name, uint fontRevision)
+    private Project CreateProject(string name, uint fontRevision, string folder = "")
     {
         string directory = Path.Combine(_root, name);
-        TestFontFiles.WriteVariable(Path.Combine(directory, "resources", "fonts", "font.ttf"), fontRevision);
+        TestFontFiles.WriteVariable(Path.Combine(directory, "resources", "fonts", folder, "font.ttf"), fontRevision);
         return new Project { Uri = new Uri(Path.Combine(directory, "project.bep")) };
     }
 

@@ -101,7 +101,7 @@ public sealed partial class CompositionTemplateCatalog
                 Name = { Value = "Seeded title" },
                 Text = { Value = title },
                 Size = { Value = 104 + context.Random.Range(-10, 8) },
-                Spacing = { Value = 8 + context.Random.Range(0, 8) },
+                LetterSpacing = { Value = 8 + context.Random.Range(0, 8) },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                 Transform =
                 {
@@ -127,10 +127,10 @@ public sealed partial class CompositionTemplateCatalog
         elements.Add(WithFirstObjectAnimations(titleElement, titleObject =>
         {
             AddFloatAnimation(titleObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.9, 100, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds - 0.6, 100, typeof(SineEaseInOut)), (context.Metadata.DurationSeconds, 0, typeof(SineEaseInOut)));
-            AddFloatAnimation(titleObject, nameof(TextBlock.Spacing), (0, 22, typeof(CubicEaseOut)), (1.4, 8, typeof(SineEaseInOut)), (context.Metadata.DurationSeconds, 14, typeof(SineEaseInOut)));
+            AddFloatAnimation(titleObject, nameof(TextBlock.LetterSpacing), (0, 22, typeof(CubicEaseOut)), (1.4, 8, typeof(SineEaseInOut)), (context.Metadata.DurationSeconds, 14, typeof(SineEaseInOut)));
         }));
 
-        elements.Add(CreateTextElement("Kinetic ribbon subtitle", "Seeded subtitle", subtitle, 31, 32, 5, 0, 82, palette.Foreground, fullLength));
+        elements.Add(CreateTextElement("Kinetic ribbon subtitle", "Seeded subtitle", subtitle, 31, 32, 16, 0, 82, palette.Foreground, fullLength));
         AddNoiseDots(elements, context, palette, fullLength, zStart: 16, count: Math.Clamp((int)MathF.Round(12 * density), 6, 24));
 
         return CreateRender(context, elements);
@@ -168,8 +168,8 @@ public sealed partial class CompositionTemplateCatalog
         AddOrbitalSignalNodes(elements, context, palette, layout, centerX, centerY, intensity, density, fullLength);
 
         float titleX = Math.Clamp(layout.TitleBaseX + context.Random.Range(-20, 80), -560, 560);
-        elements.Add(CreateTextElement("Orbital title", "Technical title", title, 30, 88, 10, titleX, layout.TitleBaseY, palette.Foreground, fullLength));
-        elements.Add(CreateTextElement("Orbital subtitle", "Technical subtitle", subtitle, 31, 32, 5, titleX, layout.TitleBaseY + 92, palette.Foreground, fullLength));
+        elements.Add(CreateTextElement("Orbital title", "Technical title", title, 30, 88, 11, titleX, layout.TitleBaseY, palette.Foreground, fullLength));
+        elements.Add(CreateTextElement("Orbital subtitle", "Technical subtitle", subtitle, 31, 32, 16, titleX, layout.TitleBaseY + 92, palette.Foreground, fullLength));
 
         return CreateRender(context, elements);
     }
@@ -467,7 +467,7 @@ public sealed partial class CompositionTemplateCatalog
         }));
 
         elements.Add(CreateTextElement("Split screen headline", "Stacked headline", title, 16, 92 + context.Random.Range(-12, 10), 4, panelX, -72, "#ff081225", fullLength));
-        elements.Add(CreateTextElement("Split screen caption", "Panel caption", subtitle, 17, 28, 3, panelX, 48, "#ff10223c", fullLength));
+        elements.Add(CreateTextElement("Split screen caption", "Panel caption", subtitle, 17, 28, 11, panelX, 48, "#ff10223c", fullLength));
 
         for (int i = 0; i < 4; i++)
         {
@@ -513,7 +513,7 @@ public sealed partial class CompositionTemplateCatalog
             }));
         }
 
-        elements.Add(CreateTextElement("Split screen variant label", "Variant label", $"Variant {(int)(StableHash(context.Seed) % 97):00}", 30, 50, 10, 520, 96, palette.Foreground, fullLength));
+        elements.Add(CreateTextElement("Split screen variant label", "Variant label", $"Variant {(int)(StableHash(context.Seed) % 97):00}", 30, 50, 20, 520, 96, palette.Foreground, fullLength));
 
         return CreateRender(context, elements);
     }
@@ -605,8 +605,8 @@ public sealed partial class CompositionTemplateCatalog
             }));
         }
 
-        elements.Add(CreateTextElement("Liquid title", "Floating title", title, 30, 84, 7, -620 + context.Random.Range(-60, 90), 245 + context.Random.Range(-40, 30), palette.Foreground, fullLength));
-        elements.Add(CreateTextElement("Liquid subtitle", "Floating subtitle", subtitle, 31, 30, 4, -618 + context.Random.Range(-60, 90), 338, palette.Foreground, fullLength));
+        elements.Add(CreateTextElement("Liquid title", "Floating title", title, 30, 84, 8, -620 + context.Random.Range(-60, 90), 245 + context.Random.Range(-40, 30), palette.Foreground, fullLength));
+        elements.Add(CreateTextElement("Liquid subtitle", "Floating subtitle", subtitle, 31, 30, 13, -618 + context.Random.Range(-60, 90), 338, palette.Foreground, fullLength));
         AddNoiseDots(elements, context, palette, fullLength, zStart: 18, count: Math.Clamp((int)MathF.Round(10 * density), 6, 20));
 
         return CreateRender(context, elements);
@@ -723,8 +723,8 @@ public sealed partial class CompositionTemplateCatalog
             }));
         }
 
-        elements.Add(CreateTextElement("Dashboard title", "Metric title", title, 30, 76, 6, -710, -360, palette.Foreground, fullLength));
-        elements.Add(CreateTextElement("Dashboard subtitle", "Metric subtitle", subtitle, 31, 28, 4, -708, -270, palette.Foreground, fullLength));
+        elements.Add(CreateTextElement("Dashboard title", "Metric title", title, 30, 76, 8, -710, -360, palette.Foreground, fullLength));
+        elements.Add(CreateTextElement("Dashboard subtitle", "Metric subtitle", subtitle, 31, 28, 14, -708, -270, palette.Foreground, fullLength));
         elements.Add(CreateTextElement("Dashboard value label", "Metric value", $"{(int)(StableHash(context.Seed) % 9000) + 1000}", 32, 96, 2, 520, -335, palette.Accent, fullLength));
 
         return CreateRender(context, elements);
@@ -824,7 +824,7 @@ public sealed partial class CompositionTemplateCatalog
                 Name = { Value = "Hard cut title" },
                 Text = { Value = title },
                 Size = { Value = 112 + context.Random.Range(-12, 10) },
-                Spacing = { Value = 2 },
+                LetterSpacing = { Value = 2 },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                 Transform =
                 {
@@ -851,9 +851,9 @@ public sealed partial class CompositionTemplateCatalog
         elements.Add(WithFirstObjectAnimations(titleElement, titleObject =>
         {
             AddFloatAnimation(titleObject, nameof(Drawable.Opacity), (0, 0, typeof(CubicEaseOut)), (0.45, 100, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds - 0.25, 100, typeof(SineEaseInOut)), (context.Metadata.DurationSeconds, 0, typeof(SineEaseInOut)));
-            AddFloatAnimation(titleObject, nameof(TextBlock.Spacing), (0, 18, typeof(CubicEaseOut)), (0.9, 2, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, 8, typeof(SineEaseInOut)));
+            AddFloatAnimation(titleObject, nameof(TextBlock.LetterSpacing), (0, 18, typeof(CubicEaseOut)), (0.9, 2, typeof(CubicEaseOut)), (context.Metadata.DurationSeconds, 8, typeof(SineEaseInOut)));
         }));
-        elements.Add(CreateTextElement("Glitch subtitle", "Hard cut subtitle", subtitle, 31, 30, 6, -600, 238, palette.Foreground, fullLength));
+        elements.Add(CreateTextElement("Glitch subtitle", "Hard cut subtitle", subtitle, 31, 30, 20, -600, 238, palette.Foreground, fullLength));
 
         return CreateRender(context, elements);
     }
@@ -993,7 +993,7 @@ public sealed partial class CompositionTemplateCatalog
             Name = { Value = "3D foreground title" },
             Text = { Value = title },
             Size = { Value = 104 },
-            Spacing = { Value = 6 },
+            LetterSpacing = { Value = 6 },
             Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
             FilterEffect = { Value = CreateEffectGroup(CreateDropShadow(0, 14, 16, "#aa000000")) }
         };
@@ -1025,7 +1025,7 @@ public sealed partial class CompositionTemplateCatalog
             Name = { Value = "3D midground subtitle" },
             Text = { Value = subtitle },
             Size = { Value = 36 },
-            Spacing = { Value = 4 },
+            LetterSpacing = { Value = 11 },
             Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) }
         };
         var subtitleCard = new DrawableObject3D
@@ -1210,7 +1210,7 @@ public sealed partial class CompositionTemplateCatalog
                 Name = { Value = "Editorial headline" },
                 Text = { Value = title },
                 Size = { Value = 104f * scale },
-                Spacing = { Value = 6f * scale },
+                LetterSpacing = { Value = 6 },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                 Transform = { Value = CreateTransformGroup(new TranslateTransform(0, -18f * sy)) },
                 FilterEffect = { Value = CreateEffectGroup(CreateDropShadow(0, 10f * scale, 12f * scale, "#88000000")) }
@@ -1231,9 +1231,9 @@ public sealed partial class CompositionTemplateCatalog
                 (duration, 0, typeof(CubicEaseIn)));
             AddFloatAnimation(
                 titleJson,
-                nameof(TextBlock.Spacing),
-                (0, 18f * scale, typeof(CubicEaseOut)),
-                (edTitleSpacingEnd, 6f * scale, typeof(CubicEaseOut)));
+                nameof(TextBlock.LetterSpacing),
+                (0, 17, typeof(CubicEaseOut)),
+                (edTitleSpacingEnd, 6, typeof(CubicEaseOut)));
             AddFloatAnimation(
                 GetTransformChildJson(titleJson, typeof(TranslateTransform)),
                 nameof(TranslateTransform.Y),
@@ -1250,7 +1250,7 @@ public sealed partial class CompositionTemplateCatalog
                 Name = { Value = "Editorial subhead" },
                 Text = { Value = subtitle },
                 Size = { Value = 34f * scale },
-                Spacing = { Value = 4f * scale },
+                LetterSpacing = { Value = 12 },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                 Transform = { Value = CreateTransformGroup(new TranslateTransform(0, 106f * sy)) }
             });
@@ -1349,7 +1349,7 @@ public sealed partial class CompositionTemplateCatalog
                 Name = { Value = "Hook headline" },
                 Text = { Value = title },
                 Size = { Value = 92f * scale },
-                Spacing = { Value = 2f * scale },
+                LetterSpacing = { Value = 2 },
                 Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                 Transform =
                 {
@@ -1392,7 +1392,7 @@ public sealed partial class CompositionTemplateCatalog
                     Name = { Value = $"Mobile safe caption {i + 1}" },
                     Text = { Value = cue.Caption },
                     Size = { Value = 52f * scale },
-                    Spacing = { Value = 1f * scale },
+                    LetterSpacing = { Value = 2 },
                     Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                     Transform = { Value = CreateTransformGroup(new TranslateTransform(0, captionY)) },
                     FilterEffect = { Value = CreateEffectGroup(CreateDropShadow(0, 6f * scale, 10f * scale, "#dd000000")) }
@@ -1421,7 +1421,7 @@ public sealed partial class CompositionTemplateCatalog
                     Name = { Value = objectName },
                     Text = { Value = text },
                     Size = { Value = 64f * scale },
-                    Spacing = { Value = 2f * scale },
+                    LetterSpacing = { Value = 3 },
                     Fill = { Value = new SolidColorBrush(Color.Parse(palette.Foreground)) },
                     Transform = { Value = CreateTransformGroup(new TranslateTransform(0, -120f * sy)) },
                     FilterEffect = { Value = CreateEffectGroup(CreateDropShadow(0, 8f * scale, 12f * scale, "#bb000000")) }
@@ -1531,7 +1531,7 @@ public sealed partial class CompositionTemplateCatalog
         string text,
         int zIndex,
         float size,
-        float spacing,
+        float letterSpacing,
         float x,
         float y,
         string color,
@@ -1546,7 +1546,7 @@ public sealed partial class CompositionTemplateCatalog
                 Name = { Value = objectName },
                 Text = { Value = text },
                 Size = { Value = size },
-                Spacing = { Value = spacing },
+                LetterSpacing = { Value = letterSpacing },
                 Fill = { Value = new SolidColorBrush(Color.Parse(color)) },
                 Transform =
                 {

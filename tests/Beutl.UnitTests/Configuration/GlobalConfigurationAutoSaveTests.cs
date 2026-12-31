@@ -122,7 +122,7 @@ public class GlobalConfigurationAutoSaveTests
         string path = GlobalConfiguration.DefaultFilePath;
         Assert.That(
             path,
-            Is.EqualTo(Path.Combine(BeutlHomeIsolation.CurrentHome!, "settings.json")),
+            Is.EqualTo(Path.Combine(BeutlHomeIsolation.CurrentHome!, "config", "settings.json")),
             "AssemblySetUp must isolate BEUTL_HOME so a regression cannot touch the real settings.");
         const string Sentinel = "{\"sentinel\":true}";
         File.WriteAllText(path, Sentinel);

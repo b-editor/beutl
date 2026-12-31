@@ -133,6 +133,9 @@ public sealed record NotificationAction(
 {
     /// <summary>Choices the action offers in a menu. When set, the action shows a drop-down button and its own Callback is not called.</summary>
     public IReadOnlyList<NotificationAction>? MenuItems { get; init; }
+
+    /// <summary>Shows the button in the accent color, as the main one of several actions.</summary>
+    public bool IsPrimary { get; init; }
 }
 
 public record Notification(

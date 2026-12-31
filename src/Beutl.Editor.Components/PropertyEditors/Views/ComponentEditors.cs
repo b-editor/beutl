@@ -35,8 +35,7 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
     public ComponentEditors(PropertyEditorViewModel owner, Control? combined, PropertyEditorSurface surface)
     {
         _owner = owner;
-        // A node shows the components as the panel does.
-        _surface = surface == PropertyEditorSurface.Field ? surface : PropertyEditorSurface.Panel;
+        _surface = surface.ShowsFields() ? surface : PropertyEditorSurface.Panel;
         _combined = combined;
         _hasMenu = combined switch
         {
@@ -54,7 +53,7 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
     // The control shown while the components are together.
     public Control? Combined => (_combined as PropertyLinkRow)?.Editor ?? _combined;
 
-    private bool IsField => _surface == PropertyEditorSurface.Field;
+    private bool IsField => _surface.ShowsFields();
 
     // The components take a row of their own, whatever the combined picker takes.
     private void UpdateSharedRow()
@@ -98,6 +97,9 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
             if (PropertyEditorHost.TryCreateControl(context, _surface, out Control? control))
             {
                 control.DataContext = context;
+                // The numbers share their rows with each other and not with the unit above them.
+                if (chrome.UnitEditor != null && _contexts.Count == 1 && PropertyFieldsPanel.GetSharedRow(control) is { } first)
+                    PropertyFieldsPanel.SetSharedRow(control, first with { StartsPair = true });
                 chrome.Components.Children.Add(
                     (context as IServiceProvider)?.GetService(typeof(IPropertyEditorControlHost)) is IPropertyEditorControlHost host
                         ? host.WrapEditor(context, control)
@@ -124,12 +126,12 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center
         };
-        if (IsField) name[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PropertyFieldNameForeground");
+        if (IsField) name[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFieldNameBrush");
         header.Children.Add(name);
         Panel components = IsField ? new PropertyFieldsPanel() : new StackPanel();
         var tree = new TreeLineDecorator
         {
-            [!TreeLineDecorator.LineBrushProperty] = new DynamicResourceExtension("DividerStrokeColorDefaultBrush"),
+            [!TreeLineDecorator.LineBrushProperty] = new DynamicResourceExtension("LineDividerBrush"),
             Child = components
         };
         Children.Add(header);
@@ -139,7 +141,7 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
         {
             tree.Margin = default;
             // In a list the name is behind the grip of the row, as it is in a field, and the components have none.
-            PropertyFieldPanel.SetGripWidth(tree, 0);
+            PropertyFieldPanel.SetGripWidth(tree, _surface.IsInNode() ? FieldLayout.NodeTextInset - FieldLayout.TextInset : 0);
             subscriptions.Add(this.GetObservable(PropertyFieldPanel.GripWidthProperty).Subscribe(grip =>
                 header.Margin = grip > 0 ? new Thickness(FieldLayout.TextInset + grip, 4, 2, 4) : new Thickness(0, 0, 2, 4)));
         }
@@ -159,7 +161,7 @@ internal sealed class ComponentEditors : StackPanel, IDisposable
         var editor = new EnumEditor
         {
             Header = NodeGraphStrings.Port_Unit,
-            EditorStyle = PropertyEditorStyle.Compact,
+            EditorStyle = IsField ? PropertyEditorStyle.Field : PropertyEditorStyle.Compact,
             Items =
             [
                 new EnumItem(Strings.RelativeUnit_Relative, null, RelativeUnit.Relative),

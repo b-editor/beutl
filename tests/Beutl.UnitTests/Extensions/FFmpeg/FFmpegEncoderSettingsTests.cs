@@ -1,4 +1,5 @@
 ﻿using Beutl.Collections;
+using Beutl.Editor.Services;
 using Beutl.Extensions.FFmpeg;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.FFmpegIpc;
@@ -261,6 +262,24 @@ public sealed class FFmpegEncoderSettingsTests
         settings.ColorPrimaries.Value = primaries;
 
         Assert.That(settings.GetDynamicRange(), Is.Null);
+    }
+
+    // Another computer can export with a codec that is not here, and FFmpeg can be installed later.
+    [Test]
+    public void Saved_settings_keep_their_codec_while_FFmpeg_is_missing([Values] bool isMissing)
+    {
+        if (isMissing) FFmpegWorkerCodecCache.Set([CodecRecord.Default], [CodecRecord.Default]);
+        else FFmpegWorkerCodecCache.Set([CodecRecord.Default, s_hevc], [CodecRecord.Default, new CodecRecord("aac", "AAC")]);
+        var (video, audio) = (new FFmpegVideoEncoderSettings(), new FFmpegAudioEncoderSettings());
+        video.Codec.Value = new CodecRecord("prores_ks", "ProRes");
+        audio.Codec.Value = new CodecRecord("pcm_s16le", "PCM");
+
+        var (videoCopy, audioCopy) = (new FFmpegVideoEncoderSettings(), new FFmpegAudioEncoderSettings());
+        EncoderSettingsJson.CopyTo(video, videoCopy);
+        EncoderSettingsJson.CopyTo(audio, audioCopy);
+
+        Assert.That((videoCopy.Codec.Value.Name, audioCopy.Codec.Value.Name),
+            Is.EqualTo(isMissing ? ("prores_ks", "pcm_s16le") : ("Default", "Default")));
     }
 
     private static string? Option(FFmpegVideoEncoderSettings settings, string name)

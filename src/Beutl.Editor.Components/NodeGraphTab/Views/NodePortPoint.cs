@@ -190,9 +190,9 @@ public sealed partial class NodePortPoint : Control
         }
     }
 
-    // A wire drops on a port's point or anywhere on the row that shows it. A list port takes it after its slots,
+    // A wire from source drops on a port's point or anywhere on the row that shows it. A list port takes it after its slots,
     // whichever of them the wire is over.
-    internal static NodePortPoint? FindDropTarget(Canvas canvas, Point canvasPoint)
+    internal static NodePortPoint? FindDropTarget(Canvas canvas, Point canvasPoint, NodePortViewModel source)
     {
         switch (canvas.InputHitTest(canvasPoint))
         {
@@ -200,7 +200,7 @@ public sealed partial class NodePortPoint : Control
                 return point.FindAncestorOfType<NodePortView>()?.DropTarget ?? point;
             case Visual hit when hit.FindAncestorOfType<GraphNodeView>(includeSelf: true) is { } node
                                  && canvas.TranslatePoint(canvasPoint, node) is { } position:
-                return node.FindPortRow(position)?.DropTarget;
+                return node.FindPortRow(position, isInput: source is OutputPortViewModel)?.DropTarget;
             default:
                 return null;
         }
@@ -208,12 +208,13 @@ public sealed partial class NodePortPoint : Control
 
     private NodePortPoint? FindSnapTarget(Point canvasPoint)
         => _canvas != null && DataContext is NodePortViewModel source
-            && FindDropTarget(_canvas, canvasPoint) is { DataContext: NodePortViewModel destination } target
+            && FindDropTarget(_canvas, canvasPoint, source) is { DataContext: NodePortViewModel destination } target
             && source.CanConnectTo(destination) ? target : null;
 
     private bool TryConnect(Point canvasPoint)
     {
-        if (_canvas != null && FindDropTarget(_canvas, canvasPoint)?.DataContext is NodePortViewModel target)
+        if (_canvas != null && DataContext is NodePortViewModel source
+            && FindDropTarget(_canvas, canvasPoint, source)?.DataContext is NodePortViewModel target)
         {
             var args = new NodePortConnectRequestedEventArgs(target);
             ConnectRequested?.Invoke(this, args);

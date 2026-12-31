@@ -215,7 +215,7 @@ public sealed class AgentTabPolishViewTests
         {
             startAgents.TrySetResult();
             finish.TrySetResult();
-            await sending.WaitAsync(TimeSpan.FromSeconds(10));
+            await sending.WaitAsync(TestLimits.Hang);
             window.Close();
             HeadlessTestHelpers.Settle();
         }
@@ -292,7 +292,7 @@ public sealed class AgentTabPolishViewTests
         finally
         {
             finish.TrySetResult();
-            await sending.WaitAsync(TimeSpan.FromSeconds(10));
+            await sending.WaitAsync(TestLimits.Hang);
             window.Close();
             HeadlessTestHelpers.Settle();
         }

@@ -677,11 +677,11 @@ public sealed class ProjectIdleUnloaderTests
         try
         {
             unloader.Sweep(Due(activity.LastIdleSince, s_timeout));
-            await unloadEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await unloadEntered.Task.WaitAsync(TestLimits.Hang);
 
             // Opening another project must interrupt the background idle unload rather than waiting on it.
-            await TestShell.Project.OpenProject(thirdFile).WaitAsync(TimeSpan.FromSeconds(10));
-            await unloader.WhenUnloadsCompleteAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            await TestShell.Project.OpenProject(thirdFile).WaitAsync(TestLimits.Hang);
+            await unloader.WhenUnloadsCompleteAsync().WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>

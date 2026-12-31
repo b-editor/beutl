@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Beutl.Controls;
 using Beutl.Editor.Components.ColorScopesTab.ViewModels;
 using Beutl.Logging;
 using Beutl.Media.Source;
@@ -21,7 +22,10 @@ public abstract partial class ScopeControlBase : Control
     private CancellationTokenSource? _renderCts;
     private WriteableBitmap? _frontBuffer;
     private WriteableBitmap? _backBuffer;
+    private Bitmap? _displayBitmap;
     private bool _isDetached;
+
+    private protected Bitmap? DisplayBitmap => _displayBitmap;
 
     protected WriteableBitmap? RenderedBitmap => _frontBuffer;
 
@@ -91,6 +95,7 @@ public abstract partial class ScopeControlBase : Control
         var ct = renderCts.Token;
         WriteableBitmap? backBuffer = null;
         WriteableBitmap? result = null;
+        Bitmap? displayBitmap = null;
 
         bool lockTaken = false;
         try
@@ -106,14 +111,22 @@ public abstract partial class ScopeControlBase : Control
             int targetWidth = (int)Math.Max(1, bounds.Width - axisMargin);
             int targetHeight = (int)Math.Max(1, bounds.Height - axisMargin);
 
-            result = await Task.Run(() =>
+            await Task.Run(() =>
             {
                 ct.ThrowIfCancellationRequested();
-                return RenderScope(bitmapRef.Value, targetWidth, targetHeight, backBuffer);
+                result = RenderScope(bitmapRef.Value, targetWidth, targetHeight, backBuffer);
+                if (result != null)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    displayBitmap = result.ToImmutableBitmap();
+                }
             }, ct);
             // The await resumed on the UI thread, which owns the buffers.
             if (result == null || ct.IsCancellationRequested || !ReferenceEquals(_renderCts, renderCts)) return;
 
+            _displayBitmap?.Dispose();
+            _displayBitmap = displayBitmap;
+            displayBitmap = null;
             _backBuffer = _frontBuffer;
             _frontBuffer = result;
             if (ReferenceEquals(result, backBuffer))
@@ -130,6 +143,7 @@ public abstract partial class ScopeControlBase : Control
         }
         finally
         {
+            displayBitmap?.Dispose();
             result?.Dispose();
             if (!ReferenceEquals(backBuffer, result))
                 backBuffer?.Dispose();
@@ -149,6 +163,8 @@ public abstract partial class ScopeControlBase : Control
 
     private void ClearBuffers()
     {
+        _displayBitmap?.Dispose();
+        _displayBitmap = null;
         _frontBuffer?.Dispose();
         _frontBuffer = null;
         _backBuffer?.Dispose();
@@ -179,7 +195,7 @@ public abstract partial class ScopeControlBase : Control
         if (contentWidth <= 0 || contentHeight <= 0)
             return;
 
-        var bitmap = _frontBuffer;
+        var bitmap = DisplayBitmap;
         if (bitmap != null)
         {
             var destRect = new Rect(axisMargin, 0, contentWidth, contentHeight);

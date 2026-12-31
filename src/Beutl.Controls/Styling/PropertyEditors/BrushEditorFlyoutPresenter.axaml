@@ -7,7 +7,7 @@
     <Design.PreviewWith>
         <Border Height="700" Padding="50">
             <local:BrushEditorFlyoutPresenter VerticalAlignment="Center" Title="Fill">
-                <local:SimpleColorPicker Theme="{DynamicResource SimpleColorPickerWithFields}" />
+                <local:SimpleColorPicker />
             </local:BrushEditorFlyoutPresenter>
         </Border>
     </Design.PreviewWith>
@@ -20,6 +20,7 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Border Background="{TemplateBinding Background}"
+                        BackgroundSizing="InnerBorderEdge"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}">
@@ -28,28 +29,13 @@
                                    Height="40"
                                    Background="Transparent">
                             <Button Name="CloseButton"
-                                    Width="32"
-                                    Height="32"
-                                    Margin="0,0,4,0"
-                                    Padding="0"
-                                    HorizontalContentAlignment="Center"
-                                    VerticalContentAlignment="Center"
-                                    AutomationProperties.Name="{x:Static lang:Strings.Close}"
                                     DockPanel.Dock="Right"
-                                    Theme="{StaticResource TransparentButton}"
-                                    ToolTip.Tip="{x:Static lang:Strings.Close}">
-                                <icons:FluentIcon FontSize="16" Icon="Dismiss" />
-                            </Button>
+                                    Theme="{StaticResource PopupCloseButton}" />
                             <Button Name="MenuButton"
-                                    Width="32"
-                                    Height="32"
-                                    Padding="0"
-                                    HorizontalContentAlignment="Center"
-                                    VerticalContentAlignment="Center"
                                     AutomationProperties.Name="{x:Static lang:Strings.Others}"
                                     DockPanel.Dock="Right"
                                     Flyout="{TemplateBinding Menu}"
-                                    Theme="{StaticResource TransparentButton}"
+                                    Theme="{StaticResource PopupHeadButton}"
                                     ToolTip.Tip="{x:Static lang:Strings.Others}">
                                 <icons:FluentIcon FontSize="16" Icon="MoreVertical" />
                             </Button>
@@ -152,7 +138,7 @@
                                     <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.Details}" />
                                     <icons:FluentIcon VerticalAlignment="Center"
                                                       FontSize="12"
-                                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
                                                       Icon="ChevronRight" />
                                 </StackPanel>
                             </Button>

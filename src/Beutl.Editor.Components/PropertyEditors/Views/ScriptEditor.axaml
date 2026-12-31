@@ -24,13 +24,13 @@
                 <local:PropertyEditorMenu />
             </editor:StringEditor.MenuContent>
         </editor:StringEditor>
-        <SelectableTextBlock Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+        <SelectableTextBlock Foreground="{DynamicResource ErrorBrush}"
                              Text="{Binding CompileError.Value}"
                              TextWrapping="WrapWithOverflow"
                              Margin="8,0,32,0"
                              IsVisible="{Binding CompileError.Value,
                                         Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        <SelectableTextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+        <SelectableTextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                              Text="{Binding ValidationNotice.Value}"
                              TextWrapping="WrapWithOverflow"
                              Margin="8,0,32,0"

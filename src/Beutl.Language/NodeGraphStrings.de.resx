@@ -661,7 +661,7 @@
     <value>Ausgang</value>
   </data>
   <data name="Port_Pen" xml:space="preserve">
-    <value>Stift</value>
+    <value>Kontur</value>
   </data>
   <data name="Port_PixelPoint" xml:space="preserve">
     <value>Pixelpunkt</value>

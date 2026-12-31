@@ -1,41 +1,72 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:icons="using:FluentIcons.Avalonia.Fluent"
         xmlns:local="using:Beutl.Controls">
+    <!--  The tabs inside a tool tab: their names in a row, with a line under the selected one, which slides to the next.  -->
     <Styles.Resources>
+        <ControlTheme x:Key="ToolTabNavigationTheme"
+                      BasedOn="{StaticResource LiteNavTabStrip}"
+                      TargetType="TabStrip">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <local:SlidingFillPanel>
+                            <!--  As wide as the name, so its margin is the padding of the tab.  -->
+                            <Border Name="SelectionLine"
+                                    Height="2"
+                                    Margin="7,0"
+                                    VerticalAlignment="Bottom"
+                                    Background="{DynamicResource BeutlSelectionIndicatorBrush}"
+                                    CornerRadius="1"
+                                    IsHitTestVisible="False" />
+                            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                        </local:SlidingFillPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+
         <ControlTheme x:Key="ToolTabNavigationItemTheme"
                       BasedOn="{StaticResource LiteNavTabStripItem}"
                       TargetType="TabStripItem">
             <Setter Property="MinHeight" Value="32" />
             <!--  LiteNav's content presenter already supplies 3px above and below.  -->
-            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="Padding" Value="7,3" />
             <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+
+            <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            </Style>
+            <Style Selector="^:selected">
+                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                <!--  The line of the strip takes its place.  -->
+                <Style Selector="^ /template/ Rectangle#PART_SelectedPipe">
+                    <Setter Property="IsVisible" Value="False" />
+                </Style>
+            </Style>
         </ControlTheme>
     </Styles.Resources>
 
     <Style Selector="TabStrip.toolTabNavigation">
-        <Setter Property="Theme" Value="{StaticResource LiteNavTabStrip}" />
+        <Setter Property="Theme" Value="{StaticResource ToolTabNavigationTheme}" />
         <Setter Property="ItemContainerTheme" Value="{StaticResource ToolTabNavigationItemTheme}" />
-        <Setter Property="local:ToolTabNavigation.PreventReleaseReselection" Value="True" />
+    </Style>
+    <Style Selector="TabStrip.toolTabNavigation /template/ ItemsPresenter > StackPanel">
+        <Setter Property="Spacing" Value="2" />
     </Style>
 
-    <!--  Only the selected tab shows its label, so a selection widens one tab and narrows another: the tabs after
-          them move to their new place instead of jumping, and the label fades in.  -->
-    <Style Selector="TabStrip.toolTabNavigation TabStripItem">
-        <Setter Property="local:ImplicitMotion.AnimatesOffset" Value="True" />
+    <!--  Where the names would not all fit.  -->
+    <Style Selector="TabStrip.toolTabNavigation.compact TabStripItem">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="3.5,3" />
     </Style>
-
-    <Style Selector="TabStrip.toolTabNavigation TabStripItem > Grid">
-        <Setter Property="ColumnSpacing" Value="4" />
-        <Style Selector="^ > TextBlock">
-            <Setter Property="IsVisible" Value="{Binding $parent[TabStripItem].IsSelected}" />
-            <Setter Property="local:RevealMotion.Mode" Value="Fade" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-        </Style>
-        <Style Selector="^ > icons|FluentIcon">
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
+    <Style Selector="TabStrip.toolTabNavigation.compact /template/ Border#SelectionLine">
+        <Setter Property="Margin" Value="3.5,0" />
+    </Style>
+    <Style Selector="TabStrip.toolTabNavigation.compact /template/ ItemsPresenter > StackPanel">
+        <Setter Property="Spacing" Value="0" />
     </Style>
 </Styles>

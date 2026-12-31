@@ -978,7 +978,8 @@ public class ShaderNodeRecordingTests
     {
         var (graph, output) = NewGraph();
         ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(graph);
-        GraphGroup? body = null;
+        // Every route but "Switch" has a body.
+        GraphGroup body = null!;
         GroupNode? group = null;
         if (route != "Switch")
         {
@@ -986,7 +987,7 @@ public class ShaderNodeRecordingTests
             body = group.Group.Value;
         }
 
-        GraphModel passGraph = route == "SwitchInGroup" ? body! : graph;
+        GraphModel passGraph = route == "SwitchInGroup" ? body : graph;
         var pass = passGraph.Add(new ShaderFullscreenPassNode());
         var image = passGraph.Add(new ShaderFixedImageNode());
         image.Kind.Property!.SetValue(ImageKind.Image3D);
@@ -1004,7 +1005,7 @@ public class ShaderNodeRecordingTests
         if (route == "PictureInLoop")
         {
             // The picture is made inside, for the node that moves the image before the next pass reads it.
-            var moved = body!.Add(new TransformNode());
+            var moved = body.Add(new TransformNode());
             var reader = body.Add(new ShaderFullscreenPassNode());
             body.Connect(moved.NamedInput("Input"), (IOutputPort)body.Input.Value!.Items.Single());
             body.Connect(reader.In("source"), moved.Items.OfType<IOutputPort>().Single());
@@ -1014,7 +1015,7 @@ public class ShaderNodeRecordingTests
         }
         else if (group != null)
         {
-            GroupOutput boundary = body!.Add(new GroupOutput());
+            GroupOutput boundary = body.Add(new GroupOutput());
             if (route is "GroupPassThrough" or "PictureInGroup")
             {
                 // The group takes the image through its own input; the switch is there to give that port a type.

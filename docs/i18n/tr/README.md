@@ -18,7 +18,7 @@ Beutl (/bjútəl/ olarak okunur), **Windows, macOS ve Linux** için ücretsiz ve
 
 [İndir](https://beutl.beditor.net/en#download) · [Web Sitesi](https://beutl.beditor.net/en) · [Belgeler](https://docs.beutl.beditor.net) · [Eklentiler](https://beutl.beditor.net/en/store)
 
-https://github.com/user-attachments/assets/fb259985-06c1-48a4-8e35-baf43ec21ea9
+https://github.com/user-attachments/assets/f224de06-b959-410a-a9dd-f522b2ea1571
 
 _Beutl düzenleyicisi: kırpma geçişi, anahtar kareler, simetrik spline tutamaçları, yumuşatılmış yakınlaştırma ve metin hizalamasıyla hazırlanmış bir tipografik animasyonun inceltilmesi ve bitmiş sonucun oynatılması._
 
@@ -68,7 +68,7 @@ Vulkan tabanlı GPU işlemeyi kullanın; macOS'ta MoltenVK ve GPU bulunmadığı
 
 Bir yapay zekâ ajanı, siz izlerken açık projenizde doğrudan kurgu yapabilir. Oluşturduğu her şey zaman çizelgesine sıradan katmanlar, anahtar kareler ve efektler olarak düşer; böylece istediğiniz noktada kontrolü devralıp devam edebilirsiniz. Ajanın düzenlemeleri ve sizinkiler tek bir geri alma geçmişini paylaşır.
 
-https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
+https://github.com/user-attachments/assets/b8d9ec59-77a6-4372-aaa9-2017f7de2e95
 
 _Kayıtlı ajan düzenlemelerini hızlandırılmış olarak oynatan Beutl'un Agent sekmesi. Ajan kendi çıktısında bulduğu bir kusuru düzeltir, ardından aynı proje elle inceltilir._
 

@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>打开</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>打开场景</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>关闭</value>
   </data>
@@ -236,6 +239,9 @@
   <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
     <value>这些元素是文件中剪辑的副本。它们保持原样，不会跟随文件变化：{0}</value>
   </data>
+  <data name="HtmlCompositionLockedElementsFormat" xml:space="preserve">
+    <value>由于这些剪辑的元素或图层已锁定或受保护，文件的更改未应用于这些剪辑：{0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>在从磁盘重新打开项目之前，请保存未保存的更改并等待正在进行的导出完成。</value>
   </data>
@@ -297,7 +303,7 @@
     <value>编辑模式</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>批量选择</value>
+    <value>选择</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>后续元素</value>
@@ -425,9 +431,6 @@
   <data name="TimelineSceneSettings" xml:space="preserve">
     <value>场景设置</value>
   </data>
-  <data name="Apply" xml:space="preserve">
-    <value>应用</value>
-  </data>
   <data name="Width" xml:space="preserve">
     <value>宽度</value>
   </data>
@@ -548,9 +551,6 @@
   <data name="No" xml:space="preserve">
     <value>否</value>
   </data>
-  <data name="DiscardChanges" xml:space="preserve">
-    <value>放弃更改</value>
-  </data>
   <data name="Others" xml:space="preserve">
     <value>其他</value>
   </data>
@@ -577,9 +577,6 @@
   </data>
   <data name="Hold" xml:space="preserve">
     <value>保持</value>
-  </data>
-  <data name="ElementProperty" xml:space="preserve">
-    <value>元素属性</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>将所有元素设为此值</value>
@@ -638,6 +635,75 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>弹跳</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>循环</value>
+  </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>循环…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>{0}的循环</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>循环：{0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>关键帧前后的值保持不变。</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>重复</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>按相同方向重复关键帧的运动。</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>往返</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>交替反向和正向播放关键帧。</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>累加</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>重复关键帧，并累加每次循环的变化。</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>保持速度</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>以边缘关键帧处的速度继续运动。如果在那里停下，则保持静止。</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>此类值无法累加。</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>需要在两个或更多时刻有关键帧。</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>范围</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>之前</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>第一个关键帧之前</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>之后</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>最后一个关键帧之后</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>两者</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>替换为循环</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>混合</value>
   </data>
@@ -668,11 +734,44 @@
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
     <value>没有匹配的属性</value>
   </data>
+  <data name="PropertyPanel_ImportMedia" xml:space="preserve">
+    <value>导入媒体</value>
+  </data>
+  <data name="PropertyPanel_AddText" xml:space="preserve">
+    <value>添加文本</value>
+  </data>
+  <data name="PropertyPanel_FitDuration" xml:space="preserve">
+    <value>将时长调整到最后一个元素</value>
+  </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>水平翻转</value>
   </data>
   <data name="FlipVertically" xml:space="preserve">
     <value>垂直翻转</value>
+  </data>
+  <data name="EditText" xml:space="preserve">
+    <value>编辑文本</value>
+  </data>
+  <data name="EditPath" xml:space="preserve">
+    <value>编辑路径</value>
+  </data>
+  <data name="CenterInFrame" xml:space="preserve">
+    <value>置于画面中央</value>
+  </data>
+  <data name="TextStyle_Bold" xml:space="preserve">
+    <value>粗体</value>
+  </data>
+  <data name="TextStyle_Italic" xml:space="preserve">
+    <value>斜体</value>
+  </data>
+  <data name="TextStyle_Smaller" xml:space="preserve">
+    <value>减小文字</value>
+  </data>
+  <data name="TextStyle_Larger" xml:space="preserve">
+    <value>增大文字</value>
+  </data>
+  <data name="TextStyle_OtherColor" xml:space="preserve">
+    <value>其他颜色</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>顶部对齐</value>
@@ -707,14 +806,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>完成编辑</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>置于顶部</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>全部显示</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>没有动画</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>打开过的项目会显示在这里。</value>
@@ -845,9 +938,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>从收藏夹移除</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>没有收藏夹</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>LUT 库</value>
   </data>
@@ -862,9 +952,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>无法将此文件读取为 LUT。</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>删除 {0} 个项目？</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>组</value>
@@ -917,11 +1004,17 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>在内联视图中编辑动画</value>
   </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>内联视图</value>
+  </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>关闭内联视图</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>将内联视图移到顶部</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>启用实时预览</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>禁用缩略图</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>不支持</value>
@@ -1028,6 +1121,9 @@
   <data name="SceneInputs" xml:space="preserve">
     <value>场景输入</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>恢复为场景的值</value>
+  </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>已连接的属性…</value>
   </data>
@@ -1052,8 +1148,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>链接所选元素</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>取消所选元素的链接</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>链接</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>取消链接</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>将元素拖到此处</value>
@@ -1205,9 +1304,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>复制为图像</value>
   </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>始终显示</value>
-  </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>内存使用量</value>
   </data>
@@ -1306,6 +1402,9 @@
   </data>
   <data name="Saturation" xml:space="preserve">
     <value>饱和度</value>
+  </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>亮度</value>
   </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>显示滑块</value>
@@ -1414,6 +1513,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>启用元素</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>缩略图</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>显示</value>
@@ -1904,17 +2009,8 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Home" xml:space="preserve">
     <value>主页</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>项目目录</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>媒体文件</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>正在搜索媒体文件...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>未找到媒体文件</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>教程</value>
@@ -1972,6 +2068,30 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="PreviewSettings" xml:space="preserve">
     <value>预览设置</value>
+  </data>
+  <data name="PreviewBar" xml:space="preserve">
+    <value>操作栏</value>
+  </data>
+  <data name="PreviewBar_Description" xml:space="preserve">
+    <value>在预览中选中的元素旁显示常用操作。</value>
+  </data>
+  <data name="PreviewBar_Show" xml:space="preserve">
+    <value>显示操作栏</value>
+  </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>运动路径</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>选中位置带有关键帧的元素时，显示其运动路径。</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>转到此时间</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>也为 {0} 添加关键帧</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>仅 {0} 的关键帧</value>
   </data>
   <data name="Templates" xml:space="preserve">
     <value>模板</value>
@@ -2478,7 +2598,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>传出</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>影响（%）</value>
+    <value>影响</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>通道</value>
@@ -2569,6 +2689,96 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>此处已存在同名文件夹，因此未移动“{0}”。</value>
+  </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>没有素材</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>将文件拖放到此处即可添加。</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>此文件夹为空</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>排序方式</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>添加日期</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>位置</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>选择文件夹…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>桌面</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>下载</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>视频</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>图片</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>音乐</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>移到回收站</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>已将“{0}”移到回收站。</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>已将 {0} 个项目移到回收站。</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>无法将“{0}”移到回收站。要永久删除吗？</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>无法将 {0} 个项目移到回收站。要永久删除吗？</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>“{0}”已存在</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>应用于全部 {0} 个文件</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>保留两者</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>替换</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>不添加</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>使用默认应用打开</value>
+  </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>使用中</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>仅未使用</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>没有未使用的素材</value>
+  </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>替换所选元素的素材</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>生成代理</value>
+  </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>试听</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>正在显示前 {0} 个文件。</value>
   </data>
   <data name="PathEditor_ShowStroke" xml:space="preserve">
     <value>显示轮廓</value>
@@ -2785,6 +2995,15 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="VersionControl_SnapshotRestore" xml:space="preserve">
     <value>已还原</value>
+  </data>
+  <data name="VersionControl_SnapshotSync" xml:space="preserve">
+    <value>已同步</value>
+  </data>
+  <data name="VersionControl_UsedVersion" xml:space="preserve">
+    <value>已使用 {0} 上的版本</value>
+  </data>
+  <data name="VersionControl_UsedVersionHere" xml:space="preserve">
+    <value>已使用此电脑上的版本</value>
   </data>
   <data name="VersionControl_SnapshotRecovery" xml:space="preserve">
     <value>已恢复</value>
@@ -3356,7 +3575,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>{0} / {1} · {2:N0} / {3:N0} 个文件 · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>没有可显示的文件或文件夹。</value>
+    <value>没有文件</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>无法加载 Beutl 存储。请检查连接后尝试刷新。</value>
@@ -3719,7 +3938,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>显示或隐藏元素的更改</value>
   </data>
   <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
-    <value>在元素属性中打开</value>
+    <value>在属性中打开</value>
   </data>
   <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
     <value>在图形编辑器中打开</value>
@@ -4261,6 +4480,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>粘贴剪辑之前请先保存项目。</value>
   </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>只能添加此项目中的场景。</value>
+  </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>将下方图层的内容引入当前图层（图层引用、流程输入 / layer reference, flow input）。</value>
   </data>
@@ -4450,11 +4672,11 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>修订版本 {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>类别</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>类型</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>所有类别</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>引用</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>开始 {0}   长度 {1}</value>
@@ -4473,6 +4695,51 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>素材偏移 {0}</value>
+  </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>上一个编辑点</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>下一个编辑点</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>播放编辑点前后</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>取消选择编辑点</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>已到达素材开头</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>已到达素材末尾</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>无法再缩短</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>已触及相邻元素</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>已到达场景开头</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>链接的元素已锁定</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>相邻元素已锁定</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>比画面提前 {0}</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>比画面延后 {0}</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>比声音提前 {0}</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>比声音延后 {0}</value>
   </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>项目</value>
@@ -4707,5 +4974,83 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>最高</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>元素</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>转场</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>形状</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>文本和媒体</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>生成器</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>组和引用</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>缩略图视图</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>添加到播放头位置</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>应用到“{0}”</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>应用到选中的 {0} 个元素</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>应用到“{0}”的开头</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>应用到“{0}”的结尾</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>应用到选中的关键帧</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>选择一个元素即可应用</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>只选择一个元素即可应用</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>选择一个关键帧即可应用</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>“{0}”没有画面</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>“{0}”没有声音</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>“{0}”已锁定</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>拖到要使用的位置</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>没有与“{0}”匹配的项目</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>查找扩展</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>缓入</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>缓出</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>缓入缓出</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>清除搜索</value>
   </data>
 </root>

@@ -137,6 +137,12 @@
   <data name="ChangeEasing" xml:space="preserve">
     <value>Yumuşatmayı değiştir</value>
   </data>
+  <data name="PickSubject" xml:space="preserve">
+    <value>Nesne seç</value>
+  </data>
+  <data name="CancelPickingSubjects" xml:space="preserve">
+    <value>Nesne seçimini iptal et</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Anahtar kareyi yapıştır</value>
   </data>
@@ -230,6 +236,9 @@
   <data name="DeleteSceneInput" xml:space="preserve">
     <value>Sahne girişini sil</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Sahne değerine dön</value>
+  </data>
   <data name="MoveSceneInput" xml:space="preserve">
     <value>Sahne girişini taşı</value>
   </data>
@@ -274,5 +283,11 @@
   </data>
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>Kesimlere göre otomatik böl</value>
+  </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>Efekt ekle</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>Dönüşüm ekle</value>
   </data>
 </root>

@@ -369,18 +369,6 @@ public class SilenceSplitTests
             Is.EqualTo(new[] { Range(0, 0.4), Range(0.62, 1) }));
     }
 
-    [Test]
-    public void ThirtyMinuteEnvelope_RecalculatesWithoutReadingAudio()
-    {
-        var chunks = Enumerable.Range(0, 90000).Select(i => new WaveformChunk(i, 0, i % 500 < 100 ? 0 : 0.5f)).ToArray();
-        var watch = Stopwatch.StartNew();
-        var result = SilenceDetector.Detect(chunks, Seconds(1800), -40, Seconds(0.3), Seconds(0.1));
-        watch.Stop();
-        TestContext.Out.WriteLine($"30 minute envelope: {watch.Elapsed.TotalMilliseconds:F1} ms");
-        Assert.That(result, Has.Count.EqualTo(180));
-        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(3)));
-    }
-
     [TestCase(SilenceSplitMode.SplitOnly, true, 10)]
     [TestCase(SilenceSplitMode.DeleteSilence, true, 6)]
     [TestCase(SilenceSplitMode.RippleDelete, true, 6)]

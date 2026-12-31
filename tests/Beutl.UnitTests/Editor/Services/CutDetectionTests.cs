@@ -123,13 +123,13 @@ public class CutDetectionTests
     }
 
     [Test]
-    public void AnalyzeFile_StartAtOrPastTheEnd_Throws([Values] bool pastEnd)
+    public async Task AnalyzeFile_StartAtOrPastTheEnd_Throws([Values] bool pastEnd)
     {
         using var h = new SceneHistoryHarness("cut-detection-file-end");
         string path = WriteVideoFile(h, "shots.testcuts");
         MediaTime start = pastEnd ? Seconds(3.5) : Seconds(3);
 
-        Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () =>
             await new CutAnalyzer(_decoders).AnalyzeFileAsync(path, start, null, CancellationToken.None));
     }
 

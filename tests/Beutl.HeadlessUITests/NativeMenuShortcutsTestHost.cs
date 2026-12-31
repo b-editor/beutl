@@ -361,7 +361,7 @@ internal static partial class NativeTimelineTestHost
         var loaded = new TaskCompletionSource();
         web.NavigationCompleted += (_, _) => loaded.TrySetResult();
         web.NavigateToString("<p>hello web</p><textarea id=t>abc</textarea>", new Uri("https://page.example/"));
-        await loaded.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        await loaded.Task.WaitAsync(TestLimits.Hang);
         await Task.Delay(300);
         nint webView = ((IAppleWKWebViewPlatformHandle)web.TryGetPlatformHandle()!).GetWKWebViewRetained();
         SendBoolean(handle.NSWindow, Selector("makeFirstResponder:"), webView);

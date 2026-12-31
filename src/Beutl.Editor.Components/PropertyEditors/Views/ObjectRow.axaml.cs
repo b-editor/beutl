@@ -1,4 +1,6 @@
-﻿using Avalonia.Interactivity;
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 
@@ -13,6 +15,10 @@ public sealed partial class ObjectRow : PresenterListItemEditor
         AttachParts(reorderHandle, content, presenterEditor);
         FieldLayout.FitGrip(presenterEditor);
         FieldLayout.Indent(rows);
+        // A node is so narrow that the name needs what lies between them.
+        rowButtons[!StackPanel.SpacingProperty] = rowButtons.GetObservable(PropertyFieldsPanel.IsInNodeProperty)
+            .Select(isInNode => isInNode ? 0d : 4d)
+            .ToBinding();
     }
 
     protected override void OnDataContextChanged(EventArgs e)

@@ -59,7 +59,7 @@ public sealed class DockLayoutPresetItem(string name, JsonObject layout)
 internal readonly record struct DockLayoutPresetEdit(string? RemovedName, DockLayoutPresetItem? Saved);
 
 /// <summary>
-/// Stores named dock layouts in <c>$BEUTL_HOME/dock-layout-presets.json</c> so they can be
+/// Stores named dock layouts in <c>dock-layout-presets.json</c> of the Beutl home so they can be
 /// applied to any scene, in any project.
 /// </summary>
 /// <remarks>
@@ -98,7 +98,7 @@ public sealed class DockLayoutPresetService
     internal bool IsRestored => _isRestored;
 
     private string FilePath => _filePathOverride
-                               ?? Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "dock-layout-presets.json");
+                               ?? HomeLayout.GetPath(HomeLayout.DockLayoutPresets);
 
     /// <summary>Adds a preset, or overwrites the one already using <paramref name="name"/>.</summary>
     /// <returns>

@@ -5,6 +5,9 @@ namespace Beutl.Audio.Platforms.OpenAL;
 
 public sealed unsafe class AudioContext : IDisposable
 {
+    // Which context is current is a matter of the whole process, not of a thread, and sounds that take turns overlap for a moment.
+    private static readonly Lock s_gate = new();
+
     private readonly AL _al;
     private readonly ALContext _alc;
     private readonly Device* _device;
@@ -22,6 +25,7 @@ public sealed unsafe class AudioContext : IDisposable
     // Takes ownership of the supplied device, allowing tests to use OpenAL Soft's loopback output.
     internal AudioContext(bool soft, Device* device, ReadOnlySpan<int> attributes)
     {
+        using Lock.Scope scope = s_gate.EnterScope();
         _al = AL.GetApi(soft);
         _alc = ALContext.GetApi(soft);
         _device = device != null ? device : _alc.OpenDevice(null);
@@ -81,8 +85,7 @@ public sealed unsafe class AudioContext : IDisposable
     {
         get
         {
-            ThrowIfDisposed();
-            MakeCurrent();
+            using Lock.Scope scope = Use();
             _al.GetListenerProperty(ListenerFloat.Gain, out float v);
 
             VerifyError();
@@ -91,8 +94,7 @@ public sealed unsafe class AudioContext : IDisposable
         }
         set
         {
-            ThrowIfDisposed();
-            MakeCurrent();
+            using Lock.Scope scope = Use();
             _al.SetListenerProperty(ListenerFloat.Gain, value);
 
             VerifyError();
@@ -142,8 +144,25 @@ public sealed unsafe class AudioContext : IDisposable
         }
     }
 
+    // Makes the context current and keeps it so until the returned scope is disposed, on the same thread.
+    internal Lock.Scope Use()
+    {
+        Lock.Scope scope = s_gate.EnterScope();
+        try
+        {
+            MakeCurrent();
+            return scope;
+        }
+        catch
+        {
+            scope.Dispose();
+            throw;
+        }
+    }
+
     public void Dispose()
     {
+        using Lock.Scope scope = s_gate.EnterScope();
         if (IsDisposed) return;
 
         _alc.MakeContextCurrent(null);

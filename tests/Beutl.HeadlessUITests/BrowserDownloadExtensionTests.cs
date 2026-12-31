@@ -160,7 +160,7 @@ public sealed class BrowserDownloadExtensionTests
         browser.Confirm();
         Assert.That(browser.View.FindControl<ContentControl>("DownloadOptionsContent")!.Content,
             Is.Not.InstanceOf<BrowserDownloadOptionsView>());
-        await imported.WaitAsync(TimeSpan.FromSeconds(5));
+        await imported.WaitAsync(TestLimits.Hang);
 
         BrowserDownloadImportContext import = browser.Extension.Imports.Single();
         Assert.Multiple(() =>
@@ -191,7 +191,7 @@ public sealed class BrowserDownloadExtensionTests
         browser.View.OnGeneratedDownloadRequested(null, "speech.mp3", new GeneratedSource("speech.mp3"));
         Dispatcher.UIThread.RunJobs();
         browser.Confirm();
-        await added.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await added.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -297,7 +297,7 @@ public sealed class BrowserDownloadExtensionTests
         browser.View.OnGeneratedDownloadRequested(null, "speech.mp3", new GeneratedSource("speech.mp3"));
         Dispatcher.UIThread.RunJobs();
         browser.Confirm();
-        await asking.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await asking.Task.WaitAsync(TestLimits.Hang);
         var cancel = browser.View.FindControl<Button>("DownloadCancelButton")!;
         cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await WaitUntilAsync(() => !cancel.IsVisible);
@@ -366,7 +366,7 @@ public sealed class BrowserDownloadExtensionTests
         Dispatcher.UIThread.RunJobs();
         Assert.That(browser.View.FindControl<TextBlock>("DownloadProgressText")!.Text, Is.EqualTo(SpeechSiteExtension.Description));
         browser.Confirm();
-        await imported.WaitAsync(TimeSpan.FromSeconds(5));
+        await imported.WaitAsync(TestLimits.Hang);
 
         BrowserDownloadImportContext import = browser.Extension.Imports.Single();
         Assert.Multiple(() =>
@@ -433,7 +433,7 @@ public sealed class BrowserDownloadExtensionTests
         browser.View.OnGeneratedDownloadRequested(null, "first.mp3", new GeneratedSource("first.mp3"));
         Dispatcher.UIThread.RunJobs();
         browser.Confirm();
-        await importing.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await importing.Task.WaitAsync(TestLimits.Hang);
         // The page reloads while the first file is still being imported, and a frame of it offers another file.
         browser.View.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = s_speechPage });
         browser.View.OnWindowsNativeDownloadRequested(frameFile, "frame.mp3", new ResponseSource("frame.mp3"));
@@ -446,7 +446,7 @@ public sealed class BrowserDownloadExtensionTests
         release.SetResult(true);
         await WaitUntilAsync(() => browser.View.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible);
         browser.Confirm();
-        await second.WaitAsync(TimeSpan.FromSeconds(5));
+        await second.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -494,11 +494,11 @@ public sealed class BrowserDownloadExtensionTests
 
         var first = browser.ImportCompletion();
         browser.Confirm();
-        await first.WaitAsync(TimeSpan.FromSeconds(5));
+        await first.WaitAsync(TestLimits.Hang);
         await WaitUntilAsync(() => browser.View.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible);
         var second = browser.ImportCompletion();
         browser.Confirm();
-        await second.WaitAsync(TimeSpan.FromSeconds(5));
+        await second.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -516,7 +516,7 @@ public sealed class BrowserDownloadExtensionTests
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
-        DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        DateTime deadline = DateTime.UtcNow + TestLimits.Hang;
         while (!condition())
         {
             if (DateTime.UtcNow > deadline) Assert.Fail("The browser did not settle in time.");

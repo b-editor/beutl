@@ -1,5 +1,6 @@
 ﻿using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
     private readonly List<PropertySectionViewModel> _sections;
     private readonly IProperty[] _ownInputs;
     private readonly Element? _element;
+    private readonly CompositeDisposable _optionalEditors = [];
     private IServiceProvider _services;
     private bool _isDisposed;
 
@@ -42,6 +44,8 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
         if (_ownInputs.Length > 0) _element = this.GetService<Element>();
         if (_element is not null) _element.Objects.CollectionChanged += OnOwnInputEdited;
         UpdateSections();
+        foreach (IOptionalEditor editor in _contexts.OfType<IOptionalEditor>())
+            _optionalEditors.Add(editor.HasContent.Skip(1).Subscribe(_ => UpdateSections()));
     }
 
     public ICoreObject Target { get; }
@@ -68,6 +72,8 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
             context.Accept(this);
         foreach (PlacementSectionViewModel placement in _sections.OfType<PlacementSectionViewModel>())
             placement.TakeServices();
+        foreach (PlacedSceneInputsSectionViewModel inputs in _sections.OfType<PlacedSceneInputsSectionViewModel>())
+            inputs.TakeServices();
     }
 
     // The editors nested in the fields are shown as fields too, so they ask for the surface.
@@ -81,6 +87,7 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
     public void Dispose()
     {
         _isDisposed = true;
+        _optionalEditors.Dispose();
         foreach (IProperty property in _ownInputs) property.Edited -= OnOwnInputEdited;
         if (_element is not null) _element.Objects.CollectionChanged -= OnOwnInputEdited;
         Sections.Clear();
@@ -109,7 +116,10 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
                                                || (property is not IListProperty && property.Value is null && property is not IExpressionProperty { HasExpression: true }))]
             : [];
         foreach (FieldsSectionViewModel section in _sections.OfType<FieldsSectionViewModel>())
-            section.Show(context => !EngineObjectPropertyViewModel.GetEngineProperties(context).Any(unused.Contains));
+        {
+            section.Show(context => context is not IOptionalEditor { HasContent.Value: false }
+                                    && !EngineObjectPropertyViewModel.GetEngineProperties(context).Any(unused.Contains));
+        }
         Sections.Update([.. _sections.Where(section => section is not FieldsSectionViewModel { Fields.Count: 0 })]);
     }
 
@@ -136,6 +146,17 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
                 shared.AddRange(group);
             else
                 sections.Add(new FieldsSectionViewModel(GroupName(group.First()), [.. group]));
+        }
+
+        // What a placed scene is given comes right after which scene it is. Several placements have no values in common yet.
+        if (Target is SceneDrawable placed && this.GetService<IPropertyEditorMirror>() is null)
+        {
+            var inputs = new PlacedSceneInputsSectionViewModel(placed, this);
+            inputs.FieldsChanged += (_, _) =>
+            {
+                if (!_isDisposed) UpdateSections();
+            };
+            sections.Add(inputs);
         }
 
         if (placement.OfType<TransformEditorViewModel>().FirstOrDefault() is { } transform)

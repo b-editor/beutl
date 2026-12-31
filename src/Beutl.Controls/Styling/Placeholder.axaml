@@ -1,7 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Design.PreviewWith>
         <ThemeVariantScope RequestedThemeVariant="Dark">
-            <Border Padding="16" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+            <Border Padding="16" Background="{DynamicResource SurfacePanelBrush}">
                 <Button Padding="0"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch">
@@ -65,7 +65,7 @@
                     </Setter>
                 </KeyFrame>
                 <KeyFrame KeyTime="00:00:02">
-                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource BlockFillBrush}" />
                 </KeyFrame>
             </Animation>
         </Style.Animations>

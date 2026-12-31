@@ -80,12 +80,12 @@ public sealed class ChangesModelTests
             ["not-reached-uninstall/1.0.0"],
             ["not-reached-update/1.0.0"],
             cancellation.Token);
-        await requestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await requestStarted.Task.WaitAsync(TestLimits.Hang);
 
         cancellation.Cancel();
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await load.WaitAsync(TimeSpan.FromSeconds(5)));
+            await load.WaitAsync(TestLimits.Hang));
         using (Assert.EnterMultipleScope())
         {
             Assert.That(requestCount, Is.EqualTo(1));
@@ -123,12 +123,12 @@ public sealed class ChangesModelTests
             [],
             [],
             cancellation.Token);
-        await secondRequestStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await secondRequestStarted.Task.WaitAsync(TestLimits.Hang);
 
         cancellation.Cancel();
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await load.WaitAsync(TimeSpan.FromSeconds(5)));
+            await load.WaitAsync(TestLimits.Hang));
         Assert.That(model.InstallItems, Is.Empty, "partially parsed items must not be published");
     }
 
@@ -155,10 +155,10 @@ public sealed class ChangesModelTests
             [],
             [],
             cancellation.Token);
-        await requestCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await requestCompleted.Task.WaitAsync(TestLimits.Hang);
 
         await Assert.CatchAsync<OperationCanceledException>(async () =>
-            await load.WaitAsync(TimeSpan.FromSeconds(5)));
+            await load.WaitAsync(TestLimits.Hang));
         Assert.That(model.InstallItems, Is.Empty, "items must not be published after cancellation");
     }
 

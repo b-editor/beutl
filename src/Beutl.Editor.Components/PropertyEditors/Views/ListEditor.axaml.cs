@@ -69,13 +69,13 @@ public partial class ListEditor : UserControl, IFieldView
     void IFieldView.ShowAsField()
     {
         expandToggle.Margin = default;
-        fixedHeader.Margin = new Thickness(0, 0, 6, 0);
-        unsetText.Margin = new Thickness(0, PropertyFieldsPanel.Gap);
+        FieldLayout.PlaceText(fixedHeader, new Thickness(0, 0, 6, 0));
+        FieldLayout.PlaceText(unsetText, new Thickness(0, PropertyFieldsPanel.Gap));
         FieldLayout.FitRows(items);
         if (fixedHeader.Parent is null)
             FieldLayout.Indent(items);
         else
-            headerLabel[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PropertyFieldNameForeground");
+            headerLabel[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFieldNameBrush");
     }
 
     internal Button AddButton => addButton;

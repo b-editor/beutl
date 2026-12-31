@@ -10,7 +10,7 @@ using Beutl.Editor.Components.CurvesTab.ViewModels;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.PathEditorTab.ViewModels;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 using Beutl.Extensibility;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -182,19 +182,19 @@ public class ToolTabPlacementTests
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("tab-placement-default-anchor");
         CloseAll<GraphEditorTabViewModel>(editor);
-        CloseAll<SceneSettingsTabViewModel>(editor);
+        CloseAll<PreviewSettingsTabViewModel>(editor);
 
         var graphEditor = new GraphEditorTabViewModel(editor);
-        var sceneSettings = new SceneSettingsTabViewModel(editor);
+        var previewSettings = new PreviewSettingsTabViewModel(editor);
         Assert.That(editor.OpenToolTab(graphEditor), Is.True);
-        Assert.That(editor.OpenToolTab(sceneSettings), Is.True);
+        Assert.That(editor.OpenToolTab(previewSettings), Is.True);
 
         IToolDock bottom = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Bottom)!;
         IToolDock right = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Right)!;
         Assert.Multiple(() =>
         {
             Assert.That(DockableOf(editor, graphEditor).Owner, Is.SameAs(bottom));
-            Assert.That(DockableOf(editor, sceneSettings).Owner, Is.SameAs(right));
+            Assert.That(DockableOf(editor, previewSettings).Owner, Is.SameAs(right));
         });
     }
 

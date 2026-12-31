@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.GraphEditorTab.Views;
 using Beutl.Graphics.Effects;
@@ -285,7 +286,7 @@ public class GraphEditorSelectionCommandTests
         var flyout = graph.View.ValueScaleFlyout!;
         Assert.That(flyout.IsOpen, Is.True);
         var presenter = (Control)flyout.Popup.Child!;
-        presenter.GetVisualDescendants().OfType<NumericUpDown>().Single().Value = 2;
+        presenter.GetVisualDescendants().OfType<NumberSliderEditor<double>>().Single().ApplyValue(2);
         HeadlessTestHelpers.Render(3);
         Assert.That(graph.First.Value.Value, Is.EqualTo(100));
         Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo));
@@ -310,7 +311,7 @@ public class GraphEditorSelectionCommandTests
         using var graph = await GraphScope.CreateAsync();
         graph.View.ShowValueScaleFlyout();
         var flyout = graph.View.ValueScaleFlyout!;
-        ((Control)flyout.Popup.Child!).GetVisualDescendants().OfType<NumericUpDown>().Single().Value = 2;
+        ((Control)flyout.Popup.Child!).GetVisualDescendants().OfType<NumberSliderEditor<double>>().Single().ApplyValue(2);
         int undo = graph.Model.HistoryManager.UndoCount;
         if (change == "selection") graph.Model.SelectedView.Value!.SetSelection([graph.First]);
         else if (change == "channel") graph.Model.SelectedView.Value = null;

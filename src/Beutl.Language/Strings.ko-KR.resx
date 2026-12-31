@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>열기</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>장면 열기</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>닫기</value>
   </data>
@@ -236,6 +239,9 @@
   <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
     <value>이 요소들은 파일에 있는 클립의 복사본입니다. 그대로 유지되며 파일을 따라가지 않습니다: {0}</value>
   </data>
+  <data name="HtmlCompositionLockedElementsFormat" xml:space="preserve">
+    <value>요소 또는 레이어가 잠겨 있거나 보호되어 있어 이 클립에는 파일의 변경 사항이 적용되지 않았습니다: {0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>디스크에서 프로젝트를 다시 열기 전에 저장하지 않은 변경 내용을 저장하고 진행 중인 내보내기를 완료하세요.</value>
   </data>
@@ -297,7 +303,7 @@
     <value>편집 모드</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>일괄 선택</value>
+    <value>선택</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>이후 요소</value>
@@ -425,9 +431,6 @@
   <data name="TimelineSceneSettings" xml:space="preserve">
     <value>장면 설정</value>
   </data>
-  <data name="Apply" xml:space="preserve">
-    <value>적용</value>
-  </data>
   <data name="Width" xml:space="preserve">
     <value>너비</value>
   </data>
@@ -548,9 +551,6 @@
   <data name="No" xml:space="preserve">
     <value>아니요</value>
   </data>
-  <data name="DiscardChanges" xml:space="preserve">
-    <value>변경 사항 버리기</value>
-  </data>
   <data name="Others" xml:space="preserve">
     <value>기타</value>
   </data>
@@ -577,9 +577,6 @@
   </data>
   <data name="Hold" xml:space="preserve">
     <value>유지</value>
-  </data>
-  <data name="ElementProperty" xml:space="preserve">
-    <value>요소 속성</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>모든 요소를 이 값으로 설정</value>
@@ -638,6 +635,75 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>바운스</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>반복</value>
+  </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>반복…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>{0} 반복</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>반복: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>키프레임 앞뒤에서는 값이 멈춥니다.</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>되풀이</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>키프레임의 움직임을 같은 방향으로 되풀이합니다.</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>왕복</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>키프레임을 역방향과 정방향으로 번갈아 재생합니다.</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>누적</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>바뀐 만큼을 더해 가며 되풀이합니다.</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>속도 유지</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>끝 키프레임에서의 속도로 계속 움직입니다. 그곳에서 멈추는 움직임은 멈춘 채로 있습니다.</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>이 종류의 값은 더할 수 없습니다.</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>둘 이상의 시각에 키프레임이 필요합니다.</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>범위</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>앞</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>첫 키프레임보다 앞</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>뒤</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>마지막 키프레임보다 뒤</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>둘 다</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>반복으로 바꾸기</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>혼합</value>
   </data>
@@ -668,11 +734,44 @@
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
     <value>일치하는 속성 없음</value>
   </data>
+  <data name="PropertyPanel_ImportMedia" xml:space="preserve">
+    <value>미디어 가져오기</value>
+  </data>
+  <data name="PropertyPanel_AddText" xml:space="preserve">
+    <value>텍스트 추가</value>
+  </data>
+  <data name="PropertyPanel_FitDuration" xml:space="preserve">
+    <value>길이를 마지막 요소에 맞추기</value>
+  </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>좌우로 뒤집기</value>
   </data>
   <data name="FlipVertically" xml:space="preserve">
     <value>상하로 뒤집기</value>
+  </data>
+  <data name="EditText" xml:space="preserve">
+    <value>텍스트 편집</value>
+  </data>
+  <data name="EditPath" xml:space="preserve">
+    <value>경로 편집</value>
+  </data>
+  <data name="CenterInFrame" xml:space="preserve">
+    <value>프레임 중앙에 배치</value>
+  </data>
+  <data name="TextStyle_Bold" xml:space="preserve">
+    <value>굵게</value>
+  </data>
+  <data name="TextStyle_Italic" xml:space="preserve">
+    <value>기울임꼴</value>
+  </data>
+  <data name="TextStyle_Smaller" xml:space="preserve">
+    <value>텍스트 크기 줄이기</value>
+  </data>
+  <data name="TextStyle_Larger" xml:space="preserve">
+    <value>텍스트 크기 키우기</value>
+  </data>
+  <data name="TextStyle_OtherColor" xml:space="preserve">
+    <value>다른 색</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>위쪽 맞춤</value>
@@ -707,14 +806,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>편집 완료</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>맨 위로 가져오기</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>모두 표시</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>애니메이션 없음</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>연 프로젝트가 여기에 표시됩니다.</value>
@@ -845,9 +938,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>즐겨찾기에서 제거</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>즐겨찾기 없음</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>LUT 라이브러리</value>
   </data>
@@ -862,9 +952,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>이 파일을 LUT로 읽을 수 없습니다.</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>{0}개 항목을 삭제하시겠습니까?</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>그룹</value>
@@ -917,11 +1004,17 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>인라인 보기에서 애니메이션 편집</value>
   </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>인라인 보기</value>
+  </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>인라인 보기 닫기</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>인라인 보기를 맨 위로 이동</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>라이브 미리 보기 사용</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>썸네일 비활성화</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>지원되지 않음</value>
@@ -1028,6 +1121,9 @@
   <data name="SceneInputs" xml:space="preserve">
     <value>장면 입력</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>장면 값으로 되돌리기</value>
+  </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>연결된 속성…</value>
   </data>
@@ -1052,8 +1148,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>선택한 요소 연결</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>선택한 요소 연결 해제</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>연결</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>연결 해제</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>요소를 여기로 드래그하세요</value>
@@ -1205,9 +1304,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>이미지로 복사</value>
   </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>항상 표시</value>
-  </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>메모리 사용량</value>
   </data>
@@ -1306,6 +1402,9 @@
   </data>
   <data name="Saturation" xml:space="preserve">
     <value>채도</value>
+  </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>휘도</value>
   </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>슬라이더 표시</value>
@@ -1414,6 +1513,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>요소 사용</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>사용</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>썸네일</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>표시</value>
@@ -1904,17 +2009,8 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Home" xml:space="preserve">
     <value>홈</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>프로젝트 디렉터리</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>미디어 파일</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>미디어 파일 검색 중...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>미디어 파일을 찾을 수 없습니다</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>튜토리얼</value>
@@ -1972,6 +2068,30 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="PreviewSettings" xml:space="preserve">
     <value>미리 보기 설정</value>
+  </data>
+  <data name="PreviewBar" xml:space="preserve">
+    <value>작업 바</value>
+  </data>
+  <data name="PreviewBar_Description" xml:space="preserve">
+    <value>미리 보기에서 선택한 요소 옆에 자주 쓰는 작업을 표시합니다.</value>
+  </data>
+  <data name="PreviewBar_Show" xml:space="preserve">
+    <value>작업 바 표시</value>
+  </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>이동 경로</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>위치에 키프레임이 있는 요소를 선택하면 움직이는 경로를 표시합니다.</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>이 시간으로 이동</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>{0}에도 키프레임 추가</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>{0}만의 키프레임</value>
   </data>
   <data name="Templates" xml:space="preserve">
     <value>템플릿</value>
@@ -2478,7 +2598,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>나가는 속도</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>영향(%)</value>
+    <value>영향</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>채널</value>
@@ -2569,6 +2689,96 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>같은 이름의 폴더가 이미 있어서 "{0}"을(를) 이동하지 않았습니다.</value>
+  </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>미디어 없음</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>파일을 여기에 놓아 추가할 수 있습니다.</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>이 폴더는 비어 있습니다</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>정렬 기준</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>추가한 날짜</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>위치</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>폴더 선택…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>바탕 화면</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>다운로드</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>동영상</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>사진</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>음악</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>휴지통으로 이동</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>"{0}"을(를) 휴지통으로 이동했습니다.</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>항목 {0}개를 휴지통으로 이동했습니다.</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>"{0}"을(를) 휴지통으로 이동할 수 없습니다. 영구적으로 삭제할까요?</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>항목 {0}개를 휴지통으로 이동할 수 없습니다. 영구적으로 삭제할까요?</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>"{0}"이(가) 이미 있습니다</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>파일 {0}개 모두에 적용</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>둘 다 유지</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>바꾸기</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>추가하지 않음</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>기본 앱으로 열기</value>
+  </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>사용 중</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>사용하지 않는 항목만</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>사용하지 않는 미디어가 없습니다</value>
+  </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>선택한 요소의 미디어 교체</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>프록시 생성</value>
+  </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>들어 보기</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>처음 {0}개 파일을 표시하고 있습니다.</value>
   </data>
   <data name="PathEditor_ShowStroke" xml:space="preserve">
     <value>윤곽선 표시</value>
@@ -2785,6 +2995,15 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="VersionControl_SnapshotRestore" xml:space="preserve">
     <value>복원됨</value>
+  </data>
+  <data name="VersionControl_SnapshotSync" xml:space="preserve">
+    <value>동기화됨</value>
+  </data>
+  <data name="VersionControl_UsedVersion" xml:space="preserve">
+    <value>{0}의 버전 사용</value>
+  </data>
+  <data name="VersionControl_UsedVersionHere" xml:space="preserve">
+    <value>이 컴퓨터의 버전 사용</value>
   </data>
   <data name="VersionControl_SnapshotRecovery" xml:space="preserve">
     <value>복구됨</value>
@@ -3356,7 +3575,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>{0} / {1} · 파일 {2:N0} / {3:N0}개 · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>표시할 파일이나 폴더가 없습니다.</value>
+    <value>파일 없음</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>Beutl 저장소를 불러오지 못했습니다. 연결을 확인하고 새로고침하세요.</value>
@@ -3719,7 +3938,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>요소의 변경 사항 표시 또는 숨기기</value>
   </data>
   <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
-    <value>요소 속성에서 열기</value>
+    <value>속성에서 열기</value>
   </data>
   <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
     <value>그래프 편집기에서 열기</value>
@@ -4261,6 +4480,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>클립을 붙여넣기 전에 프로젝트를 저장하세요.</value>
   </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>이 프로젝트의 장면만 추가할 수 있습니다.</value>
+  </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>아래 레이어의 내용을 현재 레이어로 가져옵니다 (레이어 참조, 흐름 입력 / layer reference, flow input).</value>
   </data>
@@ -4450,11 +4672,11 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>리비전 {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>분류</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>종류</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>모든 분류</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>참조</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>시작 {0}   길이 {1}</value>
@@ -4473,6 +4695,51 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>미디어 오프셋 {0}</value>
+  </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>이전 편집 지점</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>다음 편집 지점</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>편집 지점 전후 재생</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>편집 지점 선택 해제</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>미디어의 시작에 도달했습니다</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>미디어의 끝에 도달했습니다</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>더 이상 줄일 수 없습니다</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>인접한 요소에 닿았습니다</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>장면의 시작에 도달했습니다</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>연결된 요소가 잠겨 있습니다</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>인접한 요소가 잠겨 있습니다</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>영상보다 {0} 앞섬</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>영상보다 {0} 늦음</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>소리보다 {0} 앞섬</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>소리보다 {0} 늦음</value>
   </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>프로젝트</value>
@@ -4707,5 +4974,83 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>최고</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>요소</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>트랜지션</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>도형</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>텍스트 및 미디어</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>제너레이터</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>그룹 및 참조</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>썸네일 보기</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>재생 헤드 위치에 추가</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>"{0}"에 적용</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>선택한 요소 {0}개에 적용</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>"{0}"의 시작 부분에 적용</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>"{0}"의 끝 부분에 적용</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>선택한 키프레임에 적용</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>적용하려면 요소를 선택하세요</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>적용하려면 요소를 하나만 선택하세요</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>적용하려면 키프레임을 선택하세요</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>"{0}"에는 영상이 없습니다</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>"{0}"에는 소리가 없습니다</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>"{0}"이(가) 잠겨 있습니다</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>사용할 위치로 드래그하세요</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>"{0}"과(와) 일치하는 항목이 없습니다</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>확장 기능 찾기</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>이지 인</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>이지 아웃</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>이지 인아웃</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>검색 지우기</value>
   </data>
 </root>

@@ -45,7 +45,7 @@ public sealed class PlayerViewPathEditingTests
                 Assert.That(view.transformHandlesOverlay.Drawable, Is.Not.Null, "the selection's handles");
             });
 
-            player.PathEditor.FigureContext.Value = fixture.Model.FigureContext.Value;
+            fixture.ShowPathInPreview();
             HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>
             {
@@ -78,7 +78,7 @@ public sealed class PlayerViewPathEditingTests
             .Subscribe(_ => rendered.TrySetResult());
         change();
         HeadlessTestHelpers.Render();
-        await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await rendered.Task.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Render(3);
     }
 

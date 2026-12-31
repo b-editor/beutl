@@ -326,7 +326,7 @@ public partial class MissingMediaTests
         File.WriteAllText(invalid, "LUT_1D_SIZE 2\n0 0 0\n");
         var missing = new MissingMedia(MissingMediaKind.Cube, new Uri(Path.Combine(directory, "missing.cube")), null, [], null);
         await Assert.ThrowsAsync<InvalidDataException>(async () =>
-            await new MissingMediaService(TestShell.FontManager, TestShell.Decoders).ValidateAsync(missing, invalid).WaitAsync(TimeSpan.FromSeconds(3)));
+            await new MissingMediaService(TestShell.FontManager, TestShell.Decoders).ValidateAsync(missing, invalid).WaitAsync(TestLimits.Hang));
     }
 
     [AvaloniaTest]
@@ -941,7 +941,7 @@ public partial class MissingMediaTests
         {
             // Saving must not depend on a pending media read.
             Assert.That(await editor.SaveAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30)), Is.True);
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             using (editor.HistoryManager.SuppressRecording()) editor.Scene.Duration.Value = MediaTime.FromSeconds(17);
             release.SetResult();
             await editor.WaitForMediaFingerprintsAsync();
@@ -1019,7 +1019,7 @@ public partial class MissingMediaTests
             AddImage(editor.Scene, path);
             editor.HistoryManager.Commit("Add media");
             HeadlessTestHelpers.Settle();
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await entered.Task.WaitAsync(TestLimits.Hang);
             await TestShell.WaitForProjectWritesAsync();
             Assert.That(CoreSerializer.RestoreFromUri<Scene>(editor.Scene.Uri!).Children, Has.Count.EqualTo(1));
             release.SetResult();

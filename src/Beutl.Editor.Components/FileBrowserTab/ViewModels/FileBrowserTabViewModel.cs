@@ -14,7 +14,6 @@ using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 using PackageDisplayNames = Beutl.Api.Services.PackageDisplayNames;
-using PackageInstaller = Beutl.Api.Services.PackageInstaller;
 
 namespace Beutl.Editor.Components.FileBrowserTab.ViewModels;
 
@@ -27,7 +26,9 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
     private readonly DirectoryWatcherService _directoryWatcher;
     private readonly FileThumbnailService _thumbnails;
     private readonly FavoritesManager _favoritesManager;
-    private readonly MediaFileSearcher _mediaSearcher;
+    private readonly FileSearcher _mediaSearcher;
+    // Finds what is searched for in the open folder and the folders in it.
+    private readonly FileSearcher _folderSearcher;
     // Canceled when the tab closes, which stops a copy or move before its next entry.
     private readonly CancellationTokenSource _transferCancellation = new();
     // Counts the refreshes that may have found a new package name, so that the header is read again.
@@ -60,10 +61,14 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         ConfirmAsync = dialog => dialog.ShowForEditorAsync(editorContext);
         _thumbnails = ExtensionGuard.RequireService<FileThumbnailService>(editorContext);
         _favoritesManager = new FavoritesManager(_thumbnails);
-        _mediaSearcher = new MediaFileSearcher(_thumbnails);
+        _mediaSearcher = new FileSearcher(_thumbnails, MaxMediaFiles);
+        _folderSearcher = new FileSearcher(_thumbnails, MaxFoundFiles);
         _directoryWatcher = directoryWatcher ?? new();
         InitializeStorage(storageProviders);
         InitializeProjectAssets();
+        InitializePages();
+        InitializePlaces();
+        InitializeUse();
 
         _favoritesManager.Changed += OnFavoritesChanged;
 
@@ -91,15 +96,15 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         IsHomeView.Subscribe(OnHomeViewChanged).AddTo(_disposables);
 
         ViewMode.Subscribe(OnViewModeChanged).AddTo(_disposables);
+        FollowPages();
+        InitializePreviews();
     }
 
     private void OnFavoritesChanged()
     {
-        if (IsHomeView.Value)
-        {
-            _favoritesManager.RefreshFavoriteItems();
-            RemoveDisposedSelections();
-        }
+        // The wide layout has the favorites beside a folder too.
+        _favoritesManager.RefreshFavoriteItems(preserveExisting: true);
+        RemoveDisposedSelections();
     }
 
     private void OnWatchedDirectoryChanged()
@@ -109,6 +114,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
             return;
 
         ReconcileCurrentView();
+        SearchFolderAgain();
     }
 
     private void OnRootPathChanged(string path)
@@ -116,6 +122,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         if (!string.IsNullOrEmpty(path))
         {
             IsHomeView.Value = false;
+            ShowsPlaces.Value = true;
         }
         UpdateBreadcrumbItems(path);
         RefreshItems();
@@ -127,7 +134,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         if (isHome)
         {
             RootPath.Value = string.Empty;
-            RefreshHomeView();
+            RefreshHomeView(preserveExisting: true);
             _ = WatchDirectoryAsync(_projectDirectory);
         }
     }
@@ -184,6 +191,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
             _logger.LogWarning(ex, "Failed to reconcile file browser entries");
         }
         RemoveDisposedSelections();
+        // A file that was written again has another size and time, and with them another place in the order.
+        QueueGroups();
     }
 
     public ToolTabExtension Extension => FileBrowserTabExtension.Instance;
@@ -210,19 +219,9 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
 
     public ObservableCollection<FileSystemItemViewModel> FavoriteItems => _favoritesManager.FavoriteItems;
 
-    public ObservableCollection<FileSystemItemViewModel> ProjectDirectoryItems { get; } = [];
+    public ObservableCollection<FileSystemItemViewModel> MediaFileItems => _mediaSearcher.Items;
 
-    public ObservableCollection<FileSystemItemViewModel> MediaFileItems => _mediaSearcher.MediaFileItems;
-
-    public ReactivePropertySlim<bool> IsLoadingMediaFiles => _mediaSearcher.IsLoadingMediaFiles;
-
-    public ReactivePropertySlim<bool> HasNoMediaFiles => _mediaSearcher.HasNoMediaFiles;
-
-    public ReactivePropertySlim<bool> IsFavoritesIconView { get; } = new(false);
-
-    public ReactivePropertySlim<bool> IsProjectDirIconView { get; } = new(false);
-
-    public ReactivePropertySlim<bool> IsMediaFilesIconView { get; } = new(true);
+    public ReactivePropertySlim<bool> IsLoadingMediaFiles => _mediaSearcher.IsSearching;
 
     // Empty RootPath denotes the home view.
     internal static string CreateHeader(string rootPath)
@@ -237,7 +236,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
             return rootPath;
 
         // The tab names the directory the way its row and breadcrumb do.
-        return PackageInstaller.FindDataPackageDisplayName(trimmed) ?? name;
+        return FolderNames.Find(trimmed) ?? name;
     }
 
     // Each item classifies itself once, when it is built. Decoding extensions register on a
@@ -260,6 +259,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
                     // A file probed before its decoder registered cached a size-only placeholder and
                     // no thumbnail; rebuilding the items would just read those back.
                     _thumbnails.ClearCache();
+                    // What did not count as media before may do so now.
+                    _choosesPage |= _choseDevice && MediaFileItems.Count == 0;
                     Refresh();
                 }
             },
@@ -289,20 +290,21 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
 
         // A deleted directory can no longer be distinguished from a temporary file by its
         // attributes. Refresh home results if a previously displayed favorite/media path is affected.
-        if (IsHomeView.Value && ShouldReconcileHomeView(paths))
+        if (IsHomeView.Value)
         {
-            ReconcileCurrentView();
+            if (ShouldReconcileHomeView(paths) || !string.IsNullOrEmpty(_projectDirectory) && !Directory.Exists(_projectDirectory))
+                ReconcileCurrentView();
             return;
         }
 
         RefreshDirectoryEntries(paths.Select(Path.GetDirectoryName).OfType<string>());
+        SearchFolderAgain();
     }
 
     private void RefreshDirectoryEntries(IEnumerable<string> directories)
     {
-        bool home = IsHomeView.Value;
-        string? root = home ? _projectDirectory : RootPath.Value;
-        var items = home ? ProjectDirectoryItems : ViewMode.Value == FileBrowserViewMode.Tree ? TreeRootItems : Items;
+        string root = RootPath.Value;
+        var items = ViewMode.Value == FileBrowserViewMode.Tree ? TreeRootItems : Items;
         if (!string.IsNullOrEmpty(root) && !Directory.Exists(root))
         {
             ReconcileCurrentView();
@@ -328,9 +330,6 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
                 // Unchanged autosaves keep the existing items, selection and thumbnail work.
                 foreach (var item in items)
                     item.RefreshEntriesForDirectory(directory);
-                if (home)
-                    foreach (var item in FavoriteItems)
-                        item.RefreshEntriesForDirectory(directory);
             }
         }
         catch (DirectoryNotFoundException) when (!string.IsNullOrEmpty(root) && !Directory.Exists(root))
@@ -361,6 +360,8 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
             if (SelectedItems[i].IsDisposed)
                 SelectedItems.RemoveAt(i);
         }
+
+        StopListeningToUnlisted();
     }
 
     private void RefreshItems()
@@ -424,7 +425,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         {
             accumulated = Path.Combine(accumulated, segment);
             BreadcrumbItems.Add(new BreadcrumbPathItem(
-                PackageInstaller.FindDataPackageDisplayName(accumulated) ?? segment, accumulated));
+                FolderNames.Find(accumulated) ?? segment, accumulated));
         }
     }
 
@@ -434,7 +435,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         for (int i = 1; i < BreadcrumbItems.Count; i++)
         {
             BreadcrumbPathItem item = BreadcrumbItems[i];
-            string name = PackageInstaller.FindDataPackageDisplayName(item.FullPath) ?? Path.GetFileName(item.FullPath);
+            string name = FolderNames.Find(item.FullPath) ?? Path.GetFileName(item.FullPath);
             if (name != item.Name)
                 BreadcrumbItems[i] = new BreadcrumbPathItem(name, item.FullPath);
         }
@@ -442,9 +443,14 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         _packageNameRefreshes.Value++;
     }
 
+    // Shows the media of the project.
     public void NavigateToHome()
     {
+        if (!string.IsNullOrEmpty(RootPath.Value))
+            _lastFolder = RootPath.Value;
+        _choosesPage = false;
         ShowLocalFiles();
+        ShowsPlaces.Value = false;
         IsHomeView.Value = true;
     }
 
@@ -471,6 +477,7 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         {
             RefreshPackageNames();
             RefreshItems();
+            SearchFolderAgain();
         }
     }
 
@@ -480,31 +487,13 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
 
         _favoritesManager.RefreshFavoriteItems(preserveExisting);
 
-        if (!string.IsNullOrEmpty(_projectDirectory) && Directory.Exists(_projectDirectory))
-        {
-            try
-            {
-                if (preserveExisting)
-                    FileSystemEnumerator.RefreshCollection(_thumbnails, ProjectDirectoryItems, _projectDirectory);
-                else
-                    FileSystemEnumerator.PopulateCollection(_thumbnails, ProjectDirectoryItems, _projectDirectory);
-            }
-            catch (DirectoryNotFoundException)
-            {
-                FileSystemEnumerator.DisposeAndClear(ProjectDirectoryItems);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to enumerate project directory {Path}", _projectDirectory);
-                _editorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.FileBrowser, ex.Message);
-            }
-        }
-        else
-        {
-            FileSystemEnumerator.DisposeAndClear(ProjectDirectoryItems);
-        }
-
-        _mediaSearcher.SearchAsync(_projectDirectory, preserveExisting);
+        RefreshSharedFolders();
+        RefreshLocations();
+        RefreshUse(rescan: true);
+        _mediaSearcher.Search(
+            _projectDirectory,
+            entry => entry is FileInfo && FileKinds.Find(_thumbnails, entry.FullName) != null,
+            preserveExisting);
         RemoveDisposedSelections();
     }
 
@@ -523,9 +512,10 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         json["RootPath"] = RootPath.Value;
         json["ViewMode"] = (int)ViewMode.Value;
         json["IsHomeView"] = IsHomeView.Value;
-        json["IsFavoritesIconView"] = IsFavoritesIconView.Value;
-        json["IsProjectDirIconView"] = IsProjectDirIconView.Value;
-        json["IsMediaFilesIconView"] = IsMediaFilesIconView.Value;
+        // Once the project has media, the tab opens on them, unless the user went to the places.
+        json["ShowsPlaces"] = ShowsPlaces.Value && !_choseDevice;
+        json["ProjectSort"] = (int)ProjectSort.Value;
+        json["FolderSort"] = (int)FolderSort.Value;
     }
 
     public void ReadFromJson(JsonObject json)
@@ -547,19 +537,21 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
             IsHomeView.Value = isHome;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("IsFavoritesIconView", out bool favIcon))
+        if (json.TryGetPropertyValueAsJsonValue("ShowsPlaces", out bool showsPlaces) && IsHomeView.Value)
         {
-            IsFavoritesIconView.Value = favIcon;
+            ShowsPlaces.Value = showsPlaces;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("IsProjectDirIconView", out bool projIcon))
+        if (json.TryGetPropertyValueAsJsonValue("ProjectSort", out int projectSort)
+            && Enum.IsDefined((FileBrowserSort)projectSort))
         {
-            IsProjectDirIconView.Value = projIcon;
+            ProjectSort.Value = (FileBrowserSort)projectSort;
         }
 
-        if (json.TryGetPropertyValueAsJsonValue("IsMediaFilesIconView", out bool mediaIcon))
+        if (json.TryGetPropertyValueAsJsonValue("FolderSort", out int folderSort)
+            && Enum.IsDefined((FileBrowserSort)folderSort))
         {
-            IsMediaFilesIconView.Value = mediaIcon;
+            FolderSort.Value = (FileBrowserSort)folderSort;
         }
     }
 
@@ -573,17 +565,22 @@ public sealed partial class FileBrowserTabViewModel : IToolContext
         if (_disposed) return;
         _disposed = true;
         _transferCancellation.Cancel();
+        StopListening();
+        StopScrubbing();
         CloseProjectAssets();
         CloseStorageBrowser();
         _thumbnails.Decoders.DecodersChanged -= OnDecodersChanged;
         PackageDisplayNames.Default.Changed -= OnPackageDisplayNamesChanged;
+        StopFollowingPlaces();
+        DisposeUse();
         _mediaSearcher.Dispose();
+        _folderSearcher.Dispose();
         _favoritesManager.Dispose();
         _directoryWatcher.Dispose();
 
         FileSystemEnumerator.DisposeAndClear(Items);
         FileSystemEnumerator.DisposeAndClear(TreeRootItems);
-        FileSystemEnumerator.DisposeAndClear(ProjectDirectoryItems);
+        DisposePlaces();
 
         _disposables.Dispose();
     }

@@ -247,21 +247,21 @@ public sealed class FollowerFrameCacheTests
             RenderThreadDrain.Drain(TimeSpan.FromSeconds(30));
             await WaitForPreviewAsync(editor, Colors.Red);
 
+            // A render counts after its picture shows, so the count of an earlier one could still be on its way.
+            RenderThreadDrain.Drain(TestLimits.Hang);
             using var renders = new RenderCounter(editor);
             editor.Scene.Children.Remove(followedElement);
             editor.HistoryManager.Commit("remove followed");
             await WaitForPreviewAsync(editor, Colors.Black);
-            Assert.That(renders.Count, Is.GreaterThan(0));
+            await WaitForRenderAsync(renders);
 
+            RenderThreadDrain.Drain(TestLimits.Hang);
             int beforeUndo = renders.Count;
             editor.HistoryManager.Undo();
             HeadlessTestHelpers.Settle();
             await WaitForPreviewAsync(editor, Colors.Red);
-            Assert.Multiple(() =>
-            {
-                Assert.That(renders.Count, Is.GreaterThan(beforeUndo));
-                Assert.That(followedElement.HierarchicalParent, Is.SameAs(editor.Scene));
-            });
+            await WaitForRenderAsync(renders, beforeUndo);
+            Assert.That(followedElement.HierarchicalParent, Is.SameAs(editor.Scene));
         }
         finally
         {
@@ -397,9 +397,10 @@ public sealed class FollowerFrameCacheTests
         editor.HistoryManager.Commit("remove followed");
     }
 
-    private static Task WaitForRenderAsync(RenderCounter renders)
+    // The preview shows a new picture before AfterRendered counts it.
+    private static Task WaitForRenderAsync(RenderCounter renders, int previousCount = 0)
         => HeadlessTestHelpers.WaitUntilAsync(
-            () => renders.Count > 0, TimeSpan.FromSeconds(8), "The preview was not rendered again.");
+            () => renders.Count > previousCount, TestLimits.Hang, "The preview was not rendered again.");
 
     private static async Task<EditViewModel> OpenEditorAsync(string name)
     {
@@ -527,7 +528,7 @@ public sealed class FollowerFrameCacheTests
 
     private static Task WaitForPreviewAsync(EditViewModel editor, Color color)
         => HeadlessTestHelpers.WaitUntilAsync(
-            () => ShownColor(editor) == color, TimeSpan.FromSeconds(8),
+            () => ShownColor(editor) == color, TestLimits.Hang,
             $"The preview does not show {color}.");
 
     private static Color? ShownColor(EditViewModel editor, double x = 0.5, double y = 0.5)

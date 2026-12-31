@@ -18,17 +18,25 @@ public partial class TextNode : GraphNode
         Object.Value = new TextBlock();
         Object.Value.AlignmentX.Value = AlignmentX.Left;
         Object.Value.AlignmentY.Value = AlignmentY.Top;
-        AddInput(Object.Value, Object.Value.FontWeight);
-        AddInput(Object.Value, Object.Value.FontStyle);
-        AddInput(Object.Value, Object.Value.FontFamily);
-        AddInput(Object.Value, Object.Value.Size);
-        AddInput(Object.Value, Object.Value.Spacing);
+        // In the order of the property panel.
         AddInput(Object.Value, Object.Value.Text);
-        AddInput(Object.Value, Object.Value.Fill);
-        AddInput(Object.Value, Object.Value.Pen);
-        AddInput(Object.Value, Object.Value.SplitByCharacters);
+        AddInput(Object.Value, Object.Value.FontFamily);
+        AddInput(Object.Value, Object.Value.FontWeight);
+        AddInput(Object.Value, Object.Value.Size);
+        AddInput(Object.Value, Object.Value.FontStyle);
+        AddInput(Object.Value, Object.Value.LetterSpacing);
+        AddInput(Object.Value, Object.Value.LineSpacing);
         AddInput(Object.Value, Object.Value.TextAlignment);
         AddInput(Object.Value, Object.Value.WritingMode);
+        AddInput(Object.Value, Object.Value.SplitByCharacters);
+        AddInput(Object.Value, Object.Value.Wrapping);
+        AddInput(Object.Value, Object.Value.BoxWidth);
+        AddInput(Object.Value, Object.Value.BoxHeight);
+        AddInput(Object.Value, Object.Value.MaxLines);
+        AddInput(Object.Value, Object.Value.FontVariations);
+        AddInput(Object.Value, Object.Value.FontFeatures);
+        AddInput(Object.Value, Object.Value.Fill);
+        AddInput(Object.Value, Object.Value.Pen);
     }
 
     public OutputPort<DrawableRenderNode?> Output { get; }

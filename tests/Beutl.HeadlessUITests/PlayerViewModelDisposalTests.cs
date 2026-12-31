@@ -56,11 +56,11 @@ public class PlayerViewModelDisposalTests
         {
             player.Play();
 
-            await frameApplied.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await frameApplied.Task.WaitAsync(TestLimits.Hang);
             try
             {
                 await HeadlessTestHelpers.WaitUntilAsync(
-                    () => clock.CurrentTime.Value > MediaTime.Zero, TimeSpan.FromSeconds(5), pump: false);
+                    () => clock.CurrentTime.Value > MediaTime.Zero, TestLimits.Hang, pump: false);
             }
             catch (TimeoutException)
             {

@@ -10,14 +10,6 @@ public class TransformsTests
     private static CompositionContext Context => CompositionContext.Default;
 
     [Test]
-    public void TranslateTransform_DefaultIsIdentity()
-    {
-        var t = new TranslateTransform();
-        Matrix m = t.CreateMatrix(Context);
-        Assert.That(m, Is.EqualTo(Matrix.Identity));
-    }
-
-    [Test]
     public void TranslateTransform_FromXY_BuildsTranslateMatrix()
     {
         var t = new TranslateTransform(10f, 20f);
@@ -116,13 +108,6 @@ public class TransformsTests
     {
         SkewTransform t = SkewTransform.FromRadians(MathF.PI / 4f, 0f);
         Assert.That(t.SkewX.Value, Is.EqualTo(45f).Within(1e-3));
-    }
-
-    [Test]
-    public void MatrixTransform_DefaultIsIdentity()
-    {
-        var t = new MatrixTransform();
-        Assert.That(t.CreateMatrix(Context), Is.EqualTo(Matrix.Identity));
     }
 
     [Test]

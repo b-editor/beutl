@@ -213,6 +213,7 @@ public sealed partial class SchemaGenerator
             [typeof(LutEffect)] = Metadata(["color", "grade", "lut"], ["Requires a LUT source to have visible effect."]),
             [typeof(BlendEffect)] = Metadata(["composite", "blend", "layer"], []),
             [typeof(Negaposi)] = Metadata(["color", "negative", "graphic"], []),
+            [typeof(BackgroundRemoval)] = Metadata(["keying", "transparent", "cutout", "video"], ["Keeps people and objects without a green screen. The first use downloads a model, except for the accuracy Standard on macOS 14 and later, and every frame of a video takes from a few hundredths of a second to seconds to look at, so a preview shows the picture uncut until its frame is done."]),
             [typeof(ChromaKey)] = Metadata(["keying", "transparent", "video"], []),
             [typeof(ColorKey)] = Metadata(["keying", "transparent", "graphic"], []),
             [typeof(LumaKey)] = Metadata(["keying", "transparent", "brightness"], []),

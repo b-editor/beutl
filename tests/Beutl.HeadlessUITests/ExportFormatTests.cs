@@ -201,4 +201,31 @@ public sealed class ExportFormatTests
     {
         Assert.That(ExportFieldText.TryReadNumber(text, out _), Is.False);
     }
+
+    // What another computer is at, with the figures of that step.
+    [TestCase(nameof(OutputStep.Preparing), null, 0, 0, null, "Preparing…")]
+    [TestCase(nameof(OutputStep.Sending), 0.5, 42_000_000, 84_000_000, null, "Sending 42 / 84 MB")]
+    [TestCase(nameof(OutputStep.Sending), 0.35, 1_200_000_000, 3_400_000_000, null, "Sending 1.2 / 3.4 GB")]
+    [TestCase(nameof(OutputStep.Sending), 0.5, 6_000, 12_000, null, "Sending 6 / 12 KB")]
+    [TestCase(nameof(OutputStep.Waiting), null, 0, 0, null, "Waiting")]
+    [TestCase(nameof(OutputStep.Exporting), 0.43, 0, 0, 120, "43% · 2 min left")]
+    [TestCase(nameof(OutputStep.Exporting), null, 0, 0, null, "0%")]
+    [TestCase(nameof(OutputStep.Receiving), 0.62, 0, 0, null, "Receiving 62%")]
+    public void What_another_computer_is_at(string step, double? ratio, long done, long total, double? remaining, string text)
+    {
+        var progress = new OutputStepProgress(Enum.Parse<OutputStep>(step), ratio, done, total);
+        TimeSpan? rest = remaining is { } seconds ? TimeSpan.FromSeconds(seconds) : null;
+
+        // The whole is further on than the step, and only the bar shows it.
+        Assert.That(ExportFormat.Progress(new OutputProgress(OutputStage.Running, 0.9, rest, progress)), Is.EqualTo(text));
+        Assert.That(ExportFormat.Progress(new OutputProgress(OutputStage.Running, 0.9, rest, progress with { IsCutOff = true })), Is.EqualTo("Reconnecting…"));
+    }
+
+    [Test]
+    public void An_export_that_was_made_while_Beutl_was_closed_is_done_and_on_its_way()
+    {
+        var progress = new OutputStepProgress(OutputStep.Receiving, 0.62) { WasMadeMeanwhile = true };
+
+        Assert.That(ExportFormat.Progress(new OutputProgress(OutputStage.Running, 0.96, null, progress)), Is.EqualTo("Export Completed · Receiving 62%"));
+    }
 }

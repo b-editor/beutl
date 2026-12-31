@@ -50,10 +50,10 @@ public sealed class CefComponentTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.IsInstalled, Is.True);
-            Assert.That(root, Is.EqualTo(Path.Combine(_home, "cef", CefPin.Version + "-test")));
+            Assert.That(root, Is.EqualTo(Path.Combine(HomeLayout.GetPath(_home, HomeLayout.Cef), CefPin.Version + "-test")));
             Assert.That(component.IsInstalled, Is.True);
             Assert.That(File.Exists(Path.Combine(root, "LICENSE.txt")), Is.True);
-            Assert.That(Directory.GetDirectories(Path.Combine(_home, "cef")), Is.EqualTo(new[] { root }), "Nothing else remains.");
+            Assert.That(Directory.GetDirectories(HomeLayout.GetPath(_home, HomeLayout.Cef)), Is.EqualTo(new[] { root }), "Nothing else remains.");
             Assert.That(await component.FindInstalledAsync(_timeout.Token), Is.EqualTo(new RuntimeComponentInfo(CefPin.Version.Split('+')[0], root)));
         }
 
@@ -78,7 +78,7 @@ public sealed class CefComponentTests
 
         Assert.That(result.Failure?.Kind, Is.EqualTo(RuntimeComponentFailureKind.Damaged));
         Assert.That(component.IsInstalled, Is.False);
-        Assert.That(Directory.GetDirectories(Path.Combine(_home, "cef")), Is.Empty);
+        Assert.That(Directory.GetDirectories(HomeLayout.GetPath(_home, HomeLayout.Cef)), Is.Empty);
     }
 
     [Test]
@@ -100,7 +100,7 @@ public sealed class CefComponentTests
 
         Assert.That((await late).IsInstalled, Is.True);
         Assert.That(File.Exists(inUse), Is.True, "The installation that was there was replaced.");
-        Assert.That(Directory.GetDirectories(Path.Combine(_home, "cef")), Is.EqualTo(new[] { component.InstallDirectory }));
+        Assert.That(Directory.GetDirectories(HomeLayout.GetPath(_home, HomeLayout.Cef)), Is.EqualTo(new[] { component.InstallDirectory }));
     }
 
     [Test]
@@ -159,7 +159,7 @@ public sealed class CefComponentTests
 
         Assert.That(seen, Is.EqualTo(new[] { (false, true), (true, true), (true, false) }));
         Assert.That(isStopped, Is.False);
-        Assert.That(Directory.Exists(Path.Combine(_home, "cef")), Is.False);
+        Assert.That(Directory.Exists(HomeLayout.GetPath(_home, HomeLayout.Cef)), Is.False);
     }
 
     [Test]
@@ -175,7 +175,7 @@ public sealed class CefComponentTests
 
         string CreateEarlierBuild(string name, TimeSpan age)
         {
-            string directory = Directory.CreateDirectory(Path.Combine(_home, "cef", name)).FullName;
+            string directory = Directory.CreateDirectory(Path.Combine(HomeLayout.GetPath(_home, HomeLayout.Cef), name)).FullName;
             string marker = Path.Combine(directory, CefComponent.MarkerName);
             File.WriteAllText(marker, "{}");
             File.SetLastWriteTimeUtc(marker, DateTime.UtcNow - age);

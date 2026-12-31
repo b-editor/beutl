@@ -345,12 +345,12 @@ public class HtmlWorkerProcessTests
 
         process.OnDroppedResponse(host, IpcMessage.Create(5, MessageType.OpenHtmlPageResult, new HtmlOpenPageResponse { PageId = 7 }));
 
-        IpcMessage? request = await worker.ReceiveAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        IpcMessage? request = await worker.ReceiveAsync().AsTask().WaitAsync(TestLimits.Hang);
         Assert.That(request, Is.Not.Null);
         Assert.That(request!.Type, Is.EqualTo(MessageType.CloseHtmlPage));
         Assert.That(request.GetPayload<HtmlClosePageRequest>()!.PageId, Is.EqualTo(7));
         await worker.SendAsync(IpcMessage.CreateSimple(request.Id, MessageType.CloseHtmlPageResult));
-        Assert.That(await closed.Task.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(7));
+        Assert.That(await closed.Task.WaitAsync(TestLimits.Hang), Is.EqualTo(7));
     }
 
     [Test]

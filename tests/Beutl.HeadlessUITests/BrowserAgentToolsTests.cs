@@ -256,9 +256,9 @@ public sealed class BrowserAgentToolsTests
             }
 
             // Nothing can be acted on in a tab with no page.
-            BrowserAgentException refused = await Assert.ThrowsAsync<BrowserAgentException>(
+            BrowserAgentException? refused = await Assert.ThrowsAsync<BrowserAgentException>(
                 async () => await vm.Agent.AcquireAsync(BrowserAgentAccess.Act, null, false, () => { }, () => null, default));
-            Assert.That(refused.Refusal, Is.EqualTo(BrowserAgentRefusal.Unavailable));
+            Assert.That(refused!.Refusal, Is.EqualTo(BrowserAgentRefusal.Unavailable));
 
             // The tab moves on while the user answers. The call stays with the site it was made for.
             vm.CompleteNavigation(s_page, true, false, false);
@@ -322,7 +322,7 @@ public sealed class BrowserAgentToolsTests
             Click(view, "AgentStopButton");
 
             ReconcileException stopped = (await Assert.ThrowsAsync<ReconcileException>(
-                async () => await waiting.WaitAsync(TimeSpan.FromSeconds(10))))!;
+                async () => await waiting.WaitAsync(TestLimits.Hang)))!;
             Assert.That(stopped.Error.Code, Is.EqualTo(ErrorCode.BrowserPermissionDenied));
         }
         finally { window.Close(); }
@@ -358,7 +358,7 @@ public sealed class BrowserAgentToolsTests
             HeadlessTestHelpers.Settle();
             Click(view, "AgentStopButton");
             ReconcileException stopped = (await Assert.ThrowsAsync<ReconcileException>(
-                async () => await waiting.WaitAsync(TimeSpan.FromSeconds(5))))!;
+                async () => await waiting.WaitAsync(TestLimits.Hang)))!;
             Assert.That(stopped.Error.Code, Is.EqualTo(ErrorCode.BrowserPermissionDenied));
         }
         finally { window.Close(); }
@@ -807,14 +807,12 @@ public sealed class BrowserAgentToolsTests
         static async Task<BrowserDownload> FinishAsync(EditorBrowserPage page)
         {
             BrowserDownload? download = null;
-            for (int i = 0; i < 200; i++)
+            Assert.That(await TestLimits.UntilAsync(async () =>
             {
                 download = await page.ReadDownloadAsync(default);
-                if (download.State is BrowserDownloadState.Completed or BrowserDownloadState.Failed) return download;
-                await Task.Delay(20);
-            }
-
-            throw new TimeoutException("The download ended as " + download);
+                return download.State is BrowserDownloadState.Completed or BrowserDownloadState.Failed;
+            }), Is.True, "The download ended as " + download);
+            return download!;
         }
     }
 

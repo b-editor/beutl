@@ -160,7 +160,7 @@ public sealed class TabSwitcherViewModel : IDisposable
         {
             BeutlDockFactory factory = _editor.DockHost.Factory;
             IDockable? focused = factory.CurrentDockable ?? _editor.DockHost.Layout.Value.FocusedDockable;
-            _targetDock = focused?.Owner as IToolDock ?? factory.FindFirstToolDock();
+            _targetDock = factory.FindToolDock(focused) ?? factory.FindFirstToolDock();
             foreach (IDockable tool in EnumerateTools(_editor)
                          .OrderByDescending(tool => ReferenceEquals(tool, focused))
                          .ThenByDescending(factory.GetActivationOrder))

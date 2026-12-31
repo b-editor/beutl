@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Same" xml:space="preserve"><value>{0}와(과) 동기화됨</value></data>
+  <data name="New" xml:space="preserve"><value>{0}에 새 변경 사항</value></data>
+  <data name="Unsent" xml:space="preserve"><value>{0}(으)로 아직 보내지 않음</value></data>
+  <data name="Unsent_Tip" xml:space="preserve"><value>프로젝트를 닫으면 전송됩니다.</value></data>
+  <data name="Unsent_Offline_Tip" xml:space="preserve"><value>{0}이(가) 온라인이 되면 전송됩니다.</value></data>
+  <data name="Both" xml:space="preserve"><value>두 컴퓨터에서 모두 변경됨</value></data>
+  <data name="Both_Tip" xml:space="preserve"><value>프로젝트를 열어 사용할 버전을 선택하세요.</value></data>
+  <data name="Offline" xml:space="preserve"><value>{0} 오프라인</value></data>
+  <data name="SendTo" xml:space="preserve"><value>{0}(으)로 보내기</value></data>
+  <data name="SynchronizeNow" xml:space="preserve"><value>지금 {0}와(과) 동기화</value></data>
+  <data name="Automatic" xml:space="preserve"><value>자동으로 동기화</value></data>
+  <data name="Leave" xml:space="preserve"><value>동기화 해제</value></data>
+  <data name="CopyHere" xml:space="preserve"><value>이 컴퓨터로 복사</value></data>
+  <data name="Sending" xml:space="preserve"><value>{0}(으)로 보내는 중</value></data>
+  <data name="Sending_Elsewhere" xml:space="preserve"><value>프로젝트 밖에 있는 미디어 {0}개({1})도 함께 보냅니다.</value></data>
+  <data name="Sent" xml:space="preserve"><value>{0}(으)로 보냈습니다</value></data>
+  <data name="Sent_Message" xml:space="preserve"><value>어느 컴퓨터에서든 이어서 편집할 수 있습니다.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>버전 기록과 대화도 도착했습니다. 어느 컴퓨터에서든 이어서 편집할 수 있습니다.</value></data>
+  <data name="CannotSend" xml:space="preserve"><value>{0}(으)로 보낼 수 없습니다</value></data>
+  <data name="CannotReceive" xml:space="preserve"><value>{0}에서 복사할 수 없습니다</value></data>
+  <data name="CannotSynchronize" xml:space="preserve"><value>{0}와(과) 동기화할 수 없습니다</value></data>
+  <data name="TakenIn" xml:space="preserve"><value>{0}의 변경 사항을 가져왔습니다</value></data>
+  <data name="TakenIn_Message" xml:space="preserve"><value>프로젝트가 최신 상태입니다.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>프로젝트, 버전 기록, 대화가 최신 상태입니다.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>{0}의 버전 기록을 받을 수 없습니다</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>이 컴퓨터에 Git LFS가 없습니다. 설치하면 다음 동기화 때 기록도 도착합니다.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Git LFS 다운로드</value></data>
+  <data name="New_Title" xml:space="preserve"><value>{0}에 새 변경 사항이 있습니다</value></data>
+  <data name="New_Message" xml:space="preserve"><value>가져오면 프로젝트가 다시 열립니다.</value></data>
+  <data name="TakeIn" xml:space="preserve"><value>가져오기</value></data>
+  <data name="NotNow" xml:space="preserve"><value>나중에</value></data>
+  <data name="Both_Title" xml:space="preserve"><value>두 컴퓨터에서 모두 변경되었습니다</value></data>
+  <data name="Both_Message" xml:space="preserve"><value>마지막 동기화 이후 이 컴퓨터와 {0}에서 모두 변경되었습니다.</value></data>
+  <data name="Both_History" xml:space="preserve"><value>사용하지 않는 버전은 버전 기록에 남습니다.</value></data>
+  <data name="Both_Project" xml:space="preserve"><value>사용하지 않는 버전은 별도의 프로젝트로 남습니다.</value></data>
+  <data name="UseOther" xml:space="preserve"><value>{0}의 버전 사용</value></data>
+  <data name="UseThis" xml:space="preserve"><value>이 컴퓨터의 버전 사용</value></data>
+  <data name="OpenThere_Title" xml:space="preserve"><value>{0}에서도 열려 있습니다</value></data>
+  <data name="OpenThere_Message" xml:space="preserve"><value>양쪽에서 편집하면 나중에 사용할 버전을 선택해야 합니다.</value></data>
+  <data name="GoOnHere" xml:space="preserve"><value>이 컴퓨터에서 계속</value></data>
+  <data name="GoesOn" xml:space="preserve"><value>컴퓨터가 연결되면 자동으로 이어서 진행됩니다.</value></data>
+  <data name="Here_NoSpace" xml:space="preserve"><value>이 컴퓨터의 여유 공간이 부족합니다.</value></data>
+  <data name="Here_TooOld" xml:space="preserve"><value>이 컴퓨터의 Beutl이 오래되어 이 프로젝트를 열 수 없습니다.</value></data>
+  <data name="Here_Failed" xml:space="preserve"><value>이 컴퓨터에 프로젝트를 저장하지 못했습니다.</value></data>
+  <data name="There_TooOld" xml:space="preserve"><value>{0}의 Beutl이 오래되어 프로젝트를 동기화할 수 없습니다.</value></data>
+  <data name="There_Failed" xml:space="preserve"><value>{0}에 프로젝트를 저장하지 못했습니다.</value></data>
+  <data name="There_Unreadable" xml:space="preserve"><value>{0}에서 프로젝트 파일을 읽을 수 없습니다.</value></data>
+  <data name="Unreadable" xml:space="preserve"><value>프로젝트 파일을 읽을 수 없습니다.</value></data>
+  <data name="File_Outside" xml:space="preserve"><value>“{0}”이(가) 프로젝트 폴더 밖에 있습니다.</value></data>
+  <data name="File_Name" xml:space="preserve"><value>“{0}”은(는) 다른 컴퓨터에서 사용할 수 없는 이름입니다.</value></data>
+  <data name="File_Copy" xml:space="preserve"><value>이 프로젝트의 다른 사본이 이미 동기화되고 있습니다.</value></data>
+  <data name="File_Unreadable" xml:space="preserve"><value>“{0}”을(를) 읽을 수 없습니다.</value></data>
+  <data name="Arriving" xml:space="preserve"><value>{0} 수신 중 {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>타임라인은 보기 전용입니다.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>이 컴퓨터에서 편집</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>{0}에 다시 연결하는 중…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} 오프라인. 마지막 내용을 표시하고 있습니다.</value>
+  </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>{0}의 미리 보기에 연결하는 중…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>재생하려면 이 컴퓨터에 FFmpeg가 필요합니다.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>{0}의 미리 보기를 받을 수 없습니다.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0}에서 연결을 끊었습니다.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>다시 열기</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>{0}에 프로젝트가 더 이상 없습니다.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>{0} 여는 중</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>승인 대기 중</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>에이전트 작업 중</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} 연결됨</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>열려 있는 프로젝트: {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>연결 끊기</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>{0}의 프로젝트를 열려면 그 컴퓨터의 Beutl을 {1}(으)로 업데이트하세요.</value>
+  </data>
+</root>

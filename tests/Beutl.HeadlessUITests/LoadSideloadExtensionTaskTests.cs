@@ -15,7 +15,7 @@ public sealed class LoadSideloadExtensionTaskTests
         var loaded = new List<LocalPackage>();
         var task = CreateTask([package], confirmation.Task, loaded.Add);
 
-        await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -24,7 +24,7 @@ public sealed class LoadSideloadExtensionTaskTests
         });
 
         confirmation.SetResult(true);
-        await task.DeferredLoadingTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.DeferredLoadingTask.WaitAsync(TestLimits.Hang);
 
         Assert.That(loaded, Is.EqualTo([package]));
     }
@@ -48,7 +48,7 @@ public sealed class LoadSideloadExtensionTaskTests
             _ => { },
             NullLogger.Instance);
 
-        await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(asked, Is.EqualTo(new[] { "Voice Pack", "Example.Unnamed" }));
     }
@@ -60,8 +60,8 @@ public sealed class LoadSideloadExtensionTaskTests
         var loaded = new List<LocalPackage>();
         var task = CreateTask([package], Task.FromResult(false), loaded.Add);
 
-        await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await task.DeferredLoadingTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.Task.WaitAsync(TestLimits.Hang);
+        await task.DeferredLoadingTask.WaitAsync(TestLimits.Hang);
 
         Assert.That(loaded, Is.Empty);
     }
@@ -73,14 +73,14 @@ public sealed class LoadSideloadExtensionTaskTests
         var package = new LocalPackage { Name = "Sideload" };
         var task = CreateTask([package], confirmation.Task, _ => { });
 
-        await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(
-            async () => await task.WaitForAcceptedLoadingAsync().WaitAsync(TimeSpan.FromSeconds(5)),
+            async () => await task.WaitForAcceptedLoadingAsync().WaitAsync(TestLimits.Hang),
             Throws.Nothing);
 
         confirmation.SetResult(false);
-        await task.DeferredLoadingTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.DeferredLoadingTask.WaitAsync(TestLimits.Hang);
     }
 
     [Test]
@@ -92,11 +92,11 @@ public sealed class LoadSideloadExtensionTaskTests
         var task = CreateTask([package], Task.FromResult(true), _ =>
         {
             loadStarted.TrySetResult();
-            releaseLoad.Wait(TimeSpan.FromSeconds(5));
+            releaseLoad.Wait(TestLimits.Hang);
         });
 
-        await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await loadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.Task.WaitAsync(TestLimits.Hang);
+        await loadStarted.Task.WaitAsync(TestLimits.Hang);
         Task wait = task.WaitForAcceptedLoadingAsync();
 
         try
@@ -108,7 +108,7 @@ public sealed class LoadSideloadExtensionTaskTests
             releaseLoad.Set();
         }
 
-        await wait.WaitAsync(TimeSpan.FromSeconds(5));
+        await wait.WaitAsync(TestLimits.Hang);
     }
 
     [Test]
@@ -125,8 +125,8 @@ public sealed class LoadSideloadExtensionTaskTests
             failures => reported = failures,
             NullLogger.Instance);
 
-        await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        await task.DeferredLoadingTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.Task.WaitAsync(TestLimits.Hang);
+        await task.DeferredLoadingTask.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -147,10 +147,10 @@ public sealed class LoadSideloadExtensionTaskTests
             Task.FromException<bool>(new InvalidOperationException("boom")),
             loaded.Add);
 
-        await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(
-            async () => await task.DeferredLoadingTask.WaitAsync(TimeSpan.FromSeconds(5)),
+            async () => await task.DeferredLoadingTask.WaitAsync(TestLimits.Hang),
             Throws.Nothing);
         Assert.That(loaded, Is.Empty);
     }
@@ -170,11 +170,11 @@ public sealed class LoadSideloadExtensionTaskTests
             _ => { },
             NullLogger.Instance);
 
-        await task.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.Task.WaitAsync(TestLimits.Hang);
         Assert.That(loaded, Is.Empty);
 
         installed.SetResult();
-        await task.DeferredLoadingTask.WaitAsync(TimeSpan.FromSeconds(5));
+        await task.DeferredLoadingTask.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {

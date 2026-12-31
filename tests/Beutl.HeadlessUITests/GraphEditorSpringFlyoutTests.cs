@@ -31,22 +31,22 @@ public class GraphEditorSpringFlyoutTests
         var flyout = OpenSpringFlyout(graph, source);
         Assert.That(flyout.Popup.PlacementTarget, Is.SameAs(graph.View.FindControl<Button>("SpringButton")));
         var presenter = (DraggablePickerFlyoutPresenter)flyout.Popup.Child!;
-        var numbers = presenter.GetVisualDescendants().OfType<NumericUpDown>().ToDictionary(x => x.Name!);
+        var numbers = presenter.GetVisualDescendants().OfType<NumberSliderEditor<double>>().ToDictionary(x => x.Name!);
         Assert.That(presenter.GetVisualDescendants().OfType<TextBlock>().Select(x => x.Text),
             Does.Contain(Strings.GraphSpring));
         Assert.Multiple(() =>
         {
             Assert.That(numbers, Has.Count.EqualTo(4));
-            Assert.That(numbers["Mass"].Value, Is.EqualTo(1m));
-            Assert.That(numbers["Stiffness"].Value, Is.EqualTo(100m));
-            Assert.That(numbers["Damping"].Value, Is.EqualTo(10m));
-            Assert.That(numbers["InitialVelocity"].Value, Is.EqualTo(0m));
+            Assert.That(numbers["Mass"].Value, Is.EqualTo(1));
+            Assert.That(numbers["Stiffness"].Value, Is.EqualTo(100));
+            Assert.That(numbers["Damping"].Value, Is.EqualTo(10));
+            Assert.That(numbers["InitialVelocity"].Value, Is.EqualTo(0));
         });
 
-        numbers["Mass"].Value = 2;
-        numbers["Stiffness"].Value = 250;
-        numbers["Damping"].Value = 5;
-        numbers["InitialVelocity"].Value = 1.5m;
+        numbers["Mass"].ApplyValue(2);
+        numbers["Stiffness"].ApplyValue(250);
+        numbers["Damping"].ApplyValue(5);
+        numbers["InitialVelocity"].ApplyValue(1.5);
         HeadlessTestHelpers.Render(3);
 
         Assert.Multiple(() =>
@@ -94,8 +94,8 @@ public class GraphEditorSpringFlyoutTests
         int undo = graph.Model.HistoryManager.UndoCount;
         var flyout = OpenSpringFlyout(graph, "Button");
         var presenter = (DraggablePickerFlyoutPresenter)flyout.Popup.Child!;
-        presenter.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "Mass").Value = 3;
-        presenter.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "Stiffness").Value = 300;
+        presenter.GetVisualDescendants().OfType<NumberSliderEditor<double>>().Single(x => x.Name == "Mass").ApplyValue(3);
+        presenter.GetVisualDescendants().OfType<NumberSliderEditor<double>>().Single(x => x.Name == "Stiffness").ApplyValue(300);
         HeadlessTestHelpers.Render(3);
         Assert.Multiple(() =>
         {
@@ -231,7 +231,7 @@ public class GraphEditorSpringFlyoutTests
         double overshootRange = graph.Model.MinHeight.Value;
         KeyFrameSpringFlyout flyout = OpenSpringFlyout(graph, "Button");
         var presenter = (DraggablePickerFlyoutPresenter)flyout.Popup.Child!;
-        presenter.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "Damping").Value = 100;
+        presenter.GetVisualDescendants().OfType<NumberSliderEditor<double>>().Single(x => x.Name == "Damping").ApplyValue(100);
         HeadlessTestHelpers.Render(3);
         PickerButton(flyout, "AcceptButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         HeadlessTestHelpers.Render(3);

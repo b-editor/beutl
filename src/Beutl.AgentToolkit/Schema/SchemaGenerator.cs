@@ -11,6 +11,7 @@ using Beutl.Audio;
 using Beutl.Audio.Effects;
 using Beutl.Engine;
 using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics3D;
@@ -322,12 +323,13 @@ public sealed partial class SchemaGenerator
             .. baseProperties.Where(property => coreObject!.IsOwnField(property)).Select(ToField),
         ];
 
-        static FieldDescriptor ToField(IProperty property)
+        FieldDescriptor ToField(IProperty property)
             => new(
                 property.Name,
                 property.ValueType.FullName ?? property.ValueType.Name,
                 DocumentDefault(property),
-                EnumJsonValueNormalizer.GetEnumNames(property.ValueType));
+                EnumJsonValueNormalizer.GetEnumNames(property.ValueType),
+                CreateFieldUsageHint(type, property.Name));
     }
 
     // Documents show times as TimeSpan strings, while files hold flicks. Vector/Quaternion structs only have fields,
@@ -342,6 +344,12 @@ public sealed partial class SchemaGenerator
             Quaternion quaternion => System.Text.Json.JsonSerializer.SerializeToElement(quaternion, JsonHelper.SerializerOptions).GetString(),
             var value => value,
         };
+
+    // For a field whose values are not told by its type.
+    private static string? CreateFieldUsageHint(Type ownerType, string fieldName)
+        => ownerType == typeof(BackgroundRemoval) && fieldName == nameof(BackgroundRemoval.Picks)
+            ? "Clicks that pick what to keep while Subjects is Picked, each {Frame, X, Y, Adds, Subject}: X and Y are fractions of the video's or image's own picture from its top left, not of the scene's frame, Frame is the frame of the file (0 for an image), Subject numbers the subject from 0, and Adds=false takes away. It works on a video or an image where this effect comes before every other one, and until a click adds something every subject is kept."
+            : null;
 
     private static IReadOnlyList<PropertyDescriptor> CreateProperties(Type type, ConcreteTypeLookup? concreteTypes)
     {
@@ -457,9 +465,42 @@ public sealed partial class SchemaGenerator
             hints.Add("Euler angles in degrees as 'pitch,yaw,roll' (X=Pitch, Y=Yaw, Z=Roll), applied via CreateFromYawPitchRoll(Y, X, Z). Use read_scene3d or measure_object_bounds to inspect the resulting world orientation quaternion.");
         }
 
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.Text))
+        {
+            hints.Add("Tags style a part of the text: <b>, <i>, <size=48>, <color=#ff8800>, <font=Roboto>, <weight=700>, <cspace=10%> (letter spacing in percent of the size, or in pixels without the percent sign), and <single-line>, each with its closing tag. <ruby=かんじ>漢字</ruby> draws the reading かんじ in small letters over 漢字, or right of it in vertical text, for furigana. The base stays on one line, and all lines move apart by the room that the readings need. <noparse> draws what it encloses as it is.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.LetterSpacing))
+        {
+            hints.Add("A percentage of the size of the letters, 0 by default: 10 adds a tenth of the size after each letter, and a negative value moves them closer. It keeps its look when Size changes.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.LineSpacing))
+        {
+            hints.Add("A percentage of the distance that the lines need, 100 by default: 80 brings them closer and 150 puts half a line between them. It keeps its look when Size changes, changes nothing about a single line, and is the distance of the columns in vertical text.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.Wrapping))
+        {
+            hints.Add("Keeps text of any length inside a box, so that no line breaks have to be placed by hand. Wrap ends lines at BoxWidth and keeps the letters at Size; ShrinkToBox also makes them smaller until all lines are within BoxHeight; ShrinkToLines makes them smaller until there are at most MaxLines lines, so MaxLines 1 fits a title into one line. The text never grows past Size: set a large Size to fill the box. Lines end between words, or between characters in Japanese and Chinese, never before a closing mark or a small kana, and line breaks in Text stay. What <single-line> encloses is not wrapped, so with Wrap it can be longer than the box. The block is as wide as BoxWidth, so set TextAlignment to Center for centered lines. In vertical text the columns end at BoxHeight, and ShrinkToBox keeps them within BoxWidth. measure_object_bounds gives the lines and the size that are drawn.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName is nameof(TextBlock.BoxWidth) or nameof(TextBlock.BoxHeight) or nameof(TextBlock.MaxLines))
+        {
+            hints.Add("Has an effect only while Wrapping uses it, which is None by default. About 90% of the frame is a good length for the lines of captions.");
+        }
+        else if (ownerType == typeof(TextBlock) && propertyName == nameof(TextBlock.FontVariations))
+        {
+            hints.Add("One FontVariation for each axis of a variable font that the text moves away from its default, other than the weight, which is FontWeight: {\"Axis\": \"wdth\", \"Value\": 75}. Value takes keyframes, so letters can stretch, slant or change their optical size smoothly. Call list_fonts with a nameFilter for the axes of a font and their ends. An axis that the font lacks changes nothing, and a value past an end stops there.");
+        }
+        else if (ownerType == typeof(FontVariation) && propertyName == nameof(FontVariation.Axis))
+        {
+            hints.Add("The four-character tag of the axis, exactly as list_fonts gives it: common ones are wdth (width in percent), slnt (slant in degrees, negative to the right), ital (0 to 1) and opsz (optical size); a font's own are in capitals, such as GRAD.");
+        }
+
         if (type == typeof(FontWeight))
         {
-            hints.Add("Also takes the integer list_fonts reports: 100 Thin, 200 UltraLight, 300 Light, 350 SemiLight, 400 Regular, 500 Medium, 600 SemiBold, 700 Bold, 800 UltraBold, 900 Black, 950 UltraBlack. A variable font lists one typeface but renders any weight along its axis.");
+            hints.Add("Also takes the integer list_fonts reports: 100 Thin, 200 UltraLight, 300 Light, 350 SemiLight, 400 Regular, 500 Medium, 600 SemiBold, 700 Bold, 800 UltraBold, 900 Black, 950 UltraBlack. A variable font lists one typeface but renders any whole number along its wght axis, such as 437, and keyframes move it smoothly; a font that is not variable steps between its typefaces.");
+        }
+        else if (type == typeof(FontFeatures))
+        {
+            hints.Add("An object of OpenType feature tags and whole numbers, 1 for on and 0 for off, such as {\"tnum\": 1, \"liga\": 0}; it replaces the whole set. Use tnum for a counter or a timer, so that its digits do not shake, palt to set Japanese text closer (in vertical text too), and smcp for small capitals. Ligatures (liga), contextual alternates (calt) and kerning (kern) are on without it. list_fonts with a nameFilter gives the features of a font, which ignores any other.");
         }
         else if (type == typeof(MediaTime))
         {

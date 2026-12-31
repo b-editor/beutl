@@ -100,7 +100,7 @@ public sealed class RenderJobManagerLifetimeTests
                 manager.Dispose();
             });
             start.Set();
-            await Task.WhenAll(enqueue, dispose).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(enqueue, dispose).WaitAsync(TestLimits.Hang);
             context.RunPending();
 
             Assert.Multiple(() =>
@@ -137,12 +137,12 @@ public sealed class RenderJobManagerLifetimeTests
 
         try
         {
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await started.Task.WaitAsync(TestLimits.Hang);
             Assert.That(manager.Cancel(jobId), Is.True);
             release.TrySetResult();
-            await lease.Released.WaitAsync(TimeSpan.FromSeconds(5));
+            await lease.Released.WaitAsync(TestLimits.Hang);
             // The job releases its lease before it says how it ended.
-            Assert.That(SpinWait.SpinUntil(() => !manager.HasRunningJobs, 5000), Is.True);
+            Assert.That(SpinWait.SpinUntil(() => !manager.HasRunningJobs, TestLimits.Hang), Is.True);
 
             RenderJobSnapshot? snapshot = manager.Get(jobId);
             Assert.Multiple(() =>

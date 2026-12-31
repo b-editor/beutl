@@ -9,7 +9,7 @@
 /// <param name="IsHeld">Whether it stays there whatever is in the way: it is locked, or a person has just put it there.</param>
 internal readonly record struct HtmlClipMove(HtmlClipLayerInput Clip, bool IsSound, int? From, int To, bool Stays, bool IsHeld = false);
 
-/// <summary>An element of the scene that is not of the composition, or whose clip has left the file.</summary>
+/// <summary>An element outside the clips being arranged, including the page itself.</summary>
 /// <param name="Start">The start in seconds.</param>
 /// <param name="End">The end in seconds.</param>
 /// <param name="Layer">The layer that it is on.</param>
@@ -38,17 +38,18 @@ internal readonly record struct HtmlClipNeighbor(double Start, double End, int L
 /// A sound goes on the next free layer, and moves nothing. A clip that is seen goes on either side of the sounds of the others.
 /// </para>
 /// <para>
-/// What is locked stays. A locked layer on which nothing is seen, as it has only sounds or nothing at all, is passed by what goes higher.
+/// What is locked stays. A locked layer on which nothing is seen, as it has only sounds or nothing at all, can be passed unless it marks the page.
 /// Anything else that is locked leaves no room.
 /// </para>
 /// </remarks>
 /// <param name="Clips">The layers of the clips that did not stay, by key.</param>
 /// <param name="Shifts">The layers whose content goes to another layer, with that layer.</param>
+/// <param name="PageLayer">Where the page is counted from after insertions, even if its element was deleted.</param>
 /// <param name="Blocked">
 /// The clips that no room could be made for, as something locked would have had to move. They stay where they are, or have no layer.
 /// </param>
 internal sealed record HtmlLayerRoom(
-    IReadOnlyDictionary<string, int> Clips, IReadOnlyDictionary<int, int> Shifts, IReadOnlySet<string> Blocked)
+    IReadOnlyDictionary<string, int> Clips, IReadOnlyDictionary<int, int> Shifts, IReadOnlySet<string> Blocked, int PageLayer)
 {
     /// <param name="clips">All the clips of the composition.</param>
     /// <param name="leaving">
@@ -60,7 +61,7 @@ internal sealed record HtmlLayerRoom(
     /// </param>
     /// <param name="locked">The layers that are locked, on which no clip goes.</param>
     /// <param name="held">The layers whose content cannot go to another one, as they are locked or hold a locked element.</param>
-    /// <param name="pageLayer">The layer of the page, which every clip is above.</param>
+    /// <param name="pageLayer">The floor for new and higher pictures and the upper bound for pictures placed below it.</param>
     public static HtmlLayerRoom Make(
         IReadOnlyList<HtmlClipMove> clips,
         IReadOnlyList<HtmlClipNeighbor> leaving,
@@ -97,7 +98,7 @@ internal sealed record HtmlLayerRoom(
             }
             else
             {
-                return new HtmlLayerRoom(stack.Moved, stack.Shifts, blocked);
+                return new HtmlLayerRoom(stack.Moved, stack.Shifts, blocked, stack.PageLayer);
             }
         }
     }
@@ -124,6 +125,11 @@ internal sealed record HtmlLayerRoom(
 
         // The layers that stay and have no element that is seen.
         private readonly HashSet<int> _heldUnseen = [.. held.Except(neighbors.Where(neighbor => !neighbor.IsSound).Select(neighbor => neighbor.Layer))];
+
+        private readonly int _originalPageLayer = pageLayer;
+
+        // Keep the boundary separate from _now so a deleted page does not report a shift of an empty layer.
+        public int PageLayer { get; private set; } = pageLayer;
 
         public Dictionary<string, int> Moved
             => _places.Where(place => place.IsSet && !place.Move.Stays)
@@ -179,8 +185,16 @@ internal sealed record HtmlLayerRoom(
             }
 
             Place[] pictures = [.. _places.Where(other => other.IsSet && !other.Move.IsSound && place.PlaysWith(other))];
-            int low = pictures.Where(place.PaintsOver).Select(other => other.Layer).Append(pageLayer).Max();
+            bool below = place.Move.From < _originalPageLayer;
+            int floor = below ? -1 : PageLayer;
+            int low = pictures.Where(place.PaintsOver).Select(other => other.Layer).Append(floor).Max();
             int high = pictures.Where(other => !place.PaintsOver(other)).Select(other => other.Layer).Where(layer => layer > low).DefaultIfEmpty(int.MaxValue).Min();
+            // Paint order can force a picture above the page. A lane alone cannot, even outside the page's time.
+            if (below && low < PageLayer)
+            {
+                high = Math.Min(high, PageLayer);
+            }
+
             foreach (HtmlClipNeighbor neighbor in neighbors.Where(n => !n.IsSound && place.PlaysWith(n)).OrderBy(n => n.Layer))
             {
                 int layer = _now[neighbor.Layer];
@@ -239,12 +253,12 @@ internal sealed record HtmlLayerRoom(
 
         // Whether what goes higher passes the layer: it stays, and nothing on it is seen, so that the picture is the same.
         private bool IsPassed(int layer)
-            => _heldUnseen.Contains(layer) && !_places.Any(place => place.IsSet && !place.Move.IsSound && place.Layer == layer);
+            => layer != PageLayer && _heldUnseen.Contains(layer) && !_places.Any(place => place.IsSet && !place.Move.IsSound && place.Layer == layer);
 
         // Moves what is on the layer, and on the ones above it up to the first that holds nothing, one layer higher.
         private bool TryPutIn(int layer)
         {
-            HashSet<int> full = [.. _now.Values, .. _places.Where(place => place.IsSet).Select(place => place.Layer)];
+            HashSet<int> full = [PageLayer, .. _now.Values, .. _places.Where(place => place.IsSet).Select(place => place.Layer)];
             var shifts = new Dictionary<int, int>();
             while (full.Contains(layer))
             {
@@ -264,6 +278,7 @@ internal sealed record HtmlLayerRoom(
                 return false;
             }
 
+            PageLayer = shifts.GetValueOrDefault(PageLayer, PageLayer);
             foreach (int key in _now.Keys.ToArray())
             {
                 _now[key] = shifts.GetValueOrDefault(_now[key], _now[key]);

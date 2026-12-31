@@ -28,6 +28,7 @@ using Beutl.Editor.VersionControl;
 using Beutl.Graphics.Backend;
 using Beutl.Helpers;
 using Beutl.Html;
+using Beutl.Matting;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.NodeGraph.Composition;
@@ -102,6 +103,8 @@ public sealed class App : Application
             // HTML clips are drawn by CEF in a worker. It is downloaded without asking when a page first needs it. The preview goes on
             // drawing meanwhile, and the renders that write their output wait for it.
             HtmlPages = new CefHtmlPageProvider(new BackgroundCefInstallPolicy(_components.Register(new CefComponent()))),
+            // As with the browser, the models are downloaded when an effect first needs them, and the preview goes on meanwhile.
+            BackgroundMattes = MattingHost.Create(_components, () => _decoders!),
         };
         _components.Installed += installer =>
         {
@@ -126,6 +129,7 @@ public sealed class App : Application
             .Add(() => _sharedMediaFolderService)
             .Add(() => _sharedMediaRepositoryService)
             .AddOwned<IAgentNotificationSoundPlayer>(() => new AgentNotificationSoundPlayer())
+            .AddOwned<ISoundFilePlayer>(() => new SoundFilePlayer(_decoders, () => _runtime?.PauseScenes()))
             .Add(() => _appUpdateController)
             .Add(() => _libraryService)
             .Add(() => _objectTemplateService)
@@ -215,6 +219,7 @@ public sealed class App : Application
         base.RegisterServices();
 
         UiExceptionBoundary.Install(Dispatcher.UIThread, _notifications);
+        RepeaterAutomation.Install();
         RegisterProcessServices(_libraryService, GetContextCommandManager, () =>
         {
             try

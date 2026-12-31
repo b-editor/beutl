@@ -6,6 +6,7 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Helpers;
+using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
@@ -349,6 +350,11 @@ internal sealed partial class ElementAdderImpl
                 return await owner.PreflightCompositionAsync(fileName, cancellationToken);
             }
 
+            if (SceneFileImporter.IsScene(fileName))
+            {
+                return PreflightScene(context, fileName);
+            }
+
             if (context.Description.Length is null)
             {
                 return ElementSourcePreflightResult.Rejected(
@@ -409,7 +415,15 @@ internal sealed partial class ElementAdderImpl
             int[] layers = hasAudio
                 ? [context.Description.Layer, context.Description.Layer + 1]
                 : [context.Description.Layer];
-            return ElementSourcePreflightResult.Ready(new FilePreflight(kind, hasAudio), layers);
+            // The file can be on a slow disk.
+            FrameFit fit = kind switch
+            {
+                FileSourceKind.Image => await Task.Run(
+                    () => InitialFrameFit.Of(ImageSource.Open(fileName), context.Scene.FrameSize.Value), cancellationToken),
+                FileSourceKind.Video => InitialFrameFit.Video,
+                _ => FrameFit.None,
+            };
+            return ElementSourcePreflightResult.Ready(new FilePreflight(kind, hasAudio, fit), layers);
         }
 
         public async ValueTask<ElementSourceMaterializationResult> MaterializeAsync(
@@ -432,6 +446,11 @@ internal sealed partial class ElementAdderImpl
                     });
             }
 
+            if (preflight is ScenePreflight placed)
+            {
+                return ElementSourceMaterializationResult.Materialized(MaterializeScene(context, placed));
+            }
+
             if (preflight is not FilePreflight filePreflight)
             {
                 return ElementSourceMaterializationResult.Rejected(
@@ -440,6 +459,9 @@ internal sealed partial class ElementAdderImpl
             }
 
             string fileName = ((ElementSource.File)context.Description.Source).FileName;
+            FrameFit fit = filePreflight.Fit;
+            // What is sized by the frame is in the middle of it, wherever on the preview it was dropped.
+            ElementDescription picture = fit == FrameFit.None ? context.Description : context.Description with { Position = null };
             var resources = new List<ElementMaterializationResource>();
             try
             {
@@ -447,20 +469,22 @@ internal sealed partial class ElementAdderImpl
                 {
                     case FileSourceKind.Image:
                         Element imageElement = CreateElementFor<SourceImage>(
-                            context.Description,
+                            picture,
                             fileName,
                             out SourceImage sourceImage);
                         sourceImage.Source.Value = ImageSource.Open(fileName);
+                        sourceImage.FrameFit.Value = fit;
                         return ElementSourceMaterializationResult.Materialized(
                             new ElementMaterialization(imageElement));
 
                     case FileSourceKind.Video:
                         Element videoElement = CreateElementFor<SourceVideo>(
-                            context.Description,
+                            picture,
                             fileName,
                             out SourceVideo sourceVideo);
                         VideoSource video = VideoSource.Open(fileName);
                         sourceVideo.Source.Value = video;
+                        sourceVideo.FrameFit.Value = fit;
                         TrackDurationResource(
                             videoElement,
                             () => video.ToResource(new CompositionContext(MediaTime.Zero) { Decoders = owner.Decoders }),
@@ -494,7 +518,11 @@ internal sealed partial class ElementAdderImpl
                                 videoElement,
                                 [soundElement],
                                 [ImmutableHashSet.Create(videoElement.Id.Value, soundElement.Id.Value)],
-                                resources));
+                                resources)
+                            {
+                                KeepsArrangement = true,
+                                KeepsStart = true
+                            });
 
                     case FileSourceKind.Audio:
                         Element audioElement = CreateElementFor<SourceSound>(
@@ -615,7 +643,8 @@ internal sealed partial class ElementAdderImpl
 
     private sealed record FilePreflight(
         FileSourceKind Kind,
-        bool HasAudio) : IElementSourcePreflight
+        bool HasAudio,
+        FrameFit Fit) : IElementSourcePreflight
     {
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

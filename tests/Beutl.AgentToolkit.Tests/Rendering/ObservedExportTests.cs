@@ -14,7 +14,7 @@ namespace Beutl.AgentToolkit.Tests.Rendering;
 public sealed class ObservedExportTests
 {
     private const string FileName = "movie.observed";
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
     private ConcurrentQueue<string> _events = null!;
     private string _output = null!;
     private AgentToolkitTestSession _session = null!;

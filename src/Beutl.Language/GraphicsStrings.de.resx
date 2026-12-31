@@ -260,6 +260,90 @@
   <data name="ChromaKey_SpillSuppression" xml:space="preserve">
     <value>Spill-Unterdrückung</value>
   </data>
+  <data name="BackgroundRemoval" xml:space="preserve">
+    <value>Hintergrund entfernen</value>
+  </data>
+  <data name="BackgroundRemoval_Accuracy" xml:space="preserve">
+    <value>Genauigkeit</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="BackgroundRemovalAccuracy_High" xml:space="preserve">
+    <value>Hoch</value>
+  </data>
+  <data name="BackgroundRemoval_Subjects" xml:space="preserve">
+    <value>Motive</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_All" xml:space="preserve">
+    <value>Alle</value>
+  </data>
+  <data name="BackgroundRemovalSubjects_Picked" xml:space="preserve">
+    <value>Ausgewählte</value>
+  </data>
+  <data name="BackgroundRemoval_Expansion" xml:space="preserve">
+    <value>Kanten erweitern</value>
+  </data>
+  <data name="BackgroundRemoval_Feather" xml:space="preserve">
+    <value>Weiche Kante</value>
+  </data>
+  <data name="BackgroundRemoval_ReduceFlicker" xml:space="preserve">
+    <value>Flimmern reduzieren</value>
+  </data>
+  <data name="BackgroundRemoval_Analyzing" xml:space="preserve">
+    <value>Analyse läuft</value>
+  </data>
+  <data name="BackgroundRemoval_AnalyzingPercent" xml:space="preserve">
+    <value>Analyse läuft {0} %</value>
+  </data>
+  <data name="BackgroundRemoval_AboutSeconds" xml:space="preserve">
+    <value>Noch etwa {0} s</value>
+  </data>
+  <data name="BackgroundRemoval_AboutMinutes" xml:space="preserve">
+    <value>Noch etwa {0} min</value>
+  </data>
+  <data name="BackgroundRemoval_Downloading" xml:space="preserve">
+    <value>Modell wird heruntergeladen</value>
+  </data>
+  <data name="BackgroundRemoval_Waiting" xml:space="preserve">
+    <value>Wartet auf eine andere Analyse</value>
+  </data>
+  <data name="BackgroundRemoval_Stopped" xml:space="preserve">
+    <value>Analyse angehalten</value>
+  </data>
+  <data name="BackgroundRemoval_Resume" xml:space="preserve">
+    <value>Fortsetzen</value>
+  </data>
+  <data name="BackgroundRemoval_StopAnalysis" xml:space="preserve">
+    <value>Analyse anhalten</value>
+  </data>
+  <data name="BackgroundRemoval_DownloadFailed" xml:space="preserve">
+    <value>Modell konnte nicht heruntergeladen werden</value>
+  </data>
+  <data name="BackgroundRemoval_Failed" xml:space="preserve">
+    <value>Analyse nicht möglich</value>
+  </data>
+  <data name="BackgroundRemoval_FailedDetail" xml:space="preserve">
+    <value>Bei der Analyse ist ein Fehler aufgetreten. Details stehen im Protokoll.</value>
+  </data>
+  <data name="BackgroundRemoval_NoSubject" xml:space="preserve">
+    <value>Kein Motiv gefunden</value>
+  </data>
+  <data name="BackgroundRemoval_Hidden" xml:space="preserve">
+    <value>Ab {0} ist das Motiv nicht zu sehen</value>
+  </data>
+  <data name="BackgroundRemoval_GoTo" xml:space="preserve">
+    <value>Anzeigen</value>
+  </data>
+  <data name="BackgroundRemoval_PickAgain" xml:space="preserve">
+    <value>In der Vorschau neu wählen</value>
+  </data>
+  <data name="BackgroundRemoval_PickHint" xml:space="preserve">
+    <value>Motive zum Behalten anklicken</value>
+  </data>
+  <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
+    <value>Motive nicht wählbar</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma-Key</value>
   </data>
@@ -476,6 +560,24 @@
   <data name="DelayAnimationEffect_RandomSeed" xml:space="preserve">
     <value>Zufalls-Seed</value>
   </data>
+  <data name="DelayAnimationEffect_Chart_Characters" xml:space="preserve">
+    <value>{0} Zeichen</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Words" xml:space="preserve">
+    <value>{0} Wörter</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Lines" xml:space="preserve">
+    <value>{0} Zeilen</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_Parts" xml:space="preserve">
+    <value>{0} Teile</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_LastStart" xml:space="preserve">
+    <value>Das letzte beginnt nach {0} s</value>
+  </data>
+  <data name="DelayAnimationEffect_Chart_ToolTip" xml:space="preserve">
+    <value>Ziehen, um die Verzögerung zu ändern</value>
+  </data>
   <data name="DelayAnimationOrder_Forward" xml:space="preserve">
     <value>Vorwärts</value>
   </data>
@@ -577,6 +679,21 @@
   </data>
   <data name="Drawable_AlignmentY" xml:space="preserve">
     <value>Ausrichtung Y</value>
+  </data>
+  <data name="FrameFit" xml:space="preserve">
+    <value>Anpassung</value>
+  </data>
+  <data name="FrameFit_Description" xml:space="preserve">
+    <value>Wie groß das Bild im Frame ist. Eine Skalierung von 100 % entspricht dieser Größe.</value>
+  </data>
+  <data name="FrameFit_Fit_Description" xml:space="preserve">
+    <value>Skaliert so, dass das ganze Bild zu sehen ist. Der übrige Platz bleibt leer.</value>
+  </data>
+  <data name="FrameFit_Fill_Description" xml:space="preserve">
+    <value>Skaliert so, dass der ganze Frame ausgefüllt ist. Was darüber hinausragt, wird abgeschnitten.</value>
+  </data>
+  <data name="FrameFit_None_Description" xml:space="preserve">
+    <value>Zeigt das Bild in seiner eigenen Pixelgröße.</value>
   </data>
   <data name="Drawable_BlendMode" xml:space="preserve">
     <value>Mischmodus</value>
@@ -710,6 +827,12 @@
   <data name="HighContrast_InvertStyle" xml:space="preserve">
     <value>Invertierungsstil</value>
   </data>
+  <data name="HighContrastInvertStyle_InvertBrightness" xml:space="preserve">
+    <value>Helligkeit</value>
+  </data>
+  <data name="HighContrastInvertStyle_InvertLightness" xml:space="preserve">
+    <value>HSL-Helligkeit</value>
+  </data>
   <data name="HueRotate" xml:space="preserve">
     <value>Farbton drehen</value>
   </data>
@@ -790,6 +913,18 @@
   </data>
   <data name="ParticleEmitter_EmitterShape" xml:space="preserve">
     <value>Emitterform</value>
+  </data>
+  <data name="EmitterShape_Point" xml:space="preserve">
+    <value>Punkt</value>
+  </data>
+  <data name="EmitterShape_Line" xml:space="preserve">
+    <value>Linie</value>
+  </data>
+  <data name="EmitterShape_Circle" xml:space="preserve">
+    <value>Kreis</value>
+  </data>
+  <data name="EmitterShape_Box" xml:space="preserve">
+    <value>Rechteck</value>
   </data>
   <data name="ParticleEmitter_EmitterWidth" xml:space="preserve">
     <value>Emitterbreite</value>
@@ -1097,20 +1232,368 @@
   <data name="TextBlock" xml:space="preserve">
     <value>Text</value>
   </data>
+  <data name="TextBlock_FontVariations" xml:space="preserve">
+    <value>Schriftachsen</value>
+  </data>
+  <data name="TextBlock_FontFeatures" xml:space="preserve">
+    <value>OpenType-Funktionen</value>
+  </data>
+  <data name="FontVariation" xml:space="preserve">
+    <value>Schriftachse</value>
+  </data>
+  <data name="FontVariation_Axis" xml:space="preserve">
+    <value>Achse</value>
+  </data>
+  <data name="FontVariation_Value" xml:space="preserve">
+    <value>Wert</value>
+  </data>
+  <data name="FontAxis_Width" xml:space="preserve">
+    <value>Breite</value>
+  </data>
+  <data name="FontAxis_Slant" xml:space="preserve">
+    <value>Neigung</value>
+  </data>
+  <data name="FontAxis_Italic" xml:space="preserve">
+    <value>Kursiv</value>
+  </data>
+  <data name="FontAxis_OpticalSize" xml:space="preserve">
+    <value>Optische Größe</value>
+  </data>
+  <data name="FontAxis_Other" xml:space="preserve">
+    <value>Weitere Achsen</value>
+  </data>
+  <data name="FontFeatureGroup_Spacing" xml:space="preserve">
+    <value>Abstände</value>
+  </data>
+  <data name="FontFeatureGroup_Numbers" xml:space="preserve">
+    <value>Ziffern</value>
+  </data>
+  <data name="FontFeatureGroup_LetterCase" xml:space="preserve">
+    <value>Groß- und Kleinschreibung</value>
+  </data>
+  <data name="FontFeatureGroup_Ligatures" xml:space="preserve">
+    <value>Ligaturen</value>
+  </data>
+  <data name="FontFeatureGroup_Forms" xml:space="preserve">
+    <value>Buchstabenformen</value>
+  </data>
+  <data name="FontFeatureGroup_StylisticSets" xml:space="preserve">
+    <value>Formatsätze</value>
+  </data>
+  <data name="FontFeatureGroup_CharacterVariants" xml:space="preserve">
+    <value>Zeichenvarianten</value>
+  </data>
+  <data name="FontFeatureGroup_Other" xml:space="preserve">
+    <value>Sonstiges</value>
+  </data>
+  <data name="FontFeature_StylisticSetFormat" xml:space="preserve">
+    <value>Satz {0}</value>
+  </data>
+  <data name="FontFeature_CharacterVariantFormat" xml:space="preserve">
+    <value>Variante {0}</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics" xml:space="preserve">
+    <value>Proportionale Metrik</value>
+  </data>
+  <data name="FontFeature_ProportionalMetrics_Description" xml:space="preserve">
+    <value>Setzt japanische Zeichen so eng, wie es ihre Formen zulassen.</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation" xml:space="preserve">
+    <value>Halbbreite Interpunktion</value>
+  </data>
+  <data name="FontFeature_HalfWidthPunctuation_Description" xml:space="preserve">
+    <value>Entfernt den Raum um Klammern und Satzzeichen.</value>
+  </data>
+  <data name="FontFeature_Kerning" xml:space="preserve">
+    <value>Kerning</value>
+  </data>
+  <data name="FontFeature_Kerning_Description" xml:space="preserve">
+    <value>Passt den Abstand zwischen Buchstabenpaaren wie A und V an.</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing" xml:space="preserve">
+    <value>Versalabstände</value>
+  </data>
+  <data name="FontFeature_CapitalSpacing_Description" xml:space="preserve">
+    <value>Vergrößert den Buchstabenabstand in Text, der nur aus Großbuchstaben besteht.</value>
+  </data>
+  <data name="FontFeature_ProportionalKana" xml:space="preserve">
+    <value>Proportionale Kana</value>
+  </data>
+  <data name="FontFeature_ProportionalKana_Description" xml:space="preserve">
+    <value>Verwendet Kana, deren Breite sich nach ihrer Form richtet.</value>
+  </data>
+  <data name="FontFeature_TabularFigures" xml:space="preserve">
+    <value>Tabellenziffern</value>
+  </data>
+  <data name="FontFeature_TabularFigures_Description" xml:space="preserve">
+    <value>Gibt jeder Ziffer dieselbe Breite, damit ein Zähler nicht wackelt.</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures" xml:space="preserve">
+    <value>Proportionale Ziffern</value>
+  </data>
+  <data name="FontFeature_ProportionalFigures_Description" xml:space="preserve">
+    <value>Gibt jeder Ziffer die Breite ihrer Form.</value>
+  </data>
+  <data name="FontFeature_LiningFigures" xml:space="preserve">
+    <value>Versalziffern</value>
+  </data>
+  <data name="FontFeature_LiningFigures_Description" xml:space="preserve">
+    <value>Macht alle Ziffern so hoch wie Großbuchstaben.</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures" xml:space="preserve">
+    <value>Mediävalziffern</value>
+  </data>
+  <data name="FontFeature_OldStyleFigures_Description" xml:space="preserve">
+    <value>Gibt Ziffern Höhen wie bei Kleinbuchstaben.</value>
+  </data>
+  <data name="FontFeature_SlashedZero" xml:space="preserve">
+    <value>Durchgestrichene Null</value>
+  </data>
+  <data name="FontFeature_SlashedZero_Description" xml:space="preserve">
+    <value>Setzt einen Schrägstrich oder Punkt in die Null, um sie vom Buchstaben O zu unterscheiden.</value>
+  </data>
+  <data name="FontFeature_Fractions" xml:space="preserve">
+    <value>Brüche</value>
+  </data>
+  <data name="FontFeature_Fractions_Description" xml:space="preserve">
+    <value>Stellt Zahlen um einen Schrägstrich als Bruch dar, zum Beispiel 1/2.</value>
+  </data>
+  <data name="FontFeature_Ordinals" xml:space="preserve">
+    <value>Ordinalzeichen</value>
+  </data>
+  <data name="FontFeature_Ordinals_Description" xml:space="preserve">
+    <value>Stellt die Buchstaben nach einer Zahl hoch, wie in 1st.</value>
+  </data>
+  <data name="FontFeature_Superscript" xml:space="preserve">
+    <value>Hochgestellt</value>
+  </data>
+  <data name="FontFeature_Superscript_Description" xml:space="preserve">
+    <value>Verwendet kleine Zeichen oberhalb der Zeile, wie in x².</value>
+  </data>
+  <data name="FontFeature_Subscript" xml:space="preserve">
+    <value>Tiefgestellt</value>
+  </data>
+  <data name="FontFeature_Subscript_Description" xml:space="preserve">
+    <value>Verwendet kleine Zeichen unterhalb der Zeile, wie in H₂O.</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors" xml:space="preserve">
+    <value>Wissenschaftlich tiefgestellte Ziffern</value>
+  </data>
+  <data name="FontFeature_ScientificInferiors_Description" xml:space="preserve">
+    <value>Verwendet tiefer stehende und kleinere Zeichen für chemische und mathematische Schreibweisen.</value>
+  </data>
+  <data name="FontFeature_SmallCaps" xml:space="preserve">
+    <value>Kapitälchen</value>
+  </data>
+  <data name="FontFeature_SmallCaps_Description" xml:space="preserve">
+    <value>Stellt Kleinbuchstaben als Kapitälchen dar.</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps" xml:space="preserve">
+    <value>Großbuchstaben als Kapitälchen</value>
+  </data>
+  <data name="FontFeature_CapitalsToSmallCaps_Description" xml:space="preserve">
+    <value>Stellt Großbuchstaben als Kapitälchen dar.</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms" xml:space="preserve">
+    <value>Versalsensitive Formen</value>
+  </data>
+  <data name="FontFeature_CaseSensitiveForms_Description" xml:space="preserve">
+    <value>Rückt Zeichen wie Bindestriche und Klammern auf die Höhe der Großbuchstaben.</value>
+  </data>
+  <data name="FontFeature_StandardLigatures" xml:space="preserve">
+    <value>Standardligaturen</value>
+  </data>
+  <data name="FontFeature_StandardLigatures_Description" xml:space="preserve">
+    <value>Verbindet Buchstaben wie f und i zu einer Form.</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures" xml:space="preserve">
+    <value>Bedingte Ligaturen</value>
+  </data>
+  <data name="FontFeature_DiscretionaryLigatures_Description" xml:space="preserve">
+    <value>Verbindet zur Zierde weitere Buchstaben, etwa c und t.</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates" xml:space="preserve">
+    <value>Kontextbedingte Varianten</value>
+  </data>
+  <data name="FontFeature_ContextualAlternates_Description" xml:space="preserve">
+    <value>Passt Buchstaben an ihre Nachbarzeichen an.</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates" xml:space="preserve">
+    <value>Stilistische Varianten</value>
+  </data>
+  <data name="FontFeature_StylisticAlternates_Description" xml:space="preserve">
+    <value>Verwendet andere Gestaltungen, die die Schrift für manche Buchstaben bietet.</value>
+  </data>
+  <data name="FontFeature_Swash" xml:space="preserve">
+    <value>Schwungschrift</value>
+  </data>
+  <data name="FontFeature_Swash_Description" xml:space="preserve">
+    <value>Verwendet Buchstaben mit langen Zierstrichen.</value>
+  </data>
+  <data name="FontFeature_Titling" xml:space="preserve">
+    <value>Titelschriftvarianten</value>
+  </data>
+  <data name="FontFeature_Titling_Description" xml:space="preserve">
+    <value>Verwendet Großbuchstaben, die für große Schriftgrade gezeichnet sind.</value>
+  </data>
+  <data name="FontFeature_HistoricalForms" xml:space="preserve">
+    <value>Historische Formen</value>
+  </data>
+  <data name="FontFeature_HistoricalForms_Description" xml:space="preserve">
+    <value>Verwendet frühere Buchstabenformen wie das lange s.</value>
+  </data>
+  <data name="FontFeature_Italics" xml:space="preserve">
+    <value>Kursive Lateinbuchstaben</value>
+  </data>
+  <data name="FontFeature_Italics_Description" xml:space="preserve">
+    <value>Stellt lateinische Buchstaben kursiv dar.</value>
+  </data>
+  <data name="FontFeature_KanaForDirection" xml:space="preserve">
+    <value>Kana für horizontal oder vertikal</value>
+  </data>
+  <data name="FontFeature_KanaForDirection_Description" xml:space="preserve">
+    <value>Verwendet Kana, die für die Schreibrichtung gezeichnet sind.</value>
+  </data>
+  <data name="FontFeature_RubyForms" xml:space="preserve">
+    <value>Ruby-Formen</value>
+  </data>
+  <data name="FontFeature_RubyForms_Description" xml:space="preserve">
+    <value>Verwendet Kana, die für das Lesen in kleiner Größe gezeichnet sind.</value>
+  </data>
+  <data name="FontFeature_FullWidthForms" xml:space="preserve">
+    <value>Formen mit voller Breite</value>
+  </data>
+  <data name="FontFeature_FullWidthForms_Description" xml:space="preserve">
+    <value>Gibt Buchstaben und Ziffern die Breite eines Kanji.</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms" xml:space="preserve">
+    <value>Formen mit halber Breite</value>
+  </data>
+  <data name="FontFeature_HalfWidthForms_Description" xml:space="preserve">
+    <value>Gibt Zeichen die halbe Breite eines Kanji.</value>
+  </data>
+  <data name="FontFeature_ProportionalForms" xml:space="preserve">
+    <value>Proportionale Formen</value>
+  </data>
+  <data name="FontFeature_ProportionalForms_Description" xml:space="preserve">
+    <value>Gibt Zeichen die Breite ihrer Form.</value>
+  </data>
+  <data name="FontFeature_TraditionalForms" xml:space="preserve">
+    <value>Traditionelle Formen</value>
+  </data>
+  <data name="FontFeature_TraditionalForms_Description" xml:space="preserve">
+    <value>Stellt Kanji in ihrer traditionellen Form dar, etwa 國 statt 国.</value>
+  </data>
+  <data name="FontFeature_ExpertForms" xml:space="preserve">
+    <value>Expertenformen</value>
+  </data>
+  <data name="FontFeature_ExpertForms_Description" xml:space="preserve">
+    <value>Verwendet weniger gebräuchliche Formen von Kanji.</value>
+  </data>
+  <data name="FontFeature_NlcForms" xml:space="preserve">
+    <value>Druck-Standardformen</value>
+  </data>
+  <data name="FontFeature_NlcForms_Description" xml:space="preserve">
+    <value>Stellt Kanji so dar, wie sie der Nationale Sprachrat Japans im Jahr 2000 für den Druck festgelegt hat.</value>
+  </data>
+  <data name="FontFeature_Jis78Forms" xml:space="preserve">
+    <value>JIS78-Formen</value>
+  </data>
+  <data name="FontFeature_Jis78Forms_Description" xml:space="preserve">
+    <value>Stellt Kanji wie in der japanischen Norm von 1978 dar.</value>
+  </data>
+  <data name="FontFeature_Jis83Forms" xml:space="preserve">
+    <value>JIS83-Formen</value>
+  </data>
+  <data name="FontFeature_Jis83Forms_Description" xml:space="preserve">
+    <value>Stellt Kanji wie in der japanischen Norm von 1983 dar.</value>
+  </data>
+  <data name="FontFeature_Jis90Forms" xml:space="preserve">
+    <value>JIS90-Formen</value>
+  </data>
+  <data name="FontFeature_Jis90Forms_Description" xml:space="preserve">
+    <value>Stellt Kanji wie in der japanischen Norm von 1990 dar.</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms" xml:space="preserve">
+    <value>JIS2004-Formen</value>
+  </data>
+  <data name="FontFeature_Jis2004Forms_Description" xml:space="preserve">
+    <value>Stellt Kanji wie in der japanischen Norm von 2004 dar.</value>
+  </data>
+  <data name="TextBlock_Wrapping" xml:space="preserve">
+    <value>Umbruch</value>
+  </data>
+  <data name="TextBlock_MaxLines" xml:space="preserve">
+    <value>Max. Zeilen</value>
+  </data>
+  <data name="TextWrapping_None" xml:space="preserve">
+    <value>Keiner</value>
+  </data>
+  <data name="TextWrapping_None_Description" xml:space="preserve">
+    <value>Beginnt nur an den Zeilenumbrüchen des Textes eine neue Zeile.</value>
+  </data>
+  <data name="TextWrapping_Wrap" xml:space="preserve">
+    <value>Umbrechen</value>
+  </data>
+  <data name="TextWrapping_Wrap_Description" xml:space="preserve">
+    <value>Beginnt auch am Rand des Rahmens eine neue Zeile. Die Buchstaben behalten ihre Größe.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox" xml:space="preserve">
+    <value>In Rahmen einpassen</value>
+  </data>
+  <data name="TextWrapping_ShrinkToBox_Description" xml:space="preserve">
+    <value>Bricht den Text um und verkleinert die Buchstaben, bis alles in den Rahmen passt.</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines" xml:space="preserve">
+    <value>In Zeilen einpassen</value>
+  </data>
+  <data name="TextWrapping_ShrinkToLines_Description" xml:space="preserve">
+    <value>Bricht den Text um und verkleinert die Buchstaben, bis er höchstens die maximale Zeilenzahl hat.</value>
+  </data>
+  <data name="TextBlock_LetterSpacing" xml:space="preserve">
+    <value>Zeichenabstand</value>
+  </data>
+  <data name="TextBlock_LetterSpacing_Description" xml:space="preserve">
+    <value>Abstand zwischen den Zeichen in Prozent der Textgröße.</value>
+  </data>
+  <data name="TextBlock_LineSpacing" xml:space="preserve">
+    <value>Zeilenabstand</value>
+  </data>
+  <data name="TextBlock_LineSpacing_Description" xml:space="preserve">
+    <value>Abstand zwischen den Zeilen in Prozent der Zeilenhöhe.</value>
+  </data>
+  <data name="TextBlock_Ruby" xml:space="preserve">
+    <value>Ruby</value>
+  </data>
+  <data name="TextBlock_AddRuby" xml:space="preserve">
+    <value>Ruby hinzufügen…</value>
+  </data>
+  <data name="TextBlock_ChangeRuby" xml:space="preserve">
+    <value>Ruby ändern…</value>
+  </data>
+  <data name="TextBlock_RemoveRuby" xml:space="preserve">
+    <value>Ruby entfernen</value>
+  </data>
   <data name="TextBlock_FontFamily" xml:space="preserve">
     <value>Schriftfamilie</value>
   </data>
   <data name="TextBlock_FontStyle" xml:space="preserve">
     <value>Schriftstil</value>
   </data>
+  <data name="FontStyle_Normal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="FontStyle_Italic" xml:space="preserve">
+    <value>Kursiv</value>
+  </data>
+  <data name="FontStyle_Oblique" xml:space="preserve">
+    <value>Schräg</value>
+  </data>
   <data name="TextBlock_FontWeight" xml:space="preserve">
     <value>Schriftstärke</value>
   </data>
   <data name="TextBlock_Size" xml:space="preserve">
     <value>Größe</value>
-  </data>
-  <data name="TextBlock_Spacing" xml:space="preserve">
-    <value>Zeichenabstand</value>
   </data>
   <data name="TextBlock_SplitByCharacters" xml:space="preserve">
     <value>Nach Zeichen aufteilen</value>
@@ -1233,7 +1716,13 @@
     <value>Ellipse</value>
   </data>
   <data name="Geometry_FillType" xml:space="preserve">
-    <value>Füllart</value>
+    <value>Füllregel</value>
+  </data>
+  <data name="PathFillType_Winding" xml:space="preserve">
+    <value>Nicht-Null</value>
+  </data>
+  <data name="PathFillType_EvenOdd" xml:space="preserve">
+    <value>Gerade-Ungerade</value>
   </data>
   <data name="GradientBrush_GradientStops" xml:space="preserve">
     <value>Stopps</value>
@@ -2024,6 +2513,12 @@
   <data name="TransformOrigin" xml:space="preserve">
     <value>Transformationsursprung</value>
   </data>
+  <data name="RelativeUnit_Relative" xml:space="preserve">
+    <value>Relativ</value>
+  </data>
+  <data name="RelativeUnit_Absolute" xml:space="preserve">
+    <value>Absolut</value>
+  </data>
   <data name="Width" xml:space="preserve">
     <value>Breite</value>
   </data>
@@ -2065,6 +2560,15 @@
   </data>
   <data name="AudioVisualizer_FrequencyScale" xml:space="preserve">
     <value>Frequenzskala</value>
+  </data>
+  <data name="FrequencyScale_Linear" xml:space="preserve">
+    <value>Linear</value>
+  </data>
+  <data name="FrequencyScale_Logarithmic" xml:space="preserve">
+    <value>Logarithmisch</value>
+  </data>
+  <data name="FrequencyScale_Mel" xml:space="preserve">
+    <value>Mel</value>
   </data>
   <data name="AudioVisualizer_FloorDb" xml:space="preserve">
     <value>Grundrauschen (dB)</value>
@@ -2117,6 +2621,12 @@
   <data name="SpectrumShape_Direction" xml:space="preserve">
     <value>Richtung</value>
   </data>
+  <data name="RadialSpectrumDirection_Outward" xml:space="preserve">
+    <value>Nach außen</value>
+  </data>
+  <data name="RadialSpectrumDirection_Inward" xml:space="preserve">
+    <value>Nach innen</value>
+  </data>
   <data name="WaveformShape_MinMaxBar" xml:space="preserve">
     <value>MinMax-Balken</value>
   </data>
@@ -2155,6 +2665,9 @@
   </data>
   <data name="WaveformShape_DotMode" xml:space="preserve">
     <value>Punktmodus</value>
+  </data>
+  <data name="DotsWaveformMode_MinMax" xml:space="preserve">
+    <value>Oben und unten</value>
   </data>
   <data name="TransformEffect_ApplyToTarget" xml:space="preserve">
     <value>Auf Ziel anwenden</value>
@@ -2896,6 +3409,9 @@
   </data>
   <data name="ColorKey_LibraryDescription" xml:space="preserve">
     <value>Macht Pixel nahe einer gewählten Farbe transparent (Keying, Color-Key, Farbmatte / keying, color key, color matte).</value>
+  </data>
+  <data name="BackgroundRemoval_LibraryDescription" xml:space="preserve">
+    <value>Behält Personen und Objekte und macht den Hintergrund transparent, ohne Greenscreen (Freistellen, Matting, Rotoskopie / cut out, remove background, matting, rotoscope).</value>
   </data>
   <data name="LumaKey_LibraryDescription" xml:space="preserve">
     <value>Macht Teile des Bildes je nach Helligkeit transparent (Keying, Luma-Key, Luma-Matte / keying, luminance key, luma matte).</value>

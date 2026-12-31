@@ -5,16 +5,37 @@
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:local="using:Beutl.Views.Export"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:sty="using:FluentAvalonia.Styling"
              xmlns:vm="using:Beutl.ViewModels.Export"
              d:DesignHeight="32"
              d:DesignWidth="160"
              x:CompileBindings="True"
              x:DataType="vm:ExportPanelViewModel"
              mc:Ignorable="d">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="ExportButtonForeground" Color="White" />
+                    <SolidColorBrush x:Key="ExportButtonRunningBackground" Color="#1D4FBF" />
+                    <SolidColorBrush x:Key="ExportButtonCompletedBackground" Color="#1F7A48" />
+                    <SolidColorBrush x:Key="ExportButtonFailedBackground" Color="#A8323A" />
+                </ResourceDictionary>
+                <!--  FluentAvalonia's accent fill has the color of the window here. The icon and the text tell the states apart.  -->
+                <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+                    <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ExportButtonForeground" Color="{DynamicResource SystemColorHighlightTextColor}" />
+                    <SolidColorBrush x:Key="ExportButtonRunningBackground" Color="{DynamicResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ExportButtonCompletedBackground" Color="{DynamicResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="ExportButtonFailedBackground" Color="{DynamicResource SystemColorHighlightColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="Button#button">
-            <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource ExportButtonForeground}" />
             <Setter Property="Transitions">
                 <Transitions>
                     <BrushTransition Property="Background" Duration="0:0:0.2" />
@@ -25,13 +46,13 @@
             <Setter Property="Opacity" Value="0.9" />
         </Style>
         <Style Selector="Button#button.running">
-            <Setter Property="Background" Value="#1D4FBF" />
+            <Setter Property="Background" Value="{DynamicResource ExportButtonRunningBackground}" />
         </Style>
         <Style Selector="Button#button.completed">
-            <Setter Property="Background" Value="#1F7A48" />
+            <Setter Property="Background" Value="{DynamicResource ExportButtonCompletedBackground}" />
         </Style>
         <Style Selector="Button#button.failed">
-            <Setter Property="Background" Value="#A8323A" />
+            <Setter Property="Background" Value="{DynamicResource ExportButtonFailedBackground}" />
         </Style>
     </UserControl.Styles>
     <Button x:Name="button"
@@ -46,17 +67,19 @@
         <StackPanel Margin="12,0" Orientation="Horizontal" Spacing="6">
             <Panel Width="16" Height="16" VerticalAlignment="Center">
                 <icons:FluentIcon FontSize="16"
-                                  Foreground="White"
+                                  Foreground="{Binding #button.Foreground}"
                                   Icon="ArrowExport"
                                   IsVisible="{Binding IsIdle.Value}" />
-                <local:ExportProgressRing IsVisible="{Binding IsRunning.Value}" Ratio="{Binding ButtonRatio.Value}" />
+                <local:ExportProgressRing Foreground="{Binding #button.Foreground}"
+                                          IsVisible="{Binding IsRunning.Value}"
+                                          Ratio="{Binding ButtonRatio.Value}" />
                 <icons:FluentIcon FontSize="16"
-                                  Foreground="White"
+                                  Foreground="{Binding #button.Foreground}"
                                   Icon="CheckmarkCircle"
                                   IconVariant="Filled"
                                   IsVisible="{Binding IsCompleted.Value}" />
                 <icons:FluentIcon FontSize="16"
-                                  Foreground="White"
+                                  Foreground="{Binding #button.Foreground}"
                                   Icon="ErrorCircle"
                                   IconVariant="Filled"
                                   IsVisible="{Binding IsFailed.Value}" />

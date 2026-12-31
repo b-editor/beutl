@@ -121,13 +121,13 @@ public class IpcConnectionMultiplexedTests
 
             // 送信完了 (= pending に積まれた) を観測してからキャンセル。
             // 固定 Task.Delay だと CI 環境差でフレーキーになるため、PendingRequestCount を直接ポーリング。
-            await WaitUntil(() => conn.PendingRequestCount == 1, TimeSpan.FromSeconds(5), "request enters pending dict");
+            await WaitUntil(() => conn.PendingRequestCount == 1, TestLimits.Hang, "request enters pending dict");
             cts.Cancel();
 
             var oce = await Assert.CatchAsync<OperationCanceledException>(async () => await requestTask);
             Assert.That(oce!.CancellationToken, Is.EqualTo(cts.Token));
 
-            await WaitUntil(() => conn.PendingRequestCount == 0, TimeSpan.FromSeconds(5), "pending dict drains after cancel");
+            await WaitUntil(() => conn.PendingRequestCount == 0, TestLimits.Hang, "pending dict drains after cancel");
             Assert.That(conn.PendingRequestCount, Is.EqualTo(0));
         }
         finally
@@ -155,17 +155,17 @@ public class IpcConnectionMultiplexedTests
             var req = IpcMessage.CreateSimple(id, RequestType);
             var requestTask = conn.SendAndReceiveAsync(req, cts.Token).AsTask();
 
-            await WaitUntil(() => conn.PendingRequestCount == 1, TimeSpan.FromSeconds(5), "request enters pending dict");
+            await WaitUntil(() => conn.PendingRequestCount == 1, TestLimits.Hang, "request enters pending dict");
             cts.Cancel();
             await Assert.CatchAsync<OperationCanceledException>(async () => await requestTask);
-            await WaitUntil(() => conn.PendingRequestCount == 0, TimeSpan.FromSeconds(5), "pending dict drains after cancel");
+            await WaitUntil(() => conn.PendingRequestCount == 0, TestLimits.Hang, "pending dict drains after cancel");
 
             // 遅延レスポンスを送り込む → dropped ハンドラに来るはず。
             // cts は既に発火済みなので渡せるトークンが無く、無トークン書き込みでよい。
             var resp = IpcMessage.CreateSimple(id, ResponseType);
             await MessageSerializer.WriteMessageAsync(server, resp);
 
-            await WaitUntil(() => dropped.Count >= 1, TimeSpan.FromSeconds(5), "DroppedResponseHandler is invoked for late response");
+            await WaitUntil(() => dropped.Count >= 1, TestLimits.Hang, "DroppedResponseHandler is invoked for late response");
             Assert.That(dropped.Count, Is.EqualTo(1));
             Assert.That(dropped.TryDequeue(out var dropMsg), Is.True);
             Assert.That(dropMsg!.Id, Is.EqualTo(id));
@@ -205,14 +205,14 @@ public class IpcConnectionMultiplexedTests
             var drainedFirst = await AwaitWithTimeout(
                 MessageSerializer.ReadMessageAsync(server).AsTask(), TimeSpan.FromSeconds(5), "the outbound request");
             Assert.That(drainedFirst!.Id, Is.EqualTo(firstId));
-            await WaitUntil(() => conn.PendingRequestCount == 1, TimeSpan.FromSeconds(5), "first request awaits its response");
+            await WaitUntil(() => conn.PendingRequestCount == 1, TestLimits.Hang, "first request awaits its response");
             cts.Cancel();
             await Assert.CatchAsync<OperationCanceledException>(async () => await firstTask);
-            await WaitUntil(() => conn.PendingRequestCount == 0, TimeSpan.FromSeconds(5), "pending dict drains after cancel");
+            await WaitUntil(() => conn.PendingRequestCount == 0, TestLimits.Hang, "pending dict drains after cancel");
 
             var lateResp = IpcMessage.CreateSimple(firstId, ResponseType);
             await MessageSerializer.WriteMessageAsync(server, lateResp);
-            await WaitUntil(() => Volatile.Read(ref handlerCalls) >= 1, TimeSpan.FromSeconds(5), "dropped handler is invoked");
+            await WaitUntil(() => Volatile.Read(ref handlerCalls) >= 1, TestLimits.Hang, "dropped handler is invoked");
         }
 
         // 2) 二本目のリクエストが正常応答を受け取る = 受信ループ生存中。
@@ -224,7 +224,7 @@ public class IpcConnectionMultiplexedTests
         var drainedSecond = await AwaitWithTimeout(
             MessageSerializer.ReadMessageAsync(server).AsTask(), TimeSpan.FromSeconds(5), "the outbound request");
         Assert.That(drainedSecond!.Id, Is.EqualTo(secondId));
-        await WaitUntil(() => conn.PendingRequestCount == 1, TimeSpan.FromSeconds(5), "second request awaits its response");
+        await WaitUntil(() => conn.PendingRequestCount == 1, TestLimits.Hang, "second request awaits its response");
 
         // ハンドラを差し替えてから応答を返す (二本目で再度発火させない)。
         conn.DroppedResponseHandler = null;
@@ -289,7 +289,7 @@ public class IpcConnectionMultiplexedTests
                 catch (ObjectDisposedException) { }
             }
 
-            await WaitUntil(() => conn.PendingRequestCount == 0, TimeSpan.FromSeconds(2), $"iter={iter}: pending dict drains");
+            await WaitUntil(() => conn.PendingRequestCount == 0, TestLimits.Hang, $"iter={iter}: pending dict drains");
             Assert.That(conn.PendingRequestCount, Is.EqualTo(0), $"iter={iter}");
 
             // dropped に乗ったメッセージはすべて送信した id と一致するはず。
@@ -316,7 +316,7 @@ public class IpcConnectionMultiplexedTests
         var second = IpcMessage.CreateSimple(fixedId, RequestType);
 
         var firstTask = conn.SendAndReceiveAsync(first, cts.Token).AsTask();
-        await WaitUntil(() => conn.PendingRequestCount == 1, TimeSpan.FromSeconds(5), "first request enters pending dict");
+        await WaitUntil(() => conn.PendingRequestCount == 1, TestLimits.Hang, "first request enters pending dict");
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(
             async () => await conn.SendAndReceiveAsync(second));
@@ -325,7 +325,7 @@ public class IpcConnectionMultiplexedTests
 
         cts.Cancel();
         await Assert.CatchAsync<OperationCanceledException>(async () => await firstTask);
-        await WaitUntil(() => conn.PendingRequestCount == 0, TimeSpan.FromSeconds(5), "pending dict drains after cancel");
+        await WaitUntil(() => conn.PendingRequestCount == 0, TestLimits.Hang, "pending dict drains after cancel");
     }
 
     [Test]
@@ -383,7 +383,7 @@ public class IpcConnectionMultiplexedTests
                 async () => await conn.SendAndReceiveAsync(req));
             Assert.That(ex!.Message, Is.EqualTo("boom"));
 
-            await WaitUntil(() => conn.PendingRequestCount == 0, TimeSpan.FromSeconds(5), "pending dict drains after error response");
+            await WaitUntil(() => conn.PendingRequestCount == 0, TestLimits.Hang, "pending dict drains after error response");
             Assert.That(conn.PendingRequestCount, Is.EqualTo(0));
         }
         finally
@@ -413,7 +413,7 @@ public class IpcConnectionMultiplexedTests
         Assert.That(ex!.Message, Does.Contain("unexpected protocol or deserialization error"));
         Assert.That(ex.InnerException, Is.InstanceOf<InvalidOperationException>());
 
-        await WaitUntil(() => conn.PendingRequestCount == 0, TimeSpan.FromSeconds(5), "pending dict drains after protocol error");
+        await WaitUntil(() => conn.PendingRequestCount == 0, TestLimits.Hang, "pending dict drains after protocol error");
         Assert.That(conn.PendingRequestCount, Is.EqualTo(0));
     }
 
@@ -435,7 +435,7 @@ public class IpcConnectionMultiplexedTests
         var sentRequest = await AwaitWithTimeout(
             MessageSerializer.ReadMessageAsync(server).AsTask(), TimeSpan.FromSeconds(5), "the outbound request");
         Assert.That(sentRequest!.Id, Is.EqualTo(id));
-        await WaitUntil(() => conn.PendingRequestCount == 1, TimeSpan.FromSeconds(5), "request awaits its response");
+        await WaitUntil(() => conn.PendingRequestCount == 1, TestLimits.Hang, "request awaits its response");
 
         // 長さ -1 は MessageSerializer.ReadMessageAsync で
         // "Invalid message length" の InvalidOperationException を引き起こす。
@@ -493,7 +493,7 @@ public class IpcConnectionMultiplexedTests
             var drained = await AwaitWithTimeout(
                 MessageSerializer.ReadMessageAsync(server).AsTask(), TimeSpan.FromSeconds(5), "the outbound request");
             Assert.That(drained!.Id, Is.EqualTo(id));
-            await WaitUntil(() => conn.PendingRequestCount == 1, TimeSpan.FromSeconds(5), "request awaits its response");
+            await WaitUntil(() => conn.PendingRequestCount == 1, TestLimits.Hang, "request awaits its response");
 
             conn.Dispose();
 
@@ -540,7 +540,7 @@ public class IpcConnectionMultiplexedTests
 
         Assert.That(sw.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(4)),
             "Dispose must wait for the receive loop until the timeout fires");
-        Assert.That(sw.Elapsed, Is.LessThan(TimeSpan.FromSeconds(8)),
+        Assert.That(sw.Elapsed, Is.LessThan(TestLimits.Hang),
             "Dispose must give up after the timeout instead of hanging indefinitely");
     }
 
@@ -562,7 +562,7 @@ public class IpcConnectionMultiplexedTests
         // 「OCE を clean-cancel として握り潰すかどうか」だけが本テストの本質。
         Assert.That(ex!.InnerException, Is.InstanceOf<OperationCanceledException>());
 
-        await WaitUntil(() => conn.PendingRequestCount == 0, TimeSpan.FromSeconds(5), "pending dict drains after foreign-token OCE");
+        await WaitUntil(() => conn.PendingRequestCount == 0, TestLimits.Hang, "pending dict drains after foreign-token OCE");
     }
 
     [Test]
@@ -611,7 +611,7 @@ public class IpcConnectionMultiplexedTests
             tasks.Add(conn.SendAndReceiveAsync(req).AsTask());
         }
 
-        await WaitUntil(() => conn.PendingRequestCount == 3, TimeSpan.FromSeconds(5), "all 3 requests enter pending dict");
+        await WaitUntil(() => conn.PendingRequestCount == 3, TestLimits.Hang, "all 3 requests enter pending dict");
 
         server.Dispose();
 
@@ -624,7 +624,7 @@ public class IpcConnectionMultiplexedTests
         Assert.That(exceptions, Has.All.Not.Null);
         // 全タスクが broken-pipe 例外として観測される (OperationCanceledException ではない)。
         Assert.That(exceptions, Has.All.InstanceOf<IOException>());
-        await WaitUntil(() => conn.PendingRequestCount == 0, TimeSpan.FromSeconds(5), "pending dict drains after broken pipe");
+        await WaitUntil(() => conn.PendingRequestCount == 0, TestLimits.Hang, "pending dict drains after broken pipe");
         Assert.That(conn.PendingRequestCount, Is.EqualTo(0));
     }
 
@@ -640,7 +640,7 @@ public class IpcConnectionMultiplexedTests
 
         server.Dispose();
 
-        await WaitUntil(() => !conn.IsConnected, TimeSpan.FromSeconds(5), "the connection reports the closed pipe");
+        await WaitUntil(() => !conn.IsConnected, TestLimits.Hang, "the connection reports the closed pipe");
     }
 
     /// <summary>

@@ -3,8 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Avalonia.Rendering;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
@@ -25,6 +27,8 @@ internal interface ICompactClip
     IPen RestBorderPen { get; }
 
     bool HasFlowInputWarning { get; }
+
+    ElementAgentMark? AgentMark { get; }
 }
 
 // One drawing surface for a run of narrow clips. Selected clips use a separate surface at the same
@@ -89,13 +93,14 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
                 Rect outline = bounds.Deflate(new Thickness(pen.Thickness / 2, 1 + (pen.Thickness / 2)));
                 // The ground of the timeline hides an element below on the same row.
                 if (entry.ShowsMedia)
-                    context.DrawRectangle(groundBrush ??= FindBrush("SolidBackgroundFillColorBaseBrush", Brushes.Black), null, outline, 3, 3);
+                    context.DrawRectangle(groundBrush ??= FindBrush("SurfacePanelBrush", Brushes.Black), null, outline, 3, 3);
                 context.DrawRectangle(entry.FillBrush, pen, outline, 3, 3);
             }
 
+            if (entry.AgentMark is { } mark) DrawAgentMark(context, mark, bounds, _selected);
             if (entry.HasFlowInputWarning && bounds.Height >= 6)
             {
-                warningBrush ??= FindBrush("SystemFillColorCautionBrush", Brushes.Orange);
+                warningBrush ??= FindBrush("WarningBrush", Brushes.Orange);
                 IBrush outline = entry.FillBrush is ISolidColorBrush fill && ColorGenerator.GetTextColor(fill.Color) == Colors.White
                     ? Brushes.White : Brushes.Black;
                 double width = Math.Min(9, bounds.Width);
@@ -106,12 +111,30 @@ internal sealed class CompactElementLayer : Control, ICustomHitTest
         }
     }
 
+    // As on an ElementView: a ring on what an agent changed last, within that of a selection, and a dot on what it changed before.
+    private static void DrawAgentMark(DrawingContext context, ElementAgentMark mark, Rect bounds, bool isSelected)
+    {
+        if (!mark.IsLatest)
+        {
+            double size = Math.Min(5, Math.Min(bounds.Width, bounds.Height));
+            double top = Math.Min(bounds.Y + 7, bounds.Center.Y - (size / 2));
+            context.FillRectangle(mark.Brush, new Rect(bounds.Center.X - (size / 2), top, size, size), (float)(size / 2));
+        }
+        else if (bounds.Width <= 4)
+            context.FillRectangle(mark.Brush, bounds.Deflate(new Thickness(0, 1)));
+        else
+        {
+            double inset = isSelected && bounds.Width > 8 ? 2 : 1;
+            context.DrawRectangle(null, new ImmutablePen(mark.Brush.ToImmutable(), 2), bounds.Deflate(new Thickness(inset, 1 + inset)), 3, 3);
+        }
+    }
+
     // The brush is looked up on every paint, as a theme can replace it, and the pen is made again only then.
     private Pen GetSelectionPen()
     {
         IBrush brush = FindBrush("TextControlForeground", Brushes.White);
         if (_selectionPen is null || !ReferenceEquals(_selectionPen.Brush, brush))
-            _selectionPen = new Pen(brush, 2);
+            _selectionPen = new Pen(brush);
         return _selectionPen;
     }
 

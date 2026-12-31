@@ -604,7 +604,7 @@ jobs:
       # spent about a minute on every run and produced the same coverage.
       - name: Upload coverage to Codecov
         if: github.event_name != 'merge_group'
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           files: ${{ steps.coverage-reports.outputs.files }}
           disable_search: true

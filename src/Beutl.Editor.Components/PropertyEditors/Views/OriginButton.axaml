@@ -16,7 +16,7 @@
             Theme="{StaticResource TransparentButton}"
             ToolTip.Tip="{Binding Header}">
         <Button.Flyout>
-            <Flyout FlyoutPresenterTheme="{StaticResource PropertyFieldFlyoutPresenter}" Opened="FlyoutOpened" Placement="BottomEdgeAlignedRight">
+            <Flyout Opened="FlyoutOpened" Placement="BottomEdgeAlignedRight">
                 <StackPanel Width="312" Spacing="8">
                     <!--  A click on a place turns the object about it.  -->
                     <UniformGrid x:Name="places"
@@ -31,8 +31,8 @@
         </Button.Flyout>
         <local:OriginGlyph Width="16"
                            Height="16"
-                           Accent="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Accent="{DynamicResource AccentTextBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Origin="{Binding EditValue^}" />
     </Button>
 </UserControl>

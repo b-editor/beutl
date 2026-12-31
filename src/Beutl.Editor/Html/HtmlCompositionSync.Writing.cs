@@ -88,6 +88,8 @@ internal sealed partial class HtmlCompositionSync
             return;
         }
 
+        // As in RunReload: a write can end in a step as well.
+        using IDisposable noOrigin = HistoryOriginScope.Enter(null);
         try
         {
             _host.Invoke(Flush);

@@ -1018,7 +1018,7 @@ public class ElementAddEntryPointTests
                 FAMenuFlyoutItem[] choices = await WaitForTemplateMenuAsync(window);
                 Assert.That(choices.Select(item => item.Text), Does.Contain(savedCaptionTemplate!.Name.Value));
                 HeadlessTestHelpers.Click(choices.Single(item => item.Text == Strings.Subtitle_DefaultTemplate));
-                await paste.WaitAsync(TimeSpan.FromSeconds(5));
+                await paste.WaitAsync(TestLimits.Hang);
             }
             else
             {
@@ -1026,7 +1026,7 @@ public class ElementAddEntryPointTests
                 surface.RaiseEvent(args);
                 Assert.That(args.Handled, Is.True);
                 if (consumption is not null)
-                    await consumption.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+                    await consumption.Completion.WaitAsync(TestLimits.Hang);
                 else
                     await HeadlessTestHelpers.WaitUntilAsync(() => scrolls.Count != 0 || notifications.All.Count != 0);
             }
@@ -1751,7 +1751,7 @@ public class ElementAddEntryPointTests
             await RaiseFileDropAsync(window, view, captions, image);
             await WaitForTemplateMenuAsync(window);
             window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
-            // Long enough for a drop that carried on to reach the scene.
+            // short wait: nothing may happen. Long enough for a drop that carried on to reach the scene.
             for (int attempt = 0; attempt < 20 && editor.Scene.Children.Count == 0; attempt++)
             {
                 await Task.Delay(50);
@@ -1976,7 +1976,7 @@ public class ElementAddEntryPointTests
             using IDisposable? suspension = suspendEditor ? TestShell.Editor.SuspendEditor(editor) : null;
             Assert.That(editor.IsEnabled.Value, Is.EqualTo(!suspendEditor));
             HeadlessTestHelpers.Click(template);
-            await import.WaitAsync(TimeSpan.FromSeconds(10));
+            await import.WaitAsync(TestLimits.Hang);
 
             Assert.That(templateClicked, Is.True);
             storage.Verify(provider => provider.OpenFilePickerAsync(
@@ -2276,7 +2276,7 @@ public class ElementAddEntryPointTests
             }));
             var args = new DragEventArgs(DragDrop.DropEvent, transfer, panel, new AvaPoint(10, 5), KeyModifiers.None);
             panel.RaiseEvent(args);
-            await consumption.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+            await consumption.Completion.WaitAsync(TestLimits.Hang);
 
             string storage = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "resources", "storage");
             string[] copies = Directory.GetFiles(storage, "*", SearchOption.AllDirectories);
@@ -2319,7 +2319,7 @@ public class ElementAddEntryPointTests
             }));
             var args = new DragEventArgs(DragDrop.DropEvent, transfer, panel, new AvaPoint(180, 5), KeyModifiers.None);
             panel.RaiseEvent(args);
-            await consumption.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+            await consumption.Completion.WaitAsync(TestLimits.Hang);
 
             Assert.That(handler.RequestedLayers, Is.EqualTo(new[] { 0, 0 }));
             Assert.That(notifications.All, Has.Count.EqualTo(rejectOne ? 1 : 0));
@@ -2524,6 +2524,29 @@ public class ElementAddEntryPointTests
         finally { window.MouseUp(new AvaPoint(0, 0), MouseButton.Left); window.Close(); HeadlessTestHelpers.Settle(); }
     }
 
+    // The library's button and a drop on the timeline add this way, from handlers that nothing awaits.
+    [Test]
+    public async Task AddingAndSelectingContainsEditorLifecycleCancellation()
+    {
+        var description = new ElementDescription(
+            MediaTime.Zero,
+            MediaTime.FromSeconds(1),
+            0,
+            new ElementSource.EngineObject(() => new RectShape()));
+
+        foreach (Exception failure in new Exception[]
+                 {
+                     new OperationCanceledException(),
+                     new ObjectDisposedException("editor"),
+                 })
+        {
+            var editor = new Mock<IEditorContext>();
+            editor.Setup(context => context.GetService(typeof(IElementAdder))).Returns(new FailingElementAdder(failure));
+
+            Assert.That(await ElementAdding.AddAndSelectAsync(editor.Object, description), Is.False);
+        }
+    }
+
     [Test]
     public async Task PlayerDropContainsEditorLifecycleCancellation()
     {
@@ -2563,11 +2586,11 @@ public class ElementAddEntryPointTests
             new ElementSource.File("pending.png"));
 
         Task drop = view.AddElement(editor, description);
-        await handler.PreflightStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await handler.PreflightStarted.Task.WaitAsync(TestLimits.Hang);
         Assert.That(drop.IsCompleted, Is.False);
 
         await TestShell.Editor.CloseTabItem(tab);
-        await drop.WaitAsync(TimeSpan.FromSeconds(5));
+        await drop.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -2649,7 +2672,7 @@ public class ElementAddEntryPointTests
         try
         {
             target.RaiseEvent(args);
-            return await completion.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            return await completion.Task.WaitAsync(TestLimits.Hang);
         }
         finally
         {

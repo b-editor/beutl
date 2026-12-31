@@ -123,6 +123,12 @@ internal sealed class SceneFileImporter(
             {
                 clips.Add((file, null));
             }
+            else if (IsScene(file))
+            {
+                clips.Add((file, null));
+                // As a video, it can have a sound of its own on the next layer.
+                clipLayerCount = Math.Max(clipLayerCount, 2);
+            }
             else if (MediaFileMatcher.Matches(file, video)
                      && (files.Count == 1 || !MediaFileMatcher.Matches(file, audio) || HoldsVideo(file, decoders)))
             {
@@ -188,6 +194,10 @@ internal sealed class SceneFileImporter(
             FollowsPrevious = true,
         };
     }
+
+    // The file of a scene, which is put on the timeline as the scene of the project that it is.
+    internal static bool IsScene(string file)
+        => string.Equals(Path.GetExtension(file), ".scene", StringComparison.OrdinalIgnoreCase);
 
     internal static bool HasClips(string file)
     {

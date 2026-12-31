@@ -31,4 +31,7 @@ public interface IElementDuplicateService
 public sealed record DuplicateOutcome(bool Success, TimeRange ScrollToRange, int ScrollToZIndex)
 {
     public static readonly DuplicateOutcome Failed = new(false, default, 0);
+
+    /// <summary>What was duplicated, with its duplicate.</summary>
+    internal IReadOnlyList<(Element Source, Element Copy)> Copies { get; init; } = [];
 }

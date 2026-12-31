@@ -156,7 +156,7 @@ public class FFmpegReaderProxySuspendContractTests
     {
         using var worker = Process.GetProcessById(pid);
         worker.Kill();
-        Assert.That(worker.WaitForExit(10_000), Is.True);
+        Assert.That(worker.WaitForExit(TestLimits.Hang), Is.True);
     }
 
     // The worker forgets the reader ID before it finishes disposing the reader, and FFmpeg opens files
@@ -178,7 +178,7 @@ public class FFmpegReaderProxySuspendContractTests
 
     private static void RetryWhileLocked(Action action)
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        var deadline = DateTime.UtcNow + TestLimits.Hang;
         while (true)
         {
             try
@@ -216,7 +216,7 @@ public class FFmpegReaderProxySuspendContractTests
     {
         var connection = FFmpegWorkerProcess.DecodingInstance.EnsureStarted();
         var request = new ReadVideoRequest { ReaderId = readerId, Frame = 0 };
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        var deadline = DateTime.UtcNow + TestLimits.Hang;
         while (true)
         {
             try

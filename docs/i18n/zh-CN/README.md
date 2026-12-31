@@ -18,7 +18,7 @@ Beutl（读作 /bjútəl/）是一款免费、开源的视频编辑与合成软�
 
 [下载](https://beutl.beditor.net/en#download) · [官网](https://beutl.beditor.net/en) · [文档](https://docs.beutl.beditor.net) · [扩展](https://beutl.beditor.net/en/store)
 
-https://github.com/user-attachments/assets/fb259985-06c1-48a4-8e35-baf43ec21ea9
+https://github.com/user-attachments/assets/f224de06-b959-410a-a9dd-f522b2ea1571
 
 _Beutl 编辑器：为一段已准备好的文字动画加上裁切显现、关键帧、对称样条手柄、带缓动的缩放和文本对齐调整，然后播放完成的效果。_
 
@@ -68,7 +68,7 @@ _在 Beutl 中制作的文字动画。图片来自开发中的版本。_
 
 AI 代理可以在你打开的项目中当着你的面完成剪辑。它做出的一切都会以普通的图层、关键帧和特效出现在时间轴上，因此你可以随时接手继续编辑。它的编辑和你的编辑共用同一个撤销历史。
 
-https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
+https://github.com/user-attachments/assets/b8d9ec59-77a6-4372-aaa9-2017f7de2e95
 
 _Beutl 的 Agent 标签页正在加速回放录制下来的代理编辑。代理修复了它在自己的渲染结果中发现的缺陷，随后由人手动对同一项目进行精修。_
 

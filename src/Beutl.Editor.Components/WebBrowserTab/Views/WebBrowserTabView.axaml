@@ -20,17 +20,17 @@
              mc:Ignorable="d">
     <UserControl.Styles>
         <Style Selector="Border.bookmarkCard">
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
         </Style>
         <Style Selector="Border.bookmarkCard:pointerover, Border.bookmarkCard:focus-within">
-            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LineOutlineBrush}" />
         </Style>
         <Style Selector="Button.removeBookmark">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
         </Style>
         <Style Selector="Border.bookmarkCard:pointerover Button.removeBookmark, Border.bookmarkCard:focus-within Button.removeBookmark">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="Button.browserIcon">
             <Setter Property="Width" Value="32" />
@@ -41,15 +41,15 @@
         </Style>
         <Style Selector="TextBlock.browserSecondary">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
     </UserControl.Styles>
     <UserControl.Resources>
         <DataTemplate x:Key="DownloadHistoryItemTemplate" x:DataType="views:BrowserDownloadHistoryItem">
             <Border Margin="0,0,0,8"
                     Padding="10"
-                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    Background="Transparent"
+                    BorderBrush="{DynamicResource LineDividerBrush}"
                     BorderThickness="1"
                     CornerRadius="12">
                 <Interaction.Behaviors>
@@ -59,13 +59,13 @@
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                         <Border Width="40"
                                 Height="40"
-                                Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                Background="{DynamicResource BlockFillBrush}"
                                 CornerRadius="10">
                             <TextBlock HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
                                        FontSize="10"
                                        FontWeight="SemiBold"
-                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                       Foreground="{DynamicResource AccentTextBrush}"
                                        Text="{Binding FileExtension}" />
                         </Border>
                         <StackPanel Grid.Column="1"
@@ -90,7 +90,7 @@
                                 Tag="{Binding Record}"
                                 ToolTip.Tip="{x:Static lang:Strings.BrowserRemoveHistoryItem}">
                             <icons:FluentIcon FontSize="14"
-                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                              Foreground="{DynamicResource TextFaintBrush}"
                                               Icon="Dismiss" />
                         </Button>
                     </Grid>
@@ -105,7 +105,7 @@
                                    Text="{Binding DownloadedAt}" />
                     </StackPanel>
                     <TextBlock FontSize="12"
-                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                               Foreground="{DynamicResource WarningBrush}"
                                IsVisible="{Binding !FileExists}"
                                Text="{x:Static lang:Strings.BrowserFileMissing}"
                                TextWrapping="Wrap" />
@@ -266,16 +266,12 @@
                TakesFocusFromNativeControl="False"
                VerticalOffset="4"
                WindowManagerAddShadowHint="True">
-            <Border Padding="4"
-                    Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="10">
+            <Border Padding="4" Theme="{StaticResource PopupBorder}">
                 <StackPanel>
                     <TextBlock x:Name="SearchEngineLabel"
-                               Margin="10,6,10,4"
-                               FontSize="11"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Margin="12,4"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                Text="Google" />
                     <ListBox x:Name="SearchSuggestionsList"
                              MaxHeight="280"
@@ -288,19 +284,17 @@
                         <ListBox.Styles>
                             <Style Selector="ListBoxItem">
                                 <Setter Property="Focusable" Value="False" />
-                                <Setter Property="Padding" Value="10,8" />
-                                <Setter Property="CornerRadius" Value="6" />
+                                <Setter Property="Padding" Value="12,8" />
                             </Style>
                         </ListBox.Styles>
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="x:String">
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                     <icons:FluentIcon VerticalAlignment="Center"
-                                                      FontSize="14"
-                                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                      FontSize="16"
+                                                      Foreground="{DynamicResource TextSecondaryBrush}"
                                                       Icon="Search" />
                                     <TextBlock Grid.Column="1"
-                                               FontSize="13"
                                                Text="{Binding}"
                                                TextTrimming="CharacterEllipsis"
                                                ToolTip.Tip="{Binding}" />
@@ -330,11 +324,9 @@
                 <StackPanel Margin="8,4,8,8" Spacing="8">
                     <Border x:Name="ErrorBanner"
                             Padding="12,8"
-                            Background="{DynamicResource SystemFillColorCriticalBackgroundBrush}"
-                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1"
-                            CornerRadius="10"
-                            IsVisible="{Binding ErrorMessage.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            Background="{DynamicResource ErrorBackgroundBrush}"
+                            IsVisible="{Binding ErrorMessage.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            Theme="{StaticResource PopupBorder}">
                         <StackPanel Spacing="6">
                             <TextBlock Text="{Binding ErrorMessage.Value}" TextWrapping="Wrap" />
                             <Button x:Name="LinuxRuntimeHelpButton"
@@ -349,11 +341,7 @@
                     </Border>
                     <Grid x:Name="AgentPanel"
                           IsVisible="False">
-                        <Border Padding="12"
-                                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                                BorderThickness="1"
-                                CornerRadius="10">
+                        <Border Padding="12" Theme="{StaticResource PopupBorder}">
                             <Grid ColumnDefinitions="Auto,*,Auto"
                                   ColumnSpacing="10"
                                   RowDefinitions="Auto,Auto">
@@ -416,11 +404,7 @@
                     </Grid>
                     <Grid x:Name="DownloadStatusPanel"
                           IsVisible="False">
-                        <Border Padding="12"
-                                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                                BorderThickness="1"
-                                CornerRadius="10">
+                        <Border Padding="12" Theme="{StaticResource PopupBorder}">
                             <Grid ColumnDefinitions="Auto,*,Auto"
                                   ColumnSpacing="10"
                                   RowDefinitions="Auto,Auto"
@@ -480,11 +464,8 @@
                         </Border>
                     </Grid>
                     <Border x:Name="FindPanel"
-                            Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1"
-                            CornerRadius="10"
-                            IsVisible="False">
+                            IsVisible="False"
+                            Theme="{StaticResource PopupBorder}">
                         <Grid RowDefinitions="Auto,Auto">
                             <Grid Margin="8"
                                   ColumnDefinitions="*,Auto,Auto,Auto"
@@ -501,14 +482,14 @@
                                         <icons:FluentIcon Margin="8,0,4,0"
                                                           VerticalAlignment="Center"
                                                           FontSize="16"
-                                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                          Foreground="{DynamicResource TextSecondaryBrush}"
                                                           Icon="Search" />
                                     </TextBox.InnerLeftContent>
                                     <TextBox.InnerRightContent>
                                         <Border Margin="4,0,6,0"
                                                 Padding="5,2"
                                                 VerticalAlignment="Center"
-                                                Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                                Background="{DynamicResource BlockFillBrush}"
                                                 CornerRadius="5"
                                                 IsVisible="{Binding #FindCountText.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                                             <TextBlock x:Name="FindCountText"
@@ -553,7 +534,7 @@
                                        Grid.Row="1"
                                        Margin="12,0,12,8"
                                        FontSize="12"
-                                       Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                       Foreground="{DynamicResource WarningBrush}"
                                        IsVisible="False"
                                        TextWrapping="Wrap" />
                         </Grid>
@@ -573,12 +554,9 @@
             <Border x:Name="DownloadOptionsCard"
                     Margin="8,4,8,8"
                     RenderTransformOrigin="50%,50%"
-                    Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1"
-                    CornerRadius="12"
                     Focusable="True"
-                    KeyDown="OnDownloadOptionsKeyDown">
+                    KeyDown="OnDownloadOptionsKeyDown"
+                    Theme="{StaticResource PopupBorder}">
                 <ContentControl x:Name="DownloadOptionsContent"
                                 HorizontalContentAlignment="Stretch"
                                 VerticalContentAlignment="Stretch" />
@@ -661,14 +639,14 @@
                                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                                                         <Border Width="40"
                                                                 Height="40"
-                                                                Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                                                Background="{DynamicResource BlockFillBrush}"
                                                                 CornerRadius="12">
                                                             <Panel>
                                                                 <TextBlock HorizontalAlignment="Center"
                                                                            VerticalAlignment="Center"
                                                                            FontSize="18"
                                                                            FontWeight="SemiBold"
-                                                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                           Foreground="{DynamicResource AccentTextBrush}"
                                                                            IsVisible="{Binding #BookmarkIcon.Source, Converter={x:Static ObjectConverters.IsNull}}"
                                                                            Text="{Binding Initial}" />
                                                                 <views:BrowserBookmarkIcon x:Name="BookmarkIcon"
@@ -688,7 +666,7 @@
                                                                        Text="{Binding Title}"
                                                                        TextTrimming="CharacterEllipsis" />
                                                             <TextBlock FontSize="12"
-                                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                       Foreground="{DynamicResource TextSecondaryBrush}"
                                                                        Text="{Binding Host}"
                                                                        TextTrimming="CharacterEllipsis" />
                                                         </StackPanel>
@@ -731,8 +709,8 @@
                         </StackPanel>
                         <Border x:Name="BookmarkEditor"
                                 Padding="20"
-                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                Background="Transparent"
+                                BorderBrush="{DynamicResource LineDividerBrush}"
                                 BorderThickness="1"
                                 CornerRadius="12"
                                 IsVisible="False">
@@ -742,7 +720,7 @@
                                            Text="{x:Static lang:Strings.BrowserAddBookmark}" />
                                 <StackPanel Spacing="6">
                                     <TextBlock FontSize="12"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                Text="URL" />
                                     <TextBox x:Name="BookmarkUrlInput"
                                              AutomationProperties.Name="URL"
@@ -750,14 +728,14 @@
                                 </StackPanel>
                                 <StackPanel Spacing="6">
                                     <TextBlock FontSize="12"
-                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                Text="{x:Static lang:Strings.Name}" />
                                     <TextBox x:Name="BookmarkNameInput"
                                              AutomationProperties.Name="{x:Static lang:Strings.Name}"
                                              PlaceholderText="{x:Static lang:Strings.Name}" />
                                 </StackPanel>
                                 <TextBlock x:Name="BookmarkEditorError"
-                                           Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                           Foreground="{DynamicResource ErrorBrush}"
                                            IsVisible="False"
                                            TextWrapping="Wrap" />
                                 <StackPanel HorizontalAlignment="Right"

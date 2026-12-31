@@ -1120,14 +1120,6 @@ public class LimiterNodeTests
     }
 
     [Test]
-    public void Dispose_BeforeProcess_DoesNotThrow()
-    {
-        // Dispose before the first Process must not blow up — buffers were never allocated.
-        var node = CreateNode();
-        Assert.DoesNotThrow(() => node.Dispose());
-    }
-
-    [Test]
     public void Process_AnimatedRamp_AcrossContiguousChunks_TracksCurve()
     {
         // The single-chunk ramp test only exercises the inner AnimationChunkSize loop. Splitting

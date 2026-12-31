@@ -60,12 +60,12 @@ public class PackageToolsRestartTests
             Assert.That(frame.Content, Is.TypeOf<DisplayPackagesPage>(), "Nothing starts before the changes are known.");
 
             initialized.SetResult();
-            await GetInitializationTask(viewModel).WaitAsync(TimeSpan.FromSeconds(5));
+            await GetInitializationTask(viewModel).WaitAsync(TestLimits.Hang);
             if (restarting)
             {
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => frame.Content is not DisplayPackagesPage,
-                    TimeSpan.FromSeconds(5),
+                    TestLimits.Hang,
                     "A restart must press Start once the changes are known.");
             }
             else
@@ -101,7 +101,7 @@ public class PackageToolsRestartTests
             frame.NavigateFromObject(viewModel);
             HeadlessTestHelpers.Render(3);
             await Assert.ThrowsAsync<IOException>(async () =>
-                await GetInitializationTask(viewModel).WaitAsync(TimeSpan.FromSeconds(5)));
+                await GetInitializationTask(viewModel).WaitAsync(TestLimits.Hang));
             HeadlessTestHelpers.Render(3);
 
             Assert.That(frame.Content, Is.TypeOf<DisplayPackagesPage>(), "A restart must not press Start for changes it could not read.");
@@ -140,7 +140,7 @@ public class PackageToolsRestartTests
             {
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => frame.Content is ResultPage,
-                    TimeSpan.FromSeconds(10),
+                    TestLimits.Hang,
                     "A restart must press the clean page's Start.");
                 Assert.That(clean.Succeeded.Value, Is.True);
             }
@@ -237,7 +237,7 @@ public class PackageToolsRestartTests
         finally
         {
             window.Close();
-            await closed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await closed.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
         }
     }

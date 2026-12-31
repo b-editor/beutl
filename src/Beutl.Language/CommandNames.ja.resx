@@ -133,6 +133,12 @@
   <data name="ChangeEasing" xml:space="preserve">
     <value>イージングを変更</value>
   </data>
+  <data name="PickSubject" xml:space="preserve">
+    <value>被写体を選択</value>
+  </data>
+  <data name="CancelPickingSubjects" xml:space="preserve">
+    <value>被写体の選択を取り消し</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>キーフレームを貼り付け</value>
   </data>
@@ -226,6 +232,9 @@
   <data name="DeleteSceneInput" xml:space="preserve">
     <value>シーンの入力を削除</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>シーンの値に戻す</value>
+  </data>
   <data name="MoveSceneInput" xml:space="preserve">
     <value>シーンの入力を移動</value>
   </data>
@@ -270,5 +279,11 @@
   </data>
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>カットで自動分割</value>
+  </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>エフェクトを追加</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>トランスフォームを追加</value>
   </data>
 </root>

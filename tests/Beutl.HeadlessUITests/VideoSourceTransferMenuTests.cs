@@ -114,7 +114,7 @@ public sealed class VideoSourceTransferMenuTests
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            FAMenuFlyout flyout = OpenMenu(MenuButton(control));
+            FAMenuFlyout flyout = PropertyEditorTestHost.OpenFieldMenu(control);
             Assert.That(TransferSubmenu(flyout).IsVisible, Is.False);
             flyout.Hide();
         }

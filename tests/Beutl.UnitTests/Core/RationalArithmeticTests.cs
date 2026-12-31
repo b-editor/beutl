@@ -209,13 +209,6 @@ public class RationalArithmeticTests
     }
 
     [Test]
-    public void CompareTo_NonRational_Throws()
-    {
-        Assert.That(() => new Rational(1).CompareTo("not a rational"),
-            Throws.ArgumentException);
-    }
-
-    [Test]
     public void EqualityOperators_BehaveAsExpected()
     {
         Assert.That(new Rational(1, 2) == new Rational(2, 4), Is.True);

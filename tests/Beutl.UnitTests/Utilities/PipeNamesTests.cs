@@ -81,7 +81,7 @@ public class PipeNamesTests
         using var server = new NamedPipeServerStream(path, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, options);
         using var client = new NamedPipeClientStream(".", path, PipeDirection.InOut, options);
         Assert.That(File.GetUnixFileMode(path) & PermissionBits, Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
-        await Task.WhenAll(server.WaitForConnectionAsync(), client.ConnectAsync(5000)).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAll(server.WaitForConnectionAsync(), client.ConnectAsync(5000)).WaitAsync(TestLimits.Hang);
         PipeNames.UnlinkWorkerSocket(path);
         Assert.That(PipeNames.Inspect(path), Is.Null);
         client.WriteByte(42);
@@ -292,7 +292,7 @@ public class PipeNamesTests
 
         using var server = new NamedPipeServerStream(moved, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, Options);
         using var client = new NamedPipeClientStream(".", moved, PipeDirection.InOut, Options);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         await Task.WhenAll(server.WaitForConnectionAsync(timeout.Token), client.ConnectAsync(timeout.Token));
         await client.WriteAsync(new byte[] { 42 }, timeout.Token);
         byte[] received = new byte[1];

@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
-using Avalonia.Media;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Language;
 
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
@@ -9,30 +10,24 @@ internal readonly record struct KeyFrameSpringValues(
 
 internal sealed class KeyFrameSpringFlyout : KeyFrameEditFlyout<KeyFrameSpringValues>
 {
-    private readonly NumericUpDown _mass;
-    private readonly NumericUpDown _stiffness;
-    private readonly NumericUpDown _damping;
-    private readonly NumericUpDown _initialVelocity;
+    private readonly NumberSliderEditor<double> _mass;
+    private readonly NumberSliderEditor<double> _stiffness;
+    private readonly NumberSliderEditor<double> _damping;
+    private readonly NumberSliderEditor<double> _initialVelocity;
     private readonly KeyFrameSpringValues _initialValues;
     private bool _massEdited;
     private bool _stiffnessEdited;
     private bool _dampingEdited;
     private bool _initialVelocityEdited;
 
-    public KeyFrameSpringFlyout(KeyFrameSpringValues values) : base(Strings.GraphSpring)
+    public KeyFrameSpringFlyout(KeyFrameSpringValues values) : base(Strings.GraphSpring, 320)
     {
         _initialValues = values;
-        _mass = Number("Mass", GraphicsStrings.SpringEasing_Mass, values.Mass, 0.001f, 1e9f, 0.1m);
-        _stiffness = Number("Stiffness", GraphicsStrings.SpringEasing_Stiffness, values.Stiffness, 0.001f, 1e9f, 1m);
-        _damping = Number("Damping", GraphicsStrings.SpringEasing_Damping, values.Damping, 0f, 1e9f, 0.1m);
-        _initialVelocity = Number("InitialVelocity", GraphicsStrings.SpringEasing_InitialVelocity, values.InitialVelocity, -1e9f, 1e9f, 0.1m);
-        SetColumns(
-            Column(
-                GraphicsStrings.SpringEasing_Mass, _mass,
-                GraphicsStrings.SpringEasing_Damping, _damping),
-            Column(
-                GraphicsStrings.SpringEasing_Stiffness, _stiffness,
-                GraphicsStrings.SpringEasing_InitialVelocity, _initialVelocity));
+        _mass = CreateNumber("Mass", GraphicsStrings.SpringEasing_Mass, values.Mass, 0.001f, 1e9f, 0.1);
+        _stiffness = CreateNumber("Stiffness", GraphicsStrings.SpringEasing_Stiffness, values.Stiffness, 0.001f, 1e9f);
+        _damping = CreateNumber("Damping", GraphicsStrings.SpringEasing_Damping, values.Damping, 0, 1e9f, 0.1);
+        _initialVelocity = CreateNumber(
+            "InitialVelocity", GraphicsStrings.SpringEasing_InitialVelocity, values.InitialVelocity, -1e9f, 1e9f, 0.1);
         _mass.ValueChanged += (_, _) => OnFieldChanged(ref _massEdited);
         _stiffness.ValueChanged += (_, _) => OnFieldChanged(ref _stiffnessEdited);
         _damping.ValueChanged += (_, _) => OnFieldChanged(ref _dampingEdited);
@@ -48,10 +43,23 @@ internal sealed class KeyFrameSpringFlyout : KeyFrameEditFlyout<KeyFrameSpringVa
     public bool HasInitialVelocityEdit => _initialVelocityEdited;
 
     public override KeyFrameSpringValues Values => new(
-        _massEdited && _mass.Value is { } mass ? (float)mass : _initialValues.Mass,
-        _stiffnessEdited && _stiffness.Value is { } stiffness ? (float)stiffness : _initialValues.Stiffness,
-        _dampingEdited && _damping.Value is { } damping ? (float)damping : _initialValues.Damping,
-        _initialVelocityEdited && _initialVelocity.Value is { } initialVelocity ? (float)initialVelocity : _initialValues.InitialVelocity);
+        _massEdited ? (float)_mass.Value : _initialValues.Mass,
+        _stiffnessEdited ? (float)_stiffness.Value : _initialValues.Stiffness,
+        _dampingEdited ? (float)_damping.Value : _initialValues.Damping,
+        _initialVelocityEdited ? (float)_initialVelocity.Value : _initialValues.InitialVelocity);
+
+    // As in the property panel, two fields share a row where their names have the room.
+    protected override Panel CreateFields()
+    {
+        var fields = new PropertyFieldsPanel();
+        foreach (NumberSliderEditor<double> field in new[] { _mass, _stiffness, _damping, _initialVelocity })
+        {
+            PropertyFieldsPanel.SetSharedRow(field, new SharedRowField(field.Header, ValueWidth: 40));
+            fields.Children.Add(field);
+        }
+
+        return fields;
+    }
 
     private void OnFieldChanged(ref bool edited)
     {
@@ -59,19 +67,4 @@ internal sealed class KeyFrameSpringFlyout : KeyFrameEditFlyout<KeyFrameSpringVa
         edited = true;
         RaiseValuesChanged();
     }
-
-    private static StackPanel Column(string firstLabel, NumericUpDown first, string secondLabel, NumericUpDown second) => new()
-    {
-        Spacing = 6,
-        Children =
-        {
-            new TextBlock { Text = firstLabel, TextWrapping = TextWrapping.Wrap },
-            first,
-            new TextBlock { Text = secondLabel, TextWrapping = TextWrapping.Wrap },
-            second
-        }
-    };
-
-    private static NumericUpDown Number(string name, string label, float value, float min, float max, decimal increment)
-        => CreateNumber(name, label, (decimal)Math.Clamp(value, min, max), (decimal)min, (decimal)max, increment);
 }

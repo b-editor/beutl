@@ -53,7 +53,7 @@ public class NodeCacheSettingsPlaybackTests
 
             // The renderer takes the new options once the render thread is free.
             release.Cancel();
-            await blocked.WaitAsync(TimeSpan.FromSeconds(10));
+            await blocked.WaitAsync(TestLimits.Hang);
             await editor.Player.Pause();
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => editor.Renderer.Value.CacheOptions.IsEnabled == !enabled, TimeSpan.FromSeconds(120), pump: false);
@@ -62,7 +62,7 @@ public class NodeCacheSettingsPlaybackTests
         {
             release.Cancel();
             if (blocked is not null)
-                await blocked.WaitAsync(TimeSpan.FromSeconds(10));
+                await blocked.WaitAsync(TestLimits.Hang);
             await editor.Player.Pause();
             config.IsNodeCacheEnabled.Value = enabled;
         }
@@ -76,7 +76,7 @@ public class NodeCacheSettingsPlaybackTests
             entered.TrySetResult();
             release.Token.WaitHandle.WaitOne(TimeSpan.FromSeconds(60));
         });
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await entered.Task.WaitAsync(TestLimits.Hang);
         return job;
     }
 

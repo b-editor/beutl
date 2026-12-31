@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Mở</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Mở cảnh</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Đóng</value>
   </data>
@@ -266,6 +269,9 @@
   <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
     <value>Các phần tử này là bản sao của các clip trong tệp. Chúng được giữ nguyên và không theo tệp: {0}</value>
   </data>
+  <data name="HtmlCompositionLockedElementsFormat" xml:space="preserve">
+    <value>Các thay đổi của tệp không được áp dụng cho các clip này, vì phần tử hoặc lớp của chúng đang bị khóa hoặc được bảo vệ: {0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Hãy lưu các chỉnh sửa chưa lưu và đợi các lượt xuất đang chạy hoàn tất trước khi mở lại dự án từ đĩa.</value>
   </data>
@@ -327,7 +333,7 @@
     <value>Chế độ chỉnh sửa</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>Chọn nhiều phần tử</value>
+    <value>Chọn</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>Các phần tử phía sau</value>
@@ -455,9 +461,6 @@
   <data name="TimelineSceneSettings" xml:space="preserve">
     <value>Cài đặt cảnh</value>
   </data>
-  <data name="Apply" xml:space="preserve">
-    <value>Áp dụng</value>
-  </data>
   <data name="Width" xml:space="preserve">
     <value>Chiều rộng</value>
   </data>
@@ -578,9 +581,6 @@
   <data name="No" xml:space="preserve">
     <value>Không</value>
   </data>
-  <data name="DiscardChanges" xml:space="preserve">
-    <value>Bỏ thay đổi</value>
-  </data>
   <data name="Others" xml:space="preserve">
     <value>Khác</value>
   </data>
@@ -607,9 +607,6 @@
   </data>
   <data name="Hold" xml:space="preserve">
     <value>Giữ</value>
-  </data>
-  <data name="ElementProperty" xml:space="preserve">
-    <value>Thuộc tính phần tử</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Đặt mọi phần tử về giá trị này</value>
@@ -668,6 +665,75 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Nảy</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Lặp</value>
+  </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>Lặp…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>Lặp {0}</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>Lặp: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>Không</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>Giá trị giữ nguyên trước và sau các khung hình chính.</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>Lặp lại</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>Lặp lại các khung hình chính theo cùng một chiều.</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>Qua lại</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>Phát các khung hình chính lần lượt lùi rồi tiến.</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>Cộng dồn</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>Lặp lại các khung hình chính và cộng dồn thay đổi của mỗi vòng.</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>Tiếp tục</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>Tiếp tục với tốc độ tại khung hình chính ngoài cùng. Nếu giá trị dừng ở đó, nó vẫn đứng yên.</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>Không thể cộng loại giá trị này.</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>Cần có khung hình chính ở ít nhất hai thời điểm.</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>Phạm vi</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>Trước</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>Trước khung hình chính đầu tiên</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>Sau</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>Sau khung hình chính cuối cùng</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>Cả hai</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>Thay bằng vòng lặp</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Khác nhau</value>
   </data>
@@ -698,11 +764,44 @@
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
     <value>Không tìm thấy thuộc tính</value>
   </data>
+  <data name="PropertyPanel_ImportMedia" xml:space="preserve">
+    <value>Nhập phương tiện</value>
+  </data>
+  <data name="PropertyPanel_AddText" xml:space="preserve">
+    <value>Thêm văn bản</value>
+  </data>
+  <data name="PropertyPanel_FitDuration" xml:space="preserve">
+    <value>Khớp thời lượng với phần tử cuối</value>
+  </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>Lật ngang</value>
   </data>
   <data name="FlipVertically" xml:space="preserve">
     <value>Lật dọc</value>
+  </data>
+  <data name="EditText" xml:space="preserve">
+    <value>Sửa văn bản</value>
+  </data>
+  <data name="EditPath" xml:space="preserve">
+    <value>Sửa đường dẫn</value>
+  </data>
+  <data name="CenterInFrame" xml:space="preserve">
+    <value>Đặt vào giữa khung hình</value>
+  </data>
+  <data name="TextStyle_Bold" xml:space="preserve">
+    <value>Đậm</value>
+  </data>
+  <data name="TextStyle_Italic" xml:space="preserve">
+    <value>Nghiêng</value>
+  </data>
+  <data name="TextStyle_Smaller" xml:space="preserve">
+    <value>Giảm cỡ chữ</value>
+  </data>
+  <data name="TextStyle_Larger" xml:space="preserve">
+    <value>Tăng cỡ chữ</value>
+  </data>
+  <data name="TextStyle_OtherColor" xml:space="preserve">
+    <value>Màu khác</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>Căn trên</value>
@@ -740,14 +839,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>Hoàn tất chỉnh sửa</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>Đưa lên trên cùng</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>Hiện tất cả</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>Không có hoạt ảnh</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Chưa có dự án nào.</value>
@@ -836,6 +929,96 @@
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>"{0}" chưa được di chuyển vì ở đây đã có thư mục cùng tên.</value>
   </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>Không có phương tiện</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>Thả tệp vào đây để thêm.</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>Thư mục này trống</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>Sắp xếp theo</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>Ngày thêm</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>Vị trí</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>Chọn thư mục…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>Màn hình nền</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>Tải xuống</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>Hình ảnh</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>Nhạc</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>Chuyển vào thùng rác</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>Đã chuyển "{0}" vào thùng rác.</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>Đã chuyển {0} mục vào thùng rác.</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>Không thể chuyển "{0}" vào thùng rác. Xóa vĩnh viễn?</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>Không thể chuyển {0} mục vào thùng rác. Xóa vĩnh viễn?</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>"{0}" đã tồn tại</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>Cho cả {0} tệp</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>Giữ cả hai</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>Thay thế</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>Không thêm</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>Mở bằng ứng dụng mặc định</value>
+  </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>Đang dùng</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>Chỉ mục chưa dùng</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>Không có phương tiện nào chưa dùng</value>
+  </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>Thay phương tiện của phần tử đã chọn</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>Tạo proxy</value>
+  </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>Nghe thử</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>Đang hiển thị {0} tệp đầu tiên.</value>
+  </data>
   <data name="GridView" xml:space="preserve">
     <value>Dạng lưới</value>
   </data>
@@ -899,9 +1082,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Gỡ khỏi mục yêu thích</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>Chưa có mục yêu thích</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>Thư viện LUT</value>
   </data>
@@ -916,9 +1096,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>Không thể đọc tệp này như một LUT.</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>Xóa {0} mục?</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>Nhóm</value>
@@ -971,11 +1148,17 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Sửa hoạt ảnh trong khung nội tuyến</value>
   </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Khung nội tuyến</value>
+  </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>Đóng khung nội tuyến</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>Đưa khung nội tuyến lên đầu</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>Bật xem trước trực tiếp</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>Tắt hình thu nhỏ</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>Không được hỗ trợ</value>
@@ -1082,6 +1265,9 @@
   <data name="SceneInputs" xml:space="preserve">
     <value>Đầu vào của cảnh</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Trở về giá trị của cảnh</value>
+  </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>Thuộc tính được kết nối…</value>
   </data>
@@ -1106,8 +1292,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>Liên kết các phần tử đã chọn</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>Bỏ liên kết các phần tử đã chọn</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>Liên kết</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>Bỏ liên kết</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Kéo phần tử vào đây</value>
@@ -1259,9 +1448,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Sao chép thành ảnh</value>
   </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>Luôn hiển thị</value>
-  </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>Bộ nhớ sử dụng</value>
   </data>
@@ -1360,6 +1546,9 @@
   </data>
   <data name="Saturation" xml:space="preserve">
     <value>Độ bão hòa</value>
+  </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>Độ chói</value>
   </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>Hiện thanh trượt</value>
@@ -1474,6 +1663,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>Bật phần tử</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>Bật</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>Hình thu nhỏ</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>Hiển thị</value>
@@ -2011,17 +2206,8 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Home" xml:space="preserve">
     <value>Trang chủ</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>Thư mục dự án</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>Tệp phương tiện</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>Đang tìm tệp phương tiện...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>Không tìm thấy tệp phương tiện nào</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>Hướng dẫn</value>
@@ -2079,6 +2265,30 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="PreviewSettings" xml:space="preserve">
     <value>Cài đặt xem trước</value>
+  </data>
+  <data name="PreviewBar" xml:space="preserve">
+    <value>Thanh thao tác</value>
+  </data>
+  <data name="PreviewBar_Description" xml:space="preserve">
+    <value>Hiển thị các thao tác thường dùng bên cạnh phần tử bạn chọn trong bản xem trước.</value>
+  </data>
+  <data name="PreviewBar_Show" xml:space="preserve">
+    <value>Hiện thanh thao tác</value>
+  </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>Đường chuyển động</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>Hiển thị đường đi của phần tử được chọn có các khung hình chính cho thuộc tính vị trí.</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>Đến thời điểm này</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>Thêm khung hình chính cho cả {0}</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>Khung hình chính chỉ của {0}</value>
   </data>
   <data name="Templates" xml:space="preserve">
     <value>Mẫu</value>
@@ -2562,6 +2772,15 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="VersionControl_SnapshotRestore" xml:space="preserve">
     <value>Đã khôi phục</value>
+  </data>
+  <data name="VersionControl_SnapshotSync" xml:space="preserve">
+    <value>Đã đồng bộ</value>
+  </data>
+  <data name="VersionControl_UsedVersion" xml:space="preserve">
+    <value>Đã dùng phiên bản trên {0}</value>
+  </data>
+  <data name="VersionControl_UsedVersionHere" xml:space="preserve">
+    <value>Đã dùng phiên bản trên máy tính này</value>
   </data>
   <data name="VersionControl_SnapshotRecovery" xml:space="preserve">
     <value>Đã phục hồi</value>
@@ -3057,7 +3276,7 @@ Hãy giải quyết xung đột bằng một công cụ Git bên ngoài trước
     <value>Hiện hoặc ẩn các thay đổi của phần tử</value>
   </data>
   <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
-    <value>Mở trong Thuộc tính phần tử</value>
+    <value>Mở trong Thuộc tính</value>
   </data>
   <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
     <value>Mở trong Trình chỉnh sửa đồ thị</value>
@@ -3382,7 +3601,7 @@ khi bật ghi lịch sử.</value>
     <value>{0} / {1} · {2:N0} / {3:N0} tệp · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>Không có tệp hoặc thư mục nào để hiển thị.</value>
+    <value>Không có tệp</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>Không thể tải bộ nhớ Beutl. Hãy kiểm tra kết nối rồi thử Làm mới.</value>
@@ -3709,7 +3928,7 @@ khi bật ghi lịch sử.</value>
     <value>Đầu ra</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Mức ảnh hưởng (%)</value>
+    <value>Mức ảnh hưởng</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Kênh</value>
@@ -4263,6 +4482,9 @@ khi bật ghi lịch sử.</value>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Hãy lưu dự án trước khi dán phần tử.</value>
   </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>Chỉ có thể thêm cảnh thuộc dự án này.</value>
+  </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Đưa nội dung của các lớp bên dưới vào lớp hiện tại (tham chiếu lớp, đầu vào luồng).</value>
   </data>
@@ -4449,11 +4671,11 @@ khi bật ghi lịch sử.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Bản sửa đổi {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Danh mục</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Loại</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Tất cả danh mục</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Tham chiếu</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Bắt đầu {0}   Độ dài {1}</value>
@@ -4472,6 +4694,51 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Độ lệch phương tiện {0}</value>
+  </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Điểm chỉnh sửa trước</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Điểm chỉnh sửa tiếp theo</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Phát quanh điểm chỉnh sửa</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Bỏ chọn điểm chỉnh sửa</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Đã đến đầu tệp phương tiện</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Đã đến cuối tệp phương tiện</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Không thể rút ngắn thêm</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Bị giới hạn bởi phần tử liền kề</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Đã đến đầu cảnh</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Một phần tử được liên kết đang bị khóa</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>Phần tử liền kề đang bị khóa</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>Trước hình ảnh {0}</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>Sau hình ảnh {0}</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>Trước âm thanh {0}</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>Sau âm thanh {0}</value>
   </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Dự án</value>
@@ -4706,5 +4973,83 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>Cao nhất</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>Phần tử</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>Chuyển cảnh</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>Hình dạng</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>Văn bản và phương tiện</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>Bộ tạo</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>Nhóm và tham chiếu</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>Dạng hình thu nhỏ</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>Thêm tại đầu phát</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>Áp dụng cho "{0}"</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>Áp dụng cho {0} phần tử đã chọn</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>Áp dụng vào đầu "{0}"</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>Áp dụng vào cuối "{0}"</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>Áp dụng cho các khung hình chính đã chọn</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>Chọn một phần tử để áp dụng</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>Chỉ chọn một phần tử để áp dụng</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>Chọn một khung hình chính để áp dụng</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>"{0}" không có hình ảnh</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>"{0}" không có âm thanh</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>"{0}" đang bị khóa</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>Kéo đến nơi bạn muốn dùng</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>Không có mục nào khớp với "{0}"</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>Tìm tiện ích mở rộng</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>Chậm dần vào</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>Chậm dần ra</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>Chậm dần vào-ra</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>Xóa tìm kiếm</value>
   </data>
 </root>

@@ -31,7 +31,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
                 var models = await host.Runtime.GetKnownModelsAsync(provider, cancellationToken);
                 return new RemoteAgentProvider(provider.Id, provider.DisplayName, probe.ExecutablePath is not null,
                     [.. models.Select(model => new RemoteAgentModel(model.Id, model.DisplayName, model.ReasoningEfforts,
-                        model.DefaultReasoningEffort, model.IsProviderDefault))]);
+                        model.DefaultReasoningEffort, model.IsProviderDefault, model.ShortName))], provider.Brand.ToString(), probe.CliVersion);
             }));
             return new RemoteAgentProviders(providers,
                 string.IsNullOrEmpty(host.DefaultProviderId) ? null : host.DefaultProviderId, ToRemote(host.DefaultPermissionMode));
@@ -87,6 +87,13 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
                 throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                     "frame.rectangle must be a positive rectangle in scene coordinates.");
         }
+        Guid? chosen = null;
+        if (parameters.TurnId is { } id)
+        {
+            if (!Guid.TryParse(id, out Guid parsed) || parsed == Guid.Empty)
+                throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "turnId is not a UUID.");
+            chosen = parsed;
+        }
         var (file, thread) = await catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
         string projectRoot = Path.GetDirectoryName(Path.GetFullPath(file))
             ?? throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The project file has no directory.");
@@ -129,7 +136,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
                 if (materialAttachments.Count > 0)
                     attachments = [.. attachments, .. materialAttachments];
                 Guid? result = await AgentThreadRemoteControl.SendAsync(host, file, thread, FindProvider(host, thread.ProviderId),
-                    parameters.Text, editor, cancellationToken, attachments);
+                    parameters.Text, editor, cancellationToken, attachments, chosen);
                 submitted = true;
                 return result;
             }
@@ -203,6 +210,64 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
             return null;
         }, cancellationToken).ConfigureAwait(false);
         return null;
+    }
+
+    public async Task<RemoteBackgroundStopResult> StopBackgroundTaskAsync(
+        RemoteThreadBackgroundStopParams parameters, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(parameters.TurnId, out Guid turnId) || turnId == Guid.Empty)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "turnId is not a UUID.");
+        if (string.IsNullOrWhiteSpace(parameters.ToolCallId))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "toolCallId is empty.");
+        var (file, thread) = await catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        AgentBackgroundStopResult result = await hosts.RunWithAgentHostAsync(file, false,
+            (host, _) => host.Runtime.StopBackgroundTaskAsync(thread.Id, turnId, parameters.ToolCallId, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+        return result switch
+        {
+            AgentBackgroundStopResult.Requested => RemoteBackgroundStopResult.Requested,
+            AgentBackgroundStopResult.Unsupported => RemoteBackgroundStopResult.Unsupported,
+            _ => RemoteBackgroundStopResult.Unavailable,
+        };
+    }
+
+    public async Task<RemoteThreadSummary> EditAsync(RemoteThreadEditParams parameters, CancellationToken cancellationToken)
+    {
+        if (parameters.Title is { } title && string.IsNullOrWhiteSpace(title))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "title is empty.");
+        var (file, thread) = await catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        return await hosts.RunWithAgentHostAsync(file, false, async (host, _) =>
+        {
+            try
+            {
+                AgentThreadMetadata edited = await AgentThreadRemoteControl.EditAsync(
+                    host, file, thread, parameters.Title?.Trim(), parameters.IsPinned, parameters.IsArchived,
+                    parameters.Model is { } model ? (FindProvider(host, model.ProviderId), model.Model, model.ReasoningEffort) : null,
+                    parameters.PermissionMode is { } mode ? ToAgent(mode) : null, cancellationToken);
+                return RemoteProjectCatalog.Describe(edited, RemoteProjectCatalog.StateOf(host.Runtime.GetActiveThreads().Where(active => active.ThreadId == thread.Id)));
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new RemoteRpcException(RemoteErrorCodes.ThreadBusy, ex.Message);
+            }
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<object?> DeleteAsync(RemoteThreadParams parameters, CancellationToken cancellationToken)
+    {
+        var (file, thread) = await catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        return await hosts.RunWithAgentHostAsync<object?>(file, false, async (host, _) =>
+        {
+            try
+            {
+                await AgentThreadRemoteControl.DeleteAsync(host, file, thread.Id, cancellationToken);
+                return null;
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new RemoteRpcException(RemoteErrorCodes.ThreadBusy, ex.Message);
+            }
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<object?> RespondSurfaceAsync(RemoteSurfaceResponseParams parameters, CancellationToken cancellationToken)

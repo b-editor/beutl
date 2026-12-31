@@ -1,4 +1,5 @@
-﻿using Reactive.Bindings;
+﻿using Avalonia.Media;
+using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.OutputTab.ViewModels;
@@ -13,6 +14,7 @@ internal sealed class RunningOutputViewModel : IDisposable
     internal RunningOutputViewModel(IRunningOutput output)
     {
         Output = output;
+        Picture = (output.Picture ?? Observable.Return<IImage?>(null)).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         ReadOnlyReactivePropertySlim<OutputProgress> progress = output.Progress
             .ObserveOnUIDispatcher()
             .ToReadOnlyReactivePropertySlim(output.Progress.Value)
@@ -28,13 +30,18 @@ internal sealed class RunningOutputViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
+        IsCutOff = progress
+            .Select(current => current.Elsewhere is { IsCutOff: true })
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+
         CanStop = progress
             .CombineLatest(_isStopping, (current, stopping) => !stopping && current.Stage != OutputStage.Published)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
         FileStatus = progress
-            .CombineLatest(_isStopping, DescribeFile)
+            .CombineLatest(_isStopping, (current, stopping) => DescribeFile(current, stopping, output.Computer))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
@@ -56,6 +63,8 @@ internal sealed class RunningOutputViewModel : IDisposable
 
     public string Title => Output.Title;
 
+    public ReadOnlyReactivePropertySlim<IImage?> Picture { get; }
+
     // "Exporting <file>" once it runs.
     public ReadOnlyReactivePropertySlim<string> FileTitle { get; }
 
@@ -68,6 +77,9 @@ internal sealed class RunningOutputViewModel : IDisposable
     public ReadOnlyReactivePropertySlim<double> Ratio { get; }
 
     public ReadOnlyReactivePropertySlim<bool> IsIndeterminate { get; }
+
+    // Nothing is heard of the other computer that makes it.
+    public ReadOnlyReactivePropertySlim<bool> IsCutOff { get; }
 
     public ReadOnlyReactivePropertySlim<bool> CanStop { get; }
 
@@ -83,8 +95,11 @@ internal sealed class RunningOutputViewModel : IDisposable
 
     public void Dispose() => _disposables.Dispose();
 
-    private static string? DescribeFile(OutputProgress progress, bool stopping)
+    // With the other computer, which matters more than the figures.
+    private static string? DescribeFile(OutputProgress progress, bool stopping, string? computer)
     {
+        if (computer is not null)
+            return computer + ExportFormat.Separator + (stopping ? Strings.Output_Stopping : ExportFormat.Progress(progress));
         if (stopping)
             return Strings.Output_Stopping;
 
@@ -92,6 +107,7 @@ internal sealed class RunningOutputViewModel : IDisposable
         {
             { Stage: OutputStage.Waiting } => Strings.Output_Waiting,
             { Stage: OutputStage.Publishing or OutputStage.Published } => Strings.Output_Finishing,
+            { Stage: OutputStage.Analyzing } => ExportFormat.Progress(progress),
             { Ratio: null } => null,
             { Ratio: { } ratio, Remaining: null } => FormatRatio(ratio),
             { Ratio: { } ratio, Remaining: { } remaining } =>

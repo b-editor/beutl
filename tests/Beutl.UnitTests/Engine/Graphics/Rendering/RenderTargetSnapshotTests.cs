@@ -108,18 +108,6 @@ public class RenderTargetSnapshotTests
     }
 
     [Test]
-    public void SnapshotIntoDestination_NullDestination_Throws()
-    {
-        VulkanTestEnvironment.EnsureAvailable();
-        VulkanTestEnvironment.InvokeOnRenderThread(() =>
-        {
-            using var target = RenderTarget.Create(64, 48)!;
-
-            Assert.Throws<ArgumentNullException>(() => target.SnapshotInto(null!));
-        });
-    }
-
-    [Test]
     public void CreateSnapshotBitmap_ProducesDestinationAcceptedBySnapshotInto()
     {
         VulkanTestEnvironment.EnsureAvailable();

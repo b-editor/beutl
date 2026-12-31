@@ -5,12 +5,16 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Audio;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
+using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
@@ -30,44 +34,213 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class TimelineContextMenuTests
 {
+    private string _sound = null!;
+
+    [OneTimeSetUp]
+    public void CreateSound()
+    {
+        _sound = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"timeline-menu-{Guid.NewGuid():N}.wav");
+        using var writer = new WaveFileWriter(_sound, WaveFormat.CreateIeeeFloatWaveFormat(44100, 1));
+        writer.WriteSamples(new float[44100], 0, 44100);
+    }
+
+    [OneTimeTearDown]
+    public void DeleteSound() => File.Delete(_sound);
+
     [AvaloniaTest]
-    public async Task Element_menu_groups_actions()
+    public async Task Element_menu_offers_what_the_element_allows()
     {
         using TimelineTestHost host = await CreateHostAsync();
-        var border = host.View.GetVisualDescendants().OfType<ElementView>().Single().FindControl<Border>("border")!;
-        FAMenuFlyout menu = OpenMenu(border, "element");
+        host.Model.Seek(MediaTime.FromSeconds(2));
+        FAMenuFlyout menu = OpenMenu(host, 0, "element");
 
-        Assert.That(VisibleItemTexts(menu), Is.EqualTo(new string?[]
+        Assert.That(ItemTexts(menu), Is.EqualTo(new string?[]
         {
-            Strings.EnableElement, Strings.Lock, Strings.EditingMode, null,
             Strings.Split, Strings.SplitByCurrentFrame, null,
-            Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, Strings.RenameMenu, Strings.ChangeToOriginalLength,
-            Strings.AddMarker, Strings.Follow, null,
-            Strings.BulkSelection, Strings.GroupSelectedElements, Strings.UngroupSelectedElements,
-            Strings.LinkSelectedElements, Strings.UnlinkSelectedElements, null,
-            Strings.ChangeColor, Strings.DisableThumbnails, null,
-            Strings.TrackMatte, GraphicsStrings.ClipTransition, null,
-            Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent, null,
-            Strings.Animation,
+            Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, null,
+            Strings.AddMarker, null,
+            Strings.Group_Make, GraphicsStrings.ClipTransition, Strings.TrackMatte, Strings.Follow, null,
+            Strings.RenameMenu, Strings.ChangeColor, Strings.Element_Enabled, Strings.Lock, null,
+            Strings.BulkSelection, Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent,
         }));
-        FAMenuFlyoutItem duplicate = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.Duplicate);
-        Assert.That(duplicate.InputGesture, Is.EqualTo(new KeyGesture(Key.D, KeyGestureHelper.GetCommandModifier())));
-        Assert.That(FindItem(menu, Strings.EstimateBpmMenu).IsVisible, Is.False,
-            "A clip with no audio has no tempo to estimate.");
-        Assert.That(FindItem(menu, Strings.GroupSelectedElements).InputGesture,
-            Is.EqualTo(new KeyGesture(Key.G, KeyGestureHelper.GetCommandModifier())));
-        Assert.That(FindItem(menu, Strings.UngroupSelectedElements).IsEffectivelyEnabled, Is.False);
-        Assert.That(FindItem(menu, Strings.LinkSelectedElements).InputGesture, Is.Null);
-        Assert.That(FindItem(menu, Strings.UnlinkSelectedElements).InputGesture, Is.Null);
+        Assert.That(menu.Items.OfType<FAToggleMenuFlyoutItem>().Select(item => (item.Text, item.IsChecked)),
+            Is.EqualTo(new[] { (Strings.Element_Enabled, true), (Strings.Lock, false) }));
+        FAMenuFlyoutItem duplicate = FindItem(menu, Strings.Duplicate);
+        Assert.That(duplicate.InputGesture?.Key, Is.EqualTo(Key.D));
+        Assert.That(FindItem(menu, Strings.Group_Make).InputGesture?.Key, Is.EqualTo(Key.G));
         var original = host.Scene.Children.Single();
         Assert.That(host.Model.SelectedElements.Single().Model, Is.SameAs(original));
-        Assert.That(duplicate.IsEffectivelyEnabled, Is.True);
 
         HeadlessTestHelpers.Click(duplicate, move: true);
 
         Assert.That(host.Scene.Children, Has.Count.EqualTo(2));
         Assert.That(host.Scene.Children, Does.Contain(original));
         Assert.That(menu.IsOpen, Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task Element_menu_offers_what_several_elements_allow()
+    {
+        using TimelineTestHost host = await CreateHostAsync(clipCount: 2);
+        var clips = host.Model.AllElements();
+        clips[1].Model.Start.Value = MediaTime.FromSeconds(2);
+        host.Model.SelectElement(clips[0]);
+        host.Model.SelectElement(clips[1]);
+        HeadlessTestHelpers.Render(3);
+        FAMenuFlyout menu = OpenMenu(host, 0, "several");
+
+        Assert.That(ItemTexts(menu), Is.EqualTo(new string?[]
+        {
+            Strings.Split, null,
+            Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, null,
+            Strings.Group_Make, Strings.Element_Link, Strings.AlignTime, Strings.TrackMatte, Strings.Follow, null,
+            Strings.ChangeColor, Strings.Element_Enabled, Strings.Lock, null,
+            Strings.BulkSelection, Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent,
+        }));
+        FAMenuFlyoutSubItem align = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.AlignTime);
+        FAMenuFlyoutItem[] choices = [.. align.Items.OfType<FAMenuFlyoutItem>()];
+        Assert.That(choices.Select(item => item.Text), Is.EqualTo(new[]
+        {
+            Strings.AlignTime_Start, Strings.AlignTime_End, Strings.AlignTime_Playhead, Strings.AlignTime_Sequence,
+        }));
+        choices[0].RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        Assert.That(clips.Select(clip => clip.Model.Start.Value), Is.All.EqualTo(MediaTime.FromSeconds(1)));
+
+        // Of a group, the bar is what can be clicked, and it goes into another group only by its key.
+        host.Model.GroupSelection();
+        menu.Hide();
+        HeadlessTestHelpers.Render(3);
+        Element group = host.Model.SelectedElements.Single().Model;
+        menu = OpenMenu(host, group.ZIndex.Value, "group");
+        Assert.That(ItemTexts(menu), Does.Contain(Strings.Group_Ungroup).And.Not.Contain(Strings.Group_Make));
+    }
+
+    // The clicked element is turned, and the others that are selected get the same state.
+    [AvaloniaTest]
+    public async Task Enabled_and_Lock_act_on_every_selected_element()
+    {
+        using TimelineTestHost host = await CreateHostAsync(clipCount: 3);
+        Element[] elements = [.. host.Model.AllElements().Select(clip => clip.Model)];
+        elements[1].IsEnabled.Value = false;
+        var history = host.Model.EditorContext.GetRequiredService<HistoryManager>();
+        history.Commit("Set up");
+        int before = history.UndoCount;
+        host.Model.SelectElement(host.Model.GetViewModelFor(elements[0])!);
+        host.Model.SelectElement(host.Model.GetViewModelFor(elements[1])!);
+        HeadlessTestHelpers.Render(3);
+
+        Choose(Strings.Element_Enabled, wasChecked: true);
+        Assert.That(elements.Select(element => element.IsEnabled.Value), Is.EqualTo(new[] { false, false, true }));
+        Assert.That(history.UndoCount, Is.EqualTo(before + 1));
+        history.Undo();
+        Assert.That(elements.Select(element => element.IsEnabled.Value), Is.EqualTo(new[] { true, false, true }));
+
+        Choose(Strings.Lock, wasChecked: false);
+        Assert.That(elements.Select(element => element.IsLocked.Value), Is.EqualTo(new[] { true, true, false }));
+        FAMenuFlyout menu = OpenMenu(host, 0);
+        Assert.That(ItemTexts(menu), Does.Not.Contain(Strings.Element_Enabled).And.Not.Contain(Strings.ChangeColor));
+        menu.Hide();
+        Choose(Strings.Lock, wasChecked: true);
+        Assert.That(elements.Select(element => element.IsLocked.Value), Is.All.False);
+
+        // A locked one keeps its state, so the check in its menu shows that of the other, which a second click turns back.
+        elements[0].IsLocked.Value = true;
+        HeadlessTestHelpers.Render(3);
+        Choose(Strings.Element_Enabled, wasChecked: false);
+        Assert.That(elements.Select(element => element.IsEnabled.Value), Is.EqualTo(new[] { true, true, true }));
+        Choose(Strings.Element_Enabled, wasChecked: true);
+        Assert.That(elements.Select(element => element.IsEnabled.Value), Is.EqualTo(new[] { true, false, true }));
+
+        void Choose(string text, bool wasChecked)
+        {
+            var item = (FAToggleMenuFlyoutItem)FindItem(OpenMenu(host, 0), text);
+            Assert.That(item.IsChecked, Is.EqualTo(wasChecked));
+            HeadlessTestHelpers.Click(item, move: true, ticks: 5);
+        }
+    }
+
+    // Also from the menu of one that is locked, which keeps its own color. The picker stays open while something else is selected.
+    [AvaloniaTest]
+    public async Task Change_color_colors_what_was_selected_when_the_picker_opened()
+    {
+        using TimelineTestHost host = await CreateHostAsync(clipCount: 4);
+        Element[] elements = [.. host.Model.AllElements().Select(clip => clip.Model)];
+        elements[0].IsLocked.Value = true;
+        elements[0].AccentColor.Value = Beutl.Media.Colors.Red;
+        elements[1].AccentColor.Value = Beutl.Media.Colors.Teal;
+        elements[2].AccentColor.Value = Beutl.Media.Colors.Lime;
+        var history = host.Model.EditorContext.GetRequiredService<HistoryManager>();
+        history.Commit("Set up");
+        int before = history.UndoCount;
+        Beutl.Media.Color[] colors = [.. elements.Select(element => element.AccentColor.Value)];
+        foreach (Element element in elements[..3])
+            host.Model.SelectElement(host.Model.GetViewModelFor(element)!);
+        HeadlessTestHelpers.Render(3);
+
+        HeadlessTestHelpers.Click(FindItem(OpenMenu(host, 0), Strings.ChangeColor), move: true, ticks: 5);
+        var presenter = (DraggablePickerFlyoutPresenter)host.Window.OpenedPopups.Single(popup => popup.Child is DraggablePickerFlyoutPresenter).Child!;
+        var picker = (SimpleColorPicker)presenter.Content!;
+        Assert.That((Avalonia.Media.Color)picker.Color, Is.EqualTo(Avalonia.Media.Colors.Teal));
+        host.Model.EditorContext.GetRequiredService<IEditorSelection>().Select(elements[3]);
+        picker.Color = Avalonia.Media.Colors.Orange;
+        presenter.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton")
+            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        HeadlessTestHelpers.Render(3);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(elements.Select(element => element.AccentColor.Value),
+                Is.EqualTo(new[] { colors[0], Beutl.Media.Colors.Orange, Beutl.Media.Colors.Orange, colors[3] }));
+            Assert.That(history.UndoCount, Is.EqualTo(before + 1));
+        });
+        history.Undo();
+        Assert.That(elements.Select(element => element.AccentColor.Value), Is.EqualTo(colors));
+    }
+
+    [AvaloniaTest]
+    public async Task Element_menu_of_a_locked_element_offers_what_does_not_change_it()
+    {
+        using TimelineTestHost host = await CreateClipHostAsync(DescribeSound());
+        Element element = host.Scene.Children.Single();
+        element.IsLocked.Value = true;
+        host.Model.Seek(MediaTime.FromSeconds(2));
+        HeadlessTestHelpers.Render(3);
+        FAMenuFlyout menu = OpenMenu(host, 0, "locked");
+
+        Assert.That(ItemTexts(menu), Is.EqualTo(new string?[]
+        {
+            Strings.Copy, null,
+            Strings.Lock, Strings.Element_Thumbnails, null,
+            Strings.BulkSelection, Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent,
+        }));
+        Assert.That(((FAToggleMenuFlyoutItem)FindItem(menu, Strings.Lock)).IsChecked, Is.True);
+        menu.Hide();
+
+        // What is linked with it can be edited, but that is not what the menu was opened for.
+        await ((IElementAdder)host.Model.EditorContext.GetService(typeof(IElementAdder))!).AddAsync(
+            [new(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 1, new ElementSource.EngineObject(() => new RectShape()))],
+            CancellationToken.None);
+        host.Scene.Groups.Add([.. host.Scene.Children.Select(child => child.Id.Value)]);
+        host.Model.SelectElement(host.Model.GetViewModelFor(element)!);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(ItemTexts(OpenMenu(host, 0)), Does.Not.Contain(Strings.Group_Make).And.Not.Contain(Strings.Duplicate));
+    }
+
+    [AvaloniaTest]
+    public async Task The_thumbnails_item_is_checked_while_they_are_shown()
+    {
+        using TimelineTestHost host = await CreateClipHostAsync(DescribeSound());
+        var model = host.Model.AllElements().Single();
+        Assert.That(model.IsThumbnailsDisabled.Value, Is.False);
+
+        for (int i = 0; i < 2; i++)
+        {
+            FAMenuFlyout menu = OpenMenu(host, 0);
+            var thumbnails = (FAToggleMenuFlyoutItem)FindItem(menu, Strings.Element_Thumbnails);
+            Assert.That(thumbnails.IsChecked, Is.EqualTo(!model.IsThumbnailsDisabled.Value));
+            HeadlessTestHelpers.Click(thumbnails, move: true, ticks: 5);
+            Assert.That(model.IsThumbnailsDisabled.Value, Is.EqualTo(i == 0));
+        }
     }
 
     // A scene without markers still has beats, and an Element whose marker was deleted can still stop following it.
@@ -113,8 +286,7 @@ public sealed class TimelineContextMenuTests
         var follow = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.Follow);
         var choices = follow.Items.OfType<FAMenuFlyoutItem>().ToArray();
         Assert.That(follow.IsEffectivelyEnabled, Is.True);
-        Assert.That(choices.Select(item => item.Text), Is.EqualTo(new[] { "hit", "later", Strings.FollowNearestBeat, Strings.StopFollowing }));
-        Assert.That(choices[^1].IsEnabled, Is.False);
+        Assert.That(choices.Select(item => item.Text), Is.EqualTo(new[] { "hit", "later", Strings.FollowNearestBeat }));
         choices[0].Command!.Execute(choices[0].CommandParameter);
         menu.Hide();
         HeadlessTestHelpers.Render(3);
@@ -230,9 +402,14 @@ public sealed class TimelineContextMenuTests
         var border = host.View.GetVisualDescendants().OfType<ElementView>()
             .Single(view => ReferenceEquals(view.DataContext, clips[2])).FindControl<Border>("border")!;
         FAMenuFlyout menu = OpenMenu(border, "toggle-link-mixed");
-        FAMenuFlyoutItem link = FindItem(menu, Strings.LinkSelectedElements);
-        FAMenuFlyoutItem unlink = FindItem(menu, Strings.UnlinkSelectedElements);
-        var gesture = new KeyGesture(Key.L, KeyGestureHelper.GetCommandModifier());
+        FAMenuFlyoutItem link = FindItem(menu, Strings.Element_Link);
+        FAMenuFlyoutItem unlink = FindItem(menu, Strings.Element_Unlink);
+        // The keys of this machine: a Mac has others than the test platform.
+        KeyGesture? gesture = GetCommandGestureExtension.GetKeyGesture(
+            typeof(TimelineTabExtension), TimelineTabExtension.ToggleGroupCommandId);
+        // The menu takes its key from the same lookup, so say once which key that is.
+        Assert.That(gesture, Is.Not.Null.And.EqualTo(
+            new KeyGesture(Key.L, OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)));
         Assert.Multiple(() =>
         {
             Assert.That(link.IsEffectivelyEnabled, Is.True);
@@ -244,8 +421,9 @@ public sealed class TimelineContextMenuTests
         menu.Hide();
         TestShell.MainViewModel.ContextCommandManager!.Attach(host.View, TimelineTabExtension.Instance);
         Assert.That(host.View.Focus(), Is.True);
-        host.Window.KeyPress(Key.L, TimelineTestHost.CommandModifier, PhysicalKey.L, null);
-        host.Window.KeyRelease(Key.L, TimelineTestHost.CommandModifier, PhysicalKey.L, null);
+        var modifiers = (RawInputModifiers)(int)gesture!.KeyModifiers;
+        host.Window.KeyPress(gesture.Key, modifiers, PhysicalKey.L, null);
+        host.Window.KeyRelease(gesture.Key, modifiers, PhysicalKey.L, null);
         HeadlessTestHelpers.Render(3);
         Assert.That(host.Scene.Groups, Is.Empty);
 
@@ -253,78 +431,22 @@ public sealed class TimelineContextMenuTests
         Assert.Multiple(() =>
         {
             Assert.That(link.InputGesture, Is.EqualTo(gesture));
-            Assert.That(unlink.InputGesture, Is.Null);
+            Assert.That(menu.Items, Does.Not.Contain(unlink));
         });
-    }
-
-    [AvaloniaTest]
-    public async Task Estimate_bpm_is_enabled_for_a_clip_with_audio()
-    {
-        string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"bpm-menu-{Guid.NewGuid():N}.wav");
-        using (var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(44100, 1)))
-        {
-            writer.WriteSamples(new float[44100], 0, 44100);
-        }
-
-        try
-        {
-            var clips = new[]
-            {
-                new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                    new ElementSource.EngineObject(() => new SourceSound
-                    {
-                        Source = { Value = SoundSource.Open(path) },
-                    })),
-            };
-            using TimelineTestHost host = await TimelineTestHost.CreateAsync(
-                "timeline-context-menu-bpm", MediaTime.FromSeconds(10), clips, theme: ThemeVariant.Dark);
-            host.Window.Height = 880;
-            HeadlessTestHelpers.Render(5);
-            var border = host.View.GetVisualDescendants().OfType<ElementView>().Single()
-                .FindControl<Border>("border")!;
-            FAMenuFlyout menu = OpenMenu(border);
-
-            Assert.That(FindItem(menu, Strings.EstimateBpmMenu).IsEffectivelyEnabled, Is.True);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
     }
 
     [AvaloniaTest]
     public async Task Only_audio_analyses_are_offered_for_a_sound_clip()
     {
-        string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"menu-sound-{Guid.NewGuid():N}.wav");
-        using (var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(44100, 1)))
-        {
-            writer.WriteSamples(new float[44100], 0, 44100);
-        }
+        using TimelineTestHost host = await CreateClipHostAsync(DescribeSound());
+        FAMenuFlyout menu = OpenMenu(host, 0, "audio-clip");
 
-        try
-        {
-            using TimelineTestHost host = await CreateClipHostAsync(new ElementDescription(
-                MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => new SourceSound
-                {
-                    Source = { Value = SoundSource.Open(path) },
-                })));
-            var border = host.View.GetVisualDescendants().OfType<ElementView>().Single()
-                .FindControl<Border>("border")!;
-            FAMenuFlyout menu = OpenMenu(border, "audio-clip");
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(FindItem(menu, Strings.AutoSplitBySilenceMenu).IsVisible, Is.True);
-                Assert.That(FindItem(menu, Strings.EstimateBpmMenu).IsVisible, Is.True);
-                Assert.That(FindItem(menu, Strings.DetectCutsMenu).IsVisible, Is.False,
-                    "A sound clip has no video to detect cuts in.");
-            });
-        }
-        finally
-        {
-            File.Delete(path);
-        }
+        // A sound clip has no video to detect cuts in, and no picture to matte.
+        Assert.That(ItemTexts(menu), Does.Contain(Strings.AutoSplitBySilenceMenu)
+            .And.Contain(Strings.EstimateBpmMenu)
+            .And.Contain(Strings.ChangeToOriginalLength)
+            .And.Not.Contain(Strings.DetectCutsMenu)
+            .And.Not.Contain(Strings.TrackMatte));
     }
 
     [AvaloniaTest]
@@ -337,79 +459,13 @@ public sealed class TimelineContextMenuTests
             {
                 Source = { Value = VideoSource.Open(path) },
             })));
-        var border = host.View.GetVisualDescendants().OfType<ElementView>().Single()
-            .FindControl<Border>("border")!;
-        FAMenuFlyout menu = OpenMenu(border, "video-clip");
+        FAMenuFlyout menu = OpenMenu(host, 0, "video-clip");
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(FindItem(menu, Strings.AutoSplitBySilenceMenu).IsVisible, Is.False,
-                "A video without sound has no audio to split by silence.");
-            Assert.That(FindItem(menu, Strings.EstimateBpmMenu).IsVisible, Is.False,
-                "A video without sound has no tempo to estimate.");
-            Assert.That(FindItem(menu, Strings.DetectCutsMenu).IsVisible, Is.True);
-        });
-    }
-
-    [AvaloniaTest]
-    public async Task Analysis_items_are_hidden_for_a_clip_with_neither_audio_nor_video()
-    {
-        using TimelineTestHost host = await CreateHostAsync();
-        var border = host.View.GetVisualDescendants().OfType<ElementView>().Single()
-            .FindControl<Border>("border")!;
-        FAMenuFlyout menu = OpenMenu(border);
-
-        string?[] texts = [.. VisibleItemTexts(menu)];
-        Assert.Multiple(() =>
-        {
-            Assert.That(texts, Does.Not.Contain(Strings.AutoSplitBySilenceMenu));
-            Assert.That(texts, Does.Not.Contain(Strings.EstimateBpmMenu));
-            Assert.That(texts, Does.Not.Contain(Strings.DetectCutsMenu));
-        });
-        // Split and Split by current frame always show, so hiding the three leaves one separator
-        // between them and Cut rather than a doubled or trailing one.
-        int split = Array.IndexOf(texts, Strings.Split);
-        int cut = Array.IndexOf(texts, Strings.Cut);
-        Assert.That(texts[split..cut], Is.EqualTo(new[] { Strings.Split, Strings.SplitByCurrentFrame, null }));
-    }
-
-    [AvaloniaTest]
-    public async Task An_analysis_item_stays_visible_but_disabled_when_the_clip_is_locked()
-    {
-        string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"menu-locked-{Guid.NewGuid():N}.wav");
-        using (var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(44100, 1)))
-        {
-            writer.WriteSamples(new float[44100], 0, 44100);
-        }
-
-        try
-        {
-            using TimelineTestHost host = await CreateClipHostAsync(new ElementDescription(
-                MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
-                new ElementSource.EngineObject(() => new SourceSound
-                {
-                    Source = { Value = SoundSource.Open(path) },
-                })));
-            host.Scene.Children.Single().IsLocked.Value = true;
-            HeadlessTestHelpers.Render(3);
-            var border = host.View.GetVisualDescendants().OfType<ElementView>().Single()
-                .FindControl<Border>("border")!;
-            FAMenuFlyout menu = OpenMenu(border);
-
-            FAMenuFlyoutItem bpm = FindItem(menu, Strings.EstimateBpmMenu);
-            FAMenuFlyoutItem silence = FindItem(menu, Strings.AutoSplitBySilenceMenu);
-            Assert.Multiple(() =>
-            {
-                Assert.That(bpm.IsVisible, Is.True);
-                Assert.That(bpm.IsEffectivelyEnabled, Is.False, "The locked clip's tempo cannot be applied.");
-                Assert.That(silence.IsVisible, Is.True, "A locked clip still has audio to split.");
-                Assert.That(silence.IsEffectivelyEnabled, Is.False, "A locked clip cannot be split.");
-            });
-        }
-        finally
-        {
-            File.Delete(path);
-        }
+        // A video without sound has no audio to split by silence and no tempo to estimate.
+        Assert.That(ItemTexts(menu), Does.Contain(Strings.DetectCutsMenu)
+            .And.Contain(Strings.TrackMatte)
+            .And.Not.Contain(Strings.AutoSplitBySilenceMenu)
+            .And.Not.Contain(Strings.EstimateBpmMenu));
     }
 
     [AvaloniaTest]
@@ -429,18 +485,16 @@ public sealed class TimelineContextMenuTests
         var border = host.View.GetVisualDescendants().OfType<ElementView>()
             .Single(view => ReferenceEquals(view.DataContext, lockedViewModel)).FindControl<Border>("border")!;
         FAMenuFlyout menu = OpenMenu(border);
-        FAMenuFlyoutItem duplicate = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.Duplicate);
         Assert.That(host.Model.SelectedElements.Select(item => item.Model), Is.EquivalentTo(new[] { locked, alsoLocked }));
-        Assert.That(duplicate.IsEffectivelyEnabled, Is.False);
+        Assert.That(ItemTexts(menu), Does.Not.Contain(Strings.Duplicate));
         menu.Hide();
 
         host.Scene.Groups.Add([locked.Id.Value, editable.Id.Value]);
         HeadlessTestHelpers.Render(3);
         OpenMenu(border);
         Assert.That(host.Model.SelectedElements.Select(item => item.Model), Is.EquivalentTo(new[] { locked, alsoLocked }));
-        Assert.That(duplicate.IsEffectivelyEnabled, Is.True);
 
-        HeadlessTestHelpers.Click(duplicate, move: true);
+        HeadlessTestHelpers.Click(FindItem(menu, Strings.Duplicate), move: true);
         Assert.That(host.Scene.Children, Has.Count.EqualTo(4));
     }
 
@@ -450,7 +504,7 @@ public sealed class TimelineContextMenuTests
         using TimelineTestHost host = await CreateHostAsync();
         FAMenuFlyout menu = OpenMenu(host.Timeline, "empty-area", new Point(600, 100));
 
-        Assert.That(VisibleItemTexts(menu), Is.EqualTo(new string?[]
+        Assert.That(ItemTexts(menu), Is.EqualTo(new string?[]
         {
             Strings.AddElement, Strings.AddFromTemplate, Strings.AddHtmlComposition, Strings.AddAdjustmentLayer, null,
             Strings.EditingMode, null,
@@ -467,21 +521,33 @@ public sealed class TimelineContextMenuTests
     }
 
     [AvaloniaTest]
-    public async Task Scene_settings_opens_a_tab_and_the_main_menu_selects_the_same_tab()
+    public async Task Scene_settings_ends_the_selection_and_brings_the_property_tab_forward()
     {
         using TimelineTestHost host = await CreateHostAsync();
         IEditorContext editor = host.Model.EditorContext;
-        Assert.That(editor.FindToolTab<SceneSettingsTabViewModel>(), Is.Null);
+        IEditorSelection selection = editor.GetRequiredService<IEditorSelection>();
+        ElementPropertyTabViewModel tab = editor.FindToolTab<ElementPropertyTabViewModel>()!;
+        selection.Select(host.Scene.Children[0]);
+        Assert.That(tab.ScenePanel.Value, Is.Null);
 
         FAMenuFlyout menu = OpenMenu(host.Timeline, point: new Point(600, 100));
         HeadlessTestHelpers.Click(FindItem(menu, Strings.SceneSettings), move: true);
-        var tab = editor.FindToolTab<SceneSettingsTabViewModel>();
-        Assert.That(tab, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(selection.SelectedElements, Is.Empty);
+            Assert.That(tab.ScenePanel.Value, Is.Not.Null);
+        });
 
-        tab!.IsSelected.Value = false;
+        selection.Select(host.Scene.Children[0]);
+        editor.OpenToolTab(new PreviewSettingsTabViewModel(editor));
+        Assert.That(tab.IsSelected.Value, Is.False, "Another tool is in front.");
         TestShell.MainViewModel.MenuBar.ShowSceneSettings.Execute();
-        Assert.That(editor.FindToolTab<SceneSettingsTabViewModel>(), Is.SameAs(tab));
-        Assert.That(tab.IsSelected.Value, Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(selection.SelectedObject.Value, Is.Null);
+            Assert.That(tab.ScenePanel.Value, Is.Not.Null);
+            Assert.That(tab.IsSelected.Value, Is.True);
+        });
     }
 
     [AvaloniaTest]
@@ -517,17 +583,17 @@ public sealed class TimelineContextMenuTests
     private static FAMenuFlyoutItem FindItem(FAMenuFlyout menu, string text)
         => menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == text);
 
-    // A hidden item is not part of the menu a user sees, so the list leaves it out.
-    private static IEnumerable<string?> VisibleItemTexts(FAMenuFlyout menu)
-        => menu.Items.Cast<object>().Where(item => item is not Control { IsVisible: false }).Select(ItemText);
-
-    private static string? ItemText(object item) => item switch
+    private static IEnumerable<string?> ItemTexts(FAMenuFlyout menu) => menu.Items.Cast<object>().Select(item => item switch
     {
         FAMenuFlyoutItem command => command.Text,
         FAMenuFlyoutSubItem submenu => submenu.Text,
         FAMenuFlyoutSeparator => null,
         _ => throw new InvalidOperationException($"Unexpected menu item type: {item.GetType().Name}"),
-    };
+    });
+
+    private ElementDescription DescribeSound()
+        => new(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
+            new ElementSource.EngineObject(() => new SourceSound { Source = { Value = SoundSource.Open(_sound) } }));
 
     private static async Task<TimelineTestHost> CreateHostAsync(int clipCount = 1)
     {
@@ -550,6 +616,10 @@ public sealed class TimelineContextMenuTests
         HeadlessTestHelpers.Render(5);
         return host;
     }
+
+    private static FAMenuFlyout OpenMenu(TimelineTestHost host, int layer, string? capture = null)
+        => OpenMenu(host.View.GetVisualDescendants().OfType<ElementView>()
+            .Single(view => ((ElementViewModel)view.DataContext!).Model.ZIndex.Value == layer).FindControl<Border>("border")!, capture);
 
     private static FAMenuFlyout OpenMenu(Control target, string? capture = null, Point? point = null)
     {

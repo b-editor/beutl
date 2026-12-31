@@ -231,7 +231,7 @@ public class RepositoryWatcherTests
         if (attributesChanged) watcher.NotifyPathChanged(Path.Combine(_tempDirectory, ".gitattributes"));
         watcher.NotifyPathChanged(Path.Combine(_tempDirectory, "main.scene"));
         time.Advance(RepositoryWatcher.DebounceInterval);
-        Assert.That(await changed.Task.WaitAsync(TimeSpan.FromSeconds(5)), Is.EqualTo(expected));
+        Assert.That(await changed.Task.WaitAsync(TestLimits.Hang), Is.EqualTo(expected));
     }
 
     [TestCase(".BEUTL/view-state.json")]
@@ -390,7 +390,7 @@ public class RepositoryWatcherTests
         await File.WriteAllTextAsync(Path.Combine(infoDirectory, "exclude"), "*.tmp\n");
         metadataWatcher.RaiseCreated("info");
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
-        await firstChange.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await firstChange.Task.WaitAsync(TestLimits.Hang);
 
         TrackingFileSystemWatcher replacementInfoWatcher = createdWatchers
             .Where(created => !ReferenceEquals(created, originalInfoWatcher))
@@ -399,7 +399,7 @@ public class RepositoryWatcherTests
                 && PathsEqual(created.Path, infoDirectory));
         replacementInfoWatcher.RaiseChanged("exclude");
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
-        await secondChange.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await secondChange.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -447,7 +447,7 @@ public class RepositoryWatcherTests
         Assert.DoesNotThrow(() => metadataWatcher.RaiseChanged("info"));
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
 
-        await changed.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await changed.Task.WaitAsync(TestLimits.Hang);
     }
 
     [Test]
@@ -511,7 +511,7 @@ public class RepositoryWatcherTests
 
             Assert.DoesNotThrow(() => metadataWatcher.RaiseChanged("refs"));
             timeProvider.Advance(RepositoryWatcher.DebounceInterval);
-            await changes[0].Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await changes[0].Task.WaitAsync(TestLimits.Hang);
         }
         finally
         {
@@ -533,7 +533,7 @@ public class RepositoryWatcherTests
         Directory.CreateDirectory(refsDirectory);
         metadataWatcher.RaiseCreated("refs");
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
-        await changes[1].Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await changes[1].Task.WaitAsync(TestLimits.Hang);
 
         TrackingFileSystemWatcher replacementRefsWatcher = createdWatchers
             .Where(created => !ReferenceEquals(created, originalRefsWatcher))
@@ -542,7 +542,7 @@ public class RepositoryWatcherTests
                 && PathsEqual(created.Path, refsDirectory));
         replacementRefsWatcher.RaiseChanged("heads/main");
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
-        await changes[2].Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await changes[2].Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -602,7 +602,7 @@ public class RepositoryWatcherTests
 
         await File.WriteAllTextAsync(rulePath, "updated\n");
 
-        await completion.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await completion.Task.WaitAsync(TestLimits.Hang);
     }
 
     [TestCase(".gitignore", ".gitignore.backup")]
@@ -624,7 +624,7 @@ public class RepositoryWatcherTests
 
         File.Move(oldPath, newPath);
 
-        await completion.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await completion.Task.WaitAsync(TestLimits.Hang);
     }
 
     [Test]
@@ -698,7 +698,7 @@ public class RepositoryWatcherTests
         Assert.That(Volatile.Read(ref raised), Is.Zero);
 
         timeProvider.Advance(TimeSpan.FromMilliseconds(1));
-        await completion.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await completion.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(Volatile.Read(ref raised), Is.EqualTo(1));
     }
@@ -731,7 +731,7 @@ public class RepositoryWatcherTests
         Assert.That(Volatile.Read(ref raised), Is.Zero);
 
         timeProvider.Advance(TimeSpan.FromMilliseconds(1));
-        await completion.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await completion.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(Volatile.Read(ref raised), Is.EqualTo(1));
     }
@@ -775,12 +775,12 @@ public class RepositoryWatcherTests
 
         blockReplacement = true;
         Task refresh = Task.Run(() => metadataWatcher.RaiseChanged("info"));
-        await enableEntered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await enableEntered.Task.WaitAsync(TestLimits.Hang);
 
         Task disposal = Task.Run(watcher.Dispose);
-        await disposal.WaitAsync(TimeSpan.FromSeconds(2));
+        await disposal.WaitAsync(TestLimits.Hang);
         releaseEnable.TrySetResult();
-        await refresh.WaitAsync(TimeSpan.FromSeconds(2));
+        await refresh.WaitAsync(TestLimits.Hang);
 
         Assert.That(createdWatchers.Last().IsDisposed, Is.True);
     }
@@ -799,7 +799,7 @@ public class RepositoryWatcherTests
 
         watcher.NotifyPathChanged(Path.Combine(_tempDirectory, "project.bep"));
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
-        int eventThread = await completion.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        int eventThread = await completion.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(eventThread, Is.Not.EqualTo(callerThread));
     }
@@ -820,7 +820,7 @@ public class RepositoryWatcherTests
             Path.Combine(_tempDirectory, "scene.belm.tmp"));
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
 
-        await completion.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await completion.Task.WaitAsync(TestLimits.Hang);
     }
 
     private sealed class TrackingFileSystemWatcher(string path) : FileSystemWatcher(path)

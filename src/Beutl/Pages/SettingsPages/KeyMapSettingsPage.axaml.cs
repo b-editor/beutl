@@ -3,10 +3,10 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.ViewModels.SettingsPages;
 using FluentAvalonia.Core;
-using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Controls.Primitives;
 using Reactive.Bindings;
 using FluentIcon = FluentIcons.Avalonia.Fluent.FluentIcon;
@@ -28,7 +28,7 @@ public partial class KeyMapSettingsPage : UserControl
     {
         if (sender is Button { DataContext: KeyMapSettingsItem item } control)
         {
-            var flyout = new KeyMapFlyout();
+            var flyout = new KeyMapFlyout { Title = item.DisplayName };
             _keyGesture.Value = item.KeyGesture.Value;
             flyout.Bind(KeyMapFlyout.GestureProperty, _keyGesture);
             flyout.ShowAt(control);
@@ -73,6 +73,9 @@ public sealed partial class KeyMapFlyout : FAPickerFlyoutBase
     [GeneratedStyledProperty]
     public partial KeyGesture? Gesture { get; set; }
 
+    // The command that gets the key.
+    public string? Title { get; init; }
+
     public event TypedEventHandler<KeyMapFlyout, EventArgs>? Confirmed;
 
     /// <summary>
@@ -103,8 +106,13 @@ public sealed partial class KeyMapFlyout : FAPickerFlyoutBase
 
     protected override Control CreatePresenter()
     {
-        var pfp = new FAPickerFlyoutPresenter();
-        pfp.Padding = new Thickness(8);
+        var pfp = new DraggablePickerFlyoutPresenter
+        {
+            Title = Title,
+            MinWidth = 200,
+            MaxWidth = 360,
+            ShowHideButtons = true,
+        };
         var textBox = new TextBox();
         textBox.Bind(TextBox.TextProperty, this.GetObservable(GestureProperty)
             .Select(i => i?.ToString() ?? SettingsStrings.Keymap_Unassigned));
@@ -112,7 +120,7 @@ public sealed partial class KeyMapFlyout : FAPickerFlyoutBase
         var deleteButton = new Button
         {
             Content = new FluentIcon { Icon = Icon.Delete },
-            Theme = Application.Current?.FindResource("TransparentButton") as ControlTheme,
+            Theme = Application.Current?.FindResource("PopupHeadButton") as ControlTheme,
             Margin = new(4, 0, 0, 0)
         };
         Grid.SetColumn(deleteButton, 1);
@@ -149,8 +157,7 @@ public sealed partial class KeyMapFlyout : FAPickerFlyoutBase
                 e.Handled = KeyMapSettingsPage.IsChord(e);
             }
         }, RoutingStrategies.Tunnel);
-        pfp.MinWidth = 200;
-        pfp.Confirmed += OnFlyoutConfirmed;
+        pfp.Confirmed += (_, _) => OnConfirmed();
         pfp.Dismissed += (_, _) => Hide();
 
         return pfp;
@@ -161,11 +168,4 @@ public sealed partial class KeyMapFlyout : FAPickerFlyoutBase
         Confirmed?.Invoke(this, EventArgs.Empty);
         Hide();
     }
-
-    private void OnFlyoutConfirmed(FAPickerFlyoutPresenter sender, object args)
-    {
-        OnConfirmed();
-    }
-
-    protected override bool ShouldShowConfirmationButtons() => true;
 }

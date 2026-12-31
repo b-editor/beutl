@@ -4,16 +4,32 @@ using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Controls.Converters;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Media;
 using FluentAvalonia.UI.Controls;
 using FluentAvalonia.UI.Media;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
+
+internal enum BrushEditorForm
+{
+    // A row that opens in place, with a preview that opens the window and a button for the menu.
+    Row,
+
+    // A field of the element panel: all of it opens the window, and a right click the menu.
+    Field,
+
+    // A heading between fields, as in a node: it opens in place, its swatch opens the window, and a right click the menu.
+    Heading,
+}
 
 public sealed partial class BrushEditor : UserControl
 {
@@ -24,17 +40,19 @@ public sealed partial class BrushEditor : UserControl
     // Of the parts of the window that are not fields of their own.
     private readonly SerialDisposable _shown = new();
     private readonly LazyPresenterEditorParts _parts;
-    private readonly bool _isField;
+    private readonly BrushEditorForm _form;
+    private readonly SerialDisposable _windowRequests = new();
+    private readonly SerialDisposable _sharedStop = new();
+    // Whose brush the open window shows. The field can be given another one while it closes.
+    private BrushEditorViewModel? _windowOwner;
 
-    public BrushEditor() : this(isField: false)
+    public BrushEditor() : this(BrushEditorForm.Row)
     {
     }
 
-    // isField shows the brush as a field of the element panel: a swatch that opens the picker, and the menu with a right
-    // click.
-    internal BrushEditor(bool isField)
+    internal BrushEditor(BrushEditorForm form)
     {
-        _isField = isField;
+        _form = form;
         InitializeComponent();
         _parts = new LazyPresenterEditorParts(
             expandToggle,
@@ -51,7 +69,7 @@ public sealed partial class BrushEditor : UserControl
         var expandFlyout = (FAMenuFlyout)ExpandMenuButton.ContextFlyout!;
         AttachLazyBrushTypeItems(expandFlyout);
         EditorMenuHelper.AttachCopyPasteAndTemplateMenus(this, expandFlyout);
-        if (isField)
+        if (form == BrushEditorForm.Field)
         {
             fieldBorder.ContextFlyout = expandFlyout;
             rootGrid.Children.Remove(expandToggle);
@@ -60,6 +78,13 @@ public sealed partial class BrushEditor : UserControl
         else
         {
             rootGrid.Children.Remove(fieldBorder);
+        }
+
+        if (form == BrushEditorForm.Heading)
+        {
+            ExpandMenuButton.ContextFlyout = null;
+            expandToggle.ContextFlyout = expandFlyout;
+            expandToggle.Tag = ((IDataTemplate)Resources["HeadingValueTemplate"]!).Build(null);
         }
 
         DragDrop.SetAllowDrop(this, true);
@@ -71,8 +96,38 @@ public sealed partial class BrushEditor : UserControl
     {
         base.OnDataContextChanged(e);
         // A field shows a reference like any other brush.
-        if (!_isField) _parts.Follow((DataContext as BrushEditorViewModel)?.IsPresenter);
+        if (_form != BrushEditorForm.Field) _parts.Follow((DataContext as BrushEditorViewModel)?.IsPresenter);
         if (_fields is not null) ShowFields();
+        FollowWindowRequests();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        FollowWindowRequests();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _windowRequests.Disposable = null;
+    }
+
+    // Opens the window for what is not this field. One asked for before the field is on the screen opens once it is there, after
+    // the panel has scrolled to it.
+    private void FollowWindowRequests()
+    {
+        _windowRequests.Disposable = DataContext is not BrushEditorViewModel viewModel || !this.IsAttachedToVisualTree()
+            ? null
+            : viewModel.RequestedWindow.Where(request => request is not null).Subscribe(_ => Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (viewModel.RequestedWindow.Value is not { } opens || DataContext != viewModel || !this.IsAttachedToVisualTree()) return;
+
+                    viewModel.RequestedWindow.Value = null;
+                    if (opens != _flyout is { IsOpen: true }) ToggleWindow();
+                },
+                DispatcherPriority.Background));
     }
 
     private void BuildContent()
@@ -275,7 +330,9 @@ public sealed partial class BrushEditor : UserControl
         return menu;
     }
 
-    private void OpenFlyout_Click(object? sender, RoutedEventArgs e)
+    private void OpenFlyout_Click(object? sender, RoutedEventArgs e) => ToggleWindow();
+
+    private void ToggleWindow()
     {
         if (DataContext is not BrushEditorViewModel viewModel) return;
 
@@ -304,16 +361,27 @@ public sealed partial class BrushEditor : UserControl
             _flyout.Opened += (_, _) =>
             {
                 OpenColorMenuFromField();
+                _windowOwner?.IsWindowOpen.Value = true;
+                if (_windowOwner is { } owner) owner.GetService<OpenBrush>()?.Open(owner);
                 // A drag of the number holds the session that its writes to the stop go to.
                 if (FlyoutPresenter is BrushEditorFlyoutPresenter presenter)
                 {
+                    ShareSelectedStop(presenter);
                     presenter.OpenStopPositionDrag = (owner, stop) =>
                         DataContext is BrushEditorViewModel { IsDisposed: false } edited ? _drag.Open(edited, owner, stop) : null;
                 }
             };
-            _flyout.Closed += (_, _) => HideFields();
+            _flyout.Closed += (_, _) =>
+            {
+                HideFields();
+                _sharedStop.Disposable = null;
+                _windowOwner?.IsWindowOpen.Value = false;
+                if (_windowOwner is { } owner) owner.GetService<OpenBrush>()?.Close(owner);
+                _windowOwner = null;
+            };
         }
 
+        _windowOwner = viewModel;
         ShowFields();
         _flyout.Title = viewModel.Header;
         _flyout.Brush = Brush;
@@ -321,10 +389,27 @@ public sealed partial class BrushEditor : UserControl
         _flyout.BackgroundStops = BackgroundStops;
 
         // Pointer placement keeps the native popup's initial size, but the spectrum and tabs change its height.
-        if (_isField)
-            SideWindow.Show(_flyout, fieldButton);
-        else
+        if (_form == BrushEditorForm.Row)
             _flyout.ShowAt(BrushPreviewButton);
+        else
+            SideWindow.Show(_flyout, _form == BrushEditorForm.Field ? fieldButton : expandToggle);
+    }
+
+    // The preview selects colors too, and marks the one that is selected.
+    private void ShareSelectedStop(BrushEditorFlyoutPresenter presenter)
+    {
+        if (_windowOwner is not { } owner) return;
+
+        owner.SelectedStop.Value = Math.Max(0, presenter.SelectedStopIndex);
+        presenter.SelectedStopChanged += Take;
+        _sharedStop.Disposable = new CompositeDisposable(
+            owner.SelectedStop.Subscribe(index => presenter.SelectedStopIndex = index),
+            Disposable.Create(() => presenter.SelectedStopChanged -= Take));
+
+        void Take(object? sender, EventArgs e)
+        {
+            if (presenter.SelectedStopIndex >= 0) owner.SelectedStop.Value = presenter.SelectedStopIndex;
+        }
     }
 
     private void OnBrushTypeChanged(object? sender, BrushType e)

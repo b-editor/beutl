@@ -40,7 +40,7 @@ public class VideoExporterFileSafetyTests
         Task export = ExportAsync(exporter, cancellation.Token).AsTask();
         try
         {
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             Assert.That(File.ReadAllText(_destination), Is.EqualTo("previous complete output"));
         }
         finally

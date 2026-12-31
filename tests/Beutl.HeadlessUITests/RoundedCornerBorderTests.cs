@@ -12,7 +12,7 @@ using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
-using Beutl.Editor.Components.LibraryTab.Views.LibraryViews;
+using Beutl.Editor.Components.LibraryTab.Views;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.Views;
 using Beutl.NodeGraph;
@@ -97,7 +97,7 @@ public class RoundedCornerBorderTests
             window.Show();
             HeadlessTestHelpers.Render(4);
 
-            Assert.That(view.TryFindResource("FocusStrokeColorOuterBrush", ThemeVariant.Dark, out object? brushObj), Is.True);
+            Assert.That(view.TryFindResource("AccentMarkBrush", ThemeVariant.Dark, out object? brushObj), Is.True);
             Color borderColor = ((ISolidColorBrush)brushObj!).Color;
 
             HeadlessCapture.SaveIfRequested(view, nameof(RoundedCornerBorderTests), "graph-node-expanded");
@@ -117,7 +117,7 @@ public class RoundedCornerBorderTests
     }
 
     [AvaloniaTest]
-    public void Library_gallery_tile_keeps_its_border_visible_at_all_four_corners()
+    public void Library_tile_keeps_its_border_visible_at_all_four_corners()
     {
         using ThemeVariantScope themeScope = ThemeVariantScope.Use(ThemeVariant.Dark);
 
@@ -128,17 +128,14 @@ public class RoundedCornerBorderTests
             TestShell.Configuration.EditorConfig,
             NodeGraphTestContext.Create().Object);
 
-        var gallery = new LibraryGalleryView(KnownLibraryItemFormats.FilterEffect)
-        {
-            DataContext = library,
-            Margin = new Thickness(8),
-        };
+        library.SelectedKind.Value = LibraryKind.Effects;
+        var view = new LibraryTabView { DataContext = library };
         var window = new Window
         {
             Width = 360,
             Height = 320,
             Background = Brushes.Black,
-            Content = gallery,
+            Content = view,
         };
 
         try
@@ -146,18 +143,20 @@ public class RoundedCornerBorderTests
             window.Show();
             HeadlessTestHelpers.Render(4);
 
-            Border frame = gallery.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("galleryFrame"));
-            AnimatedThumbnail thumb = frame.GetVisualDescendants().OfType<AnimatedThumbnail>().Single();
+            LibraryEntryControl tile = view.GetVisualDescendants().OfType<LibraryEntryControl>().First();
+            Border frame = tile.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_Ring");
+            AnimatedThumbnail thumb = tile.GetVisualDescendants().OfType<AnimatedThumbnail>().Single();
             thumb.Source = thumbnail;
 
-            window.MouseMove(HeadlessTestHelpers.Center(frame, window));
+            window.MouseMove(HeadlessTestHelpers.Center(tile, window));
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render(4);
 
+            Assert.That(frame.IsVisible, Is.True);
             Assert.That(frame.BorderBrush, Is.InstanceOf<ISolidColorBrush>());
             Color hoverBorderColor = ((ISolidColorBrush)frame.BorderBrush!).Color;
-            HeadlessCapture.SaveIfRequested(frame, nameof(RoundedCornerBorderTests), "library-gallery-hover");
-            AssertFourCornerBorders(window, frame, hoverBorderColor, "hovered LibraryGalleryView tile", overRedThumbnail: true);
+            HeadlessCapture.SaveIfRequested(frame, nameof(RoundedCornerBorderTests), "library-tile-hover");
+            AssertFourCornerBorders(window, frame, hoverBorderColor, "hovered library tile", overRedThumbnail: true);
         }
         finally
         {
@@ -167,7 +166,7 @@ public class RoundedCornerBorderTests
     }
 
     [AvaloniaTest]
-    public void Library_picker_tile_keeps_its_border_visible_at_all_four_corners()
+    public void The_ring_of_a_picker_tile_is_visible_at_all_four_corners()
     {
         using ThemeVariantScope themeScope = ThemeVariantScope.Use(ThemeVariant.Dark);
 
@@ -195,8 +194,8 @@ public class RoundedCornerBorderTests
             window.Show();
             HeadlessTestHelpers.Render(4);
 
-            AnimatedThumbnail thumb = presenter.GetVisualDescendants().OfType<AnimatedThumbnail>().First();
-            Border frame = thumb.GetVisualAncestors().OfType<Border>().First(b => b.BorderThickness.Left > 0);
+            presenter.SelectedItem = items[0];
+            Border frame = presenter.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_Ring");
             frame.BorderBrush = Brushes.Lime;
             HeadlessTestHelpers.Render(2);
 

@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
@@ -320,7 +321,7 @@ public class ReferencePropertyEditorTests
         fixture.History.History.Commit("Add scene reference");
         int undoCount = fixture.History.History.UndoCount;
 
-        HeadlessTestHelpers.Click(picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AcceptButton"));
+        picker.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         await Task.Yield();
 
         using (Assert.EnterMultipleScope())
@@ -490,7 +491,7 @@ public class ReferencePropertyEditorTests
         fixture.History.History.Commit("Add reference");
         int undoCount = fixture.History.History.UndoCount;
 
-        HeadlessTestHelpers.Click(picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AcceptButton"));
+        picker.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         await Task.Yield();
 
         using (Assert.EnterMultipleScope())
@@ -546,15 +547,17 @@ public class ReferencePropertyEditorTests
         HeadlessTestHelpers.Render();
         picker = fixture.Window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
         picker.SelectedItem = picker.ReferenceItems!.Single(item => ((TargetObjectInfo)item.UserData).Object == fixture.Target);
-        HeadlessTestHelpers.Click(picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "DismissButton"));
+        HeadlessTestHelpers.Click(picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CloseButton"));
         await Task.Yield();
         Assert.That(fixture.Property.Expression, Is.Null);
 
         editor.RaiseEvent(new RoutedEventArgs(ReferenceEditor.SelectTargetRequestedEvent));
         HeadlessTestHelpers.Render();
         picker = fixture.Window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
-        picker.SelectedItem = picker.ReferenceItems!.Single(item => ((TargetObjectInfo)item.UserData).Object == fixture.Target);
-        HeadlessTestHelpers.Click(picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AcceptButton"));
+        PinnableLibraryItem target = picker.ReferenceItems!.Single(item => ((TargetObjectInfo)item.UserData).Object == fixture.Target);
+        HeadlessTestHelpers.Render();
+        HeadlessTestHelpers.Click(
+            picker.GetVisualDescendants().OfType<ListBoxItem>().Single(row => row.IsEffectivelyVisible && row.DataContext == target), move: true);
         await Task.Yield();
 
         Assert.That(((IReferenceExpression)fixture.Property.Expression!).ObjectId, Is.EqualTo(fixture.Target.Id.Value));
@@ -572,7 +575,7 @@ public class ReferencePropertyEditorTests
         LibraryItemPickerFlyoutPresenter picker = fixture.Window.GetVisualDescendants().OfType<LibraryItemPickerFlyoutPresenter>().Single();
         picker.SelectedItem = picker.ReferenceItems!.Single(item => ((TargetObjectInfo)item.UserData).Object == fixture.Target);
         fixture.Element.IsLocked.Value = true;
-        HeadlessTestHelpers.Click(picker.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AcceptButton"));
+        picker.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
         await Task.Yield();
 
         Assert.That(fixture.Property.Expression, Is.Null);

@@ -1,11 +1,14 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
+using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics.Rendering;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.TextFormatting;
+using Beutl.Serialization;
 using SkiaSharp;
 
 namespace Beutl.Graphics.Shapes;
@@ -13,10 +16,13 @@ namespace Beutl.Graphics.Shapes;
 [Display(Name = nameof(GraphicsStrings.TextBlock), ResourceType = typeof(GraphicsStrings))]
 public partial class TextBlock : Drawable
 {
+    // The space between letters in pixels, which preview.24 and earlier wrote.
+    private const string FormerSpacingName = "Spacing";
+
     public TextBlock()
     {
         ScanProperties<TextBlock>();
-        ReorderProperties(Text, FontFamily, FontWeight, Size, Spacing, TextAlignment, FontStyle);
+        ReorderProperties(Text, FontFamily, FontWeight, Size, FontStyle, LetterSpacing, LineSpacing, TextAlignment);
         Fill.Value = new SolidColorBrush(Colors.White);
     }
 
@@ -35,11 +41,25 @@ public partial class TextBlock : Drawable
 
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.TextBlock_FontWeight), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<FontWeight> FontWeight { get; } = Property.CreateExpression(Media.FontWeight.Regular);
+    public IExpressionProperty<FontWeight> FontWeight { get; } = Property.CreateAnimatable(Media.FontWeight.Regular);
 
+    /// <summary>
+    /// Gets the space between letters, as a percentage of their size.
+    /// </summary>
     [SuppressResourceClassGeneration]
-    [Display(Name = nameof(GraphicsStrings.TextBlock_Spacing), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<float> Spacing { get; } = Property.CreateAnimatable<float>(0);
+    [Display(Name = nameof(GraphicsStrings.TextBlock_LetterSpacing), Description = nameof(GraphicsStrings.TextBlock_LetterSpacing_Description), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
+    [FormerPersistedName(FormerSpacingName)]
+    public IExpressionProperty<float> LetterSpacing { get; } = Property.CreateAnimatable<float>(0);
+
+    /// <summary>
+    /// Gets the distance from line to line, as a percentage of the one that the lines need. It is the distance of the columns in
+    /// vertical text, and changes nothing about a single line.
+    /// </summary>
+    [Display(Name = nameof(GraphicsStrings.TextBlock_LineSpacing), Description = nameof(GraphicsStrings.TextBlock_LineSpacing_Description), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
+    [Range(0, float.MaxValue)]
+    public IExpressionProperty<float> LineSpacing { get; } = Property.CreateAnimatable<float>(100);
 
     [Display(Name = nameof(GraphicsStrings.TextBlock_TextAlignment), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<TextAlignment> TextAlignment { get; } = Property.CreateAnimatable(Media.TextAlignment.Start);
@@ -49,6 +69,48 @@ public partial class TextBlock : Drawable
 
     [Display(Name = nameof(GraphicsStrings.TextBlock_SplitByCharacters), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> SplitByCharacters { get; } = Property.CreateAnimatable<bool>(false);
+
+    /// <summary>
+    /// Gets how the text is kept within a box. The length of its lines is <see cref="BoxWidth"/>, or <see cref="BoxHeight"/> in
+    /// vertical text, and the text block is as long in that direction.
+    /// </summary>
+    [Display(Name = nameof(GraphicsStrings.TextBlock_Wrapping), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<TextWrapping> Wrapping { get; } = Property.CreateExpression(TextWrapping.None);
+
+    /// <summary>
+    /// Gets the width of the box, which <see cref="Wrapping"/> uses.
+    /// </summary>
+    [Display(Name = nameof(GraphicsStrings.Width), ResourceType = typeof(GraphicsStrings))]
+    [Range(1, float.MaxValue)]
+    public IExpressionProperty<float> BoxWidth { get; } = Property.CreateAnimatable<float>(1728);
+
+    /// <summary>
+    /// Gets the height of the box, which <see cref="Wrapping"/> uses when it shrinks the text to the box and for vertical text.
+    /// </summary>
+    [Display(Name = nameof(GraphicsStrings.Height), ResourceType = typeof(GraphicsStrings))]
+    [Range(1, float.MaxValue)]
+    public IExpressionProperty<float> BoxHeight { get; } = Property.CreateAnimatable<float>(972);
+
+    /// <summary>
+    /// Gets the number of lines that <see cref="TextWrapping.ShrinkToLines"/> allows. A text with more line breaks keeps them.
+    /// </summary>
+    [Display(Name = nameof(GraphicsStrings.TextBlock_MaxLines), ResourceType = typeof(GraphicsStrings))]
+    [Range(1, int.MaxValue)]
+    public IExpressionProperty<int> MaxLines { get; } = Property.CreateExpression(2);
+
+    /// <summary>
+    /// Gets the places on the axes of a variable font, other than the weight, which follows <see cref="FontWeight"/>. An axis
+    /// that is not listed stays where the font has it, and one that the font lacks changes nothing.
+    /// </summary>
+    [Display(Name = nameof(GraphicsStrings.TextBlock_FontVariations), ResourceType = typeof(GraphicsStrings))]
+    public IListProperty<FontVariation> FontVariations { get; } = Property.CreateList<FontVariation>();
+
+    /// <summary>
+    /// Gets the OpenType features of the text, such as figures of one width for a counter.
+    /// </summary>
+    [SuppressResourceClassGeneration]
+    [Display(Name = nameof(GraphicsStrings.TextBlock_FontFeatures), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<FontFeatures> FontFeatures { get; } = Property.CreateExpression(Media.FontFeatures.Empty);
 
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.TextBlock_Text), ResourceType = typeof(GraphicsStrings))]
@@ -62,15 +124,38 @@ public partial class TextBlock : Drawable
     [Display(Name = nameof(GraphicsStrings.Fill), ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.Fill))]
     public IExpressionProperty<Brush?> Fill { get; } = Property.CreateExpression<Brush?>();
 
-    private static void DrawVertical(GraphicsContext2D context, Resource resource, bool strokesBelowFill)
+    public override void Deserialize(ICoreSerializationContext context)
     {
-        VerticalTextLayout layout = resource.GetVerticalLayout();
-        float right = layout.Size.Width;
-        foreach (var column in layout.Columns)
+        base.Deserialize(context);
+
+        if (!context.Contains(nameof(LetterSpacing)) && context.Contains(FormerSpacingName))
+            LetterSpacing.Value = ToPercentOfSize(LetterSpacing.Value);
+
+        if (context is IJsonSerializationContext json
+            && json.GetNode("Animations") is JsonObject animations
+            && !animations.ContainsKey(nameof(LetterSpacing)) && animations.ContainsKey(FormerSpacingName)
+            && LetterSpacing.GetKeyFrameAnimation() is { } animation)
         {
-            float center = right - column.Width / 2;
-            float top = GetLineOffset(resource.TextAlignment, layout.Size.Height, column.Height);
-            foreach (var run in column.Runs)
+            foreach (KeyFrame<float> keyFrame in animation.KeyFrames.OfType<KeyFrame<float>>())
+                keyFrame.Value.Value = ToPercentOfSize(keyFrame.Value.Value);
+        }
+
+        // Letters that change their size as well had the same space at each size, which one percentage cannot give. It is right for
+        // the size that they stay at after they came in.
+        float ToPercentOfSize(float pixels)
+        {
+            float size = Size.GetKeyFrameAnimation()?.KeyFrames.OfType<KeyFrame<float>>()
+                .LastOrDefault(keyFrame => keyFrame.Value.Value > 0)?.Value.Value ?? Size.Value;
+            return size > 0 ? pixels * 100 / size : 0;
+        }
+    }
+
+    private static void DrawWhole(GraphicsContext2D context, Resource resource, TextLineLayout layout, float lineLength, bool strokesBelowFill)
+    {
+        foreach (TextLineLayout.Line line in layout.Lines)
+        {
+            float start = GetLineOffset(resource.TextAlignment, lineLength, line.Length);
+            foreach (TextLineLayout.Run run in line.Runs)
             {
                 FormattedText text = run.Text;
                 if (!TrySelectPaint(strokesBelowFill, text.Brush ?? resource.Fill, text.Pen ?? resource.Pen,
@@ -79,49 +164,8 @@ public partial class TextBlock : Drawable
                     continue;
                 }
 
-                using var transform = context.PushTransform(VerticalTextLayout.GetTransform(run, center, top));
+                using var transform = context.PushTransform(layout.GetTransform(line, run, start));
                 context.DrawText(text, fill, pen);
-            }
-            right -= column.Width;
-        }
-    }
-
-    private static void DrawGrouped(GraphicsContext2D context, Resource resource, float width, bool strokesBelowFill)
-    {
-        var elements = resource.GetTextElements();
-        using (context.Push())
-        {
-            float prevBottom = 0;
-            foreach (Span<FormattedText> line in elements.Lines)
-            {
-                Size lineBounds = MeasureLine(line);
-                float ascent = MinAscent(line);
-                float x = GetLineOffset(resource.TextAlignment, width, lineBounds.Width);
-
-                using (context.PushTransform(Matrix.CreateTranslation(x, prevBottom - ascent)))
-                {
-                    float prevRight = 0;
-                    foreach (FormattedText item in line)
-                    {
-                        if (item.Text.Length > 0)
-                        {
-                            Rect elementBounds = item.Bounds;
-
-                            if (TrySelectPaint(strokesBelowFill, item.Brush ?? resource.Fill, item.Pen ?? resource.Pen,
-                                    out Brush.Resource? fill, out Pen.Resource? pen))
-                            {
-                                using (context.PushTransform(Matrix.CreateTranslation(prevRight + item.Spacing / 2, 0)))
-                                {
-                                    context.DrawText(item, fill, pen);
-                                }
-                            }
-
-                            prevRight += elementBounds.Width + item.Spacing;
-                        }
-                    }
-                }
-
-                prevBottom += lineBounds.Height;
             }
         }
     }
@@ -186,75 +230,62 @@ public partial class TextBlock : Drawable
         };
     }
 
-    internal static Size MeasureLine(Span<FormattedText> items)
-    {
-        float width = 0;
-        float height = 0;
-
-        foreach (FormattedText item in items)
-        {
-            if (item.Text.Length > 0)
-            {
-                Rect bounds = item.Bounds;
-                width += bounds.Width;
-                width += item.Spacing;
-
-                height = MathF.Max(item.Metrics.Leading + item.Metrics.Descent - item.Metrics.Ascent, height);
-            }
-        }
-
-        return new Size(width, height);
-    }
-
-    internal static float MinAscent(Span<FormattedText> items)
-    {
-        float ascent = 0;
-        foreach (FormattedText item in items)
-        {
-            ascent = MathF.Min(item.Metrics.Ascent, ascent);
-        }
-
-        return ascent;
-    }
-
     public partial class Resource
     {
         private Pen.Resource? _pen;
         private (Brush.Resource Resource, int Version)? _fillCache;
         private TextElements? _elements;
-        private VerticalTextLayout? _verticalLayout;
+        private TextElement[]? _sourceElements;
+        private TextFlow? _flow;
+        private TextFlow.Layout? _flowLayout;
+        // What _elements was laid out for, or null if the text is not kept in a box.
+        private TextLimits? _limits;
+        private bool _laidOutVertically;
+        private TextLineLayout? _layout;
+        private long _layoutFontRevision;
         private TextPartLayout? _textPartLayout;
         private int _textPartLayoutRevision;
-        private long _textPartFontRevision;
+        private TextLineLayout? _textPartLines;
+        private float _textPartSpacing;
         private Dictionary<(SKTypeface Typeface, string Cluster), bool>? _verticalAlternates;
         private bool _isDirty = true;
         private long _fontRevision;
         private FontManager? _fonts;
+        private FontAxisValues _axes = FontAxisValues.Empty;
 
-        internal VerticalTextLayout GetVerticalLayout()
+        internal TextLineLayout GetLayout()
         {
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
-            return _verticalLayout ??= new VerticalTextLayout(GetTextElements(), _verticalAlternates ??= []);
+            TextElements elements = GetTextElements();
+            // FormattedText can reshape on a font revision before the drawable reconciles again.
+            long fontRevision = _fonts?.Revision ?? 0;
+            if (_layout?.WritingMode != WritingMode || _layoutFontRevision != fontRevision)
+            {
+                _layout?.Dispose();
+                _layout = null;
+                _layout = new TextLineLayout(elements, WritingMode, _verticalAlternates ??= []);
+                _layoutFontRevision = fontRevision;
+            }
+
+            _layout.Place(LineDistance);
+            return _layout;
         }
 
         internal TextPartLayout GetTextPartLayout()
         {
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
-            long fontRevision = _fonts?.Revision ?? 0;
-            // FormattedText can reshape on a font revision before the drawable reconciles again.
-            if (_textPartLayout is { } layout && layout.WritingMode == WritingMode
-                && layout.Positions.Alignment == TextAlignment && _textPartFontRevision == fontRevision)
+            TextLineLayout lines = GetLayout();
+            if (_textPartLayout is { } layout && _textPartLines == lines && _textPartSpacing == LineDistance
+                && layout.Positions.Alignment == TextAlignment)
+            {
                 return layout;
+            }
 
-            VerticalTextLayout? vertical = WritingMode == Media.WritingMode.VerticalRl ? GetVerticalLayout() : null;
-            float width = vertical is null && TextAlignment != Media.TextAlignment.Start
-                ? MeasureCore(Graphics.Size.Infinity).Width
-                : 0;
-            layout = TextPartLayout.Create(
-                GetTextElements(), vertical, WritingMode, TextAlignment, width, ++_textPartLayoutRevision);
-            _textPartFontRevision = fontRevision;
-            return _textPartLayout = layout;
+            (_textPartLines, _textPartSpacing) = (lines, LineDistance);
+            return _textPartLayout = TextPartLayout.Create(
+                lines, TextAlignment, _limits?.LineLength ?? lines.Length, ++_textPartLayoutRevision);
         }
+
+        // An expression can give a value that is not a number.
+        private float LineDistance => float.IsFinite(LineSpacing) ? MathF.Max(LineSpacing, 0) / 100 : 1;
 
         public FontStyle FontStyle { get; private set; }
 
@@ -262,31 +293,39 @@ public partial class TextBlock : Drawable
 
         public FontWeight FontWeight { get; private set; }
 
+        public FontFeatures FontFeatures { get; private set; } = FontFeatures.Empty;
+
         public string? Text { get; private set; }
 
         public float Size { get; private set; }
 
-        public float Spacing { get; private set; }
+        public float LetterSpacing { get; private set; }
 
         public Pen.Resource? Pen => _pen;
 
         protected override Size MeasureCore(Size availableSize)
         {
-            if (WritingMode == Media.WritingMode.VerticalRl)
-                return GetVerticalLayout().Size;
-            float width = 0;
-            float height = 0;
-            var elements = GetTextElements();
+            Size size = GetLayout().Size;
+            if (_limits is not { } box) return size;
 
-            foreach (Span<FormattedText> line in elements.Lines)
-            {
-                Size bounds = MeasureLine(line);
-                width = MathF.Max(bounds.Width, width);
-                height += bounds.Height;
-            }
-
-            return new Size(width, height);
+            return WritingMode == Media.WritingMode.VerticalRl ? size.WithHeight(box.LineLength) : size.WithWidth(box.LineLength);
         }
+
+        // How long the lines can be, or null for a text that is not wrapped.
+        internal float? LineLength => CreateLimits()?.LineLength;
+
+        // How much smaller than their own size the letters are drawn, to keep the text in its box.
+        internal float ShrinkScale
+        {
+            get
+            {
+                GetTextElements();
+                return _flowLayout?.Scale ?? 1;
+            }
+        }
+
+        // The length of the longest line. Text that may not be split can be longer than LineLength.
+        internal float MeasureLongestLine() => GetLayout().Length;
 
         protected override void OnDraw(GraphicsContext2D context)
         {
@@ -306,15 +345,36 @@ public partial class TextBlock : Drawable
             {
                 DrawSplit(context, this, strokesBelowFill, parts, occurrence);
             }
-            else if (WritingMode == Media.WritingMode.VerticalRl)
-            {
-                DrawVertical(context, this, strokesBelowFill);
-            }
             else
             {
-                float width = TextAlignment == Media.TextAlignment.Start ? 0 : MeasureCore(context.Size).Width;
-                DrawGrouped(context, this, width, strokesBelowFill);
+                TextLineLayout layout = GetLayout();
+                DrawWhole(context, this, layout, _limits?.LineLength ?? layout.Length, strokesBelowFill);
             }
+        }
+
+        // A tag can give letters a fill or a stroke that is not the text's own.
+        internal override bool IsHitByBox => true;
+
+        internal override (Rect Box, Matrix Transform)? FindBrushBox(bool ofStroke)
+        {
+            foreach (TextPartLayout.Run run in GetTextPartLayout().Runs)
+            {
+                if (run.IsReading || (ofStroke ? !ReferenceEquals(run.Text.Pen, Pen) : run.Text.Brush is { } brush && !ReferenceEquals(brush, Fill)))
+                    continue;
+                if (!SplitByCharacters)
+                {
+                    // Spaces before the first letter have no box.
+                    if (run.Text.ActualBounds is { Width: > 0, Height: > 0 } letters) return (letters, run.Transform);
+                    continue;
+                }
+
+                foreach (Geometry.Resource letter in run.Text.ToGeometries())
+                {
+                    if (letter.Bounds is { Width: > 0, Height: > 0 } box) return (box, run.Transform);
+                }
+            }
+
+            return null;
         }
 
         private bool HasStrokeBelowFill()
@@ -328,45 +388,121 @@ public partial class TextBlock : Drawable
             return false;
         }
 
+        /// <summary>
+        /// Gets the text as it is drawn. A text that is kept in a box has a line break at the end of each line, and the size
+        /// that it has shrunk to.
+        /// </summary>
         public TextElements GetTextElements()
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
-            if (_elements == null)
-            {
-                FontManager fonts = _fonts ?? throw new InvalidOperationException("Text layout requires CompositionContext.Fonts.");
-                if (string.IsNullOrEmpty(Text))
-                {
-                    _elements = new TextElements(fonts, []);
-                }
-                else
-                {
-                    var tokenizer = new FormattedTextTokenizer(Text);
-                    tokenizer.Tokenize();
-                    var options = new FormattedTextInfo(
-                        Typeface: new Typeface(FontFamily ?? fonts.DefaultTypeface.FontFamily, FontStyle, FontWeight),
-                        Size: Size,
-                        Brush: Fill,
-                        Space: Spacing,
-                        Pen: Pen);
+            TextLimits? limits = CreateLimits();
+            bool vertical = WritingMode == Media.WritingMode.VerticalRl;
+            if (_elements is not null && _limits == limits && (limits is null || _laidOutVertically == vertical))
+                return _elements;
 
-                    var builder = new TextElementsBuilder(fonts, options);
-                    builder.AppendTokens(CollectionsMarshal.AsSpan(tokenizer.Result));
-                    _elements = new TextElements(fonts, builder.Items.ToArray());
-                }
+            FontManager fonts = _fonts ?? throw new InvalidOperationException("Text layout requires CompositionContext.Fonts.");
+            _sourceElements ??= CreateSourceElements(fonts);
+            TextFlow.Layout? layout = null;
+            if (limits is { } box && _sourceElements.Length > 0)
+            {
+                if (_flow is null || _laidOutVertically != vertical)
+                    _flow = TextFlow.Create(fonts, _sourceElements, vertical, _verticalAlternates ??= []);
+                layout = _flow.Lay(box);
+            }
+            else
+            {
+                // The direction can change before the text is wrapped again.
+                _flow = null;
             }
 
-            return _elements;
+            bool sameLines = _elements is not null && layout is not null && _flowLayout is not null
+                && _laidOutVertically == vertical && layout.Matches(_flowLayout);
+            (_limits, _laidOutVertically, _flowLayout) = (limits, vertical, layout);
+            // The alignment follows the length of the lines, also where they stay the same.
+            _textPartLayout = null;
+            if (sameLines) return _elements!;
+
+            DisposeLayout();
+            return _elements = new TextElements(fonts, layout is null ? _sourceElements : _flow!.CreateElements(layout));
         }
+
+        private void DisposeLayout()
+        {
+            _textPartLayout = null;
+            _layout?.Dispose();
+            _layout = null;
+            _elements?.Dispose();
+            _elements = null;
+        }
+
+        private TextLimits? CreateLimits()
+        {
+            if (Wrapping == TextWrapping.None) return null;
+
+            (float length, float extent) = WritingMode == Media.WritingMode.VerticalRl ? (BoxHeight, BoxWidth) : (BoxWidth, BoxHeight);
+            if (float.IsNaN(length)) return null;
+
+            bool isBox = Wrapping == TextWrapping.ShrinkToBox && !float.IsNaN(extent);
+            return new TextLimits(
+                MathF.Max(length, 1),
+                isBox ? MathF.Max(extent, 1) : float.PositiveInfinity,
+                isBox ? LineDistance : 1,
+                Wrapping == TextWrapping.ShrinkToLines ? Math.Max(MaxLines, 1) : int.MaxValue,
+                Wrapping != TextWrapping.Wrap);
+        }
+
+        // Where the characters of the text are drawn, without its tags. For the render thread.
+        internal TextCharacterMap CreateCharacterMap()
+        {
+            TextPartLayout parts = GetTextPartLayout();
+            TextElements elements = GetTextElements();
+            FontManager fonts = _fonts!;
+            TextElement[] source = _sourceElements ?? [];
+            TextElement end = elements is [.., var last] ? last : CreateBuilder(fonts).Create(string.Empty);
+            using FormattedText font = end.CreateFormattedText(fonts, 0, 0);
+            FontExtent extent = FontExtent.Of(font.Metrics);
+            return TextCharacterMap.Create(
+                parts, elements, source,
+                _flowLayout is { } layout ? _flow!.MapToSource(layout) : null, font,
+                GetLayout().GetNextPosition(new LineExtent(-extent.Ascent, extent.Height, 0)), MeasureCore(Graphics.Size.Infinity));
+        }
+
+        private TextElementsBuilder CreateBuilder(FontManager fonts)
+            => new(fonts, new FormattedTextInfo(
+                Typeface: new Typeface(FontFamily ?? fonts.DefaultTypeface.FontFamily, FontStyle, FontWeight),
+                Size: Size,
+                Brush: Fill,
+                Space: 0,
+                Pen: Pen)
+            {
+                LetterSpacing = LetterSpacing,
+                Axes = _axes,
+                Features = FontFeatures,
+            });
+
+        private TextElement[] CreateSourceElements(FontManager fonts)
+        {
+            if (string.IsNullOrEmpty(Text)) return [];
+
+            var tokenizer = new FormattedTextTokenizer(Text);
+            tokenizer.Tokenize();
+            TextElementsBuilder builder = CreateBuilder(fonts);
+            builder.AppendTokens(CollectionsMarshal.AsSpan(tokenizer.Result));
+            return builder.Items.ToArray();
+        }
+
+        private FontAxisValues CollectAxes()
+            => FontVariations.Count == 0
+                ? FontAxisValues.Empty
+                : new FontAxisValues(FontVariations
+                    .Where(item => item.IsEnabled && OpenTypeTag.IsValid(item.Axis) && float.IsFinite(item.Value))
+                    .Select(item => new FontAxisValue(item.Axis, item.Value)));
 
         partial void PostDispose(bool disposing)
         {
-            _textPartLayout = null;
             _pen?.Dispose();
-            _verticalLayout?.Dispose();
-            _verticalLayout = null;
+            DisposeLayout();
             _verticalAlternates = null;
-            _elements?.Dispose();
-            _elements = null;
         }
 
         partial void PreReconcile(TextBlock obj, CompositionContext context)
@@ -405,6 +541,14 @@ public partial class TextBlock : Drawable
             if (_isDirty)
                 _verticalAlternates?.Clear();
 
+            // An expression can give null.
+            FontFeatures features = context.Get(obj.FontFeatures) ?? FontFeatures.Empty;
+            if (!FontFeatures.Equals(features))
+            {
+                FontFeatures = features;
+                _isDirty = true;
+            }
+
             var text = context.Get(obj.Text);
             if (Text != text)
             {
@@ -419,10 +563,10 @@ public partial class TextBlock : Drawable
                 _isDirty = true;
             }
 
-            var spacing = context.Get(obj.Spacing);
-            if (Spacing != spacing)
+            var letterSpacing = context.Get(obj.LetterSpacing);
+            if (LetterSpacing != letterSpacing)
             {
-                Spacing = spacing;
+                LetterSpacing = letterSpacing;
                 _isDirty = true;
             }
 
@@ -438,6 +582,14 @@ public partial class TextBlock : Drawable
 
         partial void PostReconcile(TextBlock obj, CompositionContext context)
         {
+            FontAxisValues axes = CollectAxes();
+            if (!_axes.Equals(axes))
+            {
+                _axes = axes;
+                _verticalAlternates?.Clear();
+                _isDirty = true;
+            }
+
             var fill = Fill.Capture();
             bool fillChanged = fill != _fillCache;
             // The runs paint with the fill resource they were laid out with, so a fill changed in place, such as an
@@ -454,11 +606,9 @@ public partial class TextBlock : Drawable
 
             if (_isDirty)
             {
-                _textPartLayout = null;
-                _verticalLayout?.Dispose();
-                _verticalLayout = null;
-                _elements?.Dispose();
-                _elements = null;
+                DisposeLayout();
+                _sourceElements = null;
+                _flow = null;
                 _isDirty = false;
             }
         }

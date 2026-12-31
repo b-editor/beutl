@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Reactive;
 using System.Runtime.InteropServices;
-using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
@@ -112,6 +111,16 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
             -1, TimelineTabViewModel.NudgeUnit.Second),
         Nudge("timeline.nudgeRightSecond", Strings.NudgeRightSecond, [new("Alt+OemPeriod")],
             +1, TimelineTabViewModel.NudgeUnit.Second),
+        // They step along the cuts, or the ends or the starts, of the layer that the chosen edit point is on.
+        Shortcut("timeline.previousEditPoint", Strings.EditPoint_Previous, [new("Up")],
+            timeline => timeline.GoToEditPoint(forward: false), HasEditPoint),
+        Shortcut("timeline.nextEditPoint", Strings.EditPoint_Next, [new("Down")],
+            timeline => timeline.GoToEditPoint(forward: true), HasEditPoint),
+        Shortcut("timeline.playAroundEditPoint", Strings.EditPoint_PlayAround, [new("Shift+OemQuestion")],
+            timeline => _ = timeline.PlayAroundEditPointAsync(), HasEditPoint),
+        // Escape leaves the point first, and the tool with the next press.
+        Shortcut("timeline.deselectEditPoint", Strings.EditPoint_Deselect, "", [new("Escape")],
+            timeline => timeline.ClearEditPoint(), HasEditPoint, exclusiveKeyboardGroup: "timeline.editModeExit"),
         Command("timeline.group", Strings.GroupSelectedElements, "",
             [new("Ctrl+G"), new("Cmd+G", OSPlatform.OSX)],
             timeline => timeline.GroupSelection(), timeline => timeline.CanGroupSelection()),
@@ -152,6 +161,8 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
     ];
 
     private static bool HasSelection(TimelineTabViewModel timeline) => timeline.SelectedElements.Count > 0;
+
+    private static bool HasEditPoint(TimelineTabViewModel timeline) => timeline.EditPoint.Value is not null;
 
     // A timeline command first commits a pending nudge, so the two do not end up in one undo step.
     private static ContextCommandDefinition<TimelineTabViewModel> Command(
@@ -208,7 +219,7 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
         string id, string displayName, ContextCommandKeyGesture[] keyGestures,
         int direction, TimelineTabViewModel.NudgeUnit unit)
         => Shortcut(id, displayName, "", keyGestures,
-            timeline => timeline.NudgeSelectedElements(direction, unit), HasSelection, flushNudge: false);
+            timeline => timeline.Nudge(direction, unit), timeline => timeline.HasNudgeTarget, flushNudge: false);
 
     private static ContextCommandDefinition<TimelineTabViewModel> ToolMode(
         string id, string displayName, string description, ContextCommandKeyGesture[] keyGestures,
@@ -260,17 +271,7 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
             element => SetFollowTarget(element, null, null, MediaTime.Zero));
 
     private static void EditFollowing(ElementViewModel viewModel, string name, Action<Element> edit)
-    {
-        Element[] targets = viewModel.GetEditableFollowTargets();
-        if (targets.Length == 0) return;
-
-        HistoryManager history = viewModel.Timeline.EditorContext.GetRequiredService<HistoryManager>();
-        history.ExecuteInTransaction(() =>
-        {
-            foreach (Element element in targets)
-                edit(element);
-        }, name);
-    }
+        => viewModel.EditAll(viewModel.GetEditableSelectionOrSelf(), edit, name);
 
     private static void SetFollowTarget(Element element, string? marker, double? beat, MediaTime offset)
     {

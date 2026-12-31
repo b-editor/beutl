@@ -16,11 +16,11 @@
         <!--  :is, because the status line is a TextBlock subclass.  -->
         <Style Selector=":is(TextBlock).sync-secondary">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector=":is(TextBlock).sync-secondary.caution">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
         </Style>
     </UserControl.Styles>
 
@@ -180,11 +180,11 @@
                                                     <Run Text="{Binding Name.Value}" /><InlineUIContainer BaselineAlignment="Center">
                                                         <Border Margin="8,0,0,0"
                                                                 Padding="6,1"
-                                                                Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                                                Background="{DynamicResource AccentBrush}"
                                                                 CornerRadius="8"
                                                                 IsVisible="{Binding IsThisEnvironment}">
                                                             <TextBlock FontSize="11"
-                                                                       Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                                                                       Foreground="{DynamicResource OnAccentBrush}"
                                                                        Text="{x:Static lang:SettingsStrings.SettingsSync_ThisEnvironment}" />
                                                         </Border>
                                                     </InlineUIContainer>

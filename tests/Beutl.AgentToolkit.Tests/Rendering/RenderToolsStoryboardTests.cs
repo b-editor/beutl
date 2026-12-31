@@ -980,7 +980,7 @@ public sealed class RenderToolsStoryboardTests
             await releaseBlocker.Task.ConfigureAwait(false);
             return JsonValue.Create(true)!;
         }, new CountingLease());
-        await blockerStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await blockerStarted.Task.WaitAsync(TestLimits.Hang);
         RenderTools tools = CreateTools(
             session,
             outputOperations,

@@ -19,6 +19,101 @@ namespace Beutl.HeadlessUITests;
 public class GraphEditorInteractionTests
 {
     [AvaloniaTest]
+    [TestCase("key")]
+    [TestCase("box")]
+    [TestCase("tangent")]
+    [TestCase("range")]
+    public async Task SmartMagnify_preserves_the_drag_result(string drag)
+    {
+        var plain = await Drag(false);
+        Assert.That(await Drag(true), Is.EqualTo(plain), drag);
+
+        async Task<object> Drag(bool magnify)
+        {
+            using var graph = await GraphScope.CreateAsync(separateHandles: true, selectAll: drag == "box");
+            var model = graph.Model;
+            model.ShowTransformBox.Value = drag == "box";
+            if (drag == "tangent") model.SelectedView.Value!.SetSelection([graph.Second]);
+            HeadlessTestHelpers.Render();
+            Point first = graph.Position(graph.First), second = graph.Position(graph.Second);
+            Point start = drag switch
+            {
+                "key" => first,
+                "box" => new Point(second.X, first.Y),
+                "tangent" => graph.Handle("ControlPoint2").TranslatePoint(default, graph.Window)!.Value,
+                "range" => second + new Vector(-12, 12),
+                _ => throw new ArgumentOutOfRangeException(nameof(drag))
+            };
+            var modifiers = drag == "range" ? GraphScope.CommandModifier : RawInputModifiers.None;
+            var panel = graph.View.FindControl<Panel>("graphPanel")!;
+            graph.HitTest(start);
+            graph.Window.MouseMove(start, modifiers);
+            graph.Window.MouseDown(start, MouseButton.Left, modifiers);
+            Point middle = start + new Vector(16, -15);
+            graph.Window.MouseMove(middle, modifiers | RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Render();
+            if (magnify)
+                SmartMagnify.Raise(panel, graph.Window.TranslatePoint(middle, panel)!.Value);
+
+            // The next move uses the current scale together with the original press position.
+            Point end = middle + new Vector(1, 0);
+            graph.Window.MouseMove(end, modifiers | RawInputModifiers.LeftMouseButton);
+            graph.Window.MouseUp(end, MouseButton.Left, modifiers);
+            HeadlessTestHelpers.Render();
+            if (magnify && drag == "key")
+                HeadlessCapture.SaveIfRequested(graph.View, nameof(GraphEditorInteractionTests), "smart-drag");
+
+            var curve = (SplineEasing)graph.Second.Easing.Value;
+            bool selected = Selected(graph).Contains(graph.Second);
+            if (!magnify)
+            {
+                Assert.That(drag switch
+                {
+                    "key" => graph.First.Value.Value != 100,
+                    "box" => graph.Second.KeyTime.Value != MediaTime.FromSeconds(1.5),
+                    "tangent" => curve.X2 != 0.75f,
+                    _ => selected
+                }, Is.True, $"The {drag} drag did not take effect.");
+            }
+            return new
+            {
+                First = (graph.First.KeyTime.Value, graph.First.Value.Value),
+                Second = (graph.Second.KeyTime.Value, graph.Second.Value.Value),
+                curve.X2,
+                curve.Y2,
+                Selection = (Selected(graph).Contains(graph.First), selected),
+                Scale = (model.Options.Value.Scale, model.ScaleY.Value),
+                Offset = model.ScrollOffset.Value
+            };
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase("RulerBar")]
+    [TestCase("graphPanel")]
+    [TestCase("verticalScale")]
+    public async Task SmartMagnify_fits_both_axes(string surface)
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        graph.View.Focus();
+        graph.FitAll();
+        HeadlessTestHelpers.Render();
+        var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
+        var model = graph.Model;
+        var fitted = (model.Options.Value.Scale, model.ScaleY.Value, scroll.Offset);
+        model.Options.Value = model.Options.Value with { Scale = fitted.Scale * 2 };
+        model.ScaleY.Value *= 2;
+        HeadlessTestHelpers.Render();
+        for (int i = 0; i < 2; i++)
+        {
+            SmartMagnify.Raise(graph.View.FindControl<Control>(surface)!);
+            if (surface == "graphPanel" && i == 0)
+                HeadlessCapture.SaveIfRequested(graph.View, nameof(GraphEditorInteractionTests), "smart-magnify");
+            Assert.That((model.Options.Value.Scale, model.ScaleY.Value, scroll.Offset), Is.EqualTo(fitted));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Fit_selection_shows_a_key_at_the_end_at_the_left_margin_on_a_wide_view()
     {
         using var graph = await GraphScope.CreateAsync(elementStart: MediaTime.FromSeconds(20));
@@ -35,6 +130,58 @@ public class GraphEditorInteractionTests
         double left = scroll.TranslatePoint(default, graph.Window)!.Value.X;
         HeadlessCapture.SaveIfRequested(graph.View, nameof(GraphEditorInteractionTests), "fit-selection-wide");
         Assert.That(graph.Position(graph.Second).X - left, Is.EqualTo(32).Within(0.5));
+    }
+
+    // The content is no higher than the view before the fit, and higher after it.
+    [AvaloniaTest]
+    public async Task The_first_fit_all_shows_every_key_when_it_makes_the_graph_scroll()
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        graph.First.Value.Value = 0;
+        graph.Second.Value.Value = 100;
+        graph.Model.ScaleY.Value = 0.5;
+        HeadlessTestHelpers.Render();
+        var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
+        Assert.That(scroll.Extent.Height, Is.EqualTo(scroll.Viewport.Height), "the graph scrolls before the fit");
+
+        graph.View.Focus();
+        graph.FitAll();
+
+        double top = scroll.TranslatePoint(default, graph.Window)!.Value.Y;
+        double above = graph.Position(graph.Second).Y - top;
+        double below = top + scroll.Viewport.Height - graph.Position(graph.First).Y;
+        Assert.Multiple(() =>
+        {
+            Assert.That(scroll.Extent.Height, Is.GreaterThan(scroll.Viewport.Height));
+            Assert.That(above, Is.EqualTo(32).Within(0.5), "room above the highest key");
+            Assert.That(below, Is.EqualTo(32).Within(0.5), "room below the lowest key");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_first_vertical_zoom_keeps_the_pointer_anchor_when_it_makes_the_graph_scroll()
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        graph.First.Value.Value = 0;
+        graph.Second.Value.Value = 100;
+        graph.Model.ScaleY.Value = 1;
+        HeadlessTestHelpers.Render();
+        var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
+        Assert.That(scroll.Extent.Height, Is.EqualTo(scroll.Viewport.Height), "the graph scrolls before the zoom");
+        var ruler = graph.View.FindControl<GraphEditorScale>("verticalScale")!;
+        Point pointer = ruler.TranslatePoint(new Point(20, 180), graph.Window)!.Value;
+        double y = ruler.TranslatePoint(new Point(20, 180), scroll)!.Value.Y;
+        graph.HitTest(pointer);
+        double value = graph.Model.Baseline.Value - scroll.Offset.Y - y;
+
+        graph.Window.MouseWheel(pointer, new Vector(0, 1), GraphScope.CommandModifier);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(scroll.Extent.Height, Is.GreaterThan(scroll.Viewport.Height));
+            Assert.That((graph.Model.Baseline.Value - scroll.Offset.Y - y) / graph.Model.ScaleY.Value,
+                Is.EqualTo(value).Within(0.01), "the value under the pointer");
+        });
     }
 
     [AvaloniaTest]
@@ -315,11 +462,11 @@ public class GraphEditorInteractionTests
         Assert.That(incoming.X2, Is.EqualTo(2f / 3));
         Assert.That(incoming.Y2, Is.EqualTo(1));
         Assert.That(outgoing.Y1, Is.EqualTo(1f / 3));
-        graph.PressKey(Key.F9, GraphScope.CommandModifier);
+        graph.PressKey(Key.F9, GraphScope.ShortcutModifier);
         Assert.That(outgoing.X1, Is.EqualTo(1f / 3));
         Assert.That(outgoing.Y1, Is.Zero);
         Assert.That(incoming.Y2, Is.EqualTo(2f / 3));
-        graph.PressKey(Key.A, GraphScope.CommandModifier);
+        graph.PressKey(Key.A, GraphScope.ShortcutModifier);
         Assert.That(Selected(graph), Has.Length.EqualTo(3));
         int undo = graph.Model.HistoryManager.UndoCount;
         graph.PressKey(Key.Delete);
@@ -898,7 +1045,7 @@ public class GraphEditorInteractionTests
         editor.Player.IsPlaying.Value = true;
 
         graph.View.Focus();
-        graph.PressKey(Key.Z, redo ? GraphScope.CommandModifier | RawInputModifiers.Shift : GraphScope.CommandModifier);
+        graph.PressKey(Key.Z, redo ? GraphScope.ShortcutModifier | RawInputModifiers.Shift : GraphScope.ShortcutModifier);
         // The key handler awaits the editor, which pauses the player first.
         await HeadlessTestHelpers.WaitUntilAsync(() => playingWhenMoved is not null);
 

@@ -67,7 +67,7 @@ public partial class TerminalTabView : UserControl, IDisposable
         settings.ScrollbackLines.GetObservable().Subscribe(lines => Terminal.ScrollbackLimit = lines).DisposeWith(_settingsSubscriptions);
 
         var applicationTheme = ObserveBrush("TerminalForegroundBrush").CombineLatest(
-            ObserveBrush("DockSurfacePanelBrush"), ObserveBrush("DockSurfaceWorkbenchBrush"), CreateApplicationTheme);
+            ObserveBrush("SurfacePanelBrush"), ObserveBrush("SurfaceWindowBrush"), CreateApplicationTheme);
         settings.ColorScheme.GetObservable().Select(scheme => scheme switch
             {
                 TerminalColorScheme.Dark => Observable.Return(TerminalTheme.Dark),

@@ -1,0 +1,125 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="using:Beutl.Controls.PropertyEditors"
+                    x:CompileBindings="True">
+    <Design.PreviewWith>
+        <StackPanel Width="360" Spacing="8">
+            <local:FrameFitEditor EditorStyle="Field" Header="Property1" />
+            <local:FrameFitEditor Header="Property2" />
+            <local:FrameFitEditor EditorStyle="Compact" Header="Property3" />
+        </StackPanel>
+    </Design.PreviewWith>
+
+    <!--  The switch of FrameFitEditor and the other SwitchEditors.  -->
+    <ControlTheme x:Key="{x:Type local:SwitchEditor}" TargetType="local:SwitchEditor">
+        <Setter Property="MinWidth" Value="{DynamicResource PropertyEditorMinWidth}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Padding="{TemplateBinding Padding}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <local:PropertyEditorGrid ColumnDefinitions="2*,3*,Auto" ValueColumn="1">
+                        <TextBlock Name="PART_HeaderTextBlock"
+                                   Margin="4,0,0,0"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Center"
+                                   Text="{TemplateBinding Header}"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{TemplateBinding HeaderTooltip}" />
+
+                        <local:OptionalTabStrip Name="PART_Switch"
+                                                Grid.Column="1"
+                                                Margin="4"
+                                                AutomationProperties.Name="{TemplateBinding Header}"
+                                                IsEnabled="{TemplateBinding IsReadOnly,
+                                                                            Converter={x:Static BoolConverters.Not}}" />
+
+                        <ContentPresenter Name="PART_MenuContentPresenter"
+                                          Grid.Column="2"
+                                          Content="{TemplateBinding MenuContent}"
+                                          ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                    </local:PropertyEditorGrid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^:compact">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Padding="{TemplateBinding Padding}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}">
+                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,*">
+                            <TextBlock Name="PART_HeaderTextBlock"
+                                       Margin="4,0,0,0"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       Text="{TemplateBinding Header}"
+                                       ToolTip.Tip="{TemplateBinding HeaderTooltip}" />
+
+                            <local:OptionalTabStrip Name="PART_Switch"
+                                                    Grid.Row="1"
+                                                    Margin="4"
+                                                    AutomationProperties.Name="{TemplateBinding Header}"
+                                                    IsEnabled="{TemplateBinding IsReadOnly,
+                                                                                Converter={x:Static BoolConverters.Not}}" />
+
+                            <ContentPresenter Name="PART_MenuContentPresenter"
+                                              Grid.Row="1"
+                                              Grid.Column="1"
+                                              Content="{TemplateBinding MenuContent}"
+                                              ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector="^:field">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <local:SwitchFieldPanel>
+                        <Border Name="FieldBorder"
+                                Theme="{StaticResource PropertyFieldBorder}"
+                                ToolTip.Tip="{TemplateBinding HeaderTooltip}" />
+
+                        <TextBlock Name="PART_HeaderTextBlock"
+                                   IsHitTestVisible="False"
+                                   Text="{TemplateBinding Header}"
+                                   Theme="{StaticResource PropertyFieldName}" />
+
+                        <!--  It lies on the box of the field.  -->
+                        <local:OptionalTabStrip Name="PART_Switch"
+                                                AutomationProperties.Name="{TemplateBinding Header}"
+                                                Background="Transparent"
+                                                BorderBrush="Transparent"
+                                                IsEnabled="{TemplateBinding IsReadOnly,
+                                                                            Converter={x:Static BoolConverters.Not}}" />
+
+                        <ContentPresenter Name="PART_MenuContentPresenter"
+                                          VerticalAlignment="Center"
+                                          Content="{TemplateBinding MenuContent}"
+                                          ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                    </local:SwitchFieldPanel>
+                </ControlTemplate>
+            </Setter>
+            <Style Selector="^:pointerover /template/ Border#FieldBorder">
+                <Setter Property="Background" Value="{DynamicResource FillHoverBrush}" />
+            </Style>
+        </Style>
+
+        <Style Selector="^ /template/ TabStrip#PART_Switch">
+            <Setter Property="Theme" Value="{StaticResource SegmentedTabStrip}" />
+            <Setter Property="Height" Value="{StaticResource PropertyFieldHeight}" />
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <local:SegmentsPanel />
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

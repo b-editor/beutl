@@ -379,12 +379,11 @@ internal sealed class ElementStructureService : IElementStructureService
                 foreach (var child in PaintInputs.Children(obj))
                     Walk(child, obj, keepAnchored: child is FilterEffect, blockPaint: false);
             }
-            if (obj is SoundGroup group)
-                foreach (Sound child in group.Children) Walk(child, obj, keepAnchored: true, blockPaint: false);
+            if (obj is INestedInputs container)
+                foreach (EngineObject child in container.NestedInputs)
+                    Walk(child, obj, keepAnchored: obj is SoundGroup, blockPaint: false);
             if (obj is AudioVisualizerDrawable visualizer && OwnedSound(visualizer) is { } sound)
                 Walk(sound, obj, keepAnchored: false, blockPaint: false);
-            if (obj is Drawable drawable)
-                foreach (Drawable child in DrawableChildren(drawable)) Walk(child, obj, keepAnchored: false, blockPaint: false);
         }
     }
 

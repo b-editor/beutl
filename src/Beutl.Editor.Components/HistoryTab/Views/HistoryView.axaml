@@ -22,7 +22,7 @@
                            MinWidth="32"
                            VerticalAlignment="Center"
                            FontFamily="Consolas, monospace"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Text="{Binding TransactionLabel}" />
                 <TextBlock Grid.Column="2"
                            VerticalAlignment="Center"
@@ -31,7 +31,7 @@
                 <TextBlock Grid.Column="4"
                            VerticalAlignment="Center"
                            FontSize="11"
-                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                           Foreground="{DynamicResource TextFaintBrush}"
                            Text="{Binding Timestamp, StringFormat='{}{0:HH:mm:ss}'}" />
             </Grid>
         </DataTemplate>
@@ -69,7 +69,7 @@
                            Margin="{DynamicResource ToolTabBarTitleMargin}"
                            VerticalAlignment="Center"
                            FontSize="11"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            Text="{Binding CurrentIndex.Value, StringFormat='#{0}'}" />
             </Grid>
         </controls:ToolTabBar>

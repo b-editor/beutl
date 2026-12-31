@@ -351,12 +351,12 @@ public sealed class SharedMediaFolderRowViewModel : SharedMediaRowViewModel
                     ? SettingsStrings.SharedMediaFolder_SyncedWithHostedGit
                     : string.Format(SettingsStrings.SharedMediaFolder_Repository, Remote);
         _idleLine = IsMissing && CanDownload
-            ? CreateSecondLine(SettingsStrings.SharedMediaFolder_MissingCanDownload, "SystemFillColorCautionBrush")
+            ? CreateSecondLine(SettingsStrings.SharedMediaFolder_MissingCanDownload, "WarningBrush")
             : NeedsPublish
-                ? CreateSecondLine(SettingsStrings.SharedMediaFolder_NotPublished, "SystemFillColorCautionBrush")
+                ? CreateSecondLine(SettingsStrings.SharedMediaFolder_NotPublished, "WarningBrush")
                 : RepositoryText;
         _failureLine = IsMissing && FailureText is { } failure
-            ? CreateSecondLine(failure, "SystemFillColorCriticalBrush")
+            ? CreateSecondLine(failure, "ErrorBrush")
             : null;
     }
 
@@ -395,7 +395,7 @@ public sealed class HostedMediaFolderRowViewModel : SharedMediaRowViewModel
     internal HostedMediaFolderRowViewModel(GitRepositorySummary repository, SharedMediaFolderService? service)
         : base(repository.Name, repository, service)
     {
-        _failureLine = FailureText is { } failure ? CreateSecondLine(failure, "SystemFillColorCriticalBrush") : null;
+        _failureLine = FailureText is { } failure ? CreateSecondLine(failure, "ErrorBrush") : null;
     }
 
     // A running download whose folder is neither registered nor listed, such as one Missing Media started from
@@ -532,6 +532,8 @@ public sealed class EditorSettingsPageViewModel : IDisposable
 
         TimeDisplayFormat = SettingBinding.BindIndex(config.TimeDisplayFormat, _disposables);
 
+        FileDoubleClickAction = SettingBinding.BindIndex(config.FileDoubleClickAction, _disposables);
+
         if (_sharedMediaFolderService is not null)
         {
             _sharedMediaFolderService.Changed += OnSharedMediaFolderServiceChanged;
@@ -556,6 +558,9 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         ListHostedMediaFoldersForTesting
     { get; set; }
 
+    // How long a list may take before the row that says so shows. A test ends the wait itself.
+    internal Func<CancellationToken, Task> WaitBeforeLoadingRow { get; set; } = static token => Task.Delay(500, token);
+
     internal Func<string, string, string, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
         CloneHostedMediaFolderForTesting
     { get; set; }
@@ -569,6 +574,8 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     public ReactiveProperty<int> TimelineAutoScrollMode { get; }
 
     public ReactiveProperty<int> TimeDisplayFormat { get; }
+
+    public ReactiveProperty<int> FileDoubleClickAction { get; }
 
     public ReactiveProperty<bool> ClampResizeToOriginalLength { get; }
 
@@ -921,7 +928,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     {
         try
         {
-            await Task.Delay(500, cancellationToken).ConfigureAwait(false);
+            await WaitBeforeLoadingRow(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

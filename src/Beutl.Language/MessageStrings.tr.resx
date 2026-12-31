@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Şablon olarak kaydedildi: "{0}".</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Bu dosyayı silmek istiyor musunuz?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Bu öğeyi projeden çıkarmak istiyor musunuz?</value>
   </data>
@@ -263,6 +260,21 @@ Bu bittiğinde düzenlemeye devam edebilirsiniz.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Oturum açma geçersiz hâle geldi. Lütfen yeniden oturum açın.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Oturum açıldı</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Oturum açma iptal edildi</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Oturum açılamadı</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Bu sekmeyi kapatıp Beutl'a dönün.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Beutl'a dönüp yeniden oturum açın.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Dosya seçilmedi</value>
   </data>
@@ -421,11 +433,14 @@ Uygulamayı yeniden başlatmak istiyor musunuz?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>"{0}" sahne girişine bağlı</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Bir giriş eklemek için + düğmesine basıp bir özelliğe tıklayın veya bir özelliğin menüsünde "Sahne girişine bağla" seçeneğini seçin.</value>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Yalnızca sahnenin bu yerleşiminde değiştirildi</value>
+  </data>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Bağlanacak özelliğe tıklayarak bir giriş ekleyin. Bir özelliğin menüsündeki "Sahne girişine bağla" seçeneğini de kullanabilirsiniz.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Bir öğe seçin ve giriş yapılacak özelliklere tıklayın. Bitirmek için Esc tuşuna basın.</value>
+    <value>Giriş yapılacak özellikleri seçin: ön izlemedeki bir öğeye veya seçili öğenin bir alanına tıklayın. Bitirmek için Esc tuşuna basın.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Bir öğe seçin ve "{0}" girişine bağlanacak özelliklere tıklayın. Bitirmek için Esc tuşuna basın.</value>
@@ -514,9 +529,6 @@ Uygulamayı yeniden başlatmak istiyor musunuz?</value>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>Seçili öğe hiçbir şey işlemiyor (0 × 0 px), bu nedenle görsel olarak kaydedilemez.</value>
   </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>Oynatma duraklatılırken sahne ayarları geçersiz hâle geldiğinden uygulama iptal edildi.</value>
-  </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>Doğrulama burada kullanılamıyor; betik denetlenmedi.</value>
   </data>
@@ -587,6 +599,9 @@ Yerel kopyaları yine de açabilirsiniz.</value>
   </data>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Bu öğenin bir kısmı yüklenemedi, bu nedenle salt okunur. Eksik tür kullanılabilir olana veya kullanılamayan nesne kaldırılana kadar düzenlemeleri kaydedilmez.</value>
+  </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Bu metni bir ifade belirlediği için ön izlemede düzenlenemez.</value>
   </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Beutl 1.x düğüm ağaçları taşınmadı</value>

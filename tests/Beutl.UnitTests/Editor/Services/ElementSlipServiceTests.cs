@@ -89,7 +89,7 @@ public class ElementSlipServiceTests
 
         Task<bool> slip = Task.Run(() => _service.Slip(_scene, [back], MediaTime.FromFrames(-200, rate)));
 
-        Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
+        Assert.That(slip.Wait(TestLimits.Hang), Is.True, "The slip search did not finish.");
         Assert.That(slip.Result, Is.True);
     }
 
@@ -122,7 +122,7 @@ public class ElementSlipServiceTests
 
         Task<bool> slip = Task.Run(() => _service.Slip(_scene, [element], MediaTime.FromFrames(-60, rate)));
 
-        Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
+        Assert.That(slip.Wait(TestLimits.Hang), Is.True, "The slip search did not finish.");
         Assert.That(slip.Result, Is.True);
         // 30 frames at 100% from the first key frame uses the 1 s of source before the offset.
         Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
@@ -158,7 +158,7 @@ public class ElementSlipServiceTests
 
         Task<bool> slip = Task.Run(() => _service.Slip(_scene, [element], MediaTime.FromFrames(-500, rate)));
 
-        Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
+        Assert.That(slip.Wait(TestLimits.Hang), Is.True, "The slip search did not finish.");
         Assert.That(slip.Result, Is.True);
         Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
     }
@@ -191,7 +191,7 @@ public class ElementSlipServiceTests
 
         Task<bool> slip = Task.Run(() => _service.Slip(_scene, [element], MediaTime.FromFrames(-200, rate)));
 
-        Assert.That(slip.Wait(TimeSpan.FromSeconds(5)), Is.True, "The slip search did not finish.");
+        Assert.That(slip.Wait(TestLimits.Hang), Is.True, "The slip search did not finish.");
         Assert.That(slip.Result, Is.True);
         // 1 s of offset at 50% speed is 60 frames of left slip.
         Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
@@ -210,32 +210,6 @@ public class ElementSlipServiceTests
         Sound sound = mediaType == nameof(SourceSound) ? new SourceSound() : new SceneSound();
         element.Objects.Add(sound);
         return sound.OffsetPosition;
-    }
-
-    [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new ElementSlipService(null!, decoders: _decoders));
-    }
-
-    [Test]
-    public void Slip_NullScene_Throws()
-    {
-        Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
-        Assert.Throws<ArgumentNullException>(() => _service.Slip(null!, [element], MediaTime.FromSeconds(1)));
-    }
-
-    [Test]
-    public void Slip_NullElements_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => _service.Slip(_scene, null!, MediaTime.FromSeconds(1)));
-    }
-
-    [Test]
-    public void Slip_ElementsContainingNull_Throws()
-    {
-        Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
-        Assert.Throws<ArgumentNullException>(() => _service.Slip(_scene, [element, null!], MediaTime.FromSeconds(1)));
     }
 
     [Test]

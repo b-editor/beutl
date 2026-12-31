@@ -29,7 +29,6 @@ using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
-using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
 
 namespace Beutl.HeadlessUITests;
 
@@ -229,11 +228,7 @@ public class NestedNodePortTests
             }
             else
             {
-                for (int i = 0; i < 2; i++)
-                {
-                    window.MouseDown(position, MouseButton.Left);
-                    window.MouseUp(position, MouseButton.Left);
-                }
+                HeadlessTestHelpers.DoubleClick(window, position);
             }
             HeadlessTestHelpers.Render(3);
             Assert.That(graph.AllConnections, Is.Empty);
@@ -408,7 +403,7 @@ public class NestedNodePortTests
     }
 
     [AvaloniaTest]
-    public async Task PropertiesThatShareARowInThePanelKeepARowAndAPortEachInANode()
+    public async Task PropertiesThatShareARowInThePanelHaveARowAndAPortEachInANode()
     {
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("nested-ports");
         var translate = new TranslateTransform(1, 2);
@@ -431,7 +426,6 @@ public class NestedNodePortTests
             item.IsExpanded.Value = true;
             await FinishTransition();
 
-            Assert.That(item.Properties.Value!.Properties.Single(), Is.TypeOf<PointRow>());
             Assert.That(view.GetVisualDescendants().OfType<Vector2Editor<float>>().Count(e => e.IsEffectivelyVisible), Is.Zero);
             foreach (IProperty property in new IProperty[] { translate.X, translate.Y })
             {
@@ -544,84 +538,6 @@ public class NestedNodePortTests
     }
 
     [AvaloniaTest]
-    public async Task RootTextEditorsKeepTheBaselineHorizontalInsets()
-    {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("nested-ports");
-        var graph = new GraphModel();
-        var node = new TextNode { Position = { Value = (16, 8) } };
-        node.Object.Value.Size.Value = 232;
-        node.Object.Value.Spacing.Value = 0;
-        node.Object.Value.Text.Value = "Text";
-        graph.Nodes.Add(node);
-        using var vm = new NodeGraphViewModel(graph, editor);
-        var view = new NodeGraphView { DataContext = vm, Width = 320 };
-        GraphNodeViewModel nodeVm = vm.Nodes.Single();
-        var baselineRows = new StackPanel { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
-        var baselines = new Dictionary<string, (Border Frame, PropertyEditor Editor)>();
-        foreach (string name in new[] { "FontFamily", "Size", "Spacing", "Text" })
-        {
-            var context = nodeVm.Items.Single(item => item.Model!.Name.Value == name).PropertyEditorContext!;
-            Assert.That(PropertyEditorHost.TryCreateControl(context, PropertyEditorSurface.Node, out Control? control), Is.True);
-            var baselineEditor = (PropertyEditor)control!;
-            baselineEditor.EditorStyle = PropertyEditorStyle.Compact;
-            baselineEditor.DataContext = context;
-            // The baseline: a root row of a 215px node with a 1px border and 10px socket columns, at the
-            // editor theme's own minimum width (no nested overrides).
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("10,*,10") };
-            Grid.SetColumn(baselineEditor, 1);
-            row.Children.Add(baselineEditor);
-            var frame = new Border { Width = 215, BorderThickness = new Thickness(1), Child = row };
-            baselineRows.Children.Add(frame);
-            baselines.Add(name, (frame, baselineEditor));
-        }
-        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("320,*") };
-        content.Children.Add(view);
-        Grid.SetColumn(baselineRows, 1);
-        content.Children.Add(baselineRows);
-        var window = new Window
-        {
-            Content = content,
-            Width = 640,
-            Height = 900,
-            RequestedThemeVariant = ThemeVariant.Dark
-        };
-        try
-        {
-            window.Show();
-            await FinishTransition();
-            GraphNodeView nodeView = view.GetVisualDescendants().OfType<GraphNodeView>().Single();
-            foreach (var (name, baseline) in baselines)
-            {
-                NodePortView row = nodeView.GetVisualDescendants().OfType<NodePortView>()
-                    .Single(row => row.DataContext is NodeMemberViewModel member && member.Model!.Name.Value == name);
-                PropertyEditor actualEditor = row.GetVisualDescendants().OfType<PropertyEditor>().Single();
-                Assert.That(baseline.Editor.MinWidth, Is.EqualTo(200));
-                Assert.That(actualEditor.MinWidth, Is.EqualTo(baseline.Editor.MinWidth), name);
-                foreach (string part in new[] { "PART_HeaderTextBlock", name == "FontFamily" ? "PART_InnerButton" : "PART_InnerTextBox" })
-                {
-                    Control actual = actualEditor.GetVisualDescendants().OfType<Control>().Single(c => c.Name == part);
-                    Control expected = baseline.Editor.GetVisualDescendants().OfType<Control>().Single(c => c.Name == part);
-                    double actualLeft = actual.TranslatePoint(default, nodeView)!.Value.X;
-                    double expectedLeft = expected.TranslatePoint(default, baseline.Frame)!.Value.X;
-                    Assert.That(actualLeft, Is.EqualTo(expectedLeft).Within(0.01), $"{name}: {part} left edge");
-                    Assert.That(nodeView.Bounds.Width - actualLeft - actual.Bounds.Width,
-                        Is.EqualTo(baseline.Frame.Bounds.Width - expectedLeft - expected.Bounds.Width).Within(0.01),
-                        $"{name}: {part} right edge");
-                }
-            }
-            NodePortView fill = nodeView.GetVisualDescendants().OfType<NodePortView>()
-                .Single(row => row.DataContext is NodeMemberViewModel member && member.Model!.Name.Value == "Fill");
-            Assert.That(fill.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "BrushPreviewButton").Bounds.Width,
-                Is.EqualTo(80), "Root brush previews stay 80px wide.");
-        }
-        finally
-        {
-            view.DataContext = null;
-            window.Close();
-        }
-    }
-
-    [AvaloniaTest]
     [TestCase(320)]
     [TestCase(640)]
     public async Task ExpandedPropertiesHaveConnectablePortsAndCollapsedConnectionsKeepTheirAnchor(int width)
@@ -670,17 +586,14 @@ public class NestedNodePortTests
                 .Single(control => control.Name == "PART_ColorPickerButton");
             Assert.That(colorPicker.TranslatePoint(new Point(colorPicker.Bounds.Width, 0), colorView)!.Value.X,
                 Is.LessThanOrEqualTo(colorView.Bounds.Width), "The color picker must fit after removing its menu column.");
-            foreach (Button preview in view.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "BrushPreviewButton"))
-            {
-                bool nested = preview.GetVisualAncestors().OfType<NodePortView>().Any(row => row.ProvidedEditor != null);
-                Assert.That(preview.Bounds.Width, Is.EqualTo(nested ? 32 : 80));
-            }
+            Assert.That(nodeView.GetVisualDescendants().OfType<Button>()
+                    .Where(button => button.Name == "swatchButton" && button.IsEffectivelyVisible).Select(button => button.Bounds.Size),
+                Is.EqualTo(Enumerable.Repeat(new Size(24, 24), 3)), "The fill, the stroke and the brush of the stroke.");
             Assert.That(thicknessView.ProvidedEditor!.DataContext, Is.InstanceOf<NumberEditorViewModel<float>>());
             AssertNestedEditorSpacing(nodeView);
             double unconnectedHeaderX = thicknessView.ProvidedEditor.GetVisualDescendants().OfType<TextBlock>()
                 .Single(text => text.Name == "PART_HeaderTextBlock").TranslatePoint(default, thicknessView)!.Value.X;
             AssertNodeEditorStyles(nodeView);
-            AssertNodePropertyMenusHidden(nodeView);
             AssertPortsOnNodeEdge(nodeView);
 
             NodePortPoint start = view.GetVisualDescendants().OfType<NodePortPoint>()
@@ -955,7 +868,7 @@ public class NestedNodePortTests
             await FinishTransition();
             NodePortView row = view.GetVisualDescendants().OfType<NodePortView>()
                 .Single(r => r.DataContext is InputPortViewModel input && input.Model == member);
-            Control item = row.GetVisualDescendants().OfType<TransformListItemEditor>().Single(e => e.IsEffectivelyVisible);
+            Control item = row.GetVisualDescendants().OfType<ObjectRow>().Single(e => e.IsEffectivelyVisible);
             Control header = row.GetVisualDescendants().OfType<Control>().First(c => c.Name == "expandToggle");
 
             DropWire(window, view, output, HeadlessTestHelpers.Center(item, window));
@@ -1004,7 +917,6 @@ public class NestedNodePortTests
             Assert.That(firstView.IsEffectivelyVisible, Is.True);
             AssertNestedEditorSpacing(view.GetVisualDescendants().OfType<GraphNodeView>().Single());
             AssertNodeEditorStyles(view.GetVisualDescendants().OfType<GraphNodeView>().Single());
-            AssertNodePropertyMenusHidden(view.GetVisualDescendants().OfType<GraphNodeView>().Single());
             AssertPortsOnNodeEdge(view.GetVisualDescendants().OfType<GraphNodeView>().Single());
 
             group.Children.Move(0, 1);
@@ -1039,16 +951,13 @@ public class NestedNodePortTests
             window.Show();
             var stops = vm.Nodes.Single().Items.Select(p => p.PropertyEditorContext)
                 .OfType<GradientStopsEditorViewModel>().Single();
-            Assert.That(stops.NodeItems.Value, Is.Not.Null);
-            stops.NodeItems.Value!.IsExpanded.Value = true;
             await FinishTransition();
-            ((ICoreObjectEditorViewModel)stops.NodeItems.Value.Items.Single().Context!).IsExpanded.Value = true;
-            await FinishTransition();
+            Assert.That(stops.SelectedFields.Value?.Stop, Is.SameAs(stop), "Without a choice the first stop is selected.");
 
             Assert.That(view.GetVisualDescendants().OfType<Beutl.Controls.PropertyEditors.GradientStopsSlider>().Count(), Is.EqualTo(1));
             Assert.That(FindPortView(view, stop.Color).IsEffectivelyVisible, Is.True);
             Assert.That(FindPortView(view, stop.Offset).IsEffectivelyVisible, Is.True);
-            AssertNodePropertyMenusHidden(view.GetVisualDescendants().OfType<GraphNodeView>().Single());
+            AssertNodeEditorStyles(view.GetVisualDescendants().OfType<GraphNodeView>().Single());
             AssertNestedEditorSpacing(view.GetVisualDescendants().OfType<GraphNodeView>().Single());
             AssertPortsOnNodeEdge(view.GetVisualDescendants().OfType<GraphNodeView>().Single());
 
@@ -1142,19 +1051,8 @@ public class NestedNodePortTests
         foreach (PropertyEditor editor in node.GetVisualDescendants().OfType<PropertyEditor>())
         {
             if (editor.EditorStyle == PropertyEditorStyle.ListItem) continue;
-            Assert.That(editor.EditorStyle, Is.EqualTo(PropertyEditorStyle.Compact),
-                $"{editor.GetType().Name} ({editor.Header}) must use the node's compact style.");
-        }
-    }
-
-    private static void AssertNodePropertyMenusHidden(GraphNodeView node)
-    {
-        PropertyEditorMenu[] menus = node.GetVisualDescendants().OfType<PropertyEditorMenu>().ToArray();
-        Assert.That(menus, Is.Not.Empty, "Exercise both generated and embedded property menus.");
-        foreach (PropertyEditorMenu menu in menus)
-        {
-            Assert.That(menu.IsVisible, Is.False);
-            Assert.That(menu.DesiredSize.Width, Is.Zero, "Hidden menus must not reserve a column beside the value.");
+            Assert.That(editor.EditorStyle, Is.EqualTo(PropertyEditorStyle.Field),
+                $"{editor.GetType().Name} ({editor.Header}) must look like the fields of the property panel.");
         }
     }
 
@@ -1182,7 +1080,7 @@ public class NestedNodePortTests
             Point center = point.TranslatePoint(new Point(5, 5), node)!.Value;
             Assert.That(point.IsEffectivelyVisible, Is.True);
             Assert.That(center.X, Is.EqualTo(0).Within(0.01));
-            Assert.That(center.Y, Is.EqualTo(row.TranslatePoint(new Point(0, 9), node)!.Value.Y).Within(0.01));
+            Assert.That(center.Y, Is.EqualTo(row.TranslatePoint(new Point(0, 16), node)!.Value.Y).Within(0.01), "The middle of a field");
         }
     }
 

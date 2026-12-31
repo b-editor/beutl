@@ -29,7 +29,7 @@ public class NumberSliderFieldTests
     private static readonly object[] s_themes = [ThemeVariant.Light, ThemeVariant.Dark, FluentAvaloniaTheme.HighContrastTheme];
 
     [AvaloniaTest]
-    public void In_the_panel_every_number_takes_a_drag_and_is_a_slider_where_it_has_a_range()
+    public void In_the_panel_and_in_a_node_every_number_takes_a_drag_and_is_a_slider_where_it_has_a_range()
     {
         var grading = new ColorGrading();
         var scene = new Scene3D();
@@ -43,7 +43,8 @@ public class NumberSliderFieldTests
             Assert.That(HasRange(pen.Thickness, pen), Is.False, "A range with no real end.");
             Assert.That(HasRange(scene.RenderWidth, scene), Is.False, "Thousands of steps.");
             Assert.That(HasRange(shape.Width, shape), Is.False, "No range at all.");
-            foreach (EditorSurface surface in new[] { EditorSurface.Node, EditorSurface.Settings, EditorSurface.ListItem })
+            Assert.That(TakesADrag(grading.Temperature, grading, EditorSurface.Node), Is.True);
+            foreach (EditorSurface surface in new[] { EditorSurface.Settings, EditorSurface.ListItem })
                 Assert.That(TakesADrag(grading.Temperature, grading, surface), Is.False, surface.ToString());
         });
     }

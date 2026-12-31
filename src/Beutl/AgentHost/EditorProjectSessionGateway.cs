@@ -39,14 +39,26 @@ public sealed class EditorProjectSessionGateway(
             if (projectService.Sessions.FindElsewhere(fullPath) is { } window)
                 throw OpenElsewhere(fullPath, window);
 
+            UnsupportedFileVersionException? unsupported = null;
             ProjectSession? session = showsNothing
-                ? await projectService.EnsureSessionAsync(fullPath)
-                : await projectService.LoadSessionInBackgroundAsync(fullPath, cancellationToken);
+                ? await projectService.EnsureSessionAsync(fullPath, ex => unsupported = ex)
+                : await projectService.LoadSessionInBackgroundAsync(fullPath, ex => unsupported = ex, cancellationToken);
             if (session is null)
             {
                 // Another window can have taken the project while this one waited for its turn.
                 if (projectService.Sessions.FindElsewhere(fullPath) is { } other)
                     throw OpenElsewhere(fullPath, other);
+
+                if (unsupported is not null)
+                {
+                    // The reason as the headless tools word it, under the code and path of any other project that does not
+                    // open here.
+                    throw new ReconcileException(ToolErrorMapper.Map(unsupported) with
+                    {
+                        Code = ErrorCode.ValidationRejected,
+                        Target = fullPath,
+                    });
+                }
 
                 throw new ReconcileException(new ToolError(
                     ErrorCode.ValidationRejected,

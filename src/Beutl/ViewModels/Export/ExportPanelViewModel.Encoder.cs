@@ -7,6 +7,7 @@ using Beutl.Media.Encoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.ViewModels.Tools;
+using static Beutl.Models.EncoderFacts;
 
 namespace Beutl.ViewModels.Export;
 
@@ -190,10 +191,10 @@ internal sealed partial class ExportPanelViewModel
         if (Purpose.Value == ExportPurpose.Editing)
         {
             bool keepsAlpha = Option(BackgroundChoice) == 1;
-            Give(video.Codec, Find(VideoCodecChoicesProvider.GetChoices(), "prores_ks"));
+            Give(video.Codec, CodecRecord.Find(VideoCodecChoicesProvider.GetChoices(), "prores_ks"));
             Give(video.Format, keepsAlpha ? FFPixelFormat.YUVA444P10LE : FFPixelFormat.None);
             GiveOptions(("profile", keepsAlpha ? "4" : "2"), ("vendor", "apl0"));
-            Give(audio.Codec, Find(AudioCodecChoicesProvider.GetChoices(), "pcm_s16le"));
+            Give(audio.Codec, CodecRecord.Find(AudioCodecChoicesProvider.GetChoices(), "pcm_s16le"));
             Give(audio.Format, FFmpegAudioEncoderSettings.AudioFormat.S16);
         }
         else if (Draft.Value.Controller.Value is { IsVideoEnabled: false })
@@ -218,8 +219,5 @@ internal sealed partial class ExportPanelViewModel
             bool isNew = !_given.ContainsKey(KeyOf(video.Options)) || ToText(list) != ToText(video.Options.Value);
             if (isNew && !IsOwn(video.Codec)) Give(video.Options, list);
         }
-
-        static CodecRecord Find(IEnumerable<object> codecs, string name)
-            => codecs.OfType<CodecRecord>().FirstOrDefault(codec => codec.Name == name) ?? CodecRecord.Default;
     }
 }

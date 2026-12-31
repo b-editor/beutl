@@ -58,8 +58,9 @@ public sealed partial class AgentRuntimeManager
                 if (_sessions.TryGetValue(predicted.ThreadId, out var answered)
                     && (answered.Active is not { } next || next.Id == predicted.TurnId))
                 {
-                    answered.PredictedMessage = predicted.Text;
+                    answered.Prediction = predicted;
                     RaiseBackgroundEvent(answered.ProjectPath, predicted);
+                    NotifyObservers(predicted);
                 }
                 continue;
             }
@@ -69,6 +70,7 @@ public sealed partial class AgentRuntimeManager
                 {
                     owner.BackgroundWork = work;
                     RaiseBackgroundEvent(owner.ProjectPath, work);
+                    NotifyObservers(work);
                     // The session was kept for its work, and may now be one idle session too many.
                     if (!work.HasWork && owner.Active is null)
                         _ = TrimIdleSessionsAsync(work.ThreadId);
@@ -79,7 +81,7 @@ public sealed partial class AgentRuntimeManager
             {
                 var turn = session.Active;
                 if (entry is AgentTurnStarted)
-                    session.PredictedMessage = null;
+                    session.Prediction = null;
                 if (turn is not null && turn.Id == entry.TurnId)
                 {
                     if (entry is AgentTurnStarted)
@@ -165,6 +167,8 @@ public sealed partial class AgentRuntimeManager
             case AgentAssistantTextDelta
                 or AgentAssistantMessageCompleted
                 or AgentReasoningDelta
+                or AgentPlanUpdated
+                or AgentPlanRemoved
                 or AgentToolCallStarted
                 or AgentToolCallUpdated
                 or AgentToolCallCompleted:

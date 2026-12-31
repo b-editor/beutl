@@ -73,9 +73,9 @@ internal static class FilterEffectTestHarness
         return (before, ReadChannels(afterBitmap));
     }
 
-    public static void ApplyToTargets(FilterEffect.Resource resource, EffectTargets targets)
+    public static void ApplyToTargets(FilterEffect.Resource resource, EffectTargets targets, float scale = 1)
     {
-        using var context = new FilterEffectContext(targets.CalculateBounds());
+        using var context = new FilterEffectContext(targets.CalculateBounds(), scale, scale);
         context.ApplyTransactional(resource);
         using var builder = new SKImageFilterBuilder();
         using var executor = new FilterEffectExecutor(
@@ -84,9 +84,9 @@ internal static class FilterEffectTestHarness
             RenderIntent.Preview,
             RenderRequestPurpose.Auxiliary,
             drawableBrushMaterializer: null,
-            outputScale: 1,
-            workingScale: 1,
-            maxWorkingScale: 1);
+            outputScale: scale,
+            workingScale: scale,
+            maxWorkingScale: scale);
 
         executor.Apply(context);
         executor.Flush(false);

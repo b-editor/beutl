@@ -1,0 +1,73 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:icons="using:FluentIcons.Avalonia.Fluent">
+
+    <!--  What the library tab and the picker that offers its entries have in common.  -->
+
+    <!--  The heading of a category, which opens a menu of the others. Its text starts where the entries do.  -->
+    <ControlTheme x:Key="LibrarySectionButtonTheme"
+                  BasedOn="{StaticResource TransparentButton}"
+                  TargetType="Button">
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Margin" Value="-5,0,0,0" />
+        <Setter Property="Padding" Value="5,0" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="ContentTemplate">
+            <DataTemplate x:DataType="x:String">
+                <DockPanel HorizontalSpacing="4">
+                    <icons:FluentIcon DockPanel.Dock="Right"
+                                      FontSize="12"
+                                      Icon="ChevronDown" />
+                    <TextBlock VerticalAlignment="Center"
+                               LineHeight="16"
+                               Text="{Binding}"
+                               TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+            </DataTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+    </ControlTheme>
+
+    <!--  The buttons on a picture, which has any color, bring a ground of their own.  -->
+    <ControlTheme x:Key="LibraryPictureButtonTheme"
+                  BasedOn="{StaticResource TransparentButton}"
+                  TargetType="Button">
+        <Setter Property="Width" Value="24" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="6" />
+        <!--  Hidden once the focus is elsewhere, so they take none; Enter adds the entry.  -->
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+        <Setter Property="Background" Value="{DynamicResource SurfacePanelBrush}" />
+        <Style Selector="^:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+        </Style>
+        <Style Selector="^:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfacePanelBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="LibraryRowButtonTheme"
+                  BasedOn="{StaticResource TransparentButton}"
+                  TargetType="Button">
+        <Setter Property="Width" Value="22" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="6" />
+        <!--  Hidden once the focus is elsewhere, so they take none; Enter adds the entry.  -->
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+        <Style Selector="^:disabled /template/ ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

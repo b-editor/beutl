@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Controls;
@@ -169,6 +170,17 @@ public partial class OptionsDisplayItem : TemplatedControl
         }
     }
 
+    // How long Highlight lasts.
+    internal static TimeSpan HighlightDuration { get; set; } = TimeSpan.FromSeconds(1.5);
+
+    // Lights the row up for a moment, for the eye to find it, such as the one that a search led to.
+    internal void Highlight()
+    {
+        _highlight?.Dispose();
+        PseudoClasses.Set(":highlighted", true);
+        _highlight = DispatcherTimer.RunOnce(() => PseudoClasses.Set(":highlighted", false), HighlightDuration);
+    }
+
     private bool IsHeaderClickable => Clickable && (Expands || Navigates);
 
     private void UpdateClickability()
@@ -220,6 +232,7 @@ public partial class OptionsDisplayItem : TemplatedControl
     }
 
     private bool _isPressed;
+    private IDisposable? _highlight;
     private Border? _layoutRoot;
     private CancellationTokenSource? _lastTransitionCts;
 }

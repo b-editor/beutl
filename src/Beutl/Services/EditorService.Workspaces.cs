@@ -76,6 +76,9 @@ public sealed partial class EditorService
             ? WorkspaceFor(project)
             : ActiveWorkspace.Value;
 
+    // Called with a project file on any thread once something has written files of its project, such as a save.
+    internal Action<string>? ProjectFilesWritten { get; set; }
+
     // The workspace of a project file, loaded or not, such as one of a project still being created.
     internal EditorWorkspace WorkspaceForFile(string file)
     {
@@ -272,13 +275,15 @@ public sealed partial class EditorService
             _allRunningOutputs.Value = _allRunningOutputs.Value.Add(output);
         }
 
-        return Disposable.Create(() =>
+        return Disposable.Create(() => ForgetRunningOutput(output));
+    }
+
+    internal void ForgetRunningOutput(IRunningOutput output)
+    {
+        lock (_allRunningOutputsSync)
         {
-            lock (_allRunningOutputsSync)
-            {
-                _allRunningOutputs.Value = _allRunningOutputs.Value.Remove(output);
-            }
-        });
+            _allRunningOutputs.Value = _allRunningOutputs.Value.Remove(output);
+        }
     }
 
     /// <summary>

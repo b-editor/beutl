@@ -159,6 +159,37 @@ writes to, and it has to wait for what it needs instead of for a time in which t
 - `Assert.That(...)` (constraint API), not `Assert.AreEqual` — match existing files
 - Moq matchers: prefer `It.IsAny<T>()` only when the argument is genuinely irrelevant; otherwise capture and assert explicitly
 
+## Tests that do not fail now and then
+
+A test host shares four cores with three others in CI, and it has been seen to stand still for seconds. A test that goes
+by how long something usually takes passes a hundred times and then stops an unrelated pull request. So:
+
+- **Wait for the thing itself**, a signal, a task or a state, and only then assert. The limit of such a wait is there for a
+  hang, never for the usual duration: `TestLimits.Hang`, or `await TestLimits.UntilAsync(() => condition)`
+  (`tests/TestLimits.cs`, in every test project). `HeadlessTestHelpers.WaitUntilAsync` has that limit by default.
+- **Do not race two times against each other**, such as a delay of 100 ms against a timeout of 150 ms. Give the code a
+  `TimeProvider` and the test a `FakeTimeProvider`, or let the test end the delay itself through a seam.
+- **Drive an animation by its frames.** `FrameClock` (`tests/Beutl.Testing.Headless`) advances the animations of a window by
+  the time that the test says. A `Task.Delay` in front of an assertion about a frame shows whatever frame it hits.
+- **Let the other threads finish.** Changing an object starts evaluations on the render thread, which may touch the object
+  that the test goes on to change. `RenderThreadDrain` (`Beutl.HeadlessUITests`) waits for them.
+- **Await NUnit's asynchronous assertions.** `Assert.ThrowsAsync`, `CatchAsync`, `ThatAsync` and `MultipleAsync` return a task
+  since NUnit 5. Without an `await` the test ends before the assertion has run, and what it runs disturbs the next test.
+- **Do not assert that something is quick.** To show that a call does not wait, hold back for good what it must not wait for.
+
+`build/check_test_waits.py` finds the forms of this that can be told from the source, and CI runs it. A wait that is short on
+purpose, such as one for something that must *not* happen, says why: `// short wait: <reason>`.
+
+To see whether a new test waits for all it needs, slow down the threads beside it. A test that does not then fails most of
+the time instead of once in a hundred runs:
+
+```bash
+BEUTL_TEST_SLOW_THREADS=1 dotnet test tests/Beutl.HeadlessUITests/Beutl.HeadlessUITests.csproj --filter "FullyQualifiedName~<substring>"
+```
+
+`SlowThreads.cs` does it for the unit, headless UI, agent toolkit and 3D tests. When a test does fail now and then, find out
+what it did not wait for. Running it again, a longer delay or `[Retry]` leaves the next pull request with the same failure.
+
 ## Keeping tests fast
 
 - Run expensive preparation once per distinct scenario. Assertions about the same generated output

@@ -17,6 +17,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     private readonly Dictionary<(Guid? TurnId, string ToolCallId), AgentSurfaceItem> _surfaces = new();
     private readonly Dictionary<(Guid? TurnId, string ToolCallId), List<AgentToolItem>> _waitingTools = new();
     private readonly Dictionary<Guid, AgentPlanItem> _plans = new();
+    private readonly Dictionary<string, AgentPlanItem> _namedPlans = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, AgentTurnStatsItem> _turnHeaders = new();
     private readonly Dictionary<Guid, AgentAssistantItem> _replyCandidates = new();
     // The turns that no message began, so there is none to send again.
@@ -211,6 +212,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         _waitingTools.Clear();
         _messages.Clear();
         _plans.Clear();
+        _namedPlans.Clear();
         _turnHeaders.Clear();
         _replyCandidates.Clear();
         _unaskedTurns.Clear();
@@ -345,6 +347,13 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 ResetContextUsage(keepWindow: false);
                 _timeline.Add(new AgentProviderChangeItem(changed));
                 break;
+            case AgentThreadMoved moved:
+                ResetContextUsage(keepWindow: false);
+                // The message that goes on with the conversation is shown already.
+                _timeline.Insert(
+                    _sending is { } next ? _timeline.IndexOf(next) : _timeline.Count,
+                    new AgentTimelineDividerItem(moved.TurnId, string.Format(CultureInfo.CurrentCulture, AgentStrings.ContinuedOnComputer, moved.Computer), Icon.ArrowSwap));
+                break;
             case AgentContextCleared cleared:
                 ResetContextUsage();
                 _timeline.Add(new AgentTimelineDividerItem(cleared.TurnId, AgentStrings.ContextCleared, Icon.ArrowReset));
@@ -362,6 +371,22 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                     else
                         ContextUsage = compacted.ContextUsage ?? new AgentContextUsage(ContextWindowTokens: ContextUsage?.ContextWindowTokens);
                     _timeline.Add(new AgentTimelineDividerItem(compacted.TurnId, AgentStrings.ContextCompacted, Icon.ArrowMinimize));
+                }
+                break;
+            case AgentPlanRemoved removed:
+                if (_namedPlans.Remove(removed.PlanId, out var removedPlan))
+                    _timeline.Remove(removedPlan);
+                break;
+            case AgentPlanUpdated { PlanId: { } planId } named:
+                if (_namedPlans.TryGetValue(planId, out var planCard))
+                {
+                    planCard.Entry = named;
+                }
+                else
+                {
+                    planCard = new AgentPlanItem(named);
+                    _namedPlans.Add(planId, planCard);
+                    _timeline.Add(planCard);
                 }
                 break;
             case AgentPlanUpdated plan:

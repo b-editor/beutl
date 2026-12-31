@@ -35,7 +35,7 @@ public class UpdateExtractionTests
             string helper = Path.Combine(destination, "Beutl.FFmpegWorker");
             Assert.That(File.GetUnixFileMode(helper).HasFlag(UnixFileMode.UserExecute), Is.True);
             using Process process = Process.Start(new ProcessStartInfo(helper) { UseShellExecute = false })!;
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            using var timeout = new CancellationTokenSource(TestLimits.Hang);
             await process.WaitForExitAsync(timeout.Token);
             Assert.That(process.ExitCode, Is.Zero);
         }

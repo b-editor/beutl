@@ -157,6 +157,7 @@ public static class TypeRegistration
     private static void RegisterEngineObjects()
     {
         Register<GradientStop>(KnownLibraryItemFormats.EngineObject);
+        Register<FontVariation>(KnownLibraryItemFormats.EngineObject);
         Register<NumberScriptParameter>(KnownLibraryItemFormats.EngineObject);
         Register<ColorScriptParameter>(KnownLibraryItemFormats.EngineObject);
         Register<PointScriptParameter>(KnownLibraryItemFormats.EngineObject);
@@ -231,6 +232,13 @@ public static class TypeRegistration
             "A named value of a scene that the properties of the scene's objects can link to (Scene.Inputs). "
             + "Holder is an object of the type that has the property, written with its usual $type; PropertyNames names the properties of Holder that are the value. "
             + "A property links to it through an entry in its object's Expressions: { \"ObjectId\": \"<the holder's Id>\", \"PropertyPath\": \"<the property's name>\" }. "
+            + "Read or change the value on Holder.";
+
+        Register<SceneInputValue>(typeof(SceneInputValue).FullName!);
+        s_descriptions[typeof(SceneInputValue)] =
+            "A value that one placement gives to an input of the scene its SceneDrawable draws (SceneDrawable.InputValues). "
+            + "InputId is the Id of the SceneInput it replaces for that placement. "
+            + "Holder is an object of the type that has the property, written with its usual $type; PropertyNames names the properties of Holder that are the value. "
             + "Read or change the value on Holder.";
     }
 

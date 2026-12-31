@@ -11,9 +11,8 @@ using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests;
 
-// GraphEditor keeps its classic Light/Dark resources in the component dictionary. ThemeExtension
-// resources are merged flat at Application scope, so they must both replace those resources on a
-// live view and supply the first-party Dark design palette.
+// GraphEditor keeps the colors of Dark (Classic) and high contrast in the component dictionary, and takes the others from the color
+// tokens. ThemeExtension resources are merged flat at Application scope, so they must replace either on a live view.
 [TestFixture]
 public class GraphEditorThemeResourceTests
 {
@@ -37,17 +36,17 @@ public class GraphEditorThemeResourceTests
                 Assert.That(ResolveFill(probe, "GraphEditorBackgroundBrush"),
                     Is.EqualTo(ResolveFill(probe, "DockSurfacePanelBrush")));
                 Assert.That(ResolveFill(probe, "GraphEditorGridLineBrush"),
-                    Is.EqualTo(ResolveFill(probe, "TextFillColorTertiaryBrush")));
+                    Is.EqualTo(ResolveFill(probe, "LineStrongBrush")));
                 Assert.That(ResolveFill(probe, "GraphEditorScaleTextBrush"),
                     Is.EqualTo(ResolveFill(probe, "TextControlForeground")));
                 Assert.That(ResolveFill(probe, "GraphEditorControlPointFillBrush"),
-                    Is.EqualTo(ResolveFill(probe, "SystemFillColorCautionBrush")));
+                    Is.EqualTo(ResolveFill(probe, "AnimatedBrush")));
                 Assert.That(ResolveFill(probe, "GraphEditorControlPointStrokeBrush"),
-                    Is.EqualTo(ResolveFill(probe, "SystemFillColorCautionBrush")));
+                    Is.EqualTo(ResolveFill(probe, "AnimatedBrush")));
                 Assert.That(ResolveFill(probe, "GraphEditorHandleLineBrush"),
                     Is.EqualTo(ResolveFill(probe, "TextControlForeground")));
                 Assert.That(ResolveFill(probe, "GraphEditorKeyFrameBrush"),
-                    Is.EqualTo(ResolveFill(probe, "SystemFillColorCautionBrush")));
+                    Is.EqualTo(ResolveFill(probe, "AnimatedBrush")));
             });
         }
         finally

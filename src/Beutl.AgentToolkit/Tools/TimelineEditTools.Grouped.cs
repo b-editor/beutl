@@ -80,7 +80,7 @@ public sealed partial class TimelineEditTools
         }, cancellationToken);
 
     [McpServerTool(Name = "roll_elements")]
-    [Description("Moves the cut at an element edge and the aligned cuts of its group members by a shared amount. Adjacent clips compensate to preserve total length and media continuity. A locked participant blocks the whole edit. Returns the changed element IDs.")]
+    [Description("Moves the cut at an element edge and, with includeLinked, the aligned cuts of its group members by a shared amount. Set includeLinked to false to move only the sound or only the picture of linked clips, which makes a J cut (sound first) or an L cut (picture first) and keeps both in sync. Adjacent clips compensate to preserve total length and media continuity. A locked participant blocks the whole edit. Returns the changed element IDs.")]
     public ValueTask<ToolResult<TimelineEditResponse>> RollElements(
         [Description("Element ID from read_document_summary on one side of the cut.")]
         string elementId,
@@ -88,6 +88,8 @@ public sealed partial class TimelineEditTools
         string edge,
         [Description("Signed cut shift in timeline seconds, rounded to the nearest frame. Positive moves the cut later.")]
         double deltaSeconds,
+        [Description("Also move the cuts of group members at the same time. Defaults to true.")]
+        bool includeLinked = true,
         CancellationToken cancellationToken = default)
         => EditTimeline(CommandNames.RollElements, (scene, history) =>
         {
@@ -96,7 +98,7 @@ public sealed partial class TimelineEditTools
 
             bool leftEdge = ReadTrimStart(edge);
             MediaTime delta = ReadFrameTime(scene, deltaSeconds, nameof(deltaSeconds), signed: true);
-            var pairs = TrimGroupCollector.CollectRollPairs(scene, FindTrimMembers(scene, anchor), anchor, leftEdge, out Element? locked);
+            var pairs = TrimGroupCollector.CollectRollPairs(scene, includeLinked ? FindTrimMembers(scene, anchor) : [anchor], anchor, leftEdge, out Element? locked);
             if (locked is not null) throw LockedEdit(scene, locked);
             if (pairs is null || !new ElementResizeService(history, configuration.EditorConfig, decoders).Roll(scene, pairs, delta))
                 return new TimelineEditResponse(false);

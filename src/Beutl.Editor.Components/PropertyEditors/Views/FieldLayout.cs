@@ -16,6 +16,9 @@ internal static class FieldLayout
     // Between the edge of a field and its text. A text without a field starts at the edge itself.
     public const double TextInset = 11;
 
+    // The same in a node, where every name leaves room for the arrow of those that open, with or without a field.
+    public const double NodeTextInset = TextInset + 4;
+
     // From the edge of a row to a name after a grip or an arrow, and to one after both. A grip starts where a text would.
     public const double SecondInset = TextInset + 16;
     public const double ThirdInset = SecondInset + 16;
@@ -29,7 +32,24 @@ internal static class FieldLayout
     // Of what opens below a heading.
     public static readonly Thickness Content = new(0, PropertyFieldsPanel.Gap, 0, ButtonInset);
 
-    public static readonly ITemplate<Panel?> Rows = new FuncTemplate<Panel?>(() => new StackPanel { Spacing = PropertyFieldsPanel.Gap });
+    public static readonly ITemplate<Panel?> Rows = new FuncTemplate<Panel?>(() =>
+    {
+        var rows = new StackPanel();
+        Space(rows);
+        return rows;
+    });
+
+    // Starts a text that has no field at the edge of the panel, and in a node with the names. The other margins are those given.
+    public static void PlaceText(Layoutable text, Thickness margin)
+        => text[!Layoutable.MarginProperty] = text.GetObservable(PropertyFieldsPanel.IsInNodeProperty)
+            .Select(isInNode => new Thickness(isInNode ? NodeTextInset : 0, margin.Top, margin.Right, margin.Bottom))
+            .ToBinding();
+
+    // Puts the rows as far apart as the fields around them are.
+    public static void Space(StackPanel rows)
+        => rows[!StackPanel.SpacingProperty] = rows.GetObservable(PropertyFieldsPanel.IsInNodeProperty)
+            .Select(_ => PropertyFieldsPanel.GapIn(rows))
+            .ToBinding();
 
     // Shows the items of a list as rows of the panel, or nothing while it has none.
     public static void FitRows(ItemsControl items)

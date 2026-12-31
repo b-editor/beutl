@@ -193,12 +193,16 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
     {
         IMFSourceReader reader = _videoSourceReader!;
 
-        IMFSample sample = reader.ReadSample(
-            streamIndex,
-            SourceReaderControlFlag.None,
-            out int actualStreamIndex,
-            out SourceReaderFlag flags,
-            out long timestamp);
+        IMFSample sample;
+        SourceReaderFlag flags;
+        int actualStreamIndex;
+        long timestamp;
+        do
+        {
+            sample = reader.ReadSample(streamIndex, SourceReaderControlFlag.None,
+                out actualStreamIndex, out flags, out timestamp);
+            // A format notification can accompany the first sample or arrive on its own.
+        } while (sample == null && flags == SourceReaderFlag.CurrentMediaTypeChanged);
 
         if (flags.HasFlag(SourceReaderFlag.EndOfStream))
         {
@@ -242,7 +246,9 @@ internal sealed class MFDecoder : IMediaFoundationVideoDecoder
             }
         }
 
-        // success!
+        if (sample == null)
+            return null;
+
         // add cache
         timestamp -= _originTimeStamp;
         int frame = TimestampUtilities.ConvertFrameFromTimeStamp(timestamp, _mediaInfo.Fps);

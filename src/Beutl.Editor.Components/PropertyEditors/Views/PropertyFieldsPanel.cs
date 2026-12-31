@@ -10,11 +10,7 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 // What a field needs to share a row with another: its whole name and, beside it, ValueWidth. StartsPair is true for the first
 // of the properties that belong together, such as a width and a height, which share a row of their own.
-public sealed record SharedRowField(string? Name, double ValueWidth, bool StartsPair = false)
-{
-    // What the value can say, for the longest of which there has to be room on top of ValueWidth.
-    internal IReadOnlyList<string> Words { get; init; } = [];
-}
+public sealed record SharedRowField(string? Name, double ValueWidth, bool StartsPair = false);
 
 // A field with several numbers and what they are called. Three and more make a row of a table. HasButton is whether it has the
 // button for keyframes.
@@ -28,6 +24,8 @@ internal sealed record NumbersRowField(string? Name, string Letters, int Count, 
 public sealed partial class PropertyFieldsPanel : Panel
 {
     internal const double Gap = PropertyFieldPanel.ColumnGap;
+    // Between the rows of a node.
+    internal const double NodeGap = 4;
     internal const double MinTwoColumnsWidth = 300;
 
     internal static readonly ITemplate<Panel?> Template = new FuncTemplate<Panel?>(() => new PropertyFieldsPanel());
@@ -39,7 +37,7 @@ public sealed partial class PropertyFieldsPanel : Panel
 
     static PropertyFieldsPanel()
     {
-        AffectsMeasure<PropertyFieldsPanel>(PropertyFieldPanel.IndentProperty, SharesNarrowRowsProperty);
+        AffectsMeasure<PropertyFieldsPanel>(PropertyFieldPanel.IndentProperty, SharesNarrowRowsProperty, IsInNodeProperty);
         SharedRowProperty.Changed.AddClassHandler<Control>((control, _) => Invalidate(control));
         NumbersRowProperty.Changed.AddClassHandler<Control>((control, _) => Invalidate(control));
 
@@ -52,6 +50,11 @@ public sealed partial class PropertyFieldsPanel : Panel
 
     [GeneratedAttachedProperty]
     internal static partial NumbersRowField? GetNumbersRow(Control control);
+
+    // Whether the fields in control belong to a node. Each has a row of its own there however wide the node is, as its port is at
+    // the edge beside it, and the rows are closer together.
+    [GeneratedAttachedProperty(Inherits = true)]
+    internal static partial bool GetIsInNode(Control control);
 
     // Whether two fields that can share a row do so however narrow it is, as the first and the last value of a movement.
     [GeneratedStyledProperty]
@@ -70,6 +73,9 @@ public sealed partial class PropertyFieldsPanel : Panel
     protected override Size MeasureOverride(Size availableSize)
     {
         PlaceNumbers(availableSize.Width);
+        // One that has never been measured does not tell the panel when its field shows.
+        foreach (Control hidden in Children.Where(child => !IsShown(child)))
+            hidden.Measure(availableSize);
         double height = 0;
         double width = 0;
         foreach (Row row in Rows(availableSize.Width))
@@ -107,19 +113,18 @@ public sealed partial class PropertyFieldsPanel : Panel
     private IEnumerable<Row> Rows(double width)
     {
         double indent = PropertyFieldPanel.GetIndent(this);
-        bool twoColumns = double.IsFinite(width) && (SharesNarrowRows || width + indent >= MinTwoColumnsWidth);
+        bool twoColumns = double.IsFinite(width) && !GetIsInNode(this) && (SharesNarrowRows || width + indent >= MinTwoColumnsWidth);
         double second = (width + indent - Gap) / 2;
         double first = second - indent;
         Control? waiting = null;
         foreach (Control child in Children)
         {
-            if (!child.IsVisible) continue;
+            if (!IsShown(child)) continue;
 
             SharedRowField? field = twoColumns ? SharedRowOf(Content(child)) : null;
             double needed = field is null ? double.PositiveInfinity
                 : SharesNarrowRows ? 0
-                : MeasureName(field.Name) + field.ValueWidth
-                  + field.Words.Select(word => MeasureName(word) - PropertyFieldPanel.NameMargin).DefaultIfEmpty().Max();
+                : MeasureName(field.Name) + field.ValueWidth;
             if (waiting is not null && needed <= second && !field!.StartsPair)
             {
                 yield return new Row([new Cell(waiting, 0, first), new Cell(child, first + Gap, second)]);
@@ -145,7 +150,7 @@ public sealed partial class PropertyFieldsPanel : Panel
         if (!double.IsFinite(width)) return;
 
         (Control Control, NumbersRowField? Field)[] rows =
-            [.. Children.Where(child => child.IsVisible).Select(Content).Select(control => (control, GetNumbersRow(control)))];
+            [.. Children.Where(IsShown).Select(Content).Select(control => (control, GetNumbersRow(control)))];
         Dictionary<int, TableRow> tables = rows.Where(row => row.Field is { IsTable: true })
             .GroupBy(row => row.Field!.Count, row => row.Field!)
             .ToDictionary(fields => fields.Key, fields => VectorFieldPanel.FindTable(
@@ -157,7 +162,7 @@ public sealed partial class PropertyFieldsPanel : Panel
                 : null);
         }
 
-        foreach (Control hidden in Children.Where(child => !child.IsVisible))
+        foreach (Control hidden in Children.Where(child => !IsShown(child)))
             VectorFieldPanel.SetColumns((hidden as ContentPresenter)?.Child ?? hidden, null);
         foreach (Cell cell in Rows(width).SelectMany(row => row.Cells))
         {
@@ -173,13 +178,16 @@ public sealed partial class PropertyFieldsPanel : Panel
                && field.Letters == rows[below].Field?.Letters;
     }
 
-    private static double GapAbove(Row row)
-        => VectorFieldPanel.GetTableRow(Content(row.Cells[0].Control)) is { JoinsAbove: true } ? VectorFieldPanel.RowGap : Gap;
+    private double GapAbove(Row row)
+        => VectorFieldPanel.GetTableRow(Content(row.Cells[0].Control)) is { JoinsAbove: true } ? VectorFieldPanel.RowGap : GapIn(this);
+
+    // Between the rows of fields in control.
+    internal static double GapIn(Control control) => GetIsInNode(control) ? NodeGap : Gap;
 
     // What editor needs to share a row, or null for one that takes a row of its own.
     internal static SharedRowField? CreateSharedRow(PropertyEditor editor, bool startsPair = false)
         => editor.SharedValueWidth is { } width
-            ? new SharedRowField(editor.FieldName, width, startsPair) { Words = editor.SharedValueWords }
+            ? new SharedRowField(editor.FieldName, width, startsPair)
             : null;
 
     // An editor that a view has in its markup says for itself what it needs. Those that the registry makes are told.
@@ -193,6 +201,9 @@ public sealed partial class PropertyFieldsPanel : Panel
 
         return _nameWidths[name] = PropertyFieldPanel.MeasureName(this, name);
     }
+
+    // A field with nothing to show hides itself, and not the presenter around it.
+    private static bool IsShown(Control child) => child.IsVisible && Content(child).IsVisible;
 
     // The items control puts each field in a presenter, which makes it the first time it is measured.
     private static Control Content(Control child)

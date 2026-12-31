@@ -305,7 +305,7 @@ public class PathEditorInteractionTests
     {
         using var editor = await Fixture.Create();
         var model = editor.Editor.Player;
-        model.PathEditor.FigureContext.Value = editor.Model.FigureContext.Value;
+        editor.ShowPathInPreview();
         model.IsMoveMode.Value = true;
         model.IsHandMode.Value = false;
         var player = new PlayerView { DataContext = model };
@@ -371,6 +371,75 @@ public class PathEditorInteractionTests
         editor.Drag(new(300, 260), new(330, 280), button: MouseButton.Middle);
         Assert.That(editor.View.Matrix.M31, Is.EqualTo(30));
         Assert.That(editor.Editor.HistoryManager.UndoCount, Is.Zero);
+    }
+
+    [AvaloniaTest]
+    [TestCase(20, 10)]
+    [TestCase(-15, -20)]
+    public async Task SmartMagnify_preserves_the_point_drag(int dx, int dy)
+    {
+        var plain = await Drag(false);
+        Assert.That(plain.End, Is.Not.EqualTo(new BtlPoint(80, 100)));
+        Assert.That(await Drag(true), Is.EqualTo(plain));
+
+        async Task<(BtlPoint End, Matrix Matrix)> Drag(bool magnify)
+        {
+            using var editor = await Fixture.Create();
+            var segment = editor.Figure.Segments[0];
+            Point start = new(80, 100);
+            editor.WaitForCanvasHit(Fixture.FindAnchor(editor.View, segment), start);
+            editor.MouseMove(start);
+            editor.MouseDown(start, MouseButton.Left);
+            Point middle = start + new Vector(dx, dy);
+            editor.MouseMove(middle, RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Render();
+            Assert.That(editor.View.SkipUpdatePosition, Is.True);
+            if (magnify)
+                SmartMagnify.Raise(editor.View, editor.CanvasPointInView(middle));
+
+            Point end = middle + new Vector(1, 0);
+            editor.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            editor.MouseUp(end, MouseButton.Left);
+            HeadlessTestHelpers.Render();
+            return (segment.GetEndPoint().Value, editor.View.Matrix);
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase("Inspector")]
+    [TestCase("ZoomValueButton")]
+    public async Task SmartMagnify_ignores_controls_outside_the_canvas(string name)
+    {
+        using var editor = await Fixture.Create();
+        Matrix original = Matrix.CreateScale(2, 2) * Matrix.CreateTranslation(30, 20);
+        editor.View.Matrix = original;
+        HeadlessTestHelpers.Render();
+        var target = editor.View.FindControl<Control>(name)!;
+        Point center = HeadlessTestHelpers.Center(target, editor.Window);
+        TimelineTestHost.WaitForHitTest(editor.Window, target, center);
+        Assert.Multiple(() =>
+        {
+            SmartMagnify.Raise(target, HeadlessTestHelpers.Center(target, target), expectedHandled: false);
+            Assert.That(editor.View.Matrix, Is.EqualTo(original));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task SmartMagnify_fits_the_whole_path()
+    {
+        using var editor = await Fixture.Create();
+        editor.Key(Key.D1, RawInputModifiers.Shift);
+        Matrix fitted = editor.View.Matrix;
+        Assert.That(fitted, Is.Not.EqualTo(Matrix.Identity));
+        editor.View.Matrix = Matrix.CreateScale(2, 2) * Matrix.CreateTranslation(30, 20);
+        HeadlessTestHelpers.Render();
+        for (int i = 0; i < 2; i++)
+        {
+            SmartMagnify.Raise(editor.View, editor.CanvasPointInView(new Point(230, 170)));
+            Assert.That(editor.View.Matrix.M11, Is.EqualTo(fitted.M11).Within(1e-9));
+            Assert.That(editor.View.Matrix.M31, Is.EqualTo(fitted.M31).Within(1e-9));
+            Assert.That(editor.View.Matrix.M32, Is.EqualTo(fitted.M32).Within(1e-9));
+        }
     }
 
     [AvaloniaTest]
@@ -761,7 +830,7 @@ public class PathEditorInteractionTests
     {
         using var editor = await Fixture.Create();
         var model = editor.Editor.Player;
-        model.PathEditor.FigureContext.Value = editor.Model.FigureContext.Value;
+        editor.ShowPathInPreview();
         var player = new PlayerView { DataContext = model };
         editor.Window.Content = player;
         HeadlessTestHelpers.Render(5);
@@ -988,8 +1057,7 @@ public class PathEditorInteractionTests
     public async Task Preview_overlay_uses_the_same_selection_nudge_and_pan_operations()
     {
         using var editor = await Fixture.Create();
-        var model = editor.Editor.Player.PathEditor;
-        model.FigureContext.Value = editor.Model.FigureContext.Value;
+        var model = editor.ShowPathInPreview();
         var overlay = new PathEditorView { DataContext = model };
         Vector pan = default;
         overlay.PanViewport = delta => pan += delta;
@@ -1830,8 +1898,7 @@ public class PathEditorInteractionTests
     public async Task Preview_overlay_keeps_corner_handles_at_the_anchor_until_bend_is_used()
     {
         using var editor = await Fixture.CreateCollapsed(false);
-        var model = editor.Editor.Player.PathEditor;
-        model.FigureContext.Value = editor.Model.FigureContext.Value;
+        var model = editor.ShowPathInPreview();
         var overlay = new PathEditorView { DataContext = model };
         editor.Window.Content = overlay;
         HeadlessTestHelpers.Render(3);
@@ -2267,17 +2334,30 @@ public class PathEditorInteractionTests
         // Shows the player's path editor for the figure in place of the tab. Dispose takes it down.
         public PathEditorView UsePreviewOverlay()
         {
-            Editor.Player.PathEditor.FigureContext.Value = Model.FigureContext.Value;
+            ShowPathInPreview();
             _overlay = new PathEditorView { DataContext = Editor.Player.PathEditor };
             Window.Content = _overlay;
             HeadlessTestHelpers.Render(3);
             return _overlay;
         }
 
+        // Gives the path of the tab to the player's path editor, and waits for the render thread to tell where the path
+        // is in the frame. The editor draws it at the origin until then.
+        public PathEditorViewModel ShowPathInPreview()
+        {
+            PathEditorViewModel path = Editor.Player.PathEditor;
+            path.FigureContext.Value = Model.FigureContext.Value;
+            RenderThreadDrain.DrainEvaluations();
+            Assert.That(path.GeometryResource.Value, Is.Not.Null, "The render thread has not evaluated the path.");
+            return path;
+        }
+
         // The anchor thumb of segment in view, the tab or the preview overlay.
         public static Thumb FindAnchor(IPathEditorView view, PathSegment segment)
             => ((Control)view).FindControl<Canvas>("canvas")!.Children.OfType<Thumb>()
                 .Single(t => ReferenceEquals(t.DataContext, segment) && !t.Classes.Contains("control"));
+
+        public Point CanvasPointInView(Point point) => View.FindControl<Canvas>("canvas")!.TranslatePoint(point, View)!.Value;
 
         private Point WindowPoint(Point point) => ((Control)Window.Content!).FindControl<Canvas>("canvas")!.TranslatePoint(point, Window)!.Value;
 
@@ -2312,6 +2392,7 @@ public class PathEditorInteractionTests
         public void ClickControl(Control control, RawInputModifiers modifiers = RawInputModifiers.None, Action? beforePress = null)
         {
             control.BringIntoView();
+            RenderThreadDrain.DrainEvaluations();
             HeadlessTestHelpers.Render(2);
             var top = TopLevel.GetTopLevel(control)!;
             var hitTarget = control.IsHitTestVisible ? control

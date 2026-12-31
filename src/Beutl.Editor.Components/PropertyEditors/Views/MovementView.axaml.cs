@@ -6,32 +6,48 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Beutl.Controls;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Services;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 // The window beside a moving field that says how its value gets from one keyframe to the next.
 internal sealed partial class MovementView : UserControl
 {
-    private IDisposable? _easingSubscription;
+    private readonly CompositeDisposable _subscriptions = [];
 
     public MovementView()
     {
         InitializeComponent();
         foreach (MovementKind kind in MovementKind.All)
             kinds.Children.Add(CreateChoice(kind));
+        editingButtons.Opened += (_, _) => Left?.Invoke(this, EventArgs.Empty);
     }
+
+    // Raised when the keyframes are open where they are edited in full, which leaves nothing to do here.
+    public event EventHandler? Left;
+
+    // Raised when the window of the value's loop is asked for.
+    public event EventHandler? LoopRequested;
 
     private MovementViewModel? ViewModel => DataContext as MovementViewModel;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        _easingSubscription?.Dispose();
-        _easingSubscription = ViewModel?.Easing.Subscribe(easing =>
+        _subscriptions.Clear();
+        if (ViewModel is not { } viewModel) return;
+
+        _subscriptions.Add(viewModel.Easing.Subscribe(easing =>
         {
             foreach (RadioButton choice in kinds.Children.OfType<RadioButton>())
                 choice.IsChecked = ((MovementKind)choice.Tag!).Matches(easing);
-        });
+        }));
+        _subscriptions.Add(viewModel.Loop.CombineLatest(viewModel.HasOtherExpression).Subscribe(state =>
+        {
+            (KeyFrameLoop? loop, bool isOther) = state;
+            loopIcon.Mode = loop?.Mode;
+            loopText.Text = isOther ? NodeGraphStrings.Port_Expression : LoopView.GetName(loop?.Mode);
+        }));
     }
 
     private RadioButton CreateChoice(MovementKind kind)
@@ -55,7 +71,7 @@ internal sealed partial class MovementView : UserControl
                         Height = 20,
                         Easing = kind.Easing,
                         StrokeThickness = 1.6,
-                        [!BorderBrushProperty] = new DynamicResourceExtension("SystemFillColorCautionBrush"),
+                        [!BorderBrushProperty] = new DynamicResourceExtension("AnimatedBrush"),
                     },
                     new TextBlock { Text = name, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center },
                 },
@@ -74,6 +90,8 @@ internal sealed partial class MovementView : UserControl
     {
         if (ViewModel is { } viewModel) await viewModel.PlayAsync();
     }
+
+    private void LoopClick(object? sender, RoutedEventArgs e) => LoopRequested?.Invoke(this, EventArgs.Empty);
 
     private void RemoveClick(object? sender, RoutedEventArgs e) => ViewModel?.Remove();
 }

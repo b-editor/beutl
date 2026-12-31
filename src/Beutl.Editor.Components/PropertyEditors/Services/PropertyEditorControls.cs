@@ -71,7 +71,7 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         control = registration.IsStandard
             ? ExtensionGuard.Call(registration.Owner, notifications, () => Prepare(context, created, registration, surface))
             : FitListItem(created, surface);
-        if (!registration.IsStandard && surface == PropertyEditorSurface.Field)
+        if (!registration.IsStandard && surface.ShowsFields())
         {
             if (created is IFieldView view)
                 view.ShowAsField();
@@ -125,14 +125,11 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
                 editor.MenuContent = new PropertyEditorMenu();
                 control = FollowLinks(context, editor, surface);
                 break;
-            case PropertyEditorSurface.Field:
-                control = FitField(context, control);
+            case PropertyEditorSurface.Field or PropertyEditorSurface.Node or PropertyEditorSurface.NodeObject:
+                control = FitField(context, control, surface: surface);
                 break;
             case PropertyEditorSurface.Panel when control.GetLogicalDescendants().OfType<PropertyEditorMenu>().Any():
                 control = FollowLinks(context, control, surface);
-                break;
-            case PropertyEditorSurface.Node:
-                control.Margin -= new Thickness(control is PropertyEditor ? 4 : 8, 0);
                 break;
             case PropertyEditorSurface.ListItem:
                 control = FitListItem(control, surface);
@@ -145,7 +142,7 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         }
 
         if (context is PropertyEditorViewModel { CanSeparateComponents: true } model
-            && surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Node or PropertyEditorSurface.Field)
+            && surface is not (PropertyEditorSurface.ListItem or PropertyEditorSurface.Settings))
         {
             var components = new ComponentEditors(model, control, surface);
             model.Own(components);
@@ -170,13 +167,14 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
     // A field has its name inside the box and its unit after the value. Its button adds and removes keyframes, and a right
     // click anywhere on it opens the menu that other rows have on their button. No row for links can be put around a control that
     // is already in its place.
-    internal static Control FitField(IPropertyEditorContext context, Control control, bool isInPlace = false)
+    internal static Control FitField(
+        IPropertyEditorContext context, Control control, bool isInPlace = false, PropertyEditorSurface surface = PropertyEditorSurface.Field)
     {
         if (control.GetSelfAndLogicalDescendants().OfType<IFieldView>().FirstOrDefault() is { } view)
         {
             control.Margin = default;
             view.ShowAsField();
-            return FollowLinks(context, control, PropertyEditorSurface.Field);
+            return FollowLinks(context, control, surface);
         }
 
         // The editors of files and references hold the property editor that shows them.
@@ -209,15 +207,32 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         }
 
         if (context is PropertyEditorViewModel animated) ShowMovement(editor, animated);
+        if (context is PropertyEditorViewModel placed && PropertyEditorMenu.PlacedSceneInputCommandsOf(placed.LinkedFrom ?? placed) is { } input)
+        {
+            editor[!PropertyEditor.NameMarkProperty] = input.IsChanged
+                .Select(isChanged => isChanged ? MessageStrings.SceneInput_ChangedInPlacement : null)
+                .ToBinding();
+        }
 
         var menu = new PropertyEditorMenu { IsField = true, ShowsAtRest = editor.EditsNumbers };
         editor.MenuContent = menu;
         menu.OpenFrom(editor);
-        Control field = isInPlace ? control : FollowLinks(context, control, PropertyEditorSurface.Field);
+        Control field = isInPlace ? control : FollowLinks(context, control, surface);
         if (editor is VectorEditorBase vector && context is PropertyEditorViewModel numbers)
             FitNumbers(field, vector, numbers);
         ShareRow(field, editor, context);
         return field;
+    }
+
+    // For a row that puts another editor in its place, after the panel has the row.
+    internal static void RefitField(IPropertyEditorContext context, Control row)
+    {
+        FitField(context, row, isInPlace: true);
+        if (row.Parent is PropertyLinkRow links)
+        {
+            PropertyFieldsPanel.SetSharedRow(links, PropertyFieldsPanel.GetSharedRow(row));
+            PropertyFieldsPanel.SetNumbersRow(links, PropertyFieldsPanel.GetNumbersRow(row));
+        }
     }
 
     // A field whose value moves draws how behind its name, and while the pointer is on it the time line above shows its keyframes

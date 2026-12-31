@@ -46,16 +46,13 @@ public sealed partial class GraphEditorBackground : GraphEditorRulerControl
 
         double originY = Baseline;
         if (!(Scale > 0) || !double.IsFinite(Scale) || !double.IsFinite(originY)) return;
-        foreach (var (_, y) in MajorTicks(viewport.Top, viewport.Bottom))
+        ValueRulerTicks ticks = Ticks;
+        foreach ((long index, double y) in ticks.GetTicks(originY, viewport.Top, viewport.Bottom))
         {
-            if (y >= viewport.Top && y <= viewport.Bottom)
-                context.DrawLine(Pen, new(viewport.Left, y), new(viewport.Right, y));
-            using (context.PushOpacity(0.35))
-                foreach (double yy in MinorTicks(y))
-                {
-                    if (yy >= viewport.Top && yy <= viewport.Bottom)
-                        context.DrawLine(Pen, new(viewport.Left, yy), new(viewport.Right, yy));
-                }
+            if (!ticks.HasLine(index)) continue;
+            double line = SnapToPixel(y, viewport.Top);
+            using (context.PushOpacity(ticks.HasText(index) ? 1 : 0.35))
+                context.DrawLine(Pen, new(viewport.Left, line), new(viewport.Right, line));
         }
 
         if (IsSpeedGraph) return;

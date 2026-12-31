@@ -64,6 +64,39 @@
   <data name="FollowEdits" xml:space="preserve">
     <value>Theo dõi chỉnh sửa trực tiếp</value>
   </data>
+  <data name="EditMark_Changed" xml:space="preserve">
+    <value>Đã thay đổi {0}</value>
+  </data>
+  <data name="EditMark_Two" xml:space="preserve">
+    <value>{0} và {1}</value>
+  </data>
+  <data name="EditMark_More" xml:space="preserve">
+    <value>{0} và {1} mục khác</value>
+  </data>
+  <data name="EditMark_ElementChanged" xml:space="preserve">
+    <value>Đã thay đổi {1} của {0}</value>
+  </data>
+  <data name="EditMark_Added" xml:space="preserve">
+    <value>Đã thêm</value>
+  </data>
+  <data name="EditMark_ElementAdded" xml:space="preserve">
+    <value>Đã thêm {0}</value>
+  </data>
+  <data name="EditMark_ElementRemoved" xml:space="preserve">
+    <value>Đã xóa {0}</value>
+  </data>
+  <data name="EditMark_ElementsChanged" xml:space="preserve">
+    <value>Đã thay đổi {0} phần tử</value>
+  </data>
+  <data name="EditMark_ElementsAdded" xml:space="preserve">
+    <value>Đã thêm {0} phần tử</value>
+  </data>
+  <data name="EditMark_ElementsRemoved" xml:space="preserve">
+    <value>Đã xóa {0} phần tử</value>
+  </data>
+  <data name="EditMark_Layer" xml:space="preserve">
+    <value>Lớp</value>
+  </data>
   <data name="SceneContext" xml:space="preserve">
     <value>Ngữ cảnh cảnh</value>
   </data>
@@ -183,6 +216,21 @@
   </data>
   <data name="RevertTurn" xml:space="preserve">
     <value>Hoàn tác</value>
+  </data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>Phát</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>Chỉ phát những gì lượt này đã thay đổi</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>Thoát</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>Thay đổi trước</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>Thay đổi tiếp theo</value>
   </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>Đã hoàn tác lượt.</value>
@@ -682,6 +730,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Đã xóa ngữ cảnh</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>Tiếp tục trên {0}</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>Đã tiếp tục với kết quả của công việc nền</value>
   </data>
@@ -1112,5 +1163,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>Thẻ này được tạo bởi phiên bản Beutl mới hơn hoặc không khả dụng.</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Hãy khắc phục trên {0} rồi thử lại.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{1} trên {0}</value>
   </data>
 </root>

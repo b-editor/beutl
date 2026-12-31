@@ -16,6 +16,10 @@ public static class RemoteThreadWriteMethods
     // Material file attachments extend threads.send and need their own capability so a phone can tell an older desktop
     // apart.
     public const string FilesCapability = "threads.files";
+    // Only a linked computer gets it: the background commands of a thread and the next message its agent predicts.
+    public const string BackgroundCapability = "threads.background";
+    // Only a linked computer gets it.
+    public const string EditCapability = "threads.edit";
     // The largest decoded JPEG a frame attachment may carry, leaving room for base64 and the message text in one 128 KiB message.
     public const int MaxFrameJpegBytes = 64 * 1024;
 
@@ -33,6 +37,12 @@ public static class RemoteThreadWriteMethods
     public const string CancelTurn = "threads/cancelTurn";
     // Request: RemoteSurfaceResponseParams; no result.
     public const string RespondSurface = "threads/respondSurface";
+    // Request: RemoteThreadEditParams; result: RemoteThreadSummary.
+    public const string Edit = "threads/edit";
+    // Request: RemoteThreadParams; no result. ThreadBusy while a turn runs.
+    public const string Delete = "threads/delete";
+    // Request: RemoteThreadBackgroundStopParams; result: RemoteBackgroundStopResult. Needs "threads.background".
+    public const string StopBackgroundTask = "threads/stopBackgroundTask";
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<RemotePermissionDecision>))]
@@ -68,7 +78,9 @@ public sealed record RemoteAgentProvider(
     [property: Description("The provider's ID, for threads/create.")] string Id,
     [property: Description("The provider's name.")] string Name,
     [property: Description("The provider's CLI was found on the host. A turn of a provider that is not fails and says why.")] bool IsAvailable,
-    [property: Description("Its models as it last reported them, or the built-in ones before that.")] IReadOnlyList<RemoteAgentModel> Models);
+    [property: Description("Its models as it last reported them, or the built-in ones before that.")] IReadOnlyList<RemoteAgentModel> Models,
+    [property: Description("Whose mark stands for it, such as \"ClaudeCode\" or \"Codex\"; absent when nobody's does.")] string? Brand = null,
+    [property: Description("The version of its CLI, when that is known.")] string? Version = null);
 
 [Description("A model of an agent provider.")]
 public sealed record RemoteAgentModel(
@@ -76,7 +88,8 @@ public sealed record RemoteAgentModel(
     [property: Description("The model's name.")] string Name,
     [property: Description("The reasoning efforts it takes, for threads/create; empty when it takes none.")] IReadOnlyList<string> ReasoningEfforts,
     [property: Description("Its default reasoning effort.")] string? DefaultReasoningEffort = null,
-    [property: Description("The provider uses this model when none is chosen.")] bool IsDefault = false);
+    [property: Description("The provider uses this model when none is chosen.")] bool IsDefault = false,
+    [property: Description("A shorter name, such as \"Opus\" for \"Claude Opus\"; absent when there is none.")] string? ShortName = null);
 
 [Description("The parameters of threads/create.")]
 public sealed record RemoteThreadCreateParams(
@@ -96,7 +109,8 @@ public sealed record RemoteThreadSendParams(
     [property: Description("The thread's ID.")] string ThreadId,
     [property: Description("The user's message.")] string Text,
     [property: Description("A preview frame and optional marked rectangle attached to the message.")] RemoteFrameAttachment? Frame = null,
-    [property: Description("Project material files attached to the message; at most four.")] IReadOnlyList<RemoteThreadFileAttachment>? Files = null);
+    [property: Description("Project material files attached to the message; at most four.")] IReadOnlyList<RemoteThreadFileAttachment>? Files = null,
+    [property: Description("The ID that the turn of the message gets, a GUID that the thread does not have yet. The host chooses one when it is absent.")] string? TurnId = null);
 
 [Description("A project material file attached to a phone's message.")]
 public sealed record RemoteThreadFileAttachment(
@@ -148,3 +162,38 @@ public sealed record RemoteSurfaceResponseParams(
     [property: Description("The form was skipped without answers.")] bool FormSkipped = false,
     [property: Description("The message the answer sends to the agent, such as a form's summary or an option's sendPrompt action; absent when the answer only records a choice or opens a link.")] string? Prompt = null,
     [property: Description("The beutl:// link an option's navigate action opens on the desktop; absent unless the card's action opens one.")] string? NavigateUri = null);
+
+[Description("The agent and the model that a thread goes on with.")]
+public sealed record RemoteThreadModel(
+    [property: Description("The provider's ID from agents/providers.")] string ProviderId,
+    [property: Description("The model's ID; the provider's default when absent.")] string? Model = null,
+    [property: Description("The reasoning effort; the model's default when absent.")] string? ReasoningEffort = null);
+
+[Description("The parameters of threads/stopBackgroundTask.")]
+public sealed record RemoteThreadBackgroundStopParams(
+    [property: Description("The project's ID from projects/list.")] string ProjectId,
+    [property: Description("The thread's ID.")] string ThreadId,
+    [property: Description("The turn that started the command.")] string TurnId,
+    [property: Description("The tool call's ID, from its toolCallStarted event.")] string ToolCallId);
+
+[Description("What came of threads/stopBackgroundTask.")]
+[JsonConverter(typeof(JsonStringEnumConverter<RemoteBackgroundStopResult>))]
+public enum RemoteBackgroundStopResult
+{
+    // No such command runs in the thread.
+    [JsonStringEnumMemberName("unavailable")] Unavailable,
+    // The host asked its agent to stop it; its end follows as a toolCallCompleted event.
+    [JsonStringEnumMemberName("requested")] Requested,
+    // The agent provider cannot stop it.
+    [JsonStringEnumMemberName("unsupported")] Unsupported,
+}
+
+[Description("The parameters of threads/edit. What is absent stays as it is.")]
+public sealed record RemoteThreadEditParams(
+    [property: Description("The project's ID from projects/list.")] string ProjectId,
+    [property: Description("The thread's ID.")] string ThreadId,
+    [property: Description("The thread's title.")] string? Title = null,
+    [property: Description("Whether the thread is pinned to the top of the list.")] bool? IsPinned = null,
+    [property: Description("Whether the thread is archived.")] bool? IsArchived = null,
+    [property: Description("The agent and the model. ThreadBusy while a turn runs.")] RemoteThreadModel? Model = null,
+    [property: Description("What the agent may do without asking. ThreadBusy while a turn runs.")] RemotePermissionMode? PermissionMode = null);

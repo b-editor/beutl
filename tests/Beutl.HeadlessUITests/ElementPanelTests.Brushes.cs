@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -188,6 +189,61 @@ public sealed partial class ElementPanelTests
         Assert.That(window.Text(GraphicsStrings.Angle), Is.EqualTo("0"), "The field follows the points.");
     }
 
+    // #6485: each step of a drag of the angle writes the two points, and the first one adds their keyframes on frame 22,
+    // where the spline of each passes its end.
+    [AvaloniaTest]
+    public async Task A_drag_of_the_angle_next_to_where_the_spline_passes_its_end_ends_as_typing_its_last_angle_does()
+    {
+        using PointerLockScope pointer = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
+        float angle = 0;
+        float[] dragged = await TurnAsync((panel, window) =>
+        {
+            Drag(panel, HeadlessTestHelpers.Center(window.Field(GraphicsStrings.Angle), panel.Window), new Vector(60, 0));
+            angle = ((NumberEditorViewModel<float>)window.Field(GraphicsStrings.Angle).DataContext!).Value.Value;
+        });
+        float[] typed = await TurnAsync((panel, window) => panel.Type(window.Field(GraphicsStrings.Angle), $"{angle}"));
+
+        Assert.That(dragged, Is.EqualTo(typed).Within(1e-3));
+
+        // Turns the line of a gradient, and gives the points of its keyframes and the shares of their easings.
+        async Task<float[]> TurnAsync(Action<Panel_, BrushWindow> turn)
+        {
+            static KeyFrameAnimation<RelativePoint> Moving(RelativePoint from, RelativePoint to) => new()
+            {
+                KeyFrames =
+                {
+                    new KeyFrame<RelativePoint> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = from } },
+                    new KeyFrame<RelativePoint>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(2) },
+                        Value = { Value = to },
+                        Easing = { Value = new SplineEasing(0.34f, 1.56f, 0.64f, 1f) },
+                    },
+                },
+            };
+            var linear = WithStops(new LinearGradientBrush());
+            linear.StartPoint.SetKeyFrameAnimation(Moving(At(0, 0), At(0, 0.5f)));
+            linear.EndPoint.SetKeyFrameAnimation(Moving(At(1, 1), At(1, 0.5f)));
+            using Panel_ panel = await Panel_.OpenAsync(() => Filled(linear));
+            Beutl.Controls.ControlConfiguration.SetConfiguration(panel.Window, TestShell.Configuration);
+            panel.Clock.Seek(MediaTime.FromFrames(22, new Rational(30, 1)));
+            HeadlessTestHelpers.Settle();
+            var window = new BrushWindow(panel);
+            int steps = panel.History.UndoCount;
+
+            turn(panel, window);
+
+            Assert.That(panel.History.UndoCount, Is.EqualTo(steps + 1));
+            return
+            [
+                .. new[] { linear.StartPoint, linear.EndPoint }
+                    .SelectMany(property => property.GetKeyFrameAnimation()!.KeyFrames.Cast<KeyFrame<RelativePoint>>())
+                    .SelectMany(key => new[] { key.Value.Value.Point.X, key.Value.Value.Point.Y }
+                        .Concat(key.Easing.Value is SplineEasing easing ? [easing.Y1, easing.Y2] : Array.Empty<float>())),
+            ];
+        }
+    }
+
     [AvaloniaTest]
     public async Task The_position_of_a_stop_is_a_field_that_moves_it_past_the_others()
     {
@@ -349,11 +405,11 @@ public sealed partial class ElementPanelTests
         using Panel_ panel = await Panel_.OpenAsync(() => Filled(solid));
         var window = new BrushWindow(panel);
         TextBox hex = window.Part<TextBox>("HexBox");
-        Assert.That(Looks(), Is.EqualTo((false, "TextFillColorPrimaryBrush")));
+        Assert.That(Looks(), Is.EqualTo((false, "TextPrimaryBrush")));
 
         Animate(solid.Color, (0, Colors.Red), (1, Colors.Blue));
         HeadlessTestHelpers.Render(3);
-        Assert.That(Looks(), Is.EqualTo((true, "SystemFillColorCautionBrush")));
+        Assert.That(Looks(), Is.EqualTo((true, "AnimatedBrush")));
 
         Point middle = HeadlessTestHelpers.Center(hex, panel.Window);
         panel.Window.MouseMove(middle);
@@ -365,7 +421,7 @@ public sealed partial class ElementPanelTests
 
         (bool ShowsMovement, string? Color) Looks() => (
             hex.GetVisualDescendants().OfType<MovementButton>().Single().IsEffectivelyVisible,
-            new[] { "TextFillColorPrimaryBrush", "SystemFillColorCautionBrush" }.FirstOrDefault(key => Equals(hex.FindResource(hex.ActualThemeVariant, key), hex.Foreground)));
+            new[] { "TextPrimaryBrush", "AnimatedBrush" }.FirstOrDefault(key => Equals(hex.FindResource(hex.ActualThemeVariant, key), hex.Foreground)));
     }
 
     [AvaloniaTest]
@@ -576,6 +632,7 @@ public sealed partial class ElementPanelTests
 
         var editor = (BrushEditorViewModel)panel.Editor(shape.Fill);
         editor.SetTarget(red);
+        RenderThreadDrain.DrainEvaluations();
         HeadlessTestHelpers.Render(3);
         Assert.Multiple(() =>
         {
@@ -708,6 +765,8 @@ public sealed partial class ElementPanelTests
         // Drags the thumb to a place of the slider, from 0 to 1.
         public void DragSlider(string name, double to)
         {
+            // The window shows a change, such as one that was undone, once the render thread has evaluated the brush.
+            RenderThreadDrain.DrainEvaluations();
             ColorSlider slider = Part<ColorSlider>(name);
             Point start = HeadlessTestHelpers.Center(slider.GetVisualDescendants().OfType<Thumb>().Single(), _panel.Window);
             Point end = slider.TranslatePoint(new Point(10 + (to * (slider.Bounds.Width - 20)), slider.Bounds.Height / 2), _panel.Window)!.Value;

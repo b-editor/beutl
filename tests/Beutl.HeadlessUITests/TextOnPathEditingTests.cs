@@ -163,7 +163,7 @@ public sealed class TextOnPathEditingTests
         var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using IDisposable subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
         editor.Player.QueuePreviewRender();
-        await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await rendered.Task.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Render(3);
         using var frame = editor.Player.PreviewImage.Value?.TryClone();
         Assert.That(frame, Is.Not.Null);

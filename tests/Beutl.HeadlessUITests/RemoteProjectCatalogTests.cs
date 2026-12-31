@@ -16,7 +16,7 @@ namespace Beutl.HeadlessUITests;
 [NonParallelizable] // the end-to-end test uses the shared test app configuration
 public sealed class RemoteProjectCatalogTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
     private string _directory = null!;
 
     [SetUp]

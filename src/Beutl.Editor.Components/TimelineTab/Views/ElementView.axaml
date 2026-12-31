@@ -1,12 +1,14 @@
 <UserControl x:Class="Beutl.Editor.Components.TimelineTab.Views.ElementView"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrls="using:Beutl.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:h="using:Beutl.Editor.Components.Helpers"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:p="using:Beutl.Services.PrimitiveImpls"
+             xmlns:services="using:Beutl.Editor.Services"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
              xmlns:v="using:Beutl.Editor.Components.TimelineTab.Views"
@@ -44,6 +46,7 @@
             BorderThickness="1"
             ClipToBounds="True"
             CornerRadius="{DynamicResource TimelineElementCornerRadius}"
+            Classes.drop-target="{Binding IsDropTarget.Value}"
             Classes.elm-disabled="{Binding !IsEnabled.Value}"
             Classes.elm-left-out="{Binding IsLeftOut.Value}"
             Classes.elm-locked="{Binding !IsEditable.Value}"
@@ -65,7 +68,7 @@
             </Style>
             <!--  Behind pictures or a waveform the element is dark, with a tint of its color; see mediaTint.  -->
             <Style Selector="Border#border.on-media">
-                <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+                <Setter Property="Background" Value="{DynamicResource SurfacePanelBrush}" />
             </Style>
             <Style Selector="Border#veil">
                 <Setter Property="Opacity" Value="0" />
@@ -89,9 +92,6 @@
             <Style Selector="Border#border.group">
                 <Setter Property="CornerRadius" Value="5" />
             </Style>
-            <Style Selector="Border#border.group Border#selectionRing">
-                <Setter Property="CornerRadius" Value="4" />
-            </Style>
             <Style Selector="Border#border.selected">
                 <Setter Property="BorderBrush" Value="{DynamicResource TextControlForeground}" />
             </Style>
@@ -102,125 +102,71 @@
             <Style Selector="Border#border.no-tag:not(.selected)">
                 <Setter Property="BorderBrush" Value="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}" />
             </Style>
+            <Style Selector="Border#border.drop-target">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+            </Style>
         </Border.Styles>
         <Border.ContextFlyout>
-            <ui:FAMenuFlyout>
-                <ui:FAToggleMenuFlyoutItem x:Name="enableElement"
-                                           usage:UsageTracking.Feature="Timeline.EnableElement"
-                                           Click="EnableElementClick"
-                                           IsChecked="{Binding IsEnabled.Value}"
-                                           Text="{x:Static lang:Strings.EnableElement}">
-                    <ui:FAToggleMenuFlyoutItem.Styles>
-                        <Style Selector="ui|FAToggleMenuFlyoutItem /template/ Viewbox#IconRoot">
-                            <Setter Property="Width" Value="0" />
-                        </Style>
-                    </ui:FAToggleMenuFlyoutItem.Styles>
-                </ui:FAToggleMenuFlyoutItem>
-                <ui:FAToggleMenuFlyoutItem x:Name="lockElement"
-                                           usage:UsageTracking.Feature="Timeline.LockElement"
-                                           Click="LockElement_Click"
-                                           IsChecked="{Binding IsLocked.Value}"
-                                           Text="{x:Static lang:Strings.Lock}">
-                    <ui:FAToggleMenuFlyoutItem.Styles>
-                        <Style Selector="ui|FAToggleMenuFlyoutItem /template/ Viewbox#IconRoot">
-                            <Setter Property="Width" Value="0" />
-                        </Style>
-                    </ui:FAToggleMenuFlyoutItem.Styles>
-                </ui:FAToggleMenuFlyoutItem>
-                <ui:FAMenuFlyoutSubItem x:Name="editingModeMenu" Text="{x:Static lang:Strings.EditingMode}">
-                    <ui:FAMenuFlyoutSubItem.IconSource>
-                        <icons:FluentIconSource Icon="Edit" />
-                    </ui:FAMenuFlyoutSubItem.IconSource>
-                </ui:FAMenuFlyoutSubItem>
+            <!--  The groups that are wanted most often come first. What the element does not allow is left out; see OnContextFlyoutOpening.  -->
+            <ctrls:NearestFirstMenuFlyout>
+                <ui:FAMenuFlyoutItem x:Name="openScene"
+                                     usage:UsageTracking.Feature="Timeline.OpenScene"
+                                     Click="OpenScene_Click"
+                                     Text="{x:Static lang:Strings.OpenScene}" />
+                <ui:FAMenuFlyoutSeparator />
+                <ui:FAMenuFlyoutItem x:Name="closeInlines"
+                                     usage:UsageTracking.Feature="Timeline.FinishEditingAnimation"
+                                     Command="{Binding FinishEditingAnimation}"
+                                     Text="{x:Static lang:Strings.InlineView_Close}" />
                 <ui:FAMenuFlyoutSeparator />
                 <ui:FAMenuFlyoutItem x:Name="split"
                                      usage:UsageTracking.Feature="Timeline.Split"
                                      Command="{Binding Split}"
-                                     Text="{x:Static lang:Strings.Split}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="SplitVertical" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
+                                     Text="{x:Static lang:Strings.Split}" />
                 <ui:FAMenuFlyoutItem x:Name="splitByCurrent"
                                      usage:UsageTracking.Feature="Timeline.SplitByCurrentFrame"
                                      Command="{Binding SplitByCurrentFrame}"
                                      InputGesture="{h:GetCommandGesture timeline.split,
-                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
+                                                                     ExtensionType={x:Type p:TimelineTabExtension}}"
                                      Text="{x:Static lang:Strings.SplitByCurrentFrame}" />
-                <ui:FAMenuFlyoutItem x:Name="autoSplitBySilence"
-                                     usage:UsageTracking.Feature="Timeline.AutoSplitBySilence"
-                                     Click="AutoSplitBySilence_Click"
-                                     Text="{x:Static lang:Strings.AutoSplitBySilenceMenu}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="Cut" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
-                <ui:FAMenuFlyoutItem x:Name="estimateBpm"
-                                     usage:UsageTracking.Feature="Timeline.EstimateBpm"
-                                     Click="EstimateBpm_Click"
-                                     Text="{x:Static lang:Strings.EstimateBpmMenu}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="MusicNote2" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
-                <ui:FAMenuFlyoutItem x:Name="detectCuts"
-                                     usage:UsageTracking.Feature="Timeline.DetectCuts"
-                                     Click="DetectCuts_Click"
-                                     Text="{x:Static lang:Strings.DetectCutsMenu}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="Video" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
                 <ui:FAMenuFlyoutSeparator />
                 <ui:FAMenuFlyoutItem x:Name="cut"
                                      usage:UsageTracking.Feature="Timeline.Cut"
                                      Command="{Binding Cut}"
                                      InputGesture="{h:GetCommandGesture timeline.cut,
-                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
-                                     Text="{x:Static lang:Strings.Cut}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="Cut" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
-                <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.Copy"
+                                                                     ExtensionType={x:Type p:TimelineTabExtension}}"
+                                     Text="{x:Static lang:Strings.Cut}" />
+                <ui:FAMenuFlyoutItem x:Name="copy"
+                                     usage:UsageTracking.Feature="Timeline.Copy"
                                      Command="{Binding Copy}"
                                      InputGesture="{h:GetCommandGesture timeline.copy,
-                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
-                                     Text="{x:Static lang:Strings.Copy}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="Copy" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
+                                                                     ExtensionType={x:Type p:TimelineTabExtension}}"
+                                     Text="{x:Static lang:Strings.Copy}" />
                 <ui:FAMenuFlyoutItem x:Name="duplicate"
                                      usage:UsageTracking.Feature="Timeline.Duplicate"
                                      Click="Duplicate_Click"
                                      InputGesture="{h:GetCommandGesture timeline.duplicate,
-                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
-                                     Text="{x:Static lang:Strings.Duplicate}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="DocumentCopy" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
+                                                                     ExtensionType={x:Type p:TimelineTabExtension}}"
+                                     Text="{x:Static lang:Strings.Duplicate}" />
                 <ui:FAMenuFlyoutItem x:Name="delete"
                                      usage:UsageTracking.Feature="Timeline.Delete"
                                      Command="{Binding Delete}"
                                      InputGesture="{h:GetCommandGesture timeline.delete,
-                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
-                                     Text="{x:Static lang:Strings.Delete}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="DeleteDismiss" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
-                <ui:FAMenuFlyoutItem x:Name="rename"
-                                     usage:UsageTracking.Feature="Timeline.Rename"
-                                     Click="Rename_Click"
-                                     InputGesture="{h:GetCommandGesture timeline.rename,
-                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
-                                     Text="{x:Static lang:Strings.RenameMenu}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="Rename" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
+                                                                     ExtensionType={x:Type p:TimelineTabExtension}}"
+                                     Text="{x:Static lang:Strings.Delete}" />
+                <ui:FAMenuFlyoutSeparator />
+                <ui:FAMenuFlyoutItem x:Name="autoSplitBySilence"
+                                     usage:UsageTracking.Feature="Timeline.AutoSplitBySilence"
+                                     Click="AutoSplitBySilence_Click"
+                                     Text="{x:Static lang:Strings.AutoSplitBySilenceMenu}" />
+                <ui:FAMenuFlyoutItem x:Name="estimateBpm"
+                                     usage:UsageTracking.Feature="Timeline.EstimateBpm"
+                                     Click="EstimateBpm_Click"
+                                     Text="{x:Static lang:Strings.EstimateBpmMenu}" />
+                <ui:FAMenuFlyoutItem x:Name="detectCuts"
+                                     usage:UsageTracking.Feature="Timeline.DetectCuts"
+                                     Click="DetectCuts_Click"
+                                     Text="{x:Static lang:Strings.DetectCutsMenu}" />
                 <ui:FAMenuFlyoutItem x:Name="change2OriginalDuration"
                                      usage:UsageTracking.Feature="Timeline.ChangeToOriginalDuration"
                                      Command="{Binding ChangeToOriginalDuration}"
@@ -229,90 +175,87 @@
                 <ui:FAMenuFlyoutItem x:Name="addMarker"
                                      usage:UsageTracking.Feature="Timeline.AddElementMarker"
                                      Click="AddMarker_Click"
-                                     Text="{x:Static lang:Strings.AddMarker}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="Flag" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
-                <ui:FAMenuFlyoutSubItem x:Name="followMenu" Text="{x:Static lang:Strings.Follow}" />
+                                     Text="{x:Static lang:Strings.AddMarker}" />
                 <ui:FAMenuFlyoutSeparator />
-                <ui:FAMenuFlyoutSubItem x:Name="bulkSelectionMenu" Text="{x:Static lang:Strings.BulkSelection}" />
                 <ui:FAMenuFlyoutItem x:Name="groupSelectedElements"
                                      usage:UsageTracking.Feature="Timeline.GroupSelection"
                                      Click="GroupSelection_Click"
                                      InputGesture="{h:GetCommandGesture timeline.group,
-                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
-                                     Text="{x:Static lang:Strings.GroupSelectedElements}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="Group" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
+                                                                     ExtensionType={x:Type p:TimelineTabExtension}}"
+                                     Text="{x:Static lang:Strings.Group_Make}" />
                 <ui:FAMenuFlyoutItem x:Name="ungroupSelectedElements"
                                      usage:UsageTracking.Feature="Timeline.UngroupSelection"
                                      Click="UngroupSelection_Click"
                                      InputGesture="{h:GetCommandGesture timeline.ungroup,
-                                                                      ExtensionType={x:Type p:TimelineTabExtension}}"
-                                     Text="{x:Static lang:Strings.UngroupSelectedElements}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="GroupDismiss" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
+                                                                     ExtensionType={x:Type p:TimelineTabExtension}}"
+                                     Text="{x:Static lang:Strings.Group_Ungroup}" />
                 <ui:FAMenuFlyoutItem x:Name="linkSelectedElements"
                                      usage:UsageTracking.Feature="Timeline.GroupSelectedElements"
                                      Command="{Binding GroupSelectedElements}"
-                                     Text="{x:Static lang:Strings.LinkSelectedElements}" />
+                                     Text="{x:Static lang:Strings.Element_Link}" />
                 <ui:FAMenuFlyoutItem x:Name="unlinkSelectedElements"
                                      usage:UsageTracking.Feature="Timeline.UngroupSelectedElements"
                                      Command="{Binding UngroupSelectedElements}"
-                                     Text="{x:Static lang:Strings.UnlinkSelectedElements}" />
+                                     Text="{x:Static lang:Strings.Element_Unlink}" />
+                <ui:FAMenuFlyoutSubItem x:Name="alignMenu" Text="{x:Static lang:Strings.AlignTime}">
+                    <ui:FAMenuFlyoutItem Click="Align_Click"
+                                         Tag="{x:Static services:ElementAlignment.Start}"
+                                         Text="{x:Static lang:Strings.AlignTime_Start}" />
+                    <ui:FAMenuFlyoutItem Click="Align_Click"
+                                         Tag="{x:Static services:ElementAlignment.End}"
+                                         Text="{x:Static lang:Strings.AlignTime_End}" />
+                    <ui:FAMenuFlyoutItem Click="Align_Click"
+                                         Tag="{x:Static services:ElementAlignment.Playhead}"
+                                         Text="{x:Static lang:Strings.AlignTime_Playhead}" />
+                    <ui:FAMenuFlyoutItem Click="Align_Click"
+                                         Tag="{x:Static services:ElementAlignment.Sequence}"
+                                         Text="{x:Static lang:Strings.AlignTime_Sequence}" />
+                </ui:FAMenuFlyoutSubItem>
+                <!--  Each opens its transition in the property tab, adding the default one first when there is none.  -->
+                <ui:FAMenuFlyoutSubItem x:Name="transitionMenu" Text="{x:Static lang:GraphicsStrings.ClipTransition}">
+                    <ui:FAMenuFlyoutItem Click="Transition_Click"
+                                         Tag="{x:Static services:ElementEdge.Start}"
+                                         Text="{x:Static lang:Strings.EnterTransition}" />
+                    <ui:FAMenuFlyoutItem Click="Transition_Click"
+                                         Tag="{x:Static services:ElementEdge.End}"
+                                         Text="{x:Static lang:Strings.ExitTransition}" />
+                </ui:FAMenuFlyoutSubItem>
+                <ui:FAMenuFlyoutSubItem x:Name="trackMatteMenu" Text="{x:Static lang:Strings.TrackMatte}" />
+                <ui:FAMenuFlyoutSubItem x:Name="animationMenu" Text="{x:Static lang:Strings.Animation}" />
+                <ui:FAMenuFlyoutSubItem x:Name="followMenu" Text="{x:Static lang:Strings.Follow}" />
                 <ui:FAMenuFlyoutSeparator />
+                <ui:FAMenuFlyoutItem x:Name="rename"
+                                     usage:UsageTracking.Feature="Timeline.Rename"
+                                     Click="Rename_Click"
+                                     InputGesture="{h:GetCommandGesture timeline.rename,
+                                                                     ExtensionType={x:Type p:TimelineTabExtension}}"
+                                     Text="{x:Static lang:Strings.RenameMenu}" />
                 <ui:FAMenuFlyoutItem x:Name="changeColor"
                                      usage:UsageTracking.Feature="Timeline.ChangeColor"
                                      Click="ChangeColor_Click"
                                      Text="{x:Static lang:Strings.ChangeColor}" />
-                <ui:FAToggleMenuFlyoutItem IsChecked="{Binding IsThumbnailsDisabled.Value}" Text="{x:Static lang:Strings.DisableThumbnails}">
-                    <ui:FAToggleMenuFlyoutItem.Styles>
-                        <Style Selector="ui|FAToggleMenuFlyoutItem /template/ Viewbox#IconRoot">
-                            <Setter Property="Width" Value="0" />
-                        </Style>
-                    </ui:FAToggleMenuFlyoutItem.Styles>
-                </ui:FAToggleMenuFlyoutItem>
+                <ui:FAToggleMenuFlyoutItem x:Name="enableElement"
+                                           usage:UsageTracking.Feature="Timeline.EnableElement"
+                                           Click="EnableElementClick"
+                                           Text="{x:Static lang:Strings.Element_Enabled}" />
+                <ui:FAToggleMenuFlyoutItem x:Name="lockElement"
+                                           usage:UsageTracking.Feature="Timeline.LockElement"
+                                           Click="LockElement_Click"
+                                           Text="{x:Static lang:Strings.Lock}" />
+                <ui:FAToggleMenuFlyoutItem x:Name="showThumbnails"
+                                           usage:UsageTracking.Feature="Timeline.ShowThumbnails"
+                                           Click="ShowThumbnails_Click"
+                                           Text="{x:Static lang:Strings.Element_Thumbnails}" />
                 <ui:FAMenuFlyoutSeparator />
-                <!--  Items are filled from the library each time the menu opens; see OnContextFlyoutOpening.  -->
-                <ui:FAMenuFlyoutSubItem x:Name="trackMatteMenu" Text="{x:Static lang:Strings.TrackMatte}"
-                                      IsEnabled="{Binding IsEditable.Value}" />
-                <ui:FAMenuFlyoutSubItem x:Name="transitionMenu" Text="{x:Static lang:GraphicsStrings.ClipTransition}">
-                    <ui:FAMenuFlyoutSubItem.IconSource>
-                        <icons:FluentIconSource Icon="SlideTransition" />
-                    </ui:FAMenuFlyoutSubItem.IconSource>
-                </ui:FAMenuFlyoutSubItem>
-                <ui:FAMenuFlyoutSeparator />
-                <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.SaveAsTemplate"
+                <ui:FAMenuFlyoutSubItem x:Name="bulkSelectionMenu" Text="{x:Static lang:Strings.BulkSelection}" />
+                <ui:FAMenuFlyoutItem x:Name="saveAsTemplate"
+                                     usage:UsageTracking.Feature="Timeline.SaveAsTemplate"
                                      Click="SaveAsTemplate_Click"
-                                     Text="{x:Static lang:Strings.SaveAsTemplateMenu}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="DocumentCopy" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
+                                     Text="{x:Static lang:Strings.SaveAsTemplateMenu}" />
                 <ui:FAMenuFlyoutItem x:Name="sendToAgent"
                                      Click="SendToAgent_Click"
-                                     Text="{x:Static lang:AgentStrings.SendToAgent}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="Bot" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
-                <ui:FAMenuFlyoutSeparator />
-                <!--  The properties with keyframes go before these items each time the menu opens; see PopulateAnimationMenu.  -->
-                <ui:FAMenuFlyoutSubItem x:Name="animationMenu" Text="{x:Static lang:Strings.Animation}">
-                    <ui:FAMenuFlyoutItem x:Name="finishEditingAnimation"
-                                         usage:UsageTracking.Feature="Timeline.FinishEditingAnimation"
-                                         Command="{Binding FinishEditingAnimation}"
-                                         Text="{x:Static lang:Strings.FinishEditing}" />
-                    <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.BringAnimationToTop"
-                                         Command="{Binding BringAnimationToTop}"
-                                         Text="{x:Static lang:Strings.BringToTop}" />
-                </ui:FAMenuFlyoutSubItem>
-            </ui:FAMenuFlyout>
+                                     Text="{x:Static lang:AgentStrings.SendToAgent}" />
+            </ctrls:NearestFirstMenuFlyout>
         </Border.ContextFlyout>
         <Panel x:Name="layers" Classes.tail="{Binding IsTail.Value}">
             <Panel.Styles>
@@ -525,7 +468,7 @@
                                        VerticalAlignment="Center"
                                        ClipToBounds="True"
                                        Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
-                                       Text="{Binding Name.Value}"
+                                       Text="{Binding ShownName.Value}"
                                        TextTrimming="CharacterEllipsis" />
                         </Border>
                         <TextBox x:Name="textBox"
@@ -576,18 +519,68 @@
                 </Panel>
             </v:ElementNameHost>
 
-            <!--  With the border, two pixels around a selected element.  -->
-            <Border x:Name="selectionRing"
-                    BorderBrush="{DynamicResource TextControlForeground}"
-                    BorderThickness="1"
-                    IsHitTestVisible="False"
-                    IsVisible="{Binding IsSelected.Value}">
-                <Border.Styles>
-                    <Style Selector="Border#selectionRing">
-                        <Setter Property="CornerRadius" Value="3" />
-                    </Style>
-                </Border.Styles>
-            </Border>
+            <!--  What an agent has just changed: a ring and its sign on the last one, and a dot on those before it.  -->
+            <Panel x:Name="agentMark"
+                   IsHitTestVisible="False"
+                   IsVisible="{Binding AgentMark.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <!--  Over the border, or within that of a selected element.  -->
+                <Border x:Name="agentRing"
+                        BorderBrush="{Binding AgentMark.Value.Brush}"
+                        BorderThickness="2"
+                        Classes.selected="{Binding IsSelected.Value}"
+                        IsVisible="{Binding AgentMark.Value.IsLatest, FallbackValue=False}">
+                    <Border.Styles>
+                        <Style Selector="Border#agentRing">
+                            <Setter Property="Margin" Value="-1" />
+                            <Setter Property="CornerRadius" Value="{DynamicResource TimelineElementCornerRadius}" />
+                        </Style>
+                        <Style Selector="Border#agentRing.selected">
+                            <Setter Property="Margin" Value="0" />
+                            <Setter Property="CornerRadius" Value="3" />
+                        </Style>
+                    </Border.Styles>
+                </Border>
+                <Border x:Name="agentSign"
+                        Width="16"
+                        Height="16"
+                        Margin="0,2,3,0"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Background="{Binding AgentMark.Value.Brush}"
+                        CornerRadius="4"
+                        IsVisible="{Binding AgentMark.Value.IsLatest, FallbackValue=False}">
+                    <icons:FluentIcon HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      FontSize="12"
+                                      Foreground="{x:Static vm:ElementAgentMark.TextBrush}"
+                                      Icon="Bot" />
+                </Border>
+                <Ellipse x:Name="agentDot"
+                         Width="7"
+                         Height="7"
+                         Margin="0,7,6,0"
+                         HorizontalAlignment="Right"
+                         VerticalAlignment="Top"
+                         Fill="{Binding AgentMark.Value.Brush}"
+                         IsVisible="{Binding !AgentMark.Value.IsLatest, FallbackValue=False}" />
+            </Panel>
+
+            <!--  The edges that the chosen edit point moves, over the border.  -->
+            <v:ElementEdgeMarks x:Name="edgeMarks"
+                                Margin="-1"
+                                Brush="{DynamicResource TextControlForeground}"
+                                CornerRadius="{Binding #border.CornerRadius}"
+                                IsVisible="{Binding !EdgeMark.Value.IsEmpty}"
+                                Mark="{Binding EdgeMark.Value}"
+                                StopBrush="{DynamicResource ErrorBrush}" />
+
+            <!--  Which parts of a removed background are analyzed, along the bottom edge below the keyframe marks, which make room
+                  for it. It is there only while something is missing.  -->
+            <v:ElementAnalysisLine x:Name="analysisLine"
+                                   Margin="{Binding AnalysisLineMargin.Value}"
+                                   VerticalAlignment="Bottom"
+                                   IsVisible="{Binding AnalyzedParts.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                   Parts="{Binding AnalyzedParts.Value}" />
 
             <!--  The keyframe times of the element's objects, along its bottom edge above the inline layers, over a tag
                   that has the whole height. It spans the border too, so a time maps to the same x as on the clip and a key at its
@@ -598,6 +591,7 @@
                                     VerticalAlignment="Bottom"
                                     Classes.on-media="{Binding IsOnMedia.Value}"
                                     Scale="{Binding Timeline.Scale^}"
+                                    Repeats="{Binding KeyFrameRepeatTimes.Value}"
                                     Times="{Binding KeyFrameMarkTimes.Value}">
                 <v:ElementKeyFrameMarks.Styles>
                     <Style Selector="v|ElementKeyFrameMarks">
@@ -605,11 +599,19 @@
                         <Setter Property="Stroke" Value="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}" />
                     </Style>
                     <Style Selector="v|ElementKeyFrameMarks.on-media">
-                        <Setter Property="Fill" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-                        <Setter Property="Stroke" Value="{DynamicResource SolidBackgroundFillColorBaseBrush}" />
+                        <Setter Property="Fill" Value="{DynamicResource TextPrimaryBrush}" />
+                        <Setter Property="Stroke" Value="{DynamicResource SurfacePanelBrush}" />
                     </Style>
                 </v:ElementKeyFrameMarks.Styles>
             </v:ElementKeyFrameMarks>
+
+            <!--  The frames that have clicks which pick subjects, over the keyframe marks and clear of the line of the
+                  analysis.  -->
+            <v:ElementPickMarks x:Name="pickMarks"
+                                Margin="{Binding PickMarksMargin.Value}"
+                                VerticalAlignment="Bottom"
+                                IsVisible="{Binding PickedAt.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Positions="{Binding PickedAt.Value}" />
 
             <!--  The element's markers, along its top edge over the name. Like the keyframe marks it spans the border, so a
                   time maps to the same x as on the clip. Only the pins take the pointer.  -->
@@ -636,7 +638,7 @@
                   would show through the name on it.  -->
             <Border x:Name="veil"
                     Margin="-1"
-                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                    Background="{DynamicResource SurfacePanelBrush}"
                     IsHitTestVisible="False">
                 <Border.Transitions>
                     <Transitions>

@@ -198,6 +198,18 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
         }
     }
 
+    // Gives something without a stroke one that is thick enough to be seen on a scene of the usual size.
+    internal void EnsureStroke()
+    {
+        if (Value.Value is not null) return;
+
+        SetValue(null, new Pen
+        {
+            Thickness = { Value = 4 },
+            Brush = { Value = new SolidColorBrush { Color = { Value = Colors.Black } } },
+        });
+    }
+
     public ICoreSerializable? GetCopyTarget() => Value.Value;
 
     public ICoreSerializable? GetTemplateTarget() => GetCopyTarget();

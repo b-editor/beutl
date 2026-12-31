@@ -178,6 +178,48 @@ public class PreviewGuideOverlayTests
         }
     }
 
+    // Rounded on its own, a layer could lie a pixel beside the picture.
+    [AvaloniaTest]
+    public async Task The_layers_start_where_the_picture_does_at_any_size_of_the_window()
+    {
+        TestGpu.RequireAnyDevice();
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-layers", 1280, 720);
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        window.Show();
+        try
+        {
+            HeadlessTestHelpers.Render();
+            await RenderPreview(editor);
+            Assert.Multiple(() =>
+            {
+                for (int i = 0; i < 48; i++)
+                {
+                    window.Width = 800 + i;
+                    window.Height = i < 24 ? 600 : 400 + i;
+                    HeadlessTestHelpers.Render(2);
+                    Rect picture = BoundsOf(view.image);
+                    Assert.That(picture.Width, Is.GreaterThan(400));
+                    foreach (Control layer in (Control[])[view.imageBackground, view.editingOverlays, view.transformHandlesOverlay])
+                    {
+                        Rect bounds = BoundsOf(layer);
+                        string place = $"{layer.Name} at {window.Width} x {window.Height}";
+                        Assert.That((bounds.X, bounds.Y), Is.EqualTo((picture.X, picture.Y)), place);
+                        // The picture can end within a pixel, all of which a layer covers.
+                        Assert.That(bounds.Width - picture.Width, Is.InRange(-0.01, 1), place);
+                        Assert.That(bounds.Height - picture.Height, Is.InRange(-0.01, 1), place);
+                    }
+                }
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        Rect BoundsOf(Control control) => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(window)!.Value);
+    }
+
     // Every kind at once, for a look at the overlay when BEUTL_HEADLESS_CAPTURE_DIR is set.
     [AvaloniaTest]
     public async Task Every_guide_draws_at_once()
@@ -438,7 +480,7 @@ public class PreviewGuideOverlayTests
             .Take(1)
             .Subscribe(_ => rendered.TrySetResult());
         editor.Player.QueuePreviewRender();
-        await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await rendered.Task.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Render();
     }
 }

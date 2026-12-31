@@ -29,6 +29,30 @@ internal sealed partial class GitCliVersionControlService
         }
     }
 
+    private async Task<bool> HasCommittedCoreAsync(
+        IReadOnlyCollection<string> projectRelativePaths,
+        CancellationToken cancellationToken)
+    {
+        WorkspaceStatus status = await GetStatusCoreAsync(cancellationToken).ConfigureAwait(false);
+        if (status is not { IsClean: true, HeadCommit: not null })
+        {
+            return false;
+        }
+
+        RepositoryInfo repository = GetRepository();
+        IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken)
+            .ConfigureAwait(false);
+        GitCommandResult result = await runner.RunAsync(
+                repository,
+                ["ls-files", "--full-name", "-z", "--", CreateSnapshotBasePathspec(repository)],
+                new GitCommandOptions(GitCommandExecutionKind.Local, UseLiteralPathspecs: false),
+                cancellationToken)
+            .ConfigureAwait(false);
+        HashSet<string> tracked = GitCliRunner.SplitNullSeparated(result.Stdout).ToHashSet(StringComparer.Ordinal);
+        string prefix = GetProjectPathPrefix(repository);
+        return projectRelativePaths.All(path => tracked.Contains(prefix + NormalizeGitPath(path)));
+    }
+
     internal static WorkspaceStatus ParseStatus(string output)
     {
         string? branch = null;
@@ -131,7 +155,10 @@ internal sealed partial class GitCliVersionControlService
                 fields[index + 4],
                 fields[index + 2],
                 authorDate,
-                ParseSnapshotKind(fields[index + 5])));
+                ParseSnapshotKind(fields[index + 5], out string? usedCommit))
+            {
+                UsedCommit = usedCommit,
+            });
             index += 6;
             while (index < fields.Length && fields[index].Length == 0)
             {
@@ -445,7 +472,8 @@ internal sealed partial class GitCliVersionControlService
                 GitCommandExecutionKind.LocalUnbounded,
                 UseLiteralPathspecs: extraPathspecs is null),
             cancellationToken).ConfigureAwait(false);
-        WorkspaceStatus status = ParseStatus(result.Stdout);
+        WorkspaceStatus status = await LeaveOutSharedFilesAsync(repository, runner, ParseStatus(result.Stdout), cancellationToken)
+            .ConfigureAwait(false);
         if (!repository.IsNestedInForeignRepo || status.HasConflicts)
         {
             return status;
@@ -475,6 +503,8 @@ internal sealed partial class GitCliVersionControlService
                 "trailer.separators=:=",
                 "log",
                 "--no-show-signature",
+                // Without this, a version that nobody uses, as after a choice between those of two computers, is not listed.
+                "--full-history",
                 "--format=%H%x00%h%x00%an%x00%aI%x00%s%x00%(trailers:key=Beutl-Snapshot,valueonly)%x00",
                 "-z",
                 $"--skip={skip}",
@@ -485,7 +515,17 @@ internal sealed partial class GitCliVersionControlService
             ],
             GitCommandOptions.Local,
             cancellationToken).ConfigureAwait(false);
-        return ParseHistory(result.Stdout);
+        IReadOnlyList<CommitInfo> history = ParseHistory(result.Stdout);
+        return repository.IsNestedInForeignRepo || ReadShared<SharedHistoryComputers>(repository, SharedHistoryComputers.Path) is not { } computers
+            ? history
+            :
+            [
+                .. history.Select(commit => commit with
+                {
+                    Computer = computers.Find(commit.Sha),
+                    UsedComputer = commit.UsedCommit is { } used ? computers.Find(used) : null,
+                }),
+            ];
     }
 
     private async Task<IReadOnlyList<FileChange>> GetCommitFilesCoreAsync(
@@ -623,14 +663,21 @@ internal sealed partial class GitCliVersionControlService
                 .ConfigureAwait(false)).Stdout.Trim();
     }
 
-    private static SnapshotKind ParseSnapshotKind(string trailer)
+    private static SnapshotKind ParseSnapshotKind(string trailer, out string? usedCommit)
     {
+        usedCommit = null;
         string[] values = trailer.Split(
             ['\r', '\n'],
             StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (values.Length != 1)
         {
             return SnapshotKind.Manual;
+        }
+
+        if (values[0].Split(' ') is ["sync", var used])
+        {
+            usedCommit = used;
+            return SnapshotKind.Sync;
         }
 
         return values[0].ToLowerInvariant() switch

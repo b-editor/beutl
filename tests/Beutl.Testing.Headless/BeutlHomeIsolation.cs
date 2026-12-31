@@ -9,8 +9,7 @@ public static class BeutlHomeIsolation
     private static string? s_previous;
     private static string? s_tempDir;
 
-    // Must run before any GlobalConfiguration access; the directory must exist first because
-    // BeutlEnvironment only honors BEUTL_HOME when the path already exists.
+    // Must run before any GlobalConfiguration access.
     public static string Begin(string prefix)
     {
         s_previous = Environment.GetEnvironmentVariable("BEUTL_HOME");

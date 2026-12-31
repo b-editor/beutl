@@ -18,7 +18,7 @@ Beutl (si pronuncia /bjútəl/) è un software libero e open source per il monta
 
 [Download](https://beutl.beditor.net/en#download) · [Sito web](https://beutl.beditor.net/en) · [Documentazione](https://docs.beutl.beditor.net) · [Estensioni](https://beutl.beditor.net/en/store)
 
-https://github.com/user-attachments/assets/fb259985-06c1-48a4-8e35-baf43ec21ea9
+https://github.com/user-attachments/assets/f224de06-b959-410a-a9dd-f522b2ea1571
 
 _L'editor di Beutl: rifinitura di un'animazione tipografica già pronta con una rivelazione tramite ritaglio, fotogrammi chiave, maniglie spline simmetriche, uno zoom con easing e l'allineamento del testo, seguita dalla riproduzione del risultato finale._
 
@@ -68,7 +68,7 @@ Usa il rendering GPU basato su Vulkan, con MoltenVK su macOS e un ripiego softwa
 
 Un agente IA può costruire un montaggio nel progetto aperto mentre lo osservi. Tutto ciò che crea arriva sulla timeline come normali livelli, fotogrammi chiave ed effetti, così puoi subentrare in qualsiasi momento e proseguire il lavoro. Le sue modifiche e le tue condividono un'unica cronologia di annullamento.
 
-https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
+https://github.com/user-attachments/assets/b8d9ec59-77a6-4372-aaa9-2017f7de2e95
 
 _La scheda Agent di Beutl che riproduce, in accelerato, le modifiche registrate di un agente. L'agente corregge un difetto trovato nel proprio rendering, poi lo stesso progetto viene rifinito a mano._
 

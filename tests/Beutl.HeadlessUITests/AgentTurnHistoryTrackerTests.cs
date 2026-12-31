@@ -3,7 +3,10 @@ using Avalonia.Headless.NUnit;
 using Beutl.AgentHost;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Html;
+using Beutl.Editor.Observers;
 using Beutl.Editor.Operations;
+using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
 using Beutl.ViewModels;
 
@@ -191,6 +194,100 @@ public sealed class AgentTurnHistoryTrackerTests
         {
             await TestReset.ResetShellAsync();
         }
+    }
+
+    [AvaloniaTest]
+    public void AReloadThatMovesThePageDoesNotAttributeThePersonsMoveToTheAgentTurn([Values] bool movesPage)
+    {
+        string folder = Directory.CreateTempSubdirectory("agent-turn-html-").FullName;
+        try
+        {
+            string file = Path.Combine(folder, "film.html");
+            File.WriteAllText(file, """
+                <div data-composition-id="main" data-duration="20" data-width="640" data-height="360">
+                  <section id="next" class="clip" data-start="5" data-duration="2" data-track-index="2">next</section>
+                  <section id="title" class="clip" data-start="1" data-duration="2" data-track-index="1">title</section>
+                </div>
+                """);
+            var scene = new Scene(1920, 1080, "s") { Uri = new Uri(Path.Combine(folder, "s.scene")) };
+            var sequence = new OperationSequenceGenerator();
+            using var history = new HistoryManager(sequence);
+            using var observer = new CoreObjectOperationObserver(null, scene, sequence);
+            history.Subscribe(observer);
+            var host = new HtmlHost(folder, history);
+            HtmlCompositionImport import = HtmlCompositionImporter.Prepare(file);
+            HtmlCompositionImporter.Add(scene, import, host.GetElementUri, autoAdjustDuration: true);
+            using var sync = new HtmlCompositionSync(scene, host)
+            {
+                Watches = false,
+                WriteDelay = TimeSpan.FromHours(1),
+                ReadDelay = TimeSpan.FromHours(1),
+            };
+            sync.Start();
+            Element At(string name) => scene.Children.Single(e => e.Name.Value == name);
+            static Element Add(Scene scene, string folder, string name, double start, double length, int layer)
+            {
+                var element = new Element
+                {
+                    Name = { Value = name },
+                    Start = { Value = MediaTime.FromSeconds(start) },
+                    Length = { Value = MediaTime.FromSeconds(length) },
+                    ZIndex = { Value = layer },
+                    Uri = new Uri(Path.Combine(folder, name + ".belm"))
+                };
+                element.Objects.Add(new EllipseShape());
+                scene.AddChild(element, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+                return element;
+            }
+
+            At("film").ZIndex.Value = 3;
+            At("title").ZIndex.Value = 1;
+            At("next").ZIndex.Value = 2;
+            Add(scene, folder, "base", 0, 20, 0);
+            Add(scene, folder, "late", 8, 1, 1);
+            Element mine = Add(scene, folder, "mine", 15, 1, 8);
+            sync.Flush();
+            history.Commit("Set up the composition");
+            var tracker = new AgentTurnHistoryTracker();
+            var turn = tracker.TryBegin(Guid.NewGuid(), Guid.NewGuid(), history)!;
+            turn.TrackEdit(history, () =>
+            {
+                File.WriteAllText(file, File.ReadAllText(file).Replace(
+                    "id=\"title\" class=\"clip\" data-start=\"1\"",
+                    $"id=\"title\" class=\"clip\" data-start=\"{(movesPage ? 7 : 3)}\""));
+                sync.Reconcile(file);
+                mine.ZIndex.Value = 9;
+                history.Commit("Move my element");
+            }, scene);
+            tracker.Finish(turn);
+            AgentTurnSceneCapture capture = turn.CaptureScenes().Single();
+            var turnScene = new AgentTurnScene(capture);
+            string[] changed = [.. turnScene.Changes.Elements.Select(element => element.Name)];
+            Assert.Multiple(() =>
+            {
+                Assert.That(At("film").ZIndex.Value, Is.EqualTo(movesPage ? 4 : 3));
+                Assert.That(mine.ZIndex.Value, Is.EqualTo(9));
+                Assert.That(changed, Does.Not.Contain("mine"));
+                Assert.That(changed, Does.Contain("title"));
+            });
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private sealed class HtmlHost(string folder, HistoryManager history) : IHtmlCompositionHost
+    {
+        public bool AutoAdjustDuration => true;
+        public void Invoke(Action action) => action();
+        public void InvokeEdit(Action action) => action();
+        public void Edit(Action action, string name) => history.ExecuteInTransaction(action, name);
+        public void Record(Action apply, Action revert) => history.Record(
+            new CustomOperation(apply, revert) { RetainsNoValues = true, SequenceNumber = history.GetNextSequenceNumber() });
+        public Uri GetElementUri(Element element) => new(Path.Combine(folder, element.Id.Value.ToString("N") + ".belm"));
+        public double? GetMediaLength(string path) => null;
+        public void Report(HtmlCompositionReport report) { }
     }
 
     // Its own frame keeps the end card's history off the test's stack, so the collector can take it once it is closed.

@@ -20,10 +20,12 @@ using Beutl.Graphics3D.Models;
 using Beutl.Graphics3D.Textures;
 using Beutl.IO;
 using Beutl.Media;
+using Beutl.Media.Mattes;
 using Beutl.Media.Source;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using AColor = Avalonia.Media.Color;
+using TextBlock = Beutl.Graphics.Shapes.TextBlock;
 
 namespace Beutl.Editor.Components.PropertyEditors.Services;
 
@@ -50,6 +52,36 @@ internal static class BuiltInPropertyEditors
             CreateContext = properties => new TransformFieldsViewModel(properties),
             CreateControl = (_, _) => new TransformFields(),
             ShowsOn = surface => surface == PropertyEditorSurface.Field,
+            Owner = registry.Owner,
+        });
+
+        registry.Add(new PropertyEditorRegistration
+        {
+            Tier = PropertyEditorTier.Match,
+            Match = properties => [.. properties.Where(property => property is FontAxisAdapter).Take(1)],
+            CreateContext = properties => new FontAxisEditorViewModel((FontAxisAdapter)properties[0]),
+            CreateControl = (_, _) => CreateNumberField<float>(),
+            Connect = Connect,
+            IsStandard = true,
+            Owner = registry.Owner,
+        });
+
+        // They come before the editors of any number, which take what these leave.
+        TextBoxNumber<float>(registry, text => [text.BoxWidth, text.BoxHeight]);
+        TextBoxNumber<int>(registry, text => [text.MaxLines]);
+
+        // It comes before the editor of any string.
+        registry.Add(new PropertyEditorRegistration
+        {
+            ValueType = typeof(string),
+            CreateContext = properties => properties[0] is IPropertyAdapter<string?> property
+                && property.GetEngineProperty() is { } value
+                && ReferenceEquals((value.GetOwnerObject() as TextBlock)?.Text, value)
+                    ? new StringEditorViewModel(property)
+                    : null,
+            CreateControl = (_, _) => new FormattedTextEditor(),
+            Connect = Connect,
+            IsStandard = true,
             Owner = registry.Owner,
         });
 
@@ -85,8 +117,32 @@ internal static class BuiltInPropertyEditors
         registry.RegisterValue<AlignmentX, AlignmentX>(p => new AlignmentXEditorViewModel(p), () => new AlignmentXEditor());
         registry.RegisterValue<AlignmentY, AlignmentY>(p => new AlignmentYEditorViewModel(p), () => new AlignmentYEditor());
         registry.RegisterValue<TextAlignment, TextAlignment>(p => new TextAlignmentEditorViewModel(p), () => new TextAlignmentEditor());
+        Add<FrameFit>(registry, p => new FrameFitEditorViewModel(p), () => new FrameFitEditor(), surface => !surface.IsInNode());
+        // The words have no room beside each other in a node.
+        Add<FrameFit>(registry, p => new FrameFitListEditorViewModel(p), () => new EnumEditor(), surface => surface.IsInNode());
+        // Its two words fit beside its name. In a node it is a list, as the others are.
+        Add<BackgroundRemovalAccuracy>(
+            registry, p => new ValueEditorViewModel<BackgroundRemovalAccuracy>(p), () => new BackgroundRemovalAccuracyEditor(),
+            surface => !surface.IsInNode());
+        Add<BackgroundRemovalSubjects>(
+            registry, p => new ValueEditorViewModel<BackgroundRemovalSubjects>(p), () => new BackgroundRemovalSubjectsEditor(),
+            surface => !surface.IsInNode());
         Add(registry, typeof(Enum), p => Create(typeof(EnumEditorViewModel<>), p.PropertyType, p), _ => new EnumEditor());
         registry.RegisterValue<FontFamily?, FontFamily?>(p => new FontFamilyEditorViewModel(p), () => new FontFamilyEditor());
+        registry.Add(new PropertyEditorRegistration
+        {
+            ValueType = typeof(FontWeight),
+            CreateContext = properties => properties[0] is IPropertyAdapter<FontWeight> property ? new FontWeightEditorViewModel(property) : null,
+            CreateControl = (context, surface) => surface.ShowsFields() && context is FontWeightEditorViewModel weight
+                ? new FontWeightField(weight)
+                : new EnumEditor(),
+            Connect = Connect,
+            IsStandard = true,
+            Owner = registry.Owner,
+        });
+        Add<TextWrapping>(registry, p => new TextWrappingEditorViewModel(p), () => new TextWrappingEditor());
+        Add<ICoreList<FontVariation>>(registry, p => new FontAxesEditorViewModel(p), () => new FontAxesEditor());
+        Add<FontFeatures>(registry, p => new FontFeaturesEditorViewModel(p), () => new FontFeaturesEditor());
         registry.RegisterValue<FileInfo, FileInfo?>(p => new StorageFileEditorViewModel(p), () => new StorageFileEditor());
         Add(registry, typeof(IFileSource), CreateFileSourceEditor, _ => new StorageFileEditor());
 
@@ -121,8 +177,12 @@ internal static class BuiltInPropertyEditors
         Add<CubeSource?>(registry, p => new CubeSourceEditorViewModel(p), () => new CubeSourceEditor());
         Add<HtmlSource?>(registry, p => new HtmlSourceEditorViewModel(p), () => new HtmlSourceEditor());
 
-        AddWithField<Brush?>(registry, p => new BrushEditorViewModel(p), () => new BrushEditor(), () => new BrushEditor(isField: true));
-        AddWithField<Pen?>(registry, p => new PenEditorViewModel(p), () => new PenEditor(), () => new PenField());
+        AddWithField<Brush?>(
+            registry, p => new BrushEditorViewModel(p), () => new BrushEditor(), () => new BrushEditor(BrushEditorForm.Field),
+            createHeading: () => new BrushEditor(BrushEditorForm.Heading));
+        AddWithField<Pen?>(
+            registry, p => new PenEditorViewModel(p), () => new PenEditor(), () => new PenField(),
+            createHeading: () => new PenEditor(isHeading: true));
         Add<FilterEffect?>(registry, p => new FilterEffectEditorViewModel(p), () => new FilterEffectEditor());
         Add<Geometry?>(registry, p => new GeometryEditorViewModel(p), () => new GeometryEditor());
         Add<AudioEffect?>(registry, p => new AudioEffectEditorViewModel(p), () => new AudioEffectEditor());
@@ -239,7 +299,8 @@ internal static class BuiltInPropertyEditors
         return matched;
     }
 
-    // In the panel a number's box also takes a drag, and is a slider where the number has a range; elsewhere it is plain.
+    // In the panel and in a node a number's box also takes a drag, and is a slider where the number has a range; elsewhere it is
+    // plain.
     private static void Number<T>(PropertyEditorRegistry registry)
         where T : struct, INumber<T>
     {
@@ -249,8 +310,8 @@ internal static class BuiltInPropertyEditors
             CreateContext = properties => properties[0] is IPropertyAdapter<T> property
                 ? new NumberEditorViewModel<T>(property)
                 : null,
-            CreateControl = (_, surface) => surface is PropertyEditorSurface.Panel or PropertyEditorSurface.Field
-                ? new NumberSliderEditor<T> { Theme = FindTheme("NumberSliderFieldEditorTheme") }
+            CreateControl = (_, surface) => surface == PropertyEditorSurface.Panel || surface.ShowsFields()
+                ? CreateNumberField<T>()
                 : new NumberEditor<T>(),
             Connect = Connect,
             IsStandard = true,
@@ -258,13 +319,41 @@ internal static class BuiltInPropertyEditors
         });
     }
 
-    private static void Add<T>(PropertyEditorRegistry registry, Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext, Func<Control> createControl)
-        => Add(registry, typeof(T), p => p is IPropertyAdapter<T> typed ? createContext(typed) : null, _ => createControl());
+    private static void TextBoxNumber<T>(PropertyEditorRegistry registry, Func<TextBlock, IProperty<T>[]> getNumbers)
+        where T : struct, INumber<T>
+    {
+        registry.Add(new PropertyEditorRegistration
+        {
+            ValueType = typeof(T),
+            CreateContext = properties => properties[0] is IPropertyAdapter<T> property
+                && property.GetEngineProperty() is { } number
+                && number.GetOwnerObject() is TextBlock text
+                && getNumbers(text).Contains(number)
+                    ? new TextBoxNumberEditorViewModel<T>(property)
+                    : null,
+            CreateControl = (_, _) => CreateNumberField<T>(),
+            Connect = Connect,
+            IsStandard = true,
+            ShowsOn = surface => surface.ShowsFields(),
+            Owner = registry.Owner,
+        });
+    }
 
-    // For an editor that has a control of its own in the element panel, which shares a row with another if it is a swatch.
+    private static NumberSliderEditor<T> CreateNumberField<T>()
+        where T : struct, INumber<T>
+        => new() { Theme = FindTheme("NumberSliderFieldEditorTheme") };
+
+    private static void Add<T>(
+        PropertyEditorRegistry registry, Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext, Func<Control> createControl,
+        Func<PropertyEditorSurface, bool>? showsOn = null)
+        => Add(registry, typeof(T), p => p is IPropertyAdapter<T> typed ? createContext(typed) : null, _ => createControl(), showsOn: showsOn);
+
+    // For an editor that has a control of its own in the element panel, which shares a row with another if it is a swatch. One
+    // whose field opens a window needs a heading for nodes, which opens in place: there what the value has takes wires too, and a
+    // window has no ports for them.
     private static void AddWithField<T>(
         PropertyEditorRegistry registry, Func<IPropertyAdapter<T>, IPropertyEditorContext> createContext,
-        Func<Control> createControl, Func<Control> createField, bool sharesRow = true)
+        Func<Control> createControl, Func<Control> createField, bool sharesRow = true, Func<Control>? createHeading = null)
     {
         registry.Add(new PropertyEditorRegistration
         {
@@ -272,7 +361,8 @@ internal static class BuiltInPropertyEditors
             CreateContext = properties => properties[0] is IPropertyAdapter<T> typed ? createContext(typed) : null,
             CreateControl = (context, surface) =>
             {
-                if (surface != PropertyEditorSurface.Field) return createControl();
+                if (!surface.ShowsFields()) return createControl();
+                if (surface.IsInNode() && createHeading is not null) return createHeading();
 
                 Control field = createField();
                 if (sharesRow)
@@ -297,7 +387,8 @@ internal static class BuiltInPropertyEditors
         Type valueType,
         Func<IPropertyAdapter, IPropertyEditorContext?> createContext,
         Func<IPropertyEditorContext, Control?> createControl,
-        bool listItemOnly = false)
+        bool listItemOnly = false,
+        Func<PropertyEditorSurface, bool>? showsOn = null)
     {
         registry.Add(new PropertyEditorRegistration
         {
@@ -308,6 +399,7 @@ internal static class BuiltInPropertyEditors
             IsStandard = true,
             HasListItemControl = listItemOnly,
             IsListItemOnly = listItemOnly,
+            ShowsOn = showsOn,
             Owner = registry.Owner,
         });
     }

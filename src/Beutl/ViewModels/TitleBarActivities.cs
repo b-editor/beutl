@@ -10,4 +10,5 @@ public enum TitleBarActivities
     Agent = 4,
     Update = 8,
     Install = 16,
+    Analysis = 32,
 }

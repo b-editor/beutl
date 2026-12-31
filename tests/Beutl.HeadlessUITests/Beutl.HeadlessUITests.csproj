@@ -36,6 +36,7 @@
     <Using Include="NUnit.Framework" />
     <EmbeddedResource Include="Assets/Flatpak/beutl.flatpak" />
     <EmbeddedResource Include="..\Beutl.UnitTests\Assets\Font\BeutlTestVariable.ttf" LogicalName="ProjectFontFixture.ttf" />
+    <EmbeddedResource Include="..\Beutl.UnitTests\Assets\Font\BeutlTestAxes.ttf" LogicalName="FontWithAxes.ttf" />
     <EmbeddedResource Include="..\Beutl.UnitTests\Assets\Font\Roboto-Regular.ttf" LogicalName="ProjectFontSecondFixture.ttf" />
     <EmbeddedResource Include="..\Beutl.UnitTests\Assets\Font\Roboto-Medium.ttf" LogicalName="ProjectFontMediumFixture.ttf" />
     <None Include="..\Beutl.FFmpegIpc.Tests\Fixtures\deinterlace-offset-tff.mp4"
@@ -48,9 +49,12 @@
   <ItemGroup>
     <!-- The shared GPU gate: tests say whether they need any Vulkan device or a hardware GPU. -->
     <Compile Include="..\TestFolders.cs" Link="TestFolders.cs" />
+    <Compile Include="..\SlowThreads.cs" Link="SlowThreads.cs" />
     <Compile Include="..\TestGpu.cs" Link="TestGpu.cs" />
     <!-- The in-memory settings sync server of the unit tests, for the Account page tests over the real service. -->
     <Compile Include="..\Beutl.UnitTests\Api\SettingsSync\FakeSettingsSyncServer.cs" Link="SettingsSync\FakeSettingsSyncServer.cs" />
+    <!-- A stand-in for the relay of Beutl Web, for the devices that connect with this one. -->
+    <Compile Include="..\Beutl.RemoteControl.Tests\FakeRelay.cs" Link="RemoteControl\FakeRelay.cs" />
     <!-- Software to install, and the server it comes from, of the unit tests. -->
     <Compile Include="..\Beutl.UnitTests\Core\RuntimeComponents\FakeComponent.cs" Link="RuntimeComponents\FakeComponent.cs" />
     <Compile Include="..\Beutl.UnitTests\Core\RuntimeComponents\FakeServer.cs" Link="RuntimeComponents\FakeServer.cs" />

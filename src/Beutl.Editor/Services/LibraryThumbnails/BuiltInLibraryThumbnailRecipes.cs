@@ -5,12 +5,12 @@ using Beutl.Media;
 
 namespace Beutl.Editor.Services.LibraryThumbnails;
 
-// The recipes of the built-in filter effects. Each moves the value that shows what the effect does, from none at
-// the start of the thumbnail to the most at its middle, the frame shown at rest, and picks the sample picture that
-// shows the effect best where the project has no content. Sizes are given for a full HD frame and scaled to what the
-// effect applies to. An effect left out needs what the samples do not have, such as a LUT file, a script or another
-// effect to hold, and is shown at its defaults on the landscape.
-internal static class BuiltInLibraryThumbnailRecipes
+// The recipes of the built-in filter effects; the other part has those of the objects. Each moves the value that shows
+// what the effect does, from none at the start of the thumbnail to the most at its middle, the frame shown at rest, and
+// picks the sample picture that shows the effect best where the project has no content. Sizes are given for a full HD
+// frame and scaled to what the effect applies to. An effect left out needs what the samples do not have, such as a LUT
+// file, a script or another effect to hold, and is shown at its defaults on the landscape.
+internal static partial class BuiltInLibraryThumbnailRecipes
 {
     public static void Register()
     {
@@ -20,6 +20,7 @@ internal static class BuiltInLibraryThumbnailRecipes
         RegisterColors();
         RegisterKeys();
         RegisterDistortions();
+        RegisterObjects();
     }
 
     private static void RegisterBlurs()
@@ -54,7 +55,7 @@ internal static class BuiltInLibraryThumbnailRecipes
             SweepSubject(context, 420);
         });
 
-        LibraryThumbnailRecipes.Register<SteppedMotion>(LibraryThumbnailSample.Object, (effect, context) =>
+        LibraryThumbnailRecipes.Register<SteppedMotion>(LibraryThumbnailSample.Object, needsCutOut: true, (effect, context) =>
         {
             effect.FrameRate.Value = 4;
             SweepSubject(context, 420);
@@ -75,7 +76,7 @@ internal static class BuiltInLibraryThumbnailRecipes
         });
 
         // Rays need bright shapes against dark around them, as letters are.
-        LibraryThumbnailRecipes.Register<LightRays>(LibraryThumbnailSample.Text, (effect, context) =>
+        LibraryThumbnailRecipes.Register<LightRays>(LibraryThumbnailSample.Text, needsCutOut: true, (effect, context) =>
         {
             effect.Intensity.Value = 1.5f;
             context.Animate(effect.Length, p => 90 * Wave(p));
@@ -84,7 +85,7 @@ internal static class BuiltInLibraryThumbnailRecipes
 
     private static void RegisterShadows()
     {
-        LibraryThumbnailRecipes.Register<DropShadow>(LibraryThumbnailSample.Object, (effect, context) =>
+        LibraryThumbnailRecipes.Register<DropShadow>(LibraryThumbnailSample.Object, needsCutOut: true, (effect, context) =>
         {
             effect.Color.Value = Color.FromArgb(0xD0, 0x00, 0x00, 0x00);
             context.Animate(effect.Position, p => new Point(context.Scale(48) * Wave(p), context.Scale(48) * Wave(p)));
@@ -98,14 +99,14 @@ internal static class BuiltInLibraryThumbnailRecipes
             context.Animate(effect.Position, p => new Point(context.Scale(40) * Wave(p), context.Scale(40) * Wave(p)));
         });
 
-        LibraryThumbnailRecipes.Register<FlatShadow>(LibraryThumbnailSample.Text, (effect, context) =>
+        LibraryThumbnailRecipes.Register<FlatShadow>(LibraryThumbnailSample.Text, needsCutOut: true, (effect, context) =>
         {
             effect.Angle.Value = 45;
             effect.Brush.Value = new SolidColorBrush(Color.FromRgb(0x0B, 0x12, 0x20));
             context.Animate(effect.Length, p => context.Scale(180) * Wave(p));
         });
 
-        LibraryThumbnailRecipes.Register<StrokeEffect>(LibraryThumbnailSample.Text, (effect, context) =>
+        LibraryThumbnailRecipes.Register<StrokeEffect>(LibraryThumbnailSample.Text, needsCutOut: true, (effect, context) =>
         {
             var pen = new Pen
             {
@@ -165,7 +166,7 @@ internal static class BuiltInLibraryThumbnailRecipes
             context.Animate(effect.VerticalSpacing, p => context.Scale(80) * Wave(p));
         });
 
-        LibraryThumbnailRecipes.Register<RepeatEffect>(LibraryThumbnailSample.Object, (effect, context) =>
+        LibraryThumbnailRecipes.Register<RepeatEffect>(LibraryThumbnailSample.Object, needsCutOut: true, (effect, context) =>
             context.Animate(effect.Spacing, p => Square(context.Scale(120) * Wave(p))));
 
         LibraryThumbnailRecipes.Register<TransformEffect>(LibraryThumbnailSample.Object, (effect, context) =>
@@ -288,12 +289,23 @@ internal static class BuiltInLibraryThumbnailRecipes
 
     private static void RegisterKeys()
     {
-        LibraryThumbnailRecipes.Register<ChromaKey>(LibraryThumbnailSample.GreenScreen, (effect, context) =>
+        LibraryThumbnailRecipes.Register<ChromaKey>(LibraryThumbnailSample.GreenScreen, needsCutOut: true, (effect, context) =>
         {
             effect.Color.Value = ScreenKey;
             context.Animate(effect.HueRange, p => 40 * Wave(p));
             context.Animate(effect.SaturationRange, p => 60 * Wave(p));
         });
+
+        // The background goes away as it does by the removal of backgrounds, which would need its model: a key on the screen of
+        // the sample stands in for it, so that the project's pictures are never handed to the model either.
+        LibraryThumbnailRecipes.Register<BackgroundRemoval>(
+            LibraryThumbnailSample.GreenScreen, needsCutOut: true, sampleOnly: true, (_, context) =>
+            {
+                var key = new ChromaKey { Color = { Value = ScreenKey } };
+                context.Animate(key.HueRange, p => 40 * Wave(p));
+                context.Animate(key.SaturationRange, p => 60 * Wave(p));
+                context.Subject!.FilterEffect.Value = key;
+            });
 
         // A color key removes what is as bright as its color. The yellow of the shapes is as bright as nothing else
         // there, so it goes alone, where a green screen would take a subject as bright as the green with it. The key

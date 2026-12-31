@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Enregistré comme modèle "{0}".</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Voulez-vous supprimer ce fichier ?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Voulez-vous exclure cet élément du projet ?</value>
   </data>
@@ -263,6 +260,21 @@ Vous pourrez continuer à modifier à la fin.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>La connexion n'est plus valide. Veuillez vous reconnecter.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Connexion réussie</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Connexion annulée</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Échec de la connexion</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Fermez cet onglet et revenez à Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Revenez à Beutl et connectez-vous à nouveau.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Aucun fichier sélectionné</value>
   </data>
@@ -421,11 +433,14 @@ Voulez-vous redémarrer l'application ?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Lié à l'entrée de la scène « {0} »</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Pour ajouter une entrée, appuyez sur + et cliquez sur une propriété, ou choisissez « Lier à une entrée de la scène » dans le menu d'une propriété.</value>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Modifié seulement dans ce placement de la scène</value>
+  </data>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Ajoutez une entrée en cliquant sur la propriété à lui lier. « Lier à une entrée de la scène », dans le menu d'une propriété, en ajoute une aussi.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Sélectionnez un élément et cliquez sur les propriétés à transformer en entrées. Appuyez sur Esc pour terminer.</value>
+    <value>Choisissez les propriétés à transformer en entrées : cliquez sur un élément de l'aperçu ou sur un champ de l'élément sélectionné. Appuyez sur Esc pour terminer.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Sélectionnez un élément et cliquez sur les propriétés à connecter à « {0} ». Appuyez sur Esc pour terminer.</value>
@@ -514,9 +529,6 @@ Voulez-vous redémarrer l'application ?</value>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>L'élément sélectionné ne produit aucun rendu (0 × 0 px), il ne peut donc pas être enregistré comme image.</value>
   </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>L'application a été annulée, car les paramètres de la scène sont devenus invalides pendant la mise en pause de la lecture.</value>
-  </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>La validation est indisponible ici ; le script n'a pas été vérifié.</value>
   </data>
@@ -587,6 +599,9 @@ Vous pourrez toujours ouvrir les copies locales.</value>
   </data>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Une partie de cet élément n'a pas pu être chargée, il est donc en lecture seule. Ses modifications ne sont pas enregistrées tant que le type manquant n'est pas disponible ou que l'objet indisponible n'est pas retiré.</value>
+  </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Une expression fournit ce texte, il ne peut donc pas être modifié dans l'aperçu.</value>
   </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Les arbres de nœuds de Beutl 1.x n'ont pas été migrés</value>

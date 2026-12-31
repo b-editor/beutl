@@ -13,7 +13,7 @@ namespace Beutl.UnitTests.Engine;
 [TestFixture, NonParallelizable]
 public class ThumbnailSchedulingTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     [TestCase(false, false)]
     [TestCase(false, true)]
@@ -162,7 +162,7 @@ public class ThumbnailSchedulingTests
             if (!IsSupported(file))
                 return null;
             OpenStarted.TrySetResult();
-            if (!ReleaseOpen.Wait(TimeSpan.FromSeconds(15)))
+            if (!ReleaseOpen.Wait(TestLimits.Hang))
                 throw new TimeoutException("The test did not release decoder initialization.");
             MediaReader reader = options.StreamsToLoad == MediaMode.Video
                 ? new TestMediaReader(new PixelSize(64, 36), new Rational(30), 30)

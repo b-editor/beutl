@@ -87,9 +87,6 @@
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>調整レイヤー</value>
   </data>
-  <data name="Apply" xml:space="preserve">
-    <value>適用</value>
-  </data>
   <data name="Back" xml:space="preserve">
     <value>戻る</value>
   </data>
@@ -131,9 +128,6 @@
   </data>
   <data name="DeleteWithConfirmation" xml:space="preserve">
     <value>削除…</value>
-  </data>
-  <data name="DiscardChanges" xml:space="preserve">
-    <value>変更を破棄</value>
   </data>
   <data name="DurationTime" xml:space="preserve">
     <value>継続時間</value>
@@ -222,6 +216,9 @@
   <data name="Open" xml:space="preserve">
     <value>開く</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>シーンを開く</value>
+  </data>
   <data name="Scene" xml:space="preserve">
     <value>シーン</value>
   </data>
@@ -308,6 +305,9 @@
   </data>
   <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
     <value>これらの要素はファイル内のクリップのコピーです。そのまま残り、ファイルの変更には追従しません: {0}</value>
+  </data>
+  <data name="HtmlCompositionLockedElementsFormat" xml:space="preserve">
+    <value>要素またはレイヤーがロックまたは保護されているため、これらのクリップにはファイルの変更を反映していません: {0}</value>
   </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>編集中の内容を保存し、実行中の書き出しを終えてからプロジェクトを再読み込みしてください。</value>
@@ -490,7 +490,7 @@
     <value>編集モード</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>一括選択</value>
+    <value>選択</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>後続要素</value>
@@ -517,16 +517,16 @@
     <value>選択を反転</value>
   </data>
   <data name="RazorTool" xml:space="preserve">
-    <value>レーザーモード</value>
+    <value>レーザーツール</value>
   </data>
   <data name="RazorTool_Description" xml:space="preserve">
     <value>レーザー(分割)ツールを切り替えます。要素上をクリックして分割します。</value>
   </data>
   <data name="ExitRazorTool" xml:space="preserve">
-    <value>レーザーモードを終了</value>
+    <value>レーザーツールを終了</value>
   </data>
   <data name="ExitRazorTool_Description" xml:space="preserve">
-    <value>レーザーモードを終了し、選択ツールに戻ります。</value>
+    <value>レーザーツールを終了し、選択ツールに戻ります。</value>
   </data>
   <data name="SlipTool" xml:space="preserve">
     <value>スリップツール</value>
@@ -603,9 +603,6 @@
   <data name="Hold" xml:space="preserve">
     <value>ホールド</value>
   </data>
-  <data name="ElementProperty" xml:space="preserve">
-    <value>要素プロパティ</value>
-  </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>すべての要素をこの値にする</value>
   </data>
@@ -663,6 +660,75 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>バウンス</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>ループ</value>
+  </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>ループ…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>{0}のループ</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>ループ: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>キーフレームの前後では値が止まります。</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>繰り返し</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>キーフレームの動きを同じ向きに繰り返します。</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>往復</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>行きと帰りを交互に繰り返します。</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>累積</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>変化した分を足しながら繰り返します。</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>速度維持</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>端のキーフレームでの速度のまま動き続けます。そこで止まる動きは、止まったままです。</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>この種類の値は足し合わせられません。</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>2つ以上の時刻にキーフレームが必要です。</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>範囲</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>前</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>最初のキーフレームより前</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>後</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>最後のキーフレームより後</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>両方</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>ループに置き換え</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>混在</value>
   </data>
@@ -693,11 +759,44 @@
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
     <value>一致するプロパティがありません</value>
   </data>
+  <data name="PropertyPanel_ImportMedia" xml:space="preserve">
+    <value>メディアをインポート</value>
+  </data>
+  <data name="PropertyPanel_AddText" xml:space="preserve">
+    <value>テキストを追加</value>
+  </data>
+  <data name="PropertyPanel_FitDuration" xml:space="preserve">
+    <value>継続時間を最後の要素に合わせる</value>
+  </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>左右反転</value>
   </data>
   <data name="FlipVertically" xml:space="preserve">
     <value>上下反転</value>
+  </data>
+  <data name="EditText" xml:space="preserve">
+    <value>テキストを編集</value>
+  </data>
+  <data name="EditPath" xml:space="preserve">
+    <value>パスを編集</value>
+  </data>
+  <data name="CenterInFrame" xml:space="preserve">
+    <value>中央に配置</value>
+  </data>
+  <data name="TextStyle_Bold" xml:space="preserve">
+    <value>太字</value>
+  </data>
+  <data name="TextStyle_Italic" xml:space="preserve">
+    <value>斜体</value>
+  </data>
+  <data name="TextStyle_Smaller" xml:space="preserve">
+    <value>サイズを小さく</value>
+  </data>
+  <data name="TextStyle_Larger" xml:space="preserve">
+    <value>サイズを大きく</value>
+  </data>
+  <data name="TextStyle_OtherColor" xml:space="preserve">
+    <value>その他の色</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>上揃え</value>
@@ -735,14 +834,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>編集を終了する</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>一番上に持ってくる</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>すべて表示</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>アニメーションはありません</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>プロジェクトはまだありません。</value>
@@ -831,6 +924,96 @@
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>同じ名前のフォルダーがすでにあるため、「{0}」は移動されませんでした。</value>
   </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>素材がありません</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>ファイルをドロップして追加できます。</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>このフォルダーは空です</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>並べ替え</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>追加日</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>場所</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>フォルダーを選択…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>デスクトップ</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>ダウンロード</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>ビデオ</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>ピクチャ</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>ミュージック</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>ゴミ箱に移動</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>「{0}」をゴミ箱に移動しました。</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>{0} 件をゴミ箱に移動しました。</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>「{0}」はゴミ箱に移動できません。完全に削除しますか？</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>{0} 件はゴミ箱に移動できません。完全に削除しますか？</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>「{0}」は既にあります</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>{0} 件すべてに適用</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>両方残す</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>置き換える</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>追加しない</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>既定のアプリで開く</value>
+  </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>使用中</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>未使用だけ</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>未使用の素材はありません</value>
+  </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>選択中の要素の素材を差し替え</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>プロキシを生成</value>
+  </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>試聴</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>最初の {0} 件を表示しています。</value>
+  </data>
   <data name="GridView" xml:space="preserve">
     <value>グリッド表示</value>
   </data>
@@ -894,9 +1077,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>お気に入りから削除</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>お気に入りはありません</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>LUTライブラリ</value>
   </data>
@@ -911,9 +1091,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>このファイルはLUTとして読み込めませんでした。</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>{0}個のアイテムを削除しますか？</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>グループ</value>
@@ -966,11 +1143,17 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>インライン表示でアニメーションを編集</value>
   </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>インライン表示</value>
+  </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>インライン表示を閉じる</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>インライン表示を先頭に移動</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>ライブプレビューを有効化</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>サムネイルを無効化</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>非対応</value>
@@ -1077,6 +1260,9 @@
   <data name="SceneInputs" xml:space="preserve">
     <value>シーンの入力</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>シーンの値に戻す</value>
+  </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>接続先を表示…</value>
   </data>
@@ -1101,8 +1287,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>選択した要素をリンク</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>要素のリンクを解除</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>リンク</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>リンクを解除</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>要素をここにドラッグ</value>
@@ -1254,9 +1443,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>画像としてコピー</value>
   </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>常に表示する</value>
-  </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>メモリ使用量</value>
   </data>
@@ -1355,6 +1541,9 @@
   </data>
   <data name="Saturation" xml:space="preserve">
     <value>彩度</value>
+  </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>輝度</value>
   </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>スライダーを表示</value>
@@ -1469,6 +1658,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>要素を有効化</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>有効</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>サムネイル</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>表示</value>
@@ -2006,17 +2201,8 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="Home" xml:space="preserve">
     <value>ホーム</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>プロジェクトディレクトリ</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>メディアファイル</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>メディアファイルを検索中...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>メディアファイルが見つかりません</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>チュートリアル</value>
@@ -2074,6 +2260,30 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="PreviewSettings" xml:space="preserve">
     <value>プレビュー設定</value>
+  </data>
+  <data name="PreviewBar" xml:space="preserve">
+    <value>操作のバー</value>
+  </data>
+  <data name="PreviewBar_Description" xml:space="preserve">
+    <value>プレビューで選択した要素の近くに、よく使う操作を表示します。</value>
+  </data>
+  <data name="PreviewBar_Show" xml:space="preserve">
+    <value>操作のバーを表示</value>
+  </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>軌跡</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>位置にキーフレームがある要素を選択すると、動きの軌跡を表示します。</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>この時刻に移動</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>{0} にもキーフレームを追加</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>{0} だけのキーフレーム</value>
   </data>
   <data name="Templates" xml:space="preserve">
     <value>テンプレート</value>
@@ -2557,6 +2767,15 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="VersionControl_SnapshotRestore" xml:space="preserve">
     <value>復元</value>
+  </data>
+  <data name="VersionControl_SnapshotSync" xml:space="preserve">
+    <value>同期</value>
+  </data>
+  <data name="VersionControl_UsedVersion" xml:space="preserve">
+    <value>{0} の版を使用</value>
+  </data>
+  <data name="VersionControl_UsedVersionHere" xml:space="preserve">
+    <value>この PC の版を使用</value>
   </data>
   <data name="VersionControl_SnapshotRecovery" xml:space="preserve">
     <value>復旧</value>
@@ -3052,7 +3271,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>要素の変更の表示を切り替える</value>
   </data>
   <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
-    <value>要素プロパティで開く</value>
+    <value>プロパティで開く</value>
   </data>
   <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
     <value>グラフエディタで開く</value>
@@ -3378,7 +3597,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>{0} / {1} · {2:N0} / {3:N0} ファイル · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>表示するファイルやフォルダーはありません。</value>
+    <value>ファイルがありません</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>Beutlストレージを読み込めませんでした。接続を確認して再読み込みしてください。</value>
@@ -3705,7 +3924,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>出る速度</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>影響度（%）</value>
+    <value>影響度</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>チャンネル</value>
@@ -4259,6 +4478,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>要素を貼り付ける前にプロジェクトを保存してください。</value>
   </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>追加できるのは、このプロジェクトのシーンだけです。</value>
+  </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>下にあるレイヤーの内容を現在のレイヤーに取り込みます（レイヤー参照、グループ制御、フロー入力 / layer reference, flow input）。</value>
   </data>
@@ -4445,11 +4667,11 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>リビジョン {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>カテゴリ</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>種類</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>すべての種類</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>参照</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>開始 {0}　長さ {1}</value>
@@ -4468,6 +4690,51 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>素材オフセット {0}</value>
+  </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>前の編集点</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>次の編集点</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>編集点の前後を再生</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>編集点の選択を解除</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>素材の先頭に達しました</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>素材の末尾に達しました</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>これ以上短くできません</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>隣の要素に接しています</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>シーンの先頭に達しました</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>リンクした要素がロックされています</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>隣の要素がロックされています</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>映像より {0} 先行</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>映像より {0} 遅れ</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>音より {0} 先行</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>音より {0} 遅れ</value>
   </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>プロジェクト</value>
@@ -4702,5 +4969,83 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>最高</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>要素</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>トランジション</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>図形</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>テキスト・メディア</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>ジェネレーター</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>グループ・参照</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>サムネイル表示</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>再生ヘッドの位置に追加</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>「{0}」に適用</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>選択中の{0}個の要素に適用</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>「{0}」の開始側に適用</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>「{0}」の終了側に適用</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>選択中のキーフレームに適用</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>要素を選択すると適用できます</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>要素を1つだけ選択すると適用できます</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>キーフレームを選択すると適用できます</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>「{0}」には映像がありません</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>「{0}」には音声がありません</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>「{0}」はロックされています</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>使う場所へドラッグしてください</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>「{0}」に一致する項目はありません</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>拡張機能を探す</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>イーズイン</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>イーズアウト</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>インアウト</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>検索を消す</value>
   </data>
 </root>

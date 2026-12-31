@@ -24,6 +24,39 @@
   <data name="Auto" xml:space="preserve"><value>자동</value></data>
   <data name="FullAccess" xml:space="preserve"><value>전체 액세스</value></data>
   <data name="FollowEdits" xml:space="preserve"><value>실시간 편집 따라가기</value></data>
+  <data name="EditMark_Changed" xml:space="preserve">
+    <value>{0} 변경</value>
+  </data>
+  <data name="EditMark_Two" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="EditMark_More" xml:space="preserve">
+    <value>{0} 외 {1}개</value>
+  </data>
+  <data name="EditMark_ElementChanged" xml:space="preserve">
+    <value>{0}의 {1} 변경</value>
+  </data>
+  <data name="EditMark_Added" xml:space="preserve">
+    <value>추가됨</value>
+  </data>
+  <data name="EditMark_ElementAdded" xml:space="preserve">
+    <value>{0} 추가</value>
+  </data>
+  <data name="EditMark_ElementRemoved" xml:space="preserve">
+    <value>{0} 삭제</value>
+  </data>
+  <data name="EditMark_ElementsChanged" xml:space="preserve">
+    <value>요소 {0}개 변경</value>
+  </data>
+  <data name="EditMark_ElementsAdded" xml:space="preserve">
+    <value>요소 {0}개 추가</value>
+  </data>
+  <data name="EditMark_ElementsRemoved" xml:space="preserve">
+    <value>요소 {0}개 삭제</value>
+  </data>
+  <data name="EditMark_Layer" xml:space="preserve">
+    <value>레이어</value>
+  </data>
   <data name="SceneContext" xml:space="preserve"><value>장면 정보</value></data>
   <data name="SceneContextTooltip" xml:space="preserve"><value>장면, 재생 위치 및 선택 항목 포함</value></data>
   <data name="CurrentFrame" xml:space="preserve"><value>현재 프레임</value></data>
@@ -78,6 +111,21 @@
     <value>, </value>
   </data>
   <data name="RevertTurn" xml:space="preserve"><value>실행 취소</value></data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>재생</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>이번 턴에서 바뀐 부분만 재생합니다</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>종료</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>이전 변경</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>다음 변경</value>
+  </data>
   <data name="TurnReverted" xml:space="preserve"><value>이번 턴의 변경 사항을 되돌렸습니다.</value></data>
   <data name="TurnPartlyReverted" xml:space="preserve">
     <value>{0}의 기록이 변경되어 나머지 변경 사항만 되돌렸습니다.</value>
@@ -461,6 +509,9 @@
   </data>
   <data name="ContextCleared" xml:space="preserve">
     <value>컨텍스트를 지웠습니다</value>
+  </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>{0}에서 계속</value>
   </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>백그라운드 작업 결과를 받아 계속했습니다</value>
@@ -892,5 +943,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>이 카드는 더 새로운 버전 또는 사용할 수 없는 버전의 Beutl에서 만들어졌습니다.</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>{0}에서 해결한 후 다시 시도하세요.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{0}의 {1}</value>
   </data>
 </root>

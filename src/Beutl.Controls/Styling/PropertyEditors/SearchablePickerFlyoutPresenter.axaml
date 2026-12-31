@@ -4,20 +4,21 @@
                     xmlns:local="using:Beutl.Controls.PropertyEditors"
                     x:CompileBindings="True">
 
-    <!--  Shows each item's description under its name, so that a long name trimmed to the width still has a short identifier beside it.  -->
+    <!--  Shows each item's description after its name, so that a long name trimmed to the width still has a short identifier beside it.  -->
     <ControlTheme x:Key="SearchablePickerFlyoutPresenter"
                   BasedOn="{StaticResource {x:Type local:LibraryItemPickerFlyoutPresenter}}"
                   TargetType="local:LibraryItemPickerFlyoutPresenter">
         <Setter Property="ItemTemplate">
             <DataTemplate x:DataType="local:PinnableLibraryItem">
-                <StackPanel Margin="0,4" VerticalAlignment="Center">
-                    <controls:MarqueeTextBlock Text="{Binding DisplayName}" ToolTip.Tip="{Binding DisplayName}" />
-                    <TextBlock FontSize="12"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                <DockPanel VerticalAlignment="Center" HorizontalSpacing="8">
+                    <TextBlock VerticalAlignment="Center"
+                               DockPanel.Dock="Right"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                               Text="{Binding Description}"
-                               TextTrimming="CharacterEllipsis" />
-                </StackPanel>
+                               Text="{Binding Description}" />
+                    <controls:MarqueeTextBlock Text="{Binding DisplayName}" ToolTip.Tip="{Binding DisplayName}" />
+                </DockPanel>
             </DataTemplate>
         </Setter>
     </ControlTheme>

@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Đã lưu làm mẫu "{0}".</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Bạn có muốn xóa tệp này không?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Bạn có muốn loại mục này khỏi dự án không?</value>
   </data>
@@ -263,6 +260,21 @@ Bạn có thể tiếp tục chỉnh sửa khi việc này hoàn tất.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Đã đăng nhập</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Đã hủy đăng nhập</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Đăng nhập không thành công</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Hãy đóng tab này và quay lại Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Hãy quay lại Beutl và đăng nhập lại.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Chưa chọn tệp</value>
   </data>
@@ -421,11 +433,14 @@ Bạn có muốn khởi động lại ứng dụng không?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Đã liên kết với đầu vào của cảnh "{0}"</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Để thêm đầu vào, hãy nhấn + và nhấp vào một thuộc tính, hoặc chọn "Liên kết với đầu vào của cảnh" trong menu của thuộc tính.</value>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Chỉ thay đổi ở vị trí đặt cảnh này</value>
+  </data>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Thêm đầu vào bằng cách nhấp vào thuộc tính cần liên kết. Bạn cũng có thể chọn "Liên kết với đầu vào của cảnh" trong menu của thuộc tính.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Chọn một phần tử và nhấp vào các thuộc tính để tạo thành đầu vào. Nhấn Esc để hoàn tất.</value>
+    <value>Chọn các thuộc tính để tạo thành đầu vào: nhấp vào một phần tử trong bản xem trước hoặc một trường của phần tử đã chọn. Nhấn Esc để hoàn tất.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Chọn một phần tử và nhấp vào các thuộc tính cần kết nối với "{0}". Nhấn Esc để hoàn tất.</value>
@@ -514,9 +529,6 @@ Bạn có muốn khởi động lại ứng dụng không?</value>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>Phần tử đã chọn không kết xuất gì (0 × 0 px) nên không thể lưu thành ảnh.</value>
   </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>Đã hủy áp dụng vì cài đặt cảnh trở nên không hợp lệ trong khi tạm dừng phát.</value>
-  </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>Không thể xác thực ở đây; script chưa được kiểm tra.</value>
   </data>
@@ -587,6 +599,9 @@ Bạn vẫn có thể mở các bản sao cục bộ.</value>
   </data>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Một phần của phần tử này không thể tải nên nó chỉ đọc. Các chỉnh sửa của nó không được lưu cho đến khi có kiểu còn thiếu hoặc đối tượng không khả dụng được gỡ bỏ.</value>
+  </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Văn bản này do một biểu thức tạo ra nên không thể sửa trong bản xem trước.</value>
   </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Cây nút từ Beutl 1.x chưa được di chuyển</value>

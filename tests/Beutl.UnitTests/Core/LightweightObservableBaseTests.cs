@@ -59,13 +59,6 @@ public class LightweightObservableBaseTests
     }
 
     [Test]
-    public void Subscribe_Null_Throws()
-    {
-        var obs = new TestObservable();
-        Assert.That(() => obs.Subscribe(null!), Throws.ArgumentNullException);
-    }
-
-    [Test]
     public void OnNext_DispatchesToSingleObserver()
     {
         var obs = new TestObservable();

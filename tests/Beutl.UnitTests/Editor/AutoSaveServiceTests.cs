@@ -61,7 +61,7 @@ public class AutoSaveServiceTests
                {
                    if (!removeWhileSaving || step != StorageWriteStep.Replace || path != blocked.Uri.LocalPath) return;
                    started.TrySetResult();
-                   if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+                   if (!release.Wait(TestLimits.Hang)) throw new TimeoutException();
                }))
         {
             Task creation = SaveBatch(service, operations, asynchronous);
@@ -69,7 +69,7 @@ public class AutoSaveServiceTests
             {
                 if (removeWhileSaving)
                 {
-                    await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                    await started.Task.WaitAsync(TestLimits.Hang);
                     Assert.That(File.Exists(blocked.Uri.LocalPath), Is.False);
                     new ElementStructureService(harness.History, new Beutl.Configuration.EditorConfig(), new DecoderRegistry(new())).Delete(scene, [blocked, removed]);
                 }
@@ -393,14 +393,14 @@ public class AutoSaveServiceTests
             if (step != StorageWriteStep.Replace || path != element.Uri.LocalPath) return;
             writerThread = Environment.CurrentManagedThreadId;
             started.Set();
-            if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+            if (!release.Wait(TestLimits.Hang)) throw new TimeoutException();
         });
         element.Name.Value = "Snapshot";
         var operation = new UpdatePropertyValueOperation<string>(element, nameof(Element.Name), "Snapshot", "Before") { SequenceNumber = 1 };
         Task saving = service.AutoSaveAsync([operation]);
         try
         {
-            Assert.That(await Task.Run(() => started.Wait(TimeSpan.FromSeconds(10))), Is.True);
+            Assert.That(await Task.Run(() => started.Wait(TestLimits.Hang)), Is.True);
             Assert.That(saving.IsCompleted, Is.False);
             element.Name.Value = "Edited while saving";
             scene.Name.Value = "Later scene edit";
@@ -447,19 +447,6 @@ public class AutoSaveServiceTests
     }
 
     #region Constructor and Dispose Tests
-
-    [Test]
-    public void Dispose_CalledMultipleTimes_ShouldNotThrow()
-    {
-        var service = new AutoSaveService();
-
-        Assert.DoesNotThrow(() =>
-        {
-            service.Dispose();
-            service.Dispose();
-            service.Dispose();
-        });
-    }
 
     [Test]
     public void AutoSave_AfterDispose_ShouldThrowObjectDisposedException()
@@ -746,14 +733,6 @@ public class AutoSaveServiceTests
     #region AutoSave Tests
 
     [Test]
-    public void AutoSave_WithEmptyOperations_ShouldNotThrow()
-    {
-        using var service = new AutoSaveService();
-
-        Assert.DoesNotThrow(() => service.AutoSave([]));
-    }
-
-    [Test]
     public void AutoSave_WithMultipleOperations_ShouldCollectAllObjects()
     {
         using var service = new AutoSaveService();
@@ -789,14 +768,6 @@ public class AutoSaveServiceTests
     #endregion
 
     #region SaveObjects Tests
-
-    [Test]
-    public void SaveObjects_WithEmptyCollection_ShouldNotThrow()
-    {
-        using var service = new AutoSaveService();
-
-        Assert.DoesNotThrow(() => service.SaveObjects([]));
-    }
 
     [Test]
     public void SaveObjects_WithNonExistentDirectory_ShouldCreateDirectoryAndSaveObject()

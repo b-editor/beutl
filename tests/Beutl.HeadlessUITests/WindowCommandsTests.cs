@@ -16,9 +16,10 @@ using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.ColorScopesTab;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.DockLayoutTab.ViewModels;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -32,6 +33,7 @@ using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Beutl.ViewModels.Dialogs;
 using Beutl.ViewModels.Dock;
 using Beutl.Views;
 using Beutl.Views.Dialogs;
@@ -106,7 +108,7 @@ public sealed class WindowCommandsTests
         {
             PaletteId = "timeline.selectAll"
         },
-        new("Scene Settings", Nothing, editor => editor.FindToolTab<SceneSettingsTabViewModel>() is not null)
+        new("Scene Settings", AddSelectedClip, editor => editor.FindToolTab<ElementPropertyTabViewModel>()?.ScenePanel.Value is not null)
         {
             Entry = () => [Strings.Scene, Strings.SceneSettings], PaletteId = "MenuBar.ShowSceneSettings"
         },
@@ -653,6 +655,31 @@ public sealed class WindowCommandsTests
         Assert.That(windows.Project.Items.OfType<Scene>().Select(item => item.Children.Count), Is.EqualTo(new[] { 0, 0, 0 }));
     }
 
+    // An agent can add to the scene, or turn to another one, while the picker is open. The panel is gone in either case.
+    [AvaloniaTest]
+    public async Task The_button_of_the_scene_panel_imports_while_its_window_shows_the_scene([Values] bool switched)
+    {
+        await using ShownWindows windows = await ShownWindows.CreateAsync();
+        EditViewModel editor = EditorOf(Main);
+        Scene third = AddScene(windows.Project, "third");
+        IStorageFile picture = PickedFile(CreatePicture(windows.Project));
+        var picked = new TaskCompletionSource<IReadOnlyList<IStorageFile>>();
+        windows.MainStorage.Setup(storage => storage.OpenFilePickerAsync(It.IsAny<FilePickerOpenOptions>())).Returns(picked.Task);
+
+        HeadlessTestHelpers.Click(windows.MainView.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "importButton"));
+        if (switched)
+            TestShell.Editor.ActivateTabItem(third);
+        else
+            await AddSelectedClip(editor);
+        HeadlessTestHelpers.Settle();
+        Assert.That(windows.MainView.GetVisualDescendants().OfType<ScenePanelView>().Any(panel => panel.DataContext is ScenePanelViewModel shown
+            && ReferenceEquals(shown, editor.FindToolTab<ElementPropertyTabViewModel>()!.ScenePanel.Value)), Is.False);
+        picked.SetResult([picture]);
+        await HeadlessTestHelpers.WaitUntilAsync(() => Mock.Get(picture).Invocations.Any(call => call.Method.Name == nameof(IDisposable.Dispose)));
+
+        Assert.That((editor.Scene.Children.Count, third.Children.Count), Is.EqualTo((switched ? 0 : 2, 0)));
+    }
+
     [AvaloniaTest]
     public async Task Export_Subtitles_asks_on_its_window_and_writes_the_scene_there()
     {
@@ -681,10 +708,12 @@ public sealed class WindowCommandsTests
     {
         await using ShownWindows windows = await ShownWindows.CreateAsync();
         Scene main = EditorOf(Main).Scene;
+        main.FrameSize.Value = new(480, 640);
 
         Task creation = RunAsync(Entry(windows.Second.Commands, Strings.Scene, Strings.CreateNewSceneMenu));
         CreateNewScene newScene = await DialogOnAsync<CreateNewScene>(windows.SecondWindow);
         Assert.That(DialogsOn(windows.MainWindow), Is.Empty);
+        Assert.That(((CreateNewSceneViewModel)newScene.DataContext!).Size.Value, Is.EqualTo(new PixelSize(640, 480)));
         newScene.Hide();
         await creation;
 
@@ -761,14 +790,14 @@ public sealed class WindowCommandsTests
         await using TwoWindows windows = await TwoWindows.CreateAsync();
 
         (string Name, WeakReference Reference)[] parts = UseAndDispose(EditorOf(windows.Second));
-        for (int i = 0; i < 50 && parts.Any(part => part.Reference.IsAlive); i++)
+        await TestLimits.UntilAsync(() =>
         {
             HeadlessTestHelpers.Settle();
-            await Task.Delay(20);
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
-        }
+            return !parts.Any(part => part.Reference.IsAlive);
+        }, 20);
 
         Assert.That(parts.Where(part => part.Reference.IsAlive).Select(part => part.Name), Is.Empty);
     }

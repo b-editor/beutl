@@ -9,7 +9,7 @@ using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Controls.Styling.Themes;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
-using Beutl.Editor.Components.LibraryTab.Views.LibraryViews;
+using Beutl.Editor.Components.LibraryTab.Views;
 using Beutl.Editor.Components.LibraryThumbnails;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
@@ -41,7 +41,7 @@ public class LibraryThumbnailCaptureTests
         ?? Path.Combine(Path.GetTempPath(), "beutl-library-thumbnail-captures");
 
     [AvaloniaTest]
-    public async Task Capture_the_library_galleries_and_pickers_on_the_projects_content()
+    public async Task Capture_the_library_tabs_and_pickers_on_the_projects_content()
     {
         TestGpu.RequireAnyDevice();
         await TestReset.ResetShellAsync();
@@ -53,8 +53,8 @@ public class LibraryThumbnailCaptureTests
         HeadlessTestHelpers.Settle();
 
         using var library = new LibraryTabViewModel(editor);
-        await CaptureGalleryAsync(library, KnownLibraryItemFormats.FilterEffect, "library-effects");
-        await CaptureGalleryAsync(library, KnownLibraryItemFormats.ClipTransition, "library-transitions");
+        await CaptureTabAsync(library, LibraryKind.Effects, "library-effects");
+        await CaptureTabAsync(library, LibraryKind.Transitions, "library-transitions");
 
         var objectServices = new Services(title, editor.GetRequiredService<IEditorClock>());
         await CapturePickerAsync(
@@ -117,13 +117,14 @@ public class LibraryThumbnailCaptureTests
         return (titleElement, second);
     }
 
-    private static async Task CaptureGalleryAsync(LibraryTabViewModel library, string format, string name)
+    private static async Task CaptureTabAsync(LibraryTabViewModel library, LibraryKind kind, string name)
     {
+        library.SelectedKind.Value = kind;
         var window = new Window
         {
             Width = 380,
             Height = 720,
-            Content = new LibraryGalleryView(format) { DataContext = library, Margin = new AvaThickness(8) },
+            Content = new LibraryTabView { DataContext = library },
         };
         window.Show();
         await WaitForStillsAsync(window);
@@ -145,11 +146,12 @@ public class LibraryThumbnailCaptureTests
     {
         try
         {
-            await HeadlessTestHelpers.WaitUntilAsync(() => picker.Items.Count > 0, TimeSpan.FromSeconds(10));
+            await HeadlessTestHelpers.WaitUntilAsync(() => picker.Items.Count > 0, TestLimits.Hang);
             var presenter = new LibraryItemPickerFlyoutPresenter
             {
                 Items = picker.Items,
-                Categories = picker.Categories,
+                HasSections = picker.HasSections,
+                HasPictures = picker.HasPictures,
                 CanShowTiles = picker.HasThumbnails,
                 ShowTiles = true,
                 ShowReferencesTab = picker.HasReferencesTab,
@@ -213,7 +215,7 @@ public class LibraryThumbnailCaptureTests
                 HeadlessTestHelpers.Render();
                 return (thumbnail.FrameIndex - start + 48) % 48 >= 12;
             },
-            TimeSpan.FromSeconds(10),
+            TestLimits.Hang,
             "The thumbnail did not play.");
     }
 

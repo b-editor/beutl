@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Se guardó como la plantilla «{0}».</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>¿Quieres eliminar este archivo?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>¿Quieres excluir este elemento del proyecto?</value>
   </data>
@@ -263,6 +260,21 @@ Podrás seguir editando cuando termine.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>El inicio de sesión ha dejado de ser válido. Vuelve a iniciar sesión.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Sesión iniciada</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Inicio de sesión cancelado</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>No se pudo iniciar sesión</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Cierra esta pestaña y vuelve a Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Vuelve a Beutl e inicia sesión de nuevo.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>No se seleccionó ningún archivo</value>
   </data>
@@ -421,11 +433,14 @@ Podrás seguir editando cuando termine.</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Vinculado a la entrada de la escena «{0}»</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Para añadir una entrada, pulsa + y haz clic en una propiedad, o elige «Vincular a una entrada de la escena» en el menú de una propiedad.</value>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Cambiado solo en esta colocación de la escena</value>
+  </data>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Añade una entrada haciendo clic en la propiedad que se vinculará a ella. También puedes usar «Vincular a una entrada de la escena» en el menú de una propiedad.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Selecciona un elemento y haz clic en las propiedades que quieras convertir en entradas. Pulsa Esc para terminar.</value>
+    <value>Elige las propiedades que quieras convertir en entradas: haz clic en un elemento de la vista previa o en un campo del elemento seleccionado. Pulsa Esc para terminar.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Selecciona un elemento y haz clic en las propiedades que quieras conectar a «{0}». Pulsa Esc para terminar.</value>
@@ -514,9 +529,6 @@ Podrás seguir editando cuando termine.</value>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>El elemento seleccionado no renderiza nada (0 × 0 px), por lo que no se puede guardar como imagen.</value>
   </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>Se canceló la aplicación porque la configuración de la escena se volvió no válida al pausar la reproducción.</value>
-  </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>La validación no está disponible aquí; el script no se comprobó.</value>
   </data>
@@ -586,6 +598,9 @@ Se capturaron {1} fotogramas (se descartaron {2}).</value>
   </data>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Una parte de este elemento no se pudo cargar, por lo que es de solo lectura. Sus cambios no se guardan hasta que el tipo que falta esté disponible o se quite el objeto no disponible.</value>
+  </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Una expresión proporciona este texto, por lo que no se puede editar en la vista previa.</value>
   </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Los árboles de nodos de Beutl 1.x no se migraron</value>

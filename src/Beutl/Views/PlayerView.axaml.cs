@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -13,6 +14,7 @@ using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PathEditorTab.ViewModels;
 using Beutl.Editor.Components.PathEditorTab.Views;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -69,14 +71,30 @@ public partial class PlayerView : UserControl
                 vm.FrameMatrix.Value *= BtlMatrix.CreateTranslation((float)delta.X, (float)delta.Y);
         };
         SetupFrameOnlyInput();
+        SetupTurnPlaybackInput();
         SetupMarkerPins();
+        SetupMotionPath();
+        SetupSceneInputs();
+        SetupAgentMarks();
+        SetupSelectionBar();
+        SetupTextEditing();
         framePanel.PointerPressed += OnFramePointerPressed;
         framePanel.PointerReleased += OnFramePointerReleased;
         framePanel.PointerMoved += OnFramePointerMoved;
         framePanel.PointerCaptureLost += OnFramePointerCaptureLost;
         framePanel.AddHandler(PointerWheelChangedEvent, OnFramePointerWheelChanged, RoutingStrategies.Tunnel);
         framePanel.AddHandler(PointerTouchPadGestureMagnifyEvent, OnFrameMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(framePanel, (_, e) =>
+        {
+            if (DataContext is not PlayerViewModel player) return;
+            if (player.FrameMatrix.Value != BtlMatrix.Identity)
+                player.RequestPreviewZoom(PreviewZoomAction.Fit);
+            else if (ScreenZoom is { } zoom)
+                ZoomFrameAt(player, (float)(1 / zoom), e.GetPosition(framePanel));
+            e.Handled = true;
+        });
         SetupPointPicking();
+        SetupSubjectPicking();
 
         framePanel.Focusable = true;
         framePanel.KeyDown += OnFrameKeyDown;
@@ -233,25 +251,21 @@ public partial class PlayerView : UserControl
         _hdrSourceSizeSubscription = null;
     }
 
-    // The layers above the preview take the image's size. The current bounds arrive on subscribing.
+    // The layers above and below the preview take the image's size and place. In the middle like it, rounding could put them 1 px
+    // beside it. The current bounds arrive on subscribing.
     private void SubscribeImageBounds()
     {
         _boundsSubscription?.Dispose();
         _boundsSubscription = image.GetObservable(BoundsProperty)
             .Subscribe(bounds =>
             {
-                imageBackground.Width = bounds.Width;
-                imageBackground.Height = bounds.Height;
-                guideOverlay.Width = bounds.Width;
-                guideOverlay.Height = bounds.Height;
-                pathEditorView.Width = bounds.Width;
-                pathEditorView.Height = bounds.Height;
-                transformHandlesOverlay.Width = bounds.Width;
-                transformHandlesOverlay.Height = bounds.Height;
-                markerOverlay.Width = bounds.Width;
-                markerOverlay.Height = bounds.Height;
-                noteOverlay.Width = bounds.Width;
-                noteOverlay.Height = bounds.Height;
+                foreach (Control layer in (Control[])[imageBackground, editingOverlays])
+                {
+                    layer.Margin = new Avalonia.Thickness(bounds.X, bounds.Y, 0, 0);
+                    layer.Width = bounds.Width;
+                    layer.Height = bounds.Height;
+                }
+
                 UpdateViewportScale();
                 UpdateFrameRects();
             });
@@ -409,6 +423,15 @@ public partial class PlayerView : UserControl
                 .DisposeWith(_disposables);
 
             SubscribeTransformOverlay(vm);
+            SubscribeSelectionBar(vm);
+            SubscribeGradient(vm);
+            SubscribeMotionPath(vm);
+            SubscribeSceneInputs(vm);
+            SubscribeSubjectPicking(vm);
+            SubscribeAgentMarks(vm);
+            SubscribeTurnPlayback(vm);
+            SubscribeArrivals(vm);
+            SubscribeNewTexts(vm);
             vm.OverlayDrawableResolver = ResolveOverlayDrawable;
             Disposable.Create(() => vm.OverlayDrawableResolver = null).DisposeWith(_disposables);
             SubscribeFrameOnlyView(vm);
@@ -433,43 +456,57 @@ public partial class PlayerView : UserControl
                 guideOverlay.Zoom = matrix.M11;
                 markerOverlay.Zoom = matrix.M11;
                 noteOverlay.Zoom = matrix.M11;
+                gradientOverlay.Zoom = matrix.M11;
+                motionPathOverlay.Zoom = matrix.M11;
+                textEditOverlay.Zoom = matrix.M11;
                 UpdateFrameOutline(matrix.M11);
                 UpdateZoomDisplay();
                 UpdateFrameRects();
+                UpdateSelectionBar();
+                ShowTextEdit();
+                PlaceInputOverlay();
+                PlaceAgentMarks();
+                PlaceSubjectOverlay();
             })
             .DisposeWith(_disposables);
     }
 
     private void SubscribeCursor(PlayerViewModel vm)
     {
-        var picking = vm.PointPick.CombineLatest(vm.PuppetPlacementEffect, vm.ShownEditingStage, vm.IsFrameOnlyView,
-            static (point, effect, stage, frameOnly) => (point, effect, stage, frameOnly));
-        var marks = vm.IsCropMode.CombineLatest(vm.IsNoteMode, static (crop, note) => crop || note);
-        vm.IsHandMode.CombineLatest(marks, vm.IsCameraMode, picking)
+        var picking = vm.PointPick.CombineLatest(vm.PuppetPlacementEffect, vm.ShownEditingStage, vm.IsFrameOnlyView, vm.SubjectPicking,
+            static (point, effect, stage, frameOnly, subjects) => (point, effect, stage, frameOnly, subjects));
+        // While inputs are added, a click does the same with these tools as with any other.
+        var marks = vm.IsCropMode.CombineLatest(vm.IsNoteMode, vm.IsCameraMode, vm.AddsSceneInputs,
+            static (crop, note, camera, adds) => (crop || note || camera) && !adds);
+        vm.IsHandMode.CombineLatest(marks, picking)
             .ObserveOnUIDispatcher()
             .Subscribe(t =>
             {
-                var (point, puppet, stage, frameOnly) = t.Fourth;
+                var (point, puppet, stage, frameOnly, subjects) = t.Third;
                 // The frame-only view takes no edits, and its pointer is the plain arrow except while it pans.
                 if (frameOnly)
                 {
                     RevealMotion.SetIsShown(puppetPlacementHint, false);
+                    RevealMotion.SetIsShown(subjectPickBar, false);
                     framePanel.Cursor = null;
                     return;
                 }
 
-                RevealMotion.SetIsShown(puppetPlacementHint, puppet is not null || stage is not null);
-                if (puppet is not null)
+                RevealMotion.SetIsShown(puppetPlacementHint, subjects is null && (puppet is not null || stage is not null));
+                RevealMotion.SetIsShown(subjectPickBar, subjects is not null);
+                if (subjects is not null)
+                    subjectPickMessage.Text = GraphicsStrings.BackgroundRemoval_PickHint;
+                else if (puppet is not null)
                     puppetPlacementMessage.Text = ReferenceEquals(point?.LocalOwner, puppet)
                         ? GraphicsStrings.Puppet_PlacementHint
                         : GraphicsStrings.Puppet_PreparingPlacement;
                 else if (stage is not null)
                     puppetPlacementMessage.Text = stage.EditingStageHint;
-                if (point is not null || puppet is not null)
+                if (point is not null || puppet is not null || subjects is not null)
                     framePanel.Cursor = Cursors.Cross;
                 else if (t.First)
                     framePanel.Cursor = Cursors.Hand;
-                else if (t.Second || t.Third)
+                else if (t.Second)
                     framePanel.Cursor = Cursors.Cross;
                 else
                     framePanel.Cursor = null;
@@ -486,8 +523,15 @@ public partial class PlayerView : UserControl
             .Subscribe(visible =>
             {
                 transformHandlesOverlay.IsVisible = visible;
-                if (visible) UpdateTransformHandles();
-                else ClearTransformHandleOverlay();
+                if (visible)
+                {
+                    UpdateTransformHandles();
+                }
+                else
+                {
+                    EndTextEdit();
+                    ClearTransformHandleOverlay();
+                }
             })
             .DisposeWith(_disposables);
     }
@@ -500,6 +544,14 @@ public partial class PlayerView : UserControl
         if (!vm.AreEditingHandlesShown.Value)
         {
             ClearTransformHandleOverlay();
+            return;
+        }
+
+        // The handles are for one object. Several have boxes in their place.
+        IReadOnlyList<Element> selected = vm.SelectedElements;
+        if (selected.Count > 1)
+        {
+            UpdateSelectionBoxes(vm, selected);
             return;
         }
 
@@ -638,16 +690,28 @@ public partial class PlayerView : UserControl
     {
         if (snap is not { } s)
         {
-            ClearTransformHandleOverlay();
+            if (provider is null)
+                UpdateSelectionBoxes(vm, [element]);
+            else
+                ClearTransformHandleOverlay();
             return;
         }
 
+        transformHandlesOverlay.ShowSelectionBoxes([]);
         transformHandlesOverlay.Update(drawable, element, s.localBounds, s.userMatrix, s.pivotLocal, viewport);
+        transformHandlesOverlay.LineDirection = FindLineDirection(drawable, new CompositionContext(time));
         BtlMatrix? downstream = provider is FilterEffect effect and IEditingStageProvider
             ? vm.GetEditingGraphTransform(effect, time)
             : BtlMatrix.Identity;
         transformHandlesOverlay.UpdateEditingHandles(provider ?? drawable as IEditingHandleProvider, time, downstream);
+        vm.ShowSelection(vm.SelectedElements, drawable);
+        UpdateGradient();
     }
+
+    private static Orientation? FindLineDirection(BtlDrawable drawable, CompositionContext context)
+        => drawable is Beutl.Graphics.Shapes.TextBlock text && TextBoxes.FindLineLength(text, context) is { } length
+            ? ReferenceEquals(length, text.BoxHeight) ? Orientation.Vertical : Orientation.Horizontal
+            : null;
 
     // The render thread's answer, or fallback when it does not come within RenderThreadWait.
     private static T QueryRenderThread<T>(Func<T> query, T fallback)
@@ -721,6 +785,9 @@ public partial class PlayerView : UserControl
     {
         Interlocked.Increment(ref _transformHandleGeneration);
         transformHandlesOverlay.Clear();
+        transformHandlesOverlay.ShowSelectionBoxes([]);
+        (DataContext as PlayerViewModel)?.ShowSelection([], null);
+        UpdateGradient();
         InvalidateTransformHandleResource();
     }
 
@@ -841,6 +908,7 @@ public partial class PlayerView : UserControl
         {
             image.InvalidateVisual();
             UpdateTransformHandles();
+            UpdateTextEdit();
         });
     }
 

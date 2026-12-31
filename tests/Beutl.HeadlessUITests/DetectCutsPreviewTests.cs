@@ -22,7 +22,20 @@ namespace Beutl.HeadlessUITests;
 public class DetectCutsPreviewTests
 {
     [AvaloniaTest]
-    public async Task RendersCandidatesOnTheClip()
+    public Task SmartMagnify_resets_the_cut_range() => WithPreview(SmartMagnify.CheckAnalysisReset);
+
+    [AvaloniaTest]
+    public Task RendersCandidatesOnTheClip() => WithPreview((view, _) =>
+    {
+        Assert.That(view.FindControl<Button>("ApplyButton")!.IsEffectivelyEnabled, Is.True);
+        Assert.That(view.FindControl<ComboBox>("Mode")!.ItemCount, Is.EqualTo(2));
+        Assert.That(view.FindControl<NumericUpDown>("Threshold"), Is.Not.Null);
+        Assert.That(view.FindControl<NumericUpDown>("Minimum"), Is.Not.Null);
+        Assert.That(view.FindControl<CutPreviewControl>("Preview"), Is.Not.Null);
+        HeadlessCapture.SaveIfRequested(view, string.Empty, "detect-cuts");
+    });
+
+    private static async Task WithPreview(Action<CutDetectionTabView, CutDetectionViewModel> check)
     {
         var (_, scene, editor) = await TestShell.OpenNewSceneAsync("detect-cuts-preview");
         string path = Path.Combine(TestShell.ProjectRoot(editor), "shots.testcuts");
@@ -59,12 +72,7 @@ public class DetectCutsPreviewTests
             try
             {
                 HeadlessTestHelpers.Render(30);
-                Assert.That(view.FindControl<Button>("ApplyButton")!.IsEffectivelyEnabled, Is.True);
-                Assert.That(view.FindControl<ComboBox>("Mode")!.ItemCount, Is.EqualTo(2));
-                Assert.That(view.FindControl<NumericUpDown>("Threshold"), Is.Not.Null);
-                Assert.That(view.FindControl<NumericUpDown>("Minimum"), Is.Not.Null);
-                Assert.That(view.FindControl<CutPreviewControl>("Preview"), Is.Not.Null);
-                HeadlessCapture.SaveIfRequested(view, string.Empty, "detect-cuts");
+                check(view, model);
             }
             finally
             {
@@ -121,14 +129,14 @@ public class DetectCutsPreviewTests
             {
                 if (step != StorageWriteStep.Replace || !target.EndsWith(written, StringComparison.Ordinal)
                     || !started.TrySetResult()) return;
-                if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+                if (!release.Wait(TestLimits.Hang)) throw new TimeoutException();
                 if (fail) throw new IOException("Injected save failure");
             });
 
             Task applying = tab.ApplyAsync();
             try
             {
-                Task first = await Task.WhenAny(started.Task, applying).WaitAsync(TimeSpan.FromSeconds(10));
+                Task first = await Task.WhenAny(started.Task, applying).WaitAsync(TestLimits.Hang);
                 Assert.That(first, Is.SameAs(started.Task), model.Status.Value);
                 await HeadlessTestHelpers.WaitUntilAsync(() => model.IsBusy.Value);
                 Assert.Multiple(() =>

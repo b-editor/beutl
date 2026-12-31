@@ -15,7 +15,7 @@ internal partial class DuckingSourceLayersEditor : UserControl, IFieldView
     void IFieldView.ShowAsField()
     {
         headerText.Margin = emptyMessage.Margin = default;
-        headerText[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("PropertyFieldNameForeground");
+        headerText[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFieldNameBrush");
         layers[!ThemeProperty] = new DynamicResourceExtension("PropertyFieldBorder");
         layers.ClearValue(Border.BorderBrushProperty);
         layers.ClearValue(Border.CornerRadiusProperty);

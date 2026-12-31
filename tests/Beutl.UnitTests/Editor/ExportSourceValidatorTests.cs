@@ -8,6 +8,10 @@ using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transitions;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Primitives;
+using Beutl.Graphics3D.Textures;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.Models;
@@ -1235,6 +1239,47 @@ public sealed class ExportSourceValidatorTests
         Assert.That(missing, Is.EqualTo(new[] { missingImage }));
     }
 
+    // The objects of a 3D scene and the parameters of a script are in lists.
+    [Test]
+    public void CollectRenderableSources_ReachesObjectsInLists()
+    {
+        var world = new Scene3D();
+        world.Objects.Add(new Group3D
+        {
+            Children =
+            {
+                new Cube3D { Material = { Value = new UnlitMaterial { ColorMap = { Value = new ImageTextureSource { Source = { Value = Image("material.png") } } } } } },
+            },
+        });
+        world.Objects.Add(new DrawableObject3D { Children = { Picture("board.png") } });
+        world.Objects.Add(new Extrusion3D { Children = { new DrawableGroup { Children = { Picture("logo.png") } } } });
+        world.Objects.Add(new DrawableObject3D { IsEnabled = { Value = false }, Children = { Picture("hidden.png") } });
+        var script = new CSharpScriptDrawable
+        {
+            Parameters =
+            {
+                new ImageScriptParameter { Value = { Value = Image("parameter.png") } },
+                new ImageScriptParameter { IsEnabled = { Value = false }, Value = { Value = Image("off.png") } },
+            },
+        };
+        var scene = new Scene(1920, 1080, string.Empty) { Uri = new Uri(Path.Combine(_root, "test.scene")) };
+        scene.Children.Add(ElementWith(_root, world));
+        scene.Children.Add(ElementWith(_root, script));
+
+        IReadOnlySet<string> sources = ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene);
+
+        Assert.That(sources.Select(Path.GetFileName), Is.EquivalentTo(new[] { "material.png", "board.png", "logo.png", "parameter.png", "off.png" }), "a script reads its parameters in any case");
+
+        SourceImage Picture(string name) => new() { Source = { Value = Image(name) } };
+
+        ImageSource Image(string name)
+        {
+            var source = new ImageSource();
+            source.ReadFrom(new Uri(Path.Combine(_root, name)));
+            return source;
+        }
+    }
+
     // A single-frame preflight is a point sample, not an empty half-open window. GetPreviousAndNextKeyFrame
     // makes a key active on the left-open span (previous key time, this key time], so at t=5s the middle
     // key b is sampled (b's span is (0s, 5s]); the point sample must keep b, not treat it as an empty range.
@@ -2145,6 +2190,116 @@ public sealed class ExportSourceValidatorTests
             ExportSourceValidator.CollectRenderableSources(scene, s_wholeScene));
 
         Assert.That(missing, Is.Empty);
+    }
+
+    // A frame reads what a placement gives to an input in place of the scene's own value, so only placements without one need the
+    // file of the scene.
+    [Test]
+    public void CollectRenderableSources_PlacementValueReplacesTheMediaOfTheScene()
+    {
+        string sceneFile = Path.Combine(_root, "scene.mov"), placedFile = Path.Combine(_root, "placed.mov");
+        (Scene inner, SceneInput input) = SceneWithVideoInput(VideoDrawable(sceneFile));
+        var root = new Scene();
+        SceneDrawable first = PlaceScene(root, inner, MediaTime.Zero, InputValue(input, VideoDrawable(placedFile)));
+        SceneDrawable second = PlaceScene(root, inner, MediaTime.FromSeconds(5));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Sources(root, 0, 4), Is.EqualTo(new[] { placedFile }));
+            Assert.That(Sources(root, 5, 4), Is.EqualTo(new[] { sceneFile }));
+            Assert.That(Sources(root, 0, 9), Is.EquivalentTo(new[] { sceneFile, placedFile }));
+            // What is packed with the project or gets a proxy is still both.
+            Assert.That(ProxySourceEnumerator.EnumerateFileSources(root.FindHierarchicalParent<Project>()!), Is.SupersetOf(new[] { sceneFile, placedFile }));
+            Assert.That(ProxySourceEnumerator.EnumerateVideoSources((Element)((IHierarchical)first).HierarchicalParent!)
+                .Select(source => source.Uri.LocalPath).Distinct(), Is.EquivalentTo(new[] { sceneFile, placedFile }));
+        });
+
+        second.InputValues.Add(InputValue(input, VideoDrawable(placedFile)));
+        Assert.That(Sources(root, 0, 9), Is.EqualTo(new[] { placedFile }));
+    }
+
+    // The keyframes of a placement's value count from the start of its element, whatever part of the scene it shows.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CollectRenderableSources_PlacementValueKeyFrames_FollowTheElement(bool hidesOffset)
+    {
+        string early = Path.Combine(_root, "early.mov"), late = Path.Combine(_root, "late.mov"), sceneFile = Path.Combine(_root, "scene.mov");
+        (Scene inner, SceneInput input) = SceneWithVideoInput(VideoDrawable(sceneFile));
+        inner.Start.Value = MediaTime.FromSeconds(3);
+        var holder = new SourceVideo();
+        var animation = new KeyFrameAnimation<VideoSource?>();
+        foreach ((double time, string path) in new[] { (1d, early), (3d, late) })
+            animation.KeyFrames.Add(new KeyFrame<VideoSource?> { KeyTime = { Value = MediaTime.FromSeconds(time) }, Value = { Value = MakeVideoSource(path) } });
+        ((IProperty)holder.Source).SetPropertyAnimation(animation);
+        var root = new Scene();
+        SceneDrawable placement = PlaceScene(root, inner, MediaTime.FromSeconds(10), InputValue(input, holder));
+        placement.OffsetPosition.Value = MediaTime.FromSeconds(1);
+        if (hidesOffset) placement.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(1)");
+
+        // Without a known offset every keyframe counts, but still not the file of the scene.
+        Assert.Multiple(() =>
+        {
+            Assert.That(Sources(root, 10, 1), Is.EquivalentTo(hidesOffset ? [early, late] : new[] { early }));
+            Assert.That(Sources(root, 12, 1), Is.EquivalentTo(hidesOffset ? [early, late] : new[] { late }));
+        });
+    }
+
+    // A placement in a placed scene can pass on what the outer placement gives.
+    [Test]
+    public void CollectRenderableSources_PlacementValueThatFollowsAnInput_TakesTheOuterPlacement()
+    {
+        string innerFile = Path.Combine(_root, "inner.mov"), middleFile = Path.Combine(_root, "middle.mov"), outerFile = Path.Combine(_root, "outer.mov");
+        (Scene inner, SceneInput innerInput) = SceneWithVideoInput(VideoDrawable(innerFile));
+        var middle = new Scene();
+        SourceVideo middleHolder = VideoDrawable(middleFile);
+        SceneInput middleInput = AddVideoInput(middle, middleHolder);
+        var passedOn = new SourceVideo { Source = { Expression = new ReferenceExpression<VideoSource?>(middleHolder.Id.Value, nameof(SourceVideo.Source)) } };
+        PlaceScene(middle, inner, MediaTime.Zero, InputValue(innerInput, passedOn));
+        var root = new Scene();
+        SceneDrawable placement = PlaceScene(root, middle, MediaTime.Zero);
+        Assert.That(Sources(root, 0, 4), Is.EqualTo(new[] { middleFile }));
+
+        placement.InputValues.Add(InputValue(middleInput, VideoDrawable(outerFile)));
+        Assert.That(Sources(root, 0, 4), Is.EqualTo(new[] { outerFile }));
+    }
+
+    private static string[] Sources(Scene scene, double start, double duration)
+        => [.. ExportSourceValidator.CollectRenderableSources(
+            scene, new TimeRange(MediaTime.FromSeconds(start), MediaTime.FromSeconds(duration)), true, false)];
+
+    // A scene whose only element shows the video of its input.
+    private (Scene Scene, SceneInput Input) SceneWithVideoInput(SourceVideo holder)
+    {
+        var scene = new Scene();
+        SceneInput input = AddVideoInput(scene, holder);
+        var follower = new SourceVideo { Source = { Expression = new ReferenceExpression<VideoSource?>(holder.Id.Value, nameof(SourceVideo.Source)) } };
+        scene.Children.Add(ElementWith(_root, follower, length: MediaTime.FromSeconds(20)));
+        return (scene, input);
+    }
+
+    private static SceneInput AddVideoInput(Scene scene, SourceVideo holder)
+    {
+        var input = new SceneInput { Holder = { Value = holder } };
+        input.PropertyNames.Add(nameof(SourceVideo.Source));
+        scene.Inputs.Add(input);
+        return input;
+    }
+
+    private static SceneInputValue InputValue(SceneInput input, SourceVideo holder)
+    {
+        var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = holder } };
+        value.PropertyNames.Add(nameof(SourceVideo.Source));
+        return value;
+    }
+
+    private SceneDrawable PlaceScene(Scene outer, Scene inner, MediaTime start, params SceneInputValue[] values)
+    {
+        var placement = new SceneDrawable();
+        outer.Children.Add(ElementWith(_root, placement, start, MediaTime.FromSeconds(4)));
+        placement.ReferencedScene.Expression = SceneReferenceTestHelper.Create(outer, inner);
+        foreach (SceneInputValue value in values)
+            placement.InputValues.Add(value);
+        return placement;
     }
 
     private static SourceSound SoundDrawable(string sourcePath)

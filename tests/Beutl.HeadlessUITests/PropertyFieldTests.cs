@@ -12,6 +12,7 @@ using Avalonia.VisualTree;
 using Beutl.Animation.Easings;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Language;
+using Beutl.Media.Mattes;
 using Beutl.Testing.Headless;
 using FluentAvalonia.Styling;
 using FluentIcons.Avalonia.Fluent;
@@ -112,6 +113,24 @@ public sealed class PropertyFieldTests
         }
     }
 
+    // More lines leave it beside the first one.
+    [AvaloniaTest]
+    public void The_button_of_a_text_is_in_the_middle_of_its_only_line([Values("Title", "タイトル")] string text, [Values] bool isCode)
+    {
+        var button = new Border { Width = 24, Height = 24 };
+        var editor = new StringEditor { Header = "Text", Text = text, EditorStyle = PropertyEditorStyle.Field, Classes = { "multiline" }, MenuContent = button };
+        editor.Classes.Set("code", isCode);
+        using var host = new FieldHost(editor, 300);
+        double top = Top();
+        Assert.That(top, Is.EqualTo((editor.Bounds.Height - 24) / 2).Within(0.5));
+
+        editor.Text = $"{text}\n{text}\n{text}";
+        HeadlessTestHelpers.Render(3);
+        Assert.That(Top(), Is.EqualTo(top).Within(3));
+
+        double Top() => button.TranslatePoint(default, editor)!.Value.Y;
+    }
+
     [AvaloniaTest]
     public void A_text_stands_for_values_that_differ_until_the_field_is_edited()
     {
@@ -126,6 +145,30 @@ public sealed class PropertyFieldTests
         Assert.That((box.Opacity, IsMixedShown()), Is.EqualTo((1d, false)));
 
         bool IsMixedShown() => editor.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Mixed" && text.IsVisible);
+    }
+
+    // The value of the field is that of the first one, which the others may not have.
+    [AvaloniaTest]
+    public void A_switch_gives_things_that_differ_the_value_of_the_first_one_too()
+    {
+        var editor = new BackgroundRemovalAccuracyEditor { Header = "Accuracy", Value = BackgroundRemovalAccuracy.Standard };
+        PropertyFieldPanel.SetMixedText(editor, "Mixed");
+        var chosen = new List<BackgroundRemovalAccuracy>();
+        editor.ValueConfirmed += (_, e) =>
+        {
+            chosen.Add(((PropertyEditorValueChangedEventArgs<BackgroundRemovalAccuracy>)e).NewValue);
+            PropertyFieldPanel.SetMixedText(editor, null);
+        };
+        using var host = new FieldHost(editor, 300);
+        TabStrip words = editor.GetVisualDescendants().OfType<TabStrip>().Single();
+        int before = words.SelectedIndex;
+
+        words.SelectedIndex = 0;
+        words.SelectedIndex = 1;
+        words.SelectedIndex = 1;
+
+        Assert.That(before, Is.EqualTo(-1));
+        Assert.That(chosen, Is.EqualTo(new[] { BackgroundRemovalAccuracy.Standard, BackgroundRemovalAccuracy.High }));
     }
 
     [AvaloniaTest]
@@ -389,7 +432,7 @@ public sealed class PropertyFieldTests
         DataValidationErrors.SetErrors(box, ["What is wrong."]);
         HeadlessTestHelpers.Render(2);
         Assert.That(Text(box, "What is wrong.").IsEffectivelyVisible, Is.True);
-        Assert.That(ColorOf(input.Foreground), Is.EqualTo(ColorOf((IBrush)box.FindResource(box.ActualThemeVariant, "SystemFillColorCriticalBrush")!)));
+        Assert.That(ColorOf(input.Foreground), Is.EqualTo(ColorOf((IBrush)box.FindResource(box.ActualThemeVariant, "ErrorBrush")!)));
     }
 
     // A text box has a light fill with dark text there, where a field has no fill.

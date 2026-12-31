@@ -39,7 +39,7 @@ public class BufferedPlayerReadAheadTests
         {
             player.Start(PlaybackRange.From(
                 MediaTime.Zero, editor.Scene.Start.Value, editor.Scene.Duration.Value, editor.Player.GetFrameRate()));
-            await WaitUntilAsync(() => player.QueuedFrames >= BudgetFrames, TimeSpan.FromSeconds(20));
+            await WaitUntilAsync(() => player.QueuedFrames >= BudgetFrames, TestLimits.Hang);
 
             // Nothing consumes the queue, so a producer that ignored the budget would keep rendering.
             await Task.Delay(TimeSpan.FromMilliseconds(500));
@@ -48,14 +48,14 @@ public class BufferedPlayerReadAheadTests
             // A consumed frame makes room for one more, and no further.
             Assert.That(player.TryDequeue(out BufferedPlayer.Frame frame), Is.True);
             frame.Bitmap.Dispose();
-            await WaitUntilAsync(() => player.QueuedFrames == BudgetFrames, TimeSpan.FromSeconds(10));
+            await WaitUntilAsync(() => player.QueuedFrames == BudgetFrames, TestLimits.Hang);
             await Task.Delay(TimeSpan.FromMilliseconds(300));
             Assert.That(player.QueuedFrames, Is.EqualTo(BudgetFrames));
         }
         finally
         {
             isPlaying.Value = false;
-            await WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(10));
+            await WaitUntilAsync(() => player.ProducerStopped, TestLimits.Hang);
         }
     }
 
@@ -104,7 +104,7 @@ public class BufferedPlayerReadAheadTests
         {
             player.Start(PlaybackRange.From(
                 MediaTime.Zero, editor.Scene.Start.Value, editor.Scene.Duration.Value, editor.Player.GetFrameRate()));
-            await WaitUntilAsync(() => player.QueuedFrames >= expected, TimeSpan.FromSeconds(20));
+            await WaitUntilAsync(() => player.QueuedFrames >= expected, TestLimits.Hang);
 
             await Task.Delay(TimeSpan.FromMilliseconds(500));
             Assert.That(player.QueuedFrames, Is.EqualTo(expected));
@@ -112,7 +112,7 @@ public class BufferedPlayerReadAheadTests
         finally
         {
             isPlaying.Value = false;
-            await WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(10));
+            await WaitUntilAsync(() => player.ProducerStopped, TestLimits.Hang);
         }
     }
 
@@ -128,7 +128,7 @@ public class BufferedPlayerReadAheadTests
         HeadlessTestHelpers.Settle();
 
         // Let the preview render queued by opening the scene finish before the producer takes the render thread.
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         RenderThread.Dispatcher.Invoke(static () => { }, ct: timeout.Token);
         HeadlessTestHelpers.Settle();
         return (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;

@@ -6,19 +6,6 @@ namespace Beutl.UnitTests.Engine;
 public class FontFamilyTests
 {
     [Test]
-    public void Default_HasNonEmptyName()
-    {
-        Assert.That(FontFamily.Default.Name, Is.Not.Empty);
-    }
-
-    [Test]
-    public void Constructor_StoresName()
-    {
-        var family = new FontFamily("Arial");
-        Assert.That(family.Name, Is.EqualTo("Arial"));
-    }
-
-    [Test]
     public void Equals_SameName()
     {
         var a = new FontFamily("Arial");

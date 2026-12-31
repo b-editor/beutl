@@ -77,6 +77,8 @@ internal sealed class ContextMenuEntry
         _ => null
     };
 
+    public static ContextMenuEntry CreateSeparator() => new(new Separator(), ContextMenuEntryKind.Separator, []);
+
     public static bool IsTracked(AvaloniaProperty property) =>
         property == Visual.IsVisibleProperty
         || property == InputElement.IsEffectivelyEnabledProperty
@@ -117,7 +119,7 @@ internal sealed class ContextMenuEntry
         }
 
         if (entries.Count > 0 && flyout.SecondaryCommands.Count > 0)
-            entries.Add(new ContextMenuEntry(new Separator(), ContextMenuEntryKind.Separator, []));
+            entries.Add(CreateSeparator());
 
         foreach (IFACommandBarElement command in flyout.SecondaryCommands)
         {

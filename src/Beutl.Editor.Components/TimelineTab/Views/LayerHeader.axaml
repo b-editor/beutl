@@ -44,7 +44,7 @@
                 PointerReleased="Border_PointerReleased">
             <Border.Styles>
                 <Style Selector="Border#border:pointerover">
-                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
                 </Style>
             </Border.Styles>
             <Border.ContextFlyout>
@@ -170,6 +170,13 @@
                  InputMethod.IsInputMethodEnabled="True"
                  LostFocus="NameTextBox_LostFocus"
                  Text="{Binding Name.Value, Mode=OneWay}">
+            <TextBox.Resources>
+                <ResourceDictionary>
+                    <ResourceDictionary.MergedDictionaries>
+                        <ResourceInclude Source="/TimelineTab/Resources/TimelineLayerNameForeground.axaml" />
+                    </ResourceDictionary.MergedDictionaries>
+                </ResourceDictionary>
+            </TextBox.Resources>
             <TextBox.Styles>
                 <Style Selector="TextBox.in-group">
                     <Setter Property="Foreground" Value="{DynamicResource TimelineGroupLayerForeground}" />

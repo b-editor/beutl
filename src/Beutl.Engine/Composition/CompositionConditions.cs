@@ -61,6 +61,9 @@ public sealed record CompositionConditions
     internal bool Disables(EngineObject obj)
         => ReferenceEquals(BypassedFilterEffect, obj) || DisabledObjects is { Count: > 0 } objects && objects.Contains(obj);
 
+    // What stands in for objects of the evaluated scene, where expressions refer to them.
+    internal ObjectSubstitution? Substitution { get; init; }
+
     /// <summary>Filter effects that leave out their per-pixel color stages in this evaluation.</summary>
     /// <remarks>
     /// An editor reads the colors an effect receives from a frame where the effects after it change no colors, while

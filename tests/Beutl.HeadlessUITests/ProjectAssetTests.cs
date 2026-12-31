@@ -9,6 +9,8 @@ using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.FileBrowserTab.Views;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
+using Beutl.Editor.Html;
+using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Models;
@@ -22,6 +24,7 @@ using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
 using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using SkiaSharp;
 
@@ -510,6 +513,66 @@ public sealed class ProjectAssetTests
     }
 
     [AvaloniaTest]
+    public async Task Reloading_an_html_composition_that_moves_the_page_keeps_asset_cleanup_available()
+    {
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("Asset HTML page move", 640, 360);
+        string file = Path.Combine(TestShell.ProjectRoot(editor), "film.html");
+        File.WriteAllText(file, """
+            <div data-composition-id="main" data-duration="20" data-width="640" data-height="360">
+              <section id="next" class="clip" data-start="5" data-duration="2" data-track-index="2">next</section>
+              <section id="title" class="clip" data-start="1" data-duration="2" data-track-index="1">title</section>
+            </div>
+            """);
+        string unused = MakeImage(Path.Combine(new ProjectAssetPaths(project).Resources, "unused.png"), SKColors.Green);
+        editor.Scene.Duration.Value = MediaTime.FromSeconds(20);
+        await editor.GetRequiredService<SceneFileImporter>().AddAsync(editor.Scene, [file], MediaTime.Zero, 0);
+        HeadlessTestHelpers.Settle();
+        editor.HtmlCompositions!.ReconcileAll();
+        Element At(string name) => scene.Children.Single(e => e.Name.Value == name);
+        At("film").ZIndex.Value = 3;
+        At("title").ZIndex.Value = 1;
+        At("next").ZIndex.Value = 2;
+        var baseElement = new Element
+        {
+            Name = { Value = "base" },
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(20) },
+            ZIndex = { Value = 0 }
+        };
+        baseElement.Objects.Add(new Beutl.Graphics.Shapes.EllipseShape());
+        scene.AddChild(baseElement, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+        var late = new Element
+        {
+            Name = { Value = "late" },
+            Start = { Value = MediaTime.FromSeconds(8) },
+            Length = { Value = MediaTime.FromSeconds(1) },
+            ZIndex = { Value = 1 }
+        };
+        late.Objects.Add(new Beutl.Graphics.Shapes.EllipseShape());
+        scene.AddChild(late, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+        editor.HtmlCompositions!.Flush();
+        editor.HistoryManager.Commit("Set up the HTML composition");
+        int undoCount = editor.HistoryManager.UndoCount;
+        Assert.That((At("film").ZIndex.Value, At("title").ZIndex.Value, At("next").ZIndex.Value), Is.EqualTo((3, 1, 2)));
+
+        File.WriteAllText(file, File.ReadAllText(file).Replace(
+            "id=\"title\" class=\"clip\" data-start=\"1\"", "id=\"title\" class=\"clip\" data-start=\"7\""));
+        editor.HtmlCompositions!.Reconcile(file);
+
+        Assert.That(At("film").ZIndex.Value, Is.EqualTo(4));
+        Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
+        ProjectAssetPreview preview = await Assets.PreviewAsync(project, CancellationToken.None);
+        Assert.That(preview.CleanupIssue, Is.Null);
+        Assert.That(preview.Unused.Single(item => item.Path == unused).CanApply(ProjectAssetAction.Quarantine), Is.True);
+
+        Assert.That(editor.HistoryManager.Undo(), Is.True);
+        Assert.That(At("film").ZIndex.Value, Is.EqualTo(3));
+        ProjectAssetPreview afterUndo = await Assets.PreviewAsync(project, CancellationToken.None);
+        Assert.That(afterUndo.CleanupIssue, Is.Null);
+        Assert.That(afterUndo.Unused.Single(item => item.Path == unused).CanApply(ProjectAssetAction.Quarantine), Is.True);
+    }
+
+    [AvaloniaTest]
     public async Task Cleanup_rechecks_usage_and_can_restore_the_original_path_after_reopening()
     {
         (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("Asset cleanup");
@@ -631,10 +694,10 @@ public sealed class ProjectAssetTests
             Assert.That(files.IsProjectAssetsView.Value, Is.False);
             Assert.That(files.ShowLocalBrowser.Value, Is.True);
 
-            var button = browser.FindControl<Button>("StorageLocationsButton")!;
+            var button = browser.FindControl<Button>("MenuButton")!;
             Assert.That(button.IsEffectivelyVisible, Is.True);
             HeadlessTestHelpers.Click(button, move: true);
-            var menu = (FAMenuFlyout)button.Flyout!;
+            FAMenuFlyout menu = browser.OpenedMenu!;
             Assert.That(menu.IsOpen, Is.True);
             HeadlessTestHelpers.Click(menu.Items.OfType<FAMenuFlyoutItem>()
                 .Single(item => item.Text == ProjectAssetsStrings.MenuLabel), move: true);

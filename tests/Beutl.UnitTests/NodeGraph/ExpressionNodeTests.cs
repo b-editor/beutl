@@ -37,14 +37,14 @@ public sealed class ExpressionNodeTests
 
                 Assert.That(node.ErrorMonitor.Value, Is.Null);
                 Assert.That(resource.Output, Is.EqualTo(42));
-            }).WaitAsync(TimeSpan.FromSeconds(10));
+            }).WaitAsync(TestLimits.Hang);
 
-            await dispatcher.InvokeAsync(() => { }).WaitAsync(TimeSpan.FromSeconds(5));
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
         }
         finally
         {
             dispatcher.Shutdown();
-            Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
         }
     }
 }

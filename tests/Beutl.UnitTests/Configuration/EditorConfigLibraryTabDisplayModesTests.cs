@@ -18,7 +18,7 @@ public class EditorConfigLibraryTabDisplayModesTests
             ["LibraryTabDisplayModes"] = new JsonObject
             {
                 ["Nodes"] = 0, // Show, overriding the default Hide
-                // "Search" is absent on purpose — its default must be restored.
+                // "Audio" is absent on purpose — its default must be restored.
             },
         };
         var config = new EditorConfig();
@@ -28,7 +28,7 @@ public class EditorConfigLibraryTabDisplayModesTests
         Assert.Multiple(() =>
         {
             Assert.That(config.LibraryTabDisplayModes["Nodes"], Is.EqualTo(LibraryTabDisplayMode.Show));
-            Assert.That(config.LibraryTabDisplayModes["Search"], Is.EqualTo(LibraryTabDisplayMode.Show));
+            Assert.That(config.LibraryTabDisplayModes["Audio"], Is.EqualTo(LibraryTabDisplayMode.Show));
             Assert.That(config.LibraryTabDisplayModes["Library"], Is.EqualTo(LibraryTabDisplayMode.Show));
             Assert.That(config.LibraryTabDisplayModes["Easings"], Is.EqualTo(LibraryTabDisplayMode.Show));
         });

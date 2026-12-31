@@ -1,4 +1,5 @@
-﻿using Beutl.Api.Services;
+﻿using System.Collections.Concurrent;
+using Beutl.Api.Services;
 using Beutl.Extensibility;
 using Beutl.Logging;
 using Beutl.RuntimeComponents;
@@ -14,6 +15,9 @@ internal sealed class ExtensionComponentRecorder : IDisposable
 
     private readonly RuntimeComponentManager _components;
     private readonly string _homeDirectory;
+    // One look at a component at a time. A look that began before an installation and ended after the next one
+    // would put down that nothing is there.
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _looks = new(StringComparer.Ordinal);
 
     public ExtensionComponentRecorder(RuntimeComponentManager components, string homeDirectory)
     {
@@ -44,6 +48,8 @@ internal sealed class ExtensionComponentRecorder : IDisposable
 
     private async Task RecordAsync(RuntimeComponent component, string packageId)
     {
+        SemaphoreSlim look = _looks.GetOrAdd(component.Id, static _ => new SemaphoreSlim(1, 1));
+        await look.WaitAsync().ConfigureAwait(false);
         try
         {
             RuntimeComponentInfo? info = await component.FindInstalledAsync(CancellationToken.None).ConfigureAwait(false);
@@ -62,6 +68,10 @@ internal sealed class ExtensionComponentRecorder : IDisposable
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Could not find out what of {Component} is installed.", component.Id);
+        }
+        finally
+        {
+            look.Release();
         }
     }
 }

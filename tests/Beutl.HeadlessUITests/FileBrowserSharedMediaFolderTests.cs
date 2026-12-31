@@ -47,9 +47,7 @@ public sealed class FileBrowserSharedMediaFolderTests
                 HeadlessTestHelpers.Render(3);
 
                 FileSystemItemViewModel folderItem = viewModel.Items.Single(item => item.FullPath == footage);
-                Border folderBorder = BorderOf(view, folderItem);
-                OpenMenu(window, folderBorder);
-                var menu = (FAMenuFlyout)folderBorder.ContextFlyout!;
+                FAMenuFlyout menu = view.OpenMenu(view.FindEntry(folderItem));
                 FAToggleMenuFlyoutItem folderAction = menu.Items.OfType<FAToggleMenuFlyoutItem>()
                     .Single(item => Equals(item.Tag, "SharedMediaFolder"));
                 Assert.Multiple(() =>
@@ -72,8 +70,7 @@ public sealed class FileBrowserSharedMediaFolderTests
 
                 menu.Hide();
                 HeadlessTestHelpers.Render(3);
-                OpenMenu(window, folderBorder);
-                menu = (FAMenuFlyout)folderBorder.ContextFlyout!;
+                menu = view.OpenMenu(view.FindEntry(folderItem));
                 folderAction = menu.Items.OfType<FAToggleMenuFlyoutItem>()
                     .Single(item => Equals(item.Tag, "SharedMediaFolder"));
                 Assert.Multiple(() =>
@@ -86,12 +83,8 @@ public sealed class FileBrowserSharedMediaFolderTests
                 HeadlessTestHelpers.Render(3);
 
                 FileSystemItemViewModel fileItem = viewModel.Items.Single(item => item.FullPath == file);
-                Border fileBorder = BorderOf(view, fileItem);
-                OpenMenu(window, fileBorder);
-                menu = (FAMenuFlyout)fileBorder.ContextFlyout!;
-                FAMenuFlyoutItem fileAction = menu.Items.OfType<FAMenuFlyoutItem>()
-                    .Single(item => Equals(item.Tag, "SharedMediaFolder"));
-                Assert.That(fileAction.IsVisible, Is.False);
+                menu = view.OpenMenu(view.FindEntry(fileItem));
+                Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Any(item => Equals(item.Tag, "SharedMediaFolder")), Is.False);
                 Assert.That(viewModel.UseAsSharedMediaFolder(fileItem), Is.False);
                 Assert.That(config.SharedMediaFolders.Keys, Is.EquivalentTo(new[] { "footage" }));
                 menu.Hide();
@@ -106,19 +99,5 @@ public sealed class FileBrowserSharedMediaFolderTests
         {
             Directory.Delete(work, recursive: true);
         }
-    }
-
-    private static Border BorderOf(FileBrowserTabView view, FileSystemItemViewModel item)
-        => view.GetVisualDescendants().OfType<Border>()
-            .Single(border => border.Classes.Contains("file-item") && ReferenceEquals(border.DataContext, item));
-
-    private static void OpenMenu(Window window, Border border)
-    {
-        Point point = border.TranslatePoint(new Point(8, border.Bounds.Height / 2), window)!.Value;
-        window.MouseMove(point);
-        window.MouseDown(point, MouseButton.Right);
-        window.MouseUp(point, MouseButton.Right);
-        HeadlessTestHelpers.Render(3);
-        Assert.That(((FAMenuFlyout)border.ContextFlyout!).IsOpen, Is.True);
     }
 }

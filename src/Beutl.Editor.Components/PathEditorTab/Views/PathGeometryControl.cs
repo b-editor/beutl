@@ -20,7 +20,7 @@ public partial class PathGeometryControl : Control
 
     public PathGeometryControl()
     {
-        this.GetResourceObservable("AccentFillColorDefaultBrush").Subscribe(value =>
+        this.GetResourceObservable("AccentBrush").Subscribe(value =>
         {
             if (value is IBrush brush)
             {

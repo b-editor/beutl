@@ -14,12 +14,14 @@ using Beutl.Editor.Components.NodeGraphTab;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.Views;
 using Beutl.Extensibility;
+using Beutl.Language;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using FluentAvalonia.UI.Controls;
 
 namespace Beutl.HeadlessUITests;
 
@@ -324,6 +326,28 @@ public class NodeGraphInputTests
         session.Scroll(new Vector(0, 1), modifier);
         Assert.That(session.Zoom.ZoomX, Is.EqualTo(1.8).Within(0.0001));
         session.AssertRenderedPoint(anchor, session.ScrollPosition);
+    }
+
+    [AvaloniaTest]
+    public async Task SmartMagnify_matches_reset_zoom()
+    {
+        using GraphSession session = await GraphSession.CreateAsync();
+        session.Zoom.EnableAnimations = false;
+        var zoomed = new Matrix(2, 0, 0, 2, 45, 30);
+        session.Zoom.SetMatrix(zoomed, true);
+        var menu = (FAMenuFlyout)session.Zoom.ContextFlyout!;
+        menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.ResetZoomMenu)
+            .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        Matrix reset = session.Zoom.Matrix;
+        Assert.That(reset.M11, Is.EqualTo(1));
+
+        session.Zoom.SetMatrix(zoomed, true);
+        for (int i = 0; i < 2; i++)
+        {
+            SmartMagnify.Raise(session.Zoom);
+            Assert.That(session.Zoom.Matrix, Is.EqualTo(reset));
+            Assert.That(session.Model.Matrix.Value, Is.EqualTo(session.Zoom.Matrix));
+        }
     }
 
     [AvaloniaTest]

@@ -16,7 +16,7 @@ namespace Beutl.HeadlessUITests;
 public class BrowserWebViewEnvironmentViewTests
 {
     private static string ExpectedUserDataFolder =>
-        Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "WebView2");
+        Path.Combine(HomeLayout.GetPath(HomeLayout.Browser), "WebView2");
 
     // Attaching a NativeWebView makes it raise EnvironmentRequested and then create a real WebView2
     // environment, which a headless test thread cannot host. Invoke the subscribers as attachment would.

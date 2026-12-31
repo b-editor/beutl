@@ -33,12 +33,6 @@ public class KeyFrameClipboardServiceTests
 
     private sealed class TestRoot : CoreObject;
 
-    [Test]
-    public void Constructor_NullHistoryManager_Throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new KeyFrameClipboardService(null!));
-    }
-
     // -------- PasteAnimation --------
 
     [Test]

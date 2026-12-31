@@ -223,4 +223,175 @@
   <data name="Queue_ResetFailed" xml:space="preserve">
     <value>"{0}" could not be reset: {1}</value>
   </data>
+  <data name="FromComputer" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
+  <data name="ExportOn" xml:space="preserve">
+    <value>Export On</value>
+  </data>
+  <data name="ThisComputer" xml:space="preserve">
+    <value>This Computer</value>
+  </data>
+  <data name="ManageComputers" xml:space="preserve">
+    <value>Manage Other Computers…</value>
+  </data>
+  <data name="Preparing" xml:space="preserve">
+    <value>Preparing…</value>
+  </data>
+  <data name="Sending" xml:space="preserve">
+    <value>Sending {0}</value>
+  </data>
+  <data name="Receiving" xml:space="preserve">
+    <value>Receiving {0}</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Reconnecting…</value>
+  </data>
+  <data name="AnalyzingBackgrounds" xml:space="preserve">
+    <value>Analyzing backgrounds {0}</value>
+  </data>
+  <data name="BackgroundRemovalPending" xml:space="preserve">
+    <value>Background removal of “{0}” has not finished analyzing. It is analyzed before the export.</value>
+  </data>
+  <data name="BackgroundRemovalPendingMany" xml:space="preserve">
+    <value>Background removal of “{0}” and others has not finished analyzing. They are analyzed before the export.</value>
+  </data>
+  <data name="TimeWithAnalysis" xml:space="preserve">
+    <value>{0} (analysis {1})</value>
+  </data>
+  <data name="AnalysisTime" xml:space="preserve">
+    <value>Analysis {0}</value>
+  </data>
+  <data name="ToSend" xml:space="preserve">
+    <value>To send  {0}</value>
+  </data>
+  <data name="ToSendWithTime" xml:space="preserve">
+    <value>To send  {0} ({1})</value>
+  </data>
+  <data name="NothingToSend" xml:space="preserve">
+    <value>Nothing to send</value>
+  </data>
+  <data name="ToReceive" xml:space="preserve">
+    <value>To receive  {0}</value>
+  </data>
+  <data name="ToReceiveWithTime" xml:space="preserve">
+    <value>To receive  {0} ({1})</value>
+  </data>
+  <data name="CheckingComputer" xml:space="preserve">
+    <value>Checking {0}…</value>
+  </data>
+  <data name="KeepEditing" xml:space="preserve">
+    <value>You can keep editing on this computer.</value>
+  </data>
+  <data name="Computer_Offline" xml:space="preserve">
+    <value>{0} is offline.</value>
+  </data>
+  <data name="Computer_Offline_Detail" xml:space="preserve">
+    <value>Turn it on and start Beutl there.</value>
+  </data>
+  <data name="Computer_Waiting" xml:space="preserve">
+    <value>Waiting for permission on {0}.</value>
+  </data>
+  <data name="Computer_Waiting_Detail" xml:space="preserve">
+    <value>Allow it in the notification on {0}. Key: {1}</value>
+  </data>
+  <data name="Computer_Confirm" xml:space="preserve">
+    <value>{0} allows the connection.</value>
+  </data>
+  <data name="Computer_Confirm_Detail" xml:space="preserve">
+    <value>Connect only if {0} shows the same key. Key: {1}</value>
+  </data>
+  <data name="Computer_Allowed" xml:space="preserve">
+    <value>Waiting for confirmation on {0}.</value>
+  </data>
+  <data name="Computer_Denied" xml:space="preserve">
+    <value>The connection was denied on {0}.</value>
+  </data>
+  <data name="Computer_NoAnswer" xml:space="preserve">
+    <value>{0} did not answer.</value>
+  </data>
+  <data name="Computer_TooOld" xml:space="preserve">
+    <value>Beutl on {0} is too old to export for this computer.</value>
+  </data>
+  <data name="Computer_CannotOpen" xml:space="preserve">
+    <value>Beutl on {0} is too old to open this project.</value>
+  </data>
+  <data name="Computer_Update" xml:space="preserve">
+    <value>Update Beutl on {0} to {1}.</value>
+  </data>
+  <data name="Computer_NoExtension" xml:space="preserve">
+    <value>{0} does not have the extension “{1}”.</value>
+  </data>
+  <data name="Computer_NoExtension_Detail" xml:space="preserve">
+    <value>Install the version of this computer there.</value>
+  </data>
+  <data name="Computer_NoExtension_Install" xml:space="preserve">
+    <value>Installs the version of this computer there.</value>
+  </data>
+  <data name="Computer_ExtensionNotInstalled" xml:space="preserve">
+    <value>The extension “{1}” could not be installed on {0}.</value>
+  </data>
+  <data name="Computer_OtherVersion" xml:space="preserve">
+    <value>{0} has another version of the extension “{1}”.</value>
+  </data>
+  <data name="Computer_OtherVersion_Detail" xml:space="preserve">
+    <value>{0} has {1}, and this computer has {2}. Both need the same version.</value>
+  </data>
+  <data name="Computer_RestartForExtension" xml:space="preserve">
+    <value>Restart Beutl on {0} to use the extension “{1}”.</value>
+  </data>
+  <data name="Computer_Names" xml:space="preserve">
+    <value>”, “</value>
+  </data>
+  <data name="Computer_NoFFmpeg" xml:space="preserve">
+    <value>{0} does not have FFmpeg.</value>
+  </data>
+  <data name="Computer_NoFFmpeg_Detail" xml:space="preserve">
+    <value>Install it there, in the settings of Beutl.</value>
+  </data>
+  <data name="Computer_FFmpegNotInstalled" xml:space="preserve">
+    <value>FFmpeg could not be installed on {0}.</value>
+  </data>
+  <data name="Computer_AsksForPassword" xml:space="preserve">
+    <value>{0} may ask for an administrator password on its screen.</value>
+  </data>
+  <data name="Computer_NoFormat" xml:space="preserve">
+    <value>{0} cannot export in this format.</value>
+  </data>
+  <data name="Computer_NoMedia" xml:space="preserve">
+    <value>{0} cannot open “{1}”.</value>
+  </data>
+  <data name="Computer_NoSpace" xml:space="preserve">
+    <value>{0} does not have enough free space.</value>
+  </data>
+  <data name="Computer_NoSpace_Detail" xml:space="preserve">
+    <value>It takes about {0}, and {1} are free.</value>
+  </data>
+  <data name="Computer_NotReached" xml:space="preserve">
+    <value>{0} cannot be reached directly.</value>
+  </data>
+  <data name="Computer_NotReached_Detail" xml:space="preserve">
+    <value>Connect both computers to the same network. Beutl also has to be allowed in the firewall and, on a Mac, under Local Network in the system settings.</value>
+  </data>
+  <data name="Computer_Unlinked" xml:space="preserve">
+    <value>This computer is no longer connected with {0}.</value>
+  </data>
+  <data name="Computer_Stopped" xml:space="preserve">
+    <value>The export was stopped on {0}.</value>
+  </data>
+  <data name="Computer_Gone" xml:space="preserve">
+    <value>{0} no longer has this export. Export it again.</value>
+  </data>
+  <data name="Computer_FilesChanged" xml:space="preserve">
+    <value>Files of the project changed while they were being sent.</value>
+  </data>
+  <data name="Computer_Failed" xml:space="preserve">
+    <value>{0} could not export the scene.</value>
+  </data>
+  <data name="ExportOn_Tip" xml:space="preserve">
+    <value>Another computer gets the project with its media and fonts, exports it, and sends the file to the folder chosen here.</value>
+  </data>
+  <data name="ExportThere_Tip" xml:space="preserve">
+    <value>{0} exports the project, and the file arrives in the folder chosen here.</value>
+  </data>
 </root>

@@ -137,6 +137,12 @@
   <data name="ChangeEasing" xml:space="preserve">
     <value>이징 변경</value>
   </data>
+  <data name="PickSubject" xml:space="preserve">
+    <value>피사체 선택</value>
+  </data>
+  <data name="CancelPickingSubjects" xml:space="preserve">
+    <value>피사체 선택 취소</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>키프레임 붙여넣기</value>
   </data>
@@ -230,6 +236,9 @@
   <data name="DeleteSceneInput" xml:space="preserve">
     <value>장면 입력 삭제</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>장면 값으로 되돌리기</value>
+  </data>
   <data name="MoveSceneInput" xml:space="preserve">
     <value>장면 입력 이동</value>
   </data>
@@ -274,5 +283,11 @@
   </data>
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>컷 기준 자동 분할</value>
+  </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>효과 추가</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>변형 추가</value>
   </data>
 </root>

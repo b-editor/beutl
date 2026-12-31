@@ -46,7 +46,7 @@ internal sealed partial class AgentThreadController
         => Dispatcher.UIThread.Post(() =>
             _permissions.FirstOrDefault(card => card.RequestId == request.RequestId)?.Respond(decision), DispatcherPriority.Normal);
 
-    private void ShowQuestionAnswer(AgentUserQuestionRequest request, IReadOnlyDictionary<string, string[]> answers)
+    private void ShowQuestionAnswer(AgentUserQuestionRequest request, IReadOnlyDictionary<string, string[]>? answers)
         => Dispatcher.UIThread.Post(() =>
             _questions.FirstOrDefault(card => card.RequestId == request.RequestId)?.Complete(answers), DispatcherPriority.Normal);
 

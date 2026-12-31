@@ -56,6 +56,24 @@
   <data name="DelayEffect_WetMix" xml:space="preserve">
     <value>Mezcla húmeda (%)</value>
   </data>
+  <data name="ReverbEffect" xml:space="preserve">
+    <value>Reverberación</value>
+  </data>
+  <data name="ReverbEffect_Decay" xml:space="preserve">
+    <value>Decaimiento (s)</value>
+  </data>
+  <data name="ReverbEffect_Size" xml:space="preserve">
+    <value>Tamaño (%)</value>
+  </data>
+  <data name="ReverbEffect_Damping" xml:space="preserve">
+    <value>Amortiguación (%)</value>
+  </data>
+  <data name="ReverbEffect_PreDelay" xml:space="preserve">
+    <value>Retardo previo (ms)</value>
+  </data>
+  <data name="ReverbEffect_Mix" xml:space="preserve">
+    <value>Mezcla (%)</value>
+  </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Grupo</value>
   </data>
@@ -73,6 +91,27 @@
   </data>
   <data name="Equalizer_FilterType" xml:space="preserve">
     <value>Tipo de filtro</value>
+  </data>
+  <data name="BiQuadFilterType_LowPass" xml:space="preserve">
+    <value>Paso bajo</value>
+  </data>
+  <data name="BiQuadFilterType_HighPass" xml:space="preserve">
+    <value>Paso alto</value>
+  </data>
+  <data name="BiQuadFilterType_BandPass" xml:space="preserve">
+    <value>Paso banda</value>
+  </data>
+  <data name="BiQuadFilterType_Notch" xml:space="preserve">
+    <value>Muesca</value>
+  </data>
+  <data name="BiQuadFilterType_Peak" xml:space="preserve">
+    <value>Pico</value>
+  </data>
+  <data name="BiQuadFilterType_LowShelf" xml:space="preserve">
+    <value>Shelving de graves</value>
+  </data>
+  <data name="BiQuadFilterType_HighShelf" xml:space="preserve">
+    <value>Shelving de agudos</value>
   </data>
   <data name="Equalizer_Frequency" xml:space="preserve">
     <value>Frecuencia (Hz)</value>
@@ -328,6 +367,9 @@
   </data>
   <data name="DelayEffect_LibraryDescription" xml:space="preserve">
     <value>Repite el sonido después de un retardo ajustable (eco, retardo de audio / echo, audio delay).</value>
+  </data>
+  <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
+    <value>Añade al sonido las reflexiones de una habitación o sala (reverberación, habitación, sala, ambiente / reverb, reverberation, room, hall, ambience).</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>Aumenta o reduce el nivel de cada banda de frecuencias (EQ, ecualizador gráfico, control de tono / EQ, graphic equalizer, tone control).</value>

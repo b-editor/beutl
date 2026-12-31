@@ -18,6 +18,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     {
         ScanProperties<SourceVideo>();
         ReorderProperties(Source, Speed, IsLoop, OffsetPosition);
+        MovePropertyBefore(FrameFit, Transform);
         HideProperties(TransferInterpretation, DeinterlaceMode, DeinterlaceFieldOrder, DeinterlaceMethod, DeinterlaceFrameRateMode);
     }
 
@@ -49,6 +50,10 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
 
     [Display(Name = nameof(GraphicsStrings.SourceVideo_IsLoop), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> IsLoop { get; } = Property.CreateAnimatable<bool>();
+
+    [Display(Name = nameof(GraphicsStrings.FrameFit), Description = nameof(GraphicsStrings.FrameFit_Description),
+        ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.Transform))]
+    public IExpressionProperty<FrameFit> FrameFit { get; } = Property.CreateExpression(Media.FrameFit.None);
 
     public VideoDeinterlaceOptions GetDeinterlaceOptions()
         => new VideoDeinterlaceOptions(DeinterlaceMode.Value, DeinterlaceFieldOrder.Value,
@@ -215,6 +220,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         private float _speed;
         private VideoTransferInterpretation _transferInterpretation;
         private bool _isLoop;
+        private FrameFit _frameFit;
 
         public MediaTime OffsetPosition { get => _offsetPosition; set => _offsetPosition = value; }
 
@@ -226,6 +232,8 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
 
         public bool IsLoop { get => _isLoop; set => _isLoop = value; }
 
+        public FrameFit FrameFit { get => _frameFit; set => _frameFit = value; }
+
         public new SourceVideo? GetOriginal() => (SourceVideo?)base.GetOriginal();
 
         public new SourceVideo RequireOriginal() => (SourceVideo)base.RequireOriginal();
@@ -234,11 +242,14 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
 
         public MediaTime RequestedPosition { get; internal set; }
 
+        // Where in the file the picture that is drawn is.
+        internal MediaTime SourcePosition => RequestedPosition + OffsetPosition;
+
         protected override Size MeasureCore(Size availableSize)
         {
             if (Source?.IsDisposed == false)
             {
-                return Source.LogicalFrameSize.ToSize(1);
+                return FrameFit.CalculateSize(availableSize, Source.LogicalFrameSize.ToSize(1));
             }
             else
             {
@@ -253,9 +264,13 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
         {
             if (Source?.IsDisposed == false)
             {
-                MediaTime sourcePosition = previewSourcePosition ?? RequestedPosition + OffsetPosition;
+                MediaTime sourcePosition = previewSourcePosition ?? SourcePosition;
                 int frame = Source.GetFrameIndex(sourcePosition);
-                context.DrawVideoSource(Source, frame, Brushes.Resource.White, null, TransferInterpretation);
+                using (context.PushFrameFit(FrameFit, Source.LogicalFrameSize.ToSize(1)))
+                {
+                    context.DrawVideoSource(Source, frame, Brushes.Resource.White, null, TransferInterpretation);
+                }
+
                 RenderedPosition = previewSourcePosition.HasValue ? sourcePosition - OffsetPosition : RequestedPosition;
             }
         }
@@ -280,6 +295,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
             ResourceReconciler.ReconcileValue(this, context, video.Speed, ref _speed, ref versionBumped);
             ResourceReconciler.ReconcileValue(this, context, video.TransferInterpretation, ref _transferInterpretation, ref versionBumped);
             ResourceReconciler.ReconcileValue(this, context, video.IsLoop, ref _isLoop, ref versionBumped);
+            ResourceReconciler.ReconcileValue(this, context, video.FrameFit, ref _frameFit, ref versionBumped);
 
             var source = context.Get(video.Source);
             VideoDeinterlaceOptions deinterlace = video.GetDeinterlaceOptions();

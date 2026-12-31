@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Collections.Immutable;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -6,9 +7,11 @@ using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Beutl.Collections.Pooled;
 using Beutl.Controls;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.ProjectSystem;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
@@ -34,6 +37,8 @@ public sealed partial class TimelineTabView
     // Geometry is cached independently of controls, including drag previews. Testing 20,000 small
     // rectangles is cheap; constructing, binding and laying out 20,000 controls is not. Both axes
     // matter: vertical-only virtualization still realizes every clip on a densely populated row.
+    private AgentEditMarks? AgentMarks => ViewModel?.EditorContext.GetService<AgentEditMarks>();
+
     internal void InvalidateElementViewport()
     {
         if (_viewportUpdateQueued || _realizingElements || ViewModel is null) return;
@@ -303,6 +308,7 @@ public sealed partial class TimelineTabView
         _clipCandidateSet.Clear();
         scene.ElementIndex.SortBySceneOrder(visibleCandidates);
 
+        ImmutableArray<AgentEditMark> agentMarks = AgentMarks?.Marks.Value ?? [];
         int used = 0;
         for (int i = 0; i < visibleCandidates.Count; i++)
         {
@@ -324,7 +330,7 @@ public sealed partial class TimelineTabView
             double opacity = CompactElementLayer.ClipOpacity(
                 !scene.IsElementLocked(element), element.IsEnabled.Value, layers.ShouldSkip(element));
             clip.Update(element, bounds, showsMedia, GetClipPaints(element.AccentColor.Value, showsMedia), opacity,
-                ViewModel.GetFlowInputWarning(element) is not null);
+                ViewModel.GetFlowInputWarning(element) is not null, ElementAgentMark.Find(agentMarks, element));
             _viewportClips.Add(clip);
         }
 
@@ -394,8 +400,10 @@ public sealed partial class TimelineTabView
 
         public bool HasFlowInputWarning { get; private set; }
 
+        public ElementAgentMark? AgentMark { get; private set; }
+
         public void Update(Element element, Rect bounds, bool showsMedia, (IBrush Fill, IPen Border) paints, double opacity,
-            bool hasFlowInputWarning)
+            bool hasFlowInputWarning, ElementAgentMark? agentMark)
         {
             Element = element;
             Bounds = bounds;
@@ -403,6 +411,7 @@ public sealed partial class TimelineTabView
             (FillBrush, RestBorderPen) = paints;
             Opacity = opacity;
             HasFlowInputWarning = hasFlowInputWarning;
+            AgentMark = agentMark;
         }
     }
 
@@ -440,6 +449,7 @@ public sealed partial class TimelineTabView
             model.IsEnabled.Subscribe(_ => invalidatePaint()).DisposeWith(_subscriptions);
             model.IsEditable.Subscribe(_ => invalidatePaint()).DisposeWith(_subscriptions);
             model.IsLeftOut.Subscribe(_ => invalidatePaint()).DisposeWith(_subscriptions);
+            model.AgentMark.Subscribe(_ => invalidatePaint()).DisposeWith(_subscriptions);
         }
 
         public ElementViewModel Model { get; }
@@ -465,6 +475,7 @@ public sealed partial class TimelineTabView
         public IBrush FillBrush { get; private set; } = Brushes.Transparent;
         public IPen RestBorderPen { get; private set; } = new Pen(Brushes.Transparent);
         public bool HasFlowInputWarning => Model.FlowInputWarning.Value is not null;
+        public ElementAgentMark? AgentMark => Model.AgentMark.Value;
         public Action? Rename { get; set; }
         public ElementScopeView? Scope { get; set; }
         public bool ShowView { get; set; }

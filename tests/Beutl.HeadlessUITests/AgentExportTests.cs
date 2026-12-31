@@ -26,7 +26,7 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, NonParallelizable]
 public sealed class AgentExportTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
     private HeldEncoder _encoder = null!;
     private NotificationCapture _notifications = null!;
     private EditViewModel _editor = null!;

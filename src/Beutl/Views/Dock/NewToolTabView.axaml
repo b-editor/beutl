@@ -68,13 +68,13 @@
             <Setter Property="Width" Value="32" />
             <Setter Property="Height" Value="32" />
             <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
-            <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource BlockFillBrush}" />
         </Style>
         <Style Selector="Button.tool ui|FAIconSourceElement">
-            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
         <Style Selector="Button.tool:disabled ui|FAIconSourceElement">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
 
         <!--  Shown on hover or keyboard focus only, so the list stays quiet, and fades in like a list row's actions.  -->
@@ -86,7 +86,7 @@
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="FontSize" Value="16" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="Opacity" Value="0" />
             <Setter Property="Transitions">
                 <Transitions>
@@ -113,7 +113,7 @@
             <Setter Property="Margin" Value="6,20,6,2" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
         <Style Selector="TextBlock.section.first">
             <Setter Property="Margin" Value="6,0,6,2" />
@@ -136,7 +136,7 @@
             <TextBox.InnerLeftContent>
                 <icons:FluentIcon Margin="10,0,0,0"
                                   FontSize="16"
-                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                  Foreground="{DynamicResource TextSecondaryBrush}"
                                   Icon="Search" />
             </TextBox.InnerLeftContent>
         </TextBox>
@@ -164,7 +164,7 @@
 
                 <TextBlock Margin="0,16"
                            HorizontalAlignment="Center"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            IsVisible="{Binding !HasMatches}"
                            Text="{x:Static lang:Strings.NewToolTab_NoResults}" />
 

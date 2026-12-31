@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Beutl.Controls;
@@ -129,6 +130,36 @@ internal sealed partial class ExportPanelView : UserControl
             _logger.LogWarning(ex, "The folder of an export could not be chosen.");
             return null;
         }
+    }
+
+    // A menu of the computers as they are now.
+    private void ShowComputersClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } viewModel) return;
+
+        var manage = new MenuItem { Header = ExportStrings.ManageComputers };
+        manage.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this) is Window window) await viewModel.ManageComputersAsync(window);
+        };
+        Control[] items = [.. viewModel.GetComputers().Select(CreateComputerItem), new Separator(), manage];
+        new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight, ItemsSource = items }.ShowAt(computers);
+    }
+
+    private static MenuItem CreateComputerItem(ExportComputerOption computer)
+    {
+        var item = new MenuItem { Header = computer.Name, ToggleType = MenuItemToggleType.CheckBox, IsChecked = computer.IsSelected };
+        item.Click += (_, _) => computer.Select();
+        if (computer.Detail is null) return item;
+
+        var detail = new TextBlock
+        {
+            Text = computer.Detail,
+            [Grid.ColumnProperty] = 1,
+            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextSecondaryBrush"),
+        };
+        item.Header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 24, Children = { new TextBlock { Text = computer.Name }, detail } };
+        return item;
     }
 
     // Asks for the name where the menu was.

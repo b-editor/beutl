@@ -227,6 +227,15 @@ public partial class PlayerViewModel
             frameRate: null,
             EditViewModel.GetRequiredService<DecoderRegistry>(),
             CancellationToken.None);
+        // The mattes of removed backgrounds are made here as well, as for an export.
+        using IDisposable? mattes = await BackgroundRemovalPreparation.PrepareAsync(
+            scene,
+            new TimeRange(time, MediaTime.Zero),
+            frameRate: null,
+            new SceneRenderServices(
+                EditViewModel.GetRequiredService<Beutl.Media.FontManager>(), EditViewModel.GetRequiredService<DecoderRegistry>()),
+            progress: null,
+            CancellationToken.None);
 
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {

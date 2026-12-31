@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Same" xml:space="preserve"><value>Sincronizado con {0}</value></data>
+  <data name="New" xml:space="preserve"><value>Cambios nuevos en {0}</value></data>
+  <data name="Unsent" xml:space="preserve"><value>Aún sin enviar a {0}</value></data>
+  <data name="Unsent_Tip" xml:space="preserve"><value>Se enviará cuando cierres el proyecto.</value></data>
+  <data name="Unsent_Offline_Tip" xml:space="preserve"><value>Se enviará cuando {0} tenga conexión.</value></data>
+  <data name="Both" xml:space="preserve"><value>Cambios en conflicto</value></data>
+  <data name="Both_Tip" xml:space="preserve"><value>Abre el proyecto para elegir qué versión usar.</value></data>
+  <data name="Offline" xml:space="preserve"><value>{0} no tiene conexión</value></data>
+  <data name="SendTo" xml:space="preserve"><value>Enviar a {0}</value></data>
+  <data name="SynchronizeNow" xml:space="preserve"><value>Sincronizar ahora con {0}</value></data>
+  <data name="Automatic" xml:space="preserve"><value>Sincronizar automáticamente</value></data>
+  <data name="Leave" xml:space="preserve"><value>Dejar de sincronizar</value></data>
+  <data name="CopyHere" xml:space="preserve"><value>Copiar a este equipo</value></data>
+  <data name="Sending" xml:space="preserve"><value>Enviando a {0}</value></data>
+  <data name="Sending_Elsewhere" xml:space="preserve"><value>También se envían los archivos multimedia que están fuera del proyecto: {0} ({1}).</value></data>
+  <data name="Sent" xml:space="preserve"><value>Enviado a {0}</value></data>
+  <data name="Sent_Message" xml:space="preserve"><value>Puedes continuar en cualquiera de los dos equipos.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>El historial de versiones y las conversaciones también están allí. Puedes continuar en cualquiera de los dos equipos.</value></data>
+  <data name="CannotSend" xml:space="preserve"><value>No se puede enviar a {0}</value></data>
+  <data name="CannotReceive" xml:space="preserve"><value>No se puede copiar desde {0}</value></data>
+  <data name="CannotSynchronize" xml:space="preserve"><value>No se puede sincronizar con {0}</value></data>
+  <data name="TakenIn" xml:space="preserve"><value>Se han incorporado los cambios de {0}</value></data>
+  <data name="TakenIn_Message" xml:space="preserve"><value>El proyecto está actualizado.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>El proyecto, su historial de versiones y sus conversaciones están actualizados.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>No se puede recibir el historial de versiones de {0}</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>Git LFS no está en este equipo. Cuando lo instales, el historial llegará con la próxima sincronización.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Descargar Git LFS</value></data>
+  <data name="New_Title" xml:space="preserve"><value>Hay cambios nuevos en {0}</value></data>
+  <data name="New_Message" xml:space="preserve"><value>Al incorporarlos, el proyecto se vuelve a abrir.</value></data>
+  <data name="TakeIn" xml:space="preserve"><value>Incorporar</value></data>
+  <data name="NotNow" xml:space="preserve"><value>Ahora no</value></data>
+  <data name="Both_Title" xml:space="preserve"><value>El proyecto se ha modificado en ambos equipos</value></data>
+  <data name="Both_Message" xml:space="preserve"><value>Desde la última sincronización se ha modificado en este equipo y en {0}.</value></data>
+  <data name="Both_History" xml:space="preserve"><value>La versión que no uses se conserva en el historial de versiones.</value></data>
+  <data name="Both_Project" xml:space="preserve"><value>La versión que no uses se conserva como otro proyecto.</value></data>
+  <data name="UseOther" xml:space="preserve"><value>Usar la versión de {0}</value></data>
+  <data name="UseThis" xml:space="preserve"><value>Usar la versión de este equipo</value></data>
+  <data name="OpenThere_Title" xml:space="preserve"><value>También está abierto en {0}</value></data>
+  <data name="OpenThere_Message" xml:space="preserve"><value>Si lo editas en ambos, después tendrás que elegir una de las versiones.</value></data>
+  <data name="GoOnHere" xml:space="preserve"><value>Continuar en este equipo</value></data>
+  <data name="GoesOn" xml:space="preserve"><value>Continuará automáticamente en cuanto los equipos se conecten.</value></data>
+  <data name="Here_NoSpace" xml:space="preserve"><value>Este equipo no tiene suficiente espacio libre.</value></data>
+  <data name="Here_TooOld" xml:space="preserve"><value>El Beutl de este equipo es demasiado antiguo para abrir este proyecto.</value></data>
+  <data name="Here_Failed" xml:space="preserve"><value>No se pudo guardar el proyecto en este equipo.</value></data>
+  <data name="There_TooOld" xml:space="preserve"><value>El Beutl de {0} es demasiado antiguo para sincronizar proyectos.</value></data>
+  <data name="There_Failed" xml:space="preserve"><value>No se pudo guardar el proyecto en {0}.</value></data>
+  <data name="There_Unreadable" xml:space="preserve"><value>{0} no puede leer los archivos del proyecto.</value></data>
+  <data name="Unreadable" xml:space="preserve"><value>No se pueden leer los archivos del proyecto.</value></data>
+  <data name="File_Outside" xml:space="preserve"><value>«{0}» no está en la carpeta del proyecto.</value></data>
+  <data name="File_Name" xml:space="preserve"><value>No todos los equipos admiten un archivo llamado «{0}».</value></data>
+  <data name="File_Copy" xml:space="preserve"><value>Ya se sincroniza otra copia de este proyecto.</value></data>
+  <data name="File_Unreadable" xml:space="preserve"><value>No se puede leer «{0}».</value></data>
+  <data name="Arriving" xml:space="preserve"><value>Recibiendo {0}: {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>La línea de tiempo es de solo lectura.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>Editar en este equipo</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Reconectando con {0}…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} no tiene conexión. Se muestra el último estado conocido.</value>
+  </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Conectando con la vista previa de {0}…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>La reproducción requiere FFmpeg en este equipo.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>No se puede recibir la vista previa de {0}.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} cerró la conexión.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>Abrir de nuevo</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>El proyecto ya no está en {0}.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>Abriendo {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>Esperando aprobación</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>El agente está trabajando</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} está conectado</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>Proyecto abierto: {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>Desconectar</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>Para abrir proyectos de {0}, actualiza Beutl en ese equipo a {1}.</value>
+  </data>
+</root>

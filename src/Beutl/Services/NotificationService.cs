@@ -1,8 +1,11 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Logging;
@@ -151,7 +154,7 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
         var infoBar = new FAInfoBar
         {
             [!TemplatedControl.BackgroundProperty] =
-                new DynamicResourceExtension("SolidBackgroundFillColorTertiaryBrush"),
+                new DynamicResourceExtension("SurfacePopupBrush"),
             DataContext = notification,
             Title = notification.Title,
             Message = notification.Message,
@@ -180,6 +183,11 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
         if (notification.Actions is { Count: > 0 } actions)
         {
             var actionPanel = new WrapPanel();
+            // A button with a long text, such as one with the name of a computer in it, has several lines.
+            actionPanel.Styles.Add(new Style(static selector => selector.OfType<Button>().Template().OfType<ContentPresenter>())
+            {
+                Setters = { new Setter(ContentPresenter.TextWrappingProperty, TextWrapping.Wrap) },
+            });
             foreach (NotificationAction action in actions)
             {
                 if (action.MenuItems is { } menuItems)
@@ -219,6 +227,9 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
                     Content = action.Text,
                     Margin = new Thickness(4)
                 };
+                if (action.IsPrimary)
+                    actionButton.Classes.Add("accent");
+
                 actionButton.Click += (_, _) =>
                 {
                     InvokeCallback(action.Callback, notification, "Action");

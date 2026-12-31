@@ -51,9 +51,13 @@ public sealed class RemoteDesktopHostTests
         var socket = await relay.ConnectAsync("client", identity.PublicKey, name);
         var client = new RemoteClient(identity, desktop, new RemoteClientOptions { Info = new RemotePeerInfo("Beutl for iOS", "1.0") });
         var relayClient = new RemoteRelayClient(socket);
-        relayClient.Start();
+        _ = relayClient.Start();
         return new Phone { Identity = identity, Relay = relayClient, Client = client };
     }
+
+    // As if its user had approved it earlier.
+    private static void Trust(RemoteDeviceStore store, RemoteIdentity phone)
+        => store.Trust(new RemoteTrustedDevice(phone.PublicKey.Value, "Yuto's iPhone", "iOS", DateTimeOffset.UtcNow));
 
     private RemoteDesktopHost CreateDesktop(FakeRelay relay, RemoteDeviceStore? store = null, Action<Exception>? onError = null,
         int? maxPendingApprovals = null)
@@ -138,7 +142,7 @@ public sealed class RemoteDesktopHostTests
         desktop.Start();
         await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
         await using var phone = await ConnectPhoneAsync(relay, desktop.PublicKey!);
-        desktop.Approve(phone.Identity.PublicKey);
+        Trust(store, phone.Identity);
         var connection = await phone.ConnectAsync(desktop.PublicKey!).WaitAsync(s_timeout);
         var closed = RemotePair.NewSource<string?>();
         connection.Session.Closed += (_, reason) => closed.TrySetResult(reason);
@@ -160,7 +164,7 @@ public sealed class RemoteDesktopHostTests
         desktop.Start();
         await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
         await using var phone = await ConnectPhoneAsync(relay, desktop.PublicKey!);
-        desktop.Approve(phone.Identity.PublicKey);
+        Trust(store, phone.Identity);
         var connection = await phone.ConnectAsync(desktop.PublicKey!).WaitAsync(s_timeout);
         var closed = RemotePair.NewSource<string?>();
         connection.Session.Closed += (_, reason) => closed.TrySetResult(reason);
@@ -187,7 +191,7 @@ public sealed class RemoteDesktopHostTests
         // The original phone reconnects over a fresh relay socket, with the post-restart peer list.
         var socket = await relay.ConnectAsync("client", phone.Identity.PublicKey, "Yuto's iPhone");
         await using var freshRelay = new RemoteRelayClient(socket);
-        freshRelay.Start();
+        _ = freshRelay.Start();
         await WaitUntilAsync(() => freshRelay.Peers.Any(peer =>
             peer.Role == "host" && peer.Fingerprint == desktop.PublicKey!.Fingerprint));
         var resumed = await phone.Client.ConnectAsync(freshRelay.Open(desktop.PublicKey!.Fingerprint)).WaitAsync(s_timeout);
@@ -196,14 +200,44 @@ public sealed class RemoteDesktopHostTests
     }
 
     [Test]
+    public async Task WhatTheApplicationAddsAfterTheStartIsOffered()
+    {
+        // The application registers some of its methods while the host starts on another thread.
+        await using var relay = new FakeRelay();
+        var capabilities = new List<string> { "early" };
+        var store = new RemoteDeviceStore(_directory);
+        await using var desktop = new RemoteDesktopHost(store, new RemoteDesktopHostOptions
+        {
+            ConnectRelay = (key, _) => relay.ConnectAsync("host", key, "Studio Mac", "macOS"),
+            Info = new RemotePeerInfo("Beutl", "test"),
+            Capabilities = capabilities,
+        });
+        desktop.Start();
+        await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
+        capabilities.Add("late");
+
+        using var identity = RemoteIdentity.Create();
+        Trust(store, identity);
+        var (clientEnd, hostEnd) = MemoryTransport.CreatePair();
+        Task accept = desktop.AcceptAsync(hostEnd);
+        await using var client = new RemoteClient(identity, desktop.PublicKey!,
+            new RemoteClientOptions { Info = new("x", "1"), Capabilities = ["early", "late"] });
+        var connection = await client.ConnectAsync(clientEnd).WaitAsync(s_timeout);
+        await accept.WaitAsync(s_timeout);
+
+        Assert.That(connection.Session.Capabilities, Is.EqualTo(new[] { "early", "late" }));
+    }
+
+    [Test]
     public async Task RelayStartsOpenWhileControlStartsOff()
     {
         await using var relay = new FakeRelay();
-        await using var desktop = CreateDesktop(relay);
+        var store = new RemoteDeviceStore(_directory);
+        await using var desktop = CreateDesktop(relay, store);
         desktop.Start(allowControl: false);
         await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
         await using var phone = await ConnectPhoneAsync(relay, desktop.PublicKey!);
-        desktop.Approve(phone.Identity.PublicKey);
+        Trust(store, phone.Identity);
 
         var refused = await Assert.ThrowsAsync<RemoteRejectedException>(() => phone.ConnectAsync(desktop.PublicKey!));
 
@@ -261,7 +295,7 @@ public sealed class RemoteDesktopHostTests
         desktop.Start();
         await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
         await using var phone = await ConnectPhoneAsync(relay, desktop.PublicKey!);
-        desktop.Approve(phone.Identity.PublicKey);
+        Trust(store, phone.Identity);
         var connection = await phone.ConnectAsync(desktop.PublicKey!).WaitAsync(s_timeout);
 
         await desktop.StopAsync();
@@ -275,11 +309,12 @@ public sealed class RemoteDesktopHostTests
     public async Task TheDesktopReconnectsAndThePhoneResumes()
     {
         await using var relay = new FakeRelay();
-        await using var desktop = CreateDesktop(relay);
+        var store = new RemoteDeviceStore(_directory);
+        await using var desktop = CreateDesktop(relay, store);
         desktop.Start();
         await WaitUntilAsync(() => desktop.Status == RemoteRelayStatus.Online);
         var phone = await ConnectPhoneAsync(relay, desktop.PublicKey!);
-        desktop.Approve(phone.Identity.PublicKey);
+        Trust(store, phone.Identity);
         var first = await phone.ConnectAsync(desktop.PublicKey!).WaitAsync(s_timeout);
 
         // Beutl Web drops every socket. The desktop comes back by itself; the phone reconnects with its session.
@@ -291,7 +326,7 @@ public sealed class RemoteDesktopHostTests
         await phone.Relay.DisposeAsync();
         var socket = await relay.ConnectAsync("client", phone.Identity.PublicKey, "Yuto's iPhone");
         await using var relayAgain = new RemoteRelayClient(socket);
-        relayAgain.Start();
+        _ = relayAgain.Start();
         await WaitUntilAsync(() => relayAgain.Peers.Count == 1);
         var resumed = await phone.Client.ConnectAsync(relayAgain.Open(desktop.PublicKey!.Fingerprint)).WaitAsync(s_timeout);
 

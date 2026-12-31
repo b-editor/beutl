@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Beutl.Controls.PropertyEditors;
 
@@ -66,6 +67,32 @@ public class NumberEditorTests
         host.MoveFocusToSink();
 
         Assert.That(confirmed, Is.EqualTo(new[] { 7.25 }));
+    }
+
+    // Whoever shows the value took it over with ValueChanged, or waits for it to be confirmed.
+    [AvaloniaTest]
+    public void Focus_loss_confirms_the_number_that_was_typed_before_the_text_stopped_being_one()
+    {
+        var editor = new NumberEditor<int> { Header = "Count", Value = 99 };
+        using var host = new EditorTestHost<NumberEditor<int>>(editor);
+        var confirmed = new List<(int, int)>();
+        editor.ValueConfirmed += (_, e) =>
+        {
+            var args = (PropertyEditorValueChangedEventArgs<int>)e;
+            confirmed.Add((args.OldValue, args.NewValue));
+        };
+
+        TextBox box = host.Require<TextBox>("PART_InnerTextBox");
+        host.TypeInto(box, "50");
+        host.Window.KeyTextInput("x");
+        host.MoveFocusToSink();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(confirmed, Is.EqualTo(new[] { (99, 50) }));
+            Assert.That(box.Text, Is.EqualTo("50x"));
+            Assert.That(DataValidationErrors.GetHasErrors(box), Is.True);
+        });
     }
 
     [AvaloniaTest]

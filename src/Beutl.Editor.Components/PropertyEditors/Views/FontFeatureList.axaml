@@ -1,0 +1,31 @@
+<UserControl x:Class="Beutl.Editor.Components.PropertyEditors.Views.FontFeatureList"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Beutl.Editor.Components.PropertyEditors.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="vm:FontFeaturesEditorViewModel">
+    <ScrollViewer MaxHeight="480">
+        <ItemsControl IsEnabled="{Binding CanEdit.Value}" ItemsSource="{Binding Groups.Value}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FontFeatureRowGroup">
+                    <StackPanel>
+                        <TextBlock Margin="8,8,8,4"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Text="{Binding Name}" />
+                        <ItemsControl ItemsSource="{Binding Rows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FontFeatureRow">
+                                    <ToggleButton Content="{Binding Name}"
+                                                  IsChecked="{Binding IsOn}"
+                                                  Theme="{StaticResource PropertyListToggleButton}"
+                                                  ToolTip.Tip="{Binding Tip}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </ScrollViewer>
+</UserControl>

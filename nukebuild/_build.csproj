@@ -23,6 +23,9 @@
     <!-- Nuke.Common -> Microsoft.Build.Tasks.Core pulls System.Security.Cryptography.Xml 9.0.0,
          which has known high-severity advisories (NU1903). Lift it to a patched 11.x. -->
     <PackageReference Include="System.Security.Cryptography.Xml" />
+    <!-- Nuke.Common -> Nuke.Utilities.Text.Yaml pulls YamlDotNet 16.3.0, which has a known high-severity
+         advisory (NU1903). Lift it to a patched version. -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
 </Project>

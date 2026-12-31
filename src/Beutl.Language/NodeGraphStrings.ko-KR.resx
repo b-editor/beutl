@@ -661,7 +661,7 @@
     <value>출력</value>
   </data>
   <data name="Port_Pen" xml:space="preserve">
-    <value>펜</value>
+    <value>획</value>
   </data>
   <data name="Port_PixelPoint" xml:space="preserve">
     <value>픽셀 좌표</value>

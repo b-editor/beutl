@@ -117,6 +117,40 @@ public sealed class RemoteSessionTests
     }
 
     [Test]
+    public async Task ATransportThatDropsBeforeTheSessionHasStartedFailsAtOnce()
+    {
+        var starting = RemotePair.NewSource<bool>();
+        using var gate = new ManualResetEventSlim();
+        await using var pair = new RemotePair(configureHost: options => new RemoteHostOptions
+        {
+            Trust = options.Trust,
+            Info = options.Info,
+            SessionInitialized = _ =>
+            {
+                starting.TrySetResult(true);
+                gate.Wait(s_timeout);
+            },
+        });
+        await using RemoteClient client = pair.CreateClient(configure: options => new RemoteClientOptions
+        {
+            Info = options.Info,
+            // Longer than the test takes, so the end does not come from here.
+            HandshakeTimeout = TimeSpan.FromHours(1),
+        });
+        var (clientEnd, hostEnd) = MemoryTransport.CreatePair();
+        Task accept = pair.Host.AcceptAsync(hostEnd);
+        Task connect = client.ConnectAsync(clientEnd);
+        try
+        {
+            await starting.Task.WaitAsync(s_timeout);
+            clientEnd.Drop();
+            await Assert.ThrowsAsync<RemoteProtocolException>(() => connect.WaitAsync(s_timeout));
+        }
+        finally { gate.Set(); }
+        await accept.WaitAsync(s_timeout);
+    }
+
+    [Test]
     public async Task ErrorsReachTheCallerWithoutTheHostsDetails()
     {
         await using var pair = new RemotePair();

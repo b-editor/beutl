@@ -296,11 +296,11 @@ public class CompressorPropertiesEditorTests
             ThemePixels.AssertBrushOverWindow(
                 host.Curve,
                 new Point(area.X + area.Width * 0.5, area.Y + area.Height * 0.1),
-                "ControlFillColorDefaultBrush");
+                "FillRestBrush");
             ThemePixels.AssertBrushOverWindow(
-                host.Curve, host.Curve.ThresholdHandleCenter, "AccentTextFillColorPrimaryBrush");
+                host.Curve, host.Curve.ThresholdHandleCenter, "AccentTextBrush");
             ThemePixels.AssertBrushOverWindow(
-                host.Curve, host.Curve.PointOf(-5f), "AccentTextFillColorPrimaryBrush");
+                host.Curve, host.Curve.PointOf(-5f), "AccentTextBrush");
         }
     }
 

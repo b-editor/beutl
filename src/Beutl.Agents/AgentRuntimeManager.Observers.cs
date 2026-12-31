@@ -16,7 +16,8 @@ public sealed class AgentThreadObservation : IDisposable
         _dispose = dispose;
     }
 
-    // The thread's events as stored when observing began. The observer gets every event after them, none twice.
+    // The thread's events as stored when observing began. The observer gets every event after them, none twice. It also
+    // gets background work changes and next-message predictions, with their present state first.
     public IReadOnlyList<AgentTimelineEvent> Stored { get; }
 
     public void Dispose()
@@ -36,8 +37,9 @@ public sealed partial class AgentRuntimeManager
 
     // Watches a thread's events as they are stored, besides the callbacks of whoever started the turn, such as a phone
     // watching a turn the desktop started. The stored events are read in order with the events being stored, so the
-    // observer misses none and gets none it was given in Stored. It runs on the runtime's timeline thread and must
-    // not block.
+    // observer misses none and gets none it was given in Stored. The observer also gets background work changes and
+    // next-message predictions, neither of which is stored, and at the start the present background work when there is
+    // some and the predicted message when there is one. It runs on the runtime's timeline thread and must not block.
     public Task<AgentThreadObservation> ObserveThreadAsync(
         string projectPath, Guid threadId, Action<AgentTimelineEvent> observer, CancellationToken cancellationToken = default)
         => ObserveThreadAsync(projectPath, threadId, observer, onRewound: null, cancellationToken);
@@ -55,6 +57,13 @@ public sealed partial class AgentRuntimeManager
             {
                 var stored = await _store.ReadTimelineAsync(projectPath, threadId, cancellationToken).ConfigureAwait(false);
                 _observers.AddOrUpdate(threadId, _ => [registration], (_, list) => list.Add(registration));
+                if (_sessions.TryGetValue(threadId, out var session))
+                {
+                    if (session.BackgroundWork is { HasWork: true } work)
+                        NotifyObserver(registration, work);
+                    if (session.Prediction is { } prediction)
+                        NotifyObserver(registration, prediction);
+                }
                 var observation = new AgentThreadObservation(stored, () => RemoveObserver(threadId, registration));
                 // A caller that gave up gets nothing, so nothing must stay registered for it.
                 if (!result.TrySetResult(observation))
@@ -114,15 +123,18 @@ public sealed partial class AgentRuntimeManager
         if (!_observers.TryGetValue(entry.ThreadId, out var observers))
             return;
         foreach (var observer in observers)
+            NotifyObserver(observer, entry);
+    }
+
+    private void NotifyObserver(ThreadObserver observer, AgentTimelineEvent entry)
+    {
+        try
         {
-            try
-            {
-                observer.OnEvent(entry);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "An agent thread observer failed.");
-            }
+            observer.OnEvent(entry);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "An agent thread observer failed.");
         }
     }
 

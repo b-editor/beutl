@@ -392,6 +392,8 @@ public class CaptionElementTemplateTests
                 Is.EqualTo(new[] { "First", "Second" }));
             Assert.That(subtitles.Select(subtitle => subtitle.Id.Value).Distinct().Count(), Is.EqualTo(2));
             Assert.That(subtitles.All(subtitle => subtitle.Size.Value == 48), Is.True);
+            Assert.That(subtitles.Select(subtitle => (subtitle.Wrapping.Value, subtitle.BoxWidth.Value)),
+                Is.All.EqualTo((TextWrapping.Wrap, MathF.Round(editor.Scene.FrameSize.Value.Width * 0.9f))));
             Assert.That(subtitles.All(subtitle =>
                 subtitle.FontFamily.Value?.Name == CaptionPresentationDefaults.FontFamilyName), Is.True);
             Assert.That(subtitles.All(subtitle =>

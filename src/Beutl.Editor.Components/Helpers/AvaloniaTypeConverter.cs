@@ -46,7 +46,8 @@ public static partial class AvaloniaTypeConverter
     public static (Avalonia.Media.GradientStop, IDisposable) ToAvaGradientStopSync(
         this Media.GradientStop obj, IObservable<MediaTime> time)
     {
-        var s = new Avalonia.Media.GradientStop();
+        // The render thread evaluates the stop a moment later. Until then a stop without these is transparent and at the start.
+        var s = new Avalonia.Media.GradientStop(obj.Color.Value.ToAvaColor(), obj.Offset.Value);
         var d = AdaptEngineObject(
             obj, time,
             (o, rc) => o.ToResource(rc),
@@ -340,7 +341,7 @@ public static partial class AvaloniaTypeConverter
     }
 
     // A piece of the brush in its own size, as wide as the window that shows it.
-    private static Avalonia.Media.Imaging.WriteableBitmap DrawPreview(Media.Brush.Resource brush)
+    private static Avalonia.Media.Imaging.Bitmap DrawPreview(Media.Brush.Resource brush)
     {
         const int Width = 304;
         const int Height = 120;
@@ -352,6 +353,6 @@ public static partial class AvaloniaTypeConverter
             canvas.DrawRect(0, 0, Width, Height, paint);
         }
 
-        return bitmap.ToAvaWriteableBitmap(null);
+        return bitmap.ToAvaBitmap();
     }
 }

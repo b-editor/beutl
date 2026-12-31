@@ -449,7 +449,7 @@ public sealed class AgentTabUsageLimitTests
 
         message.SendAt = DateTimeOffset.UtcNow.AddMinutes(-1);
         model.Controller!.SendScheduled();
-        await turnStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await turnStarted.Task.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(model.IsRunning, Is.True);
@@ -509,7 +509,7 @@ public sealed class AgentTabUsageLimitTests
         Assert.That((queued.SendAt, leases.Held, leases.Begun), Is.EqualTo(((DateTimeOffset?)null, 1, 1)));
 
         await model.StopAsync();
-        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        await run.WaitAsync(TestLimits.Hang);
         await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning);
         Assert.Multiple(() =>
         {

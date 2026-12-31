@@ -1,6 +1,4 @@
-﻿using System.Reactive.Linq;
-
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -664,10 +662,7 @@ public sealed class MeshWarpEditingHandleTests
     {
         public async Task Render()
         {
-            var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable subscription = Editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
-            Editor.Player.QueuePreviewRender();
-            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await NewPreviewFrame.RenderAsync(Editor.Player);
             HeadlessTestHelpers.Render(3);
         }
 
@@ -683,12 +678,8 @@ public sealed class MeshWarpEditingHandleTests
         // The alpha of the shown preview frame at each point in frame pixels, once the player shows its latest frame.
         public async Task<byte[]> ShownAlpha(params Point[] framePoints)
         {
-            var view = (Beutl.Controls.BitmapView)Player.image;
-            Ref<Beutl.Media.Bitmap>? frame = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() => ReferenceEquals(view.Source, Editor.Player.EditorPreviewImage.Value)
-                && (frame = view.Source?.TryClone()) is not null, message: "The latest preview frame should be shown.");
-            using (frame)
-                return AlphaAt(frame!.Value, framePoints);
+            using var frame = await ShownPreviewFrame.WaitAsync(Player, Editor.Player);
+            return AlphaAt(frame.Value, framePoints);
         }
 
         public byte[] AlphaAt(Beutl.Media.Bitmap frame, params Point[] framePoints)

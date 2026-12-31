@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Reactive;
 using System.Reactive.Subjects;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Input;
@@ -72,6 +73,8 @@ public sealed partial class ElementViewModel : IDisposable
 
         InitializeElementGroup();
         InitializeGroupDisplay();
+        InitializeAgentMark();
+        InitializeArrival();
         FollowMarker.Subscribe(name => TimelineTabExtension.FollowMarker(this, name)).AddTo(_disposables);
         FollowNearestBeat.Subscribe(() => TimelineTabExtension.FollowNearestBeat(this)).AddTo(_disposables);
         StopFollowing.Subscribe(() => TimelineTabExtension.StopFollowing(this)).AddTo(_disposables);
@@ -92,6 +95,7 @@ public sealed partial class ElementViewModel : IDisposable
         Name = element.Name.GetObservable()
             .ToReactiveProperty()
             .AddTo(_disposables)!;
+        InitializeShownName();
 
         IObservable<int> zIndexSubject = element.ZIndex.GetObservable();
         Margin = zIndexSubject.CombineLatest(Tail, ObserveTop)
@@ -144,8 +148,7 @@ public sealed partial class ElementViewModel : IDisposable
             .AddTo(_disposables);
 
         Color.Skip(1)
-            .Subscribe(c => Timeline.EditorContext.GetRequiredService<IElementAttributeService>()
-                .SetAccentColor(Model, c.ToBtlColor()))
+            .Subscribe(c => Attributes.SetAccentColor(Model, c.ToBtlColor()))
             .AddTo(_disposables);
 
         FinishEditingAnimation.Subscribe(OnFinishEditingAnimation)
@@ -224,9 +227,11 @@ public sealed partial class ElementViewModel : IDisposable
         Name.Skip(1)
             .Subscribe(v =>
             {
+                if (v == Model.Name.Value) return;
+
                 if (IsEditable.Value)
                     Timeline.EditorContext.GetRequiredService<IElementAttributeService>().SetName(Model, v);
-                else if (v != Model.Name.Value) Name.Value = Model.Name.Value;
+                else Name.Value = Model.Name.Value;
             })
             .AddTo(_disposables);
 
@@ -243,8 +248,9 @@ public sealed partial class ElementViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
         // One that is too narrow for its pictures has the same ground, as it has among the others while the pointer is elsewhere.
-        IsOnMedia = ThumbnailsKind.CombineLatest(IsTail, Width, IsThumbnailsDisabled, (kind, isTail, width, isDisabled) => !isTail
-                && (kind != Engine.ThumbnailsKind.None
+        // So has one whose pictures are still to come from another computer.
+        IsOnMedia = ThumbnailsKind.CombineLatest(IsTail, Width, IsThumbnailsDisabled, Arrival, (kind, isTail, width, isDisabled, arrival) => !isTail
+                && (kind != Engine.ThumbnailsKind.None || arrival is not null
                     || (width < MinimumThumbnailWidth && !isDisabled && FindThumbnailsProvider() is not null)))
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
@@ -276,6 +282,7 @@ public sealed partial class ElementViewModel : IDisposable
         InitializeTrackMatte();
         InitializeThumbnails();
         InitializeProxyIndicator();
+        InitializeBackgroundRemovalLine();
         InitializeUndisplayableDataIndicator();
         InitializeAnimationMarks();
     }
@@ -373,6 +380,9 @@ public sealed partial class ElementViewModel : IDisposable
 
     public ReactiveProperty<bool> IsSelected { get; } = new(false);
 
+    // Whether what is dragged over the timeline goes on this element, such as an effect.
+    internal ReactivePropertySlim<bool> IsDropTarget { get; } = new();
+
     public ReactivePropertySlim<LayerHeaderViewModel?> LayerHeader { get; } = new();
 
     public ReactiveProperty<Avalonia.Media.Color> Color { get; }
@@ -448,7 +458,7 @@ public sealed partial class ElementViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<string> ProxyIndicatorTooltip { get; }
 
-    internal event Action<IReadOnlyList<(int Index, WriteableBitmap? Thumbnail)>>? ThumbnailBatchReady;
+    internal event Action<IReadOnlyList<(int Index, Avalonia.Media.Imaging.Bitmap? Thumbnail)>>? ThumbnailBatchReady;
 
     public event Action? ThumbnailsClear;
 
@@ -484,12 +494,68 @@ public sealed partial class ElementViewModel : IDisposable
         return models.Length == 0 ? [Model] : models;
     }
 
-    internal Element[] GetEditableFollowTargets()
+    // What an item of the menu acts on that gives elements a value, such as a color: this element, and those that are selected
+    // together with it. What is only linked with them keeps its own.
+    private IEnumerable<Element> SelectionOrSelf()
     {
         var selection = Timeline.EditorContext.GetRequiredService<IEditorSelection>().SelectedElements;
-        IEnumerable<Element> targets = selection.Contains(Model) ? selection : [Model];
-        return [.. targets.Where(element => ReferenceEquals(element.HierarchicalParent, Scene) && !Scene.IsElementLocked(element))];
+        return selection.Contains(Model) ? selection : [Model];
     }
+
+    internal Element[] GetEditableSelectionOrSelf() => [.. SelectionOrSelf().Where(IsEditableInScene)];
+
+    private bool IsEditableInScene(Element element)
+        => ReferenceEquals(element.HierarchicalParent, Scene) && !Scene.IsElementLocked(element);
+
+    // Without the elements of a locked layer, where a lock of their own shows no difference, and without those that recovery
+    // protects, which cannot be locked (ElementAttributeService.SetLocked).
+    internal Element[] GetLockableSelectionOrSelf()
+        => [.. SelectionOrSelf().Where(element => !Scene.IsLayerLocked(element.ZIndex.Value)
+            && (element.IsLocked.Value || !element.IsRecoveryProtected))];
+
+    // The one of targets whose state the menu shows, and turns for all of them: this element, or the first of the others while
+    // this one cannot be changed.
+    internal Element LeadOf(Element[] targets) => targets.Contains(Model) ? Model : targets[0];
+
+    private IElementAttributeService Attributes => Timeline.EditorContext.GetRequiredService<IElementAttributeService>();
+
+    // Edits each of targets in one step of the history, which the services that edit calls join.
+    internal void EditAll(
+        Element[] targets, Action<Element> edit, string name, [CallerArgumentExpression(nameof(name))] string? expression = null)
+    {
+        if (targets.Length == 0) return;
+
+        Timeline.EditorContext.GetRequiredService<HistoryManager>().ExecuteInTransaction(() =>
+        {
+            foreach (Element element in targets)
+                edit(element);
+        }, name, expression);
+    }
+
+    internal void ToggleEnabled()
+    {
+        if (GetEditableSelectionOrSelf() is not { Length: > 0 } targets) return;
+
+        bool isEnabled = !LeadOf(targets).IsEnabled.Value;
+        EditAll(targets, element => Attributes.SetEnabled(element, isEnabled), CommandNames.ChangeElementEnabled);
+    }
+
+    internal void ToggleLocked()
+    {
+        if (GetLockableSelectionOrSelf() is not { Length: > 0 } targets) return;
+
+        bool isLocked = !LeadOf(targets).IsLocked.Value;
+        EditAll(targets, element => Attributes.SetLocked(element, isLocked), CommandNames.ChangeElementLocked);
+    }
+
+    // What the color picker starts with for targets.
+    internal Avalonia.Media.Color GetAccentColor(Element[] targets) => LeadOf(targets).AccentColor.Value.ToAvaColor();
+
+    // The color picker stays open while other things are done, so an element can have been locked or removed since it was chosen.
+    internal void SetAccentColor(Element[] elements, Avalonia.Media.Color color)
+        => EditAll(
+            [.. elements.Where(IsEditableInScene)], element => Attributes.SetAccentColor(element, color.ToBtlColor()),
+            CommandNames.ChangeElementColor);
 
     internal sealed record FollowIndicatorContent(string Label, string Tooltip, bool IsMarker);
 
@@ -550,6 +616,8 @@ public sealed partial class ElementViewModel : IDisposable
         ShowProxyIndicator.Dispose();
         ProxyIndicatorState.Dispose();
         KeyFrameMarkTimes.Dispose();
+        KeyFrameRepeatTimes.Dispose();
+        IsDropTarget.Dispose();
 
         LayerHeader.Value = null!;
         AnimationRequested = (_, _) => Task.CompletedTask;

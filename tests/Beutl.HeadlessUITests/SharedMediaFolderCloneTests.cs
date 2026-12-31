@@ -512,7 +512,7 @@ public sealed class SharedMediaFolderCloneTests
             string expectedAgain = string.Format(MissingMediaStrings.RemoteMismatch, "footage", otherRemote, listed);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => notifications.All.Count(notification => notification.Message == expectedAgain) == 1,
-                TimeSpan.FromSeconds(10),
+                TestLimits.Hang,
                 "The warning did not appear again when the project opened again.");
             Assert.That(notifications.All.Count(notification => notification.Title == Strings.SharedMediaFolder),
                 Is.EqualTo(2));

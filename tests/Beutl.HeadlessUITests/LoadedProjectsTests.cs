@@ -13,7 +13,7 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class LoadedProjectsTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     [AvaloniaTest]
     public void Every_registry_of_an_application_is_on_one_ledger()

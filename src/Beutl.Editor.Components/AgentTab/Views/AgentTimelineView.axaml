@@ -25,7 +25,7 @@
             <!-- The background makes the whole message a hover surface, the gap between the bubble and its footer included,
                  so the footer does not come and go as the pointer crosses it. -->
             <StackPanel Classes="agent-message" Background="Transparent" HorizontalAlignment="Right" Margin="30,0,0,0" Spacing="2">
-                <Border x:Name="SentUserBubble" Classes="agent-card" HorizontalAlignment="Right" Padding="10,8">
+                <Border x:Name="SentUserBubble" Classes="agent-card agent-bubble" HorizontalAlignment="Right" Padding="10,8">
                     <StackPanel Spacing="6">
                         <views:AgentMarkdownRenderer x:Name="SentUserMarkdown" StaticMarkdown="{Binding Text}" IsVisible="{Binding HasText}" />
                         <ItemsControl x:Name="SentNotes" ItemsSource="{Binding Notes}" IsVisible="{Binding !!Notes.Count}">
@@ -51,7 +51,7 @@
                                                 ToolTip.Tip="{Binding Path}" AutomationProperties.Name="{Binding Label}"
                                                 AutomationProperties.HelpText="{x:Static lang:AgentStrings.OpenImagePreview}">
                                             <Border Width="128" CornerRadius="6" ClipToBounds="True" BorderThickness="1"
-                                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                                                    BorderBrush="{DynamicResource LineOutlineBrush}">
                                                 <Grid RowDefinitions="76,Auto">
                                                     <Image Source="{Binding Preview.Thumbnail}" Stretch="UniformToFill" />
                                                     <TextBlock Grid.Row="1" Classes="agent-caption" Margin="7,3"
@@ -61,11 +61,11 @@
                                         </Button>
                                         <Border x:Name="SentFileChip" IsVisible="{Binding !HasPreview}" Padding="7,5" MaxWidth="208" VerticalAlignment="Top"
                                                 CornerRadius="5" BorderThickness="1" ToolTip.Tip="{Binding Path}"
-                                                Background="{DynamicResource ControlAltFillColorSecondaryBrush}"
-                                                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                                Background="Transparent"
+                                                BorderBrush="{DynamicResource LineOutlineBrush}">
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
                                                 <icons:FluentIcon Icon="{Binding Icon}" FontSize="15" VerticalAlignment="Center"
-                                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                  Foreground="{DynamicResource TextSecondaryBrush}" />
                                                 <StackPanel Grid.Column="1" Spacing="1">
                                                     <TextBlock Text="{Binding Label}" FontSize="11" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Classes="agent-caption" FontSize="10" Text="{Binding Detail}" TextTrimming="CharacterEllipsis"
@@ -85,14 +85,26 @@
                             ToolTip.Tip="{x:Static lang:AgentStrings.CopyMessage}" AutomationProperties.Name="{x:Static lang:AgentStrings.CopyMessage}">
                         <icons:FluentIcon Icon="Copy" FontSize="13" />
                     </Button>
-                    <Button x:Name="EditUserMessage" Classes="agent-message-action" Click="OnEditMessage" IsVisible="{Binding HasTurn}"
+                    <Button x:Name="EditUserMessage" Classes="agent-message-action" Click="OnEditMessage"
                             IsEnabled="{Binding $parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).CanActOnMessages}"
                             ToolTip.Tip="{x:Static lang:AgentStrings.EditFromHere}" AutomationProperties.Name="{x:Static lang:AgentStrings.EditFromHere}">
+                        <Button.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="HasTurn" />
+                                <Binding Path="$parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).IsHere" />
+                            </MultiBinding>
+                        </Button.IsVisible>
                         <icons:FluentIcon Icon="Edit" FontSize="13" />
                     </Button>
-                    <Button x:Name="ForkUserMessage" Classes="agent-message-action" Click="OnForkMessage" IsVisible="{Binding HasTurn}"
+                    <Button x:Name="ForkUserMessage" Classes="agent-message-action" Click="OnForkMessage"
                             IsEnabled="{Binding $parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).CanActOnMessages}"
                             ToolTip.Tip="{x:Static lang:AgentStrings.ForkFromHere}" AutomationProperties.Name="{x:Static lang:AgentStrings.ForkFromHere}">
+                        <Button.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="HasTurn" />
+                                <Binding Path="$parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).IsHere" />
+                            </MultiBinding>
+                        </Button.IsVisible>
                         <icons:FluentIcon Icon="BranchFork" FontSize="13" />
                     </Button>
                 </StackPanel>
@@ -117,7 +129,7 @@
                                             IsVisible="{Binding HasThumbnail}"
                                             Click="OnOpenAssistantImage" ToolTip.Tip="{Binding Caption}" AutomationProperties.Name="{Binding Caption}"
                                             AutomationProperties.HelpText="{x:Static lang:AgentStrings.OpenImagePreview}">
-                                        <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" ClipToBounds="True">
+                                        <Border CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource LineOutlineBrush}" ClipToBounds="True">
                                             <Image Source="{Binding Thumbnail}" Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="156" />
                                         </Border>
                                     </Button>
@@ -135,14 +147,26 @@
                                     ToolTip.Tip="{x:Static lang:AgentStrings.CopyResponse}" AutomationProperties.Name="{x:Static lang:AgentStrings.CopyResponse}">
                                 <icons:FluentIcon Icon="Copy" FontSize="13" />
                             </Button>
-                            <Button x:Name="RetryAssistantMessage" Classes="agent-message-action" Click="OnRetryMessage" IsVisible="{Binding CanRetry}"
+                            <Button x:Name="RetryAssistantMessage" Classes="agent-message-action" Click="OnRetryMessage"
                                     IsEnabled="{Binding $parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).CanActOnMessages}"
                                     ToolTip.Tip="{x:Static lang:AgentStrings.RetryTurn}" AutomationProperties.Name="{x:Static lang:AgentStrings.RetryTurn}">
+                                <Button.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                        <Binding Path="CanRetry" />
+                                        <Binding Path="$parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).IsHere" />
+                                    </MultiBinding>
+                                </Button.IsVisible>
                                 <icons:FluentIcon Icon="ArrowSync" FontSize="13" />
                             </Button>
-                            <Button x:Name="ForkAssistantMessage" Classes="agent-message-action" Click="OnForkMessage" IsVisible="{Binding HasTurn}"
+                            <Button x:Name="ForkAssistantMessage" Classes="agent-message-action" Click="OnForkMessage"
                                     IsEnabled="{Binding $parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).CanActOnMessages}"
                                     ToolTip.Tip="{x:Static lang:AgentStrings.ForkFromHere}" AutomationProperties.Name="{x:Static lang:AgentStrings.ForkFromHere}">
+                                <Button.IsVisible>
+                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                        <Binding Path="HasTurn" />
+                                        <Binding Path="$parent[views:AgentTimelineView].((vm:AgentTabViewModel)DataContext).IsHere" />
+                                    </MultiBinding>
+                                </Button.IsVisible>
                                 <icons:FluentIcon Icon="BranchFork" FontSize="13" />
                             </Button>
                         </StackPanel>
@@ -169,7 +193,7 @@
                     <controls:RevealHost.ChildTemplate>
                         <Template>
                             <Border Margin="8,2,0,2" Padding="9,4" CornerRadius="{DynamicResource ControlCornerRadius}"
-                                    Background="{DynamicResource ControlAltFillColorSecondaryBrush}">
+                                    Background="{DynamicResource BlockFillBrush}">
                                 <ScrollViewer MaxHeight="260" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                                     <SelectableTextBlock Text="{Binding PlainText}" Classes="agent-secondary" TextWrapping="Wrap" />
                                 </ScrollViewer>
@@ -210,16 +234,17 @@
         </DataTemplate>
 
         <DataTemplate DataType="vm:AgentPlanItem" x:DataType="vm:AgentPlanItem">
-            <Border Padding="10,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+            <Border Padding="10,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource LineDividerBrush}">
                 <controls:SmoothHeight>
                     <StackPanel Spacing="5">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Text="{x:Static lang:AgentStrings.Plan}" FontSize="13" FontWeight="SemiBold" />
-                            <TextBlock Grid.Column="1" Text="{Binding Progress}" Classes="agent-caption" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding Progress}" IsVisible="{Binding !IsMarkdown}" Classes="agent-caption" VerticalAlignment="Center" />
                         </Grid>
                         <TextBlock Classes="agent-secondary" Text="{Binding Explanation}" TextWrapping="Wrap"
-                                   IsVisible="{Binding Explanation, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}" />
-                        <ItemsControl ItemsSource="{Binding Steps}">
+                                   IsVisible="{Binding HasExplanation}" />
+                        <views:AgentMarkdownRenderer StaticMarkdown="{Binding Markdown}" IsVisible="{Binding IsMarkdown}" />
+                        <ItemsControl ItemsSource="{Binding Steps}" IsVisible="{Binding !IsMarkdown}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AgentPlanRow">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" Margin="0,2" AutomationProperties.Name="{Binding StatusText}">
@@ -247,7 +272,7 @@
         <DataTemplate DataType="vm:AgentHistoryItem" x:DataType="vm:AgentHistoryItem">
             <Border Padding="0,3">
                 <StackPanel>
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
                         <ToggleButton x:Name="HistoryToggle" Classes="agent-disclosure" Padding="2,3"
                                       IsChecked="{Binding IsExpanded, Mode=TwoWay}"
                                       HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
@@ -260,7 +285,14 @@
                                 <icons:FluentIcon Grid.Column="2" Classes="agent-status agent-chevron agent-disclosure-glyph" IsVisible="{Binding HasChanges}" />
                             </Grid>
                         </ToggleButton>
-                        <Button Grid.Column="1" Command="{Binding RevertAsync}" IsVisible="{Binding CanRevert}" Theme="{StaticResource TransparentButton}"
+                        <Button x:Name="PlayTurnButton" Grid.Column="1" Command="{Binding Play}" IsVisible="{Binding CanPlay}" Theme="{StaticResource TransparentButton}"
+                                AutomationProperties.Name="{Binding PlayText}" ToolTip.Tip="{x:Static lang:AgentStrings.PlayTurnTip}" Padding="5,3">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <icons:FluentIcon Icon="{Binding PlayIcon}" IconVariant="{Binding PlayIconVariant}" FontSize="13" />
+                                <TextBlock Text="{Binding PlayText}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2" Command="{Binding RevertAsync}" IsVisible="{Binding CanRevert}" Theme="{StaticResource TransparentButton}"
                                 AutomationProperties.Name="{x:Static lang:AgentStrings.RevertTurn}" Padding="5,3">
                             <StackPanel Orientation="Horizontal" Spacing="5">
                                 <icons:FluentIcon Icon="ArrowUndo" FontSize="13" />
@@ -357,9 +389,9 @@
                 <Button x:Name="ScrollToBottomButton" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,17,12"
                         Width="34" Height="34" CornerRadius="17" Padding="0" Click="OnScrollToBottom"
                         controls:RevealMotion.IsShown="False" controls:RevealMotion.Mode="Pop"
-                        Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                        Background="{DynamicResource SurfaceSunkenBrush}"
                         ToolTip.Tip="{x:Static lang:AgentStrings.ScrollToBottom}" AutomationProperties.Name="{x:Static lang:AgentStrings.ScrollToBottom}">
-                    <icons:FluentIcon Icon="ArrowDown" FontSize="16" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <icons:FluentIcon Icon="ArrowDown" FontSize="16" Foreground="{DynamicResource TextPrimaryBrush}" />
                 </Button>
                 <Border x:Name="ScrollToBottomInset" Grid.Row="1" />
             </Grid>

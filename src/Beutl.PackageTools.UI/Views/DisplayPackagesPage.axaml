@@ -22,7 +22,7 @@
                 <Border Width="32"
                         Height="32"
                         VerticalAlignment="Center"
-                        Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                        Background="{DynamicResource BlockFillBrush}"
                         CornerRadius="{DynamicResource ControlCornerRadius}"
                         IsVisible="{Binding LogoUrl, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
 
@@ -46,7 +46,7 @@
                                Theme="{StaticResource BaseTextBlockStyle}" />
 
                     <TextBlock Grid.Row="1"
-                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                Text="{Binding Publisher}"
                                TextTrimming="CharacterEllipsis" />
 

@@ -137,6 +137,12 @@
   <data name="ChangeEasing" xml:space="preserve">
     <value>Đổi easing</value>
   </data>
+  <data name="PickSubject" xml:space="preserve">
+    <value>Chọn chủ thể</value>
+  </data>
+  <data name="CancelPickingSubjects" xml:space="preserve">
+    <value>Huỷ chọn chủ thể</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Dán khung hình chính</value>
   </data>
@@ -230,6 +236,9 @@
   <data name="DeleteSceneInput" xml:space="preserve">
     <value>Xóa đầu vào của cảnh</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Trở về giá trị của cảnh</value>
+  </data>
   <data name="MoveSceneInput" xml:space="preserve">
     <value>Di chuyển đầu vào của cảnh</value>
   </data>
@@ -274,5 +283,11 @@
   </data>
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>Tự động tách theo điểm cắt</value>
+  </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>Thêm hiệu ứng</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>Thêm biến đổi</value>
   </data>
 </root>

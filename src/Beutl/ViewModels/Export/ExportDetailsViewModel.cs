@@ -1,9 +1,13 @@
 ﻿using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using Beutl.Api.Services;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Media;
 using Beutl.Media.Encoding;
 using Beutl.ProjectSystem;
+using Beutl.Services.OtherComputers;
 using Beutl.ViewModels.Tools;
+using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.Export;
@@ -16,7 +20,7 @@ internal sealed class ExportDetailsViewModel : IDisposable
     private static readonly int[] s_sampleRates = [22050, 32000, 44100, 48000, 96000];
     private static readonly int[] s_channels = [1, 2, 6, 8];
 
-    private readonly EditViewModel _editor;
+    private readonly IExportEditor _editor;
     private readonly OutputViewModel _output;
     private readonly Scene _scene;
     private readonly bool _showsFrameSize;
@@ -24,7 +28,7 @@ internal sealed class ExportDetailsViewModel : IDisposable
     private readonly IDisposable _controllerChanges;
 
     // showsFrameSize is for a purpose whose own choices do not take any size.
-    public ExportDetailsViewModel(EditViewModel editor, OutputViewModel output, bool showsFrameSize)
+    public ExportDetailsViewModel(IExportEditor editor, OutputViewModel output, bool showsFrameSize)
     {
         _editor = editor;
         _output = output;
@@ -96,7 +100,7 @@ internal sealed class ExportDetailsViewModel : IDisposable
         var fields = new List<(bool IsCodec, ExportFieldViewModel Field)>();
         foreach (IProperty property in settings.Properties.Where(property => !known.Contains(property.Name) && !settings.IsOwnField(property)))
         {
-            var editors = new EncoderSettingsViewModel(settings, _editor.ExtensionProvider, _editor, candidate => ReferenceEquals(candidate, property));
+            var editors = new EncoderSettingsViewModel(settings, _editor.GetRequiredService<ExtensionProvider>(), _editor, candidate => ReferenceEquals(candidate, property));
             if (editors.Properties.Count == 0)
             {
                 editors.Dispose();

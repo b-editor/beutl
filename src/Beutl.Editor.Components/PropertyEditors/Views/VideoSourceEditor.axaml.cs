@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
-using Beutl.Media.Source;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
@@ -32,7 +31,7 @@ public partial class VideoSourceEditor : UserControl
         if (DataContext is not VideoSourceEditorViewModel { IsDisposed: false } vm) return;
         if (e.NewValue is not FileInfo fi) return;
 
-        vm.SetValue(VideoSource.Open(fi.FullName));
+        vm.Open(fi.FullName);
 
         MediaSourceEditorHelper.MatchElementToOriginalDuration(vm);
     }

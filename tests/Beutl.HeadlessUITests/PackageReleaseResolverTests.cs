@@ -49,11 +49,11 @@ public class PackageReleaseResolverTests
         requests.OnNext(CreateIdentity("1.0.0"));
         requests.OnNext(CreateIdentity("2.0.0"));
         second.SetResult(secondRelease);
-        await latestObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await latestObserved.Task.WaitAsync(TestLimits.Hang);
 
         first.SetResult(firstRelease);
         requests.OnCompleted();
-        await streamCompleted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await streamCompleted.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(observed, Is.EqualTo(new[] { secondRelease }));
     }
@@ -88,7 +88,7 @@ public class PackageReleaseResolverTests
         requests.OnNext(CreateIdentity("1.0.0"));
         await HeadlessTestHelpers.WaitUntilAsync(() => observed.Count == 1, pump: false);
         requests.OnNext(CreateIdentity("2.0.0"));
-        await twoResults.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await twoResults.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(observed[0], Is.Null);
         Assert.That(observed[1], Is.SameAs(recovered));
@@ -119,7 +119,7 @@ public class PackageReleaseResolverTests
             .Subscribe(release => observed.TrySetResult(release));
 
         requests.OnNext(CreateIdentity(requested));
-        Release? result = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Release? result = await observed.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(result, Is.SameAs(cached));
         Assert.That(requestCount, Is.Zero);
@@ -191,8 +191,8 @@ public class PackageReleaseResolverTests
             });
 
         requests.OnNext(CreateIdentity("1.0.0"));
-        Release? result = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        int expectedThread = await schedulerThread.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Release? result = await observed.Task.WaitAsync(TestLimits.Hang);
+        int expectedThread = await schedulerThread.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -233,7 +233,7 @@ public class PackageReleaseResolverTests
 
         requests.OnNext(CreateIdentity("1.0.0"));
         requests.OnNext(CreateIdentity("2.0.0"));
-        await twoResults.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await twoResults.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {

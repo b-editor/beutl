@@ -29,6 +29,7 @@ public sealed partial class ExtensionsPage : Window
     // The navigation view's items. It gets them through MenuItemsSource, which leaves its MenuItems empty.
     private readonly List<FANavigationViewItem> _navigationItems;
     private PackageDetailsNavigation? _pendingPackage;
+    private string? _pendingSearch;
 
     internal AsyncReactiveCommand? CurrentRefreshCommand
         => frame.Content is Control { DataContext: ISupportRefreshViewModel viewModel } ? viewModel.Refresh : null;
@@ -40,6 +41,13 @@ public sealed partial class ExtensionsPage : Window
             frame.Navigate(typeof(PackageDetailsPage), navigation);
         else
             _pendingPackage = navigation;
+    }
+
+    // Opens on what the store has for keyword. Call it before the window loads, as OpenLibrary.
+    internal void OpenSearch(string keyword)
+    {
+        searchTextBox.Text = keyword;
+        _pendingSearch = keyword;
     }
 
     // Opens on the library. Call it before the window loads, since OnFirstLoaded is what navigates to the selected
@@ -92,6 +100,11 @@ public sealed partial class ExtensionsPage : Window
         {
             _pendingPackage = null;
             frame.Navigate(typeof(PackageDetailsPage), package);
+        }
+        else if (_pendingSearch is { } keyword)
+        {
+            _pendingSearch = null;
+            frame.Navigate(typeof(SearchPage), keyword);
         }
         else if (nav.SelectedItem is FANavigationViewItem selected)
         {

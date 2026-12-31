@@ -75,6 +75,16 @@
                             <ComboBoxItem Content="{x:Static lang:Strings.PreviewSourceForceOriginal}" />
                         </ComboBox>
                     </Border>
+                    <pe:BooleanEditor x:Name="previewBarEditor"
+                                      EditorStyle="Field"
+                                      Header="{x:Static lang:Strings.PreviewBar}"
+                                      ToolTip.Tip="{x:Static lang:Strings.PreviewBar_Description}"
+                                      Value="{CompiledBinding ShowsPreviewBar.Value}" />
+                    <pe:BooleanEditor x:Name="motionPathEditor"
+                                      EditorStyle="Field"
+                                      Header="{x:Static lang:Strings.PreviewMotionPath}"
+                                      ToolTip.Tip="{x:Static lang:Strings.PreviewMotionPath_Description}"
+                                      Value="{CompiledBinding ShowsMotionPath.Value}" />
                 </pev:PropertyFieldsPanel>
             </Border>
 

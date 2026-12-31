@@ -132,10 +132,15 @@ public partial class PlayerView
                     centeredPosition) is { } description)
             {
                 e.Handled = true;
-                await AddElement(editViewModel, description);
+                if (await AddElement(editViewModel, description) is { IsSuccess: true } result)
+                {
+                    Element element = result.Items[0].PrimaryElement;
+                    editViewModel.GetRequiredService<IEditorSelection>().Select(element);
+                    editViewModel.GetRequiredService<NewTextEditing>().Begin(element);
+                }
             }
         }
-        else if (SceneFileDrop.GetLocalPaths(e.DataTransfer.TryGetFiles()) is { Length: > 0 } files)
+        else if (SceneFileDrop.GetLocalPaths(e.DataTransfer) is { Length: > 0 } files)
         {
             e.Handled = true;
             await DropFilesAsync(editViewModel, scene, files, frame, centeredPosition);
@@ -147,6 +152,14 @@ public partial class PlayerView
         => SceneFileDrop.AddAsync(
             editor, scene, files, frame, PlayheadPlacement.FindLayer(scene, frame), image, _captionTemplateChooser,
             editor.FindToolTab<TimelineTabViewModel>(), position, storage);
+
+    // Walk hierarchical parents so overlapping ZIndex elements don't alias to each other; fall
+    // back to a ZIndex/time-window search only when the drawable's parent is outside this scene
+    // (e.g. nested SceneDrawable).
+    private static Element? FindElementOf(Scene scene, Drawable drawable, MediaTime time)
+        => drawable.FindHierarchicalParent<Element>() is { } element && scene.Children.Contains(element)
+            ? element
+            : FindEnabledElementAt(scene, drawable.ZIndex.Value, time);
 
     private static Element? FindEnabledElementAt(Scene scene, int zIndex, MediaTime time)
     {
@@ -231,7 +244,7 @@ public partial class PlayerView
             || e.DataTransfer.Contains(BeutlDataFormats.FilterEffect)
             || e.DataTransfer.Contains(BeutlDataFormats.Transform)
             || e.DataTransfer.Contains(BrowserDownloadDragData.Format)
-            || e.DataTransfer.Contains(DataFormat.File))
+            || SceneFileDrop.CanHoldPaths(e.DataTransfer))
         {
             e.DragEffects = DragDropEffects.Copy;
         }

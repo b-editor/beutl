@@ -29,7 +29,7 @@ public sealed class FFmpegComponentTests
     {
         FFmpegLibraryState.MarkInstalled();
         _home = Directory.CreateTempSubdirectory("beutl-ffmpeg-").FullName;
-        _timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        _timeout = new CancellationTokenSource(TestLimits.Hang);
     }
 
     [TearDown]
@@ -55,7 +55,8 @@ public sealed class FFmpegComponentTests
             Assert.That(result.IsInstalled, Is.True, result.Failure?.Message);
             Assert.That(Directory.GetFiles(Installed).Select(Path.GetFileName), Is.EquivalentTo(new[] { "version.txt", "ffmpeg.exe", "avcodec.lib" }));
             Assert.That(await installer.Component.FindInstalledAsync(_timeout.Token), Is.EqualTo(new RuntimeComponentInfo("8.1.4", Installed)));
-            Assert.That(Directory.GetDirectories(_home), Is.EqualTo(new[] { Installed }), "Nothing of the download stays.");
+            Assert.That(Directory.GetDirectories(_home), Is.EquivalentTo(new[] { Installed, Path.Combine(_home, "state") }),
+                "Nothing of the download stays.");
             Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.False);
         }
     }

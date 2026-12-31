@@ -4,15 +4,21 @@ using Beutl.Engine;
 namespace Beutl.Editor.Services.LibraryThumbnails;
 
 /// <summary>
-/// How the library's moving thumbnails show each type: the values a filter effect or a transition is set to, and
-/// the values that move while the thumbnail plays.
+/// How the library's moving thumbnails show each type: the values a filter effect, a transition or an object is set to,
+/// and the values that move while the thumbnail plays.
 /// </summary>
 /// <remarks>
+/// <para>
 /// A filter effect plays over the project's content, such as the frame the preview shows or the object it is added to,
 /// and a transition between the project's clips; where there is no content, over the
 /// <see cref="LibraryThumbnailSample">sample picture</see> its recipe picks and between sample clips. A type without a
 /// recipe plays with its default values over the landscape, and many effects change nothing at theirs, so an extension
 /// registers a recipe for each of its effects when it loads. A recipe of an unloaded assembly is removed with it.
+/// </para>
+/// <para>
+/// An object of the timeline, such as a shape or a solid, is shown alone in a frame of 1920 x 1080 units. The library
+/// shows an icon for one without a recipe.
+/// </para>
 /// </remarks>
 public static class LibraryThumbnailRecipes
 {
@@ -58,6 +64,17 @@ public static class LibraryThumbnailRecipes
     /// </param>
     public static void Register<T>(LibraryThumbnailSample sample, Action<T, LibraryThumbnailContext> recipe)
         where T : EngineObject
+        => Register(sample, needsCutOut: false, recipe);
+
+    // An effect that needs a cut-out changes nothing to see on a picture that fills the frame, as a shadow around it.
+    internal static void Register<T>(LibraryThumbnailSample sample, bool needsCutOut, Action<T, LibraryThumbnailContext> recipe)
+        where T : EngineObject
+        => Register(sample, needsCutOut, sampleOnly: false, recipe);
+
+    // An effect whose recipe shows it on a picture of its own, whatever the project has, such as one that stands in for a model.
+    internal static void Register<T>(
+        LibraryThumbnailSample sample, bool needsCutOut, bool sampleOnly, Action<T, LibraryThumbnailContext> recipe)
+        where T : EngineObject
     {
         ArgumentNullException.ThrowIfNull(recipe);
         if (!Enum.IsDefined(sample))
@@ -65,7 +82,8 @@ public static class LibraryThumbnailRecipes
 
         lock (s_lock)
         {
-            s_recipes[typeof(T)] = new Recipe(recipe.Method.Module, sample, (obj, context) => recipe((T)obj, context));
+            s_recipes[typeof(T)] = new Recipe(
+                recipe.Method.Module, sample, needsCutOut, (obj, context) => recipe((T)obj, context), sampleOnly);
         }
 
         Changed?.Invoke([typeof(T)]);
@@ -118,5 +136,6 @@ public static class LibraryThumbnailRecipes
 
     // The module is the one whose code the recipe runs, so a new build of it draws the thumbnail again.
     internal sealed record Recipe(
-        Module Module, LibraryThumbnailSample Sample, Action<EngineObject, LibraryThumbnailContext> Apply);
+        Module Module, LibraryThumbnailSample Sample, bool NeedsCutOut, Action<EngineObject, LibraryThumbnailContext> Apply,
+        bool SampleOnly = false);
 }

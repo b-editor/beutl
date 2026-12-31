@@ -77,16 +77,15 @@ public sealed class AgentTabPhase4Tests
 
             model.Prompt = "/compact";
             Click(Find<Button>(view, "SendButton"));
-            await compacting.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")?.Text == AgentStrings.CompactingContext);
+            await compacting.Task.WaitAsync(TestLimits.Hang);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Says(Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")?.Text, nameof(AgentStrings.CompactingContext)));
             finishCompaction.SetResult();
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == .12);
-            // Its text is made in work posted to the UI thread, in the language of whoever runs that, so the icon tells it here.
             Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Single().Icon, Is.EqualTo(Icon.ArrowMinimize));
 
             ClickMenu(bar, AgentStrings.ClearContext);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == 0
-                && model.Timeline.OfType<AgentTimelineDividerItem>().Last().Text == AgentStrings.ContextCleared);
+                && Says(model.Timeline.OfType<AgentTimelineDividerItem>().Last().Text, nameof(AgentStrings.ContextCleared)));
             var stored = new AgentThreadStore(workspace.Root);
             Assert.That((await stored.GetAsync(workspace.ProjectPath, model.SelectedThread!.Id))!.ExternalSessionId, Is.Null);
 
@@ -193,6 +192,50 @@ public sealed class AgentTabPhase4Tests
         {
             Close(window);
         }
+    }
+
+    // The project and its thread are from another computer, whose agent has a session of its own.
+    [AvaloniaTest]
+    public async Task AConversationOfAnotherComputerGoesOnBelowADivider()
+    {
+        using var ui = new JapaneseDock();
+        await using var workspace = new AgentTabTestWorkspace();
+        var store = new AgentThreadStore(workspace.Root);
+        var thread = new AgentThreadMetadata(Guid.NewGuid(), workspace.GetProviders()[0].Id, "旅行のタイトル", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, AgentPermissionMode.Auto);
+        var turn = Guid.NewGuid();
+        string transcript = string.Concat(new AgentTimelineEvent[]
+        {
+            new AgentTurnStarted(thread.Id, turn, DateTimeOffset.UtcNow), new AgentUserMessage(thread.Id, turn, DateTimeOffset.UtcNow, "タイトルを付けて"),
+            new AgentAssistantMessageCompleted(thread.Id, turn, DateTimeOffset.UtcNow, "「夏の旅」を入れました。"), new AgentTurnCompleted(thread.Id, turn, DateTimeOffset.UtcNow),
+        }.Select(entry => System.Text.Json.JsonSerializer.Serialize(entry, AgentTimelineJson.Options) + "\n"));
+        await store.TakeSharedAsync(workspace.ProjectPath, [new AgentSharedChange(thread.Id, thread, transcript)], "スタジオ PC", AgentPermissionMode.Auto, default);
+        AgentTurnRequest? last = null;
+        workspace.Bridge.Script = (request, _) =>
+        {
+            last = request;
+            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "「北海道の夏」に変えました。"));
+            return Task.CompletedTask;
+        };
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        await model.SelectThreadAsync(model.Threads.Single());
+        Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>(), Is.Empty);
+
+        foreach (string prompt in new[] { "北海道の夏に変えて", "もう少し大きく" })
+        {
+            model.Prompt = prompt;
+            await model.SendAsync();
+        }
+
+        var divider = model.Timeline.OfType<AgentTimelineDividerItem>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(divider.Text, Does.Contain("スタジオ PC"));
+            Assert.That(divider.Icon, Is.EqualTo(Icon.ArrowSwap));
+            Assert.That(model.Timeline.OfType<AgentUserItem>().Count(), Is.EqualTo(3));
+            Assert.That(model.Timeline.TakeWhile(item => item != divider).OfType<AgentUserItem>().Count(), Is.EqualTo(1));
+            Assert.That(last!.PreviousMessages, Is.Null.Or.Empty, "Only the first turn needs what was said before.");
+        });
     }
 
     // Browsing the models with the arrow keys moves only the highlight; Enter saves the one model it rests on.
@@ -323,7 +366,7 @@ public sealed class AgentTabPhase4Tests
             await model.SelectThreadAsync(background);
             model.Prompt = "カラーを調整して";
             var running = model.SendAsync();
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             await model.SelectThreadAsync(pinned);
             end.SetResult();
             await running;
@@ -411,7 +454,7 @@ public sealed class AgentTabPhase4Tests
         {
             model.Prompt = "冒頭のシーンを点検して、タイトルの位置とフェードを整えて";
             Task running = model.SendAsync();
-            await ready.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await ready.Task.WaitAsync(TestLimits.Hang);
             await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "ThinkingTitle")?.ShimmerMaskBrush is not null
                 && Visible<ToggleButton>(view, "ToolGroupToggle") is not null
                 && Visible<Button>(view, "ToolImageThumbnail") is not null);
@@ -450,7 +493,7 @@ public sealed class AgentTabPhase4Tests
             Capture(view, "phase4-turn-layout");
 
             finish.TrySetResult();
-            await running.WaitAsync(TimeSpan.FromSeconds(10));
+            await running.WaitAsync(TestLimits.Hang);
             await HeadlessTestHelpers.WaitUntilAsync(() => Visible<StackPanel>(view, "AssistantFooter")?.DataContext is AgentAssistantItem { IsFinalTurnResponse: true });
             FrameClock.SkipMotion(window);
             var summary = (AgentAssistantItem)model.DisplayTimeline.Last();
@@ -658,6 +701,15 @@ public sealed class AgentTabPhase4Tests
     {
         HeadlessTestHelpers.Render(8);
         HeadlessCapture.SaveIfRequested(control, string.Empty, name);
+    }
+
+    // A text that is made in work posted to the UI thread is in the language of whoever posted it, which can be the one
+    // from before the dock was Japanese.
+    private static bool Says(string? text, string name)
+    {
+        var strings = new System.Resources.ResourceManager("Beutl.Language.AgentStrings", typeof(AgentStrings).Assembly);
+        return new[] { CultureInfo.GetCultureInfo("ja-JP"), CultureInfo.InstalledUICulture, CultureInfo.InvariantCulture }
+            .Any(culture => strings.GetString(name, culture) == text);
     }
 
     private sealed class JapaneseDock : IDisposable

@@ -5,13 +5,14 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using Beutl.Editor.Components.SceneSettingsTab;
+using Beutl.Editor.Components.PreviewSettingsTab;
 using Beutl.Extensibility;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.Dock;
 using Beutl.Views;
 using Dock.Model.Core;
+using FluentAvalonia.Styling;
 
 namespace Beutl.HeadlessUITests;
 
@@ -30,6 +31,21 @@ public class FloatingToolWindowTextTests
         using FloatedTool floated = await FloatedTool.CreateAsync("floating-tool-text-" + (light ? "light" : "dark"));
 
         Assert.That(Text.Of(floated.View), Is.EqualTo(floated.Docked));
+    }
+
+    [AvaloniaTest]
+    public async Task A_floated_tool_uses_the_system_window_color_in_high_contrast()
+    {
+        ThemeVariant highContrast = FluentAvaloniaTheme.HighContrastTheme;
+        using ThemeVariantScope theme = ThemeVariantScope.Use(highContrast);
+        using FloatedTool floated = await FloatedTool.CreateAsync("floating-tool-background");
+        Window window = floated.Window;
+
+        Assert.That(window.TryFindResource("SystemColorWindowColor", highContrast, out object? color), Is.True);
+        Assert.That(window.Background, Is.InstanceOf<ISolidColorBrush>());
+        var background = (ISolidColorBrush)window.Background!;
+        Assert.That(background.Color, Is.EqualTo(color));
+        Assert.That(background.Opacity, Is.EqualTo(1));
     }
 
     private static Control ViewOf(Visual root, BeutlToolDockable tool)
@@ -87,12 +103,12 @@ public class FloatingToolWindowTextTests
                 main.Show();
                 Assert.That(
                     editor.DockHost.OpenToolTabFromExtension(
-                        SceneSettingsTabExtension.Instance, factory.GetAnchoredDock(DockAnchor.Right)),
+                        PreviewSettingsTabExtension.Instance, factory.GetAnchoredDock(DockAnchor.Right)),
                     Is.True);
                 HeadlessTestHelpers.Render(2);
                 BeutlToolDockable tool = BeutlDockFactory.Traverse(editor.DockHost.Layout.Value)
                     .OfType<BeutlToolDockable>()
-                    .Single(dockable => dockable.ToolContext.Extension == SceneSettingsTabExtension.Instance);
+                    .Single(dockable => dockable.ToolContext.Extension == PreviewSettingsTabExtension.Instance);
                 Text docked = Text.Of(ViewOf(main, tool));
                 HeadlessCapture.SaveIfRequested(main, nameof(FloatingToolWindowTextTests), name + "-docked");
 

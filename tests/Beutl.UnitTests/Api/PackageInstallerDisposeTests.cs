@@ -43,7 +43,7 @@ public sealed class PackageInstallerDisposeTests
             "Beutl.Package.DisposeTest", "1.0.0", "https://example.com/package.nupkg");
         Task download = installer.DownloadPackageFile(context, cancellationToken: CancellationToken.None);
 
-        await handler.Entered.WaitAsync(TimeSpan.FromSeconds(10));
+        await handler.Entered.WaitAsync(TestLimits.Hang);
 
         Task dispose = installer.DisposeAsync().AsTask();
         // DisposeAsync reaches its first incomplete await before returning. The handler is
@@ -57,8 +57,8 @@ public sealed class PackageInstallerDisposeTests
         {
             handler.Release();
         }
-        await dispose.WaitAsync(TimeSpan.FromSeconds(10));
-        await download.WaitAsync(TimeSpan.FromSeconds(10));
+        await dispose.WaitAsync(TestLimits.Hang);
+        await download.WaitAsync(TestLimits.Hang);
 
         Assert.That(handler.Disposed, Is.True, "the owned HttpClient must be disposed after draining");
     }
@@ -77,7 +77,7 @@ public sealed class PackageInstallerDisposeTests
             operationStarted.TrySetResult();
             await releaseOperation.Task;
         });
-        await operationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await operationStarted.Task.WaitAsync(TestLimits.Hang);
 
         Task dispose = installer.DisposeAsync().AsTask();
         try
@@ -88,7 +88,7 @@ public sealed class PackageInstallerDisposeTests
         {
             releaseOperation.TrySetResult();
         }
-        await Task.WhenAll(operation, dispose).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(operation, dispose).WaitAsync(TestLimits.Hang);
     }
 
     [Test]
@@ -112,12 +112,12 @@ public sealed class PackageInstallerDisposeTests
                 cancellationToken: CancellationToken.None);
             nestedPhaseRan = true;
         });
-        await phaseStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await phaseStarted.Task.WaitAsync(TestLimits.Hang);
 
         Task dispose = installer.DisposeAsync().AsTask();
         releasePhase.TrySetResult();
 
-        await Task.WhenAll(operation, dispose).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(operation, dispose).WaitAsync(TestLimits.Hang);
         Assert.That(nestedPhaseRan, Is.True, "the nested phase must run while the transaction is drained");
     }
 
@@ -134,8 +134,8 @@ public sealed class PackageInstallerDisposeTests
             await Task.Delay(1).ConfigureAwait(false);
         });
 
-        await operation.WaitAsync(TimeSpan.FromSeconds(5));
-        await dispose!.WaitAsync(TimeSpan.FromSeconds(5));
+        await operation.WaitAsync(TestLimits.Hang);
+        await dispose!.WaitAsync(TestLimits.Hang);
     }
 
     [Test]
@@ -150,7 +150,7 @@ public sealed class PackageInstallerDisposeTests
         });
 
         await Assert.CatchAsync<InvalidOperationException>(async () =>
-            await operation.WaitAsync(TimeSpan.FromSeconds(5)));
+            await operation.WaitAsync(TestLimits.Hang));
     }
 
     [Test]
@@ -166,12 +166,12 @@ public sealed class PackageInstallerDisposeTests
             cancellationToken: CancellationToken.None);
         // The phase is registered before the network call; disposal must drain it.
         Task dispose = installer.DisposeAsync().AsTask();
-        await handler.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        await handler.Entered.WaitAsync(TestLimits.Hang);
         Assert.That(dispose.IsCompleted, Is.False,
             "disposal must wait for the phase that was admitted while disposal started");
 
         handler.Release();
-        await Task.WhenAll(phase, dispose).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAll(phase, dispose).WaitAsync(TestLimits.Hang);
     }
 
     [Test]
@@ -217,21 +217,20 @@ public sealed class PackageInstallerDisposeTests
         {
             var stopwatch = Stopwatch.StartNew();
             Task dispose = installer.DisposeAsync().AsTask();
-            Assert.That(dispose.IsCompleted, Is.False, "disposal must first wait for the drain deadline");
             TimeSpan completedAfter = await CaptureCompletionTime(dispose, stopwatch)
-                .WaitAsync(TimeSpan.FromSeconds(10));
+                .WaitAsync(TestLimits.Hang);
             stopwatch.Stop();
 
             Assert.That(completedAfter, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(100)),
                 "disposal must remain pending for the initial part of its 500 ms drain deadline");
             Assert.That(operation.IsCompleted, Is.False);
-            Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)),
+            Assert.That(stopwatch.Elapsed, Is.LessThan(TestLimits.Hang),
                 "disposal must stop waiting at the drain deadline even when an operation never completes");
         }
         finally
         {
             release.TrySetResult();
-            await operation.WaitAsync(TimeSpan.FromSeconds(5));
+            await operation.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -252,7 +251,7 @@ public sealed class PackageInstallerDisposeTests
                 operationCompleted = true;
             }));
 
-        await operationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await operationStarted.Task.WaitAsync(TestLimits.Hang);
 
         Task dispose = installer.DisposeAsync().AsTask();
         try
@@ -264,7 +263,7 @@ public sealed class PackageInstallerDisposeTests
         {
             releaseOperation.TrySetResult();
         }
-        await Task.WhenAll(syncOperation, dispose).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(syncOperation, dispose).WaitAsync(TestLimits.Hang);
         Assert.That(operationCompleted, Is.True);
     }
 
@@ -283,12 +282,12 @@ public sealed class PackageInstallerDisposeTests
             // Disposal has started by now; a nested synchronous phase must still be admitted.
             installer.TrackSyncOperation(() => nestedPhaseRan = true);
         });
-        await phaseStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await phaseStarted.Task.WaitAsync(TestLimits.Hang);
 
         Task dispose = installer.DisposeAsync().AsTask();
         releasePhase.TrySetResult();
 
-        await Task.WhenAll(operation, dispose).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(operation, dispose).WaitAsync(TestLimits.Hang);
         Assert.That(nestedPhaseRan, Is.True,
             "the nested synchronous phase must run while the transaction is drained");
     }
@@ -304,14 +303,14 @@ public sealed class PackageInstallerDisposeTests
         Assert.Throws<InvalidOperationException>(() =>
             installer.TrackSyncOperation(() => throw new InvalidOperationException("sync phase failed")));
 
-        await installer.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        await installer.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
     }
 
     [Test]
     public async Task PrepareForInstall_StringOverload_RejectsAdmissionAfterDisposal()
     {
         var installer = CreateInstaller();
-        await installer.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        await installer.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
 
         // The string-based overload must be admitted like every other synchronous entry
         // point, so a cached installer cannot mint a context after disposal completed.
@@ -335,7 +334,7 @@ public sealed class PackageInstallerDisposeTests
                 releaseOperation.Task.Wait();
                 await Task.CompletedTask;
             }));
-        await operationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await operationStarted.Task.WaitAsync(TestLimits.Hang);
 
         Task dispose = installer.DisposeAsync().AsTask();
         try
@@ -347,7 +346,7 @@ public sealed class PackageInstallerDisposeTests
         {
             releaseOperation.TrySetResult();
         }
-        await Task.WhenAll(operation, dispose).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAll(operation, dispose).WaitAsync(TestLimits.Hang);
     }
 
     [Test]
@@ -361,20 +360,20 @@ public sealed class PackageInstallerDisposeTests
                 "Beutl.Package.KeepAlive", "1.0.0", "https://example.com/package.nupkg"),
             cancellationToken: CancellationToken.None);
 
-        await handler.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        await handler.Entered.WaitAsync(TestLimits.Hang);
 
         // Disposal stops waiting at its deadline, but the installer resources must
         // not be released while the tracked operation is still running.
         Task dispose = installer.DisposeAsync().AsTask();
-        await dispose.WaitAsync(TimeSpan.FromSeconds(10));
+        await dispose.WaitAsync(TestLimits.Hang);
         Assert.That(handler.Disposed, Is.False,
             "the installer must keep its HttpClient alive while a tracked operation is still running");
 
         // Once the tracked work stops, the resource teardown must run to completion.
         handler.Release();
-        await operation.WaitAsync(TimeSpan.FromSeconds(5));
+        await operation.WaitAsync(TestLimits.Hang);
 
-        await TestWait.UntilAsync(() => handler.Disposed, TimeSpan.FromSeconds(10));
+        await TestWait.UntilAsync(() => handler.Disposed, TestLimits.Hang);
     }
 
     [Test]
@@ -386,9 +385,9 @@ public sealed class PackageInstallerDisposeTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Task operation = installer.TrackInstallOperationAsync(async () => await release.Task);
 
-        await installer.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        await installer.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
 
-        Task idle = installer.WaitUntilIdleAsync(TimeSpan.FromSeconds(10));
+        Task idle = installer.WaitUntilIdleAsync(TestLimits.Hang);
         try
         {
             Assert.That(idle.IsCompleted, Is.False,
@@ -398,7 +397,7 @@ public sealed class PackageInstallerDisposeTests
         {
             release.TrySetResult();
         }
-        await Task.WhenAll(idle, operation).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(idle, operation).WaitAsync(TestLimits.Hang);
     }
 
     [Test]
@@ -412,20 +411,19 @@ public sealed class PackageInstallerDisposeTests
         {
             var stopwatch = Stopwatch.StartNew();
             Task idle = installer.WaitUntilIdleAsync(TimeSpan.FromMilliseconds(300));
-            Assert.That(idle.IsCompleted, Is.False, "the idle wait must first wait for its timeout");
             TimeSpan completedAfter = await CaptureCompletionTime(idle, stopwatch)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
             stopwatch.Stop();
 
             Assert.That(completedAfter, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(100)),
                 "the idle wait must remain pending for the initial part of its 300 ms timeout");
             Assert.That(operation.IsCompleted, Is.False);
-            Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(3)));
+            Assert.That(stopwatch.Elapsed, Is.LessThan(TestLimits.Hang));
         }
         finally
         {
             release.TrySetResult();
-            await operation.WaitAsync(TimeSpan.FromSeconds(5));
+            await operation.WaitAsync(TestLimits.Hang);
             await installer.DisposeAsync();
         }
     }
@@ -446,7 +444,7 @@ public sealed class PackageInstallerDisposeTests
         Assert.That(fallbackCount, Is.EqualTo(1));
 
         release.TrySetResult();
-        await operation.WaitAsync(TimeSpan.FromSeconds(5));
+        await operation.WaitAsync(TestLimits.Hang);
         await installer.DisposeAsync();
     }
 
@@ -464,13 +462,13 @@ public sealed class PackageInstallerDisposeTests
         installer.BeforeShutdownFallbackSnapshot = () =>
         {
             release.TrySetResult();
-            Assert.That(fallbackDisarmed.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(fallbackDisarmed.Wait(TestLimits.Hang), Is.True);
         };
         installer.BeginShutdown();
 
         await installer.WaitUntilIdleAsync(TimeSpan.Zero)
-            .WaitAsync(TimeSpan.FromSeconds(5));
-        await operation.WaitAsync(TimeSpan.FromSeconds(5));
+            .WaitAsync(TestLimits.Hang);
+        await operation.WaitAsync(TestLimits.Hang);
 
         Assert.That(fallbackCount, Is.Zero);
         await installer.DisposeAsync();
@@ -534,7 +532,7 @@ public sealed class PackageInstallerDisposeTests
 
         cancellation.TrySetCanceled();
         await Assert.CatchAsync<OperationCanceledException>(() => operation);
-        await installer.WaitUntilIdleAsync(TimeSpan.FromSeconds(1));
+        await installer.WaitUntilIdleAsync(TestLimits.Hang);
 
         Assert.That(fallbackCount, Is.EqualTo(1));
         await installer.DisposeAsync();

@@ -33,7 +33,7 @@
         <Style Selector="TextBlock.section">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
     </UserControl.Styles>
@@ -63,7 +63,7 @@
                                  ItemTemplate="{StaticResource TabItemTemplate}" Tapped="OnItemTapped"
                                  AutomationProperties.Name="{x:Static lang:Strings.TabSwitcher_Tools}" />
                     </Grid>
-                    <Border Grid.Column="1" Width="1" Background="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                    <Border Grid.Column="1" Width="1" Background="{DynamicResource LineOutlineBrush}" />
                     <Grid Grid.Column="2" RowDefinitions="Auto,*">
                         <Border Height="28" Margin="0,0,0,6">
                             <TextBlock Classes="section" Margin="8,0,0,0"

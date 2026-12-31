@@ -363,7 +363,7 @@ public sealed class SharedMediaRepositoryServiceTests
             Task<bool> secondWait = service.PullIfStaleAsync(footage, CancellationToken.None);
 
             bool pulled = await secondWait;
-            Assert.CatchAsync<OperationCanceledException>(() => firstWait);
+            await Assert.CatchAsync<OperationCanceledException>(() => firstWait);
             byte[] pulledBytes = await File.ReadAllBytesAsync(Path.Combine(footage, "new.png"));
             Assert.Multiple(() =>
             {

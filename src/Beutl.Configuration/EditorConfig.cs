@@ -180,6 +180,10 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<TimelineAutoScrollMode> TimelineAutoScrollMode { get; } = Property.CreateValue(Configuration.TimelineAutoScrollMode.PageScroll);
 
+    // A file that cannot go on the timeline is opened in its app either way.
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<FileDoubleClickAction> FileDoubleClickAction { get; } = Property.CreateValue(Configuration.FileDoubleClickAction.AddAtPlayhead);
+
     // How the preview and the timeline write times. Timecode tells the frame, which an editor works in.
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<TimeDisplayFormat> TimeDisplayFormat { get; } = Property.CreateValue(Configuration.TimeDisplayFormat.Timecode);
@@ -260,6 +264,16 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<string> PreviewGuideAspectRatios { get; } = Property.CreateValue("9:16, 1:1, 4:5, 2.39:1");
 
+    // The bar with common actions beside what is selected in the preview.
+    [Display(Name = nameof(Strings.PreviewBar), ResourceType = typeof(Strings))]
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<bool> ShowPreviewBar { get; } = Property.CreateValue(true);
+
+    // The way of a selected element whose position has keyframes, over the preview.
+    [Display(Name = nameof(Strings.PreviewMotionPath), ResourceType = typeof(Strings))]
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<bool> ShowMotionPath { get; } = Property.CreateValue(true);
+
     // Shows the preview's transparent parts over a checkerboard instead of black. Only the editor's preview draws it: the
     // presentation window, exports and saved images keep what the frame holds.
     [SyncScope(SettingSyncScope.PerEnvironment)]
@@ -291,11 +305,11 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public CoreDictionary<string, LibraryTabDisplayMode> LibraryTabDisplayModes { get; } = new()
     {
-        ["Search"] = LibraryTabDisplayMode.Show,
-        ["Easings"] = LibraryTabDisplayMode.Show,
         ["Library"] = LibraryTabDisplayMode.Show,
         ["Effects"] = LibraryTabDisplayMode.Show,
         ["Transitions"] = LibraryTabDisplayMode.Show,
+        ["Audio"] = LibraryTabDisplayMode.Show,
+        ["Easings"] = LibraryTabDisplayMode.Show,
         ["Nodes"] = LibraryTabDisplayMode.Hide,
     };
 

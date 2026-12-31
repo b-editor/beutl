@@ -165,7 +165,8 @@ type ScopedEvent = { parentToolCallId?: string } & (
 
 export type TimelineEvent = ScopedEvent
     | ({ type: "userMessage" } & UserMessage)
-    | { type: "planUpdated"; steps: PlanStep[]; explanation?: string }
+    | { type: "planUpdated"; planId?: string; steps: PlanStep[]; explanation?: string; markdown?: string }
+    | { type: "planRemoved"; planId: string }
     | { type: "permissionRequested"; request: Permission & { requestId: string; threadId: string; turnId: string } }
     | { type: "permissionResolved"; requestId: string; decision: Decision }
     | { type: "userQuestionRequested"; request: { requestId: string; threadId: string; turnId: string; questions: Question[] } }
@@ -453,14 +454,16 @@ export function planStatus(status: string): PlanStep["status"] {
     return status === "in_progress" || status === "inProgress" ? "inProgress" : "pending";
 }
 
-export async function withTimeout<T>(task: Promise<T>, delay: number, message: string): Promise<T> {
-    let timeout: NodeJS.Timeout | undefined;
+export async function withTimeout<T>(task: Promise<T>, delay: number, message: string, signal?: AbortSignal): Promise<T> {
+    const deadline = Promise.withResolvers<never>();
+    const abort = () => deadline.reject(signal?.reason);
+    const timeout = setTimeout(() => deadline.reject(new Error(message)), delay);
     try {
-        const deadline = new Promise<never>((_, reject) => {
-            timeout = setTimeout(() => reject(new Error(message)), delay);
-        });
-        return await Promise.race([task, deadline]);
+        if (signal?.aborted) abort();
+        else signal?.addEventListener("abort", abort);
+        return await Promise.race([task, deadline.promise]);
     } finally {
+        signal?.removeEventListener("abort", abort);
         clearTimeout(timeout);
     }
 }

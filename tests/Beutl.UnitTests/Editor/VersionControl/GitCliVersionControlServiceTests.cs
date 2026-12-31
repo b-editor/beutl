@@ -1788,7 +1788,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
                 "beutl: snapshot on save",
                 SnapshotKind.Save,
                 CancellationToken.None));
-        RepositoryLockInfo lockInfo = await completion.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        RepositoryLockInfo lockInfo = await completion.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -1843,7 +1843,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
                 "beutl: snapshot on save",
                 SnapshotKind.Save,
                 CancellationToken.None));
-        RepositoryLockInfo lockInfo = await completion.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        RepositoryLockInfo lockInfo = await completion.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -1880,7 +1880,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
             Assert.That(runner.LockProbeCalls, Is.EqualTo(1));
             Assert.That(service.RecoverableLock, Is.SameAs(expectedLock));
         });
-        RepositoryLockInfo actual = await completion.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        RepositoryLockInfo actual = await completion.Task.WaitAsync(TestLimits.Hang);
 
         Assert.That(actual, Is.EqualTo(expectedLock));
     }
@@ -3842,7 +3842,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
         var service = CreateService(runner: runner);
 
         Task<WorkspaceStatus> operation = service.GetStatusAsync(CancellationToken.None);
-        await runner.Started.WaitAsync(TimeSpan.FromSeconds(5));
+        await runner.Started.WaitAsync(TestLimits.Hang);
         service.Dispose();
         runner.Complete();
 
@@ -3858,7 +3858,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
         var service = CreateService(runner: runner);
 
         Task<WorkspaceStatus> started = service.GetStatusAsync(CancellationToken.None);
-        await runner.Started.WaitAsync(TimeSpan.FromSeconds(5));
+        await runner.Started.WaitAsync(TestLimits.Hang);
         Task<WorkspaceStatus> queued = service.GetStatusAsync(CancellationToken.None);
         Task retirement = ((IProjectVersionControlBackend)service).RetireAsync(
             finalSnapshot: null);
@@ -3874,7 +3874,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
         runner.Complete();
         await Assert.DoesNotThrowAsync(async () => await started);
         await Assert.ThrowsAsync<ObjectDisposedException>(async () => await queued);
-        await retirement.WaitAsync(TimeSpan.FromSeconds(5));
+        await retirement.WaitAsync(TestLimits.Hang);
     }
 
     [Test]
@@ -3884,7 +3884,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
         var service = CreateService(runner: runner);
 
         Task<WorkspaceStatus> operation = service.GetStatusAsync(CancellationToken.None);
-        await runner.Started.WaitAsync(TimeSpan.FromSeconds(5));
+        await runner.Started.WaitAsync(TestLimits.Hang);
         await File.WriteAllTextAsync(Path.Combine(Root, "project.bep"), "final state\n");
         Task retirement = ((IProjectVersionControlBackend)service).RetireAsync(
             new ProjectVersionControlFinalSnapshot(
@@ -3893,7 +3893,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
 
         runner.Complete();
         await operation;
-        await retirement.WaitAsync(TimeSpan.FromSeconds(5));
+        await retirement.WaitAsync(TestLimits.Hang);
         GitCommandResult log = await RunGitAsync(
             "log",
             "-1",
@@ -4037,7 +4037,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
                         "initialization@example.invalid"),
                 },
                 CancellationToken.None);
-            await runner.RepositoryInitialized.WaitAsync(TimeSpan.FromSeconds(5));
+            await runner.RepositoryInitialized.WaitAsync(TestLimits.Hang);
 
             Task retirement = ((IProjectVersionControlBackend)service).RetireAsync(
                 new ProjectVersionControlFinalSnapshot(
@@ -4050,13 +4050,13 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
             });
 
             runner.ContinueAfterRepositoryInitialization();
-            await runner.InitialCommitCompleted.WaitAsync(TimeSpan.FromSeconds(5));
+            await runner.InitialCommitCompleted.WaitAsync(TestLimits.Hang);
             await File.WriteAllTextAsync(
                 Path.Combine(projectRoot, "project.bep"),
                 "final close state\n");
             runner.ContinueAfterInitialCommit();
-            await initialization.WaitAsync(TimeSpan.FromSeconds(5));
-            await retirement.WaitAsync(TimeSpan.FromSeconds(5));
+            await initialization.WaitAsync(TestLimits.Hang);
+            await retirement.WaitAsync(TestLimits.Hang);
 
             GitCommandResult log = await commandRunner.RunAsync(
                 repository,
@@ -4142,7 +4142,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
 
         watcher.NotifyPathChanged(Path.Combine(Root, "changed.bep"));
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
-        (WorkspaceStatus status, int eventThread) = await completion.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        (WorkspaceStatus status, int eventThread) = await completion.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -4177,7 +4177,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
 
         watcher.NotifyPathChanged(Path.Combine(Root, "changed.bep"));
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
-        await drainScheduled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await drainScheduled.Task.WaitAsync(TestLimits.Hang);
         CommitResult result = await service.CommitAllAsync(
             "beutl: ordered status notifications",
             SnapshotKind.Save,
@@ -4223,7 +4223,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
 
         watcher.NotifyPathChanged(Path.Combine(Root, "changed.bep"));
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
-        await schedulerEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await schedulerEntered.Task.WaitAsync(TestLimits.Hang);
         Task<CommitResult> commit = service.CommitAllAsync(
             "beutl: preserve watcher snapshot order",
             SnapshotKind.Save,
@@ -4233,7 +4233,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
         Assert.That(commit.IsCompleted, Is.False);
         releaseScheduler.TrySetResult();
         Assert.That(
-            await commit.WaitAsync(TimeSpan.FromSeconds(5)),
+            await commit.WaitAsync(TestLimits.Hang),
             Is.TypeOf<CommitResult.Committed>());
         Action drainNotifications = drain
                                     ?? throw new InvalidOperationException(
@@ -4259,12 +4259,12 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
         using var service = new GitCliVersionControlService(CreateInstalledLocator(), Repository, watcher, _ => runner.Object, logger);
         watcher.NotifyPathChanged(Path.Combine(Root, ".gitattributes"));
         time.Advance(RepositoryWatcher.DebounceInterval);
-        await logger.Entry.WaitAsync(TimeSpan.FromSeconds(5));
+        await logger.Entry.WaitAsync(TestLimits.Hang);
         var captured = new TaskCompletionSource<WorkspaceStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
         service.StatusChanged += (_, status) => captured.TrySetResult(status);
         watcher.NotifyPathChanged(Path.Combine(Root, "project.bep"));
         time.Advance(RepositoryWatcher.DebounceInterval);
-        Assert.That((await captured.Task.WaitAsync(TimeSpan.FromSeconds(5))).ChangeKind, Is.EqualTo(RepositoryChangeKind.All));
+        Assert.That((await captured.Task.WaitAsync(TestLimits.Hang)).ChangeKind, Is.EqualTo(RepositoryChangeKind.All));
     }
 
     [Test]
@@ -4283,7 +4283,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
 
         watcher.NotifyPathChanged(Path.Combine(Root, "changed.bep"));
         timeProvider.Advance(RepositoryWatcher.DebounceInterval);
-        LogEntry entry = await logger.Entry.WaitAsync(TimeSpan.FromSeconds(5));
+        LogEntry entry = await logger.Entry.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -4335,7 +4335,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
             ["rev-parse", "refs/heads/main"],
             GitCommandOptions.Local,
             CancellationToken.None)).Stdout.Trim();
-        LogEntry entry = await logger.Entry.WaitAsync(TimeSpan.FromSeconds(5));
+        LogEntry entry = await logger.Entry.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(commit, Is.TypeOf<CommitResult.Committed>());
@@ -4515,8 +4515,8 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
             SnapshotKind.Save,
             CancellationToken.None);
 
-        await notified.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        LogEntry entry = await logger.Entry.WaitAsync(TimeSpan.FromSeconds(5));
+        await notified.Task.WaitAsync(TestLimits.Hang);
+        LogEntry entry = await logger.Entry.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.TypeOf<CommitResult.Committed>());
@@ -4544,7 +4544,7 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
         await service.SetRemoteAsync(remoteUrl, CancellationToken.None);
 
         string configuredRemote = (await RunGitAsync("remote", "get-url", "origin")).Stdout.Trim();
-        LogEntry entry = await logger.Entry.WaitAsync(TimeSpan.FromSeconds(5));
+        LogEntry entry = await logger.Entry.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(configuredRemote, Is.EqualTo(remoteUrl));
@@ -5040,8 +5040,8 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
             progress: null,
             CancellationToken.None);
 
-        await notified.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        LogEntry entry = await logger.Entry.WaitAsync(TimeSpan.FromSeconds(5));
+        await notified.Task.WaitAsync(TestLimits.Hang);
+        LogEntry entry = await logger.Entry.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.TypeOf<RemoteOpResult.Failed>());

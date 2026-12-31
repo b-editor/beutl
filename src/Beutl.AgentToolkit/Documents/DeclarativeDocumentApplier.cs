@@ -130,7 +130,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             case Marker marker:
                 ApplyMarker(marker, desired, isNew);
                 break;
-            case SceneInput input:
+            case SceneInputContent input:
                 ApplySceneInput(input, desired, isNew);
                 break;
             default:
@@ -239,25 +239,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             }
         }
 
-        JsonArray? inputsArray = null;
-        if (desired.TryGetPropertyValue(nameof(Scene.Inputs), out JsonNode? inputsNode))
-        {
-            inputsArray = RequireArrayMember(inputsNode, nameof(Scene.Inputs));
-            for (int index = 0; index < inputsArray.Count; index++)
-            {
-                JsonObject inputJson = RequireObjectEntry(inputsArray, index, nameof(Scene.Inputs));
-                // A text would name a file to read the holder from and to save it to.
-                if (inputJson[nameof(SceneInput.Holder)] is not (null or JsonObject))
-                {
-                    string holderPath = $"{CreateIdentityListItemPath(nameof(Scene.Inputs), index)}/{nameof(SceneInput.Holder)}";
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.ValidationRejected,
-                        $"'{holderPath}' is not an object.",
-                        holderPath,
-                        "Give the holder as a JSON object of a concrete type from get_schema."));
-                }
-            }
-        }
+        JsonArray? inputsArray = desired.TryGetPropertyValue(nameof(Scene.Inputs), out JsonNode? inputsNode)
+            ? RequireInputContentArray(inputsNode, nameof(Scene.Inputs))
+            : null;
 
         HashSet<string> excluded = [nameof(Scene.Children), nameof(Scene.FrameSize), "Groups", nameof(Scene.Markers), nameof(Scene.Inputs)];
         if (desired.TryGetPropertyValue(nameof(Scene.Duration), out JsonNode? durationNode)
@@ -527,12 +511,12 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             payload.TryAdd(target.Name, null);
     }
 
-    private void ApplySceneInput(SceneInput input, JsonObject desired, bool isNew)
+    private void ApplySceneInput(SceneInputContent input, JsonObject desired, bool isNew)
     {
         JsonObject payload = (JsonObject)desired.DeepClone();
         // The scene's file holds an input and its value, so a document can give them no file of their own.
         payload.Remove("Uri");
-        (payload[nameof(SceneInput.Holder)] as JsonObject)?.Remove("Uri");
+        (payload[nameof(SceneInputContent.Holder)] as JsonObject)?.Remove("Uri");
         NormalizeRegisteredPropertyValues(input, payload);
 
         // A changed holder stays the object that the links lead to.
@@ -542,6 +526,28 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         {
             ApplyCoreObject(value, valueDesired, isNew);
         }
+    }
+
+    // The inputs of a scene or the values of a placement.
+    private static JsonArray RequireInputContentArray(JsonNode? node, string fieldName)
+    {
+        JsonArray array = RequireArrayMember(node, fieldName);
+        for (int index = 0; index < array.Count; index++)
+        {
+            JsonObject inputJson = RequireObjectEntry(array, index, fieldName);
+            // A text would name a file to read the holder from and to save it to.
+            if (inputJson[nameof(SceneInputContent.Holder)] is not (null or JsonObject))
+            {
+                string holderPath = $"{CreateIdentityListItemPath(fieldName, index)}/{nameof(SceneInputContent.Holder)}";
+                throw new ReconcileException(new ToolError(
+                    ErrorCode.ValidationRejected,
+                    $"'{holderPath}' is not an object.",
+                    holderPath,
+                    "Give the holder as a JSON object of a concrete type from get_schema."));
+            }
+        }
+
+        return array;
     }
 
     private void ApplyMarker(Marker marker, JsonObject desired, bool isNew)
@@ -858,8 +864,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         JsonObject desired,
         JsonObject serializedPayload)
     {
-        // Lists (e.g. Element.Objects, KeyFrames) are cleared by their specialized handlers, never by nulling, and an
-        // unsaved field never appears in a document, so its absence carries no intent.
+        // Lists (e.g. Element.Objects, KeyFrames) are cleared by their specialized handlers, and an unsaved field never
+        // appears in a document, so its absence carries no intent. Some defaults are not null, as in
+        // ResetAbsentObjectProperties.
         foreach (IProperty field in SavedBaseFields(target))
         {
             if (field.ValueType.IsValueType
@@ -871,7 +878,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 continue;
             }
 
-            field.Value = null;
+            field.Value = field.DefaultValue;
         }
     }
 

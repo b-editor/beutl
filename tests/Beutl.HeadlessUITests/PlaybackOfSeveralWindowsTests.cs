@@ -112,6 +112,21 @@ public sealed class PlaybackOfSeveralWindowsTests
         await starting.Pause().WaitAsync(s_timeout);
     }
 
+    // A sound of the file tab is heard without the scenes of any window.
+    [AvaloniaTest]
+    public async Task A_sound_file_pauses_the_players_of_all_windows()
+    {
+        await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
+        PlayerViewModel first = await OpenPlayerAsync(windows.First), second = await OpenPlayerAsync(windows.Second);
+        TaskCompletionSource firstPlayback = LookLikePlaying(first), secondPlayback = LookLikePlaying(second);
+
+        windows.App.PauseScenes();
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => !first.IsPlaying.Value && !second.IsPlaying.Value, s_timeout, "A scene plays on.");
+        await StopAsync(first, firstPlayback);
+        await StopAsync(second, secondPlayback);
+    }
+
     private static async Task StartAsync(PlayerViewModel player, Start start)
     {
         switch (start)

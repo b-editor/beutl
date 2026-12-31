@@ -47,7 +47,7 @@ internal sealed class FieldListItem : Panel, IListItemEditor
             {
                 Icon = Icon.ReOrderDotsVertical,
                 FontSize = 14,
-                [!FluentIcon.ForegroundProperty] = new DynamicResourceExtension("TextFillColorSecondaryBrush"),
+                [!FluentIcon.ForegroundProperty] = new DynamicResourceExtension("TextSecondaryBrush"),
             },
         };
         FieldLayout.FitGrip(this);

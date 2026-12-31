@@ -68,7 +68,7 @@ internal static class DistributionTrimmer
         Dictionary<string, string[]> references = Directory.GetFiles(directory, "*.dll")
             .ToDictionary(path => Path.GetFileName(path), ReadReferences, StringComparer.OrdinalIgnoreCase);
         var pending = new Queue<string>(references.Keys.Where(file => !unreferenced.Contains(file)));
-        while (pending.TryDequeue(out string? file))
+        while (pending.TryDequeue(out var file))
         {
             foreach (string reference in references[file])
             {

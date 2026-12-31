@@ -5,9 +5,9 @@
     <StackPanel Width="252" Spacing="8">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock x:Name="DetailText" FontSize="12" TextTrimming="CharacterEllipsis"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
             <TextBlock x:Name="NumberText" Grid.Column="1" FontSize="12"
-                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                       Foreground="{DynamicResource TextFaintBrush}" />
         </Grid>
         <TextBox x:Name="NoteBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" MaxHeight="140"
                  PlaceholderText="{x:Static lang:AgentStrings.ReviewNotePlaceholder}"

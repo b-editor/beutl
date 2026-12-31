@@ -163,7 +163,7 @@ public sealed class PackageDataDisplayTests
     }
 
     [AvaloniaTest]
-    public void File_tab_shows_a_package_directory_by_the_package_name()
+    public async Task File_tab_shows_and_finds_a_package_directory_by_the_package_name()
     {
         string package = InstallTemplatePackage();
         WriteTemplate(Path.Combine(package, "Neon intro.json"));
@@ -194,16 +194,14 @@ public sealed class PackageDataDisplayTests
             });
             HeadlessCapture.SaveIfRequested(window, nameof(PackageDataDisplayTests), "file-tab-list");
 
+            vm.SearchText.Value = StoreName;
+            await HeadlessTestHelpers.WaitUntilAsync(() => vm.Groups.Value.SelectMany(group => group.Items).Any(x => x.FullPath == package));
+            vm.SearchText.Value = string.Empty;
+            HeadlessTestHelpers.Render(5);
+            item = vm.Items.Single(x => x.FullPath == package);
+
             // Renaming works on the directory, so it starts from the name on disk.
-            Border border = view.GetVisualDescendants().OfType<Border>()
-                .Single(x => x.Classes.Contains("file-item") && ReferenceEquals(x.DataContext, item));
-            Point point = border.TranslatePoint(new Point(8, border.Bounds.Height / 2), window)!.Value;
-            window.MouseMove(point);
-            window.MouseDown(point, MouseButton.Right);
-            window.MouseUp(point, MouseButton.Right);
-            HeadlessTestHelpers.Render(3);
-            var menu = (FAMenuFlyout)border.ContextFlyout!;
-            Assert.That(menu.IsOpen, Is.True);
+            FAMenuFlyout menu = view.OpenMenu(view.FindEntry(item));
             menu.Items.OfType<FAMenuFlyoutItem>().Single(x => x.Text == Strings.RenameMenu)
                 .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             HeadlessTestHelpers.Render(5);
@@ -302,7 +300,7 @@ public sealed class PackageDataDisplayTests
         using var vm = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, null, watcher);
         vm.ViewMode.Value = FileBrowserViewMode.List;
         vm.RootPath.Value = TemplatesRoot;
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(TestLimits.Hang);
         FileSystemItemViewModel item = vm.Items.Single(x => x.FullPath == package);
         // Until then the nuspec's title, the name of a release, is not shown in its place.
         Assert.That(ShownOrder(), Is.EqualTo(new[] { _id, Path.GetFileName(folder) }));
@@ -331,7 +329,7 @@ public sealed class PackageDataDisplayTests
             TimeSpan.Zero, action => Dispatcher.UIThread.Post(action), _ => started.TrySetResult());
         using var vm = new FileBrowserTabViewModel(TestShell.CreateEditorContextMock().Object, null, watcher);
         vm.RootPath.Value = package;
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(TestLimits.Hang);
         Assert.That(ShownNames(), Is.EqualTo((_id, _id)));
 
         PackageDisplayNames.Default.Remember(_id, StoreName);

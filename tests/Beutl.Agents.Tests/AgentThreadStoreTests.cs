@@ -66,6 +66,48 @@ public sealed class AgentThreadStoreTests
         }
     }
 
+    // The threads moved within the Beutl home, and the transcripts name the pictures in them by absolute paths.
+    [Test]
+    public async Task FindsTheFilesOfAThreadThatMovedWithIt()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-moved-store-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            string former = Path.Combine(directory.FullName, "agent-threads", "attachments");
+            Directory.CreateDirectory(former);
+            string picture = Path.Combine(former, "paste-1.png");
+            File.WriteAllText(picture, "picture");
+            string noted = Path.Combine(former, "frame-1.jpg");
+            File.WriteAllText(noted, "frame");
+            var store = new AgentThreadStore(directory.FullName);
+            var thread = await store.CreateAsync(project, "claude", "Opening title", AgentPermissionMode.Auto);
+            await store.AppendAsync(project, new AgentUserMessage(thread.Id, Guid.NewGuid(), DateTimeOffset.UtcNow, "Look",
+                [new(picture, "Pasted image", "image/png", "PNG", true)],
+                Notes: [new AgentReviewNote(Guid.NewGuid(), 1, ImagePath: noted)]));
+            await new AgentDraftStore(directory.FullName).SaveByKeyAsync(project, "draft", new AgentDraft("Draft", [new(picture)],
+                Notes: [new AgentReviewNote(Guid.NewGuid(), 1, ImagePath: noted)]));
+
+            HomeLayoutMigrationResult result = HomeLayoutMigration.Run(directory.FullName, () => false);
+
+            string moved = Path.Combine(directory.FullName, "state", "agent-threads", "attachments");
+            var message = (AgentUserMessage)(await new AgentThreadStore(directory.FullName).ReadTimelineAsync(project, thread.Id)).Single();
+            var draft = await new AgentDraftStore(directory.FullName).LoadByKeyAsync(project, "draft");
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Placed, Is.EqualTo(new[] { HomeLayout.AgentThreads }));
+                Assert.That(message.Attachments!.Single().Path, Is.EqualTo(Path.Combine(moved, "paste-1.png")));
+                Assert.That(message.Notes!.Single().ImagePath, Is.EqualTo(Path.Combine(moved, "frame-1.jpg")));
+                Assert.That(draft.Draft!.Attachments.Single().Path, Is.EqualTo(Path.Combine(moved, "paste-1.png")));
+                Assert.That(draft.Draft!.Notes!.Single().ImagePath, Is.EqualTo(Path.Combine(moved, "frame-1.jpg")));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Test]
     public async Task PersistsSentAttachmentsTurnMetricsAndCheckpointChangesWithLegacyDefaults()
     {
@@ -730,7 +772,7 @@ public sealed class AgentThreadStoreTests
             var draft = await new AgentDraftStore(directory.FullName).LoadByKeyAsync(moved, AgentDraftStore.Key(thread.Id));
             Assert.That(draft.Draft!.Prompt, Is.EqualTo("Unsent"));
             Assert.That(reopened.ProjectDirectory(moved),
-                Is.EqualTo(Path.Combine(directory.FullName, "agent-threads", projectId.ToString("N"))));
+                Is.EqualTo(Path.Combine(HomeLayout.GetPath(directory.FullName, HomeLayout.AgentThreads), projectId.ToString("N"))));
         }
         finally
         {

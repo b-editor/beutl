@@ -15,14 +15,16 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
     private readonly Stack<float> _size = [];
     private readonly Stack<Brush.Resource?> _brush = [];
     private readonly Stack<Pen.Resource?> _pen = [];
-    private readonly Stack<float> _spacing = [];
+    private readonly Stack<(float Pixels, float Percent)> _spacing = [];
+    private readonly Stack<TextRuby?> _ruby = [];
     private FontFamily _curFontFamily = initialOptions.Typeface.FontFamily;
     private FontWeight _curFontWeight = initialOptions.Typeface.Weight;
     private FontStyle _curFontStyle = initialOptions.Typeface.Style;
     private float _curSize = initialOptions.Size;
     private Brush.Resource? _curBrush = initialOptions.Brush;
     private Pen.Resource? _curPen = initialOptions.Pen;
-    private float _curSpacing = initialOptions.Space;
+    private (float Pixels, float Percent) _curSpacing = (initialOptions.Space, initialOptions.LetterSpacing);
+    private TextRuby? _curRuby;
     private bool _singleLine;
 
     public ReadOnlySpan<TextElement> Items => CollectionsMarshal.AsSpan(_elements);
@@ -66,10 +68,22 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
         _curPen = pen;
     }
 
-    public void PushSpacing(float value)
+    public void PushSpacing(float value) => PushSpacing((value, 0));
+
+    /// <summary>Sets the space between letters to a percentage of their size.</summary>
+    public void PushLetterSpacing(float percent) => PushSpacing((0, percent));
+
+    private void PushSpacing((float Pixels, float Percent) spacing)
     {
         _spacing.Push(_curSpacing);
-        _curSpacing = value;
+        _curSpacing = spacing;
+    }
+
+    // A reading within the base of another one is not drawn.
+    private void PushRuby(string reading)
+    {
+        _ruby.Push(_curRuby);
+        _curRuby ??= new TextRuby(reading);
     }
 
     public void PushSingleLine()
@@ -100,7 +114,10 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
                 _curPen = _pen.PopOrDefault(initialOptions.Pen);
                 break;
             case Options.Spacing:
-                _curSpacing = _spacing.PopOrDefault(initialOptions.Space);
+                _curSpacing = _spacing.PopOrDefault((initialOptions.Space, initialOptions.LetterSpacing));
+                break;
+            case Options.Ruby:
+                _curRuby = _ruby.PopOrDefault(null);
                 break;
             case Options.SingleLine:
                 _singleLine = false;
@@ -110,33 +127,39 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
         }
     }
 
-    public void Append(string text)
-    {
-        _elements.Add(new TextElement()
+    public void Append(string text) => _elements.Add(Create(text));
+
+    // The text with what the tags around it give it.
+    internal TextElement Create(string text)
+        => new()
         {
             Text = text,
             FontFamily = _curFontFamily,
             FontStyle = _curFontStyle,
             FontWeight = _curFontWeight,
+            FontAxes = initialOptions.Axes ?? FontAxisValues.Empty,
+            FontFeatures = initialOptions.Features ?? FontFeatures.Empty,
             Size = _curSize,
             Brush = _curBrush,
-            Spacing = _curSpacing,
+            Spacing = _curSpacing.Pixels + _curSize * _curSpacing.Percent / 100,
             IgnoreLineBreaks = _singleLine,
             Pen = _curPen,
-        });
-    }
+            Ruby = _curRuby,
+        };
 
     public void AppendTokens(Span<Token> tokens)
     {
         bool noParse = false;
 
-        foreach (Token token in tokens)
+        for (int i = 0; i < tokens.Length; i++)
         {
+            Token token = tokens[i];
             if (!noParse && token.Type == TokenType.TagStart &&
                 TryParseTag(token.Text, out TagInfo tag))
             {
+                // The closing tag of a font that is not installed belongs to it, and not to the one around it.
                 if (tag.TryGetFont(fonts, out FontFamily? font1))
-                    PushFontFamily(font1);
+                    PushFontFamily(font1 ?? _curFontFamily);
                 else if (tag.TryGetSize(out float size1))
                     PushSize(size1);
                 else if (tag.TryGetColor(out Color color1))
@@ -145,6 +168,10 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
                     PushPen(pen1);
                 else if (tag.TryGetCharSpace(out float space1))
                     PushSpacing(space1);
+                else if (tag.TryGetLetterSpacing(out float letterSpacing1))
+                    PushLetterSpacing(letterSpacing1);
+                else if (tag.TryGetRuby(out string? reading1) && RubyTag.FindEnd(tokens[(i + 1)..]) >= 0)
+                    PushRuby(reading1);
                 else if (tag.TryGetFontStyle(out FontStyle fontStyle1))
                     PushFontStyle(fontStyle1);
                 else if (tag.TryGetFontWeight(out FontWeight fontWeight1))
@@ -189,6 +216,7 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
             TagType.FontWeightBold or TagType.FontWeight => Options.FontWeight,
             TagType.FontStyle or TagType.FontStyleItalic => Options.FontStyle,
             TagType.SingleLine => Options.SingleLine,
+            TagType.Ruby => Options.Ruby,
             _ => Options.Unknown
         };
     }
@@ -203,6 +231,7 @@ public class TextElementsBuilder(FontManager fonts, FormattedTextInfo initialOpt
         Pen,
         Spacing,
         SingleLine,
-        Unknown
+        Unknown,
+        Ruby
     }
 }

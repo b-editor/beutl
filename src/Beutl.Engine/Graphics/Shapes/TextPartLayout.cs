@@ -11,20 +11,33 @@ internal readonly record struct TextPartPlacement(
     TextPartIndices Indices, Point Anchor, float Distance, float LineLength, float LineOffset, bool Sideways);
 
 // Retained by render fragments. It must not hold the disposable runs or their glyph geometry.
-internal sealed class TextPartPositions(TextPartPlacement[] characters, TextAlignment alignment)
+internal sealed class TextPartPositions(TextPartPlacement[] characters, string[] texts, TextAlignment alignment)
 {
     public ReadOnlySpan<TextPartPlacement> Characters => characters;
+
+    // What each of Characters is.
+    public ReadOnlySpan<string> Texts => texts;
+
     public TextAlignment Alignment { get; } = alignment;
 }
 
 internal sealed class TextPartLayout
 {
-    internal readonly record struct Run(FormattedText Text, Matrix Transform, TextPartIndices[] Glyphs);
+    internal readonly record struct Run(FormattedText Text, Matrix Transform, TextPartIndices[] Glyphs)
+    {
+        // Whether it is drawn over the text, and is no part of it.
+        public bool IsReading { get; init; }
+    }
+
+    // A row or a column: where it starts, what it takes across without its readings, and its place in the middle of a column or on
+    // the baseline of a row. Runs from the one of FirstRun to that of the next line are on it.
+    internal readonly record struct Line(float Offset, float From, float To, float Base, int FirstRun);
 
     private TextPartLayout(
-        List<Run> runs, TextPartPositions positions, TextPartCounts counts, WritingMode writingMode, int revision)
+        List<Run> runs, List<Line> lines, TextPartPositions positions, TextPartCounts counts, WritingMode writingMode, int revision)
     {
         Runs = runs;
+        Lines = lines;
         Positions = positions;
         Counts = counts;
         WritingMode = writingMode;
@@ -32,6 +45,8 @@ internal sealed class TextPartLayout
     }
 
     public IReadOnlyList<Run> Runs { get; }
+
+    public IReadOnlyList<Line> Lines { get; }
 
     public TextPartPositions Positions { get; }
 
@@ -44,68 +59,40 @@ internal sealed class TextPartLayout
     public TextPartTag CreateTag(long occurrence, TextPartIndices indices)
         => new(occurrence, Revision, indices, Counts, WritingMode) { Positions = Positions };
 
-    public static TextPartLayout Create(
-        TextElements elements, VerticalTextLayout? verticalLayout, WritingMode writingMode,
-        TextAlignment alignment, float width, int revision)
+    public static TextPartLayout Create(TextLineLayout layout, TextAlignment alignment, float lineLength, int revision)
     {
         var runs = new List<Run>();
+        var places = new List<Line>();
         var characters = new List<TextPartPlacement>();
+        var texts = new List<string>();
         int words = 0;
         int lines = 0;
 
-        if (verticalLayout is null)
+        foreach (TextLineLayout.Line line in layout.Lines)
         {
-            float bottom = 0;
-            float firstBaseline = 0;
-            foreach (Span<FormattedText> line in elements.Lines)
+            float start = TextBlock.GetLineOffset(alignment, lineLength, line.Length);
+            (float from, float to, float middle) = layout.GetPlace(line);
+            places.Add(new Line(start, from, to, middle, runs.Count));
+            int word = -1;
+            int firstOfBase = characters.Count;
+            TextRuby? ruby = null;
+            foreach (TextLineLayout.Run run in line.Runs)
             {
-                Size lineSize = TextBlock.MeasureLine(line);
-                float baseline = bottom - TextBlock.MinAscent(line);
-                if (lines == 0)
-                    firstBaseline = baseline;
-                float alignmentOffset = TextBlock.GetLineOffset(alignment, width, lineSize.Width);
-                float right = alignmentOffset;
-                float advance = 0;
-                int word = -1;
-                foreach (FormattedText run in line)
-                {
-                    if (run.Text.Length == 0)
-                        continue;
+                if (run.Text.Ruby != ruby)
+                    (ruby, firstOfBase) = (run.Text.Ruby, characters.Count);
 
-                    float spacing = run.Spacing / 2;
-                    Matrix transform = Matrix.CreateTranslation(right + spacing, baseline);
-                    AddRun(run, transform, advance + spacing, lineSize.Width, baseline - firstBaseline, ref word);
-                    float runWidth = run.Bounds.Width + run.Spacing;
-                    right += runWidth;
-                    advance += runWidth;
-                }
-                bottom += lineSize.Height;
-                lines++;
+                Matrix transform = layout.GetTransform(line, run, start);
+                if (run.Scale == 1)
+                    AddRun(run.Text, transform, run.Offset, line.Length, line.Position - layout.Lines[0].Position, ref word);
+                else
+                    AddReading(run, transform, firstOfBase);
             }
-        }
-        else
-        {
-            float right = verticalLayout.Size.Width;
-            float firstCenter = 0;
-            foreach (VerticalTextLayout.Column column in verticalLayout.Columns)
-            {
-                float center = right - column.Width / 2;
-                if (lines == 0)
-                    firstCenter = center;
-                float top = TextBlock.GetLineOffset(alignment, verticalLayout.Size.Height, column.Height);
-                int word = -1;
-                foreach (VerticalTextLayout.Run run in column.Runs)
-                {
-                    Matrix transform = VerticalTextLayout.GetTransform(run, center, top);
-                    AddRun(run.Text, transform, run.Offset, column.Height, firstCenter - center, ref word);
-                }
-                right -= column.Width;
-                lines++;
-            }
+
+            lines++;
         }
 
-        return new TextPartLayout(runs, new TextPartPositions(characters.ToArray(), alignment),
-            new TextPartCounts(characters.Count, words, lines), writingMode, revision);
+        return new TextPartLayout(runs, places, new TextPartPositions(characters.ToArray(), texts.ToArray(), alignment),
+            new TextPartCounts(characters.Count, words, lines), layout.WritingMode, revision);
 
         void AddRun(FormattedText run, Matrix transform, float advance, float lineLength, float lineOffset, ref int word)
         {
@@ -140,6 +127,11 @@ internal sealed class TextPartLayout
                     Point anchor = run.Orientation == TextRunOrientation.Upright ? new(0, middle) : new(middle, 0);
                     characters.Add(new TextPartPlacement(sourceIndices[offset], anchor * transform,
                         advance + middle, lineLength, lineOffset, run.Orientation == TextRunOrientation.Sideways));
+                    // A cluster goes on to the next one, as a ligature or a letter with a mark does.
+                    int end = offset + 1;
+                    while (end < text.Length && !clusters[end].HasGlyph)
+                        end++;
+                    texts.Add(text[offset..end].ToString());
                 }
             }
 
@@ -147,6 +139,22 @@ internal sealed class TextPartLayout
             for (int i = 0; i < glyphs.Length; i++)
                 glyphIndices[i] = sourceIndices[glyphs[i].Cluster];
             runs.Add(new Run(run, transform, glyphIndices));
+        }
+
+        // Each letter of a reading moves with the character of its base that it is nearest to.
+        void AddReading(TextLineLayout.Run run, Matrix transform, int firstOfBase)
+        {
+            ReadOnlySpan<FormattedText.GlyphPart> glyphs = run.Text.GetGlyphParts();
+            var glyphIndices = new TextPartIndices[glyphs.Length];
+            for (int i = 0; i < glyphs.Length; i++)
+            {
+                float middle = run.Offset + run.Scale * (glyphs[i].AdvanceStart + glyphs[i].AdvanceEnd) / 2;
+                glyphIndices[i] = characters.Count == firstOfBase
+                    ? new TextPartIndices(-1, -1, lines)
+                    : characters.Skip(firstOfBase).MinBy(character => MathF.Abs(character.Distance - middle)).Indices;
+            }
+
+            runs.Add(new Run(run.Text, transform, glyphIndices) { IsReading = true });
         }
     }
 }

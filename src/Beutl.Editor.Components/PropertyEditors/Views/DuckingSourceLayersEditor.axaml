@@ -12,7 +12,7 @@
                    ToolTip.Tip="{Binding HoverInfo.Value}" />
         <Border x:Name="layers"
                 Padding="4,2"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                BorderBrush="{DynamicResource LineOutlineBrush}"
                 BorderThickness="1"
                 CornerRadius="4"
                 IsVisible="{Binding HasLayers.Value}">
@@ -37,7 +37,7 @@
             </ScrollViewer>
         </Border>
         <TextBlock x:Name="emptyMessage"
-                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
                    IsVisible="{Binding !HasLayers.Value}"
                    Text="{x:Static lang:AudioStrings.DuckingEffect_NoSourceLayers}"
                    TextWrapping="Wrap" />

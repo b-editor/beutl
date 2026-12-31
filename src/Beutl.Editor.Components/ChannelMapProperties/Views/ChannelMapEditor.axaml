@@ -28,7 +28,7 @@
             <TextBlock Text="{Binding Header}" />
         </ToggleButton>
         <Panel x:Name="content" Grid.Row="1">
-            <controls:TreeLineDecorator LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+            <controls:TreeLineDecorator LineBrush="{DynamicResource LineDividerBrush}">
                 <StackPanel x:Name="rows">
                     <pe:EnumEditor x:Name="FormatEditor"
                                    Header="{x:Static lang:AudioStrings.ChannelMap_Format}"

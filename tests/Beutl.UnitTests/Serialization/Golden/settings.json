@@ -29,6 +29,9 @@
       "/golden/p.bproj",
       "/golden/q.bproj"
     ],
+    "RecentCommands": [
+      "golden.command"
+    ],
     "WindowPosition": {
       "X": 10,
       "Y": 20
@@ -68,6 +71,7 @@
     "IsTimelineSnapEnabled": true,
     "IsRippleEnabled": false,
     "TimelineAutoScrollMode": 1,
+    "FileDoubleClickAction": 1,
     "TimeDisplayFormat": 1,
     "ToneMappingMode": 2,
     "ToneMappingExposure": 0.5,
@@ -86,17 +90,19 @@
     "PreviewGuideGridColumns": 4,
     "PreviewGuideGridRows": 4,
     "PreviewGuideAspectRatios": "9:16, 1:1, 4:5, 2.39:1",
+    "ShowPreviewBar": false,
+    "ShowMotionPath": false,
     "IsPreviewCheckerboardEnabled": false,
     "IsViewport3DSnapEnabled": false,
     "Viewport3DTranslateSnapStep": 10,
     "Viewport3DRotateSnapStep": 15,
     "Viewport3DScaleSnapStep": 0.1,
     "LibraryTabDisplayModes": {
-      "Search": 0,
-      "Easings": 0,
       "Library": 0,
       "Effects": 0,
       "Transitions": 0,
+      "Audio": 0,
+      "Easings": 0,
       "Nodes": 1
     },
     "SharedMediaFolders": {

@@ -121,6 +121,24 @@ internal static class ElementPlacementHelper
         return new GroupPlacement(range, minZIndex, rowOffsets, anchor.Start, anchor.ZIndex);
     }
 
+    /// <summary>
+    /// The first layer from <paramref name="layer"/> on where <paramref name="elements"/> have room, kept together, at the time they
+    /// are at, or <see langword="null"/> when none was found within the limit.
+    /// </summary>
+    internal static int? FindFreeLayer(Scene scene, IReadOnlyList<Element> elements, int layer)
+    {
+        (TimeRange range, int minZIndex, _) = DuplicateHelper.ComputePlacementRange(elements);
+        HashSet<int> rowOffsets = elements.Select(element => element.ZIndex.Value - minZIndex).ToHashSet();
+        HashSet<int> lockedRows = GetLockedRows(scene);
+        // A locked group can have any number of rows.
+        for (int i = 0; i < MaxSearchSteps; i++)
+        {
+            if (IsPlacementFree(scene, range, layer + i, rowOffsets, lockedRows)) return layer + i;
+        }
+
+        return null;
+    }
+
     /// <summary>The place for <paramref name="elements"/> kept together at exactly the given start and layer.</summary>
     internal static GroupPlacement PlaceAt(IReadOnlyList<Element> elements, MediaTime start, int layer)
     {
@@ -154,6 +172,15 @@ internal static class ElementPlacementHelper
         GroupPlacement placement = FindFreePlacement(scene, elements)
             ?? throw new InvalidOperationException("No free place was found for elements that keep their arrangement.");
         MoveTogether(elements, placement.StartDelta, placement.LayerDelta);
+    }
+
+    // As PlaceTogether, but the elements stay at their time and only the layers from theirs on are searched.
+    internal static void PlaceOnFreeLayers(Scene scene, IReadOnlyList<Element> elements)
+    {
+        int first = elements.Min(element => element.ZIndex.Value);
+        int layer = FindFreeLayer(scene, elements, first)
+            ?? throw new InvalidOperationException("No free layer was found for elements that keep their start.");
+        MoveTogether(elements, MediaTime.Zero, layer - first);
     }
 
     internal static HashSet<int> GetLockedRows(Scene scene)

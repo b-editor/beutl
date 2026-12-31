@@ -111,6 +111,9 @@ public sealed class ColorPickerDragTests
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
+            picker.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()
+                .Single(button => button.Name == "ToggleSpectrumShapeButton").IsChecked = true;
+            HeadlessTestHelpers.Render(3);
             ColorSpectrum spectrum = picker.GetVisualDescendants().OfType<ColorSpectrum>().First(s => s.IsEffectivelyVisible);
             await WaitForColorMapAsync(spectrum);
             IPointer? pointer = null;

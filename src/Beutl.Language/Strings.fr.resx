@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Ouvrir</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Ouvrir la scène</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Fermer</value>
   </data>
@@ -266,6 +269,9 @@
   <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
     <value>Ces éléments sont des copies de clips du fichier. Ils restent tels quels et ne suivent pas le fichier : {0}</value>
   </data>
+  <data name="HtmlCompositionLockedElementsFormat" xml:space="preserve">
+    <value>Les modifications du fichier n&apos;ont pas été appliquées à ces clips, car leurs éléments ou calques sont verrouillés ou protégés : {0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Enregistrez les modifications en attente et terminez les exportations en cours avant de rouvrir le projet depuis le disque.</value>
   </data>
@@ -327,7 +333,7 @@
     <value>Mode d'édition</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>Sélection multiple</value>
+    <value>Sélectionner</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>Éléments suivants</value>
@@ -455,9 +461,6 @@
   <data name="TimelineSceneSettings" xml:space="preserve">
     <value>Paramètres de la scène</value>
   </data>
-  <data name="Apply" xml:space="preserve">
-    <value>Appliquer</value>
-  </data>
   <data name="Width" xml:space="preserve">
     <value>Largeur</value>
   </data>
@@ -578,9 +581,6 @@
   <data name="No" xml:space="preserve">
     <value>Non</value>
   </data>
-  <data name="DiscardChanges" xml:space="preserve">
-    <value>Abandonner les modifications</value>
-  </data>
   <data name="Others" xml:space="preserve">
     <value>Autres</value>
   </data>
@@ -607,9 +607,6 @@
   </data>
   <data name="Hold" xml:space="preserve">
     <value>Maintien</value>
-  </data>
-  <data name="ElementProperty" xml:space="preserve">
-    <value>Propriété de l'élément</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Appliquer cette valeur à tous les éléments</value>
@@ -668,6 +665,75 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Rebond</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Boucle</value>
+  </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>Boucle…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>Boucle de {0}</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>Boucle : {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>Aucune</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>La valeur reste fixe avant et après les images clés.</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>Cycle</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>Répète les images clés dans le même sens.</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>Ping-pong</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>Lit les images clés alternativement en arrière et en avant.</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>Décalage</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>Répète les images clés en additionnant le changement de chaque cycle.</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>Continuer</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>Continue à la vitesse que la valeur a à l’image clé de l’extrémité. Si elle s’y arrête, elle ne bouge plus.</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>Ce type de valeur ne peut pas être additionné.</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>Nécessite des images clés à au moins deux instants.</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>Plage</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>Avant</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>Avant la première image clé</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>Après</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>Après la dernière image clé</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>Les deux</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>Remplacer par une boucle</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Mixte</value>
   </data>
@@ -698,11 +764,44 @@
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
     <value>Aucune propriété trouvée</value>
   </data>
+  <data name="PropertyPanel_ImportMedia" xml:space="preserve">
+    <value>Importer des médias</value>
+  </data>
+  <data name="PropertyPanel_AddText" xml:space="preserve">
+    <value>Ajouter un texte</value>
+  </data>
+  <data name="PropertyPanel_FitDuration" xml:space="preserve">
+    <value>Ajuster la durée au dernier élément</value>
+  </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>Retourner horizontalement</value>
   </data>
   <data name="FlipVertically" xml:space="preserve">
     <value>Retourner verticalement</value>
+  </data>
+  <data name="EditText" xml:space="preserve">
+    <value>Modifier le texte</value>
+  </data>
+  <data name="EditPath" xml:space="preserve">
+    <value>Modifier le tracé</value>
+  </data>
+  <data name="CenterInFrame" xml:space="preserve">
+    <value>Centrer dans l'image</value>
+  </data>
+  <data name="TextStyle_Bold" xml:space="preserve">
+    <value>Gras</value>
+  </data>
+  <data name="TextStyle_Italic" xml:space="preserve">
+    <value>Italique</value>
+  </data>
+  <data name="TextStyle_Smaller" xml:space="preserve">
+    <value>Réduire la taille du texte</value>
+  </data>
+  <data name="TextStyle_Larger" xml:space="preserve">
+    <value>Augmenter la taille du texte</value>
+  </data>
+  <data name="TextStyle_OtherColor" xml:space="preserve">
+    <value>Autre couleur</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>Aligner en haut</value>
@@ -740,14 +839,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>Terminer la modification</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>Mettre au premier plan</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>Tout afficher</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>Aucune animation</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Aucun projet pour le moment.</value>
@@ -836,6 +929,96 @@
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>"{0}" n'a pas été déplacé, car un dossier portant ce nom existe déjà ici.</value>
   </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>Aucun média</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>Déposez des fichiers ici pour les ajouter.</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>Ce dossier est vide</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>Trier par</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>Date d’ajout</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>Emplacements</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>Choisir un dossier…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>Bureau</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>Téléchargements</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>Vidéos</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>Musique</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>Mettre à la corbeille</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>« {0} » a été mis à la corbeille.</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>{0} éléments ont été mis à la corbeille.</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>« {0} » ne peut pas être mis à la corbeille. Le supprimer définitivement ?</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>{0} éléments ne peuvent pas être mis à la corbeille. Les supprimer définitivement ?</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>« {0} » existe déjà</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>Pour les {0} fichiers</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>Conserver les deux</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>Remplacer</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>Ne pas ajouter</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>Ouvrir avec l’application par défaut</value>
+  </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>Utilisé</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>Inutilisés uniquement</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>Aucun média inutilisé</value>
+  </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>Remplacer le média de l’élément sélectionné</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>Générer un proxy</value>
+  </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>Écouter</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>Affichage des {0} premiers fichiers.</value>
+  </data>
   <data name="GridView" xml:space="preserve">
     <value>Vue en grille</value>
   </data>
@@ -899,9 +1082,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Retirer des favoris</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>Aucun favori</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>Bibliothèque de LUT</value>
   </data>
@@ -916,9 +1096,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>Ce fichier n'a pas pu être lu comme une LUT.</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>Supprimer {0} éléments ?</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>Groupe</value>
@@ -971,11 +1148,17 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Modifier l'animation dans la vue en ligne</value>
   </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Vue en ligne</value>
+  </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>Fermer la vue en ligne</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>Déplacer la vue en ligne en haut</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>Activer l'aperçu en direct</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>Désactiver les miniatures</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>Non pris en charge</value>
@@ -1082,6 +1265,9 @@
   <data name="SceneInputs" xml:space="preserve">
     <value>Entrées de la scène</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Revenir à la valeur de la scène</value>
+  </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>Propriétés connectées…</value>
   </data>
@@ -1106,8 +1292,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>Lier les éléments sélectionnés</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>Délier les éléments sélectionnés</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>Lier</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>Délier</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Faites glisser des éléments ici</value>
@@ -1259,9 +1448,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Copier comme image</value>
   </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>Toujours afficher</value>
-  </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>Utilisation de la mémoire</value>
   </data>
@@ -1360,6 +1546,9 @@
   </data>
   <data name="Saturation" xml:space="preserve">
     <value>Saturation</value>
+  </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>Luminance</value>
   </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>Afficher les curseurs</value>
@@ -1474,6 +1663,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>Activer l'élément</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>Activé</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>Miniatures</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>Visible</value>
@@ -2011,17 +2206,8 @@ Exemple : GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Home" xml:space="preserve">
     <value>Accueil</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>Dossier du projet</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>Fichiers multimédias</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>Recherche de fichiers multimédias...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>Aucun fichier multimédia trouvé</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>Tutoriels</value>
@@ -2079,6 +2265,30 @@ Exemple : GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="PreviewSettings" xml:space="preserve">
     <value>Paramètres de l'aperçu</value>
+  </data>
+  <data name="PreviewBar" xml:space="preserve">
+    <value>Barre d'actions</value>
+  </data>
+  <data name="PreviewBar_Description" xml:space="preserve">
+    <value>Affiche les actions courantes à côté de ce que vous sélectionnez dans l'aperçu.</value>
+  </data>
+  <data name="PreviewBar_Show" xml:space="preserve">
+    <value>Afficher la barre d'actions</value>
+  </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>Trajectoire</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>Affiche la trajectoire d'un élément sélectionné dont la position a des images clés.</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>Aller à cet instant</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>Ajouter aussi une image clé à {0}</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>Image clé de {0} uniquement</value>
   </data>
   <data name="Templates" xml:space="preserve">
     <value>Modèles</value>
@@ -2562,6 +2772,15 @@ Exemple : GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="VersionControl_SnapshotRestore" xml:space="preserve">
     <value>Restauré</value>
+  </data>
+  <data name="VersionControl_SnapshotSync" xml:space="preserve">
+    <value>Synchronisé</value>
+  </data>
+  <data name="VersionControl_UsedVersion" xml:space="preserve">
+    <value>Version de {0} utilisée</value>
+  </data>
+  <data name="VersionControl_UsedVersionHere" xml:space="preserve">
+    <value>Version de cet ordinateur utilisée</value>
   </data>
   <data name="VersionControl_SnapshotRecovery" xml:space="preserve">
     <value>Récupéré</value>
@@ -3057,7 +3276,7 @@ Résolvez les conflits avec un outil Git externe avant de modifier. Le projet ri
     <value>Afficher ou masquer les modifications de l'élément</value>
   </data>
   <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
-    <value>Ouvrir dans Propriété de l'élément</value>
+    <value>Ouvrir dans Propriétés</value>
   </data>
   <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
     <value>Ouvrir dans l'éditeur de graphes</value>
@@ -3382,7 +3601,7 @@ lorsque l'enregistrement de l'historique est activé.</value>
     <value>{0} / {1} · {2:N0} / {3:N0} fichiers · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>Aucun fichier ni dossier à afficher.</value>
+    <value>Aucun fichier</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>Impossible de charger le stockage Beutl. Vérifiez votre connexion et essayez Actualiser.</value>
@@ -3709,7 +3928,7 @@ lorsque l'enregistrement de l'historique est activé.</value>
     <value>Sortant</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Influence (%)</value>
+    <value>Influence</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Canaux</value>
@@ -4263,6 +4482,9 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Enregistrez le projet avant de coller des éléments.</value>
   </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>Seule une scène de ce projet peut être ajoutée.</value>
+  </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Transmet le contenu des calques situés en dessous au calque actuel (référence de calque, entrée de flux).</value>
   </data>
@@ -4449,11 +4671,11 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Révision {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Catégorie</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Types</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Toutes les catégories</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Références</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Début {0}   Durée {1}</value>
@@ -4472,6 +4694,51 @@ lorsque l'enregistrement de l'historique est activé.</value>
   </data>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Décalage du média {0}</value>
+  </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Point de montage précédent</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Point de montage suivant</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Lire autour du point de montage</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Désélectionner le point de montage</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Début du média atteint</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Fin du média atteinte</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Impossible de raccourcir davantage</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Limité par l’élément voisin</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Début de la scène atteint</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Un élément lié est verrouillé</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>L’élément voisin est verrouillé</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>{0} avant l’image</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>{0} après l’image</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>{0} avant le son</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>{0} après le son</value>
   </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Projets</value>
@@ -4706,5 +4973,83 @@ lorsque l'enregistrement de l'historique est activé.</value>
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>Maximale</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>Éléments</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>Transitions</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>Formes</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>Texte et médias</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>Générateurs</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>Groupes et références</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>Vue en miniatures</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>Ajouter à la tête de lecture</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>Appliquer à « {0} »</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>Appliquer aux {0} éléments sélectionnés</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>Appliquer au début de « {0} »</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>Appliquer à la fin de « {0} »</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>Appliquer aux images clés sélectionnées</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>Sélectionnez un élément pour l'appliquer</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>Sélectionnez un seul élément pour l'appliquer</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>Sélectionnez une image clé pour l'appliquer</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>« {0} » n'a pas d'image</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>« {0} » n'a pas de son</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>« {0} » est verrouillé</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>Faites-le glisser à l'endroit voulu</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>Aucun résultat pour « {0} »</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>Rechercher des extensions</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>Accélération</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>Décélération</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>Accélération-décélération</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>Effacer la recherche</value>
   </data>
 </root>

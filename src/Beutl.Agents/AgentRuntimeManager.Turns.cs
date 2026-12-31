@@ -99,6 +99,13 @@ public sealed partial class AgentRuntimeManager
                 if (probe.ExecutablePath is not { } executable)
                     throw new FileNotFoundException(probe.Error);
 
+                if (thread.ContinuesOn is { } computer)
+                {
+                    var moved = new AgentThreadMoved(threadId, null, DateTimeOffset.UtcNow, computer);
+                    thread = await StoreAndPublishAsync(() => _store.ContinueHereAsync(projectPath, moved, linked.Token), moved, turn)
+                        .ConfigureAwait(false);
+                }
+
                 bool retried = false;
                 while (true)
                 {
@@ -542,7 +549,9 @@ public sealed partial class AgentRuntimeManager
             return AgentPermissionDecision.AllowOnce;
 
         var key = (request.McpServerName, request.ToolName, request.Description);
-        if (session.RememberedDecisions.TryGetValue(key, out var remembered))
+        if (session.RememberedDecisions.TryGetValue(key, out var remembered)
+            && (remembered == AgentPermissionDecision.RejectAlways || request.Options is null
+                || request.Options.Any(option => option.Decision == AgentPermissionDecision.AllowAlways)))
             return remembered;
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, turn.Token);

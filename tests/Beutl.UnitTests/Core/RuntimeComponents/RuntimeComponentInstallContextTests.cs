@@ -25,7 +25,7 @@ public sealed class RuntimeComponentInstallContextTests
     {
         _reports.Clear();
         _home = Directory.CreateTempSubdirectory("beutl-context-").FullName;
-        _timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        _timeout = new CancellationTokenSource(TestLimits.Hang);
     }
 
     [TearDown]
@@ -129,29 +129,99 @@ public sealed class RuntimeComponentInstallContextTests
         Assert.That((await FailAsync(context, Download())).Kind, Is.EqualTo(kind));
     }
 
-    [Test]
-    public async Task A_server_that_stops_sending_ends_the_download()
+    private static IEnumerable<TestCaseData> Breaks()
     {
-        using RuntimeComponentInstallContext context = Context(
-            _ => FakeServer.Ok(new HeldStream(s_content, new TaskCompletionSource().Task)), TimeSpan.FromMilliseconds(200));
+        yield return Break("silence", new TaskCompletionSource().Task);
+        yield return Break("end", Task.FromException(new HttpIOException(HttpRequestError.ResponseEnded)));
+        yield return Break("reset", Task.FromException(new IOException("Reset.", new SocketException((int)SocketError.ConnectionReset))));
+        // SslStream throws this one when the connection ends within a TLS frame.
+        yield return Break("end of TLS", Task.FromException(new IOException("Received an unexpected EOF or 0 bytes from the transport stream.")));
+
+        static TestCaseData Break(string name, Task then) => new TestCaseData(then).SetArgDisplayNames(name);
+    }
+
+    [TestCaseSource(nameof(Breaks))]
+    public async Task A_download_that_breaks_off_goes_on_from_there(Task then)
+    {
+        var server = new RangeServer(request => request < 5 ? then : null);
+        using RuntimeComponentInstallContext context = Context(server.Answer, TimeSpan.FromMilliseconds(200));
+
+        await context.DownloadAsync(Download(), Target, _timeout.Token);
+
+        RuntimeComponentProgress[] downloading = [.. _reports.Where(report => report.Stage == RuntimeComponentInstallStage.Downloading)];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllBytes(Target), Is.EqualTo(s_content));
+            Assert.That(server.Ranges, Is.EqualTo(new[] { null, "bytes=1-", "bytes=2-", "bytes=3-", "bytes=4-", "bytes=5-" }));
+            Assert.That(downloading.Select(report => report.BytesDone), Is.Ordered);
+            Assert.That(downloading.Select(report => report.BytesTotal), Is.All.EqualTo(s_content.Length));
+            Assert.That(downloading[^1].Fraction, Is.EqualTo(1));
+            Assert.That(context.DownloadedBytes, Is.EqualTo(s_content.Length));
+        }
+    }
+
+    [TestCaseSource(nameof(Breaks))]
+    public async Task A_download_that_always_breaks_off_at_the_same_place_is_given_up(Task then)
+    {
+        var server = new FakeServer(_ => FakeServer.Ok(new HeldStream(s_content, then)));
+        using RuntimeComponentInstallContext context = Context(server, TimeSpan.FromMilliseconds(200));
 
         Assert.That((await FailAsync(context, Download())).Kind, Is.EqualTo(RuntimeComponentFailureKind.Stalled));
+        Assert.That(server.Requests, Has.Length.EqualTo(1 + context.ReconnectDelays.Length));
     }
 
     [Test]
-    public async Task A_connection_that_breaks_in_the_middle_ends_the_download()
+    public async Task A_download_goes_on_once_the_server_can_be_reached_again([Values] bool isReachedAgain)
     {
-        Exception[] breaks =
-        [
-            new HttpIOException(HttpRequestError.ResponseEnded, "The response ended."),
-            new IOException("Reset.", new SocketException((int)SocketError.ConnectionReset)),
-        ];
-        foreach (Exception exception in breaks)
+        var server = new RangeServer(request => request == 0 ? Task.FromException(new HttpIOException(HttpRequestError.ResponseEnded)) : null);
+        int requests = 0;
+        using RuntimeComponentInstallContext context = Context(request => ++requests switch
         {
-            using RuntimeComponentInstallContext context = Context(_ => FakeServer.Ok(new HeldStream(s_content, Task.FromException(exception))));
+            1 => server.Answer(request),
+            2 => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable),
+            4 when isReachedAgain => server.Answer(request),
+            _ => throw new HttpRequestException(HttpRequestError.NameResolutionError, "No luck."),
+        });
 
-            Assert.That((await FailAsync(context, Download())).Kind, Is.EqualTo(RuntimeComponentFailureKind.Stalled), exception.GetType().Name);
+        if (isReachedAgain)
+        {
+            await context.DownloadAsync(Download(), Target, _timeout.Token);
+
+            Assert.That(File.ReadAllBytes(Target), Is.EqualTo(s_content));
+            Assert.That(server.Ranges, Is.EqualTo(new[] { null, "bytes=1-" }));
         }
+        else
+        {
+            Assert.That((await FailAsync(context, Download())).Kind, Is.EqualTo(RuntimeComponentFailureKind.Offline), "What keeps it from going on is said.");
+            Assert.That((requests, context.DownloadedBytes), Is.EqualTo((4, 0)));
+        }
+    }
+
+    [Test]
+    public async Task A_server_that_knows_no_ranges_sends_the_file_again()
+    {
+        int requests = 0;
+        using RuntimeComponentInstallContext context = Context(_ => ++requests == 1
+            ? FakeServer.Ok(new HeldStream(s_content, Task.FromException(new HttpIOException(HttpRequestError.ResponseEnded))))
+            : FakeServer.Ok(s_content));
+
+        await context.DownloadAsync(Download(), Target, _timeout.Token);
+
+        Assert.That(File.ReadAllBytes(Target), Is.EqualTo(s_content));
+        Assert.That(context.DownloadedBytes, Is.EqualTo(s_content.Length));
+    }
+
+    // The server can have another file by then, and nothing would tell that the parts are of two.
+    [Test]
+    public async Task A_download_without_a_checksum_starts_again()
+    {
+        var server = new RangeServer(request => request == 0 ? Task.FromException(new HttpIOException(HttpRequestError.ResponseEnded)) : null);
+        using RuntimeComponentInstallContext context = Context(server.Answer);
+
+        await context.DownloadAsync(Download() with { Checksum = null }, Target, _timeout.Token);
+
+        Assert.That(File.ReadAllBytes(Target), Is.EqualTo(s_content));
+        Assert.That(server.Ranges, Is.EqualTo(new string?[] { null, null }));
     }
 
     [Test]
@@ -172,18 +242,21 @@ public sealed class RuntimeComponentInstallContextTests
             Download() with { Fallback = Download() with { Url = other, Accept = "application/octet-stream" } }, Target, _timeout.Token);
 
         Assert.That(File.ReadAllBytes(Target), Is.EqualTo(s_content), "The part that the first one sent is replaced.");
-        Assert.That(server.Requests, Is.EqualTo(new[] { Url, other }));
+        Assert.That(server.Requests.Distinct(), Is.EqualTo(new[] { Url, other }));
         Assert.That(accept, Is.EqualTo("application/octet-stream"));
     }
 
     [Test]
-    public async Task What_the_user_stops_is_not_asked_for_elsewhere()
+    public async Task What_the_user_stops_is_not_asked_for_again_or_elsewhere([Values] bool isBrokenOff)
     {
         using var stop = new CancellationTokenSource();
-        var server = new FakeServer(_ => FakeServer.Ok(new HeldStream(s_content, new TaskCompletionSource().Task)));
-        using RuntimeComponentInstallContext context = Context(server);
+        Task then = isBrokenOff ? Task.FromException(new HttpIOException(HttpRequestError.ResponseEnded)) : new TaskCompletionSource().Task;
+        var server = new FakeServer(_ => FakeServer.Ok(new HeldStream(s_content, then)));
+        using RuntimeComponentInstallContext context = Context(server, reconnectDelay: Timeout.InfiniteTimeSpan);
 
         Task downloading = context.DownloadAsync(Download() with { Fallback = Download() }, Target, stop.Token);
+        while (context.DownloadedBytes == 0)
+            await Task.Delay(5, _timeout.Token);
         await stop.CancelAsync();
 
         await Assert.CatchAsync<OperationCanceledException>(() => downloading);
@@ -347,7 +420,7 @@ public sealed class RuntimeComponentInstallContextTests
     private RuntimeComponentInstallContext Context(Func<HttpRequestMessage, HttpResponseMessage>? respond = null, TimeSpan? stallTimeout = null)
         => Context(new FakeServer(respond ?? (_ => throw new AssertionException("Nothing is to be downloaded."))), stallTimeout);
 
-    private RuntimeComponentInstallContext Context(FakeServer server, TimeSpan? stallTimeout = null)
+    private RuntimeComponentInstallContext Context(FakeServer server, TimeSpan? stallTimeout = null, TimeSpan reconnectDelay = default)
         => new(server, report =>
         {
             lock (_reports)
@@ -355,6 +428,7 @@ public sealed class RuntimeComponentInstallContextTests
         }, isReinstall: false, NullLogger.Instance)
         {
             StallTimeout = stallTimeout ?? TimeSpan.FromSeconds(20),
+            ReconnectDelays = [reconnectDelay, reconnectDelay, reconnectDelay],
         };
 
     private async Task<RuntimeComponentException> FailAsync(RuntimeComponentInstallContext context, RuntimeComponentDownload download)
@@ -387,6 +461,21 @@ public sealed class RuntimeComponentInstallContextTests
             using var tar = new TarWriter(gzip);
             foreach ((string name, string content) in entries)
                 tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(content)) });
+        }
+    }
+
+    // Has the file and knows ranges. Sends one byte to a request and goes on as breaks says for it, or sends all where that is null.
+    private sealed class RangeServer(Func<int, Task?> breaks)
+    {
+        public List<string?> Ranges { get; } = [];
+
+        public HttpResponseMessage Answer(HttpRequestMessage request)
+        {
+            Task then = breaks(Ranges.Count) ?? Task.CompletedTask;
+            Ranges.Add(request.Headers.Range?.ToString());
+            return request.Headers.Range?.Ranges.Single().From is { } from
+                ? FakeServer.Rest(new HeldStream(s_content[(int)from..], then))
+                : FakeServer.Ok(new HeldStream(s_content, then));
         }
     }
 }

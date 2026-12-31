@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Reactive;
 using Beutl.Agents;
 using Beutl.Api;
 using Beutl.Api.Services;
@@ -10,8 +11,13 @@ using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Services.Captions;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
+using Beutl.Media.Source;
 using Beutl.Models;
+using Beutl.RemoteControl;
 using Beutl.RuntimeComponents;
+using Beutl.Services.ComputerExports;
+using Beutl.Services.ProjectSync;
+using Beutl.Services.SleepPrevention;
 using Beutl.Views;
 using DynamicData;
 using DynamicData.Binding;
@@ -32,6 +38,7 @@ internal sealed partial class AppRuntime
     private readonly HttpClient _authHttpClient;
     private readonly SettingsSyncLanguageNotifier? _settingsSyncLanguageNotifier;
     private readonly SettingsSyncExtensionsNotifier? _settingsSyncExtensionsNotifier;
+    private readonly OutputSleepBlocker _keepsAwakeForComputers;
 
     // Tests give their own hand-off and their own wait for the package installer.
     public AppRuntime(
@@ -59,8 +66,8 @@ internal sealed partial class AppRuntime
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
         var agentLogger = Log.CreateLogger<AgentRuntimeManager>();
         RuntimeComponentInstaller? nodeInstaller = appServices.GetRequiredService<RuntimeComponentManager>().Find(NodeComponent.ComponentId);
-        AgentRuntimeManager = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(nodeInstaller, agentLogger),
-            new AgentThreadStore(beutlHome), logger: agentLogger);
+        var agentThreads = new AgentThreadStore(beutlHome);
+        AgentRuntimeManager = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(nodeInstaller, agentLogger), agentThreads, logger: agentLogger);
         ContextCommandManager = ApiApplication.GetResource<ContextCommandManager>();
         SettingsSync = SettingsSyncService.Create(
             ApiApplication, Configuration, ContextCommandManager, BeutlEnvironment.GetHomeDirectoryPath(),
@@ -78,7 +85,25 @@ internal sealed partial class AppRuntime
             new AppRemoteProjectSources(BeutlApplication.Current, Configuration.ViewConfig, AgentRuntimeManager, LoadedProjects,
                 new SceneRenderServices(appServices.GetRequiredService<Media.FontManager>(), appServices.GetRequiredService<DecoderRegistry>(),
                     Configuration.EditorConfig, Configuration.ProxyStoreConfig),
-                Configuration.EditorConfig, ApiApplication, Configuration, appServices));
+                Configuration.EditorConfig, ApiApplication, Configuration, appServices),
+            files: null,
+            new ComputerExportServices(ExtensionProvider, appServices.GetRequiredService<Media.FontManager>(),
+                appServices.GetRequiredService<DecoderRegistry>(), appServices.GetService<RuntimeComponentManager>(), ShowOutput,
+                ApiApplication.GetResource<PackageManager>(),
+                package => ReceivedExtensions.InstallAsync(ApiApplication, ExtensionStartupRestrictedMode, notifications, package)),
+            hashes => new AppProjectSyncServices(LoadedProjects, Configuration, appServices.GetService<SharedMediaFolderService>(),
+                appServices.GetRequiredService<Media.FontManager>(), hashes, agentThreads));
+        // The files that linked computers send and get, for exports and for projects, are on their way for longer than an export runs.
+        // Read one after another, so that the last one tells how it is.
+        RemoteDesktopHost host = RemoteControl.Host;
+        ProjectSynchronizer synchronizer = RemoteControl.Synchronizer!;
+        OfflineMediaPlaceholder.IsExpected = synchronizer.IsArriving;
+        _keepsAwakeForComputers = new OutputSleepBlocker(
+            Observable.FromEventPattern(h => host.DirectConnectionsChanged += h, h => host.DirectConnectionsChanged -= h).Select(_ => Unit.Default)
+                .Merge(Observable.FromEvent<Guid>(h => synchronizer.Changed += h, h => synchronizer.Changed -= h).Select(_ => Unit.Default))
+                .Synchronize().Select(_ => host.HasDirectConnections || synchronizer.IsReceiving).DistinctUntilChanged(),
+            static () => SleepInhibitor.AcquireAsync(Strings.Output_KeepAwakeReason),
+            OutputSleepBlocker.DefaultReleaseDelay);
         if (SettingsSync is { } settingsSync)
         {
             _settingsSyncLanguageNotifier = new SettingsSyncLanguageNotifier(settingsSync, notifications);

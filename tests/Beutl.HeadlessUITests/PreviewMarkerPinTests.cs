@@ -7,6 +7,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Language;
@@ -133,7 +134,7 @@ public class PreviewMarkerPinTests
                 Assert.That(pin.Position.Value!.Value.Y, Is.EqualTo(270).Within(0.5));
                 Assert.That(pin.Time.Value, Is.EqualTo(MediaTime.Zero));
                 Assert.That(view.markerOverlay.ShownMarkers, Is.EqualTo(new[] { pin }));
-                Assert.That(window.OpenedPopups.Any(open => open.Child is FAPickerFlyoutPresenter), Is.True,
+                Assert.That(window.OpenedPopups.Any(open => open.Child is DraggablePickerFlyoutPresenter), Is.True,
                     "the new marker's editor opens");
             });
             foreach (Popup open in window.OpenedPopups.ToArray()) open.Close();
@@ -159,7 +160,7 @@ public class PreviewMarkerPinTests
             .Take(1)
             .Subscribe(_ => rendered.TrySetResult());
         editor.Player.QueuePreviewRender();
-        await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await rendered.Task.WaitAsync(TestLimits.Hang);
         HeadlessTestHelpers.Render();
     }
 }

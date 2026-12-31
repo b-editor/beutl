@@ -1,8 +1,11 @@
 ﻿using System.Reactive.Linq;
+using Beutl.Editor.Components.PropertyEditors;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.NodeGraph;
+using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 
@@ -19,14 +22,33 @@ public partial class PlayerViewModel
     // The effect at whose stage the shown frame stops, the effects after it hidden; null when the frame shows them all.
     internal ReactivePropertySlim<IEditingStageProvider?> ShownEditingStage { get; } = new();
 
-    // The Move tool's handles show while paused, and give way to the path editor's points and to the frame-only view.
+    // Whether a click makes an input of the scene from what it is on, with any tool but the hand.
+    internal ReadOnlyReactivePropertySlim<bool> AddsSceneInputs { get; private set; } = null!;
+
+    // The Move tool's handles show while paused, and give way to the path editor's points, to the frame-only view, and to the
+    // adding of inputs.
     internal ReadOnlyReactivePropertySlim<bool> AreEditingHandlesShown { get; private set; } = null!;
 
     private void InitializeEditingStage()
     {
+        var linkSelection = EditViewModel.GetRequiredService<IPropertyLinkSelection>();
+        AddsSceneInputs = linkSelection.IsSelectingLinkTarget
+            .Select(_ => linkSelection.Picker is SceneInputPicker { CreatesInputs: true })
+            .CombineLatest(IsFrameOnlyView, static (adds, frameOnly) => adds && !frameOnly)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+        // Its points would take the clicks. It stays open for an element that a pinned tab shows.
+        AddsSceneInputs.Where(static adds => adds)
+            .Subscribe(_ => PathEditor.FigureContext.Value = null)
+            .DisposeWith(_disposables);
+        // A click on an element would choose it, where adding inputs has the clicks.
+        AddsSceneInputs.Where(static adds => adds)
+            .Subscribe(_ => FinishPickingSubjects())
+            .DisposeWith(_disposables);
         AreEditingHandlesShown = IsMoveMode
-            .CombineLatest(IsPlaying, PathEditor.IsVisible, IsFrameOnlyView,
-                static (move, playing, path, frameOnly) => move && !playing && !path && !frameOnly)
+            .CombineLatest(IsPlaying, PathEditor.IsVisible, IsFrameOnlyView, AddsSceneInputs, _pickingSubjects, IsReviewing,
+                static (move, playing, path, frameOnly, addsInputs, picked, reviewing)
+                    => move && !playing && !path && !frameOnly && !addsInputs && picked is null && !reviewing)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         // Without handles the whole chain shows.

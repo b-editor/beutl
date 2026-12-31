@@ -101,6 +101,10 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
     }
 
+    // What the worker ended with when this was disposed, or null when it had to be killed. For tests: on Unix only the
+    // object that started a process learns that.
+    internal int? ExitCode { get; private set; }
+
     /// <summary>The process id of the worker, or 0 while there is none.</summary>
     public int ProcessId
     {
@@ -734,7 +738,8 @@ public sealed class HtmlWorkerProcess : IDisposable
             try
             {
                 // Keep both ends of the pipe alive while the worker closes pages, shuts down CEF and removes its profile.
-                process.WaitForExit(2000);
+                if (process.WaitForExit(2000))
+                    ExitCode = process.ExitCode;
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {

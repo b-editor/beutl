@@ -239,6 +239,8 @@ internal sealed partial class GitCliVersionControlService
                 cancellationToken)
             .ConfigureAwait(false);
         string prefix = GetProjectPathPrefix(repository);
+        // Those that the history has elsewhere are left out on purpose as well.
+        IReadOnlyCollection<string> elsewhere = ReadSharedFiles(repository)?.Elsewhere ?? [];
         var paths = new List<string>();
         foreach (string path in GitCliRunner.SplitNullSeparated(result.Stdout))
         {
@@ -260,7 +262,7 @@ internal sealed partial class GitCliVersionControlService
                 continue;
             }
 
-            if (ProjectPathRules.IsReserved(projectRelativePath.TrimEnd('/')))
+            if (ProjectPathRules.IsReserved(projectRelativePath.TrimEnd('/')) || SharedHistoryFiles.Contains(elsewhere, projectRelativePath.TrimEnd('/')))
             {
                 continue;
             }

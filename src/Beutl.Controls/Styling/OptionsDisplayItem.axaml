@@ -30,7 +30,7 @@
 
     <ControlTheme x:Key="{x:Type local:OptionsDisplayItem}" TargetType="local:OptionsDisplayItem">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
         <Setter Property="BorderThickness" Value="{DynamicResource ButtonBorderThemeThickness}" />
         <Setter Property="Padding" Value="12" />
         <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}" />
@@ -73,7 +73,7 @@
                                                   Content="{TemplateBinding Description}"
                                                   FontSize="12"
                                                   FontWeight="Normal"
-                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                  Foreground="{DynamicResource TextSecondaryBrush}"
                                                   IsVisible="{TemplateBinding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                   TextTrimming="CharacterEllipsis"
                                                   TextWrapping="Wrap" />
@@ -83,7 +83,7 @@
                                                   Content="{TemplateBinding DescriptionLine}"
                                                   FontSize="12"
                                                   FontWeight="Normal"
-                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                  Foreground="{DynamicResource TextSecondaryBrush}"
                                                   IsVisible="{TemplateBinding DescriptionLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                   TextTrimming="CharacterEllipsis"
                                                   TextWrapping="Wrap" />
@@ -112,7 +112,7 @@
                     <Border Name="ExpandedSeparator"
                             Height="1"
                             Margin="12,0"
-                            Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+                            Background="{DynamicResource LineDividerBrush}"
                             IsHitTestVisible="False" />
 
                     <ContentPresenter Name="ExpandedContentPresenter"
@@ -142,7 +142,7 @@
             <Setter Property="local:RevealMotion.Duration" Value="{x:Static local:UiMotion.Slow}" />
             <Setter Property="local:RevealMotion.FadesOnHide" Value="True" />
             <Setter Property="Padding" Value="{TemplateBinding Padding}" />
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="^ /template/ Border#ExpandedSeparator">
             <Setter Property="IsVisible" Value="False" />
@@ -155,10 +155,10 @@
             </Setter>
         </Style>
         <Style Selector="^:clickable /template/ Border#LayoutRoot:pointerover">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
         <Style Selector="^:clickable:pressed /template/ Border#LayoutRoot:pointerover">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource FillPressedBrush}" />
         </Style>
 
         <Style Selector="^:navigates">
@@ -240,8 +240,12 @@
             <Setter Property="IsVisible" Value="True" />
         </Style>
 
+        <Style Selector="^:highlighted /template/ Border#LayoutRoot">
+            <Setter Property="Background" Value="{DynamicResource ItemSelectedBrush}" />
+        </Style>
+
         <Style Selector="^:disabled /template/ Border#LayoutRoot">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 </ResourceDictionary>

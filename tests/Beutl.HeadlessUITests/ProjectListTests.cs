@@ -3,12 +3,14 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Api.Clients;
@@ -21,9 +23,12 @@ using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
+using FluentAvalonia.Styling;
 using FluentAvalonia.UI.Controls;
+using FluentIcons.Avalonia.Fluent;
 using SkiaSharp;
 using Bitmap = Beutl.Media.Bitmap;
+using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.HeadlessUITests;
 
@@ -92,7 +97,7 @@ public class ProjectListTests
         List.SelectedItem.Value = Entry(file);
         await HeadlessTestHelpers.WaitUntilAsync(
             () => Registry.ActiveSession.Value?.IsAt(file) == true && ReferenceEquals(List.SelectedItem.Value, Entry(file)),
-            TimeSpan.FromSeconds(20));
+            TestLimits.Hang);
         HeadlessTestHelpers.Settle();
     }
 
@@ -180,7 +185,7 @@ public class ProjectListTests
         HeadlessTestHelpers.Settle();
 
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => Entry(linked).IsLoaded.Value, TimeSpan.FromSeconds(20), "The entry does not show the loaded project.");
+            () => Entry(linked).IsLoaded.Value, TestLimits.Hang, "The entry does not show the loaded project.");
         Assert.Multiple(() =>
         {
             Assert.That(Shown(), Is.EqualTo(new[] { linked, file }));
@@ -260,7 +265,7 @@ public class ProjectListTests
         {
             // Holds a transition, so the clicks below queue up behind it like clicks during a slow switch.
             Task running = TestShell.Project.OpenProject(current);
-            await held.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await held.Task.WaitAsync(TestLimits.Hang);
             using IDisposable subscription = Registry.ActiveSession.Subscribe(session =>
             {
                 if (session is not null)
@@ -275,8 +280,8 @@ public class ProjectListTests
             Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(second)));
 
             release.TrySetResult();
-            await running.WaitAsync(TimeSpan.FromSeconds(10));
-            await HeadlessTestHelpers.WaitUntilAsync(() => Registry.ActiveSession.Value?.IsAt(second) == true, TimeSpan.FromSeconds(20));
+            await running.WaitAsync(TestLimits.Hang);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Registry.ActiveSession.Value?.IsAt(second) == true, TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -314,7 +319,7 @@ public class ProjectListTests
             HeadlessTestHelpers.Click(Row(missing));
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => ReferenceEquals(List.SelectedItem.Value, Entry(first)),
-                TimeSpan.FromSeconds(20));
+                TestLimits.Hang);
             HeadlessTestHelpers.Render();
             HeadlessCapture.SaveIfRequested(window, nameof(ProjectListTests), "missing-project-selection");
 
@@ -358,7 +363,7 @@ public class ProjectListTests
         {
             List.SelectedItem.Value = Entry(missing);
             List.SelectedItem.Value = Entry(newer);
-            await held.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await held.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.That(
@@ -369,7 +374,7 @@ public class ProjectListTests
             release.TrySetResult();
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => Registry.ActiveSession.Value?.IsAt(newer) == true,
-                TimeSpan.FromSeconds(20));
+                TestLimits.Hang);
             Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(newer)));
         }
         finally
@@ -532,7 +537,7 @@ public class ProjectListTests
             List.SelectedItem.Value = Entry(target);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => TestShell.Project.CurrentTransition is null && List.SelectedItem.Value is null,
-                TimeSpan.FromSeconds(20));
+                TestLimits.Hang);
             HeadlessTestHelpers.Settle(5);
             HeadlessTestHelpers.Render();
             EditorHostFallback fallback = view.GetVisualDescendants().OfType<EditorHostFallback>().Single();
@@ -1577,7 +1582,7 @@ public class ProjectListTests
             HeadlessTestHelpers.Render();
             ListBox list = view.FindControl<ListBox>("projectList")!;
             ListBoxItem Row(Guid repository) => list.GetRealizedContainers().OfType<ListBoxItem>()
-                .Single(item => ((RecentProjectItem)item.DataContext!).UnclonedRepositoryId == repository);
+                .Single(item => item.DataContext is RecentProjectItem project && project.UnclonedRepositoryId == repository);
             ListBoxItem passedRow = Row(passed);
             await UntilMoving(passedRow);
             double before = passedRow.Bounds.Y;
@@ -1887,7 +1892,7 @@ public class ProjectListTests
         HeadlessTestHelpers.Settle();
         ViewConfig.RecentProjects.AddRange(new[] { first, second });
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => List.Items.Count == 2 && List.Items.All(item => item.Status.Value is not null), TimeSpan.FromSeconds(10));
+            () => List.Items.Count == 2 && List.Items.All(item => item.Status.Value is not null), TestLimits.Hang);
         var view = new ProjectListView { DataContext = List };
         var window = new Window { Content = view, Width = 300, Height = 400 };
         try
@@ -1910,7 +1915,7 @@ public class ProjectListTests
             });
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => firstEntry.Thumbnail.Value is { } renewed && !ReferenceEquals(renewed, firstBefore),
-                TimeSpan.FromSeconds(10));
+                TestLimits.Hang);
             HeadlessTestHelpers.Render(5);
             CaptureIfRequested(window, "project-list-thumbnail-after.png");
 
@@ -2045,7 +2050,10 @@ public class ProjectListTests
             Assert.Multiple(() =>
             {
                 Assert.That(List.Items.Select(item => item.UnclonedRepositoryId), Is.EqualTo(new Guid?[] { null, newer, older }));
-                Assert.That(List.Items[1].RepositoryLabel.Value, Is.EqualTo(Strings.HostedGit_CloudProject));
+                Assert.That(List.Rows, Is.EqualTo(new object[]
+                {
+                    ProjectListHeading.Own, Entry(local), ProjectListHeading.Cloud, List.Items[1], List.Items[2],
+                }));
             });
 
             List.SelectedItem.Value = List.Items[1];
@@ -2064,8 +2072,12 @@ public class ProjectListTests
             Assert.Multiple(() =>
             {
                 Assert.That(List.Items.Select(item => item.UnclonedRepositoryId), Is.EqualTo(new Guid?[] { null, older }));
-                Assert.That(Entry(local).RepositoryLabel.Value, Is.EqualTo(Strings.HostedGit_ClonedProject));
+                Assert.That(Entry(local).IsLocalCopy.Value, Is.True);
             });
+
+            // Without any other place there is nothing to tell apart.
+            List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
+            Assert.That(List.Rows, Is.EqualTo(new object[] { Entry(local) }));
         }
         finally
         {
@@ -2075,6 +2087,95 @@ public class ProjectListTests
             view.DataContext = null;
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    [AvaloniaTest]
+    public async Task The_whole_text_of_a_row_selected_or_pointed_at_has_the_color_of_the_selection_in_high_contrast()
+    {
+        string selected = await CreateClosedProjectAsync("contrast-selected");
+        string other = await CreateClosedProjectAsync("contrast-other");
+        await SelectAsync(selected);
+        Guid id = Guid.NewGuid();
+        List.Feed.ShowHostedRepositories(
+            [HostedRepository("Cloud project", id, 1)],
+            new Dictionary<string, Guid>(StringComparer.Ordinal) { [selected] = id, [other] = id });
+        using ThemeVariantScope scope = ThemeVariantScope.Use(ThemeVariant.Light);
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        ProjectSyncLine?[] lines =
+        [
+            null,
+            new("Sent", Icon.Checkmark),
+            new("New", Icon.ArrowDownload, IsNew: true),
+            new("Changed on both", Icon.Warning, IsCaution: true),
+        ];
+        try
+        {
+            window.Show();
+            foreach (ThemeVariant theme in (ThemeVariant[])[.. ThemePixels.Themes, ThemeVariant.Light])
+            {
+                Application.Current!.RequestedThemeVariant = theme;
+                foreach (ProjectSyncLine? line in lines)
+                {
+                    // ProjectSyncOverview reads in the background how the projects are, and the list then puts what it says in place
+                    // of these lines.
+                    using IDisposable keptOnSelected = Keep(Entry(selected), line);
+                    using IDisposable keptOnOther = Keep(Entry(other), line);
+                    window.MouseMove(new Point(150, 590));
+                    HeadlessTestHelpers.Render(2);
+                    CaptureIfRequested(window, $"contrast-{theme.Key}-{line?.Text ?? "folder"}");
+                    Color name = Name(selected);
+                    Color[] texts = Below(selected);
+                    Color[] others = Below(other);
+                    ListBoxItem otherRow = Row(other);
+                    window.MouseMove(otherRow.TranslatePoint(new Point(100, otherRow.Bounds.Height / 2), window)!.Value);
+                    HeadlessTestHelpers.Render(2);
+                    Color[] pointedAt = Below(other);
+                    string context = $"{theme}, {line?.Text ?? "folder"}";
+                    Assert.That(otherRow.IsPointerOver, context);
+                    Assert.That(texts, Has.Length.GreaterThanOrEqualTo(3), context);
+                    if (theme == FluentAvaloniaTheme.HighContrastTheme)
+                    {
+                        Assert.That(texts, Is.All.EqualTo(name), context);
+                        Assert.That(others, Has.None.EqualTo(name), context);
+                        Assert.That(Name(other), Is.EqualTo(name), context);
+                        Assert.That(pointedAt, Is.All.EqualTo(name), context);
+                    }
+                    else
+                    {
+                        Assert.That(texts, Is.EqualTo(others), context);
+                        Assert.That(pointedAt, Is.EqualTo(others), context);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Entry(selected).Sync.Value = null;
+            Entry(other).Sync.Value = null;
+            List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
+
+        ListBoxItem Row(string file) =>
+            view.GetVisualDescendants().OfType<ListBoxItem>().Single(row => ReferenceEquals(row.DataContext, Entry(file)));
+
+        Color Name(string file) =>
+            ColorOf(Row(file).GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == Entry(file).Name));
+
+        // The icon and label of the repository, then the folder or what the line about other computers shows.
+        Color[] Below(string file) =>
+        [
+            .. Row(file).GetVisualDescendants().OfType<DockPanel>().Single().GetVisualDescendants().OfType<Control>()
+                .Where(control => control is TextBlock or FluentIcon && control.IsEffectivelyVisible)
+                .Select(ColorOf)
+        ];
+
+        static Color ColorOf(Control control) => ((ISolidColorBrush)control.GetValue(TextElement.ForegroundProperty)!).Color;
+
+        static IDisposable Keep(RecentProjectItem item, ProjectSyncLine? line) => item.Sync.Subscribe(_ => item.Sync.Value = line);
     }
 
     private static FAMenuFlyoutItem[] OpenMenu(ListBox list, RecentProjectItem entry, out FAMenuFlyout menu)
@@ -2256,7 +2357,7 @@ public class ProjectListTests
             HeadlessTestHelpers.Render();
             OpenMenu(view.FindControl<ListBox>("projectList")!, Entry(deleted), out FAMenuFlyout menu);
             Invoke(menu, Strings.DeleteFromDiskMenu);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !File.Exists(deleted) && !Shown().Contains(deleted), TimeSpan.FromSeconds(20));
+            await HeadlessTestHelpers.WaitUntilAsync(() => !File.Exists(deleted) && !Shown().Contains(deleted), TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(confirmations, Is.EqualTo(1), "It asks first, as the start screen does.");
@@ -2326,7 +2427,7 @@ public class ProjectListTests
             OpenMenu(list, Entry(background), out menu);
             Invoke(menu, Strings.DeleteFromDiskMenu);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => !File.Exists(background) && !Shown().Contains(background), TimeSpan.FromSeconds(20));
+                () => !File.Exists(background) && !Shown().Contains(background), TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -2338,7 +2439,7 @@ public class ProjectListTests
             OpenMenu(list, Entry(active), out menu);
             Invoke(menu, Strings.DeleteFromDiskMenu);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => !File.Exists(active) && !Shown().Contains(active), TimeSpan.FromSeconds(20));
+                () => !File.Exists(active) && !Shown().Contains(active), TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -2377,7 +2478,7 @@ public class ProjectListTests
             Assert.That(list.SelectedItem, Is.SameAs(Entry(first)));
 
             HeadlessTestHelpers.Click(secondRow);
-            await HeadlessTestHelpers.WaitUntilAsync(() => Registry.ActiveSession.Value?.IsAt(second) == true, TimeSpan.FromSeconds(20));
+            await HeadlessTestHelpers.WaitUntilAsync(() => Registry.ActiveSession.Value?.IsAt(second) == true, TestLimits.Hang);
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
@@ -2431,7 +2532,7 @@ public class ProjectListTests
 
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => Registry.ActiveSession.Value?.IsAt(bottom) == true, TimeSpan.FromSeconds(20));
+                () => Registry.ActiveSession.Value?.IsAt(bottom) == true, TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render(5);
             CaptureIfRequested(window, "project-list-keyboard-enter.png");
@@ -2700,7 +2801,7 @@ public class ProjectListTests
             ThemeCaptureTests.Capture(window, $"project-list-hosted-{theme}.png");
 
             ListBoxItem hostedRow = pane.FindControl<ListBox>("projectList")!.GetRealizedContainers().OfType<ListBoxItem>()
-                .First(item => ((RecentProjectItem)item.DataContext!).IsRemoteOnly);
+                .First(item => item.DataContext is RecentProjectItem { IsRemoteOnly: true });
             menu.ShowAt(hostedRow);
             HeadlessTestHelpers.Render(5);
             ThemeCaptureTests.Capture(window, $"project-list-hosted-context-menu-{theme}.png");

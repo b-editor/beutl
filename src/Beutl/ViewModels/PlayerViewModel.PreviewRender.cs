@@ -4,6 +4,7 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
+using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.Models;
@@ -20,6 +21,7 @@ public partial class PlayerViewModel
     // Guarded by _renderRequestLock. Scene edits can request one follow-up while a preview is in flight.
     private bool _previewRenderScheduled;
     private bool _previewEditPending;
+    private int _nodePreviewPending;
     // An edit of a nested scene changed the shown frame while this editor was not on screen. Used on the UI thread only.
     private bool _nestedEditPending;
     // Precomputed on RenderThread at the end of RenderPreviewFrame so PlayerView.UpdateTransformHandles never blocks UI.
@@ -92,7 +94,7 @@ public partial class PlayerViewModel
             return false;
 
         _editorClock.Seek(MediaTime.FromFrames(failure.Frame, rate));
-        EditViewModel.FrameCacheManager.Value.CurrentFrame = failure.Frame;
+        ShownFrameCache.CurrentFrame = failure.Frame;
         UpdatePreviewRenderStatus(MessageStrings.FrameDrawingException, default, isCurrent);
         IsPlaying.Value = false;
         return true;
@@ -296,8 +298,9 @@ public partial class PlayerViewModel
         int onionSampleCount = 0;
         try
         {
-            SceneRenderer renderer = EditViewModel.Renderer.Value;
-            FrameCacheManager cacheManager = EditViewModel.FrameCacheManager.Value;
+            SceneCopyPreview? copy = _sceneCopy;
+            SceneRenderer renderer = copy?.Renderer ?? EditViewModel.Renderer.Value;
+            FrameCacheManager cacheManager = copy?.FrameCache ?? EditViewModel.FrameCacheManager.Value;
             // Mid-swap the properties can briefly expose a disposed instance (the pair is
             // replaced as two swaps, renderer first). Bail out — the cache swap queues a fresh
             // render once both halves are in place.
@@ -323,6 +326,7 @@ public partial class PlayerViewModel
             // onion skin drawn there would show the effect over it. Leave onion skin out entirely.
             useOnionSkin = onionEnabled
                 && comparison is null
+                && copy is null
                 && !IsPlaying.Value
                 && (effectivePrevCount > 0 || effectiveNextCount > 0);
 
@@ -346,13 +350,22 @@ public partial class PlayerViewModel
             }
 
             using EffectComparisonFrame? comparisonFrame = renderScene is null ? null : RenderComparisonBefore(renderScene, time);
+            // A cached frame skips filter execution, including its deferred monitor pictures.
+            bool refreshNodes = Interlocked.Exchange(ref _nodePreviewPending, 0) != 0;
             // The clean output is for watching, so it keeps the effects that the editing stage hides.
             using Ref<Bitmap>? wholeChainClean = disabledEffects is null
                 ? null
-                : RenderWholeChainCleanFrame(drawingRenderer, cacheManager, time, frame, _isOnScreen.Value);
+                : RenderWholeChainCleanFrame(drawingRenderer, cacheManager, time, frame, !refreshNodes && _isOnScreen.Value);
+            if (refreshNodes && wholeChainClean is null && (renderScene is not null || disabledEffects is not null))
+            {
+                // Comparison draws a copy whose nodes have no viewers, and an editing stage disables later effects.
+                // Run the live filters for their monitor readbacks before the staged render updates the renderer.
+                renderer.RenderWithDiagnostics(renderer.Compositor.EvaluateGraphics(time));
+            }
             using Ref<Bitmap> bitmapRef = GetPreviewFrame(drawingRenderer, cacheManager, time, frame, disabledEffects, stage as FilterEffect,
-                useCache: _isOnScreen.Value && !useOnionSkin && disabledEffects is null && comparison is null,
+                useCache: !refreshNodes && _isOnScreen.Value && !useOnionSkin && disabledEffects is null && comparison is null,
                 out GraphEditingFrame? graphEditingFrame, out PreviewRenderDiagnostics diagnostics);
+            copy?.Measure(frame, time);
             Bitmap bitmap = bitmapRef.Value;
             using Ref<Bitmap>? cleanFrame = wholeChainClean is not null ? null
                 : useOnionSkin ? CopyCleanFrame(drawingRenderer, bitmap)
@@ -482,7 +495,7 @@ public partial class PlayerViewModel
         // transform: it turns with the drawable, and its axis-aligned extent is the boundary drawn in the frame.
         if (renderer.GetLocalBoundary(target, allowDirectContent: allowLayoutFallback, precomputedLocalSize: localSize) is { } drawn)
         {
-            return (drawn.Bounds, drawn.Transform, pivot);
+            return (WidenToLines(resource, drawn.Bounds), drawn.Transform, pivot);
         }
 
         // A drawable that does not draw under a transform of its own gets its layout box instead. userMatrix
@@ -495,6 +508,12 @@ public partial class PlayerViewModel
             userMatrix, localSize, renderedBounds, new Rect(availableSize));
         return (new Rect(localSize), adjusted, pivot);
     }
+
+    // The box of a text that is wrapped goes to the ends that its lines can have, wherever the letters end.
+    private static Rect WidenToLines(Drawable.Resource resource, Rect drawn)
+        => resource is not TextBlock.Resource { LineLength: { } length } text ? drawn
+            : text.WritingMode == WritingMode.VerticalRl ? new Rect(drawn.X, 0, drawn.Width, length)
+            : new Rect(0, drawn.Y, length, drawn.Height);
 
     private static CompositionFrame EvaluatePreviewFrame(
         SceneRenderer renderer, MediaTime time, IReadOnlySet<EngineObject>? disabledEffects)

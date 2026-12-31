@@ -18,7 +18,7 @@ O Beutl (pronuncia-se /bjútəl/) é um software livre e de código aberto de ed
 
 [Baixar](https://beutl.beditor.net/en#download) · [Site](https://beutl.beditor.net/en) · [Documentação](https://docs.beutl.beditor.net) · [Extensões](https://beutl.beditor.net/en/store)
 
-https://github.com/user-attachments/assets/fb259985-06c1-48a4-8e35-baf43ec21ea9
+https://github.com/user-attachments/assets/f224de06-b959-410a-a9dd-f522b2ea1571
 
 _O editor do Beutl: uma animação tipográfica já pronta é refinada com uma revelação por recorte, quadros-chave, alças de spline simétricas, um zoom com suavização e o alinhamento do texto, e depois o resultado final é reproduzido._
 
@@ -68,7 +68,7 @@ Use a renderização por GPU baseada em Vulkan, com MoltenVK no macOS e uma alte
 
 Um agente de IA pode montar uma edição no projeto que você tem aberto enquanto você acompanha. Tudo o que ele cria chega à linha do tempo como camadas, quadros-chave e efeitos normais, então você pode assumir o controle a qualquer momento e continuar trabalhando. As edições dele e as suas compartilham um único histórico de desfazer.
 
-https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
+https://github.com/user-attachments/assets/b8d9ec59-77a6-4372-aaa9-2017f7de2e95
 
 _A aba Agent do Beutl reproduzindo em velocidade acelerada edições gravadas de um agente. O agente corrige um defeito que encontrou na própria renderização e, depois, o mesmo projeto é refinado manualmente._
 

@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Runtime.Versioning;
+using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.Configuration;
 using Beutl.Language;
@@ -199,7 +200,7 @@ public sealed class SceneDiskChangesTests
 
         asked.Actions![1].Callback();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value == edited, TimeSpan.FromSeconds(10));
+            () => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value == edited, TestLimits.Hang);
 
         Assert.That(CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Name.Value, Is.Not.EqualTo("written outside"));
     }
@@ -283,7 +284,7 @@ public sealed class SceneDiskChangesTests
         HeadlessTestHelpers.Settle();
         notifications.All.Single(notification => notification.Title == Strings.ChangedOnDisk).Actions![1].Callback();
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value == edited, TimeSpan.FromSeconds(10));
+            () => CoreSerializer.RestoreFromUri<Scene>(scene.Uri!).Duration.Value == edited, TestLimits.Hang);
 
         Assert.That(NameIn(element.Uri!.LocalPath), Is.Not.EqualTo("written outside"));
     }
@@ -314,6 +315,7 @@ public sealed class SceneDiskChangesTests
     // A folder the scene excludes is never read, even one that cannot be, so the project opens as the scene's own load allows.
     [AvaloniaTest]
     [Platform(Exclude = "Win", Reason = "Unix file modes make the folder unreadable.")]
+    [UnsupportedOSPlatform("windows")]
     public async Task A_project_opens_when_its_scene_excludes_a_folder_that_cannot_be_read()
     {
         await TestReset.ResetShellAsync();
@@ -454,6 +456,7 @@ public sealed class SceneDiskChangesTests
     // A scene whose files cannot be listed counts as changed, so no save writes over what nothing could check.
     [AvaloniaTest]
     [Platform(Exclude = "Win", Reason = "Unix file modes make the folder unreadable.")]
+    [UnsupportedOSPlatform("windows")]
     public async Task A_scene_whose_files_cannot_be_listed_counts_as_changed()
     {
         (_, Scene scene, _) = await OpenProjectAsync("disk-unlisted");

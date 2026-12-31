@@ -64,6 +64,39 @@
   <data name="FollowEdits" xml:space="preserve">
     <value>Следить за правками вживую</value>
   </data>
+  <data name="EditMark_Changed" xml:space="preserve">
+    <value>Изменено: {0}</value>
+  </data>
+  <data name="EditMark_Two" xml:space="preserve">
+    <value>{0} и {1}</value>
+  </data>
+  <data name="EditMark_More" xml:space="preserve">
+    <value>{0} и ещё {1}</value>
+  </data>
+  <data name="EditMark_ElementChanged" xml:space="preserve">
+    <value>Изменено в {0}: {1}</value>
+  </data>
+  <data name="EditMark_Added" xml:space="preserve">
+    <value>Добавлено</value>
+  </data>
+  <data name="EditMark_ElementAdded" xml:space="preserve">
+    <value>Добавлено: {0}</value>
+  </data>
+  <data name="EditMark_ElementRemoved" xml:space="preserve">
+    <value>Удалено: {0}</value>
+  </data>
+  <data name="EditMark_ElementsChanged" xml:space="preserve">
+    <value>Изменено элементов: {0}</value>
+  </data>
+  <data name="EditMark_ElementsAdded" xml:space="preserve">
+    <value>Добавлено элементов: {0}</value>
+  </data>
+  <data name="EditMark_ElementsRemoved" xml:space="preserve">
+    <value>Удалено элементов: {0}</value>
+  </data>
+  <data name="EditMark_Layer" xml:space="preserve">
+    <value>Слой</value>
+  </data>
   <data name="SceneContext" xml:space="preserve">
     <value>Контекст сцены</value>
   </data>
@@ -183,6 +216,21 @@
   </data>
   <data name="RevertTurn" xml:space="preserve">
     <value>Отменить</value>
+  </data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>Воспроизвести</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>Воспроизвести только то, что изменил этот ход</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>Выход</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>Предыдущее изменение</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>Следующее изменение</value>
   </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>Ход отменён.</value>
@@ -682,6 +730,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Контекст очищен</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>Продолжение на «{0}»</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>Продолжено с результатом фоновой работы</value>
   </data>
@@ -1112,5 +1163,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>Эта карточка создана более новой или недоступной версией Beutl.</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Устраните проблему на «{0}» и повторите попытку.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{1} на «{0}»</value>
   </data>
 </root>

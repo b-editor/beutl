@@ -75,7 +75,7 @@
                                     Cursor="SizeNorthSouth"
                                     IsVisible="False">
                                 <icons:FluentIcon FontSize="14"
-                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                  Foreground="{DynamicResource TextSecondaryBrush}"
                                                   Icon="ReOrderDotsVertical" />
                             </Border>
 

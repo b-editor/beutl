@@ -20,66 +20,111 @@ public static class SplineEasingHelper
     public static (SplineEasing Left, SplineEasing Right) SplitByT(SplineEasing src, float t)
     {
         t = Math.Clamp(t, 0.0f, 1.0f);
+        var start = (x: src.X1, y: src.Y1);
+        var end = (x: src.X2, y: src.Y2);
+        SplitControls split = GetSplit(start, end, t);
+        if (!split.IsRepresentable)
+        {
+            // A monotone subcurve can still have a handle outside its time interval.
+            // Shorten the original handles along their tangents, retaining the best
+            // representable split found between a linear curve and the original.
+            var origin = (x: 0f, y: 0f);
+            var destination = (x: 1f, y: 1f);
+            split = new SplitControls(origin, destination, origin, destination);
+            float originalValue = src.Ease(t);
+            float lower = 0f, upper = 1f;
+            for (int i = 0; i < 12; i++)
+            {
+                float scale = (lower + upper) * 0.5f;
+                SplitControls candidate = GetSplit(
+                    Lerp(origin, start, scale), Lerp(destination, end, scale), t, originalValue);
+                if (candidate.IsRepresentable)
+                {
+                    split = candidate;
+                    lower = scale;
+                }
+                else
+                {
+                    upper = scale;
+                }
+            }
+        }
 
-        // x(tau) = t を満たすパラメータ s を2分探索で求める
+        return (new SplineEasing(split.LeftFirst.x, split.LeftFirst.y, split.LeftSecond.x, split.LeftSecond.y),
+                new SplineEasing(split.RightFirst.x, split.RightFirst.y, split.RightSecond.x, split.RightSecond.y));
+    }
+
+    private readonly record struct SplitControls(
+        (float x, float y) LeftFirst, (float x, float y) LeftSecond,
+        (float x, float y) RightFirst, (float x, float y) RightSecond)
+    {
+        public bool IsRepresentable =>
+            IsValidX(LeftFirst.x) && IsValidX(LeftSecond.x)
+            && IsValidX(RightFirst.x) && IsValidX(RightSecond.x);
+
+        private static bool IsValidX(float x) => x is >= 0f and <= 1f;
+    }
+
+    private static SplitControls GetSplit(
+        (float x, float y) first, (float x, float y) second, float t, float? originalValue = null)
+    {
+        // Find the Bezier parameter at the requested time.
         float s0 = 0, s1 = 1;
         float s = 0.5f;
         for (int i = 0; i < 40; i++)
         {
             s = 0.5f * (s0 + s1);
-            float x = Bezier(s, 0, src.X1, src.X2, 1);
+            float x = Bezier(s, 0, first.x, second.x, 1);
             if (x < t) s0 = s;
             else s1 = s;
         }
 
-        return SplitByS(src, s);
-    }
-
-    private static (SplineEasing left, SplineEasing right) SplitByS(SplineEasing src, float s)
-    {
-        var P0 = (x: 0.0f, y: 0.0f);
-        var P1 = (src.X1, src.Y1);
-        var P2 = (src.X2, src.Y2);
-        var P3 = (x: 1.0f, y: 1.0f);
+        var p0 = (x: 0f, y: 0f);
+        var p3 = (x: 1f, y: 1f);
 
         // de Casteljau
-        var P01 = Lerp(P0, P1, s);
-        var P12 = Lerp(P1, P2, s);
-        var P23 = Lerp(P2, P3, s);
-        var P012 = Lerp(P01, P12, s);
-        var P123 = Lerp(P12, P23, s);
-        var P0123 = Lerp(P012, P123, s);
+        var p01 = Lerp(p0, first, s);
+        var p12 = Lerp(first, second, s);
+        var p23 = Lerp(second, p3, s);
+        var p012 = Lerp(p01, p12, s);
+        var p123 = Lerp(p12, p23, s);
+        var (xs, ys) = Lerp(p012, p123, s);
 
-        float xs = P0123.x;
-        float ys = P0123.y;
+        float sxL = Math.Abs(xs) < Eps ? 1f : 1f / xs;
+        float dxR = 1f - xs;
+        float dyR = 1f - ys;
+        float sxR = Math.Abs(dxR) < Eps ? 1f : 1f / dxR;
+        float? originalRightSpan = 1f - originalValue;
 
-        // 左側スケーリング
-        float sxL = Math.Abs(xs) < Eps ? 1.0f : (1.0f / xs);
-        float syL = Math.Abs(ys) < Eps ? 1.0f : (1.0f / ys);
-        var L1 = (x: P01.x * sxL, y: P01.y * syL);
-        var L2 = (x: P012.x * sxL, y: P012.y * syL);
-
-        // 右側スケーリング
-        float dxR = 1.0f - xs;
-        float dyR = 1.0f - ys;
-        float sxR = Math.Abs(dxR) < Eps ? 1.0f : (1.0f / dxR);
-        float syR = Math.Abs(dyR) < Eps ? 1.0f : (1.0f / dyR);
-        var R1 = (x: (P123.x - xs) * sxR, y: (P123.y - ys) * syR);
-        var R2 = (x: (P23.x - xs) * sxR, y: (P23.y - ys) * syR);
-
-        static float Clamp01(float v) =>
-            float.IsNaN(v) ? 0 : (MathF.Abs(v) < Eps ? 0 : v);
-
-        var left = new SplineEasing(
-            Clamp01(L1.x), Clamp01(L1.y),
-            Clamp01(L2.x), Clamp01(L2.y));
-
-        var right = new SplineEasing(
-            Clamp01(R1.x), Clamp01(R1.y),
-            Clamp01(R2.x), Clamp01(R2.y));
-
-        return (left, right);
+        return new SplitControls(
+            NormalizeControl(p01.x * sxL, p01.y, ys, originalValue, 1f / 3f),
+            NormalizeControl(p012.x * sxL, p012.y, ys, originalValue, 2f / 3f),
+            NormalizeControl((p123.x - xs) * sxR, p123.y - ys, dyR, originalRightSpan, 1f / 3f),
+            NormalizeControl((p23.x - xs) * sxR, p23.y - ys, dyR, originalRightSpan, 2f / 3f));
     }
+
+    private static (float x, float y) NormalizeControl(
+        float x, float y, float span, float? originalSpan, float parameter)
+    {
+        if (originalSpan is float target)
+        {
+            // Move the candidate endpoint to the inserted keyframe's value with a
+            // correction linear in the Bezier parameter, then normalize by that
+            // original span. A flat segment cannot express the correction.
+            y = MathF.Abs(target) < Eps
+                ? x
+                : parameter + (y - parameter * span) / target;
+        }
+        else
+        {
+            y *= MathF.Abs(span) < Eps ? 1f : 1f / span;
+        }
+
+        return (CleanCoordinate(x), CleanCoordinate(y));
+    }
+
+    private static float CleanCoordinate(float value)
+        => float.IsNaN(value) || MathF.Abs(value) < Eps ? 0f : value;
 
     class InterpolationInfo<T>
         where T : struct, INumber<T>

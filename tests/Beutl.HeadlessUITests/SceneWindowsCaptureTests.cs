@@ -204,7 +204,7 @@ public sealed class SceneWindowsCaptureTests
             int x = Gap;
             foreach (SKBitmap picture in pictures)
             {
-                canvas.DrawBitmap(picture, x, Gap);
+                canvas.DrawBitmap(picture, x, Gap, SKSamplingOptions.Default);
                 x += picture.Width + Gap;
                 picture.Dispose();
             }

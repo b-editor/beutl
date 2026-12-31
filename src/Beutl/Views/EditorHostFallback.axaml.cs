@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -47,6 +48,10 @@ public partial class EditorHostFallback : UserControl
             : double.NaN;
     });
 
+    // The width of a line of the grid.
+    public static readonly IValueConverter ToGridWidth = new FuncValueConverter<double, double>(listWidth =>
+        listWidth > GridSideMargin * 2 ? listWidth - (GridSideMargin * 2) : double.NaN);
+
     private static readonly ILogger s_logger = Log.CreateLogger<EditorHostFallback>();
 
     private readonly ObservableCollection<RecentProjectItem> _recentItems = [];
@@ -74,7 +79,8 @@ public partial class EditorHostFallback : UserControl
     {
         _feed = new RecentProjectsFeed(_recentItems);
         InitializeComponent();
-        recentList.ItemsSource = _recentItems;
+        recentList.ItemsSource = _feed.Rows;
+        recentList.ContainerPrepared += (_, e) => ProjectListHeadingView.Prepare(e.Container, recentList.Items[e.Index]);
         recentList.AddHandler(PointerPressedEvent, OnRecentListPointerPressed, RoutingStrategies.Tunnel);
         recentList.AddHandler(PointerReleasedEvent, OnRecentListPointerReleased, RoutingStrategies.Tunnel);
         recentList.AddHandler(KeyDownEvent, OnRecentListKeyDown, RoutingStrategies.Tunnel);
@@ -249,6 +255,15 @@ public partial class EditorHostFallback : UserControl
         }
     }
 
+    private void RecentItemMenu_Opening(object? sender, EventArgs e)
+    {
+        if (sender is FAMenuFlyout { Target.DataContext: RecentProjectItem item } menu
+            && !ProjectSyncMenu.Update(menu, menu.Items.OfType<FAMenuFlyoutItem>().First(), item, (DataContext as MainViewModel)?.ProjectSync))
+        {
+            (e as CancelEventArgs)?.Cancel = true;
+        }
+    }
+
     // Selects the project file in the platform's file manager, or opens its folder where it cannot select a file.
     private async void ShowRecentItemInFileManager_Click(object? sender, RoutedEventArgs e)
     {
@@ -317,6 +332,13 @@ public partial class EditorHostFallback : UserControl
     {
         if (OpeningFile != null)
         {
+            return;
+        }
+
+        // It takes the place of the start screen right away, and tells how it goes there.
+        if (item.Computer is not null)
+        {
+            await ExecuteMainViewModelCommandAsync(viewModel => viewModel.OpenElsewhereAsync(item));
             return;
         }
 

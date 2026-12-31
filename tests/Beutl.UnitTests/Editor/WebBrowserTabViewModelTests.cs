@@ -232,6 +232,24 @@ public class WebBrowserTabViewModelTests
     }
 
     [Test]
+    public void AStoppedPageThatReportsItsEndTwice_DoesNotReportALoadFailure()
+    {
+        var editorContext = Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock();
+        using var viewModel = new WebBrowserTabViewModel(editorContext.Object);
+        var uri = new Uri("https://example.com/slow");
+
+        viewModel.BeginNavigation(uri);
+        viewModel.PrepareNavigationStop();
+        viewModel.CompleteNavigation(uri, isSuccess: false, canGoBack: false, canGoForward: false);
+        viewModel.CompleteNavigation(uri, isSuccess: false, canGoBack: false, canGoForward: false);
+        Assert.That(viewModel.ErrorMessage.Value, Is.Null);
+
+        viewModel.BeginNavigation(uri);
+        viewModel.CompleteNavigation(uri, isSuccess: false, canGoBack: false, canGoForward: false);
+        Assert.That(viewModel.ErrorMessage.Value, Is.EqualTo(Strings.WebPageLoadFailed), "The next page tells its own failure.");
+    }
+
+    [Test]
     public void ReportActionFailure_UsesTheLocalizedBrowserMessage()
     {
         var editorContext = Beutl.UnitTests.TestInfrastructure.TestEditorContext.CreateMock();

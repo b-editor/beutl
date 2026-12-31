@@ -92,6 +92,9 @@
   <data name="Open" xml:space="preserve">
     <value>Открыть</value>
   </data>
+  <data name="OpenScene" xml:space="preserve">
+    <value>Открыть сцену</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Закрыть</value>
   </data>
@@ -266,6 +269,9 @@
   <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
     <value>Эти элементы — копии клипов из файла. Они остаются как есть и не следуют за файлом: {0}</value>
   </data>
+  <data name="HtmlCompositionLockedElementsFormat" xml:space="preserve">
+    <value>Изменения файла не были применены к этим клипам, потому что их элементы или слои заблокированы или защищены: {0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Сохраните все несохранённые правки и дождитесь завершения активных экспортов, прежде чем снова открывать проект с диска.</value>
   </data>
@@ -327,7 +333,7 @@
     <value>Режим редактирования</value>
   </data>
   <data name="BulkSelection" xml:space="preserve">
-    <value>Выбрать несколько</value>
+    <value>Выбрать</value>
   </data>
   <data name="SelectFollowingElements" xml:space="preserve">
     <value>Следующие элементы</value>
@@ -455,9 +461,6 @@
   <data name="TimelineSceneSettings" xml:space="preserve">
     <value>Настройки сцены</value>
   </data>
-  <data name="Apply" xml:space="preserve">
-    <value>Применить</value>
-  </data>
   <data name="Width" xml:space="preserve">
     <value>Ширина</value>
   </data>
@@ -578,9 +581,6 @@
   <data name="No" xml:space="preserve">
     <value>Нет</value>
   </data>
-  <data name="DiscardChanges" xml:space="preserve">
-    <value>Отменить изменения</value>
-  </data>
   <data name="Others" xml:space="preserve">
     <value>Другое</value>
   </data>
@@ -607,9 +607,6 @@
   </data>
   <data name="Hold" xml:space="preserve">
     <value>Удержание</value>
-  </data>
-  <data name="ElementProperty" xml:space="preserve">
-    <value>Свойства элемента</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Задать это значение всем элементам</value>
@@ -668,6 +665,75 @@
   <data name="Movement_Bounce" xml:space="preserve">
     <value>Отскок</value>
   </data>
+  <data name="Loop" xml:space="preserve">
+    <value>Цикл</value>
+  </data>
+  <data name="Loop_Menu" xml:space="preserve">
+    <value>Цикл…</value>
+  </data>
+  <data name="Loop_TitleFormat" xml:space="preserve">
+    <value>Цикл: {0}</value>
+  </data>
+  <data name="Loop_ToolTipFormat" xml:space="preserve">
+    <value>Цикл: {0}</value>
+  </data>
+  <data name="Loop_None" xml:space="preserve">
+    <value>Нет</value>
+  </data>
+  <data name="Loop_None_Description" xml:space="preserve">
+    <value>До и после ключевых кадров значение не меняется.</value>
+  </data>
+  <data name="Loop_Cycle" xml:space="preserve">
+    <value>Повтор</value>
+  </data>
+  <data name="Loop_Cycle_Description" xml:space="preserve">
+    <value>Повторяет ключевые кадры в том же направлении.</value>
+  </data>
+  <data name="Loop_PingPong" xml:space="preserve">
+    <value>Маятник</value>
+  </data>
+  <data name="Loop_PingPong_Description" xml:space="preserve">
+    <value>Воспроизводит ключевые кадры поочерёдно назад и вперёд.</value>
+  </data>
+  <data name="Loop_Offset" xml:space="preserve">
+    <value>Сдвиг</value>
+  </data>
+  <data name="Loop_Offset_Description" xml:space="preserve">
+    <value>Повторяет ключевые кадры, прибавляя изменение каждого цикла.</value>
+  </data>
+  <data name="Loop_Continue" xml:space="preserve">
+    <value>Дальше</value>
+  </data>
+  <data name="Loop_Continue_Description" xml:space="preserve">
+    <value>Продолжает движение со скоростью у крайнего ключевого кадра. Если там значение останавливается, оно не меняется.</value>
+  </data>
+  <data name="Loop_NeedsNumbers" xml:space="preserve">
+    <value>Значения этого типа нельзя складывать.</value>
+  </data>
+  <data name="Loop_NeedsKeyFrames" xml:space="preserve">
+    <value>Нужны ключевые кадры как минимум в двух моментах времени.</value>
+  </data>
+  <data name="Loop_Range" xml:space="preserve">
+    <value>Диапазон</value>
+  </data>
+  <data name="Loop_Before" xml:space="preserve">
+    <value>До</value>
+  </data>
+  <data name="Loop_Before_Description" xml:space="preserve">
+    <value>До первого ключевого кадра</value>
+  </data>
+  <data name="Loop_After" xml:space="preserve">
+    <value>После</value>
+  </data>
+  <data name="Loop_After_Description" xml:space="preserve">
+    <value>После последнего ключевого кадра</value>
+  </data>
+  <data name="Loop_Both" xml:space="preserve">
+    <value>Оба</value>
+  </data>
+  <data name="Loop_Replace" xml:space="preserve">
+    <value>Заменить циклом</value>
+  </data>
   <data name="PropertyPanel_Mixed" xml:space="preserve">
     <value>Разные</value>
   </data>
@@ -698,11 +764,44 @@
   <data name="PropertyPanel_NoPropertiesFound" xml:space="preserve">
     <value>Параметры не найдены</value>
   </data>
+  <data name="PropertyPanel_ImportMedia" xml:space="preserve">
+    <value>Импортировать медиа</value>
+  </data>
+  <data name="PropertyPanel_AddText" xml:space="preserve">
+    <value>Добавить текст</value>
+  </data>
+  <data name="PropertyPanel_FitDuration" xml:space="preserve">
+    <value>Подогнать длительность под последний элемент</value>
+  </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>Отразить по горизонтали</value>
   </data>
   <data name="FlipVertically" xml:space="preserve">
     <value>Отразить по вертикали</value>
+  </data>
+  <data name="EditText" xml:space="preserve">
+    <value>Изменить текст</value>
+  </data>
+  <data name="EditPath" xml:space="preserve">
+    <value>Изменить контур</value>
+  </data>
+  <data name="CenterInFrame" xml:space="preserve">
+    <value>Поместить в центр кадра</value>
+  </data>
+  <data name="TextStyle_Bold" xml:space="preserve">
+    <value>Полужирный</value>
+  </data>
+  <data name="TextStyle_Italic" xml:space="preserve">
+    <value>Курсив</value>
+  </data>
+  <data name="TextStyle_Smaller" xml:space="preserve">
+    <value>Уменьшить текст</value>
+  </data>
+  <data name="TextStyle_Larger" xml:space="preserve">
+    <value>Увеличить текст</value>
+  </data>
+  <data name="TextStyle_OtherColor" xml:space="preserve">
+    <value>Другой цвет</value>
   </data>
   <data name="AlignTop" xml:space="preserve">
     <value>По верхнему краю</value>
@@ -740,14 +839,8 @@
   <data name="FinishEditing" xml:space="preserve">
     <value>Завершить редактирование</value>
   </data>
-  <data name="BringToTop" xml:space="preserve">
-    <value>На передний план</value>
-  </data>
   <data name="ShowAllAnimations" xml:space="preserve">
     <value>Показать все</value>
-  </data>
-  <data name="NoAnimations" xml:space="preserve">
-    <value>Нет анимаций</value>
   </data>
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Проектов пока нет.</value>
@@ -836,6 +929,96 @@
   <data name="FileBrowser_FolderNotMoved" xml:space="preserve">
     <value>Папка «{0}» не перемещена, так как папка с таким именем здесь уже существует.</value>
   </data>
+  <data name="FileBrowser_NoMedia" xml:space="preserve">
+    <value>Нет медиафайлов</value>
+  </data>
+  <data name="FileBrowser_DropToAdd" xml:space="preserve">
+    <value>Перетащите файлы сюда, чтобы добавить их.</value>
+  </data>
+  <data name="FileBrowser_EmptyFolder" xml:space="preserve">
+    <value>Эта папка пуста</value>
+  </data>
+  <data name="FileBrowser_SortBy" xml:space="preserve">
+    <value>Сортировать по</value>
+  </data>
+  <data name="FileBrowser_DateAdded" xml:space="preserve">
+    <value>Дата добавления</value>
+  </data>
+  <data name="FileBrowser_Locations" xml:space="preserve">
+    <value>Расположения</value>
+  </data>
+  <data name="FileBrowser_ChooseFolder" xml:space="preserve">
+    <value>Выбрать папку…</value>
+  </data>
+  <data name="FileBrowser_Desktop" xml:space="preserve">
+    <value>Рабочий стол</value>
+  </data>
+  <data name="FileBrowser_Downloads" xml:space="preserve">
+    <value>Загрузки</value>
+  </data>
+  <data name="FileBrowser_Videos" xml:space="preserve">
+    <value>Видео</value>
+  </data>
+  <data name="FileBrowser_Pictures" xml:space="preserve">
+    <value>Изображения</value>
+  </data>
+  <data name="FileBrowser_Music" xml:space="preserve">
+    <value>Музыка</value>
+  </data>
+  <data name="FileBrowser_MoveToTrash" xml:space="preserve">
+    <value>Переместить в корзину</value>
+  </data>
+  <data name="FileBrowser_MovedToTrash" xml:space="preserve">
+    <value>«{0}» перемещён в корзину.</value>
+  </data>
+  <data name="FileBrowser_MovedItemsToTrash" xml:space="preserve">
+    <value>Элементов перемещено в корзину: {0}.</value>
+  </data>
+  <data name="FileBrowser_NoTrash" xml:space="preserve">
+    <value>Не удаётся переместить «{0}» в корзину. Удалить безвозвратно?</value>
+  </data>
+  <data name="FileBrowser_NoTrashForItems" xml:space="preserve">
+    <value>Не удаётся переместить в корзину элементов: {0}. Удалить их безвозвратно?</value>
+  </data>
+  <data name="FileBrowser_FileExists" xml:space="preserve">
+    <value>«{0}» уже существует</value>
+  </data>
+  <data name="FileBrowser_ForAllFiles" xml:space="preserve">
+    <value>Для всех файлов: {0}</value>
+  </data>
+  <data name="FileBrowser_KeepBoth" xml:space="preserve">
+    <value>Оставить оба</value>
+  </data>
+  <data name="FileBrowser_ReplaceFile" xml:space="preserve">
+    <value>Заменить</value>
+  </data>
+  <data name="FileBrowser_DoNotAdd" xml:space="preserve">
+    <value>Не добавлять</value>
+  </data>
+  <data name="FileBrowser_OpenWithDefaultApp" xml:space="preserve">
+    <value>Открыть в приложении по умолчанию</value>
+  </data>
+  <data name="FileBrowser_InUse" xml:space="preserve">
+    <value>Используется</value>
+  </data>
+  <data name="FileBrowser_UnusedOnly" xml:space="preserve">
+    <value>Только неиспользуемые</value>
+  </data>
+  <data name="FileBrowser_NoUnusedMedia" xml:space="preserve">
+    <value>Нет неиспользуемых медиафайлов</value>
+  </data>
+  <data name="FileBrowser_ReplaceSelected" xml:space="preserve">
+    <value>Заменить медиафайл выбранного элемента</value>
+  </data>
+  <data name="FileBrowser_GenerateProxy" xml:space="preserve">
+    <value>Создать прокси</value>
+  </data>
+  <data name="FileBrowser_Listen" xml:space="preserve">
+    <value>Прослушать</value>
+  </data>
+  <data name="FileBrowser_Limited" xml:space="preserve">
+    <value>Показаны первые файлы: {0}.</value>
+  </data>
   <data name="GridView" xml:space="preserve">
     <value>Сетка</value>
   </data>
@@ -899,9 +1082,6 @@
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Убрать из избранного</value>
   </data>
-  <data name="NoFavorites" xml:space="preserve">
-    <value>Нет избранного</value>
-  </data>
   <data name="LutLibrary" xml:space="preserve">
     <value>Библиотека LUT</value>
   </data>
@@ -916,9 +1096,6 @@
   </data>
   <data name="LutLibraryInvalidFile" xml:space="preserve">
     <value>Не удалось прочитать этот файл как LUT.</value>
-  </data>
-  <data name="DeleteSelectedItems" xml:space="preserve">
-    <value>Удалить элементы ({0})?</value>
   </data>
   <data name="Group" xml:space="preserve">
     <value>Группа</value>
@@ -971,11 +1148,17 @@
   <data name="EditAnimationInInlineView" xml:space="preserve">
     <value>Изменить анимацию во встроенном виде</value>
   </data>
+  <data name="InlineView" xml:space="preserve">
+    <value>Встроенный вид</value>
+  </data>
+  <data name="InlineView_Close" xml:space="preserve">
+    <value>Закрыть встроенный вид</value>
+  </data>
+  <data name="InlineView_MoveToTop" xml:space="preserve">
+    <value>Переместить встроенный вид наверх</value>
+  </data>
   <data name="EnableLivePreview" xml:space="preserve">
     <value>Включить живой предпросмотр</value>
-  </data>
-  <data name="DisableThumbnails" xml:space="preserve">
-    <value>Отключить миниатюры</value>
   </data>
   <data name="Unsupported" xml:space="preserve">
     <value>Не поддерживается</value>
@@ -1082,6 +1265,9 @@
   <data name="SceneInputs" xml:space="preserve">
     <value>Входы сцены</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Вернуть значение сцены</value>
+  </data>
   <data name="ShowConnectedProperties" xml:space="preserve">
     <value>Связанные свойства…</value>
   </data>
@@ -1106,8 +1292,11 @@
   <data name="LinkSelectedElements" xml:space="preserve">
     <value>Связать выбранные элементы</value>
   </data>
-  <data name="UnlinkSelectedElements" xml:space="preserve">
-    <value>Разорвать связь выбранных элементов</value>
+  <data name="Element_Link" xml:space="preserve">
+    <value>Связать</value>
+  </data>
+  <data name="Element_Unlink" xml:space="preserve">
+    <value>Разорвать связь</value>
   </data>
   <data name="Group_DropHere" xml:space="preserve">
     <value>Перетащите элементы сюда</value>
@@ -1259,9 +1448,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Копировать как изображение</value>
   </data>
-  <data name="AlwaysDisplay" xml:space="preserve">
-    <value>Всегда показывать</value>
-  </data>
   <data name="MemoryUsage" xml:space="preserve">
     <value>Использование памяти</value>
   </data>
@@ -1360,6 +1546,9 @@
   </data>
   <data name="Saturation" xml:space="preserve">
     <value>Насыщенность</value>
+  </data>
+  <data name="Luminance" xml:space="preserve">
+    <value>Яркость</value>
   </data>
   <data name="ShowSliders" xml:space="preserve">
     <value>Показать ползунки</value>
@@ -1474,6 +1663,12 @@
   </data>
   <data name="EnableElement" xml:space="preserve">
     <value>Включить элемент</value>
+  </data>
+  <data name="Element_Enabled" xml:space="preserve">
+    <value>Включено</value>
+  </data>
+  <data name="Element_Thumbnails" xml:space="preserve">
+    <value>Миниатюры</value>
   </data>
   <data name="Visible" xml:space="preserve">
     <value>Видимый</value>
@@ -2011,17 +2206,8 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Home" xml:space="preserve">
     <value>Главная</value>
   </data>
-  <data name="ProjectDirectory" xml:space="preserve">
-    <value>Папка проекта</value>
-  </data>
-  <data name="MediaFiles" xml:space="preserve">
-    <value>Медиафайлы</value>
-  </data>
   <data name="SearchingMediaFiles" xml:space="preserve">
     <value>Поиск медиафайлов...</value>
-  </data>
-  <data name="NoMediaFilesFound" xml:space="preserve">
-    <value>Медиафайлы не найдены</value>
   </data>
   <data name="Tutorials" xml:space="preserve">
     <value>Обучение</value>
@@ -2079,6 +2265,30 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="PreviewSettings" xml:space="preserve">
     <value>Настройки предпросмотра</value>
+  </data>
+  <data name="PreviewBar" xml:space="preserve">
+    <value>Панель действий</value>
+  </data>
+  <data name="PreviewBar_Description" xml:space="preserve">
+    <value>Показывает частые действия рядом с тем, что выбрано в предпросмотре.</value>
+  </data>
+  <data name="PreviewBar_Show" xml:space="preserve">
+    <value>Показывать панель действий</value>
+  </data>
+  <data name="PreviewMotionPath" xml:space="preserve">
+    <value>Траектория</value>
+  </data>
+  <data name="PreviewMotionPath_Description" xml:space="preserve">
+    <value>Показывает траекторию выбранного элемента, положение которого имеет ключевые кадры.</value>
+  </data>
+  <data name="MotionPath_GoToTime" xml:space="preserve">
+    <value>Перейти к этому времени</value>
+  </data>
+  <data name="MotionPath_AddKeyFrame" xml:space="preserve">
+    <value>Добавить ключевой кадр и для {0}</value>
+  </data>
+  <data name="MotionPath_OnlyKeyFrame" xml:space="preserve">
+    <value>Ключевой кадр только для {0}</value>
   </data>
   <data name="Templates" xml:space="preserve">
     <value>Шаблоны</value>
@@ -2562,6 +2772,15 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="VersionControl_SnapshotRestore" xml:space="preserve">
     <value>Восстановлено</value>
+  </data>
+  <data name="VersionControl_SnapshotSync" xml:space="preserve">
+    <value>Синхронизировано</value>
+  </data>
+  <data name="VersionControl_UsedVersion" xml:space="preserve">
+    <value>Использована версия с «{0}»</value>
+  </data>
+  <data name="VersionControl_UsedVersionHere" xml:space="preserve">
+    <value>Использована версия с этого компьютера</value>
   </data>
   <data name="VersionControl_SnapshotRecovery" xml:space="preserve">
     <value>Восстановлено после сбоя</value>
@@ -3057,7 +3276,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Показать или скрыть изменения элемента</value>
   </data>
   <data name="VersionChange_OpenInElementProperty" xml:space="preserve">
-    <value>Открыть в свойствах элемента</value>
+    <value>Открыть в свойствах</value>
   </data>
   <data name="VersionChange_OpenInGraphEditor" xml:space="preserve">
     <value>Открыть в редакторе графиков</value>
@@ -3382,7 +3601,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>{0} / {1} · файлов: {2:N0} / {3:N0} · {4}</value>
   </data>
   <data name="CloudStorageEmpty" xml:space="preserve">
-    <value>Нет файлов или папок для отображения.</value>
+    <value>Нет файлов</value>
   </data>
   <data name="CloudStorageLoadFailed" xml:space="preserve">
     <value>Не удалось загрузить хранилище Beutl. Проверьте подключение и нажмите «Обновить».</value>
@@ -3709,7 +3928,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Исходящая</value>
   </data>
   <data name="GraphInfluence" xml:space="preserve">
-    <value>Влияние (%)</value>
+    <value>Влияние</value>
   </data>
   <data name="GraphChannels" xml:space="preserve">
     <value>Каналы</value>
@@ -4263,6 +4482,9 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Paste_ProjectNotSaved" xml:space="preserve">
     <value>Сохраните проект перед вставкой элементов.</value>
   </data>
+  <data name="AddElement_SceneNotInProject" xml:space="preserve">
+    <value>Можно добавить только сцену этого проекта.</value>
+  </data>
   <data name="Portal_LibraryDescription" xml:space="preserve">
     <value>Передаёт содержимое нижних слоёв в текущий слой (ссылка на слой, поток входа).</value>
   </data>
@@ -4449,11 +4671,11 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="HostedGit_RevisionFormat" xml:space="preserve">
     <value>Ревизия {0}</value>
   </data>
-  <data name="EffectCategory" xml:space="preserve">
-    <value>Категория</value>
+  <data name="LibraryItemPicker_Types" xml:space="preserve">
+    <value>Типы</value>
   </data>
-  <data name="AllEffectCategories" xml:space="preserve">
-    <value>Все категории</value>
+  <data name="LibraryItemPicker_References" xml:space="preserve">
+    <value>Ссылки</value>
   </data>
   <data name="TimelineDrag_StartLength" xml:space="preserve">
     <value>Начало: {0}   Длительность: {1}</value>
@@ -4472,6 +4694,51 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Смещение медиа: {0}</value>
+  </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Предыдущая точка монтажа</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Следующая точка монтажа</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Воспроизвести вокруг точки монтажа</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Снять выделение точки монтажа</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Достигнуто начало медиафайла</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Достигнут конец медиафайла</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Короче сделать нельзя</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Ограничено соседним элементом</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Достигнуто начало сцены</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Связанный элемент заблокирован</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>Соседний элемент заблокирован</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>{0} раньше изображения</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>{0} позже изображения</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>{0} раньше звука</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>{0} позже звука</value>
   </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Проекты</value>
@@ -4706,5 +4973,83 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="EncoderQuality_Highest" xml:space="preserve">
     <value>Наивысшее</value>
+  </data>
+  <data name="Library_Elements" xml:space="preserve">
+    <value>Элементы</value>
+  </data>
+  <data name="Library_Transitions" xml:space="preserve">
+    <value>Переходы</value>
+  </data>
+  <data name="Library_Shapes" xml:space="preserve">
+    <value>Фигуры</value>
+  </data>
+  <data name="Library_TextAndMedia" xml:space="preserve">
+    <value>Текст и медиа</value>
+  </data>
+  <data name="Library_Generators" xml:space="preserve">
+    <value>Генераторы</value>
+  </data>
+  <data name="Library_GroupsAndReferences" xml:space="preserve">
+    <value>Группы и ссылки</value>
+  </data>
+  <data name="Library_ThumbnailView" xml:space="preserve">
+    <value>Эскизы</value>
+  </data>
+  <data name="Library_AddAtPlayhead" xml:space="preserve">
+    <value>Добавить у указателя воспроизведения</value>
+  </data>
+  <data name="Library_ApplyTo" xml:space="preserve">
+    <value>Применить к «{0}»</value>
+  </data>
+  <data name="Library_ApplyToSelection" xml:space="preserve">
+    <value>Применить к выбранным элементам ({0})</value>
+  </data>
+  <data name="Library_ApplyToStart" xml:space="preserve">
+    <value>Применить к началу «{0}»</value>
+  </data>
+  <data name="Library_ApplyToEnd" xml:space="preserve">
+    <value>Применить к концу «{0}»</value>
+  </data>
+  <data name="Library_ApplyToKeyFrames" xml:space="preserve">
+    <value>Применить к выбранным ключевым кадрам</value>
+  </data>
+  <data name="Library_SelectElement" xml:space="preserve">
+    <value>Выберите элемент, чтобы применить</value>
+  </data>
+  <data name="Library_SelectOneElement" xml:space="preserve">
+    <value>Выберите один элемент, чтобы применить</value>
+  </data>
+  <data name="Library_SelectKeyFrame" xml:space="preserve">
+    <value>Выберите ключевой кадр, чтобы применить</value>
+  </data>
+  <data name="Library_NoPicture" xml:space="preserve">
+    <value>У «{0}» нет изображения</value>
+  </data>
+  <data name="Library_NoSound" xml:space="preserve">
+    <value>У «{0}» нет звука</value>
+  </data>
+  <data name="Library_Locked" xml:space="preserve">
+    <value>«{0}» заблокирован</value>
+  </data>
+  <data name="Library_DragToUse" xml:space="preserve">
+    <value>Перетащите туда, где хотите использовать</value>
+  </data>
+  <data name="Library_NoResults" xml:space="preserve">
+    <value>Ничего не найдено по запросу «{0}»</value>
+  </data>
+  <data name="Library_FindExtensions" xml:space="preserve">
+    <value>Найти расширения</value>
+  </data>
+  <data name="Library_EaseIn" xml:space="preserve">
+    <value>плавное ускорение</value>
+  </data>
+  <data name="Library_EaseOut" xml:space="preserve">
+    <value>плавное замедление</value>
+  </data>
+  <data name="Library_EaseInOut" xml:space="preserve">
+    <value>ускорение и замедление</value>
+  </data>
+  <data name="Library_ClearSearch" xml:space="preserve">
+    <value>Очистить поиск</value>
   </data>
 </root>

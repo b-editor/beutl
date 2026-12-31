@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Сохранено как шаблон «{0}».</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Удалить этот файл?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Исключить этот элемент из проекта?</value>
   </data>
@@ -263,6 +260,21 @@
   <data name="SigninInvalid" xml:space="preserve">
     <value>Вход стал недействительным. Войдите снова.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Вход выполнен</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Вход отменён</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Не удалось войти</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Закройте эту вкладку и вернитесь в Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Вернитесь в Beutl и войдите ещё раз.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Файл не выбран</value>
   </data>
@@ -421,11 +433,14 @@
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Связано с входом сцены «{0}»</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Чтобы добавить вход, нажмите + и щёлкните свойство или выберите «Связать с входом сцены» в меню свойства.</value>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Изменено только в этом размещении сцены</value>
+  </data>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Добавьте вход, щёлкнув свойство, которое нужно с ним связать. Можно также выбрать «Связать с входом сцены» в меню свойства.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Выберите элемент и щёлкните свойства, которые должны стать входами. Esc завершает выбор.</value>
+    <value>Выберите свойства, которые должны стать входами: щёлкните элемент в предпросмотре или поле выбранного элемента. Esc завершает выбор.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Выберите элемент и щёлкните свойства, которые нужно связать с «{0}». Esc завершает выбор.</value>
@@ -514,9 +529,6 @@
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>Выбранный элемент ничего не рендерит (0 × 0 px), поэтому его нельзя сохранить как изображение.</value>
   </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>Применение отменено, так как настройки сцены стали недопустимыми во время паузы воспроизведения.</value>
-  </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>Проверка здесь недоступна; скрипт не проверялся.</value>
   </data>
@@ -587,6 +599,9 @@
   </data>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Часть этого элемента не удалось загрузить, поэтому он только для чтения. Его изменения не сохраняются, пока не появится недостающий тип или не будет удалён недоступный объект.</value>
+  </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Этот текст задаётся выражением, поэтому его нельзя изменить в предпросмотре.</value>
   </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Деревья узлов из Beutl 1.x не перенесены</value>

@@ -49,6 +49,7 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
     // Whether the session has a title, or it is being looked for.
     private hasTitle = false;
     private readonly closed = new AbortController();
+    readonly effectiveWindows = new Map<string, number>();
     readonly contextWindows = new Map<string, number>();
     readonly todos = new ClaudeTodos();
 
@@ -337,6 +338,7 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
             ...(this.sessionId ? { resume: this.sessionId }
                 : forkFrom && { resume: forkFrom.sessionId, resumeSessionAt: forkFrom.entryId, forkSession: true }),
             includePartialMessages: true,
+            askWhenAutoModeCannotCheck: true,
             forwardSubagentText: true,
             promptSuggestions: this.host.options.predictsNextMessage,
             permissionMode: permissionMode(this.mode, connection.canBypassPermissions),
@@ -412,6 +414,7 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
                 ? (mcpServer.source === "dynamic" && this.host.options.mcpServers.some(server => server.name === mcpServer.name)
                     ? mcpServer.name : undefined)
                 : findMcpServerName(this.host.options.mcpServers, name);
+            const canAllowAlways = !options.suppressAlwaysAllowRule && !options.autoModeUnchecked;
             const decision = await turn.permission({
                 toolName: name,
                 mcpServerName,
@@ -419,14 +422,14 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
                 description: options.title ?? options.description ?? options.decisionReason,
                 options: [
                     { decision: "allowOnce", label: "Allow once" },
-                    ...(!options.suppressAlwaysAllowRule ? [{ decision: "allowAlways" as const, label: "Allow for session" }] : []),
+                    ...(canAllowAlways ? [{ decision: "allowAlways" as const, label: "Allow for session" }] : []),
                     { decision: "rejectOnce", label: "Reject once" },
                     { decision: "rejectAlways", label: "Reject for session" },
                 ],
             });
             if (!isAllowed(decision))
                 return { behavior: "deny", message: "Permission denied by Beutl.", toolUseID: options.toolUseID };
-            const updatedPermissions = decision === "allowAlways" && !options.suppressAlwaysAllowRule ? options.suggestions : undefined;
+            const updatedPermissions = decision === "allowAlways" && canAllowAlways ? options.suggestions : undefined;
             if (updatedPermissions?.length) connection.hasGrants = true;
             return { behavior: "allow", updatedInput: input, toolUseID: options.toolUseID, updatedPermissions };
         };

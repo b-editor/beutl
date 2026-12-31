@@ -1,4 +1,5 @@
-﻿using Beutl.Graphics.Rendering;
+﻿using System.Reactive.Disposables;
+using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.NodeGraph.Composition;
@@ -9,6 +10,47 @@ public partial class PreviewNode : GraphNode
 {
     private readonly object _previewLock = new();
     private readonly NodeMonitor<Ref<Bitmap>?> _preview;
+
+    private int _viewers;
+    private int _renderers;
+    private Ref<Bitmap>? _picture;
+    private volatile PreviewSession? _session;
+
+    // IsEnabled is saved with the graph. A viewer belongs only to this live instance.
+    internal IDisposable AcquirePreview(bool render = true)
+    {
+        lock (_previewLock)
+        {
+            _viewers++;
+            if (render && ++_renderers == 1)
+                _session = new PreviewSession(this);
+        }
+
+        return Disposable.Create(() =>
+        {
+            lock (_previewLock)
+            {
+                // During playback keep the picture, but reject any outstanding render callbacks.
+                if (render && --_renderers == 0)
+                    _session = null;
+                if (--_viewers != 0) return;
+
+                var picture = _picture;
+                _picture = null;
+                if (picture != null && ReferenceEquals(_preview.Value, picture))
+                {
+                    try
+                    {
+                        _preview.Value = null;
+                    }
+                    finally
+                    {
+                        picture.Dispose();
+                    }
+                }
+            }
+        });
+    }
 
     public PreviewNode()
     {
@@ -23,12 +65,13 @@ public partial class PreviewNode : GraphNode
         public override void Update(GraphCompositionContext context)
         {
             var node = RequireOriginal();
-            if (!node._preview.IsEnabled.Value)
+            // Older projects may have saved IsEnabled=false during playback or collapse.
+            if (node._session is not { } session)
                 return;
 
             if (FilterEffectInputBinding.TryGetCurrent(out FilterEffectInputBinding binding))
             {
-                binding.RegisterPreview(Input, node.SwapPreview);
+                binding.RegisterPreview(Input, session.SwapPreview);
             }
             else if (Input is RenderNode renderNode)
             {
@@ -36,7 +79,7 @@ public partial class PreviewNode : GraphNode
                 // owner for graphs whose Full target access cannot resolve without one.
                 try
                 {
-                    node.ReplacePreview(TargetDomainFallback.Render(
+                    session.ReplacePreview(TargetDomainFallback.Render(
                         renderNode,
                         new RenderNodeRenderRequest { Intent = RenderIntent.Preview, ManageCacheLifecycle = false },
                         context.TargetDomain,
@@ -48,59 +91,66 @@ public partial class PreviewNode : GraphNode
                 }
                 catch (RenderTargetDomainRequiredException) when (context.TargetDomain is null)
                 {
-                    node.ReplacePreview(null);
+                    session.ReplacePreview(null);
                 }
             }
             else
             {
-                node.ReplacePreview(null);
+                session.ReplacePreview(null);
             }
         }
     }
 
-    private void ReplacePreview(Bitmap? bitmap)
+    private sealed class PreviewSession(PreviewNode node)
     {
-        Ref<Bitmap>? replacement = bitmap is null ? null : Ref<Bitmap>.Create(bitmap);
-        Ref<Bitmap>? previous = null;
-        try
+        internal void ReplacePreview(Bitmap? bitmap)
         {
-            previous = SwapPreview(replacement);
-            replacement = null;
-        }
-        finally
-        {
-            replacement?.Dispose();
-            previous?.Dispose();
-        }
-    }
-
-    private Ref<Bitmap>? SwapPreview(Ref<Bitmap>? replacement)
-    {
-        lock (_previewLock)
-        {
-            Ref<Bitmap>? previous = _preview.Value;
+            Ref<Bitmap>? replacement = bitmap is null ? null : Ref<Bitmap>.Create(bitmap);
+            Ref<Bitmap>? previous = null;
             try
             {
-                _preview.Value = replacement;
+                previous = SwapPreview(replacement);
+                replacement = null;
             }
-            catch (Exception assignmentFailure)
+            finally
             {
+                replacement?.Dispose();
+                previous?.Dispose();
+            }
+        }
+
+        internal Ref<Bitmap>? SwapPreview(Ref<Bitmap>? replacement)
+        {
+            lock (node._previewLock)
+            {
+                // A deferred filter preview can finish after the graph closes and reopens.
+                if (!ReferenceEquals(node._session, this)) return replacement;
+
+                Ref<Bitmap>? previous = node._preview.Value;
                 try
                 {
-                    _preview.Value = previous;
+                    node._preview.Value = replacement;
                 }
-                catch (Exception restoreFailure)
+                catch (Exception assignmentFailure)
                 {
-                    throw new AggregateException(
-                        "The preview monitor rejected both the replacement and restoration notifications.",
-                        assignmentFailure,
-                        restoreFailure);
+                    try
+                    {
+                        node._preview.Value = previous;
+                    }
+                    catch (Exception restoreFailure)
+                    {
+                        throw new AggregateException(
+                            "The preview monitor rejected both the replacement and restoration notifications.",
+                            assignmentFailure,
+                            restoreFailure);
+                    }
+
+                    throw;
                 }
 
-                throw;
+                node._picture = replacement;
+                return previous;
             }
-
-            return previous;
         }
     }
 }

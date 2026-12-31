@@ -66,6 +66,39 @@
   <data name="FollowEdits" xml:space="preserve">
     <value>ライブ編集に追従</value>
   </data>
+  <data name="EditMark_Changed" xml:space="preserve">
+    <value>{0}を変更</value>
+  </data>
+  <data name="EditMark_Two" xml:space="preserve">
+    <value>{0}と{1}</value>
+  </data>
+  <data name="EditMark_More" xml:space="preserve">
+    <value>{0}ほか{1}項目</value>
+  </data>
+  <data name="EditMark_ElementChanged" xml:space="preserve">
+    <value>{0}の{1}を変更</value>
+  </data>
+  <data name="EditMark_Added" xml:space="preserve">
+    <value>追加</value>
+  </data>
+  <data name="EditMark_ElementAdded" xml:space="preserve">
+    <value>{0}を追加</value>
+  </data>
+  <data name="EditMark_ElementRemoved" xml:space="preserve">
+    <value>{0}を削除</value>
+  </data>
+  <data name="EditMark_ElementsChanged" xml:space="preserve">
+    <value>{0}個の要素を変更</value>
+  </data>
+  <data name="EditMark_ElementsAdded" xml:space="preserve">
+    <value>{0}個の要素を追加</value>
+  </data>
+  <data name="EditMark_ElementsRemoved" xml:space="preserve">
+    <value>{0}個の要素を削除</value>
+  </data>
+  <data name="EditMark_Layer" xml:space="preserve">
+    <value>レイヤー</value>
+  </data>
   <data name="SceneContext" xml:space="preserve">
     <value>シーン情報</value>
   </data>
@@ -185,6 +218,21 @@
   </data>
   <data name="RevertTurn" xml:space="preserve">
     <value>元に戻す</value>
+  </data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>再生</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>このターンで変わった所だけを再生します</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>終了</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>前の変更</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>次の変更</value>
   </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>ターンを元に戻しました。</value>
@@ -684,6 +732,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>コンテキストをクリアしました</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>{0} で続行</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>バックグラウンド作業の結果を受けて続行</value>
   </data>
@@ -1114,5 +1165,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>このカードは、新しいバージョンまたは利用できないバージョンの Beutl で作成されました。</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>{0} で対処してから、再試行してください。</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{0} の {1}</value>
   </data>
 </root>

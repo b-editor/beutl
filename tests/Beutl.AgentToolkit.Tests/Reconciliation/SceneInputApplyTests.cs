@@ -134,6 +134,88 @@ public sealed class SceneInputApplyTests
         });
     }
 
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    [TestCase(true, true, true)]
+    [TestCase(true, true, false)]
+    public void Apply_edit_input_holder_distinguishes_null_from_omission(
+        bool placement, bool populated, bool? typeFirst = null)
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        var tools = new EditTools(manager);
+        var input = new SceneInput { Holder = { Value = new TextBlock { Text = { Value = "hello" } } } };
+        input.PropertyNames.Add(nameof(TextBlock.Text));
+        session.Scene.Inputs.Add(input);
+        (Element element, SceneDrawable drawable) = AddSceneDrawableElement(session);
+        SceneInputContent entry = placement ? AddPlacementValue(drawable, input.Id.Value) : input;
+        var holder = (TextBlock)entry.Holder.Value!;
+        if (!populated) entry.Holder.Value = null;
+        string list = placement ? nameof(SceneDrawable.InputValues) : nameof(Scene.Inputs);
+        JsonObject item = new() { ["Id"] = entry.Id.Value.ToString(), ["Holder"] = null };
+        string original = session.Scene.Name.Value;
+        JsonObject patch = new() { ["Name"] = "Changed" };
+        if (placement)
+        {
+            JsonObject obj = new() { ["Id"] = drawable.Id.Value.ToString(), [list] = new JsonArray(item) };
+            // Removing $type before InputValues must not hide the existing drawable's type from validation.
+            if (typeFirst.HasValue) obj.Insert(typeFirst.Value ? 1 : 2, "$type", null);
+            patch["Elements"] = new JsonArray(new JsonObject
+            {
+                ["Id"] = element.Id.Value.ToString(),
+                ["Objects"] = new JsonArray(obj),
+            });
+        }
+        else
+        {
+            patch[list] = new JsonArray(item);
+        }
+
+        var undo = session.History.PeekUndo();
+        ToolResult<ApplyEditResponse> Apply() => tools.ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+        ToolResult<ApplyEditResponse> result = Apply();
+        if (!populated)
+        {
+            Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+            Assert.That(session.Scene.Name.Value, Is.EqualTo("Changed"));
+            Assert.That(entry.Holder.Value, Is.Null);
+            return;
+        }
+
+        Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+        Assert.That(result.Error!.Target, Does.Contain(list).And.EndWith("/Holder"));
+        Assert.That(result.Error.Hint, Does.Contain("$delete").And.Contain(list));
+
+        string path = Path.Combine(TestWorkspace.CreateDirectory(), "patch.json");
+        File.WriteAllText(path, patch.ToJsonString());
+        var mixed = tools.ApplyEdit(patchPath: path, schemaVersion: SchemaVersion.Current);
+        Assert.That(mixed.Error, Is.EqualTo(result.Error));
+        Assert.That(session.Scene.Name.Value, Is.EqualTo(original));
+        Assert.That(session.History.PeekUndo(), Is.SameAs(undo));
+        Assert.That(entry.Holder.Value, Is.SameAs(holder));
+
+        if (typeFirst.HasValue) return;
+
+        item.Remove("Holder");
+        Assert.That(Apply().IsSuccess, Is.True);
+        Assert.That(session.Scene.Name.Value, Is.EqualTo("Changed"));
+        Assert.That(entry.Holder.Value, Is.SameAs(holder));
+        Assert.That(holder.Text.Value, Is.EqualTo("hello"));
+
+        item["Holder"] = new JsonObject { ["Text"] = "Updated" };
+        Assert.That(Apply().IsSuccess, Is.True);
+        Assert.That(holder.Text.Value, Is.EqualTo("Updated"));
+
+        item.Remove("Holder");
+        item["$delete"] = true;
+        Assert.That(Apply().IsSuccess, Is.True);
+        Assert.That(placement ? drawable.InputValues.Count : session.Scene.Inputs.Count, Is.Zero);
+    }
+
     // A patch merges into the document, which holds the inputs, so leaving them out of the patch keeps them.
     [TestCase(false)]
     [TestCase(true)]
@@ -270,6 +352,215 @@ public sealed class SceneInputApplyTests
                 Throws.InstanceOf<ReconcileException>());
             Assert.That(session.Scene.FrameSize.Value.Width, Is.EqualTo(originalWidth));
         });
+    }
+
+    [Test]
+    public void Apply_edit_patch_adds_changes_and_removes_a_placement_value()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        (Element element, SceneDrawable drawable) = AddSceneDrawableElement(session);
+        Guid inputId = Guid.NewGuid();
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        var tools = new EditTools(manager);
+
+        JsonObject addPatch = new()
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                ["Objects"] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = drawable.Id.Value.ToString(),
+                    [nameof(SceneDrawable.InputValues)] = new JsonArray(new JsonObject
+                    {
+                        [nameof(SceneInputValue.InputId)] = inputId.ToString(),
+                        [nameof(SceneInputContent.Holder)] = new JsonObject
+                        {
+                            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(TextBlock)),
+                            [nameof(TextBlock.Text)] = "Hello from value",
+                        },
+                        [nameof(SceneInputContent.PropertyNames)] = new JsonArray(nameof(TextBlock.Text)),
+                    }),
+                }),
+            }),
+        };
+
+        ToolResult<ApplyEditResponse> add = tools.ApplyEdit(patch: addPatch, schemaVersion: SchemaVersion.Current);
+
+        SceneInputValue value = drawable.InputValues.Single();
+        var holder = (TextBlock)value.Holder.Value!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(add.IsSuccess, Is.True, add.Error?.Message);
+            Assert.That(value.Id.Value, Is.Not.EqualTo(Guid.Empty));
+            Assert.That(value.InputId.Value, Is.EqualTo(inputId));
+            Assert.That(holder.Text.Value, Is.EqualTo("Hello from value"));
+            Assert.That(value.PropertyNames, Is.EqualTo(new[] { nameof(TextBlock.Text) }));
+            Assert.That(add.Value!.CreatedIds.Select(entry => entry.Id), Does.Contain(value.Id.Value.ToString()));
+        });
+
+        JsonObject changePatch = new()
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                ["Objects"] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = drawable.Id.Value.ToString(),
+                    [nameof(SceneDrawable.InputValues)] = new JsonArray(new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = value.Id.Value.ToString(),
+                        [nameof(SceneInputContent.Holder)] = new JsonObject
+                        {
+                            [nameof(TextBlock.Text)] = "Updated",
+                        },
+                    }),
+                }),
+            }),
+        };
+
+        ToolResult<ApplyEditResponse> change = tools.ApplyEdit(patch: changePatch, schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(change.IsSuccess, Is.True, change.Error?.Message);
+            Assert.That(drawable.InputValues.Single(), Is.SameAs(value));
+            Assert.That(value.Holder.Value, Is.SameAs(holder));
+            Assert.That(holder.Text.Value, Is.EqualTo("Updated"));
+        });
+
+        JsonObject removePatch = new()
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                [nameof(CoreObject.Id)] = element.Id.Value.ToString(),
+                ["Objects"] = new JsonArray(new JsonObject
+                {
+                    [nameof(CoreObject.Id)] = drawable.Id.Value.ToString(),
+                    [nameof(SceneDrawable.InputValues)] = new JsonArray(new JsonObject
+                    {
+                        [nameof(CoreObject.Id)] = value.Id.Value.ToString(),
+                        ["$delete"] = true,
+                    }),
+                }),
+            }),
+        };
+
+        ToolResult<ApplyEditResponse> remove = tools.ApplyEdit(patch: removePatch, schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(remove.IsSuccess, Is.True, remove.Error?.Message);
+            Assert.That(drawable.InputValues, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Document_roundtrip_preserves_the_placement_value_instances()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        (_, SceneDrawable drawable) = AddSceneDrawableElement(session);
+        SceneInputValue value = AddPlacementValue(drawable, Guid.NewGuid());
+        var holder = (TextBlock)value.Holder.Value!;
+
+        JsonObject desired = session.Documents.Read(session.Scene);
+        var elementJson = (JsonObject)((JsonArray)desired["Elements"]!)[0]!;
+        var drawableJson = (JsonObject)elementJson["Objects"]!.AsArray()[0]!;
+        session.Documents.Write(session.Scene, desired);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(drawableJson.ContainsKey(nameof(SceneDrawable.InputValues)), Is.True);
+            Assert.That(drawable.InputValues.Single(), Is.SameAs(value));
+            Assert.That(value.Holder.Value, Is.SameAs(holder));
+            Assert.That(holder.Text.Value, Is.EqualTo("hello"));
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_document_gives_a_placement_value_and_its_holder_no_file_of_their_own(bool isNew)
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        (_, SceneDrawable drawable) = AddSceneDrawableElement(session);
+        SceneInputValue original = AddPlacementValue(drawable, Guid.NewGuid());
+        JsonObject desired = session.Documents.Read(session.Scene);
+        var elementJson = (JsonObject)((JsonArray)desired["Elements"]!)[0]!;
+        var drawableJson = (JsonObject)elementJson["Objects"]!.AsArray()[0]!;
+        var valueJson = (JsonObject)drawableJson[nameof(SceneDrawable.InputValues)]!.AsArray()[0]!;
+        var holderJson = (JsonObject)valueJson[nameof(SceneInputContent.Holder)]!;
+        Guid valueId = Guid.NewGuid();
+        Guid holderId = Guid.NewGuid();
+        if (isNew)
+        {
+            valueJson[nameof(CoreObject.Id)] = valueId.ToString();
+            holderJson[nameof(CoreObject.Id)] = holderId.ToString();
+        }
+
+        valueJson["Uri"] = "/tmp/outside-workspace/value.json";
+        holderJson["Uri"] = "/tmp/outside-workspace/holder.json";
+        holderJson[nameof(TextBlock.Text)] = "Updated";
+        session.Documents.Write(session.Scene, desired);
+
+        SceneInputValue applied = drawable.InputValues.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(applied.Uri, Is.Null);
+            Assert.That(applied.Holder.Value!.Uri, Is.Null);
+            Assert.That(((TextBlock)applied.Holder.Value).Text.Value, Is.EqualTo("Updated"));
+            if (isNew)
+            {
+                Assert.That(applied.Id.Value, Is.EqualTo(valueId));
+                Assert.That(applied.Holder.Value!.Id.Value, Is.EqualTo(holderId));
+                Assert.That(applied, Is.Not.SameAs(original));
+            }
+            else
+            {
+                Assert.That(applied, Is.SameAs(original));
+            }
+        });
+    }
+
+    [TestCase("null")]
+    [TestCase("{\"Holder\": \"/tmp/outside-workspace/holder.json\"}")]
+    public void An_invalid_placement_value_is_rejected(string entry)
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        (_, SceneDrawable drawable) = AddSceneDrawableElement(session);
+        SceneInputValue value = AddPlacementValue(drawable, Guid.NewGuid());
+        JsonObject desired = session.Documents.Read(session.Scene);
+        desired["Elements"]![0]!["Objects"]![0]![nameof(SceneDrawable.InputValues)] = new JsonArray(JsonNode.Parse(entry));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                () => session.Documents.Write(session.Scene, desired),
+                Throws.InstanceOf<ReconcileException>());
+            Assert.That(drawable.InputValues, Is.EqualTo(new[] { value }));
+        });
+    }
+
+    private static (Element Element, SceneDrawable Drawable) AddSceneDrawableElement(FileEditingSession session)
+    {
+        Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "drawable.belm");
+        var drawable = new SceneDrawable();
+        element.AddObject(drawable);
+        return (element, drawable);
+    }
+
+    private static SceneInputValue AddPlacementValue(SceneDrawable drawable, Guid inputId, string text = "hello")
+    {
+        var holder = new TextBlock { Text = { Value = text } };
+        var value = new SceneInputValue { InputId = { Value = inputId } };
+        value.PropertyNames.Add(nameof(TextBlock.Text));
+        value.Holder.Value = holder;
+        drawable.InputValues.Add(value);
+        return value;
     }
 
     private static (Element Element, TextBlock Text) AddTextElement(FileEditingSession session)

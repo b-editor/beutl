@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Same" xml:space="preserve"><value>{0} と同期済み</value></data>
+  <data name="New" xml:space="preserve"><value>{0} に新しい変更</value></data>
+  <data name="Unsent" xml:space="preserve"><value>{0} へ未送信</value></data>
+  <data name="Unsent_Tip" xml:space="preserve"><value>プロジェクトを閉じると送信します。</value></data>
+  <data name="Unsent_Offline_Tip" xml:space="preserve"><value>{0} がオンラインになると送信します。</value></data>
+  <data name="Both" xml:space="preserve"><value>両方の PC で変更</value></data>
+  <data name="Both_Tip" xml:space="preserve"><value>プロジェクトを開いて、使う版を選んでください。</value></data>
+  <data name="Offline" xml:space="preserve"><value>{0} はオフライン</value></data>
+  <data name="SendTo" xml:space="preserve"><value>{0} に送る</value></data>
+  <data name="SynchronizeNow" xml:space="preserve"><value>{0} と今すぐ同期</value></data>
+  <data name="Automatic" xml:space="preserve"><value>自動で同期</value></data>
+  <data name="Leave" xml:space="preserve"><value>同期を解除</value></data>
+  <data name="CopyHere" xml:space="preserve"><value>この PC にコピー</value></data>
+  <data name="Sending" xml:space="preserve"><value>{0} に送信しています</value></data>
+  <data name="Sending_Elsewhere" xml:space="preserve"><value>プロジェクトの外にある素材 {0} 個（{1}）も一緒に送ります。</value></data>
+  <data name="Sent" xml:space="preserve"><value>{0} に送信しました</value></data>
+  <data name="Sent_Message" xml:space="preserve"><value>どちらの PC からも続けられます。</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>履歴とスレッドも届きました。どちらの PC からも続けられます。</value></data>
+  <data name="CannotSend" xml:space="preserve"><value>{0} に送れません</value></data>
+  <data name="CannotReceive" xml:space="preserve"><value>{0} からコピーできません</value></data>
+  <data name="CannotSynchronize" xml:space="preserve"><value>{0} と同期できません</value></data>
+  <data name="TakenIn" xml:space="preserve"><value>{0} の変更を取り込みました</value></data>
+  <data name="TakenIn_Message" xml:space="preserve"><value>編集が最新になりました。</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>編集、履歴、スレッドが最新になりました。</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>{0} の履歴を受け取れません</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>この PC に Git LFS がありません。入れると、次の同期で履歴も届きます。</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Git LFS をダウンロード</value></data>
+  <data name="New_Title" xml:space="preserve"><value>{0} に新しい変更があります</value></data>
+  <data name="New_Message" xml:space="preserve"><value>取り込むと、プロジェクトを開き直します。</value></data>
+  <data name="TakeIn" xml:space="preserve"><value>取り込む</value></data>
+  <data name="NotNow" xml:space="preserve"><value>今はしない</value></data>
+  <data name="Both_Title" xml:space="preserve"><value>両方の PC で変更されています</value></data>
+  <data name="Both_Message" xml:space="preserve"><value>最後に同期した後に、この PC と{0} の両方で変更されました。</value></data>
+  <data name="Both_History" xml:space="preserve"><value>使わない版も、バージョン履歴に残ります。</value></data>
+  <data name="Both_Project" xml:space="preserve"><value>使わない版は、別のプロジェクトとして残ります。</value></data>
+  <data name="UseOther" xml:space="preserve"><value>{0} の版にする</value></data>
+  <data name="UseThis" xml:space="preserve"><value>この PC の版にする</value></data>
+  <data name="OpenThere_Title" xml:space="preserve"><value>{0} でも開いています</value></data>
+  <data name="OpenThere_Message" xml:space="preserve"><value>両方で編集すると、どちらの版を使うかを後で選ぶことになります。</value></data>
+  <data name="GoOnHere" xml:space="preserve"><value>この PC で続ける</value></data>
+  <data name="GoesOn" xml:space="preserve"><value>つながると、自動で続きから始まります。</value></data>
+  <data name="Here_NoSpace" xml:space="preserve"><value>この PC の空き容量が不足しています。</value></data>
+  <data name="Here_TooOld" xml:space="preserve"><value>この PC の Beutl が古いため、このプロジェクトを開けません。</value></data>
+  <data name="Here_Failed" xml:space="preserve"><value>この PC にプロジェクトを保存できませんでした。</value></data>
+  <data name="There_TooOld" xml:space="preserve"><value>{0} の Beutl が古いため、プロジェクトを同期できません。</value></data>
+  <data name="There_Failed" xml:space="preserve"><value>{0} にプロジェクトを保存できませんでした。</value></data>
+  <data name="There_Unreadable" xml:space="preserve"><value>{0} で、プロジェクトのファイルを読み込めません。</value></data>
+  <data name="Unreadable" xml:space="preserve"><value>プロジェクトのファイルを読み込めません。</value></data>
+  <data name="File_Outside" xml:space="preserve"><value>「{0}」がプロジェクトのフォルダーの外にあります。</value></data>
+  <data name="File_Name" xml:space="preserve"><value>「{0}」は、他の PC で使えない名前です。</value></data>
+  <data name="File_Copy" xml:space="preserve"><value>このプロジェクトの別のコピーが、すでに同期されています。</value></data>
+  <data name="File_Unreadable" xml:space="preserve"><value>「{0}」を読み込めません。</value></data>
+  <data name="Arriving" xml:space="preserve"><value>{0} を受信中 {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>タイムラインは表示のみです。</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>この PC で編集</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>{0} に再接続しています…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} はオフラインです。最後の内容を表示しています。</value>
+  </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>{0} の映像に接続しています…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>再生には、この PC に FFmpeg が必要です。</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>{0} の映像を受け取れません。</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} で切断されました。</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>もう一度開く</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>プロジェクトが {0} にありません。</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>{0} を開いています</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>承認待ち</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>エージェントが作業中</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} が接続しています</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>{0} を開いています。</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>切断</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>プロジェクトを開くには、{0} の Beutl を {1} に更新してください。</value>
+  </data>
+</root>

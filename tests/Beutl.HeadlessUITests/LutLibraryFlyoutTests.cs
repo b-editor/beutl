@@ -189,9 +189,10 @@ public sealed class LutLibraryFlyoutTests
 
             ListBoxItem container = presenter.GetVisualDescendants().OfType<ListBoxItem>()
                 .Single(item => ReferenceEquals(item.DataContext, favorite));
-            HeadlessTestHelpers.Click(container, move: true);
-            ToggleButton pin = container.GetVisualDescendants().OfType<ToggleButton>()
-                .Single(toggle => toggle.Name == "ToggleButton");
+            window.MouseMove(HeadlessTestHelpers.Center(container, window));
+            HeadlessTestHelpers.Render();
+            Button pin = container.GetVisualDescendants().OfType<Button>()
+                .Single(button => button.Name == "PART_PinButton");
             HeadlessTestHelpers.Click(pin, move: true);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => first.Items.Any(item => item.IsPinned),
@@ -207,7 +208,7 @@ public sealed class LutLibraryFlyoutTests
             }
 
             HeadlessTestHelpers.Click(presenter.GetVisualDescendants().OfType<Button>()
-                .Single(button => button.Name == "DismissButton"));
+                .Single(button => button.Name == "CloseButton"));
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => !editor.IsPickerOpen,
                 message: "The picker did not close.");
@@ -278,7 +279,7 @@ public sealed class LutLibraryFlyoutTests
                 message: "The LUT picker did not list the library folder.");
             LutLibraryPickerViewModel picker = editor.PickerViewModel!;
             LibraryItemPickerFlyoutPresenter presenter = FindPresenter(window);
-            ToggleButton addFolder = presenter.GetVisualDescendants().OfType<ToggleButton>()
+            Button addFolder = presenter.GetVisualDescendants().OfType<Button>()
                 .Single(button => button.Name == "AddFolderButton");
             Assert.That(addFolder.IsEffectivelyVisible, Is.True);
 
@@ -411,7 +412,7 @@ public sealed class LutLibraryFlyoutTests
         var window = new Window { Content = editor, Width = 760, Height = 520 };
         try
         {
-            (WriteableBitmap identityStill, WriteableBitmap invertedStill) = await OpenTilesAsync(window, editor);
+            (Bitmap identityStill, Bitmap invertedStill) = await OpenTilesAsync(window, editor);
             PixelPoint center = CenterOf(identityStill);
             (int R, int G, int B) identityColor = HeadlessTestHelpers.ReadPixel(identityStill, center);
             (int R, int G, int B) invertedColor = HeadlessTestHelpers.ReadPixel(invertedStill, center);
@@ -445,7 +446,7 @@ public sealed class LutLibraryFlyoutTests
         var window = new Window { Content = editor, Width = 760, Height = 520 };
         try
         {
-            (WriteableBitmap identityStill, WriteableBitmap invertedStill) = await OpenTilesAsync(window, editor);
+            (Bitmap identityStill, Bitmap invertedStill) = await OpenTilesAsync(window, editor);
             PixelPoint center = CenterOf(identityStill);
             (int R, int G, int B) sample = HeadlessTestHelpers.ReadPixel(identityStill, center);
             (int R, int G, int B) invertedColor = HeadlessTestHelpers.ReadPixel(invertedStill, center);
@@ -459,7 +460,7 @@ public sealed class LutLibraryFlyoutTests
     }
 
     // Opens the picker in tile view and waits for the stills of identity.cube and inverted.cube.
-    private static async Task<(WriteableBitmap Identity, WriteableBitmap Inverted)> OpenTilesAsync(
+    private static async Task<(Bitmap Identity, Bitmap Inverted)> OpenTilesAsync(
         Window window, CubeSourceEditor editor)
     {
         window.Show();
@@ -479,10 +480,10 @@ public sealed class LutLibraryFlyoutTests
             },
             TimeSpan.FromSeconds(60),
             "The LUT tiles did not draw.");
-        return ((WriteableBitmap)identity.Thumbnail!.Still!, (WriteableBitmap)inverted.Thumbnail!.Still!);
+        return ((Bitmap)identity.Thumbnail!.Still!, (Bitmap)inverted.Thumbnail!.Still!);
     }
 
-    private static PixelPoint CenterOf(WriteableBitmap bitmap)
+    private static PixelPoint CenterOf(Bitmap bitmap)
         => new(bitmap.PixelSize.Width / 2, bitmap.PixelSize.Height / 2);
 
     // The LUT runs on 8-bit sRGB values through linear half floats, so a few levels of rounding are allowed.
@@ -633,9 +634,9 @@ public sealed class LutLibraryFlyoutTests
 
     private static void AssertToolbar(LibraryItemPickerFlyoutPresenter presenter, bool showAll, bool addFolder)
     {
-        ToggleButton showAllButton = presenter.GetVisualDescendants().OfType<ToggleButton>()
+        Button showAllButton = presenter.GetVisualDescendants().OfType<Button>()
             .Single(button => button.Name == "ShowAllButton");
-        ToggleButton addFolderButton = presenter.GetVisualDescendants().OfType<ToggleButton>()
+        Button addFolderButton = presenter.GetVisualDescendants().OfType<Button>()
             .Single(button => button.Name == "AddFolderButton");
         Assert.Multiple(() =>
         {
@@ -661,7 +662,7 @@ public sealed class LutLibraryFlyoutTests
         throw new InvalidOperationException("The picker is not open.");
     }
 
-    private static void WriteCube(
+    internal static void WriteCube(
         string path, bool invert = false, Func<double, double, double, (double R, double G, double B)>? lut = null)
     {
         var lines = new List<string> { "LUT_3D_SIZE 2" };

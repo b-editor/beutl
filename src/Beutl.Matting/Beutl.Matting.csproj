@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <BeutlHostLibrary>true</BeutlHostLibrary>
+    <RepositoryUrl>https://github.com/b-editor/beutl</RepositoryUrl>
+    <Description>Finds the subjects of pictures for Beutl's background removal: the models, their downloads, and the mattes they made</Description>
+    <Authors>b-editor</Authors>
+    <IsPackable>false</IsPackable>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Beutl.Core\Beutl.Core.csproj" />
+    <!-- The provider that the engine's effect asks for mattes is implemented here. -->
+    <ProjectReference Include="..\Beutl.Engine\Beutl.Engine.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Without its native library, which OnnxRuntimeComponent downloads. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
+    <InternalsVisibleTo Include="Beutl.UnitTests" />
+  </ItemGroup>
+
+</Project>

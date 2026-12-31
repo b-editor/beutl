@@ -564,7 +564,7 @@ public sealed class PuppetEditingTests
             var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
             editor.Player.QueuePreviewRender();
-            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await rendered.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render(3);
         }
 
@@ -576,18 +576,7 @@ public sealed class PuppetEditingTests
             window.MouseUp(position, MouseButton.Left);
         }
 
-        async Task<Ref<Beutl.Media.Bitmap>> ReadPreviewFrame()
-        {
-            var view = (Beutl.Controls.BitmapView)player.image;
-            Ref<Beutl.Media.Bitmap>? frame = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
-            {
-                var displayed = view.Source;
-                return ReferenceEquals(displayed, editor.Player.EditorPreviewImage.Value)
-                    && (frame = displayed?.TryClone()) is not null;
-            }, message: "The current preview frame should be displayed before sampling.");
-            return frame!;
-        }
+        Task<Ref<Beutl.Media.Bitmap>> ReadPreviewFrame() => ShownPreviewFrame.WaitAsync(player, editor.Player);
 
         byte AlphaAtFrame(Beutl.Media.Bitmap frame, AvaPoint point)
         {

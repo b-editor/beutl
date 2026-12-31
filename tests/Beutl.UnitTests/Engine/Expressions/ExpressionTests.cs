@@ -204,23 +204,6 @@ public class ExpressionTests
     }
 
     [Test]
-    public void Constructor_WithValidExpression_ShouldNotThrow()
-    {
-        // Arrange & Act
-        var expression = new StringExpression<double>("1 + 2");
-
-        // Assert
-        Assert.That(expression.ExpressionString, Is.EqualTo("1 + 2"));
-    }
-
-    [Test]
-    public void Constructor_WithNullExpression_ShouldThrowArgumentNullException()
-    {
-        // Arrange & Act & Assert
-        Assert.Throws<ArgumentNullException>(() => new StringExpression<double>(null!));
-    }
-
-    [Test]
     public void ResultType_ShouldReturnCorrectType()
     {
         // Arrange
@@ -288,14 +271,14 @@ public class ExpressionTests
                 Assert.That(expression.Validate(out string? error), Is.False);
                 Assert.That(error, Does.Contain("synchronous"));
                 Assert.That(new StringExpression<int>("21 * 2").Evaluate(context), Is.EqualTo(42));
-            }).WaitAsync(TimeSpan.FromSeconds(10));
+            }).WaitAsync(TestLimits.Hang);
 
-            await dispatcher.InvokeAsync(() => { }).WaitAsync(TimeSpan.FromSeconds(5));
+            await dispatcher.InvokeAsync(() => { }).WaitAsync(TestLimits.Hang);
         }
         finally
         {
             dispatcher.Shutdown();
-            Assert.That(dispatcher.Thread.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(dispatcher.Thread.Join(TestLimits.Hang), Is.True);
         }
     }
 

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Same" xml:space="preserve"><value>Sincronizado com {0}</value></data>
+  <data name="New" xml:space="preserve"><value>Novas alterações em {0}</value></data>
+  <data name="Unsent" xml:space="preserve"><value>Ainda não enviado para {0}</value></data>
+  <data name="Unsent_Tip" xml:space="preserve"><value>Será enviado quando você fechar o projeto.</value></data>
+  <data name="Unsent_Offline_Tip" xml:space="preserve"><value>Será enviado quando {0} estiver on-line.</value></data>
+  <data name="Both" xml:space="preserve"><value>Alterações em conflito</value></data>
+  <data name="Both_Tip" xml:space="preserve"><value>Abra o projeto para escolher qual versão usar.</value></data>
+  <data name="Offline" xml:space="preserve"><value>{0} está off-line</value></data>
+  <data name="SendTo" xml:space="preserve"><value>Enviar para {0}</value></data>
+  <data name="SynchronizeNow" xml:space="preserve"><value>Sincronizar agora com {0}</value></data>
+  <data name="Automatic" xml:space="preserve"><value>Sincronizar automaticamente</value></data>
+  <data name="Leave" xml:space="preserve"><value>Parar de sincronizar</value></data>
+  <data name="CopyHere" xml:space="preserve"><value>Copiar para este computador</value></data>
+  <data name="Sending" xml:space="preserve"><value>Enviando para {0}</value></data>
+  <data name="Sending_Elsewhere" xml:space="preserve"><value>Os arquivos de mídia fora do projeto também são enviados: {0} ({1}).</value></data>
+  <data name="Sent" xml:space="preserve"><value>Enviado para {0}</value></data>
+  <data name="Sent_Message" xml:space="preserve"><value>Você pode continuar em qualquer um dos computadores.</value></data>
+  <data name="Sent_History_Message" xml:space="preserve"><value>O histórico de versões e as conversas também estão lá. Você pode continuar em qualquer um dos computadores.</value></data>
+  <data name="CannotSend" xml:space="preserve"><value>Não é possível enviar para {0}</value></data>
+  <data name="CannotReceive" xml:space="preserve"><value>Não é possível copiar de {0}</value></data>
+  <data name="CannotSynchronize" xml:space="preserve"><value>Não é possível sincronizar com {0}</value></data>
+  <data name="TakenIn" xml:space="preserve"><value>Alterações de {0} incorporadas</value></data>
+  <data name="TakenIn_Message" xml:space="preserve"><value>O projeto está atualizado.</value></data>
+  <data name="TakenIn_History_Message" xml:space="preserve"><value>O projeto, o histórico de versões e as conversas estão atualizados.</value></data>
+  <data name="NoLfs_Title" xml:space="preserve"><value>Não é possível receber o histórico de versões de {0}</value></data>
+  <data name="NoLfs_Message" xml:space="preserve"><value>O Git LFS não está neste computador. Depois de instalá-lo, o histórico chegará na próxima sincronização.</value></data>
+  <data name="DownloadLfs" xml:space="preserve"><value>Baixar o Git LFS</value></data>
+  <data name="New_Title" xml:space="preserve"><value>Há novas alterações em {0}</value></data>
+  <data name="New_Message" xml:space="preserve"><value>Ao incorporá-las, o projeto é reaberto.</value></data>
+  <data name="TakeIn" xml:space="preserve"><value>Incorporar</value></data>
+  <data name="NotNow" xml:space="preserve"><value>Agora não</value></data>
+  <data name="Both_Title" xml:space="preserve"><value>O projeto foi alterado nos dois computadores</value></data>
+  <data name="Both_Message" xml:space="preserve"><value>Desde a última sincronização, ele foi alterado neste computador e em {0}.</value></data>
+  <data name="Both_History" xml:space="preserve"><value>A versão não usada permanece no histórico de versões.</value></data>
+  <data name="Both_Project" xml:space="preserve"><value>A versão não usada é mantida como outro projeto.</value></data>
+  <data name="UseOther" xml:space="preserve"><value>Usar a versão de {0}</value></data>
+  <data name="UseThis" xml:space="preserve"><value>Usar a versão deste computador</value></data>
+  <data name="OpenThere_Title" xml:space="preserve"><value>Também aberto em {0}</value></data>
+  <data name="OpenThere_Message" xml:space="preserve"><value>Se você editar nos dois, terá de escolher uma das versões depois.</value></data>
+  <data name="GoOnHere" xml:space="preserve"><value>Continuar neste computador</value></data>
+  <data name="GoesOn" xml:space="preserve"><value>Continua automaticamente assim que os computadores se conectarem.</value></data>
+  <data name="Here_NoSpace" xml:space="preserve"><value>Este computador não tem espaço livre suficiente.</value></data>
+  <data name="Here_TooOld" xml:space="preserve"><value>O Beutl neste computador é antigo demais para abrir este projeto.</value></data>
+  <data name="Here_Failed" xml:space="preserve"><value>Não foi possível salvar o projeto neste computador.</value></data>
+  <data name="There_TooOld" xml:space="preserve"><value>O Beutl em {0} é antigo demais para sincronizar projetos.</value></data>
+  <data name="There_Failed" xml:space="preserve"><value>Não foi possível salvar o projeto em {0}.</value></data>
+  <data name="There_Unreadable" xml:space="preserve"><value>{0} não consegue ler os arquivos do projeto.</value></data>
+  <data name="Unreadable" xml:space="preserve"><value>Não é possível ler os arquivos do projeto.</value></data>
+  <data name="File_Outside" xml:space="preserve"><value>“{0}” não está na pasta do projeto.</value></data>
+  <data name="File_Name" xml:space="preserve"><value>Nem todo computador aceita um arquivo chamado “{0}”.</value></data>
+  <data name="File_Copy" xml:space="preserve"><value>Outra cópia deste projeto já está sendo sincronizada.</value></data>
+  <data name="File_Unreadable" xml:space="preserve"><value>Não é possível ler “{0}”.</value></data>
+  <data name="Arriving" xml:space="preserve"><value>Recebendo {0}: {1}</value></data>
+  <data name="ViewOnly" xml:space="preserve">
+    <value>A linha do tempo é somente leitura.</value>
+  </data>
+  <data name="EditHere" xml:space="preserve">
+    <value>Editar neste computador</value>
+  </data>
+  <data name="Reconnecting" xml:space="preserve">
+    <value>Reconectando a {0}…</value>
+  </data>
+  <data name="Offline_Last" xml:space="preserve">
+    <value>{0} está off-line. Este é o último estado conhecido.</value>
+  </data>
+  <data name="Stream_Connecting" xml:space="preserve">
+    <value>Conectando à pré-visualização de {0}…</value>
+  </data>
+  <data name="Stream_NeedsFFmpeg" xml:space="preserve">
+    <value>A reprodução requer o FFmpeg neste computador.</value>
+  </data>
+  <data name="Stream_Failed" xml:space="preserve">
+    <value>Não é possível receber a pré-visualização de {0}.</value>
+  </data>
+  <data name="Ended" xml:space="preserve">
+    <value>{0} encerrou a conexão.</value>
+  </data>
+  <data name="OpenAgain" xml:space="preserve">
+    <value>Abrir novamente</value>
+  </data>
+  <data name="There_Gone" xml:space="preserve">
+    <value>O projeto não está mais em {0}.</value>
+  </data>
+  <data name="Opening" xml:space="preserve">
+    <value>Abrindo {0}</value>
+  </data>
+  <data name="Agent_Waiting" xml:space="preserve">
+    <value>Aguardando aprovação</value>
+  </data>
+  <data name="Agent_Working" xml:space="preserve">
+    <value>O agente está trabalhando</value>
+  </data>
+  <data name="Visit_Title" xml:space="preserve">
+    <value>{0} está conectado</value>
+  </data>
+  <data name="Visit_Message" xml:space="preserve">
+    <value>Projeto aberto: {0}</value>
+  </data>
+  <data name="Visit_End" xml:space="preserve">
+    <value>Desconectar</value>
+  </data>
+  <data name="There_TooOldToOpen" xml:space="preserve">
+    <value>Para abrir projetos de {0}, atualize o Beutl nesse computador para {1}.</value>
+  </data>
+</root>

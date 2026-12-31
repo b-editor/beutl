@@ -15,7 +15,7 @@ public class BrowserAdBlockFilterConcurrencyTests
 {
     private const string OriginalUrl = "https://filters.example.test/original.txt";
     private const string SelectedUrl = "https://filters.example.test/selected.txt";
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Timeout = TestLimits.Hang;
 
     [Test]
     public async Task TwoStoresServeTheStaleCacheAndShareOneRefresh()

@@ -693,6 +693,57 @@ public sealed class SceneInputOperationsTests
     }
 
     [Test]
+    public void Release_gives_the_property_what_it_shows_and_removes_an_input_that_nothing_else_follows()
+    {
+        using var harness = new SceneHistoryHarness("scene-input-release");
+        Scene scene = SceneOf(harness);
+        var first = new RectShape { Opacity = { Value = 40 } };
+        var second = new RectShape { Opacity = { Value = 80 } };
+        harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4)).AddObject(first);
+        harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4)).AddObject(second);
+        SceneInput input = SceneInputOperations.Create(scene, [first.Opacity], MediaTime.Zero, "Look");
+        SceneInputOperations.Link(input, [first.Opacity]);
+        SceneInputOperations.Link(input, [second.Opacity]);
+        Assert.That(input.Name.Value, Does.EndWith("Look"), "The row's name takes the place of the property's.");
+
+        bool removedWithFollower = SceneInputOperations.Release(scene, input, [second.Opacity], MediaTime.Zero);
+        Assert.Multiple(() =>
+        {
+            Assert.That(removedWithFollower, Is.False);
+            Assert.That(scene.Inputs, Is.EqualTo(new[] { input }));
+            Assert.That(second.Opacity.HasExpression, Is.False);
+            Assert.That(second.Opacity.Value, Is.EqualTo(40));
+        });
+
+        Assert.That(SceneInputOperations.Release(scene, input, [first.Opacity], MediaTime.Zero), Is.True);
+        Assert.That(scene.Inputs, Is.Empty);
+        Assert.That(first.Opacity.Value, Is.EqualTo(40));
+    }
+
+    [Test]
+    public void CountFollowed_counts_each_input_once_with_those_of_nested_objects()
+    {
+        using var harness = new SceneHistoryHarness("scene-input-count");
+        Scene scene = SceneOf(harness);
+        var blur = new Blur();
+        var shape = new RectShape { FilterEffect = { Value = new FilterEffectGroup { Children = { blur } } } };
+        Element element = harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
+        element.AddObject(shape);
+        Element other = harness.AddElement(MediaTime.Zero, MediaTime.FromSeconds(4));
+        other.AddObject(new RectShape());
+        Assert.That(SceneInputOperations.CountFollowed(scene, element), Is.Zero);
+
+        foreach (IProperty[] row in new IProperty[][] { [shape.Width, shape.Height], [blur.Sigma] })
+            SceneInputOperations.Link(SceneInputOperations.Create(scene, row, MediaTime.Zero), row);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(SceneInputOperations.CountFollowed(scene, element), Is.EqualTo(2));
+            Assert.That(SceneInputOperations.CountFollowed(scene, other), Is.Zero);
+        });
+    }
+
+    [Test]
     public void Delete_with_a_locked_element_or_locked_layer_changes_nothing_and_gives_the_element()
     {
         using var harness = new SceneHistoryHarness("scene-input-operations-delete-locked");

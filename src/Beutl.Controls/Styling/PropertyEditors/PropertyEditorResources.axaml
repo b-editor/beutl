@@ -25,7 +25,7 @@
 
     <ControlTheme x:Key="ListEditorMiniExpanderToggleButton" TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
@@ -100,7 +100,7 @@
     <!--  It fills the height of the content, so it meets the grip above it and the grip of the next item alike.  -->
     <ControlTheme x:Key="ListItemTreeLine" TargetType="controls:TreeLineDecorator">
         <Setter Property="Margin" Value="12,0,0,0" />
-        <Setter Property="LineBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="LineBrush" Value="{DynamicResource LineDividerBrush}" />
     </ControlTheme>
 
     <!--  A lightweight ScrollViewer without ScrollBars for single-line numeric/property TextBoxes.  -->
@@ -141,7 +141,7 @@
         <Setter Property="Foreground" Value="{DynamicResource TextControlForeground}" />
         <Setter Property="CaretBrush" Value="{DynamicResource TextControlForeground}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
-        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource TextOnAccentFillColorSelectedTextBrush}" />
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource OnAccentBrush}" />
         <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
         <Setter Property="MinHeight" Value="{DynamicResource TextControlThemeMinHeight}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -187,7 +187,9 @@
                                                    Text="{TemplateBinding PlaceholderText}"
                                                    TextAlignment="{TemplateBinding TextAlignment}"
                                                    TextWrapping="{TemplateBinding TextWrapping}" />
+                                        <!--  An empty text at the right edge is as wide as its caret, which is cut off without room.  -->
                                         <TextPresenter Name="PART_TextPresenter"
+                                                       MinWidth="1"
                                                        HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                        CaretBrush="{TemplateBinding CaretBrush}"
@@ -235,7 +237,7 @@
     <ControlTheme x:Key="PropertyEditorLeftRightButton" TargetType="Button">
         <Setter Property="Margin" Value="0,4" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource ControlStrongFillColorDefaultBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
@@ -277,11 +279,11 @@
         </Style>
 
         <Style Selector="^:pointerover /template/ ui|FAFontIcon#PART_Icon">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
 
         <Style Selector="^:pressed /template/ ui|FAFontIcon#PART_Icon">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="RenderTransform" Value="scale(0.9)" />
         </Style>
 
@@ -290,91 +292,6 @@
         </Style>
         <Style Selector="^:disabled /template/ ui|FAFontIcon#PART_Icon">
             <Setter Property="Opacity" Value="0.5" />
-        </Style>
-    </ControlTheme>
-
-    <ControlTheme x:Key="PickerPinToggleButton"
-                  BasedOn="{StaticResource TransparentToggleButton}"
-                  TargetType="ToggleButton">
-        <Setter Property="Padding" Value="6,5,6,6" />
-        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
-    </ControlTheme>
-
-    <ControlTheme x:Key="PickerListBoxItemBase" TargetType="ListBoxItem">
-        <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
-        <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
-        <Setter Property="Background" Value="{DynamicResource ListViewItemBackground}" />
-        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
-        <Setter Property="Foreground" Value="{DynamicResource ListViewItemForeground}" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="MinWidth" Value="{DynamicResource ListViewItemMinWidth}" />
-        <Setter Property="MinHeight" Value="{DynamicResource ListViewItemMinHeight}" />
-
-        <Style Selector="^:pointerover">
-            <Style Selector="^ /template/ Border#Root">
-                <Setter Property="Background" Value="{DynamicResource ListViewItemBackgroundPointerOver}" />
-            </Style>
-            <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
-                <Setter Property="Foreground" Value="{DynamicResource ListViewItemForegroundPointerOver}" />
-            </Style>
-        </Style>
-
-        <Style Selector="^:pressed">
-            <Style Selector="^ /template/ Border#Root">
-                <Setter Property="Background" Value="{DynamicResource ListViewItemBackgroundPressed}" />
-            </Style>
-            <Style Selector="^ /template/ ContentPresenter">
-                <Setter Property="Foreground" Value="{DynamicResource ListViewItemForegroundPressed}" />
-            </Style>
-        </Style>
-
-        <Style Selector="^:selected">
-            <Style Selector="^ /template/ Border#Root">
-                <Setter Property="Background" Value="{DynamicResource ListViewItemBackgroundSelected}" />
-            </Style>
-            <Style Selector="^ /template/ ContentPresenter">
-                <Setter Property="Foreground" Value="{DynamicResource ListViewItemForegroundSelected}" />
-            </Style>
-            <Style Selector="^ /template/ Rectangle#SelectionIndicator">
-                <Setter Property="IsVisible" Value="True" />
-                <Setter Property="RenderTransform" Value="scaleY(1)" />
-            </Style>
-            <Style Selector="^:not(:focus) /template/ Border#Root">
-                <Setter Property="Background" Value="{DynamicResource ListViewItemBackgroundSelected}" />
-            </Style>
-            <Style Selector="^:not(:focus) /template/ ContentPresenter#PART_ContentPresenter">
-                <Setter Property="Foreground" Value="{DynamicResource ListViewItemForegroundSelected}" />
-            </Style>
-
-
-            <Style Selector="^:pointerover">
-                <Style Selector="^ /template/ Border#Root">
-                    <Setter Property="Background" Value="{DynamicResource ListViewItemBackgroundSelectedPointerOver}" />
-                </Style>
-                <Style Selector="^ /template/ ContentPresenter">
-                    <Setter Property="Foreground" Value="{DynamicResource ListViewItemForegroundSelectedPointerOver}" />
-                </Style>
-                <Style Selector="^ /template/ Rectangle#SelectionIndicator">
-                    <Setter Property="Fill" Value="{DynamicResource ListViewItemSelectionIndicatorPointerOverBrush}" />
-                </Style>
-            </Style>
-
-            <Style Selector="^:pressed">
-                <Style Selector="^ /template/ Border#Root">
-                    <Setter Property="Background" Value="{DynamicResource ListViewItemBackgroundSelectedPressed}" />
-                </Style>
-                <Style Selector="^ /template/ ContentPresenter#PART_ContentPresenter">
-                    <Setter Property="Foreground" Value="{DynamicResource ListViewItemForegroundSelectedPressed}" />
-                </Style>
-                <Style Selector="^ /template/ Rectangle#SelectionIndicator">
-                    <Setter Property="Fill" Value="{DynamicResource ListViewItemSelectionIndicatorPressedBrush}" />
-                </Style>
-            </Style>
-
-            <Style Selector="^:disabled /template/ Rectangle#SelectionIndicator">
-                <Setter Property="Fill" Value="{DynamicResource ListViewItemSelectionIndicatorDisabledBrush}" />
-            </Style>
         </Style>
     </ControlTheme>
 
@@ -398,7 +315,7 @@
 
     <ControlTheme x:Key="PropertyEditorMiniExpanderToggleButton" TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
@@ -510,28 +427,28 @@
         </Style>
 
         <Style Selector="^:pointerover /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
 
         <Style Selector="^:pressed /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource FillPressedBrush}" />
         </Style>
         <Style Selector="^:pressed /template/ TextBlock#PART_ExpandCollapseChevron">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
 
         <Style Selector="^:disabled /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorDisabledBrush}" />
+            <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="^:disabled /template/ TextBlock#PART_ExpandCollapseChevron">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
         </Style>
     </ControlTheme>
 
     <ControlTheme x:Key="VectorComponentSeparator" TargetType="Separator">
         <Setter Property="Width" Value="1" />
         <Setter Property="Height" Value="18" />
-        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Background" Value="{DynamicResource MenuFlyoutSeparatorBackground}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />

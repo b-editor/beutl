@@ -612,7 +612,7 @@ public class ElementAdderTests
                 0,
                 new TestElementSource("cancel")),
         ], cancellationTokenSource.Token);
-        await handler.PreflightStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await handler.PreflightStarted.Task.WaitAsync(TestLimits.Hang);
 
         cancellationTokenSource.Cancel();
 
@@ -644,23 +644,23 @@ public class ElementAdderTests
 
         try
         {
-            await handler.PreflightStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await handler.PreflightStarted.Task.WaitAsync(TestLimits.Hang);
 
             disposeTask = registration.DisposeAsync().AsTask();
             // Removing the package retires the handler at once, so a new add finds no handler.
             ElementAddResult retiredProbe = await adder.AddAsync(
                 [CreateTestDescription("retired", 1)],
-                CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+                CancellationToken.None).AsTask().WaitAsync(TestLimits.Hang);
             Assert.That(retiredProbe.Failure, Is.TypeOf<UnsupportedElementSourceFailure>());
             Assert.That(disposeTask.IsCompleted, Is.False);
 
             handler.ReleasePreflight.TrySetResult();
-            await handler.MaterializationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await handler.MaterializationStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.That(disposeTask.IsCompleted, Is.False);
 
             handler.ReleaseMaterialization.TrySetResult();
-            ElementAddResult result = await operation.WaitAsync(TimeSpan.FromSeconds(5));
-            await disposeTask.WaitAsync(TimeSpan.FromSeconds(5));
+            ElementAddResult result = await operation.WaitAsync(TestLimits.Hang);
+            await disposeTask.WaitAsync(TestLimits.Hang);
 
             using (Assert.EnterMultipleScope())
             {
@@ -675,11 +675,11 @@ public class ElementAdderTests
             Task finalDisposeTask = disposeTask ?? registration.DisposeAsync().AsTask();
             try
             {
-                await operation.WaitAsync(TimeSpan.FromSeconds(5));
+                await operation.WaitAsync(TestLimits.Hang);
             }
             finally
             {
-                await finalDisposeTask.WaitAsync(TimeSpan.FromSeconds(5));
+                await finalDisposeTask.WaitAsync(TestLimits.Hang);
             }
         }
     }
@@ -699,16 +699,16 @@ public class ElementAdderTests
 
         try
         {
-            await handler.PreflightStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await handler.PreflightStarted.Task.WaitAsync(TestLimits.Hang);
             handler.ReleasePreflight.TrySetResult();
-            await handler.MaterializationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await handler.MaterializationStarted.Task.WaitAsync(TestLimits.Hang);
 
             unrelatedValue = 1;
             editor.HistoryManager.Record(
                 () => unrelatedValue = 1,
                 () => unrelatedValue = 0);
             handler.ReleaseMaterialization.TrySetResult();
-            ElementAddResult result = await operation.WaitAsync(TimeSpan.FromSeconds(5));
+            ElementAddResult result = await operation.WaitAsync(TestLimits.Hang);
 
             using (Assert.EnterMultipleScope())
             {
@@ -732,7 +732,7 @@ public class ElementAdderTests
         {
             handler.ReleasePreflight.TrySetResult();
             handler.ReleaseMaterialization.TrySetResult();
-            await operation.WaitAsync(TimeSpan.FromSeconds(5));
+            await operation.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -749,14 +749,14 @@ public class ElementAdderTests
         Task blocker = Task.Run(() => editor.HistoryManager.ExecuteInTransaction(() =>
         {
             historyGateEntered.Set();
-            if (!releaseHistoryGate.Wait(TimeSpan.FromSeconds(5)))
+            if (!releaseHistoryGate.Wait(TestLimits.Hang))
                 throw new TimeoutException("The blocking history transaction was not released.");
         }, "Block history"));
-        Assert.That(historyGateEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(historyGateEntered.Wait(TestLimits.Hang), Is.True);
         adder.BeforeHistoryTransaction = beforeHistoryTransaction.Set;
         Task cancelAndRelease = Task.Run(() =>
         {
-            if (!beforeHistoryTransaction.Wait(TimeSpan.FromSeconds(5)))
+            if (!beforeHistoryTransaction.Wait(TestLimits.Hang))
                 throw new TimeoutException("ElementAdder did not reach the history boundary.");
             cancellation.Cancel();
             releaseHistoryGate.Set();
@@ -774,13 +774,13 @@ public class ElementAdderTests
                     new ElementSource.EngineObject(() => new RectShape())),
             ], cancellation.Token));
 
-            await Task.WhenAll(blocker, cancelAndRelease).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(blocker, cancelAndRelease).WaitAsync(TestLimits.Hang);
         }
         finally
         {
             adder.BeforeHistoryTransaction = null;
             releaseHistoryGate.Set();
-            await Task.WhenAll(blocker, cancelAndRelease).WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.WhenAll(blocker, cancelAndRelease).WaitAsync(TestLimits.Hang);
         }
 
         using (Assert.EnterMultipleScope())
@@ -808,13 +808,13 @@ public class ElementAdderTests
             blocker = Task.Run(() => editor.HistoryManager.ExecuteInTransaction(() =>
             {
                 historyGateEntered.Set();
-                if (!beforeHistoryTransaction.Wait(TimeSpan.FromSeconds(5)))
+                if (!beforeHistoryTransaction.Wait(TestLimits.Hang))
                     throw new TimeoutException("ElementAdder did not reach the history boundary.");
                 editor.Scene.Layers.Add(lockedLayer);
             }, "Lock target layer"));
         }
 
-        Assert.That(historyGateEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(historyGateEntered.Wait(TestLimits.Hang), Is.True);
         adder.BeforeHistoryTransaction = beforeHistoryTransaction.Set;
 
         ElementAddResult result;
@@ -828,13 +828,13 @@ public class ElementAdderTests
                     0,
                     new ElementSource.EngineObject(() => new RectShape())),
             ], CancellationToken.None);
-            await blocker.WaitAsync(TimeSpan.FromSeconds(5));
+            await blocker.WaitAsync(TestLimits.Hang);
         }
         finally
         {
             adder.BeforeHistoryTransaction = null;
             beforeHistoryTransaction.Set();
-            await blocker.WaitAsync(TimeSpan.FromSeconds(5));
+            await blocker.WaitAsync(TestLimits.Hang);
         }
 
         try
@@ -943,14 +943,14 @@ public class ElementAdderTests
         Task<ElementAddResult> operation = adder.AddAsync(
             [CreateTestDescription("dispose", 0)],
             CancellationToken.None).AsTask();
-        await handler.PreflightStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await handler.PreflightStarted.Task.WaitAsync(TestLimits.Hang);
 
         Task closeTask = TestShell.Editor.CloseTabItem(tab).AsTask();
 
         Assert.That(closeTask.IsCompleted, Is.False);
         OperationCanceledException? cancellation = await Assert.CatchAsync<OperationCanceledException>(
-            async () => await operation.WaitAsync(TimeSpan.FromSeconds(5)));
-        await closeTask.WaitAsync(TimeSpan.FromSeconds(5));
+            async () => await operation.WaitAsync(TestLimits.Hang));
+        await closeTask.WaitAsync(TestLimits.Hang);
 
         using (Assert.EnterMultipleScope())
         {

@@ -34,8 +34,14 @@ public sealed class TestApp : Application
     internal Beutl.Editor.Services.ObjectTemplateService Templates { get; }
     internal Beutl.Services.Tutorials.ITutorialService Tutorials { get; }
     internal Beutl.Controls.PropertyEditors.ColorPaletteService Palettes { get; } = Beutl.Controls.PropertyEditors.ColorPaletteService.CreateDefault();
+    // None unless a test gives one, which has a relay of its own.
+    internal Beutl.Services.RemoteControlService? RemoteControl { get; set; }
     internal IExtensionContext ExtensionContext { get; }
     internal IServiceProvider Services { get; }
+
+    // None, unless a test sets its own: a computer that runs the tests has no sound device.
+    internal Beutl.Editor.Components.FileBrowserTab.Services.ISoundFilePlayer? SoundPlayer { get; set; }
+
     private readonly Beutl.Services.SharedMediaFolderService _sharedMediaFolders;
     private readonly Beutl.Services.SharedMediaRepositoryService _sharedMediaRepositories;
 
@@ -58,17 +64,20 @@ public sealed class TestApp : Application
             .Add(() => _sharedMediaFolders)
             .Add(() => _sharedMediaRepositories)
             .AddOwned(() => new Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService(Decoders, Templates))
+            .Add<Beutl.Editor.Components.FileBrowserTab.Services.ISoundFilePlayer>(() => SoundPlayer)
             .Add<Beutl.Services.INotificationService>(() => Notifications)
             .AddOwned(() => new Beutl.Services.AppUpdateController(Configuration.UpdateConfig, Notifications))
             .Add(() => Library)
             .Add(() => Templates)
             .Add(() => Tutorials)
+            .Add<Beutl.Services.RemoteControlService>(() => RemoteControl)
             .Add(() => Palettes);
         ExtensionContext = new ExtensionContext(Services);
     }
 
     public override void Initialize()
     {
+        Beutl.Controls.RepeaterAutomation.Install();
         Beutl.Testing.Headless.ControlHost.ConfigureWindow = window =>
         {
             if (Beutl.Controls.ControlNotifications.GetNotifications(window) is null)

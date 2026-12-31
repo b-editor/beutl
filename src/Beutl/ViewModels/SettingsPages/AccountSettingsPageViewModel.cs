@@ -1,5 +1,6 @@
 ﻿using Beutl.Api;
 using Beutl.Api.Clients;
+using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
@@ -64,6 +65,7 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
 
         SettingsSync = new SettingsSyncSectionViewModel(settingsSync, SignedIn).DisposeWith(_disposables);
         RemoteControl = new RemoteControlSectionViewModel(remoteControl, SignedIn).DisposeWith(_disposables);
+        OtherComputers = new OtherComputersSectionViewModel(remoteControl, SignedIn).DisposeWith(_disposables);
 
         // Switch follows only the signed-in user's profile, so a previous account's updates stop reaching the page.
         ProfileImage = _clients.AuthenticatedUser
@@ -112,6 +114,11 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
                         }
                     }
                 }
+                catch (AuthenticationRequiredException ex)
+                {
+                    // The handler logs it. An ended sign-in is no error of the page.
+                    await ex.Handle(_notifications);
+                }
                 catch (Exception ex)
                 {
                     activity?.SetStatus(ActivityStatusCode.Error);
@@ -154,6 +161,8 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
 
     public RemoteControlSectionViewModel RemoteControl { get; }
 
+    internal OtherComputersSectionViewModel OtherComputers { get; }
+
     public ReactivePropertySlim<bool> IsLoading { get; } = new();
 
     public AsyncReactiveCommand Refresh { get; }
@@ -176,6 +185,7 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
             try
             {
                 _cts.Value = new CancellationTokenSource();
+                Error.Value = "";
                 _ = provider switch
                 {
                     "Google" => await _clients.SignInWithGoogleAsync(_cts.Value.Token),

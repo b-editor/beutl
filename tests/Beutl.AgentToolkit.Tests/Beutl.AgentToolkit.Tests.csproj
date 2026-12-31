@@ -16,11 +16,13 @@
   <ItemGroup>
     <Using Include="NUnit.Framework" />
     <EmbeddedResource Include="..\Beutl.UnitTests\Assets\Font\BeutlTestVariable.ttf" LogicalName="ProjectFontFixture.ttf" />
+    <EmbeddedResource Include="..\Beutl.UnitTests\Assets\Font\BeutlTestAxes.ttf" LogicalName="FontWithAxes.ttf" />
     <EmbeddedResource Include="..\Beutl.UnitTests\Assets\Font\Roboto-Regular.ttf" LogicalName="LatinOnlyFontFixture.ttf" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- The shared GPU gate: tests say whether they need any Vulkan device or a hardware GPU. -->
+    <Compile Include="..\SlowThreads.cs" Link="SlowThreads.cs" />
     <Compile Include="..\TestGpu.cs" Link="TestGpu.cs" />
   </ItemGroup>
 

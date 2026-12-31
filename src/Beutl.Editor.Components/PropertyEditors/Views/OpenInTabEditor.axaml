@@ -52,7 +52,7 @@
                         <icons:FluentIcon Margin="0,0,9,0"
                                           DockPanel.Dock="Right"
                                           FontSize="16"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Foreground="{DynamicResource TextSecondaryBrush}"
                                           Icon="Open" />
                         <pe:PropertyFieldPanel Margin="0,0,8,0">
                             <TextBlock Text="{Binding HeaderWithoutUnit}" Theme="{StaticResource PropertyFieldName}" />

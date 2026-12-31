@@ -32,7 +32,7 @@ internal sealed class PinnedDockSlide : Decorator, IDockPictureKeeper
     private MotionSpring _way;
 
     // What it showed, once it has gone.
-    private RenderTargetBitmap? _picture;
+    private Bitmap? _picture;
     private Point _pictureAt;
     private bool _expectsPass;
 
@@ -48,7 +48,7 @@ internal sealed class PinnedDockSlide : Decorator, IDockPictureKeeper
 
     public bool WantsPicture => _shown is not null && UiMotion.CanMove(this);
 
-    public void KeepPicture(RenderTargetBitmap picture, Point at)
+    public void KeepPicture(Bitmap picture, Point at)
     {
         _picture?.Dispose();
         _picture = picture;
@@ -146,7 +146,7 @@ internal sealed class PinnedDockSlide : Decorator, IDockPictureKeeper
     // The tool gets its size in more than one layout pass. It stays as far on its way.
     private void Rescale(double factor) => _way.Set(_way.Value * factor, _way.Velocity * factor);
 
-    private void Close(ShownTool tool, RenderTargetBitmap picture)
+    private void Close(ShownTool tool, Bitmap picture)
     {
         var place = new PanePlace(tool.Tool) { Edges = PaneEdges.At(tool.PlaceAfter(_way.Value)), Background = tool.Background };
         place.Keep(picture, _pictureAt);

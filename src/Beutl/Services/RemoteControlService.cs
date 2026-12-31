@@ -1,10 +1,14 @@
 ﻿using System.Collections.Concurrent;
+using System.Net.WebSockets;
 using System.Runtime.InteropServices;
 using Beutl.Api;
 using Beutl.Api.Objects;
 using Beutl.Language;
 using Beutl.Logging;
 using Beutl.RemoteControl;
+using Beutl.Services.ComputerExports;
+using Beutl.Services.OtherComputers;
+using Beutl.Services.ProjectSync;
 using Beutl.Utilities;
 using Microsoft.Extensions.Logging;
 
@@ -13,7 +17,7 @@ namespace Beutl.Services;
 // Lets the Beutl mobile app control this desktop (#5521). While an account is signed in, the desktop keeps a socket
 // to the account's relay on Beutl Web; a phone it does not know is asked about in a notification and in the Account
 // settings when control from a phone is on. The methods phones call are added on top of this channel by later work;
-// see docs/remote-control/README.md.
+// see docs/remote-control/README.md. The same channel connects the account's computers (RemoteComputers).
 internal sealed class RemoteControlService : IAsyncDisposable
 {
     private readonly ILogger _logger = Log.CreateLogger<RemoteControlService>();
@@ -31,21 +35,33 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private string? _runningFor;
     private bool _disposed;
     private readonly IRemoteProjectSources? _projectSources;
+    // For the projects of the other computers and what is kept the same with them.
+    private readonly ComputerConnections? _projectConnections;
+    // The other computers that have a project of this one open.
+    private readonly ProjectVisits? _visits;
 
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects)
-        : this(api, notifications, Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control"), projects, null)
+        : this(api, notifications, projects, null)
     {
     }
 
+    // exports is what exports for other computers are made with; without it, this computer makes none. projectSync is the same for
+    // projects that are kept the same on other computers, and gets the hashes of the files here.
     public RemoteControlService(BeutlApiApplication api, INotificationService notifications, IRemoteProjectSources? projects,
-        IRemoteFileOfferSource? files)
-        : this(api, notifications, Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control"), projects, files)
+        IRemoteFileOfferSource? files, ComputerExportServices? exports = null, Func<ContentHashes, ProjectSyncServices>? projectSync = null)
+        : this(api, notifications, HomeLayout.GetPath(HomeLayout.RemoteControl), projects, files,
+            contentsDirectory: HomeLayout.GetPath(HomeLayout.RemoteContents), exports: exports,
+            hashFile: HomeLayout.GetPath(HomeLayout.ContentHashes), projectSync: projectSync)
     {
     }
 
     // Takes ownership of projects, which serves the project list to phones; without it phones get no methods.
+    // connectRelay stands in for Beutl Web's relay in tests, which can also change what the host is made with.
     internal RemoteControlService(BeutlApiApplication api, INotificationService notifications, string directory,
-        IRemoteProjectSources? projects = null, IRemoteFileOfferSource? files = null)
+        IRemoteProjectSources? projects = null, IRemoteFileOfferSource? files = null,
+        Func<RemotePublicKey, CancellationToken, Task<WebSocket>>? connectRelay = null, string? contentsDirectory = null,
+        ComputerExportServices? exports = null, string? hashFile = null, Action<RemoteDesktopHostOptions>? configureHost = null,
+        Func<ContentHashes, ProjectSyncServices>? projectSync = null, TimeSpan? threadBatchDelay = null)
     {
         _api = api;
         _notifications = notifications;
@@ -76,17 +92,20 @@ internal sealed class RemoteControlService : IAsyncDisposable
             if (projects is IRemoteProjectLoader loader)
             {
                 Opener = new RemoteProjectOpener(loader, Projects, projects as IRemoteHostedRepositoryLoader);
+                _visits = new ProjectVisits(_notifications, key => Computers!.GetName(key), CloseProjectAsync);
                 Methods.Add<RemoteProjectOpenParams, RemoteProjectOpened>(RemoteProjectMethods.Capability, RemoteProjectMethods.Open,
-                    (session, parameters, cancellationToken) => Opener.OpenAsync(session, parameters, cancellationToken));
+                    async (session, parameters, cancellationToken) =>
+                    {
+                        RemoteProjectOpened opened = await Opener.OpenAsync(session, parameters, cancellationToken).ConfigureAwait(false);
+                        if (Store!.IsLinked(session.Peer)) _visits.Begin(session, opened.Project);
+                        return opened;
+                    });
                 Methods.Add<RemoteProjectCloseParams, object?>(RemoteProjectMethods.Capability, RemoteProjectMethods.Close,
                     async (session, parameters, _) =>
                     {
-                        // Leaving the project ends the phone's playback of it.
-                        if (Playbacks is not null)
-                            await Playbacks.CloseProjectAsync(session, parameters.Id).ConfigureAwait(false);
-                        if (Timelines is not null)
-                            await Timelines.CloseProjectAsync(session, parameters.Id).ConfigureAwait(false);
-                        return await Opener.CloseAsync(session, parameters).ConfigureAwait(false);
+                        _visits.End(session, parameters.Id);
+                        await CloseProjectAsync(session, parameters.Id).ConfigureAwait(false);
+                        return null;
                     });
                 if (projects is IRemoteSceneSource scenes)
                 {
@@ -119,7 +138,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
             }
             if (projects is IRemoteThreadSource threads)
             {
-                Threads = new RemoteThreadStreams(threads, projects, Projects);
+                Threads = new RemoteThreadStreams(threads, projects, Projects, threadBatchDelay);
                 const string capability = RemoteThreadMethods.Capability;
                 Methods.Add<RemoteThreadListParams, RemoteThreadList>(capability, RemoteThreadMethods.List, Threads.ListAsync);
                 Methods.Add<RemoteThreadHistoryParams, RemoteThreadHistory>(capability, RemoteThreadMethods.History, Threads.HistoryAsync);
@@ -150,6 +169,13 @@ internal sealed class RemoteControlService : IAsyncDisposable
                     Methods.Add<RemoteSurfaceResponseParams, object?>(RemoteThreadWriteMethods.SurfaceCapability,
                         RemoteThreadWriteMethods.RespondSurface,
                         (_, parameters, cancellationToken) => ThreadActions.RespondSurfaceAsync(parameters, cancellationToken));
+                    Methods.AddForComputers<RemoteThreadEditParams, RemoteThreadSummary>(RemoteThreadWriteMethods.EditCapability, RemoteThreadWriteMethods.Edit,
+                        (_, parameters, cancellationToken) => ThreadActions.EditAsync(parameters, cancellationToken));
+                    Methods.AddForComputers<RemoteThreadParams, object?>(RemoteThreadWriteMethods.EditCapability, RemoteThreadWriteMethods.Delete,
+                        (_, parameters, cancellationToken) => ThreadActions.DeleteAsync(parameters, cancellationToken));
+                    Methods.AddForComputers<RemoteThreadBackgroundStopParams, RemoteBackgroundStopResult>(RemoteThreadWriteMethods.BackgroundCapability,
+                        RemoteThreadWriteMethods.StopBackgroundTask,
+                        (_, parameters, cancellationToken) => ThreadActions.StopBackgroundTaskAsync(parameters, cancellationToken));
                     Methods.AddCapability(RemoteThreadWriteMethods.FrameCapability);
                     Methods.AddCapability(RemoteThreadWriteMethods.FilesCapability);
                 }
@@ -171,16 +197,48 @@ internal sealed class RemoteControlService : IAsyncDisposable
         {
             _logger.LogWarning(ex, "Could not save the remote control account.");
         }
-        Host = new RemoteDesktopHost(Store, new RemoteDesktopHostOptions
+        var contents = new RemoteContentStore(contentsDirectory ?? Path.Combine(directory, "contents"));
+        // A project that is used now and then finds its media here, and one that is not used any more does not fill the drive.
+        _ = Task.Run(() => contents.Prune(TimeSpan.FromDays(30)));
+        var options = new RemoteDesktopHostOptions
         {
-            ConnectRelay = (key, cancellationToken) => _api.ConnectRemoteRelayAsync(
-                new RemoteRelayDevice("host", key.Value, DeviceName, Platform, BeutlApplication.Version), cancellationToken),
+            ConnectRelay = connectRelay ?? ((key, cancellationToken) => _api.ConnectRemoteRelayAsync(
+                new RemoteRelayDevice(RemoteRelayPeer.HostRole, key.Value, DeviceName, Platform, BeutlApplication.Version),
+                cancellationToken)),
             Info = new RemotePeerInfo("Beutl", BeutlApplication.Version),
             Capabilities = Methods.Capabilities,
+            ComputerCapabilities = Methods.ComputerCapabilities,
             SessionInitialized = AttachSession,
+            Contents = contents,
+            Peers = new WebRtcPeers(),
             OnError = ex => _logger.LogWarning(ex, "Remote control connection failed."),
-        });
+        };
+        configureHost?.Invoke(options);
+        Host = new RemoteDesktopHost(Store, options);
         Host.ApprovalRequested += OnApprovalRequested;
+        Computers = new RemoteComputers(_api, Host, Store, _notifications);
+        var hashes = new ContentHashes(hashFile ?? Path.Combine(directory, "content-hashes.json"));
+        if (exports is not null)
+        {
+            ComputerExportHost = new ComputerExportHost(Host, Store, contents, Path.Combine(directory, "computer-exports"), exports, Computers.GetName,
+                (computer, export) => Methods.Notify(RemoteComputerExportMethods.Capability, RemoteComputerExportMethods.Changed, export,
+                    session => session.Peer.Equals(computer)),
+                projects is IRemoteProjectLoader and IRemoteSceneSource ? new HostedScenes(Projects!, (IRemoteProjectLoader)projects, (IRemoteSceneSource)projects) : null);
+            ComputerExportHost.Register(Methods);
+            SentExports = new SentExports(Host, Store, Path.Combine(directory, "sent-exports"), hashes, exports, _notifications);
+        }
+        if (projectSync is not null && Projects is { } catalog)
+        {
+            _projectConnections = new ComputerConnections(
+                Host, [.. ProjectSynchronizer.ConnectionCapabilities, RemoteProjectMethods.Capability],
+                (computer, method, parameters) => OtherProjects?.Hear(computer, method, parameters));
+            OtherProjects = new OtherProjects(
+                Host, Store, _projectConnections, Computers.GetComputers, Path.Combine(directory, "projects-elsewhere"), _api.CreateRelayServersAsync);
+            Synchronizer = new ProjectSynchronizer(Host, Store, _projectConnections, Path.Combine(directory, "projects"), projectSync(hashes));
+            Synchronizer.Register(Methods, catalog.GetFileAsync);
+            ProjectOverview = new ProjectSyncOverview(Synchronizer, OtherProjects);
+            Computers.Changed += (_, _) => ProjectOverview.Refresh();
+        }
         Store.Changed += (_, _) => Update();
         _userSubscription = _api.AuthenticatedUser.Subscribe(_ => Update());
         IRemoteFileOfferSource? offerSource = files ?? projects as IRemoteFileOfferSource;
@@ -192,6 +250,17 @@ internal sealed class RemoteControlService : IAsyncDisposable
             if (Projects is not null)
                 new RemoteMaterials(Projects, Files, session => EnsureSessionAccount(session).ProfileId).Register(Methods);
         }
+    }
+
+    // Leaving the project ends the playback of it as well.
+    private async Task CloseProjectAsync(RemoteSession session, string project)
+    {
+        if (Playbacks is not null)
+            await Playbacks.CloseProjectAsync(session, project).ConfigureAwait(false);
+        if (Timelines is not null)
+            await Timelines.CloseProjectAsync(session, project).ConfigureAwait(false);
+        if (Opener is not null)
+            await Opener.CloseAsync(session, new RemoteProjectCloseParams(project)).ConfigureAwait(false);
     }
 
     public RemoteDeviceStore Store { get; }
@@ -215,7 +284,24 @@ internal sealed class RemoteControlService : IAsyncDisposable
 
     internal RemoteExports? Exports { get; }
 
+    // The exports that this computer makes for others.
+    internal ComputerExportHost? ComputerExportHost { get; }
+
+    // Those that others make for this one.
+    internal SentExports? SentExports { get; }
+
+    // The projects that the linked computers list.
+    internal OtherProjects? OtherProjects { get; }
+
+    // Keeps projects the same with other computers.
+    internal ProjectSynchronizer? Synchronizer { get; }
+
+    // What the windows show of both.
+    internal ProjectSyncOverview? ProjectOverview { get; }
+
     public RemoteDesktopHost Host { get; }
+
+    internal RemoteComputers Computers { get; }
 
     public bool IsSignedIn => _api.AuthenticatedUser.Value is not null;
 
@@ -267,7 +353,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
 
     // The name a phone is shown by; one that gave none is an unknown device.
     internal static string PhoneName(string name)
-        => string.IsNullOrWhiteSpace(name) ? SettingsStrings.RemoteControl_UnknownDevice : name;
+        => RemoteLabel.Clean(name) is { Length: > 0 } label ? label : SettingsStrings.RemoteControl_UnknownDevice;
 
     public void SetAllowControl(bool value)
     {
@@ -313,6 +399,14 @@ internal sealed class RemoteControlService : IAsyncDisposable
     private void Update()
     {
         string? profile = _api.AuthenticatedUser.Value?.Profile.Id;
+        bool leavesAccount;
+        lock (_gate) leavesAccount = _runningFor is not null && _runningFor != profile;
+        if (leavesAccount)
+        {
+            // The store takes on the new account next, and must not get a phone that asked in the one before.
+            Host.DropPending();
+            DismissAllPrompts();
+        }
         try { Store.SetAccount(profile); }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
@@ -363,10 +457,10 @@ internal sealed class RemoteControlService : IAsyncDisposable
             if (_disposed || _prompts.ContainsKey(request.Key)) return;
             _prompts[request.Key] = dismiss;
         }
-        string name = PhoneName(request.Name);
         _notifications.Show(new Notification(
-            string.Format(SettingsStrings.RemoteControl_ApprovalTitle, name),
-            string.Format(SettingsStrings.RemoteControl_ApprovalMessage, name, ShortFingerprint(request.Key)),
+            // Beutl Web gives the name, so it stays out of the text with the key.
+            string.Format(SettingsStrings.RemoteControl_ApprovalTitle, PhoneName(request.Name)),
+            string.Format(SettingsStrings.RemoteControl_ApprovalMessage, ShortFingerprint(request.Key)),
             NotificationType.Warning,
             // The phone keeps asking until the user answers here or in the Account settings.
             Expiration: Timeout.InfiniteTimeSpan,
@@ -413,8 +507,16 @@ internal sealed class RemoteControlService : IAsyncDisposable
             update = _update;
         }
         _userSubscription.Dispose();
+        Computers.Dispose();
+        _visits?.Dispose();
         try { await update.ConfigureAwait(false); }
         catch (Exception ex) { _logger.LogWarning(ex, "Remote control did not stop cleanly."); }
+        if (ProjectOverview is not null) await ProjectOverview.DisposeAsync().ConfigureAwait(false);
+        if (Synchronizer is not null) await Synchronizer.DisposeAsync().ConfigureAwait(false);
+        if (OtherProjects is not null) await OtherProjects.DisposeAsync().ConfigureAwait(false);
+        if (_projectConnections is not null) await _projectConnections.DisposeAsync().ConfigureAwait(false);
+        if (SentExports is not null) await SentExports.DisposeAsync().ConfigureAwait(false);
+        if (ComputerExportHost is not null) await ComputerExportHost.DisposeAsync().ConfigureAwait(false);
         await Host.DisposeAsync().ConfigureAwait(false);
         if (Playbacks is not null) await Playbacks.DisposeAsync().ConfigureAwait(false);
         if (Timelines is not null) await Timelines.DisposeAsync().ConfigureAwait(false);

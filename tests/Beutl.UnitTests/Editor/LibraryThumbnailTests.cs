@@ -10,6 +10,8 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics.Transitions;
 using Beutl.Media;
+using Beutl.Media.Decoding;
+using Beutl.Media.Mattes;
 using Beutl.Media.Pixel;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
@@ -40,9 +42,9 @@ public class LibraryThumbnailTests
         Directory.Delete(_directory, recursive: true);
     }
 
-    // Every effect and transition the library lists draws, so no tile of the galleries stays empty.
+    // Every effect and transition the library lists draws, and every object with a recipe, so no tile stays empty.
     [Test]
-    public async Task Every_builtin_effect_and_transition_draws_its_still_on_the_samples()
+    public async Task Every_builtin_type_with_a_picture_draws_its_still_on_the_samples()
     {
         TestGpu.RequireAnyDevice();
         var failed = new List<string>();
@@ -113,7 +115,51 @@ public class LibraryThumbnailTests
                 typeof(ConfiguredOnlyThumbnailEffect), hasInstanceFactory: true), Is.True);
             Assert.That(LibraryThumbnailRenderer.CanRender(typeof(FilterEffect), hasInstanceFactory: true), Is.False);
             Assert.That(LibraryThumbnailRenderer.CanRender(typeof(Beutl.Audio.Effects.DelayEffect), hasInstanceFactory: true), Is.False);
-            Assert.That(LibraryThumbnailRenderer.CanRender(typeof(RectShape), hasInstanceFactory: true), Is.False);
+            Assert.That(LibraryThumbnailRenderer.CanRender(typeof(RectShape), hasInstanceFactory: true), Is.True,
+                "An object with a recipe has a look of its own.");
+            Assert.That(LibraryThumbnailRenderer.CanRender(typeof(SourceVideo), hasInstanceFactory: true), Is.False,
+                "One without a recipe, such as one that needs a file, has none.");
+        });
+    }
+
+    // An object shows alone in the middle of the backdrop, without what the preview shows.
+    [Test]
+    public async Task An_object_draws_alone_on_the_backdrop()
+    {
+        TestGpu.RequireAnyDevice();
+        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.FromFrameAsync(
+            Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Red)), new PixelSize(1920, 1080));
+        using LibraryThumbnailSheet still = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, typeof(RectShape), subject, stillOnly: true))!;
+        Bgra8888 center = Read(still.Bitmap, 160, 90);
+        Bgra8888 corner = Read(still.Bitmap, 2, 2);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(center.G, Is.GreaterThan(200), "The rectangle is light.");
+            Assert.That(corner.R, Is.LessThan(100), "The backdrop is dark, and the preview's red frame is not there.");
+        });
+    }
+
+    // A shadow around a picture that fills the frame would be out of sight, so the effect keeps its sample there. An
+    // object of the project has room around it.
+    [Test]
+    public async Task An_effect_that_needs_a_cut_out_keeps_its_sample_on_a_whole_frame()
+    {
+        TestGpu.RequireAnyDevice();
+        using LibraryThumbnailSubject? frame = await LibraryThumbnailSubject.FromFrameAsync(
+            Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Red)), new PixelSize(1920, 1080));
+        Element element = AddElement(CreateScene(), CreateRect(400, 200, Colors.Red), 0, 4, 1);
+        using LibraryThumbnailSubject? alone = await LibraryThumbnailSubject.CaptureElementAsync(TestFonts.RenderServices, element, MediaTime.FromSeconds(1));
+
+        async Task<LibraryThumbnailSheet> Draw(LibraryThumbnailSubject? subject)
+            => (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, typeof(DropShadow), subject, stillOnly: true))!;
+
+        using LibraryThumbnailSheet onSample = await Draw(null), onFrame = await Draw(frame), onObject = await Draw(alone);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Difference(onFrame.Bitmap, onSample.Bitmap), Is.LessThan(1));
+            Assert.That(CountRed(onObject.Bitmap, 90), Is.GreaterThan(100), "The object itself has the shadow.");
         });
     }
 
@@ -181,6 +227,30 @@ public class LibraryThumbnailTests
         }
     }
 
+    // The removal of backgrounds is shown by a key on the screen of its sample, whatever the project has, so drawing the
+    // library needs no model and hands it no picture.
+    [Test]
+    public async Task The_removal_of_backgrounds_is_shown_on_its_sample_without_a_model()
+    {
+        TestGpu.RequireAnyDevice();
+        var mattes = new CountingMattes();
+        var decoders = new DecoderRegistry(new()) { BackgroundMattes = mattes };
+        // An element of the project, which another effect of the library would be shown on.
+        Element element = AddElement(CreateScene(), CreateRect(400, 200, Colors.Red), 0, 4, 1);
+        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.CaptureElementAsync(TestFonts.RenderServices, element, MediaTime.FromSeconds(1));
+        using LibraryThumbnailSheet sheet = (await LibraryThumbnailRenderer.RenderAsync(
+            TestFonts.RenderServices with { Decoders = decoders }, typeof(BackgroundRemoval), subject))!;
+        using Bitmap first = sheet.Bitmap.ExtractSubset(sheet.Layout.GetFrameRect(0));
+        using Bitmap still = sheet.Bitmap.ExtractSubset(sheet.Layout.GetFrameRect(sheet.Layout.StillIndex));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CountScreenGreen(first), Is.EqualTo(CornerSize * CornerSize), "The background is there at first.");
+            Assert.That(CountScreenGreen(still), Is.Zero, "By the still it is gone.");
+            Assert.That(mattes.Asked, Is.Zero);
+        });
+    }
+
     // A recipe moves the effect from nothing at the start to the most at the frame shown at rest.
     [Test]
     public async Task A_recipe_moves_the_effect_between_the_first_frame_and_the_still()
@@ -220,52 +290,53 @@ public class LibraryThumbnailTests
     public async Task A_temporal_effect_draws_the_picture_it_samples_again(Type effectType)
     {
         TestGpu.RequireAnyDevice();
-        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.FromFrameAsync(
-            Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Blue)), new PixelSize(1920, 1080));
+        Element element = AddElement(CreateScene(), CreateRect(1920, 1080, Colors.Blue), 0, 4, 0);
+        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.CaptureElementAsync(TestFonts.RenderServices, element, MediaTime.FromSeconds(1));
         using LibraryThumbnailSheet still = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, effectType, subject, stillOnly: true))!;
         Bgra8888 center = Read(still.Bitmap, 160, 90);
 
         Assert.Multiple(() =>
         {
-            Assert.That(center.B, Is.GreaterThan(200), "The blue frame, moving.");
+            Assert.That(center.B, Is.GreaterThan(200), "The blue element, moving.");
             Assert.That(center.R, Is.LessThan(60), "Not the dark and red placeholder.");
         });
     }
 
-    // A transition goes out and comes back in, so its loop has no jump: with one side, the preview's frame leaves for
-    // nothing and comes back.
+    // The preview's frame goes to a sample clip, since the project has no second clip to go to, and comes back, so the loop
+    // has no jump.
     [Test]
-    public async Task A_transition_goes_out_and_back_in()
+    public async Task A_transition_goes_from_the_previews_frame_to_a_sample_and_back()
     {
         TestGpu.RequireAnyDevice();
         using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.FromFrameAsync(
             Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Red)), new PixelSize(1920, 1080));
-        using LibraryThumbnailSheet sheet = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, typeof(FadeTransition), subject, stillOnly: false))!;
+        using LibraryThumbnailSheet sheet = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, typeof(CrossDissolveTransition), subject, stillOnly: false))!;
+        using LibraryThumbnailSheet samples = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, typeof(CrossDissolveTransition), null, stillOnly: false))!;
         int hold = (int)Math.Round(LibraryThumbnailRenderer.TransitionHold.ToSeconds() * 24);
         int length = (int)Math.Round(LibraryThumbnailRenderer.TransitionLength.ToSeconds() * 24);
+        int gone = hold + length + (hold / 2);
 
-        Bgra8888 Center(int index)
-        {
-            using Bitmap frame = sheet.Bitmap.ExtractSubset(sheet.Layout.GetFrameRect(index));
-            return Read(frame, 160, 90);
-        }
+        static Bitmap Frame(LibraryThumbnailSheet sheet, int index) => sheet.Bitmap.ExtractSubset(sheet.Layout.GetFrameRect(index));
+        using Bitmap first = Frame(sheet, 0), other = Frame(sheet, gone), sample = Frame(samples, gone), last = Frame(sheet, sheet.Layout.FrameCount - 1);
 
         Assert.Multiple(() =>
         {
-            Assert.That(Center(0).R, Is.GreaterThan(200), "The frame shows first.");
-            Assert.That(Center(hold + length + (hold / 2)).R, Is.LessThan(100), "It has gone out to nothing.");
-            Assert.That(Center(sheet.Layout.FrameCount - 1).R, Is.GreaterThan(200), "It is back in as the loop ends.");
+            Assert.That(CountRed(first, 90), Is.EqualTo(320), "The frame shows first.");
+            Assert.That(Difference(other, sample), Is.LessThan(2), "It has gone to the sample clip.");
+            Assert.That(Difference(other, first), Is.GreaterThan(20));
+            Assert.That(Read(last, 160, 90).R, Is.GreaterThan(200), "It is back in as the loop ends.");
         });
     }
 
-    // A side alone goes out the way it comes in, played backwards. A slide moves the incoming side over a still
-    // outgoing one, so going out to nothing it would leave the frame whole until it vanished.
+    // A side alone, such as the start of the first element, goes out to nothing the way it comes in, played backwards. A
+    // slide moves the incoming side over a still outgoing one, so going out to nothing it would leave the frame whole until
+    // it vanished.
     [Test]
     public async Task A_side_alone_goes_out_the_way_it_comes_in()
     {
         TestGpu.RequireAnyDevice();
-        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.FromFrameAsync(
-            Ref<Bitmap>.Create(CreateFrame(64, 36, Colors.Red)), new PixelSize(1920, 1080));
+        Element first = AddElement(CreateScene(), CreateRect(1920, 1080, Colors.Red), 0, 2, 0);
+        using LibraryThumbnailSubject? subject = await LibraryThumbnailSubject.CaptureEdgeAsync(TestFonts.RenderServices, first, ElementEdge.Start);
         using LibraryThumbnailSheet sheet = (await LibraryThumbnailRenderer.RenderAsync(TestFonts.RenderServices, typeof(SlideTransition), subject, stillOnly: false))!;
         int hold = (int)Math.Round(LibraryThumbnailRenderer.TransitionHold.ToSeconds() * 24);
         int length = (int)Math.Round(LibraryThumbnailRenderer.TransitionLength.ToSeconds() * 24);
@@ -287,6 +358,8 @@ public class LibraryThumbnailTests
         {
             Assert.That(Covered(0), Is.GreaterThan(Whole * 0.95), "The frame shows whole first.");
             Assert.That(Covered(hold + (length / 2)), Is.InRange(Whole / 4, Whole * 3 / 4), "Half way out, half of it has left.");
+            Assert.That(Covered(hold + length + (hold / 2)), Is.Zero, "It has gone out to nothing.");
+            Assert.That(Covered(sheet.Layout.FrameCount - 1), Is.GreaterThan(Whole * 0.8), "It is back in as the loop ends.");
         });
     }
 
@@ -579,11 +652,15 @@ public class LibraryThumbnailTests
         }
     }
 
-    // A built-in recipe is for an effect the library lists, so none is left behind by a renamed or removed effect.
+    // A built-in recipe is for a type the library lists, so none is left behind by a renamed or removed one.
     [Test]
-    public void Every_builtin_recipe_is_for_a_listed_effect()
+    public void Every_builtin_recipe_is_for_a_listed_type()
     {
-        IReadOnlySet<Type> effects = _library.GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect);
+        HashSet<Type> listed =
+        [
+            .. _library.GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect),
+            .. _library.GetTypesFromFormat(KnownLibraryItemFormats.EngineObject),
+        ];
         Type[] withRecipes = typeof(FilterEffect).Assembly.GetTypes()
             .Where(type => LibraryThumbnailRecipes.Find(type) != null)
             .ToArray();
@@ -591,7 +668,7 @@ public class LibraryThumbnailTests
         Assert.Multiple(() =>
         {
             Assert.That(withRecipes, Is.Not.Empty);
-            Assert.That(withRecipes.Where(type => !effects.Contains(type)), Is.Empty);
+            Assert.That(withRecipes.Where(type => !listed.Contains(type)), Is.Empty);
         });
     }
 
@@ -599,6 +676,7 @@ public class LibraryThumbnailTests
     {
         return _library.GetTypesFromFormat(KnownLibraryItemFormats.FilterEffect)
             .Concat(_library.GetTypesFromFormat(KnownLibraryItemFormats.ClipTransition))
+            .Concat(_library.GetTypesFromFormat(KnownLibraryItemFormats.EngineObject).Where(LibraryThumbnailRenderer.CanRender))
             .OrderBy(type => type.FullName);
     }
 
@@ -698,6 +776,29 @@ public class LibraryThumbnailTests
         {
             Sizes.Add(allocation.DeviceSize);
             return RenderTarget.Create(allocation.DeviceSize.Width, allocation.DeviceSize.Height);
+        }
+    }
+
+    private sealed class CountingMattes : IBackgroundMatteProvider
+    {
+        public int Asked;
+
+        public event EventHandler? MatteAdded
+        {
+            add { }
+            remove { }
+        }
+
+        public BackgroundMatte? FindForFile(MediaFrame frame, in BackgroundMatteRequest request)
+        {
+            Interlocked.Increment(ref Asked);
+            return null;
+        }
+
+        public BackgroundMatte? FindForPicture(Bitmap picture, in BackgroundMatteRequest request)
+        {
+            Interlocked.Increment(ref Asked);
+            return null;
         }
     }
 

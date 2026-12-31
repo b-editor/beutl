@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>已另存为模板“{0}”。</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>是否要删除此文件？</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>是否要将此项目从项目中排除？</value>
   </data>
@@ -263,6 +260,21 @@
   <data name="SigninInvalid" xml:space="preserve">
     <value>登录已失效。请重新登录。</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>登录成功</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>已取消登录</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>登录失败</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>请关闭此标签页并返回 Beutl。</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>请返回 Beutl 重新登录。</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>未选择文件</value>
   </data>
@@ -421,11 +433,14 @@
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>已链接到场景输入“{0}”</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>要添加输入，请按 + 并单击属性，或在属性菜单中选择“链接到场景输入”。</value>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>仅在此处放置的场景中更改</value>
+  </data>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>单击要链接的属性即可添加输入。也可以在属性菜单中选择“链接到场景输入”。</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>选择一个元素并单击要设为输入的属性。按 Esc 结束。</value>
+    <value>选择要设为输入的属性：单击预览中的元素，或所选元素的字段。按 Esc 结束。</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>选择一个元素并单击要连接到“{0}”的属性。按 Esc 结束。</value>
@@ -514,9 +529,6 @@
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>所选元素不渲染任何内容（0 × 0 px），因此无法保存为图像。</value>
   </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>暂停播放期间场景设置变得无效，因此取消了应用。</value>
-  </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>此处无法进行验证；脚本未检查。</value>
   </data>
@@ -586,6 +598,9 @@
   </data>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>此元素的一部分未能加载，因此为只读。在缺少的类型可用或移除不可用的对象之前，编辑不会被保存。</value>
+  </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>此文本由表达式决定，因此无法在预览中编辑。</value>
   </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>未迁移 Beutl 1.x 的节点树</value>

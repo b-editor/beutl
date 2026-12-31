@@ -65,14 +65,14 @@
                         <Setter Property="Width" Value="20" />
                     </Style>
                     <Style Selector="Button.graph-animation">
-                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
                     </Style>
                 </TreeView.Styles>
                 <TreeView.ItemTemplate>
                     <TreeDataTemplate x:DataType="viewModels:GraphEditorTreeItemViewModel" ItemsSource="{Binding Children}">
                         <Grid Height="{DynamicResource LayerHeight}" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="0">
                             <Border Width="10" Height="3" Background="{Binding ChannelBrush.Value}"
-                                    BorderBrush="{DynamicResource TextFillColorSecondaryBrush}" BorderThickness="0.5"
+                                    BorderBrush="{DynamicResource TextSecondaryBrush}" BorderThickness="0.5"
                                     IsVisible="{Binding ChannelBrush.Value, Converter={x:Static ObjectConverters.IsNotNull}}" />
                             <TextBlock x:Name="PropertyNameText" Grid.Column="1" Margin="4,0,4,0" Text="{Binding Name.Value}" VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name.Value}" />
@@ -130,7 +130,7 @@
                                             </Style>
                                             <Style Selector="icons|FluentIcon.hasAnimation">
                                                 <Setter Property="Icon" Value="Diamond" />
-                                                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCaution}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AnimatedBrush}" />
                                             </Style>
                                         </icons:FluentIcon.Styles>
                                     </icons:FluentIcon>
@@ -140,7 +140,7 @@
                                                       FontSize="9"
                                                       HorizontalAlignment="Right"
                                                       VerticalAlignment="Bottom"
-                                                      Foreground="{DynamicResource SystemFillColorSuccess}"
+                                                      Foreground="{DynamicResource SuccessBrush}"
                                                       Icon="MathFormula"
                                                       IsHitTestVisible="False"
                                                       IsVisible="{Binding HasExpression.Value}" />
@@ -156,7 +156,7 @@
                                 <icons:FluentIcon FontSize="14"
                                                   HorizontalAlignment="Center"
                                                   VerticalAlignment="Center"
-                                                  Foreground="{DynamicResource SystemFillColorSuccess}"
+                                                  Foreground="{DynamicResource SuccessBrush}"
                                                   Icon="MathFormula" />
                             </Border>
                         </Grid>

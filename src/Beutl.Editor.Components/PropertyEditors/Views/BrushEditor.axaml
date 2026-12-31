@@ -41,9 +41,46 @@
                 </pe:ReferenceEditor.MenuContent>
             </pe:ReferenceEditor>
         </DataTemplate>
+        <!--  Its middle is under those of the icons that end other fields.  -->
+        <DataTemplate x:Key="SwatchTemplate" x:DataType="vm:BrushEditorViewModel">
+            <Border x:Name="swatch"
+                    Width="16"
+                    Height="16"
+                    BorderBrush="{DynamicResource ColorPickerButtonOutline}"
+                    BorderThickness="1"
+                    Classes.none="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}"
+                    CornerRadius="4">
+                <Border.Styles>
+                    <Style Selector="Border:not(.none)">
+                        <Setter Property="Background" Value="{StaticResource ColorControlCheckeredBackgroundBrush}" />
+                    </Style>
+                </Border.Styles>
+                <Border Background="{Binding SwatchBrush.Value}" CornerRadius="3" />
+            </Border>
+        </DataTemplate>
+        <!--  What ends the heading of the row in a node.  -->
+        <DataTemplate x:Key="HeadingValueTemplate" x:DataType="vm:BrushEditorViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           IsVisible="{Binding FieldText.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Text="{Binding FieldText.Value}" />
+                <Button x:Name="swatchButton"
+                        Padding="0"
+                        AutomationProperties.Name="{Binding Header}"
+                        Classes="size-24x24"
+                        Click="OpenFlyout_Click"
+                        Content="{Binding}"
+                        ContentTemplate="{StaticResource SwatchTemplate}"
+                        IsEnabled="{Binding CanEdit.Value}"
+                        Theme="{StaticResource TransparentButton}" />
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate x:Key="ContentTemplate" x:DataType="vm:BrushEditorViewModel">
             <Panel>
-                <TextBlock IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}" Text="{x:Static lang:MessageStrings.PropertyUnset}" />
+                <TextBlock Classes="unset"
+                           IsVisible="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}"
+                           Text="{x:Static lang:MessageStrings.PropertyUnset}" />
 
                 <Panel IsEnabled="{Binding CanEdit.Value}">
                     <Panel.IsVisible>
@@ -113,7 +150,6 @@
                     ToolTip.Tip="{Binding HoverInfo.Value}">
                 <pe:PropertyFieldPanel Margin="0,0,11,0">
                     <TextBlock Text="{Binding Header, FallbackValue=Brush}" Theme="{StaticResource PropertyFieldName}" />
-                    <!--  The middle of the swatch is under those of the icons that end other fields.  -->
                     <Grid Margin="0,0,-2,0"
                           ColumnDefinitions="*,Auto"
                           ColumnSpacing="8">
@@ -121,21 +157,9 @@
                                    IsVisible="{Binding FieldText.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                                    Text="{Binding FieldText.Value}"
                                    TextTrimming="CharacterEllipsis" />
-                        <Border x:Name="swatch"
-                                Grid.Column="1"
-                                Width="16"
-                                Height="16"
-                                BorderBrush="{DynamicResource ColorPickerButtonOutline}"
-                                BorderThickness="1"
-                                CornerRadius="4"
-                                Classes.none="{Binding Value.Value, Converter={x:Static ObjectConverters.IsNull}}">
-                            <Border.Styles>
-                                <Style Selector="Border:not(.none)">
-                                    <Setter Property="Background" Value="{StaticResource ColorControlCheckeredBackgroundBrush}" />
-                                </Style>
-                            </Border.Styles>
-                            <Border Background="{Binding SwatchBrush.Value}" CornerRadius="3" />
-                        </Border>
+                        <ContentControl Grid.Column="1"
+                                        Content="{Binding}"
+                                        ContentTemplate="{StaticResource SwatchTemplate}" />
                     </Grid>
                 </pe:PropertyFieldPanel>
             </Button>
@@ -144,6 +168,6 @@
         <controls:TreeLineDecorator x:Name="content"
                                     Grid.Row="1"
                                     IsVisible="False"
-                                    LineBrush="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                                    LineBrush="{DynamicResource LineDividerBrush}" />
     </Grid>
 </UserControl>

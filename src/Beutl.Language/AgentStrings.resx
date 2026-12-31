@@ -66,6 +66,39 @@
   <data name="FollowEdits" xml:space="preserve">
     <value>Follow live edits</value>
   </data>
+  <data name="EditMark_Changed" xml:space="preserve">
+    <value>Changed {0}</value>
+  </data>
+  <data name="EditMark_Two" xml:space="preserve">
+    <value>{0} and {1}</value>
+  </data>
+  <data name="EditMark_More" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
+  <data name="EditMark_ElementChanged" xml:space="preserve">
+    <value>Changed {1} of {0}</value>
+  </data>
+  <data name="EditMark_Added" xml:space="preserve">
+    <value>Added</value>
+  </data>
+  <data name="EditMark_ElementAdded" xml:space="preserve">
+    <value>Added {0}</value>
+  </data>
+  <data name="EditMark_ElementRemoved" xml:space="preserve">
+    <value>Deleted {0}</value>
+  </data>
+  <data name="EditMark_ElementsChanged" xml:space="preserve">
+    <value>Changed {0} elements</value>
+  </data>
+  <data name="EditMark_ElementsAdded" xml:space="preserve">
+    <value>Added {0} elements</value>
+  </data>
+  <data name="EditMark_ElementsRemoved" xml:space="preserve">
+    <value>Deleted {0} elements</value>
+  </data>
+  <data name="EditMark_Layer" xml:space="preserve">
+    <value>Layer</value>
+  </data>
   <data name="SceneContext" xml:space="preserve">
     <value>Scene context</value>
   </data>
@@ -185,6 +218,21 @@
   </data>
   <data name="RevertTurn" xml:space="preserve">
     <value>Undo</value>
+  </data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>Play</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>Play only what this turn changed</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>Previous change</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>Next change</value>
   </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>Turn reverted.</value>
@@ -684,6 +732,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Context cleared</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>Continued on {0}</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>Continued after background work</value>
   </data>
@@ -1114,5 +1165,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>This card was created by a newer or unavailable version of Beutl.</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Fix this on {0}, then try again.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{1} on {0}</value>
   </data>
 </root>

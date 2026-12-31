@@ -1,0 +1,144 @@
+<UserControl x:Class="Beutl.Views.Dialogs.NewDocumentFields"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:components="using:Beutl.Editor.Components.Converters"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:dialogs="using:Beutl.Views.Dialogs"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:pe="using:Beutl.Controls.PropertyEditors"
+             xmlns:vm="using:Beutl.ViewModels.Dialogs"
+             d:DesignWidth="340"
+             x:CompileBindings="True"
+             x:DataType="vm:NewDocumentViewModel"
+             mc:Ignorable="d">
+    <UserControl.Styles>
+        <!-- At the end of a field, under the arrows of those that open a list. -->
+        <Style Selector="Button.field-button">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="TextBox Button.field-button">
+            <Setter Property="Margin" Value="4,0,-6,0" />
+        </Style>
+        <Style Selector=":is(pe|PropertyEditor) Button.field-button">
+            <Setter Property="Margin" Value="-7,0,5,0" />
+        </Style>
+        <!-- The units sit in the frame rate and sample rate boxes, before the drop-down glyph. -->
+        <Style Selector="ComboBox.fps /template/ TextBox#PART_EditableTextBox">
+            <Setter Property="InnerRightContent">
+                <Template>
+                    <TextBlock Margin="4,0,0,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Text="fps" />
+                </Template>
+            </Setter>
+        </Style>
+        <Style Selector="ComboBox.hz /template/ TextBox#PART_EditableTextBox">
+            <Setter Property="InnerRightContent">
+                <Template>
+                    <TextBlock Margin="4,0,0,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Text="Hz" />
+                </Template>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <StackPanel Spacing="8">
+            <TextBox x:Name="NameBox"
+                     Tag="{x:Static lang:Strings.Name}"
+                     Text="{CompiledBinding Name.Value, Mode=TwoWay}"
+                     Theme="{StaticResource PropertyFieldNamedTextBox}" />
+            <TextBox Tag="{x:Static lang:Strings.Location}"
+                     Text="{CompiledBinding Location.Value, Mode=TwoWay}"
+                     Theme="{StaticResource PropertyFieldNamedTextBox}">
+                <TextBox.InnerRightContent>
+                    <Button Classes="field-button"
+                            AutomationProperties.Name="{x:Static lang:Strings.Browse}"
+                            Click="PickLocation"
+                            ToolTip.Tip="{x:Static lang:Strings.Browse}"
+                            Theme="{StaticResource TransparentButton}">
+                        <icons:FluentIcon Icon="OpenFolder" />
+                    </Button>
+                </TextBox.InnerRightContent>
+            </TextBox>
+        </StackPanel>
+        <TextBlock Margin="11,6,11,0"
+                   FontSize="12"
+                   Foreground="{DynamicResource TextFaintBrush}"
+                   Text="{CompiledBinding Destination.Value}"
+                   TextTrimming="PathSegmentEllipsis"
+                   ToolTip.Tip="{CompiledBinding Destination.Value}" />
+
+        <Separator Height="1"
+                   Margin="0,14"
+                   Background="{DynamicResource LineDividerBrush}" />
+
+        <StackPanel Spacing="8">
+            <StackPanel>
+                <DataValidationErrors Owner="{Binding #SizeEditor}" Theme="{StaticResource PropertyFieldErrors}">
+                    <pe:Vector2Editor x:Name="SizeEditor"
+                                      x:TypeArguments="x:Int32"
+                                      EditorStyle="Field"
+                                      FirstHeader="{x:Static lang:Strings.Width}"
+                                      Header="{x:Static lang:Strings.Size}"
+                                      IsReadOnly="{CompiledBinding !$parent[dialogs:NewDocumentFields].CanEditFormat}"
+                                      SecondHeader="{x:Static lang:Strings.Height}">
+                        <pe:PropertyEditor.NameContent>
+                            <TextBlock VerticalAlignment="Center"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextFaintBrush}"
+                                       IsHitTestVisible="False"
+                                       Text="{CompiledBinding AspectRatio.Value}" />
+                        </pe:PropertyEditor.NameContent>
+                        <pe:PropertyEditor.MenuContent>
+                            <Button Classes="field-button"
+                                    AutomationProperties.Name="{x:Static lang:Strings.SwapWidthAndHeight}"
+                                    Click="SwapSize_Click"
+                                    IsEnabled="{CompiledBinding $parent[dialogs:NewDocumentFields].CanEditFormat}"
+                                    ToolTip.Tip="{x:Static lang:Strings.SwapWidthAndHeight}"
+                                    Theme="{StaticResource TransparentButton}">
+                                <icons:FluentIcon Icon="ArrowSwap" />
+                            </Button>
+                        </pe:PropertyEditor.MenuContent>
+                    </pe:Vector2Editor>
+                </DataValidationErrors>
+                <TextBlock Margin="11,4,11,0"
+                           FontSize="12"
+                           Foreground="{DynamicResource ErrorBrush}"
+                           IsVisible="{CompiledBinding SizeError.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Text="{CompiledBinding SizeError.Value}"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+            <ComboBox Classes="fps"
+                      IsEditable="True"
+                      IsEnabled="{CompiledBinding $parent[dialogs:NewDocumentFields].CanEditFormat}"
+                      ItemsSource="{CompiledBinding FrameRates}"
+                      Tag="{x:Static lang:Strings.FrameRate}"
+                      Text="{CompiledBinding FrameRate.Value, Mode=TwoWay}"
+                      Theme="{StaticResource PropertyFieldEditableComboBox}" />
+            <ComboBox x:Name="SampleRateBox"
+                      Classes="hz"
+                      IsEditable="True"
+                      IsEnabled="{CompiledBinding $parent[dialogs:NewDocumentFields].CanEditFormat}"
+                      ItemsSource="{CompiledBinding SampleRates}"
+                      Tag="{x:Static lang:Strings.SampleRate}"
+                      Text="{CompiledBinding SampleRate.Value, Mode=TwoWay}"
+                      Theme="{StaticResource PropertyFieldEditableComboBox}" />
+            <Border Theme="{StaticResource PropertyFieldBorder}">
+                <ComboBox AutomationProperties.Name="{x:Static lang:Strings.AudioChannels}"
+                          IsEnabled="{CompiledBinding $parent[dialogs:NewDocumentFields].CanEditFormat}"
+                          ItemsSource="{x:Static components:EnumIndexConverters.SpeakerLayoutNames}"
+                          SelectedIndex="{Binding ChannelLayout.Value, Mode=TwoWay, Converter={x:Static components:EnumIndexConverters.SpeakerLayouts}}"
+                          Tag="{x:Static lang:Strings.AudioChannels}"
+                          Theme="{StaticResource PropertyFieldComboBox}" />
+            </Border>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

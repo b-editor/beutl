@@ -54,6 +54,9 @@ public sealed class ReferenceExpression<T> : IReplacingExpression<T>, IReference
 
     public T Evaluate(ExpressionContext context)
     {
+        if (HasPropertyPath && PropertyLookup.TryReadStandIn(ObjectId, PropertyPath, context, out T? standInValue))
+            return standInValue!;
+
         // キャッシュの有効性チェック
         // HierarchicalRootがnullになった場合（オブジェクトがシーンから削除された場合など）、
         // または別シーンのオブジェクトを参照している場合（自シーンに同一IDのオブジェクトが追加され得る）や

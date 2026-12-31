@@ -57,7 +57,7 @@ internal static class AgentTurnChanges
             change.Count))];
 
     private static ProjectChangeValue? FromRecord(AgentSceneValue? value) => value is null ? null
-        : new(value.Text, Color.TryParse(value.Color, out Color color) ? color : null,
+        : new(value.Text, value.Color is { } text && Color.TryParse(text, out Color color) ? color : null,
             value.Seconds is { } seconds ? MediaTime.FromSeconds(seconds) : null);
 
     private static Guid? ToId(string? text) => Guid.TryParse(text, out Guid id) ? id : null;

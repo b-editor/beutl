@@ -26,4 +26,6 @@ public static class BeutlDataFormats
     public static readonly DataFormat<string> Pen = DataFormat.CreateStringApplicationFormat(KnownLibraryItemFormats.Pen);
     public static readonly DataFormat<string> LibraryItemId = DataFormat.CreateStringApplicationFormat("Beutl.LibraryItemId");
     public static readonly DataFormat<string> ObjectTemplate = DataFormat.CreateStringApplicationFormat("Beutl.ObjectTemplate");
+    // The file of a scene of the project. It is no file to move or copy, since the elements of the scene are beside it.
+    internal static readonly DataFormat<string> Scene = DataFormat.CreateStringApplicationFormat("Beutl.Scene");
 }

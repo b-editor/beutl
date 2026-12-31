@@ -56,6 +56,24 @@
   <data name="DelayEffect_WetMix" xml:space="preserve">
     <value>웻 믹스 (%)</value>
   </data>
+  <data name="ReverbEffect" xml:space="preserve">
+    <value>리버브</value>
+  </data>
+  <data name="ReverbEffect_Decay" xml:space="preserve">
+    <value>잔향 시간 (초)</value>
+  </data>
+  <data name="ReverbEffect_Size" xml:space="preserve">
+    <value>공간 크기 (%)</value>
+  </data>
+  <data name="ReverbEffect_Damping" xml:space="preserve">
+    <value>감쇠 (%)</value>
+  </data>
+  <data name="ReverbEffect_PreDelay" xml:space="preserve">
+    <value>프리 딜레이 (ms)</value>
+  </data>
+  <data name="ReverbEffect_Mix" xml:space="preserve">
+    <value>믹스 (%)</value>
+  </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>그룹</value>
   </data>
@@ -73,6 +91,27 @@
   </data>
   <data name="Equalizer_FilterType" xml:space="preserve">
     <value>필터 유형</value>
+  </data>
+  <data name="BiQuadFilterType_LowPass" xml:space="preserve">
+    <value>로우패스</value>
+  </data>
+  <data name="BiQuadFilterType_HighPass" xml:space="preserve">
+    <value>하이패스</value>
+  </data>
+  <data name="BiQuadFilterType_BandPass" xml:space="preserve">
+    <value>밴드패스</value>
+  </data>
+  <data name="BiQuadFilterType_Notch" xml:space="preserve">
+    <value>노치</value>
+  </data>
+  <data name="BiQuadFilterType_Peak" xml:space="preserve">
+    <value>피크</value>
+  </data>
+  <data name="BiQuadFilterType_LowShelf" xml:space="preserve">
+    <value>로우 셸프</value>
+  </data>
+  <data name="BiQuadFilterType_HighShelf" xml:space="preserve">
+    <value>하이 셸프</value>
   </data>
   <data name="Equalizer_Frequency" xml:space="preserve">
     <value>주파수 (Hz)</value>
@@ -328,6 +367,9 @@
   </data>
   <data name="DelayEffect_LibraryDescription" xml:space="preserve">
     <value>설정한 시간 간격으로 소리를 반복합니다 (에코, 오디오 딜레이 / echo, audio delay).</value>
+  </data>
+  <data name="ReverbEffect_LibraryDescription" xml:space="preserve">
+    <value>방이나 홀에서 반사되는 소리를 더합니다 (리버브, 잔향, 방, 홀, 공간감 / reverb, reverberation, room, hall, ambience).</value>
   </data>
   <data name="EqualizerEffect_LibraryDescription" xml:space="preserve">
     <value>주파수 대역별로 레벨을 높이거나 낮춥니다 (EQ, 그래픽 이퀄라이저, 톤 조절 / EQ, graphic equalizer, tone control).</value>

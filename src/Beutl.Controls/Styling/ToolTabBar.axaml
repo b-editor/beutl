@@ -11,7 +11,7 @@
     <ControlTheme x:Key="{x:Type local:ToolTabBar}" TargetType="local:ToolTabBar">
         <Setter Property="MinHeight" Value="{DynamicResource ToolTabBarMinHeight}" />
         <Setter Property="Padding" Value="{DynamicResource ToolTabBarPadding}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
         <Setter Property="BorderThickness" Value="{DynamicResource ToolTabBarBorderThickness}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -38,6 +38,23 @@
         <Setter Property="Padding" Value="{DynamicResource ToolTabBarIconButtonPadding}" />
     </ControlTheme>
 
+    <!--  A box in the bar, as high as its buttons. Like them it has no fill until the pointer is on it or it is edited.  -->
+    <ControlTheme x:Key="ToolTabBarTextBoxTheme"
+                  BasedOn="{StaticResource {x:Type TextBox}}"
+                  TargetType="TextBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="10,0,6,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+
+        <Style Selector="^:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
+        </Style>
+    </ControlTheme>
+
     <ControlTheme x:Key="ToolTabVisibilityToggleButtonTheme"
                   BasedOn="{StaticResource VisibilityToggleButtonStyle}"
                   TargetType="ToggleButton">
@@ -57,7 +74,7 @@
                   BasedOn="{StaticResource ExpanderToggleButtonDownTheme}"
                   TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
         <Setter Property="BorderThickness" Value="{DynamicResource ToolTabBarBorderThickness}" />
         <Setter Property="Padding" Value="{DynamicResource ToolTabBarPadding}" />
         <Setter Property="CornerRadius" Value="0" />

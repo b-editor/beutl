@@ -138,9 +138,9 @@ public partial class BitmapView : Avalonia.Controls.Control
     /// the surface is 8-bit while frames are linear RgbaF16, and this path never passes through
     /// <see cref="BtlBitmap.Convert"/>, so without it gradients band on screen.
     /// </summary>
-    internal static SKPaint CreatePreviewPaint(SKColorFilter? colorFilter)
+    internal static SKPaint CreatePreviewPaint(SKColorFilter? colorFilter, float opacity = 1)
     {
-        return new SKPaint { ColorFilter = colorFilter, IsDither = true };
+        return new SKPaint { ColorFilter = colorFilter, IsDither = true, ColorF = new SKColorF(0, 0, 0, opacity) };
     }
 
     private sealed class BitmapDrawOperation(
@@ -184,8 +184,9 @@ public partial class BitmapView : Avalonia.Controls.Control
 
                 // A recording canvas, such as that of the HDR overlay's copy, reads the pixels after this returns.
                 using SKImage? image = BtlBitmap.CreateImageHoldingReference(bitmap);
+                // The canvas does not know the opacity of the controls around it.
                 PreviewFrameRenderer.Draw(canvas, image, sourceRect, destRect,
-                    interpolationMode, tmOperator, tmExposure);
+                    interpolationMode, tmOperator, tmExposure, (float)lease.CurrentOpacity);
             }
             finally
             {

@@ -195,6 +195,7 @@ public class ContextCommandManagerTests
             new OtherViewExtension<int>(), new OtherViewExtension<long>(), new OtherViewExtension<string>(),
             new OtherViewExtension<double>(), new OtherViewExtension<decimal>(), new OtherViewExtension<Guid>(),
         ];
+        // How long the two run beside each other.
         using var listing = new CancellationTokenSource(TimeSpan.FromSeconds(1));
         Task registering = Task.Run(() =>
         {
@@ -207,7 +208,7 @@ public class ContextCommandManagerTests
 
         while (!listing.IsCancellationRequested)
         {
-            Assert.That(manager.GetDefinitions().ToArray(), Has.Some.Matches<ContextCommandEntry>(e => e.Definition.Id == CommandId));
+            Assert.That(manager.GetDefinitions().ToArray(), Has.Some.Matches<ContextCommandEntry>(e => e!.Definition.Id == CommandId));
             Assert.That(manager.GetDefinitions<TestViewExtension>().ToArray(), Has.Length.EqualTo(1));
         }
 

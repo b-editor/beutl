@@ -145,18 +145,7 @@ public sealed class ToolTabReloadSwapTests
         return (new WeakReference(context), tool.Id, dock.VisibleDockables!.IndexOf(tool));
     }
 
-    private static async Task<bool> IsCollectedAsync(WeakReference reference)
-    {
-        for (int i = 0; reference.IsAlive && i < 10; i++)
-        {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            await Task.Delay(50);
-            HeadlessTestHelpers.Settle();
-        }
-
-        return !reference.IsAlive;
-    }
+    private static Task<bool> IsCollectedAsync(WeakReference reference) => ClosedToolTabReleaseTests.IsCollectedAsync(reference);
 
     private sealed class SwapProbeContext(SwapProbeExtension extension) : IToolContext
     {

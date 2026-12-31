@@ -18,16 +18,16 @@
             <Setter Property="Width" Value="8" />
             <Setter Property="Height" Value="8" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Fill" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource TextFaintBrush}" />
         </Style>
         <Style Selector="StackPanel.state.good > Ellipse">
-            <Setter Property="Fill" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
         </Style>
         <Style Selector="StackPanel.state.outdated > Ellipse">
-            <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
         </Style>
         <Style Selector="StackPanel.state.failed > Ellipse">
-            <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Fill" Value="{DynamicResource ErrorBrush}" />
         </Style>
         <!--  A row opens by itself when it has something to say, so there is nothing to open it with.  -->
         <Style Selector="ctrls|OptionsDisplayItem.self-opened /template/ icons|FluentIcon#Chevron">
@@ -47,7 +47,7 @@
                     <StackPanel Spacing="2">
                         <TextBlock Text="{Binding Installation.Name}" />
                         <TextBlock FontSize="12"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                    Text="{Binding Display.Value.Detail}"
                                    TextTrimming="CharacterEllipsis"
                                    TextWrapping="NoWrap"
@@ -157,7 +157,7 @@
                             IsVisible="{Binding AllAction.Value, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <StackPanel VerticalAlignment="Center" Spacing="2">
                         <TextBlock Text="{Binding Title}" Theme="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                    IsVisible="{Binding Description, Converter={x:Static ObjectConverters.IsNotNull}}"
                                    Text="{Binding Description}"
                                    TextWrapping="Wrap"
@@ -191,7 +191,7 @@
                 </ItemsControl>
                 <TextBlock Margin="0,12,29,0"
                            HorizontalAlignment="Right"
-                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
                            IsVisible="{Binding Total.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                            Text="{Binding Total.Value}"
                            Theme="{StaticResource CaptionTextBlockStyle}" />

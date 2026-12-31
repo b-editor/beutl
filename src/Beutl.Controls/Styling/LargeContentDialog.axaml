@@ -169,6 +169,10 @@
             </Style.Animations>
         </Style>
 
+        <Style Selector="^[FitsContentHeight=True] /template/ Border#BackgroundElement">
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
         <Style Selector="^:nosmokelayer /template/ Panel#LayoutRoot">
             <Setter Property="Background" Value="{x:Null}" />
         </Style>

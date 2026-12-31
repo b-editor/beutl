@@ -276,16 +276,16 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
         return new AgentComposerTypography(typeface, FontSize, FontFeatures)
         {
             Foreground = Foreground,
-            Muted = ResolveBrush("TextFillColorSecondaryBrush", Color.FromRgb(140, 140, 140)),
-            Link = ResolveBrush("AccentTextFillColorPrimaryBrush", Color.FromRgb(0, 120, 212)),
+            Muted = ResolveBrush("TextSecondaryBrush", Color.FromRgb(140, 140, 140)),
+            Link = ResolveBrush("AccentTextBrush", Color.FromRgb(0, 120, 212)),
             SelectionForeground = ShowSelectionHighlight ? SelectionForegroundBrush : null,
-            TaskBorder = ResolveBrush("DividerStrokeColorDefaultBrush", Color.FromArgb(48, 128, 128, 128)),
+            TaskBorder = ResolveBrush("LineDividerBrush", Color.FromArgb(48, 128, 128, 128)),
             // The timeline's task boxes keep LiveMarkdown's colors: a DodgerBlue box with a check in the text color.
             TaskCheckedFill = Brushes.DodgerBlue,
-            TaskCheckMark = ResolveBrush("TextFillColorPrimaryBrush", Colors.White),
-            TableBackground = ResolveBrush("ControlFillColorDefaultBrush", Color.FromArgb(16, 128, 128, 128)),
-            TableBorder = ResolveBrush("DividerStrokeColorDefaultBrush", Color.FromArgb(48, 128, 128, 128)),
-            CodeChip = ResolveBrush("SubtleFillColorSecondaryBrush", Color.FromArgb(24, 128, 128, 128)),
+            TaskCheckMark = ResolveBrush("TextPrimaryBrush", Colors.White),
+            TableBackground = ResolveBrush("BlockFillBrush", Color.FromArgb(16, 128, 128, 128)),
+            TableBorder = ResolveBrush("LineDividerBrush", Color.FromArgb(48, 128, 128, 128)),
+            CodeChip = ResolveBrush("BlockFillBrush", Color.FromArgb(24, 128, 128, 128)),
         };
     }
 

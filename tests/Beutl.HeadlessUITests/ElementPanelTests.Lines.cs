@@ -17,6 +17,7 @@ using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Engine;
 using Beutl.Extensibility;
+using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
@@ -80,6 +81,10 @@ public sealed partial class ElementPanelTests
         yield return Object("pins of a puppet", () => new RectShape
         {
             FilterEffect = { Value = new Puppet { Pins = { new PuppetPin(), new PuppetPin() } } },
+        });
+        yield return Object("a picture", () => new SourceImage
+        {
+            FilterEffect = { Value = new FilterEffectGroup { Children = { new DropShadow() } } },
         });
         yield return Object("effects of a sound", () => new SourceSound
         {
@@ -193,13 +198,16 @@ public sealed partial class ElementPanelTests
         Animate(shape.Width, (0, 10), (1, 60), (2, 90));
         HeadlessTestHelpers.Render(3);
         var heavy = new List<string>();
+        var headButtons = new List<Thickness>();
         Assert.Multiple(() =>
         {
             Assert.That(new[] { Room<PenField>(), Room<OriginButton>(), Room<MovementButton>() }, Is.All.EqualTo(new Thickness(Edge)));
+            Assert.That(headButtons.Select(room => (room.Top, room.Right)), Is.EqualTo(new[] { (6d, 6d) }),
+                "The button in the head of a stroke is where the close button of other windows is.");
             Assert.That(heavy, Is.Empty, "Every text has the same weight.");
         });
 
-        // What the window that opener opens leaves around everything in it.
+        // What the window that opener opens leaves around everything in it but the button in its head.
         Thickness Room<T>() where T : Control
         {
             T opener = panel.View.GetVisualDescendants().OfType<T>().First(control => control.IsEffectivelyVisible);
@@ -208,14 +216,21 @@ public sealed partial class ElementPanelTests
             FlyoutPresenter window = panel.Window.GetVisualDescendants().OfType<FlyoutPresenter>().Single();
             heavy.AddRange(HeavyTexts(window));
             Rect inside = new Rect(window.Bounds.Size).Deflate(window.BorderThickness);
-            Rect[] parts = [.. window.GetVisualDescendants().OfType<Control>()
-                .Where(control => control is Button or Border { Name: "FieldBorder" }
+            object? headTheme = window.FindResource("PopupHeadButton");
+            ILookup<bool, Rect> parts = window.GetVisualDescendants().OfType<Control>()
+                .Where(control => control is Button or Avalonia.Controls.TextBlock or Border { Name: "FieldBorder" }
                     && control.IsEffectivelyVisible && control.FindAncestorOfType<ScrollBar>() is null)
-                .Select(control => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(window)!.Value))];
-            Rect all = parts.Aggregate((one, other) => one.Union(other));
+                .ToLookup(
+                    control => control is Button && control.Theme == headTheme,
+                    control => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(window)!.Value));
+            Rect all = parts[false].Aggregate((one, other) => one.Union(other));
+            headButtons.AddRange(parts[true].Select(RoomAround));
             panel.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             HeadlessTestHelpers.Render(4);
-            return new Thickness(all.Left - inside.Left, all.Top - inside.Top, inside.Right - all.Right, inside.Bottom - all.Bottom);
+            return RoomAround(all);
+
+            Thickness RoomAround(Rect part)
+                => new(part.Left - inside.Left, part.Top - inside.Top, inside.Right - part.Right, inside.Bottom - part.Bottom);
         }
     }
 
@@ -255,8 +270,11 @@ public sealed partial class ElementPanelTests
                 HeadlessTestHelpers.Render(2);
                 double shown = Luminance(name.Foreground);
                 double secondary = Luminance(Text("Secondary"));
+                double primary = Luminance(Text("Primary"));
                 if (theme == ThemeVariant.Dark)
-                    Assert.That(shown, Is.GreaterThan(secondary + 10).And.LessThan(Luminance(Text("Primary")) - 10), "Values stay the strongest.");
+                    Assert.That(shown, Is.GreaterThan(secondary + 10).And.LessThan(primary - 10), "Values stay the strongest.");
+                else if (theme == ThemeVariant.Light)
+                    Assert.That(shown, Is.LessThan(secondary - 10).And.GreaterThan(primary + 10), "Values stay the strongest.");
                 else
                     Assert.That(shown, Is.EqualTo(secondary), $"{theme}");
 
@@ -374,11 +392,11 @@ public sealed partial class ElementPanelTests
                 double first = X(control, shown.start);
                 double last = X(control, shown.end);
                 // A title starts at the edge of the fields, a text in one at its inset, behind a grip or an arrow, or behind both, and
-                // the name of the element behind its tile. Values end at the other edge, or before an icon.
-                if (!IsAt(first, from, 0, Inset, 27, 28, 43) && !IsAt(last, ends, -12.5, -34.5))
+                // the name of the element behind its tile. Values end at the other edge, or before an icon or two.
+                if (!IsAt(first, from, 0, Inset, 27, 28, 43) && !IsAt(last, ends, -12.5, -34.5, -62.5))
                     off.Add($"{(control as Avalonia.Controls.TextBlock)?.Text ?? ((TextPresenter)control).Text} {first:0.#}..{last:0.#}");
             }
-            else if (control is FluentIcon or OriginGlyph or Border { Name: "Swatch" or "swatch" })
+            else if (control is FluentIcon or OriginGlyph or Border { Name: "Swatch" or "swatch" or "Box" })
             {
                 double middle = X(control, control.Bounds.Width / 2);
                 // A grip or an arrow, the first of a row of icons, and the arrow after a grip; and the icons and colors that end a
@@ -397,12 +415,13 @@ public sealed partial class ElementPanelTests
             => edges.Any(edge => offsets.Any(offset => Math.Abs(edge + offset - x) <= 0.61));
     }
 
-    // The tile of the head, the text in the middle of a button, one of several choices, the numbers of a field with more than one,
-    // which have tests of their own, and a number whose unit ends the line.
+    // The tile of the head, the text in the middle of a button, one of several choices, the words of a switch before its last, the
+    // numbers of a field with more than one, which have tests of their own, and a number whose unit ends the line.
     private static bool HasPlaceOfItsOwn(Control control)
         => control.Name == "tileIcon"
            || control.FindAncestorOfType<Button>() is { Name: "ungroupButton" }
            || control.FindAncestorOfType<RadioButton>() is not null
+           || control.FindAncestorOfType<TabStripItem>() is { Tag: not FrameFit.None }
            || control is TextPresenter && control.FindAncestorOfType<PropertyEditor>()?.UnitSymbol is not null
            || control.FindAncestorOfType<VectorEditorBase>() is { IsUniformValue: false } && control.Name != "PART_HeaderTextBlock";
 

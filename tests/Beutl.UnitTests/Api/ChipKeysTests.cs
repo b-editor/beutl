@@ -154,7 +154,7 @@ public class ChipKeysTests
 
             await cancellation.CancelAsync();
 
-            await Assert.CatchAsync<OperationCanceledException>(() => proof.WaitAsync(TimeSpan.FromSeconds(10)));
+            await Assert.CatchAsync<OperationCanceledException>(() => proof.WaitAsync(TestLimits.Hang));
         }
         finally
         {

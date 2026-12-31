@@ -72,9 +72,10 @@ public sealed class AgentTabEditorActionsTests
 
             Assert.That(editor.FindToolTab<AgentTabViewModel>(), Is.Null);
             TestShell.Editor.AgentWorkspaceHost = null;
-            var (unavailableMenu, unavailableItem) = OpenMenu(openingClip, AgentStrings.SendToAgent);
-            Assert.That(unavailableItem.IsEnabled, Is.False);
-            unavailableMenu.Hide();
+            FAMenuFlyout menuWithoutAgent = OpenMenu(openingClip);
+            Assert.That(menuWithoutAgent.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
+                Is.Not.Empty.And.Not.Contain(AgentStrings.SendToAgent));
+            menuWithoutAgent.Hide();
             TestShell.Editor.AgentWorkspaceHost = workspace.Host;
 
             ClickMenu(openingClip, AgentStrings.SendToAgent);
@@ -102,10 +103,14 @@ public sealed class AgentTabEditorActionsTests
             fileBrowser.ViewMode.Value = FileBrowserViewMode.List;
             fileBrowser.RootPath.Value = root;
             await HeadlessTestHelpers.WaitUntilAsync(() => FileRow(window, file) is not null && FileRow(window, folder) is not null);
-            var (directoryMenu, directoryItem) = OpenMenu(FileRow(window, folder)!, AgentStrings.SendToAgent);
-            Assert.That(directoryItem.IsVisible, Is.False);
+            FileBrowserTabView files = Visible<FileBrowserTabView>(window).Single();
+            FAMenuFlyout directoryMenu = files.OpenMenu(FileRow(window, folder)!);
+            Assert.That(directoryMenu.Items.OfType<FAMenuFlyoutItem>().Any(item => item.Text == AgentStrings.SendToAgent), Is.False);
             directoryMenu.Hide();
-            ClickMenu(FileRow(window, file)!, AgentStrings.SendToAgent);
+            HeadlessTestHelpers.Render(3);
+            FAMenuFlyoutItem send = files.OpenMenu(FileRow(window, file)!).Items.OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Text == AgentStrings.SendToAgent);
+            HeadlessTestHelpers.Click(send, move: true, ticks: 3);
             await WaitForComposerAsync(window, editor, vm => vm.Attachments.Count == 1 && vm.Attachments[0].Path == file);
 
             var player = Visible<PlayerView>(window).Single();
@@ -353,15 +358,20 @@ public sealed class AgentTabEditorActionsTests
     private static ElementView? ClipView(Visual root, Element element) => Visible<ElementView>(root)
         .SingleOrDefault(view => ReferenceEquals((view.DataContext as ElementViewModel)?.Model, element));
 
-    private static Border? FileRow(Window window, string path) => Visible<FileBrowserTabView>(window)
-        .SelectMany(Visible<Border>).SingleOrDefault(border => border.Classes.Contains("file-item")
-            && border.DataContext is FileSystemItemViewModel item && item.FullPath == path);
+    private static FileEntryControl? FileRow(Window window, string path) => Visible<FileBrowserTabView>(window)
+        .SelectMany(Visible<FileEntryControl>).SingleOrDefault(entry => !entry.Classes.Contains("place") && entry.Item?.FullPath == path);
 
-    private static (FAMenuFlyout Menu, FAMenuFlyoutItem Item) OpenMenu(Control control, string label)
+    private static FAMenuFlyout OpenMenu(Control control)
     {
         var menu = (FAMenuFlyout)control.ContextFlyout!;
         HeadlessTestHelpers.Click(control, button: MouseButton.Right, move: true, ticks: 3);
         Assert.That(menu.IsOpen, Is.True, $"The {control.Name} context menu did not open.");
+        return menu;
+    }
+
+    private static (FAMenuFlyout Menu, FAMenuFlyoutItem Item) OpenMenu(Control control, string label)
+    {
+        FAMenuFlyout menu = OpenMenu(control);
         return (menu, menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == label));
     }
 

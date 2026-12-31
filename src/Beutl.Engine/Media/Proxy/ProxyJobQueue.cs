@@ -297,10 +297,23 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
             snapshot = [.. _items.Where(static i => !IsTerminal(i.Job.Status))];
         }
 
+        // A callback on the token of one job can throw. The others are canceled all the same, each by itself: a running job
+        // ends only after its own callbacks have finished.
+        List<Exception>? failures = null;
         foreach (WorkItem item in snapshot)
         {
-            CancelItem(item);
+            try
+            {
+                CancelItem(item);
+            }
+            catch (Exception ex)
+            {
+                (failures ??= []).Add(ex);
+            }
         }
+
+        if (failures != null)
+            throw new AggregateException(failures).Flatten();
     }
 
     public async ValueTask DisposeAsync()
@@ -309,9 +322,25 @@ public sealed partial class ProxyJobQueue : IProxyJobQueue
             return;
 
         _disposed = true;
-        CancelAll();
-        _channel.Writer.TryComplete();
-        _disposeCts.Cancel();
+        // Each step runs even when a callback on the token of a job throws: without the end of the channel, the drain loop
+        // would go on for ever.
+        try
+        {
+            CancelAll();
+        }
+        finally
+        {
+            // Canceled before the channel ends: an EnqueueAsync that passed the check of _disposed either adds its item in
+            // time for the drain loop to retire it, or finds its token canceled and retires it itself.
+            try
+            {
+                _disposeCts.Cancel();
+            }
+            finally
+            {
+                _channel.Writer.TryComplete();
+            }
+        }
 
         try
         {

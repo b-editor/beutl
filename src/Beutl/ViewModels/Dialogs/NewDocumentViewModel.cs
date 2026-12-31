@@ -9,6 +9,7 @@ namespace Beutl.ViewModels.Dialogs;
 // The new project and new scene dialogs ask for the same name, folder and format.
 public abstract class NewDocumentViewModel
 {
+    private static readonly IReadOnlyList<int> s_sampleRates = [44100, 48000, 96000];
     private static readonly ILogger s_logger = Log.CreateLogger<NewDocumentViewModel>();
     private readonly Func<string, bool> _directoryExists;
     // What the disk answered about the name and location it was last asked about; null until it answers about the
@@ -19,6 +20,7 @@ public abstract class NewDocumentViewModel
     // user changed the name.
     private string? _firstNameBase;
     private bool _proposingName;
+    private bool _creating;
 
     private protected NewDocumentViewModel(
         string initialLocation, string baseName, Func<string, bool>? directoryExists = null)
@@ -33,9 +35,29 @@ public abstract class NewDocumentViewModel
         FrameRate.SetValidateNotifyError(FrameRateText.Validate);
         SampleRate.SetValidateNotifyError(NewDocumentValidation.ValidatePositive);
 
-        CanCreate = Name.CombineLatest(Location, Size, FrameRate, SampleRate, _answer,
-                (name, location, size, framerate, samplerate, answer) =>
+        // The size editor takes the width and the height apart, while CanCreate reads Size. Each follows the other; the
+        // second update of a change sets the value it already has.
+        Width.CombineLatest(Height, (width, height) => new PixelSize(width, height))
+            .Subscribe(size => Size.Value = size);
+        Size.Subscribe(size =>
+        {
+            Width.Value = size.Width;
+            Height.Value = size.Height;
+        });
+
+        SizeError = Size.Select(NewDocumentValidation.ValidateSize)
+            .ToReadOnlyReactivePropertySlim();
+        AspectRatio = Width.CombineLatest(Height, AspectRatioText.Format)
+            .ToReadOnlyReactivePropertySlim(string.Empty);
+        Destination = Location.CombineLatest(Name, (location, name) => string.Format(
+                Strings.CreateNewProject_Destination,
+                Path.Combine(location ?? string.Empty, name ?? string.Empty) + Path.DirectorySeparatorChar))
+            .ToReadOnlyReactivePropertySlim(string.Empty);
+
+        CanCreate = Name.CombineLatest(Location, Size, FrameRate, SampleRate, HasUnreadableText, _answer,
+                (name, location, size, framerate, samplerate, unreadable, answer) =>
                     answer is { Exists: false } && answer.IsAbout(name, location)
+                    && !unreadable
                     && NewDocumentValidation.ValidateSize(size) is null
                     && FrameRateText.Parse(framerate) is { Numerator: > 0, Denominator: > 0 }
                     && samplerate > 0)
@@ -49,6 +71,20 @@ public abstract class NewDocumentViewModel
 
     public ReactiveProperty<PixelSize> Size { get; } = new(new PixelSize(1920, 1080));
 
+    /// <summary>Gets the width the size editor shows, which <see cref="Size"/> follows.</summary>
+    public ReactiveProperty<int> Width { get; } = new(1920);
+
+    /// <summary>Gets the height the size editor shows, which <see cref="Size"/> follows.</summary>
+    public ReactiveProperty<int> Height { get; } = new(1080);
+
+    /// <summary>
+    /// Gets what is wrong with the size, or null. The size editor shows only a text that is no number as an error.
+    /// </summary>
+    public ReadOnlyReactivePropertySlim<string?> SizeError { get; }
+
+    /// <summary>Gets the shape of the frame, such as 16:9.</summary>
+    public ReadOnlyReactivePropertySlim<string> AspectRatio { get; }
+
     // A rate from FrameRates or another, such as 12 or 30000/1001.
     public ReactiveProperty<string> FrameRate { get; } = new("30");
 
@@ -56,11 +92,19 @@ public abstract class NewDocumentViewModel
 
     public ReactiveProperty<int> SampleRate { get; } = new(44100);
 
+    public IReadOnlyList<int> SampleRates => s_sampleRates;
+
+    // Whether the size or the sample rate shows a text that is no number, and so not the value it has here. The fields set it.
+    internal ReactivePropertySlim<bool> HasUnreadableText { get; } = new();
+
     public ReactiveProperty<SpeakerLayout> ChannelLayout { get; } = new(SpeakerLayout.Stereo);
 
     public ReactiveProperty<string> Name { get; } = new();
 
     public ReactiveProperty<string> Location { get; } = new();
+
+    /// <summary>Gets the folder the document is created in, as the dialog shows it under the location.</summary>
+    public ReadOnlyReactivePropertySlim<string> Destination { get; }
 
     public ReadOnlyReactivePropertySlim<bool> CanCreate { get; }
 
@@ -71,6 +115,23 @@ public abstract class NewDocumentViewModel
 
     // Raised after the first free name has replaced the proposed one, with the one it replaced.
     internal event Action<string>? ProposedNameReplaced;
+
+    // Creates the document, unless it cannot be or the dialog has done so already. Enter reaches a dialog with its button
+    // disabled too, and once more while it closes.
+    internal bool TryCreate()
+    {
+        if (_creating || !CanCreate.Value)
+            return false;
+
+        _creating = true;
+        Create.Execute();
+        return true;
+    }
+
+    public void SwapSize()
+    {
+        (Width.Value, Height.Value) = (Height.Value, Width.Value);
+    }
 
     // The name itself, then whether the disk has found a folder that has it already.
     private string? ValidateName(string name)

@@ -122,38 +122,22 @@ public class TimelineTabViewModelShortcutTests
         Assert.That(target, Is.Null);
     }
 
-    [Test]
-    public void FindGapNavigationTarget_Forward_CurrentBeforeSceneStart_FindsFirstInRangeGap()
+    [TestCase(11, 2, 15, 14)]
+    [TestCase(9, 1, 14, 12)] // The gap touches the start of the scene
+    public void FindGapNavigationTarget_Forward_CurrentBeforeSceneStart_FindsFirstInRangeGap(
+        int firstStart, int firstLength, int secondStart, int expected)
     {
         using var harness = new SceneHistoryHarness(
             "beutl_timeline_gap_nav",
             start: MediaTime.FromSeconds(10),
             duration: MediaTime.FromSeconds(20));
-        harness.AddElement(MediaTime.FromSeconds(11), MediaTime.FromSeconds(2));
-        harness.AddElement(MediaTime.FromSeconds(15), MediaTime.FromSeconds(2));
+        harness.AddElement(MediaTime.FromSeconds(firstStart), MediaTime.FromSeconds(firstLength));
+        harness.AddElement(MediaTime.FromSeconds(secondStart), MediaTime.FromSeconds(2));
 
         MediaTime? target = TimelineTabViewModel.FindGapNavigationTarget(
             harness.Scene, MediaTime.Zero, forward: true)?.Target;
 
-        Assert.That(target, Is.EqualTo(MediaTime.FromSeconds(14)));
-    }
-
-    [Test]
-    public void FindGapNavigationTarget_Forward_CurrentBeforeSceneStart_ReturnsBoundaryTouchingGap()
-    {
-        using var harness = new SceneHistoryHarness(
-            "beutl_timeline_gap_nav",
-            start: MediaTime.FromSeconds(10),
-            duration: MediaTime.FromSeconds(20));
-        // Ends exactly at the scene start, so the gap [10s, 14s] begins on the boundary. It lies
-        // wholly in range, so navigating forward from before the scene must land on it.
-        harness.AddElement(MediaTime.FromSeconds(9), MediaTime.FromSeconds(1));
-        harness.AddElement(MediaTime.FromSeconds(14), MediaTime.FromSeconds(2));
-
-        MediaTime? target = TimelineTabViewModel.FindGapNavigationTarget(
-            harness.Scene, MediaTime.Zero, forward: true)?.Target;
-
-        Assert.That(target, Is.EqualTo(MediaTime.FromSeconds(12)));
+        Assert.That(target, Is.EqualTo(MediaTime.FromSeconds(expected)));
     }
 
     [Test]

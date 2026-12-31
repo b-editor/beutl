@@ -110,6 +110,23 @@ public class TimelineFitTests
     }
 
     [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task SmartMagnify_fits_the_scene(bool ruler)
+    {
+        using var host = await TimelineTestHost.CreateAsync("smart-fit", MediaTime.FromSeconds(30));
+        host.Model.Options.Value = host.Model.Options.Value with { Scale = 2, Offset = new Vector2(300, 0) };
+        HeadlessTestHelpers.Render();
+        for (int i = 0; i < 2; i++)
+        {
+            SmartMagnify.Raise(ruler ? host.RulerBar : host.Content);
+            await RenderUntilFittedAsync(host, Range(0, 30));
+            Assert.That(InView(host, 0), Is.Zero);
+            Assert.That(InView(host, 30), Is.EqualTo(host.Content.Viewport.Width - Margin).Within(0.5));
+        }
+    }
+
+    [AvaloniaTest]
     [TestCase(0d)]
     [TestCase(10d)]
     public async Task Fit_all_fits_the_scene_and_keeps_the_layers_in_view(double start)
@@ -243,6 +260,11 @@ public class TimelineFitTests
         HeadlessTestHelpers.Render(3);
         HeadlessCapture.SaveIfRequested(menu, nameof(TimelineFitTests), "zoom-menu");
         FAMenuFlyoutItem reset = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == "100%");
+        // The keys of this machine: a Mac has others than the test platform.
+        KeyGesture? resetGesture = GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), "timeline.resetZoom");
+        // The menu takes its key from the same lookup, so say once which key that is.
+        Assert.That(resetGesture, Is.Not.Null.And.EqualTo(
+            new KeyGesture(Key.D0, OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)));
 
         Assert.Multiple(() =>
         {
@@ -257,7 +279,7 @@ public class TimelineFitTests
             Assert.That(fitSelection.Text, Is.EqualTo(Strings.GraphFitSelection));
             Assert.That(fitSelection.InputGesture, Is.EqualTo(KeyGesture.Parse("Shift+F")));
             Assert.That(fitSelection.IsEffectivelyEnabled, Is.False, "Nothing is selected.");
-            Assert.That(reset.InputGesture, Is.EqualTo(new KeyGesture(Key.D0, KeyGestureHelper.GetCommandModifier())));
+            Assert.That(reset.InputGesture, Is.EqualTo(resetGesture));
         });
     }
 

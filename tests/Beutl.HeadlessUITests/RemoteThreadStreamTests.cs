@@ -3,6 +3,8 @@ using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using Avalonia.Headless.NUnit;
 using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab;
+using Beutl.Extensibility;
 using Beutl.RemoteControl;
 using Beutl.Services;
 
@@ -23,6 +25,103 @@ public sealed class RemoteThreadStreamTests
     public void TearDown()
     {
         if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+    }
+
+    [AvaloniaTest]
+    public async Task A_session_without_threads_background_gets_neither_event_at_the_start_nor_live()
+    {
+        await using var harness = await Harness.StartAsync(_directory, threadBatchDelay: TimeSpan.FromHours(1));
+        var thread = await harness.CreateThreadAsync();
+        harness.Bridge.Script = (request, _) =>
+        {
+            harness.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Done", "m"));
+            return Task.CompletedTask;
+        };
+        await harness.RunTurnAsync(thread.Id, "First");
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        harness.Bridge.Emit(new AgentBackgroundWorkChanged(thread.Id, null, now,
+            [new AgentBackgroundCall(Guid.NewGuid(), "render")], WaitsForTurn: false));
+        harness.Bridge.Emit(new AgentNextMessagePredicted(thread.Id, null, now, "Play it"));
+        Assert.That(await TestLimits.UntilAsync(() =>
+            harness.Runtime.GetBackgroundWork(thread.Id) is not null && harness.Runtime.GetPredictedMessage(thread.Id) == "Play it"), Is.True);
+
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        RemoteThreadEvents snapshot = await harness.NextEventsAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(snapshot.Replace, Is.True);
+            Assert.That(Types(snapshot.Events), Is.EqualTo(new[] { "turnStarted", "userMessage", "assistantMessageCompleted", "turnCompleted" }));
+        });
+
+        var live = new List<RemoteTimelineEntry>();
+        harness.Bridge.Emit(new AgentErrorNotice(thread.Id, null, now, "Before"));
+        harness.Bridge.Emit(new AgentAssistantTextDelta(thread.Id, null, now, "A", "m1"));
+        harness.Bridge.Emit(new AgentBackgroundWorkChanged(thread.Id, null, now, [], WaitsForTurn: false));
+        harness.Bridge.Emit(new AgentNextMessagePredicted(thread.Id, null, now, "Later"));
+        harness.Bridge.Emit(new AgentAssistantTextDelta(thread.Id, null, now, "B", "m1"));
+        harness.Bridge.Emit(new AgentErrorNotice(thread.Id, null, now, "After"));
+        while (live.Count(entry => Type(entry) == "errorNotice") < 2 || live.All(entry => Type(entry) != "assistantTextDelta"))
+        {
+            RemoteThreadEvents events = await harness.NextEventsAsync();
+            foreach (RemoteTimelineEntry entry in events.Events)
+            {
+                string? type = Type(entry);
+                Assert.That(type, Is.Not.EqualTo("backgroundWorkChanged").And.Not.EqualTo("nextMessagePredicted"));
+                live.Add(entry);
+            }
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(live.Where(entry => Type(entry) == "errorNotice")
+                .Select(entry => entry.Event.GetProperty("message").GetString()), Is.EqualTo(new[] { "Before", "After" }));
+            IEnumerable<RemoteTimelineEntry> deltas = live.Where(entry => Type(entry) == "assistantTextDelta");
+            Assert.That(deltas, Is.Not.Empty);
+            Assert.That(string.Concat(deltas.Select(entry => entry.Event.GetProperty("text").GetString())), Is.EqualTo("AB"),
+                "the dropped events do not split the text in order");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_linked_computer_with_threads_background_gets_the_present_state_after_the_stored_part_once()
+    {
+        await using var harness = await Harness.StartAsync(_directory, isComputer: true);
+        await harness.ReconnectAsync(background: true);
+        var thread = await harness.CreateThreadAsync();
+        harness.Bridge.Script = (request, _) =>
+        {
+            harness.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Done", "m"));
+            return Task.CompletedTask;
+        };
+        await harness.RunTurnAsync(thread.Id, "First");
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        harness.Bridge.Emit(new AgentBackgroundWorkChanged(thread.Id, null, now,
+            [new AgentBackgroundCall(Guid.NewGuid(), "render")], WaitsForTurn: true));
+        harness.Bridge.Emit(new AgentNextMessagePredicted(thread.Id, null, now, "Play it"));
+        Assert.That(await TestLimits.UntilAsync(() =>
+            harness.Runtime.GetBackgroundWork(thread.Id) is not null && harness.Runtime.GetPredictedMessage(thread.Id) == "Play it"), Is.True);
+
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        var notifications = new List<RemoteThreadEvents>();
+        while (notifications.SelectMany(events => events.Events).All(entry => Type(entry) != "nextMessagePredicted"))
+            notifications.Add(await harness.NextEventsAsync());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications[0].Replace, Is.True);
+            Assert.That(Types(notifications.SelectMany(events => events.Events)), Is.EqualTo(new[]
+            {
+                "turnStarted", "userMessage", "assistantMessageCompleted", "turnCompleted", "backgroundWorkChanged", "nextMessagePredicted"
+            }));
+            Assert.That(notifications.SelectMany(events => events.Events).Count(entry => Type(entry) == "backgroundWorkChanged"), Is.EqualTo(1));
+            Assert.That(notifications.SelectMany(events => events.Events).Count(entry => Type(entry) == "nextMessagePredicted"), Is.EqualTo(1));
+        });
+
+        await harness.Runtime.SetModelAsync(harness.ProjectFile, thread.Id, "another-model", null);
+        RemoteThreadEvents changed = await harness.NextEventsAsync();
+        Assert.That(Types(changed.Events), Is.EqualTo(new[] { "threadModelChanged" }), "the state is not told again");
     }
 
     [AvaloniaTest]
@@ -392,7 +491,7 @@ public sealed class RemoteThreadStreamTests
         Task<RemoteThreadSubscribed> subscribe = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference, cancel.Token);
         await observed.Task.WaitAsync(s_timeout);
         cancel.Cancel();
-        Assert.CatchAsync<OperationCanceledException>(() => subscribe);
+        await Assert.CatchAsync<OperationCanceledException>(() => subscribe);
         await cancelledOnHost.Task.WaitAsync(s_timeout);
 
         await Task.Delay(500);
@@ -423,7 +522,7 @@ public sealed class RemoteThreadStreamTests
         await reading.Task.WaitAsync(s_timeout);
         await harness.ReconnectAsync();
         release.SetResult();
-        Assert.CatchAsync<Exception>(() => subscribe);
+        await Assert.CatchAsync<Exception>(() => subscribe);
 
         var deadline = DateTime.UtcNow + s_timeout;
         while (harness.Streams.HeldSessions > 0 && DateTime.UtcNow < deadline)
@@ -476,7 +575,7 @@ public sealed class RemoteThreadStreamTests
         Task<RemoteThreadSubscribed> last = harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
         await lastReading.Task.WaitAsync(s_timeout);
         releaseFirst.SetResult();
-        Assert.CatchAsync<Exception>(() => first);
+        await Assert.CatchAsync<Exception>(() => first);
         releaseLast.SetResult();
         await last;
 
@@ -808,6 +907,7 @@ public sealed class RemoteThreadStreamTests
         private RemoteControlService _service = null!;
         private RemoteIdentity _phone = null!;
         private RemoteConnection _connection;
+        private bool _isComputer;
 
         public AgentTabTestBridge Bridge { get; } = new();
 
@@ -825,9 +925,9 @@ public sealed class RemoteThreadStreamTests
 
         public RemoteThreadStreams Streams => _service.Threads!;
 
-        public static async Task<Harness> StartAsync(string directory)
+        public static async Task<Harness> StartAsync(string directory, bool isComputer = false, TimeSpan? threadBatchDelay = null)
         {
-            var harness = new Harness();
+            var harness = new Harness { _isComputer = isComputer };
             Directory.CreateDirectory(directory);
             Guid id = Guid.NewGuid();
             harness.ProjectFile = Path.Combine(directory, "Opening.bep");
@@ -840,10 +940,10 @@ public sealed class RemoteThreadStreamTests
             harness._owned.Add(api);
             harness.Sources = new RuntimeSources(harness.Runtime, harness.ProjectFile);
             harness._service = new RemoteControlService(api, new NotificationService(), Path.Combine(directory, "remote"),
-                harness.Sources);
+                harness.Sources, threadBatchDelay: threadBatchDelay);
             harness._owned.Insert(0, harness._service);
             harness._phone = RemoteIdentity.Create();
-            await RemoteTestPhone.StartAsync(harness._service, harness._phone);
+            await RemoteTestPhone.StartAsync(harness._service, harness._phone, isComputer);
             await harness.ReconnectAsync();
             return harness;
         }
@@ -862,13 +962,14 @@ public sealed class RemoteThreadStreamTests
 
         // A new client, and with it a new session, as after a reconnect that could not resume. The old session ends,
         // and its subscriptions with it.
-        public async Task ReconnectAsync(bool paging = true, bool rewind = true)
+        public async Task ReconnectAsync(bool paging = true, bool rewind = true, bool background = false)
         {
             if (_connection.Session is { } previous)
                 await previous.CloseAsync();
             List<string> capabilities = [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability];
             if (paging) capabilities.Add(RemoteThreadMethods.PagingCapability);
             if (rewind) capabilities.Add(RemoteThreadMethods.RewindCapability);
+            if (background) capabilities.Add(RemoteThreadWriteMethods.BackgroundCapability);
             var client = RemoteTestPhone.CreateClient(_service, _phone, capabilities,
                 (_, method, parameters) =>
                 {
@@ -909,7 +1010,7 @@ public sealed class RemoteThreadStreamTests
     }
 
     // One project on a real agent runtime.
-    private sealed class RuntimeSources(AgentRuntimeManager runtime, string projectFile) : IRemoteProjectSources, IRemoteThreadSource
+    private sealed class RuntimeSources(AgentRuntimeManager runtime, string projectFile) : IRemoteProjectSources, IRemoteThreadSource, IRemoteAgentHosts
     {
         // Held before a thread is observed, so a test can act while a subscribe is still reading the thread.
         public Func<Task>? BeforeObserve { get; set; }
@@ -952,5 +1053,9 @@ public sealed class RemoteThreadStreamTests
                 await after(cancellationToken);
             return observation;
         }
+
+        public Task<T> RunWithAgentHostAsync<T>(string? file, bool requireLoaded,
+            Func<IAgentWorkspaceHost, IEditorContext?, Task<T>> action, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
     }
 }

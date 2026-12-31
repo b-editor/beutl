@@ -49,12 +49,13 @@ internal sealed partial class TimelineSelectionBar : UserControl
         double width = Bounds.Width;
         if (width <= 0) return;
 
+        Control content = card.Child!;
         card.Classes.Set("compact", false);
         // A control whose content has changed tells its parents of it only in the next layout.
-        foreach (Layoutable control in card.Child!.GetSelfAndVisualDescendants().OfType<Layoutable>())
+        foreach (Layoutable control in content.GetSelfAndVisualDescendants().OfType<Layoutable>())
             control.InvalidateMeasure();
-        card.Child.Measure(Size.Infinity);
-        card.Classes.Set("compact", card.Child.DesiredSize.Width + card.Padding.Left + card.Padding.Right > width);
+        content.Measure(Size.Infinity);
+        card.Classes.Set("compact", content.DesiredSize.Width + card.Padding.Left + card.Padding.Right > width);
     }
 
     private void GroupClick(object? sender, RoutedEventArgs e) => ViewModel?.GroupSelection();

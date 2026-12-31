@@ -1,4 +1,5 @@
-﻿using Beutl.Controls.PropertyEditors;
+﻿using System.Diagnostics.CodeAnalysis;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Extensions.FFmpeg.Properties;
 
@@ -19,11 +20,12 @@ internal sealed class CodecPickerViewModel(IEnumerable<CodecRecord> codecs, stri
         return query.IsEmpty ? null : query.Score;
     }
 
+    [return: NotNullIfNotNull(nameof(codec))]
     internal static string? NameOf(CodecRecord? codec) => CodecRecord.Default.Equals(codec) ? Strings.EncoderOptionsAutomatic : codec?.LongName;
 
     private static SearchablePickerEntry<CodecSearchKey> CreateEntry(CodecRecord codec)
     {
-        string? name = NameOf(codec);
+        string name = NameOf(codec);
         return new SearchablePickerEntry<CodecSearchKey>(
             codec,
             name,

@@ -447,7 +447,7 @@ public partial class GradientStopsSlider : TemplatedControl
         }
     }
 
-    private static (Color Color, int Index) ResolveInsertedStop(GradientStops stops, double offset)
+    internal static (Color Color, int Index) ResolveInsertedStop(GradientStops stops, double offset)
     {
         Color? color = null;
 

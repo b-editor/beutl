@@ -38,22 +38,23 @@ public class BeutlEnvironmentTests
         }
     }
 
+    // The real home instead would let a run that was meant to stay apart write to the user's settings.
     [Test]
-    public void GetHomeDirectoryPath_FallsBackWhenEnvVarPathDoesNotExist()
+    public void GetHomeDirectoryPath_CreatesTheFolderTheEnvVarNames()
     {
         string? original = Environment.GetEnvironmentVariable(BeutlEnvironment.HomeVariable);
-        string nonExistent = Path.Combine(Path.GetTempPath(), $"beutl-missing-{Guid.NewGuid():N}");
+        string missing = Path.Combine(Path.GetTempPath(), $"beutl-missing-{Guid.NewGuid():N}");
         try
         {
-            Environment.SetEnvironmentVariable(BeutlEnvironment.HomeVariable, nonExistent);
-            string expected = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                ".beutl");
-            Assert.That(BeutlEnvironment.GetHomeDirectoryPath(), Is.EqualTo(expected));
+            Environment.SetEnvironmentVariable(BeutlEnvironment.HomeVariable, missing);
+            Assert.That(BeutlEnvironment.GetHomeDirectoryPath(), Is.EqualTo(missing));
+            Assert.That(Directory.Exists(missing), Is.True);
         }
         finally
         {
             Environment.SetEnvironmentVariable(BeutlEnvironment.HomeVariable, original);
+            if (Directory.Exists(missing))
+                Directory.Delete(missing);
         }
     }
 
@@ -71,5 +72,27 @@ public class BeutlEnvironmentTests
         string home = BeutlEnvironment.GetHomeDirectoryPath();
         Assert.That(BeutlEnvironment.GetSideloadsDirectoryPath(),
             Is.EqualTo(Path.Combine(home, "sideloads")));
+    }
+
+    [Test]
+    public void GetExtensionDirectoryPath_IsAFolderPerPackage()
+    {
+        string home = BeutlEnvironment.GetHomeDirectoryPath();
+        string path = BeutlEnvironment.GetExtensionDirectoryPath("Contoso.Wave-Tool_2");
+        Assert.That(path, Is.EqualTo(Path.Combine(home, "extensions", "Contoso.Wave-Tool_2")));
+        Assert.That(Directory.Exists(path), Is.False);
+    }
+
+    [TestCase("")]
+    [TestCase(" ")]
+    [TestCase(".")]
+    [TestCase("..")]
+    [TestCase("../materials")]
+    [TestCase("a/b")]
+    [TestCase("a\\b")]
+    [TestCase("C:")]
+    public void GetExtensionDirectoryPath_RefusesWhatIsNotAPackageId(string packageId)
+    {
+        Assert.Throws<ArgumentException>(() => BeutlEnvironment.GetExtensionDirectoryPath(packageId));
     }
 }

@@ -251,6 +251,12 @@
   <data name="TimelineAutoScrollMode_PageScroll" xml:space="preserve">
     <value>Seitenweise scrollen</value>
   </data>
+  <data name="FileDoubleClickAction" xml:space="preserve">
+    <value>Doppelklick auf eine Datei</value>
+  </data>
+  <data name="FileDoubleClickAction_Description" xml:space="preserve">
+    <value>Was ein Doppelklick oder die Eingabetaste mit einer Datei im Dateien-Tab macht.</value>
+  </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>Zeitanzeigeformat</value>
   </data>
@@ -373,6 +379,12 @@
   </data>
   <data name="Keymap" xml:space="preserve">
     <value>Tastenbelegung</value>
+  </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>Einstellungen suchen</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>Keine passenden Einstellungen</value>
   </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>Tastenkürzel suchen</value>
@@ -783,7 +795,8 @@
     <value>Steuerung durch {0} erlauben?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} möchte Beutl auf diesem Computer steuern. Erlauben Sie es nur, wenn es Ihr Smartphone ist und sein Schlüssel übereinstimmt: {1}</value>
+    <value>Das Gerät möchte Beutl auf diesem Computer steuern. Erlauben Sie es nur, wenn es Ihr Smartphone ist und sein Schlüssel übereinstimmt.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Erlauben</value>
@@ -796,6 +809,103 @@
   </data>
   <data name="RemoteControl_SaveFailed" xml:space="preserve">
     <value>Could not save the remote control settings. Check that the Beutl folder can be written to.</value>
+  </data>
+  <data name="OtherComputers" xml:space="preserve">
+    <value>Andere Computer</value>
+  </data>
+  <data name="OtherComputers_Description" xml:space="preserve">
+    <value>Nutzen Sie Beutl auf Computern, die bei demselben Konto angemeldet sind, zum Exportieren, Synchronisieren und Bedienen. Jeder Computer muss einmal erlaubt werden.</value>
+  </data>
+  <data name="OtherComputers_OwnName" xml:space="preserve">
+    <value>Name dieses Computers</value>
+  </data>
+  <data name="OtherComputers_Empty" xml:space="preserve">
+    <value>Computer, die bei demselben Konto angemeldet sind, erscheinen hier.</value>
+  </data>
+  <data name="OtherComputers_LoadFailed" xml:space="preserve">
+    <value>Die Liste der Computer konnte nicht geladen werden.</value>
+  </data>
+  <data name="OtherComputers_Retry" xml:space="preserve">
+    <value>Wiederholen</value>
+  </data>
+  <data name="OtherComputers_Online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="OtherComputers_Offline" xml:space="preserve">
+    <value>Offline</value>
+  </data>
+  <data name="OtherComputers_Waiting" xml:space="preserve">
+    <value>Wartet auf Erlaubnis</value>
+  </data>
+  <data name="OtherComputers_Denied" xml:space="preserve">
+    <value>Abgelehnt</value>
+  </data>
+  <data name="OtherComputers_LastConnected" xml:space="preserve">
+    <value>Zuletzt verbunden: {0}</value>
+  </data>
+  <data name="OtherComputers_Connect" xml:space="preserve">
+    <value>Verbinden</value>
+  </data>
+  <data name="OtherComputers_ConnectAgain" xml:space="preserve">
+    <value>Erneut verbinden</value>
+  </data>
+  <data name="OtherComputers_WaitingDetails" xml:space="preserve">
+    <value>Erlauben Sie es in der Benachrichtigung auf {0}.</value>
+  </data>
+  <data name="OtherComputers_DeniedDetails" xml:space="preserve">
+    <value>Auf dem anderen Computer wurde abgelehnt.</value>
+  </data>
+  <data name="OtherComputers_Unreachable" xml:space="preserve">
+    <value>Die Verbindung zum anderen Computer ist fehlgeschlagen.</value>
+  </data>
+  <data name="OtherComputers_Outdated" xml:space="preserve">
+    <value>Aktualisieren Sie Beutl auf dem anderen Computer, um eine Verbindung herzustellen.</value>
+  </data>
+  <data name="OtherComputers_AskingDetails" xml:space="preserve">
+    <value>Möchte Beutl auf diesem Computer nutzen.</value>
+  </data>
+  <data name="OtherComputers_Unlink" xml:space="preserve">
+    <value>Verknüpfung aufheben</value>
+  </data>
+  <data name="OtherComputers_RemoveFromList" xml:space="preserve">
+    <value>Aus der Liste entfernen</value>
+  </data>
+  <data name="OtherComputers_RequestTitle" xml:space="preserve">
+    <value>{0} erlauben?</value>
+  </data>
+  <data name="OtherComputers_RequestMessage" xml:space="preserve">
+    <value>Der Computer kann dann mit Beutl auf diesem Computer exportieren, Projekte synchronisieren und Agenten bedienen. Erlauben Sie es nur, wenn es Ihr Computer ist und die Schlüssel übereinstimmen.
+{0}</value>
+  </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Mit {0} verbinden?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Verbinden Sie nur, wenn der andere Computer denselben Schlüssel zeigt.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Wartet auf Bestätigung</value>
+  </data>
+  <data name="OtherComputers_AllowedTitle" xml:space="preserve">
+    <value>{0} ist erlaubt</value>
+  </data>
+  <data name="OtherComputers_AllowedMessage" xml:space="preserve">
+    <value>Bestätigen Sie auf dem anderen Computer, dass die Schlüssel übereinstimmen, um die Verbindung abzuschließen.</value>
+  </data>
+  <data name="OtherComputers_LinkedTitle" xml:space="preserve">
+    <value>Mit {0} verbunden</value>
+  </data>
+  <data name="OtherComputers_LinkedMessage" xml:space="preserve">
+    <value>Sie können die Verknüpfung jederzeit in den Einstellungen unter „Andere Computer“ aufheben.</value>
+  </data>
+  <data name="OtherComputers_Unknown" xml:space="preserve">
+    <value>Unbekannter Computer</value>
+  </data>
+  <data name="OtherComputers_RenameFailed" xml:space="preserve">
+    <value>Der Name konnte nicht geändert werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.</value>
+  </data>
+  <data name="OtherComputers_RemoveFailed" xml:space="preserve">
+    <value>Der Computer konnte nicht aus der Liste entfernt werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.</value>
   </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>Einstellungssynchronisierung</value>

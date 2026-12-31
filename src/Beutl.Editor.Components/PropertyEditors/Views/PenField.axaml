@@ -43,18 +43,19 @@
 
     <UserControl.Resources>
         <!--  Every setting of the stroke, in a window beside the field.  -->
-        <Flyout x:Key="Settings"
-                Closed="SettingsClosed"
-                FlyoutPresenterTheme="{StaticResource PropertyFieldFlyoutPresenter}">
+        <Flyout x:Key="Settings" Closed="SettingsClosed">
             <DockPanel Width="384">
-                <Grid Margin="0,0,6,8" ColumnDefinitions="*,Auto" DockPanel.Dock="Top">
-                    <TextBlock VerticalAlignment="Center" Text="{Binding Header}" />
+                <Grid Height="24"
+                      Margin="0,0,0,8"
+                      ColumnDefinitions="*,Auto"
+                      DockPanel.Dock="Top">
+                    <TextBlock Text="{Binding Header}" Theme="{StaticResource PopupTitle}" />
+                    <!--  As far from the edges of the popup as a close button.  -->
                     <Button Grid.Column="1"
-                            Padding="0"
+                            Margin="0,-2,-2,-2"
                             AutomationProperties.Name="{x:Static lang:Strings.Delete}"
-                            Classes="size-24x24"
                             Click="RemoveClick"
-                            Theme="{StaticResource TransparentButton}"
+                            Theme="{StaticResource PopupHeadButton}"
                             ToolTip.Tip="{x:Static lang:Strings.Delete}">
                         <icons:FluentIcon FontSize="16" Icon="Delete" />
                     </Button>

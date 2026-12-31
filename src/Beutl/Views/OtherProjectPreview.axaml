@@ -1,0 +1,128 @@
+<UserControl x:Class="Beutl.Views.OtherProjectPreview"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:converters="clr-namespace:Beutl.Converters;assembly=Beutl"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:models="using:Beutl.Models"
+             xmlns:scaleConverters="using:Beutl.Editor.Components.Converters"
+             xmlns:usage="using:Beutl.Editor.Components.Helpers"
+             xmlns:vm="using:Beutl.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="vm:OtherProjectViewModel">
+    <UserControl.Styles>
+        <!--  It is not how the project is now, as with the projects of a computer that is away in the lists.  -->
+        <Style Selector="Panel#Picture.away">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,*">
+        <controls:ToolTabBar x:Name="NoticeBar" IsVisible="{Binding !Playback.IsFrameOnly.Value}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <icons:FluentIcon Margin="4,0,0,0"
+                                  VerticalAlignment="Center"
+                                  Classes.caution="{Binding Notice.Value.IsCaution, FallbackValue=False}"
+                                  FontSize="16"
+                                  Icon="{Binding Notice.Value.ShownIcon, FallbackValue=Info}"
+                                  IsVisible="{Binding Notice.Value.HasIcon, FallbackValue=False}" />
+                <controls:TrimmedTextBlock x:Name="NoticeText"
+                                           Grid.Column="1"
+                                           Margin="4,0,0,0"
+                                           VerticalAlignment="Center"
+                                           Classes.caution="{Binding Notice.Value.IsCaution, FallbackValue=False}"
+                                           Text="{Binding Notice.Value.Text}" />
+                <Button x:Name="NoticeButton"
+                        Grid.Column="2"
+                        Margin="0,0,4,0"
+                        Padding="11,0"
+                        VerticalAlignment="Center"
+                        Click="OnActionClick"
+                        Content="{Binding Notice.Value.ActionText}"
+                        IsVisible="{Binding Notice.Value.HasAction, FallbackValue=False}"
+                        Theme="{StaticResource PropertyActionButton}" />
+            </Grid>
+            <controls:ToolTabBar.Styles>
+                <Style Selector="TextBlock#NoticeText">
+                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                </Style>
+                <Style Selector="TextBlock#NoticeText.caution">
+                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </Style>
+                <Style Selector="icons|FluentIcon.caution">
+                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </Style>
+            </controls:ToolTabBar.Styles>
+        </controls:ToolTabBar>
+        <controls:Player x:Name="Player"
+                         Grid.Row="1"
+                         Margin="4,4,4,1"
+                         CurrentTime="{Binding Playback.CurrentTimeText.Value}"
+                         Duration="{Binding Playback.EndTimeText.Value}"
+                         EndButtonCommand="{Binding Playback.End}"
+                         FrameRate="{Binding Playback.FrameRate.Value}"
+                         IsFrameOnly="{Binding Playback.IsFrameOnly.Value}"
+                         IsLoopEnabled="{Binding Playback.IsLoopEnabled.Value, Mode=TwoWay}"
+                         IsPlaying="{Binding Playback.IsPlaying.Value, Mode=OneWay}"
+                         Maximum="{Binding Playback.LastFrame.Value, Converter={x:Static converters:MediaTimeToSecondsConverter.Instance}}"
+                         NextButtonCommand="{Binding Playback.Next}"
+                         PlayButtonCommand="{Binding Playback.PlayPause}"
+                         PreviousButtonCommand="{Binding Playback.Previous}"
+                         StartButtonCommand="{Binding Playback.Start}"
+                         TimeDisplayFormat="{Binding Playback.TimeDisplayFormat.Value}"
+                         Value="{Binding Playback.CurrentTime.Value, Converter={x:Static converters:MediaTimeToSecondsConverter.Instance}}">
+            <controls:Player.FooterRightContent>
+                <!--  As in the preview of the editor.  -->
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <ComboBox x:Name="ResolutionBox"
+                              Height="28"
+                              MinHeight="0"
+                              Margin="0,0,-12,0"
+                              Padding="0,3"
+                              VerticalAlignment="Center"
+                              AutomationProperties.Name="{x:Static lang:Strings.PreviewRenderQuality}"
+                              ItemsSource="{Binding Playback.Resolutions}"
+                              SelectedItem="{Binding Playback.Resolution}"
+                              Theme="{StaticResource LiteComboBoxStyle}"
+                              ToolTip.Tip="{x:Static lang:Strings.PreviewRenderQuality}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="models:RenderScale">
+                                <TextBlock Text="{Binding Converter={x:Static scaleConverters:RenderScaleNameConverter.Instance}}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button x:Name="FrameOnlyButton"
+                            Padding="{DynamicResource ToolTabBarIconButtonPadding}"
+                            VerticalAlignment="Center"
+                            usage:UsageTracking.Feature="Preview.FrameOnly"
+                            Theme="{StaticResource TransparentButton}">
+                        <icons:FluentIcon x:Name="FrameOnlyIcon" FontSize="16" Icon="FullScreenMaximize" />
+                    </Button>
+                </StackPanel>
+            </controls:Player.FooterRightContent>
+            <controls:Player.Content>
+                <!--  Its background takes the pointer beside the frame too.  -->
+                <Panel x:Name="Viewport"
+                       Background="Transparent"
+                       Focusable="True"
+                       PointerPressed="OnViewportPressed"
+                       PointerReleased="OnViewportReleased">
+                    <Border x:Name="Outline"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            BoxShadow="0 0 0 1 #60808080">
+                        <Panel x:Name="Picture" Classes.away="{Binding Notice.Value.IsCaution, FallbackValue=False}">
+                            <!--  The one of the lists, until a frame has come.  -->
+                            <Image x:Name="Thumbnail"
+                                   IsVisible="{Binding Playback.Frame.Value, Converter={x:Static ObjectConverters.IsNull}}"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality"
+                                   Source="{Binding Picture.Value}"
+                                   Stretch="Uniform" />
+                            <controls:BitmapView x:Name="FrameView" Source="{Binding Playback.Frame.Value}" />
+                        </Panel>
+                    </Border>
+                </Panel>
+            </controls:Player.Content>
+        </controls:Player>
+    </Grid>
+</UserControl>

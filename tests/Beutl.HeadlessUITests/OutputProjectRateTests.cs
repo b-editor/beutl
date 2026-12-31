@@ -98,8 +98,7 @@ public sealed class OutputProjectRateTests
         scene.ChannelLayout.Value = SpeakerLayout.Mono;
         scene.ChannelLayout.Value = SpeakerLayout.Surround51;
         HeadlessTestHelpers.Settle();
-        for (int attempt = 0; attempt < 200 && editor.Composer.Value.ChannelLayout != AudioChannelLayout.Surround51; attempt++)
-            await Task.Delay(10);
+        await TestLimits.UntilAsync(() => editor.Composer.Value.ChannelLayout == AudioChannelLayout.Surround51);
         Assert.That(editor.Composer.Value.ChannelLayout, Is.EqualTo(AudioChannelLayout.Surround51));
         Assert.That(playingAtSwap, Is.False, "Playback must stop before the composer is replaced.");
         var snapshots = new List<Beutl.Editor.Models.AudioFrameSnapshot>();

@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -38,7 +39,12 @@ public sealed partial class TimelineTabView
                 (item, _) => item is null ? null : CreateMarkerSearchRow(item, viewModel)),
         };
         AutomationProperties.SetName(results, Strings.MarkerSearch_Title);
-        var empty = new TextBlock { Text = Strings.MarkerSearch_Empty, Margin = new Thickness(4), Opacity = 0.75 };
+        var empty = new TextBlock
+        {
+            Text = Strings.MarkerSearch_Empty,
+            Margin = new Thickness(4),
+            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextSecondaryBrush"),
+        };
         var panel = new StackPanel { Width = 280, Spacing = 8, Children = { search, results, empty } };
         var flyout = new Flyout { Content = panel, Placement = PlacementMode.BottomEdgeAlignedLeft };
         Refresh();
@@ -127,14 +133,14 @@ public sealed partial class TimelineTabView
                 new TextBlock
                 {
                     Text = name,
-                    FontWeight = FontWeight.SemiBold,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                 },
                 new TextBlock
                 {
                     Text = $"{time} · {source}",
-                    Opacity = 0.75,
+                    FontSize = 12,
                     TextTrimming = TextTrimming.CharacterEllipsis,
+                    [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextSecondaryBrush"),
                 },
             },
         };

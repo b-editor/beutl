@@ -71,6 +71,56 @@ public sealed class AgentRuntimeManagerTests
         }
     }
 
+    // The project is on two computers, and the thread has come from the other one.
+    [Test]
+    public async Task AThreadOfAnotherComputerGoesOnInANewSessionWithItsMessages()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-moved-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var there = new AgentThreadStore(Path.Combine(directory.FullName, "there"));
+            var here = new AgentThreadStore(Path.Combine(directory.FullName, "here"));
+            var claude = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await there.CreateAsync(project, claude.Id, "Opening", AgentPermissionMode.Auto);
+            Guid turn = Guid.NewGuid();
+            foreach (AgentTimelineEvent entry in new AgentTimelineEvent[]
+                     {
+                         new AgentTurnStarted(thread.Id, turn, DateTimeOffset.UtcNow),
+                         new AgentUserMessage(thread.Id, turn, DateTimeOffset.UtcNow, "Add a title"),
+                         new AgentSessionStateChanged(thread.Id, turn, DateTimeOffset.UtcNow, AgentSessionState.Open, "session"),
+                         new AgentTurnCompleted(thread.Id, turn, DateTimeOffset.UtcNow)
+                     })
+                await there.AppendAsync(project, entry);
+            string transcript = AgentSharedTranscript.Create(await there.ReadLinesAsync(project, thread.Id, default));
+            await here.TakeSharedAsync(project, [new AgentSharedChange(thread.Id, AgentThreadStore.WithoutOwn((await there.GetAsync(project, thread.Id))!), transcript)],
+                "Studio PC", AgentPermissionMode.Auto, default);
+            await using var runtime = new AgentRuntimeManager(bridge, here);
+            var events = new List<AgentTimelineEvent>();
+            var callbacks = s_callbacks with { Timeline = events.Add };
+
+            await RunTurnAsync(runtime, project, thread.Id, claude, "Change it", [], callbacks);
+            var first = (bridge.LastOpen, bridge.LastRequest);
+            await RunTurnAsync(runtime, project, thread.Id, claude, "Once more", [], callbacks);
+
+            Assert.Multiple(async () =>
+            {
+                Assert.That(transcript, Does.Contain("Add a title").And.Not.Contain("sessionStateChanged"));
+                Assert.That(first.LastOpen!.ExternalSessionId, Is.Null);
+                Assert.That(first.LastRequest!.PreviousMessages, Is.EqualTo(new[] { new AgentConversationMessage("user", "Add a title") }));
+                Assert.That(bridge.LastRequest!.PreviousMessages, Is.Null);
+                Assert.That(events[0], Is.TypeOf<AgentThreadMoved>().With.Property(nameof(AgentThreadMoved.Computer)).EqualTo("Studio PC"));
+                Assert.That(events.OfType<AgentThreadMoved>().Count(), Is.EqualTo(1));
+                Assert.That((await here.ReadTimelineAsync(project, thread.Id)).OfType<AgentThreadMoved>().Count(), Is.EqualTo(1));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Test]
     public async Task HandsOffTheFirstMessageAndTheLastOnesThatFitTheBudget()
     {
@@ -554,9 +604,9 @@ public sealed class AgentRuntimeManagerTests
                 return late.Task;
             };
             regenerating = runtime.RegenerateTitleAsync(project, thread.Id, provider);
-            await asking.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await asking.Task.WaitAsync(TestLimits.Hang);
             bridge.Emit(new AgentSessionTitleChanged(thread.Id, null, DateTimeOffset.UtcNow, "The agent's name"));
-            await named.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await named.Task.WaitAsync(TestLimits.Hang);
             late.SetResult("Kissa Mori end titles");
             renamed = await regenerating;
             Assert.That((renamed.Title, renamed.HasAutomaticTitle), Is.EqualTo(("Kissa Mori end titles", false)));
@@ -718,7 +768,7 @@ public sealed class AgentRuntimeManagerTests
                 return null;
             };
             var turn = RunTurnAsync(runtime, project, running.Id, provider, "Cut it", []);
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
 
             await runtime.CloseSessionsAsync(project);
             // The bridge said nothing about the command, as after its worker crashed.
@@ -729,7 +779,7 @@ public sealed class AgentRuntimeManagerTests
             Assert.That(closing.IsCompleted, Is.False, "It waits for the turn to end.");
             release.TrySetResult();
             await turn;
-            await closing.WaitAsync(TimeSpan.FromSeconds(10));
+            await closing.WaitAsync(TestLimits.Hang);
             Assert.That(bridge.ClosedSnapshot(), Is.EqualTo(new[] { working.Id, running.Id }));
         }
         finally
@@ -768,7 +818,7 @@ public sealed class AgentRuntimeManagerTests
             Assert.That((changing.IsCompleted, closing.IsCompleted), Is.EqualTo((false, false)));
             telling.SetResult();
             await changing;
-            await closing.WaitAsync(TimeSpan.FromSeconds(10));
+            await closing.WaitAsync(TestLimits.Hang);
             Assert.That(told, Is.EqualTo(new[] { ("opus", "high") }));
             Assert.That(bridge.ClosedSnapshot(), Is.EqualTo(new[] { thread.Id }));
         }
@@ -783,7 +833,7 @@ public sealed class AgentRuntimeManagerTests
 
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         while (!condition())
             await Task.Delay(10, timeout.Token);
     }
@@ -820,7 +870,7 @@ public sealed class AgentRuntimeManagerTests
                 return null;
             };
             Task<AgentTurnSummary> fourth = RunTurnAsync(runtime, project, threads[3].Id, provider, "Fourth", []);
-            await fourthStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await fourthStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(bridge.ClosedSnapshot(), Is.EqualTo(new[] { threads[0].Id }));
@@ -828,7 +878,7 @@ public sealed class AgentRuntimeManagerTests
             });
 
             releaseFourth.TrySetResult();
-            Assert.That((await fourth.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That((await fourth.WaitAsync(TestLimits.Hang)).Status, Is.EqualTo(AgentTurnStatus.Completed));
             Assert.Multiple(() =>
             {
                 Assert.That(bridge.ClosedSnapshot(), Is.EqualTo(new[] { threads[0].Id }));
@@ -869,10 +919,10 @@ public sealed class AgentRuntimeManagerTests
             Task<AgentTurnSummary>[] turns = threads
                 .Select(thread => RunTurnAsync(runtime, project, thread.Id, provider, "Concurrent", []))
                 .ToArray();
-            await allStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await allStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.That(bridge.OpenCount, Is.EqualTo(threads.Count));
             release.TrySetResult();
-            AgentTurnSummary[] summaries = await Task.WhenAll(turns).WaitAsync(TimeSpan.FromSeconds(10));
+            AgentTurnSummary[] summaries = await Task.WhenAll(turns).WaitAsync(TestLimits.Hang);
             Assert.Multiple(() =>
             {
                 Assert.That(summaries.Select(summary => summary.Status), Is.All.EqualTo(AgentTurnStatus.Completed));
@@ -923,13 +973,13 @@ public sealed class AgentRuntimeManagerTests
             };
 
             Task<AgentTurnSummary> trigger = RunTurnAsync(runtime, project, threads[3].Id, provider, "Trigger", []);
-            await closeStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await closeStarted.Task.WaitAsync(TestLimits.Hang);
             Task<AgentTurnSummary> waiting = RunTurnAsync(runtime, project, threads[0].Id, provider, "After close", []);
             Assert.That(waiting.IsCompleted, Is.False, "the turn waits for the automatic close");
             releaseClose.TrySetResult();
-            Assert.That((await waiting.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That((await waiting.WaitAsync(TestLimits.Hang)).Status, Is.EqualTo(AgentTurnStatus.Completed));
             releaseTrigger.TrySetResult();
-            Assert.That((await trigger.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That((await trigger.WaitAsync(TestLimits.Hang)).Status, Is.EqualTo(AgentTurnStatus.Completed));
         }
         finally
         {
@@ -982,7 +1032,7 @@ public sealed class AgentRuntimeManagerTests
             };
 
             Task<AgentTurnSummary> trigger = RunTurnAsync(runtime, project, threads[3].Id, provider, "Trigger", []);
-            await closeStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await closeStarted.Task.WaitAsync(TestLimits.Hang);
             Task<AgentTurnSummary> first = RunTurnAsync(runtime, project, threads[0].Id, provider, "First", []);
             Task<AgentTurnSummary> second = RunTurnAsync(runtime, project, threads[0].Id, provider, "Second", []);
             Assert.Multiple(() =>
@@ -992,8 +1042,8 @@ public sealed class AgentRuntimeManagerTests
             });
 
             releaseClose.TrySetResult();
-            await winnerStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            Task<AgentTurnSummary> completed = await Task.WhenAny(first, second).WaitAsync(TimeSpan.FromSeconds(10));
+            await winnerStarted.Task.WaitAsync(TestLimits.Hang);
+            Task<AgentTurnSummary> completed = await Task.WhenAny(first, second).WaitAsync(TestLimits.Hang);
             Task<AgentTurnSummary> winner = completed == first ? second : first;
             Task<AgentTurnSummary> loser = completed;
             InvalidOperationException? error = null;
@@ -1014,9 +1064,9 @@ public sealed class AgentRuntimeManagerTests
             });
 
             releaseWinner.TrySetResult();
-            Assert.That((await winner.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That((await winner.WaitAsync(TestLimits.Hang)).Status, Is.EqualTo(AgentTurnStatus.Completed));
             releaseTrigger.TrySetResult();
-            Assert.That((await trigger.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That((await trigger.WaitAsync(TestLimits.Hang)).Status, Is.EqualTo(AgentTurnStatus.Completed));
         }
         finally
         {
@@ -1048,17 +1098,58 @@ public sealed class AgentRuntimeManagerTests
             };
 
             Task<AgentTurnSummary> running = RunTurnAsync(runtime, project, thread.Id, provider, "First", []);
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             Task<AgentTurnSummary> rejected = RunTurnAsync(runtime, project, thread.Id, provider, "Second", []);
             var error = Assert.Throws<InvalidOperationException>(() => rejected.GetAwaiter().GetResult());
             Assert.That(error!.Message, Is.EqualTo("This agent thread is already busy."));
 
             release.TrySetResult();
-            Assert.That((await running.WaitAsync(TimeSpan.FromSeconds(10))).Status, Is.EqualTo(AgentTurnStatus.Completed));
+            Assert.That((await running.WaitAsync(TestLimits.Hang)).Status, Is.EqualTo(AgentTurnStatus.Completed));
         }
         finally
         {
             directory.Delete(recursive: true);
+        }
+    }
+
+    [TestCase(AgentPermissionDecision.AllowAlways)]
+    [TestCase(AgentPermissionDecision.RejectAlways)]
+    public async Task RememberedPermissionRespectsCurrentOptions(AgentPermissionDecision stored)
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-policy-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var manager = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, provider, "Thread", AgentPermissionMode.Auto);
+            int prompts = 0;
+            var callbacks = s_callbacks with
+            {
+                Permission = (_, _) => Task.FromResult(++prompts == 1 ? stored : AgentPermissionDecision.AllowOnce)
+            };
+            var decisions = new List<AgentPermissionDecision>();
+            bridge.OnRunTurnAsync = async (request, _, ct) =>
+            {
+                foreach (var options in new AgentPermissionOption[]?[]
+                {
+                    null, null, [new(AgentPermissionDecision.AllowOnce, "Once")], [],
+                    [new(AgentPermissionDecision.AllowAlways, "Always")]
+                })
+                {
+                    decisions.Add(await bridge.PermissionHandler!(new AgentPermissionRequest(
+                        Guid.NewGuid().ToString(), request.ThreadId, request.TurnId, "write", "beutl", Options: options), ct));
+                }
+                return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+            };
+            await RunTurnAsync(manager, project, thread.Id, provider, "Edit", [], callbacks);
+            var restricted = stored == AgentPermissionDecision.AllowAlways ? AgentPermissionDecision.AllowOnce : stored;
+            Assert.That(decisions, Is.EqualTo(new[] { stored, stored, restricted, restricted, stored }));
+        }
+        finally
+        {
+            directory.Delete(true);
         }
     }
 
@@ -1145,7 +1236,7 @@ public sealed class AgentRuntimeManagerTests
             };
 
             Task<AgentTurnSummary> turn = RunTurnAsync(manager, project, thread.Id, descriptor, "Edit", [], callbacks);
-            await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await asked.Task.WaitAsync(TestLimits.Hang);
             var waiting = manager.GetActiveThreads().Single();
             Assert.Multiple(() =>
             {
@@ -1155,7 +1246,7 @@ public sealed class AgentRuntimeManagerTests
             });
 
             answer.SetResult(AgentPermissionDecision.AllowOnce);
-            await turn.WaitAsync(TimeSpan.FromSeconds(10));
+            await turn.WaitAsync(TestLimits.Hang);
             Assert.That(manager.GetActiveThreads(), Is.Empty);
             var seen = changes.ToArray();
             Assert.Multiple(() =>
@@ -1216,6 +1307,200 @@ public sealed class AgentRuntimeManagerTests
             int seen = early.Count;
             await RunTurnAsync(manager, project, thread.Id, descriptor, "Unwatched turn", []);
             Assert.That(early, Has.Count.EqualTo(seen), "a disposed observation gets nothing more");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task AnObserverGetsBackgroundWorkAndPredictionAndTheirPresentState()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-observe-background-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var manager = new AgentRuntimeManager(bridge, store);
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Render", AgentPermissionMode.Supervised);
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+            };
+            var turn = await RunTurnAsync(manager, project, thread.Id, descriptor, "First", []);
+            Task SettleAsync() => manager.RecordNoticeAsync(project, new AgentErrorNotice(thread.Id, null, DateTimeOffset.UtcNow, "Settled"));
+
+            var before = new ConcurrentQueue<AgentTimelineEvent>();
+            using var first = await manager.ObserveThreadAsync(project, thread.Id, before.Enqueue);
+            var call = new AgentBackgroundCall(turn.TurnId, "render");
+            bridge.Emit(Work(thread.Id, [call], waitsForTurn: true));
+            bridge.Emit(new AgentNextMessagePredicted(thread.Id, turn.TurnId, DateTimeOffset.UtcNow, "Play it"));
+            bridge.Emit(Work(thread.Id, [call], waitsForTurn: false));
+            await SettleAsync();
+            AgentTimelineEvent[] beforeStart = [.. before.Where(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted)];
+            Assert.Multiple(() =>
+            {
+                Assert.That(beforeStart.Select(entry => entry.GetType()), Is.EqualTo(new[]
+                {
+                    typeof(AgentBackgroundWorkChanged), typeof(AgentNextMessagePredicted), typeof(AgentBackgroundWorkChanged)
+                }));
+                Assert.That(((AgentBackgroundWorkChanged)beforeStart[0]).WaitsForTurn, Is.True);
+                Assert.That(((AgentNextMessagePredicted)beforeStart[1]).Text, Is.EqualTo("Play it"));
+            });
+
+            var later = new ConcurrentQueue<AgentTimelineEvent>();
+            using var second = await manager.ObserveThreadAsync(project, thread.Id, later.Enqueue);
+            var laterStart = later.ToArray();
+            Assert.Multiple(() =>
+            {
+                Assert.That(laterStart.Select(entry => entry.GetType()), Is.EqualTo(new[]
+                {
+                    typeof(AgentBackgroundWorkChanged), typeof(AgentNextMessagePredicted)
+                }), "the present state first");
+                Assert.That(((AgentBackgroundWorkChanged)laterStart[0]).Running, Is.EqualTo(new[] { call }));
+                Assert.That(((AgentNextMessagePredicted)laterStart[1]).Text, Is.EqualTo("Play it"));
+                Assert.That(second.Stored.Where(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted), Is.Empty);
+            });
+
+            bridge.Emit(Work(thread.Id, []));
+            await SettleAsync();
+            var afterEnd = new ConcurrentQueue<AgentTimelineEvent>();
+            using var third = await manager.ObserveThreadAsync(project, thread.Id, afterEnd.Enqueue);
+            Assert.Multiple(() =>
+            {
+                Assert.That(afterEnd.Select(entry => entry.GetType()), Is.EqualTo(new[] { typeof(AgentNextMessagePredicted) }),
+                    "work that is over is not told");
+                Assert.That(((AgentNextMessagePredicted)afterEnd.Single()).Text, Is.EqualTo("Play it"));
+            });
+
+            int laterCount = later.Count, thirdCount = afterEnd.Count;
+            bridge.Emit(Work(thread.Id, [call], waitsForTurn: false));
+            bridge.Emit(new AgentNextMessagePredicted(thread.Id, turn.TurnId, DateTimeOffset.UtcNow, "Again"));
+            await SettleAsync();
+            AgentTimelineEvent[] laterLive = [.. later.Skip(laterCount).Where(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted)];
+            AgentTimelineEvent[] thirdLive = [.. afterEnd.Skip(thirdCount).Where(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted)];
+            Assert.Multiple(() =>
+            {
+                var stored = manager.LoadTimelineAsync(project, thread.Id).GetAwaiter().GetResult();
+                var onDisk = store.ReadTimelineAsync(project, thread.Id).GetAwaiter().GetResult();
+                Assert.That(laterLive.Select(entry => entry.GetType()), Is.EqualTo(new[]
+                {
+                    typeof(AgentBackgroundWorkChanged), typeof(AgentNextMessagePredicted)
+                }), "two observers at once, in order");
+                Assert.That(thirdLive.Select(entry => entry.GetType()), Is.EqualTo(laterLive.Select(entry => entry.GetType())));
+                Assert.That(((AgentNextMessagePredicted)laterLive[1]).Text, Is.EqualTo("Again"));
+                Assert.That(((AgentNextMessagePredicted)thirdLive[1]).Text, Is.EqualTo("Again"));
+                Assert.That(stored.Concat(onDisk).OfType<AgentBackgroundWorkChanged>(), Is.Empty, "neither is stored");
+                Assert.That(stored.Concat(onDisk).OfType<AgentNextMessagePredicted>(), Is.Empty);
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task APredictionAfterTheNextTurnBeganIsToldToNobody()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-observe-prediction-late-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var manager = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Render", AgentPermissionMode.Supervised);
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+            };
+            var first = await RunTurnAsync(manager, project, thread.Id, descriptor, "First", []);
+            Task SettleAsync() => manager.RecordNoticeAsync(project, new AgentErrorNotice(thread.Id, null, DateTimeOffset.UtcNow, "Settled"));
+            var seen = new ConcurrentQueue<AgentTimelineEvent>();
+            using var observation = await manager.ObserveThreadAsync(project, thread.Id, seen.Enqueue);
+            bridge.Emit(new AgentNextMessagePredicted(thread.Id, first.TurnId, DateTimeOffset.UtcNow, "Before"));
+            await SettleAsync();
+
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            bridge.OnRunTurnAsync = async (request, emit, cancellationToken) =>
+            {
+                emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                started.TrySetResult();
+                await release.Task.WaitAsync(cancellationToken);
+                emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+            };
+            Task<AgentTurnSummary> second = RunTurnAsync(manager, project, thread.Id, descriptor, "Second", []);
+            await started.Task.WaitAsync(TestLimits.Hang);
+            await SettleAsync();
+            bridge.Emit(new AgentNextMessagePredicted(thread.Id, first.TurnId, DateTimeOffset.UtcNow, "Late"));
+            await SettleAsync();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(seen.OfType<AgentNextMessagePredicted>().Select(prediction => prediction.Text),
+                    Is.EqualTo(new[] { "Before" }), "told to nobody");
+                Assert.That(manager.GetPredictedMessage(thread.Id), Is.Null);
+            });
+            release.SetResult();
+            await second.WaitAsync(TestLimits.Hang);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task AnObserverThatFailsStopsNeitherTheTurnNorTheOtherObservers()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-observe-failing-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            // Disposed only at the end of a test that passes: a runtime that has stopped handling events never finishes disposing.
+            var manager = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Render", AgentPermissionMode.Supervised);
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                emit(Work(request.ThreadId, [new AgentBackgroundCall(request.TurnId, "render")]));
+                emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                emit(new AgentNextMessagePredicted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Play it"));
+                return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+            };
+            static void Fail(AgentTimelineEvent entry) => throw new InvalidOperationException("This observer fails.");
+            var seen = new ConcurrentQueue<AgentTimelineEvent>();
+            // The one that fails is told first.
+            using var failing = await manager.ObserveThreadAsync(project, thread.Id, Fail);
+            using var healthy = await manager.ObserveThreadAsync(project, thread.Id, seen.Enqueue);
+
+            var turn = await RunTurnAsync(manager, project, thread.Id, descriptor, "First", []).WaitAsync(TestLimits.Hang);
+            await manager.RecordNoticeAsync(project, new AgentErrorNotice(thread.Id, null, DateTimeOffset.UtcNow, "Settled"))
+                .WaitAsync(TestLimits.Hang);
+            // One that fails while it is told what goes on already watches all the same.
+            using var late = await manager.ObserveThreadAsync(project, thread.Id, Fail).WaitAsync(TestLimits.Hang);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(turn.Status, Is.EqualTo(AgentTurnStatus.Completed));
+                Assert.That(late.Stored.OfType<AgentTurnCompleted>(), Is.Not.Empty);
+                Assert.That(seen.Where(entry => entry is not (AgentBackgroundWorkChanged or AgentNextMessagePredicted)).Select(entry => entry.GetType()),
+                    Is.EqualTo(late.Stored.Select(entry => entry.GetType())), "Everything that was stored is told.");
+                Assert.That(seen.Count(entry => entry is AgentBackgroundWorkChanged or AgentNextMessagePredicted), Is.EqualTo(2));
+            });
+            await manager.DisposeAsync().AsTask().WaitAsync(TestLimits.Hang);
         }
         finally
         {
@@ -1415,13 +1700,13 @@ public sealed class AgentRuntimeManagerTests
                 if (!saved.OfType<AgentCompactionCompleted>().Any())
                     return;
                 observing = manager.ObserveThreadAsync(project, thread.Id, live.Enqueue);
-                // Waits for it when nothing holds it back; held behind the save, it begins after it.
+                // short wait: it ends at once when nothing holds it back; held behind the save, it begins after it.
                 ((Task)observing).Wait(TimeSpan.FromSeconds(2));
             };
 
             await manager.CompactContextAsync(project, thread.Id, descriptor, [], s_callbacks);
             Assert.That(observing, Is.Not.Null);
-            using var observation = await observing!.WaitAsync(TimeSpan.FromSeconds(10));
+            using var observation = await observing!.WaitAsync(TestLimits.Hang);
             Assert.That(observation.Stored.Concat(live).OfType<AgentCompactionCompleted>().Count(), Is.EqualTo(1));
         }
         finally
@@ -1465,8 +1750,8 @@ public sealed class AgentRuntimeManagerTests
                 }
             };
             var running = RunTurnAsync(runtime, moved, thread.Id, provider, "Fade the title", [], waiting);
-            await asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
-            await Assert.ThatAsync(() => runtime.SetModelAsync(project, thread.Id, "other", null).WaitAsync(TimeSpan.FromSeconds(10)),
+            await asked.Task.WaitAsync(TestLimits.Hang);
+            await Assert.ThatAsync(() => runtime.SetModelAsync(project, thread.Id, "other", null).WaitAsync(TestLimits.Hang),
                 Throws.InstanceOf<InvalidOperationException>());
             answer.SetResult(AgentPermissionDecision.RejectOnce);
             Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Completed));
@@ -1664,10 +1949,10 @@ public sealed class AgentRuntimeManagerTests
 
             Task<AgentTurnSummary> turnTask = runtime.RunTurnAsync(
                 project, provider, new AgentTurnRequest(thread.Id, turnId, "Original instruction", originalContext), [], s_callbacks);
-            await firstAttemptStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await firstAttemptStarted.Task.WaitAsync(TestLimits.Hang);
 
             bool steered = await runtime.SteerTurnAsync(new AgentTurnRequest(thread.Id, turnId, "Added steer instruction", steerContext));
-            AgentTurnSummary summary = await turnTask.WaitAsync(TimeSpan.FromSeconds(5));
+            AgentTurnSummary summary = await turnTask.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -1747,11 +2032,11 @@ public sealed class AgentRuntimeManagerTests
 
             Task<AgentTurnSummary> turnTask = runtime.RunTurnAsync(
                 project, provider, new AgentTurnRequest(thread.Id, turnId, "Original instruction", originalContext), [], s_callbacks);
-            await firstAttemptStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await firstAttemptStarted.Task.WaitAsync(TestLimits.Hang);
 
             bool steered = await runtime.SteerTurnAsync(
                 new AgentTurnRequest(thread.Id, turnId, "Added steer instruction", steerContext));
-            AgentTurnSummary summary = await turnTask.WaitAsync(TimeSpan.FromSeconds(5));
+            AgentTurnSummary summary = await turnTask.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {

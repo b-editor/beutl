@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
@@ -333,7 +334,7 @@ public class CreateNewProjectDialogTests
 
             availabilitySource.SetResult(s_installedGit);
             await Beutl.Testing.Headless.HeadlessTestHelpers.WaitUntilAsync(
-                () => viewModel.IsGitAvailable.Value, TimeSpan.FromSeconds(10));
+                () => viewModel.IsGitAvailable.Value, TestLimits.Hang);
 
             Assert.That(viewModel.TrackHistory.Value, Is.True);
         }
@@ -391,10 +392,10 @@ public class CreateNewProjectDialogTests
 
             createTask = viewModel.Create.ExecuteAsync();
             await Beutl.Testing.Headless.HeadlessTestHelpers.WaitUntilAsync(
-                () => TestShell.Project.CurrentProject.Value is not null, TimeSpan.FromSeconds(10));
+                () => TestShell.Project.CurrentProject.Value is not null, TestLimits.Hang);
             availabilitySource.SetResult(s_installedGit);
-            await createTask.WaitAsync(TimeSpan.FromSeconds(10));
-            await availabilityPublished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await createTask.WaitAsync(TestLimits.Hang);
+            await availabilityPublished.Task.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -412,7 +413,7 @@ public class CreateNewProjectDialogTests
             {
                 if (createTask is not null)
                 {
-                    await createTask.WaitAsync(TimeSpan.FromSeconds(10));
+                    await createTask.WaitAsync(TestLimits.Hang);
                 }
             }
             finally
@@ -495,7 +496,7 @@ public class CreateNewProjectDialogTests
                 TestShell.Project,
                 initializer, TestShell.Configuration);
             await Beutl.Testing.Headless.HeadlessTestHelpers.WaitUntilAsync(
-                () => viewModel.IsGitAvailable.Value, TimeSpan.FromSeconds(10));
+                () => viewModel.IsGitAvailable.Value, TestLimits.Hang);
             string location = Path.Combine(
                 Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!,
                 "create-explicit-version-control-target");
@@ -507,7 +508,7 @@ public class CreateNewProjectDialogTests
             Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
 
             createTask = viewModel.Create.ExecuteAsync();
-            await initializationEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await initializationEntered.Task.WaitAsync(TestLimits.Hang);
             Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -520,7 +521,7 @@ public class CreateNewProjectDialogTests
             });
 
             releaseInitialization.TrySetResult();
-            await createTask.WaitAsync(TimeSpan.FromSeconds(10));
+            await createTask.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -538,7 +539,7 @@ public class CreateNewProjectDialogTests
             {
                 if (createTask is not null)
                 {
-                    await createTask.WaitAsync(TimeSpan.FromSeconds(10));
+                    await createTask.WaitAsync(TestLimits.Hang);
                 }
             }
             finally
@@ -568,7 +569,7 @@ public class CreateNewProjectDialogTests
                 TestShell.Project,
                 initializer, TestShell.Configuration);
             await Beutl.Testing.Headless.HeadlessTestHelpers.WaitUntilAsync(
-                () => viewModel.IsGitAvailable.Value, TimeSpan.FromSeconds(10));
+                () => viewModel.IsGitAvailable.Value, TestLimits.Hang);
             string location = Path.Combine(
                 Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!,
                 "create-initialization-failure");
@@ -889,7 +890,8 @@ public class CreateNewProjectDialogTests
                 }
                 else
                 {
-                    await DoubleClickAsync(shown.Window, templates.ContainerFromIndex(template)!);
+                    HeadlessTestHelpers.DoubleClick(
+                        shown.Window, HeadlessTestHelpers.Center(templates.ContainerFromIndex(template)!, shown.Window));
                 }
             }
 
@@ -921,7 +923,41 @@ public class CreateNewProjectDialogTests
         }
     }
 
-    private static readonly TimeSpan s_answerTimeout = TimeSpan.FromSeconds(10);
+    // As in the new scene dialog (#6218).
+    [AvaloniaTest]
+    public async Task A_second_Enter_while_the_dialog_closes_does_not_create_the_project_again()
+    {
+        await TestReset.ResetShellAsync();
+        using var disk = new HeldDisk();
+        disk.Release();
+        CreateNewProjectViewModel viewModel = CreateViewModel(NewLocation(), disk);
+        int created = 0;
+        using IDisposable counter = viewModel.Create.Subscribe(() =>
+        {
+            created++;
+            return Task.CompletedTask;
+        });
+        try
+        {
+            await using ShownDialog shown = await ShownDialog.OpenAsync(viewModel);
+            await AnsweredAsync(viewModel);
+            int clicks = 0;
+            shown.Dialog.PrimaryButtonClick += (_, _) => clicks++;
+
+            shown.CreateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            shown.CreateButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            await shown.Closed.WaitAsync(s_answerTimeout);
+            Assert.That((clicks, created), Is.EqualTo((2, 1)));
+            await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.Project.CurrentProject.Value is not null);
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    private static readonly TimeSpan s_answerTimeout = TestLimits.Hang;
 
     private static readonly GitAvailability s_installedGit =
         new(GitAvailabilityState.Installed, "git", new Version(2, 50, 0), LfsInstalled: false);
@@ -945,26 +981,6 @@ public class CreateNewProjectDialogTests
 
     private static object? NameError(NewDocumentViewModel viewModel)
         => viewModel.Name.GetErrors(null)?.Cast<object>().Single();
-
-    // The first press on a card selects it, which draws and can take longer than the double-click window (500 ms by
-    // default), so it is made apart, and the double click follows once that window has passed.
-    private static async Task DoubleClickAsync(Window window, Control control)
-    {
-        Point point = HeadlessTestHelpers.Center(control, window);
-        window.MouseMove(point);
-        Press();
-        HeadlessTestHelpers.Settle(4);
-        await Task.Delay(1000);
-        Press();
-        Press();
-        HeadlessTestHelpers.Settle(4);
-
-        void Press()
-        {
-            window.MouseDown(point, MouseButton.Left);
-            window.MouseUp(point, MouseButton.Left);
-        }
-    }
 
     private static void PressKey(TopLevel topLevel, PhysicalKey key)
     {

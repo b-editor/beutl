@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -578,9 +579,9 @@ public class NewProjectTemplateTests
             {
                 Assert.That(darkSmoke, Is.GreaterThan(0x4D));
                 Assert.That(lightSmoke, Is.EqualTo(0x4D));
-                // The templates sit in a well sunk into the dark dialog, and in a paler one in the light theme.
-                Assert.That(darkWell, Is.EqualTo(ThemeColor("SolidBackgroundFillColorSecondary", ThemeVariant.Dark)));
-                Assert.That(lightWell, Is.EqualTo(ThemeColor("SolidBackgroundFillColorTertiary", ThemeVariant.Light)));
+                // The templates sit in a well sunk into the dialog.
+                Assert.That(darkWell, Is.Not.Null.And.EqualTo(ThemeColor("SurfaceSunkenBrush", ThemeVariant.Dark)));
+                Assert.That(lightWell, Is.Not.Null.And.EqualTo(ThemeColor("SurfaceSunkenBrush", ThemeVariant.Light)));
             });
 
             // A smaller window shrinks the dialog instead of cutting it, and the settings scroll to the dock layouts.
@@ -768,6 +769,57 @@ public class NewProjectTemplateTests
         Assert.That(File.Exists(package), Is.False, "Closing the dialog makes the deletion final.");
     }
 
+    // The template's fields cannot be edited, so a text left in them could not be corrected.
+    [AvaloniaTest]
+    public async Task A_template_replaces_a_text_that_is_no_number_also_by_the_number_from_before_it()
+    {
+        string package = Path.Combine(NewLibraryFolder(), "Explainer.beutl");
+        WriteTemplatePackage(package);
+        ProjectTemplateItem template = ProjectTemplateLibrary.TryRead(package)!;
+        var window = new Window { Width = 1200, Height = 800 };
+        window.Show();
+        CreateNewProjectViewModel vm = CreateViewModel();
+        var dialog = new CreateNewProject { DataContext = vm };
+        Task<FAContentDialogResult> shown = dialog.ShowAsync(window);
+        try
+        {
+            (vm.Width.Value, vm.Height.Value, vm.SampleRate.Value) = (template.Width, template.Height, template.SampleRate);
+            await vm.Checking;
+            await SettleDialogAsync();
+            TextBox[] boxes =
+            [
+                .. dialog.GetVisualDescendants().OfType<Vector2Editor<int>>().Single().GetVisualDescendants().OfType<TextBox>(),
+                Part<ComboBox>(dialog, "SampleRateBox").GetVisualDescendants().OfType<TextBox>().Single(),
+            ];
+            foreach (TextBox box in boxes)
+            {
+                box.Focus();
+                box.SelectAll();
+                window.KeyTextInput("abc");
+                HeadlessTestHelpers.Settle();
+            }
+
+            Assert.That(boxes.Select(box => box.Text), Is.All.EqualTo("abc"));
+            Assert.That(vm.CanCreate.Value, Is.False);
+
+            vm.AddUserTemplate(template, select: true);
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(boxes.Select(box => box.Text), Is.EqualTo(new[] { "1280", "720", "48000" }));
+                Assert.That((vm.Width.Value, vm.Height.Value, vm.SampleRate.Value), Is.EqualTo((1280, 720, 48000)));
+                Assert.That(vm.CanCreate.Value, Is.True);
+            });
+        }
+        finally
+        {
+            dialog.Hide();
+            await shown;
+            window.Close();
+        }
+    }
+
     private static ProjectTemplateItem BuiltIn(CreateNewProjectViewModel vm, string key)
         => vm.BuiltInTemplates.Single(t => t.Id == "builtin:" + key);
 
@@ -858,7 +910,7 @@ public class NewProjectTemplateTests
         => card.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("frame-ring"));
 
     private static Color? ThemeColor(string key, ThemeVariant variant)
-        => Application.Current!.TryGetResource(key, variant, out object? value) ? value as Color? : null;
+        => Application.Current!.TryGetResource(key, variant, out object? value) ? (value as ISolidColorBrush)?.Color : null;
 
     private static LinearGradientBrush BrightBackdrop() => new()
     {

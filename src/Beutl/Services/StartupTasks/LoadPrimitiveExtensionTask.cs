@@ -1,6 +1,7 @@
 ﻿using Beutl.Api.Services;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AudioVisualizerTab;
+using Beutl.Editor.Components.BackgroundRemovalProperties;
 using Beutl.Editor.Components.ChannelMapProperties;
 using Beutl.Editor.Components.ColorGradingProperties;
 using Beutl.Editor.Components.ColorGradingTab;
@@ -8,6 +9,7 @@ using Beutl.Editor.Components.ColorScopesTab;
 using Beutl.Editor.Components.CompressorProperties;
 using Beutl.Editor.Components.CurvesTab;
 using Beutl.Editor.Components.CutDetectionTab;
+using Beutl.Editor.Components.DelayAnimationProperties;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.ElementPropertyTab;
 using Beutl.Editor.Components.EqualizerProperties;
@@ -23,7 +25,6 @@ using Beutl.Editor.Components.PathEditorTab;
 using Beutl.Editor.Components.PreviewSettingsTab;
 using Beutl.Editor.Components.ProxiesTab;
 using Beutl.Editor.Components.Scene3DTab;
-using Beutl.Editor.Components.SceneSettingsTab;
 using Beutl.Editor.Components.SilenceSplitTab;
 using Beutl.Editor.Components.SoundPannerProperties;
 using Beutl.Editor.Components.TerminalTab;
@@ -54,7 +55,6 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         PropertyEditorExtension.Instance,
         NodeGraphTabExtension.Instance,
         GraphEditorTabExtension.Instance,
-        SceneSettingsTabExtension.Instance,
         PreviewSettingsTabExtension.Instance,
         MobilePreviewTabExtension.Instance,
         ProxiesTabExtension.Instance,
@@ -71,6 +71,8 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         ColorGradingPropertiesExtension.Instance,
         EqualizerPropertiesExtension.Instance,
         CompressorPropertiesExtension.Instance,
+        DelayAnimationPropertiesExtension.Instance,
+        BackgroundRemovalPropertiesExtension.Instance,
         ChannelMapPropertiesExtension.Instance,
         SoundPannerPropertiesExtension.Instance,
         HtmlClipPropertiesExtension.Instance,

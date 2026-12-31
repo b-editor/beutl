@@ -24,6 +24,39 @@
   <data name="Auto" xml:space="preserve"><value>Automático</value></data>
   <data name="FullAccess" xml:space="preserve"><value>Acceso total</value></data>
   <data name="FollowEdits" xml:space="preserve"><value>Seguir las ediciones en directo</value></data>
+  <data name="EditMark_Changed" xml:space="preserve">
+    <value>Cambio: {0}</value>
+  </data>
+  <data name="EditMark_Two" xml:space="preserve">
+    <value>{0} y {1}</value>
+  </data>
+  <data name="EditMark_More" xml:space="preserve">
+    <value>{0} y {1} más</value>
+  </data>
+  <data name="EditMark_ElementChanged" xml:space="preserve">
+    <value>Cambio en {0}: {1}</value>
+  </data>
+  <data name="EditMark_Added" xml:space="preserve">
+    <value>Añadido</value>
+  </data>
+  <data name="EditMark_ElementAdded" xml:space="preserve">
+    <value>Se añadió {0}</value>
+  </data>
+  <data name="EditMark_ElementRemoved" xml:space="preserve">
+    <value>Se eliminó {0}</value>
+  </data>
+  <data name="EditMark_ElementsChanged" xml:space="preserve">
+    <value>Se cambiaron {0} elementos</value>
+  </data>
+  <data name="EditMark_ElementsAdded" xml:space="preserve">
+    <value>Se añadieron {0} elementos</value>
+  </data>
+  <data name="EditMark_ElementsRemoved" xml:space="preserve">
+    <value>Se eliminaron {0} elementos</value>
+  </data>
+  <data name="EditMark_Layer" xml:space="preserve">
+    <value>Capa</value>
+  </data>
   <data name="SceneContext" xml:space="preserve"><value>Contexto de la escena</value></data>
   <data name="SceneContextTooltip" xml:space="preserve"><value>Incluye la escena, el cabezal de reproducción y la selección</value></data>
   <data name="CurrentFrame" xml:space="preserve"><value>Fotograma actual</value></data>
@@ -78,6 +111,21 @@
     <value>, </value>
   </data>
   <data name="RevertTurn" xml:space="preserve"><value>Deshacer</value></data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>Reproducir</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>Reproducir solo lo que cambió este turno</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>Salir</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>Cambio anterior</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>Cambio siguiente</value>
+  </data>
   <data name="TurnReverted" xml:space="preserve"><value>Se deshicieron los cambios del turno.</value></data>
   <data name="TurnPartlyReverted" xml:space="preserve">
     <value>Se deshicieron los cambios del turno excepto en {0}, cuyo historial cambió.</value>
@@ -461,6 +509,9 @@
   </data>
   <data name="ContextCleared" xml:space="preserve">
     <value>Contexto borrado</value>
+  </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>Continúa en {0}</value>
   </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>Continuó con el resultado del trabajo en segundo plano</value>
@@ -892,5 +943,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>Esta tarjeta se creó con una versión más reciente o no disponible de Beutl.</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Soluciona esto en {0} y vuelve a intentarlo.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{1} en {0}</value>
   </data>
 </root>

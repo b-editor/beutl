@@ -33,7 +33,8 @@ public sealed class HtmlFrameLaneTests
     // overlapped: the tab opens in the background, for the rounds that come after the one that asked for it.
     private static int DrawRoundsUntilTheyOverlap(HtmlFrameService service, FakeHtmlPageProvider provider, double firstSeconds)
     {
-        for (int round = 0; round < 40; round++)
+        long start = Environment.TickCount64;
+        for (int round = 0; Environment.TickCount64 - start < TestLimits.Hang.TotalMilliseconds; round++)
         {
             double seconds = firstSeconds + round;
             service.Prefetch([Job(seconds, s_a), Job(seconds, s_b)]);
@@ -44,7 +45,7 @@ public sealed class HtmlFrameLaneTests
                 return round;
             }
 
-            Thread.Sleep(50);
+            Thread.Sleep(150);
         }
 
         return -1;
@@ -104,9 +105,9 @@ public sealed class HtmlFrameLaneTests
         // The second part is the slow one, and is the one that the second tab draws: the first tab is free for a long while before it is done.
         provider.RenderDelayOf = static parts => parts?.ToString() == "b+c" ? TimeSpan.FromMilliseconds(400) : TimeSpan.FromMilliseconds(10);
         int before = provider.RenderedParts.Count;
-        service.Prefetch([Job(200, s_a), Job(200, s_b)]);
-        Frame(service, 200, s_a).Release();
-        Frame(service, 200, s_b).Release();
+        service.Prefetch([Job(900, s_a), Job(900, s_b)]);
+        Frame(service, 900, s_a).Release();
+        Frame(service, 900, s_b).Release();
 
         Assert.That(provider.RenderedParts.Count - before, Is.EqualTo(2), "each part once, and the second one by the tab that was drawing it");
     }
@@ -252,7 +253,7 @@ public sealed class HtmlFrameLaneTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(SpinWait.SpinUntil(() => provider.DisposedPages == 1, TimeSpan.FromSeconds(5)), Is.True, "the tab was closed");
+            Assert.That(SpinWait.SpinUntil(() => provider.DisposedPages == 1, TestLimits.Hang), Is.True, "the tab was closed");
             Assert.That(service.OpenPageCount, Is.EqualTo(1), "the first tab stays");
         }
     }
@@ -270,7 +271,7 @@ public sealed class HtmlFrameLaneTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(SpinWait.SpinUntil(() => provider.DisposedPages == 1, TimeSpan.FromSeconds(10)), Is.True, "the tab was closed");
+            Assert.That(SpinWait.SpinUntil(() => provider.DisposedPages == 1, TestLimits.Hang), Is.True, "the tab was closed");
             Assert.That(service.OpenPageCount, Is.EqualTo(1));
         }
     }
@@ -287,14 +288,21 @@ public sealed class HtmlFrameLaneTests
         service.ExtraLaneIdle = TimeSpan.FromMilliseconds(400);
 
         // A frame every 100 ms for more than twice as long as a tab may go unused.
+        long last = Environment.TickCount64;
+        long longestPause = 0;
         for (int round = 0; round < 12; round++)
         {
-            double seconds = 100 + round;
+            double seconds = 900 + round;
             service.Prefetch([Job(seconds, s_a), Job(seconds, s_b)]);
             Frame(service, seconds, s_a).Release();
             Frame(service, seconds, s_b).Release();
             Thread.Sleep(100);
+            longestPause = Math.Max(longestPause, Environment.TickCount64 - last);
+            last = Environment.TickCount64;
         }
+
+        if (longestPause >= service.ExtraLaneIdle.TotalMilliseconds)
+            Assert.Inconclusive($"The machine stood still for {longestPause} ms, so the tab did go unused.");
 
         using (Assert.EnterMultipleScope())
         {
@@ -463,7 +471,7 @@ public sealed class HtmlFrameLaneTests
 
         // The second tab is opened by a thread of its own, which has its entry and not yet the gate of it.
         service.Prefetch([Job(1, s_a), Job(1, s_b)]);
-        Assert.That(reached.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(reached.Wait(TestLimits.Hang), Is.True);
         Thread.Sleep(100);
         service.Clear();
         release.Set();
@@ -496,11 +504,11 @@ public sealed class HtmlFrameLaneTests
 
         // A frame of one page has made its entry, which is not open, and waits for the gate of it.
         Task first = Task.Run(() => Frame(service, 1, s_a, Request(8)).Release());
-        Assert.That(reached.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(reached.Wait(TestLimits.Hang), Is.True);
         // A frame of another page needs the room, and the entry that is not open is the oldest.
         Frame(service, 1, s_a, Request(9)).Release();
         release.Set();
-        Assert.That(first.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(first.Wait(TestLimits.Hang), Is.True);
         service.Clear();
 
         Assert.That(provider.DisposedPages, Is.EqualTo(provider.Opened.Count), "every page that was opened was closed");

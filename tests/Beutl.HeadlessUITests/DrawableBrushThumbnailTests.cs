@@ -1,8 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using System.Reactive.Subjects;
 using Avalonia.Headless.NUnit;
-using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Beutl.Composition;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Engine;
@@ -12,6 +10,7 @@ using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Testing.Headless;
 using Beutl.Threading;
+using AvaBitmap = Avalonia.Media.Imaging.Bitmap;
 using AvaDispatcher = Avalonia.Threading.Dispatcher;
 using AvaImageBrush = Avalonia.Media.ImageBrush;
 using AvaPixelSize = Avalonia.PixelSize;
@@ -31,7 +30,7 @@ public class DrawableBrushThumbnailTests
         await using (var scope = new ThumbnailScope(CreateRectangle(40, 24, Colors.Red), Stretch.Uniform))
         {
             imageBrush = scope.ImageBrush;
-            WriteableBitmap first = await scope.PublishFirstAsync();
+            AvaBitmap first = await scope.PublishFirstAsync();
             uint initialPixel = SamplePixel(first, 20, 12);
             Assert.That(imageBrush.Stretch, Is.EqualTo(AvaStretch.Uniform));
 
@@ -41,10 +40,10 @@ public class DrawableBrushThumbnailTests
             scope.Handler.Update();
 
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => imageBrush.Source is WriteableBitmap bitmap
+                () => imageBrush.Source is AvaBitmap bitmap
                       && !ReferenceEquals(bitmap, first)
                       && bitmap.PixelSize == new AvaPixelSize(72, 36));
-            var second = (WriteableBitmap)imageBrush.Source!;
+            var second = (AvaBitmap)imageBrush.Source!;
             uint updatedPixel = SamplePixel(second, 36, 18);
 
             Assert.Multiple(() =>
@@ -66,25 +65,23 @@ public class DrawableBrushThumbnailTests
         Assert.That(imageBrush.Source, Is.Null);
     }
 
-    private static uint SamplePixel(WriteableBitmap bitmap, int x, int y)
+    private static uint SamplePixel(AvaBitmap bitmap, int x, int y)
     {
-        using ILockedFramebuffer buffer = bitmap.Lock();
         Assert.That(
-            buffer.Format,
+            bitmap.Format,
             Is.EqualTo(Avalonia.Platform.PixelFormat.Rgba8888)
                 .Or.EqualTo(Avalonia.Platform.PixelFormat.Bgra8888),
-            $"SamplePixel assumes a 32bpp RGBA or BGRA bitmap but the format is {buffer.Format}.");
-        Assert.That(x, Is.InRange(0, buffer.Size.Width - 1));
-        Assert.That(y, Is.InRange(0, buffer.Size.Height - 1));
+            $"SamplePixel assumes a 32bpp RGBA or BGRA bitmap but the format is {bitmap.Format}.");
+        Assert.That(x, Is.InRange(0, bitmap.PixelSize.Width - 1));
+        Assert.That(y, Is.InRange(0, bitmap.PixelSize.Height - 1));
 
         uint pixel;
         unsafe
         {
-            byte* row = (byte*)buffer.Address + (y * buffer.RowBytes);
-            pixel = ((uint*)row)[x];
+            bitmap.CopyPixels(new Avalonia.PixelRect(x, y, 1, 1), (nint)(&pixel), 4, 4);
         }
 
-        return buffer.Format == Avalonia.Platform.PixelFormat.Bgra8888
+        return bitmap.Format == Avalonia.Platform.PixelFormat.Bgra8888
             ? (pixel & 0xFF00FF00) | ((pixel & 0x000000FF) << 16) | ((pixel & 0x00FF0000) >> 16)
             : pixel;
     }
@@ -101,7 +98,7 @@ public class DrawableBrushThumbnailTests
         try
         {
             scope.Handler.Update();
-            await staleDrawable.RenderEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await staleDrawable.RenderEntered.Task.WaitAsync(TestLimits.Hang);
 
             scope.DrawableBrush.Drawable.Value = CreateRectangle(72, 36, Colors.Blue);
             UpdateResource(scope.Resource, scope.DrawableBrush);
@@ -109,7 +106,7 @@ public class DrawableBrushThumbnailTests
             staleDrawable.ReleaseRender();
 
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => imageBrush.Source is WriteableBitmap bitmap
+                () => imageBrush.Source is AvaBitmap bitmap
                       && bitmap.PixelSize == new AvaPixelSize(72, 36));
 
             Assert.That(publishedSizes.ToArray(), Is.EqualTo(new[] { new AvaPixelSize(72, 36) }));
@@ -140,7 +137,7 @@ public class DrawableBrushThumbnailTests
         scope.Handler.Update();
 
         await HeadlessTestHelpers.WaitUntilAsync(
-            () => imageBrush.Source is WriteableBitmap bitmap
+            () => imageBrush.Source is AvaBitmap bitmap
                   && bitmap.PixelSize == new AvaPixelSize(72, 36));
 
         Assert.That(
@@ -164,7 +161,7 @@ public class DrawableBrushThumbnailTests
                     releaseBlocker.Wait();
                 },
                 DispatchPriority.High);
-            Assert.That(blockerEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(blockerEntered.Wait(TestLimits.Hang), Is.True);
 
             var drawableBrush = new DisposalTrackingDrawableBrush();
             using var clock = new BehaviorSubject<MediaTime>(MediaTime.Zero);
@@ -238,7 +235,7 @@ public class DrawableBrushThumbnailTests
         await using var scope = new ThumbnailScope(group, Stretch.Uniform);
 
         scope.Handler.Update();
-        await HeadlessTestHelpers.WaitUntilAsync(() => scope.ImageBrush.Source is WriteableBitmap);
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.ImageBrush.Source is AvaBitmap);
     }
 
     private static RectShape CreateRectangle(float width, float height, Color color)
@@ -263,7 +260,7 @@ public class DrawableBrushThumbnailTests
         imageBrush.PropertyChanged += (_, args) =>
         {
             if (args.Property == AvaImageBrush.SourceProperty
-                && imageBrush.Source is WriteableBitmap bitmap)
+                && imageBrush.Source is AvaBitmap bitmap)
             {
                 publishedSizes.Enqueue(bitmap.PixelSize);
             }
@@ -297,13 +294,13 @@ public class DrawableBrushThumbnailTests
         public AvaloniaTypeConverter.DrawableImageBrushHandler Handler { get; }
 
         // Publishes the 40x24 thumbnail the tests start from.
-        public async Task<WriteableBitmap> PublishFirstAsync()
+        public async Task<AvaBitmap> PublishFirstAsync()
         {
             Handler.Update();
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => ImageBrush.Source is WriteableBitmap bitmap
+                () => ImageBrush.Source is AvaBitmap bitmap
                       && bitmap.PixelSize == new AvaPixelSize(40, 24));
-            return (WriteableBitmap)ImageBrush.Source!;
+            return (AvaBitmap)ImageBrush.Source!;
         }
 
         public async ValueTask DisposeAsync()

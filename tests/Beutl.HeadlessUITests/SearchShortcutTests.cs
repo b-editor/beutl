@@ -6,7 +6,6 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
 using Beutl.Editor.Components.LibraryTab.Views;
-using Beutl.Editor.Components.LibraryTab.Views.LibraryViews;
 using Beutl.Pages;
 using Beutl.Pages.ExtensionsPages;
 using Beutl.Testing.Headless;
@@ -20,29 +19,28 @@ public class SearchShortcutTests
     [AvaloniaTest]
     [TestCase(RawInputModifiers.Control)]
     [TestCase(RawInputModifiers.Meta)]
-    public async Task Library_opens_search_and_selects_the_existing_query(RawInputModifiers modifier)
+    public void Library_focuses_the_search_box_and_selects_the_existing_query(RawInputModifiers modifier)
     {
         using var library = new LibraryTabViewModel(TestShell.FontManager, TestShell.Library, TestShell.Configuration.EditorConfig);
         var view = new LibraryTabView { DataContext = library };
         using var host = new ControlHost(view, 640, 360);
         var tabs = view.FindControl<TabStrip>("tabStrip")!;
         var initialTab = (TabStripItem)tabs.SelectedItem!;
+        var search = view.FindControl<TextBox>("SearchBox")!;
         Assert.That(initialTab.Focus(), Is.True);
 
         PressFind(host.Window, modifier | RawInputModifiers.Shift);
-        Assert.That(tabs.SelectedItem, Is.SameAs(initialTab));
+        Assert.That(search.IsFocused, Is.False);
         PressFind(host.Window, modifier);
 
-        var page = view.GetVisualDescendants().OfType<SearchView>().Single();
-        var search = page.FindControl<TextBox>("SearchBox")!;
-        Assert.That(tabs.SelectedIndex, Is.Zero);
+        Assert.That(tabs.SelectedItem, Is.SameAs(initialTab));
         Assert.That(search.IsFocused, Is.True);
         host.Window.KeyTextInput("Blur");
+        HeadlessTestHelpers.Render(3);
+        Assert.That(library.SearchResults, Is.Not.Empty);
 
-        await HeadlessTestHelpers.WaitUntilAsync(() => library.SearchResult.Count > 0);
-        HeadlessTestHelpers.Render();
-        var results = page.FindControl<ListBox>("searchResult")!;
-        Assert.That(results.ContainerFromIndex(0)!.Focus(), Is.True);
+        var results = view.FindControl<ContentControl>("SearchPage")!;
+        Assert.That(results.GetVisualDescendants().OfType<LibraryEntryControl>().First().Focus(), Is.True);
         PressFind(host.Window, modifier);
         Assert.That(search.IsFocused, Is.True);
         Assert.That(search.SelectedText, Is.EqualTo("Blur"));

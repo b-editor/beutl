@@ -16,16 +16,20 @@ public class XAudioLifetimeTests
         return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "dispose-buffer-twice");
     }
 
-    [Test]
-    public Task Buffer_ConcurrentDisposal_DoesNotFreeNativeMemoryTwice()
+    [TestCase("dispose-buffer-concurrently")]
+    [TestCase("write-and-dispose-buffer")]
+    public Task Buffer_ConcurrentUse_DoesNotFreeNativeMemoryTwice(string scenario)
     {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "dispose-buffer-concurrently");
+        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, scenario);
     }
 
-    [Test]
-    public Task Buffer_ConcurrentDataReplacementAndDisposal_LeavesNoNativeDescriptor()
+    [TestCase("finalize-incomplete-context")]
+    [TestCase("use-disposed-source")]
+    [TestCase("queue-disposed-source")]
+    [Platform("Win")]
+    public Task ContextAndSource_LateCalls_DoNotUseReleasedNativeObjects(string scenario)
     {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "write-and-dispose-buffer");
+        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, scenario);
     }
 
     [Test]
@@ -137,12 +141,6 @@ public class XAudioLifetimeTests
         }
     }
 
-    [Test, Platform("Win")]
-    public Task Context_FinalizingIncompleteConstruction_DoesNotTerminateTheProcess()
-    {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "finalize-incomplete-context");
-    }
-
     [TestCase(false), TestCase(true), Platform("Win")]
     public Task Context_FailedNativeInitialization_DoesNotTerminateTheProcess(bool useDeviceDefaults)
     {
@@ -199,18 +197,6 @@ public class XAudioLifetimeTests
         return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "dispose-source-twice");
     }
 
-    [Test, Platform("Win")]
-    public Task Source_AfterDispose_StateAndPlaybackCallsDoNotUseDestroyedVoice()
-    {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "use-disposed-source");
-    }
-
-    [Test, Platform("Win")]
-    public Task Source_QueueBufferAfterDispose_ThrowsObjectDisposedException()
-    {
-        return TestWorkerProgram.RunAsync(TestWorkerProgram.XAudioLifetimeWorkerArgument, "queue-disposed-source");
-    }
-
     [TestCase("create"), TestCase("submit"), Platform("Win")]
     public Task Source_ConcurrentQueueAndDispose_RetiresVoiceAfterQueueOperation(string phase)
     {
@@ -257,7 +243,7 @@ public class XAudioLifetimeTests
                 buffer.BufferData<float>([0.25f, -0.25f], new WaveFormat(44100, 32, 2)));
         }
         foreach (Thread disposer in disposers)
-            Assert.That(disposer.Join(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(disposer.Join(TestLimits.Hang), Is.True);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -339,7 +325,7 @@ public class XAudioLifetimeTests
         Action holdQueue = () =>
         {
             queueEntered.TrySetResult();
-            if (!releaseQueue.Wait(TimeSpan.FromSeconds(10)))
+            if (!releaseQueue.Wait(TestLimits.Hang))
                 throw new TimeoutException("The test did not release voice creation/submission.");
         };
         using var nativeVoice = new NativeVoiceStub(duringCreation ? null : holdQueue);
@@ -355,13 +341,13 @@ public class XAudioLifetimeTests
         Task? dispose = null;
         try
         {
-            queueEntered.Task.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+            queueEntered.Task.WaitAsync(TestLimits.Hang).GetAwaiter().GetResult();
             dispose = Task.Run(() =>
             {
                 disposeEntered.SetResult();
                 source.Dispose();
             });
-            disposeEntered.Task.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+            disposeEntered.Task.WaitAsync(TestLimits.Hang).GetAwaiter().GetResult();
             Task.WhenAny(dispose, Task.Delay(100)).GetAwaiter().GetResult();
             Assert.That(dispose.IsCompleted, Is.False,
                 "Voice disposal must wait for the admitted native creation/submission.");
@@ -370,8 +356,8 @@ public class XAudioLifetimeTests
         finally
         {
             releaseQueue.Set();
-            queue.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
-            dispose?.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+            queue.WaitAsync(TestLimits.Hang).GetAwaiter().GetResult();
+            dispose?.WaitAsync(TestLimits.Hang).GetAwaiter().GetResult();
             source.Dispose();
         }
         Assert.That(nativeVoice.DestroyCount, Is.EqualTo(1));

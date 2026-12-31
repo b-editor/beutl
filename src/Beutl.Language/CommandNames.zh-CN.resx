@@ -137,6 +137,12 @@
   <data name="ChangeEasing" xml:space="preserve">
     <value>更改缓动</value>
   </data>
+  <data name="PickSubject" xml:space="preserve">
+    <value>选择主体</value>
+  </data>
+  <data name="CancelPickingSubjects" xml:space="preserve">
+    <value>取消选择主体</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>粘贴关键帧</value>
   </data>
@@ -230,6 +236,9 @@
   <data name="DeleteSceneInput" xml:space="preserve">
     <value>删除场景输入</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>恢复为场景的值</value>
+  </data>
   <data name="MoveSceneInput" xml:space="preserve">
     <value>移动场景输入</value>
   </data>
@@ -274,5 +283,11 @@
   </data>
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>按剪切点自动分割</value>
+  </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>添加效果</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>添加变换</value>
   </data>
 </root>

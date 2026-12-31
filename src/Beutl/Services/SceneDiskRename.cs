@@ -150,6 +150,7 @@ internal sealed class SceneDiskRename(ProjectService projectService, EditorServi
             DocumentRenameOutcome outcome;
             try
             {
+                using IDisposable? files = await projectService.HoldSyncedFilesAsync(projectFile);
                 outcome = await Task.Run(() =>
                     RenameIfUnchanged(target.SceneFile, projectFile, target, newName, protectedFolders));
             }

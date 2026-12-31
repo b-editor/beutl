@@ -133,20 +133,20 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
 
         var itemResults = new List<ElementAddItemResult>(descriptions.Count);
         var groups = new List<ImmutableHashSet<Guid>>();
-        var arrangements = new List<bool>(descriptions.Count);
+        var materializations = new List<ElementMaterialization>(descriptions.Count);
         ElementAddResult? materializationFailure = await MaterializeAsync(
             scene,
             plans,
             itemResults,
             groups,
-            arrangements,
+            materializations,
             materializationResources,
             cancellationToken);
         if (materializationFailure is not null)
             return materializationFailure;
 
         ElementAddResult Commit() => CommitBatch(
-            scene, sceneId, plans, itemResults, groups, arrangements, captureValidation, cancellationToken);
+            scene, sceneId, plans, itemResults, groups, materializations, captureValidation, cancellationToken);
 
         if (runCommit is not null)
             return await runCommit(Commit, cancellationToken);
@@ -237,7 +237,7 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         List<ElementCreationPlan> plans,
         List<ElementAddItemResult> itemResults,
         List<ImmutableHashSet<Guid>> groups,
-        List<bool> arrangements,
+        List<ElementMaterialization> materializations,
         ICollection<ElementMaterializationResource> materializationResources,
         CancellationToken cancellationToken)
     {
@@ -310,7 +310,7 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
             }
 
             groups.AddRange(materialization.Groups.Select(group => group.ToImmutableHashSet()));
-            arrangements.Add(materialization.KeepsArrangement);
+            materializations.Add(materialization);
             itemResults.Add(new ElementAddItemResult(
                 plan.Description,
                 materialization.PrimaryElement,
@@ -346,7 +346,7 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         List<ElementCreationPlan> plans,
         List<ElementAddItemResult> itemResults,
         List<ImmutableHashSet<Guid>> groups,
-        List<bool> arrangements,
+        List<ElementMaterialization> materializations,
         Func<Scene, Action?>? captureValidation,
         CancellationToken cancellationToken)
     {
@@ -385,6 +385,7 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                 {
                     IReadOnlyList<Element> elements = itemResults[index].Elements;
                     ElementDescription description = plans[index].Description;
+                    ElementMaterialization materialization = materializations[index];
                     var row = (description.Layer, description.StacksAboveScene);
                     if (description.FollowsPrevious && layerEnds.TryGetValue(row, out MediaTime end))
                     {
@@ -398,7 +399,7 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                     if (description.StacksAboveScene)
                     {
                         firstFreeLayer ??= scene.GetFirstFreeLayer();
-                        ElementPlacementHelper.StackAboveScene(scene, firstFreeLayer.Value, elements, arrangements[index]);
+                        ElementPlacementHelper.StackAboveScene(scene, firstFreeLayer.Value, elements, materialization.KeepsArrangement);
                     }
 
                     if (description.Group is { } group)
@@ -410,16 +411,19 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                         audioLayerDelta ??= FindFileImportAudioLayerDelta(scene, itemResults, index);
                         ElementPlacementHelper.MoveTogether(elements, MediaTime.Zero, audioLayerDelta.Value);
                     }
-                    else if (arrangements[index])
+                    else if (materialization.KeepsArrangement)
                     {
-                        ElementPlacementHelper.PlaceTogether(scene, elements);
+                        if (materialization.KeepsStart)
+                            ElementPlacementHelper.PlaceOnFreeLayers(scene, elements);
+                        else
+                            ElementPlacementHelper.PlaceTogether(scene, elements);
                     }
 
                     foreach (Element element in elements)
                     {
                         scene.AddChild(
                             element,
-                            arrangements[index] || description.PlaceOnSeparateAudioTrack
+                            materialization.KeepsArrangement || description.PlaceOnSeparateAudioTrack
                                 ? ElementOverlapHandling.Allow
                                 : ElementOverlapHandling.Auto,
                             _context.GetRequiredService<GlobalConfiguration>().EditorConfig.AutoAdjustSceneDuration.Value);

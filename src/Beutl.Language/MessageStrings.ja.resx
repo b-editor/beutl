@@ -36,9 +36,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>テンプレート「{0}」として保存しました。</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>このファイルを削除しますか？</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>プロジェクトからこのアイテムを除外しますか？</value>
   </data>
@@ -183,7 +180,7 @@
     <value>対応している拡張子が見つかりませんでした</value>
   </data>
   <data name="PropertyUnset" xml:space="preserve">
-    <value>プロパティが未設定です。</value>
+    <value>未設定</value>
   </data>
   <data name="MultipleElements_LockedNote" xml:space="preserve">
     <value>ロックされている {0} 個の要素は変更されません。</value>
@@ -257,6 +254,21 @@
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>サインインが無効になりました。再度サインインしてください。</value>
+  </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>サインインしました</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>サインインをキャンセルしました</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>サインインできませんでした</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>このタブを閉じて、Beutl に戻ってください。</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Beutl に戻って、もう一度サインインしてください。</value>
   </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>ファイルが選択されていません</value>
@@ -416,11 +428,14 @@
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>シーンの入力「{0}」にリンクしています</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>＋ を押してプロパティをクリックすると、入力を追加できます。プロパティのメニューの「シーンの入力にリンク」からも追加できます。</value>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>この配置だけで変えた値です</value>
+  </data>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>リンクするプロパティをクリックして、入力を追加します。プロパティのメニューの「シーンの入力にリンク」からも追加できます。</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>要素を選択し、入力にするプロパティをクリックしてください。Esc で終了します。</value>
+    <value>入力にするプロパティを選びます。プレビューの要素か、選択した要素の欄をクリックしてください。Esc で終了します。</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>要素を選択し、「{0}」に接続するプロパティをクリックしてください。Esc で終了します。</value>
@@ -509,9 +524,6 @@
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>選択した要素は何も描画しないため (0 × 0 px)、画像として保存できません。</value>
   </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>再生の一時停止中にシーン設定が無効になったため、適用をキャンセルしました。</value>
-  </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>ここでは検証を利用できません。スクリプトはチェックされていません。</value>
   </data>
@@ -580,6 +592,9 @@
   </data>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>この要素の一部を読み込めなかったため、読み取り専用になっています。不足している型が利用できるようになるか、利用できないオブジェクトを削除するまで、編集は保存されません。</value>
+  </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>このテキストは式で決まるため、プレビューでは編集できません。</value>
   </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Beutl 1.x のノードツリーは移行されていません</value>

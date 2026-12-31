@@ -31,8 +31,8 @@ using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.Threading;
+using AvaBitmap = Avalonia.Media.Imaging.Bitmap;
 using Point = Avalonia.Point;
-using WriteableBitmap = Avalonia.Media.Imaging.WriteableBitmap;
 
 namespace Beutl.HeadlessUITests;
 
@@ -330,7 +330,7 @@ public class TimelineEditModeThumbnailPreviewTests
         timeline.Options.Value = timeline.Options.Value with { Scale = 1.5f };
         HeadlessTestHelpers.Render(3);
         clip.InvalidateAndUpdateThumbnails();
-        await pause.Entered.WaitAsync(TimeSpan.FromSeconds(10));
+        await pause.Entered.WaitAsync(TestLimits.Hang);
         double baseWidth = strip.Bounds.Width;
         HeadlessCapture.SaveIfRequested(view.Window, nameof(TimelineEditModeThumbnailPreviewTests), $"{captureName}-before");
 
@@ -339,7 +339,7 @@ public class TimelineEditModeThumbnailPreviewTests
         await view.DragAsync(press, release, RawInputModifiers.Alt, async () =>
         {
             pause.Release();
-            WriteableBitmap? thumbnail = null;
+            AvaBitmap? thumbnail = null;
             await HeadlessTestHelpers.WaitUntilAsync(() => strip.TryGetThumbnail(baseCount, out thumbnail) && thumbnail != null);
             Assert.Multiple(() =>
             {
@@ -627,7 +627,7 @@ public class TimelineEditModeThumbnailPreviewTests
                 clip.WaveformBatchReady += ObserveWaveform;
                 try
                 {
-                    TimeSpan timeout = TimeSpan.FromSeconds(10);
+                    TimeSpan timeout = TestLimits.Hang;
                     var elapsed = Stopwatch.StartNew();
                     // Keep sending different source deltas more often than the preview sampling interval.
                     for (int i = 0; !waveformArrived && elapsed.Elapsed < timeout; i++)
@@ -839,7 +839,7 @@ public class TimelineEditModeThumbnailPreviewTests
         return timeline.AllElements().Single();
     }
 
-    private static async Task<ElementViewModel> OpenVideoClip()
+    internal static async Task<ElementViewModel> OpenVideoClip()
     {
         TestGpu.RequireAnyDevice();
         TestShell.EnsureDecoder<PreviewMediaDecoder>();
@@ -905,7 +905,7 @@ public class TimelineEditModeThumbnailPreviewTests
             public void Wait()
             {
                 _entered.TrySetResult();
-                _released.Task.WaitAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+                _released.Task.WaitAsync(TestLimits.Hang).GetAwaiter().GetResult();
             }
 
             public void Release() => _released.TrySetResult();
@@ -992,11 +992,11 @@ public class TimelineEditModeThumbnailPreviewTests
         public DispatcherPause(Dispatcher dispatcher)
         {
             var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            Entered = entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Entered = entered.Task.WaitAsync(TestLimits.Hang);
             _blocker = dispatcher.InvokeAsync(() =>
             {
                 entered.SetResult();
-                if (!_release.Wait(TimeSpan.FromSeconds(10)))
+                if (!_release.Wait(TestLimits.Hang))
                     throw new TimeoutException("The test did not release the dispatcher.");
             });
         }

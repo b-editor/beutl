@@ -104,7 +104,7 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
             TaskCreationOptions.RunContinuationsAsynchronously);
         service.StatusChanged += (_, _) => projectRefresh.TrySetResult();
         await File.WriteAllTextAsync(projectFile, "{\"value\":1}\n");
-        await projectRefresh.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        await projectRefresh.Task.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -144,11 +144,11 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
             File.WriteAllText(projectPath, $"{{\"value\":{index}}}\n");
         }
 
-        await firstRefresh.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        await firstRefresh.Task.WaitAsync(TestLimits.Hang);
         int settledStatusCalls = await WaitForStatusCallsToSettleAsync(
             countingRunner,
             TimeSpan.FromSeconds(1),
-            TimeSpan.FromSeconds(15));
+            TestLimits.Hang);
         TestContext.Progress.WriteLine(
             $"Watcher burst: {writeCount} writes produced {settledStatusCalls} git status call(s).");
 
@@ -227,7 +227,7 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
         try
         {
             await operation();
-            await completion.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            await completion.Task.WaitAsync(TestLimits.Hang);
         }
         finally
         {

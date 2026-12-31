@@ -304,7 +304,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         if (!IsElementEditable || EditingScene is not { } scene
             || !SceneInputOperations.CanLink(scene, properties) || !SceneInputOperations.CanCreate(properties)) return;
 
-        SceneInput input = SceneInputOperations.Create(scene, properties, CurrentTimeValue);
+        SceneInput input = SceneInputOperations.Create(scene, properties, CurrentTimeValue, RowName);
         SceneInputOperations.Link(input, properties);
         Commit(CommandNames.CreateSceneInput);
     }
@@ -316,6 +316,17 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
         SceneInputOperations.Unlink(properties, CurrentTimeValue);
         Commit(CommandNames.UnlinkSceneInput);
+    }
+
+    // Undoes LinkToNewSceneInput: the input goes too, unless other properties follow it.
+    internal void ReleaseSceneInput()
+    {
+        IReadOnlyList<IProperty> properties = EngineProperties;
+        if (!IsElementEditable || EditingScene is not { } scene
+            || SceneInputOperations.FindFollowed(properties) is not { } input) return;
+
+        bool removed = SceneInputOperations.Release(scene, input, properties, CurrentTimeValue);
+        Commit(removed ? CommandNames.DeleteSceneInput : CommandNames.UnlinkSceneInput);
     }
 
     public bool CanReset => GetDefaultValue() != null;
@@ -359,6 +370,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             PropertyUnit.Percent => "%",
             PropertyUnit.Degrees => "°",
             PropertyUnit.Ratio => "×",
+            PropertyUnit.Pixels => "px",
             _ => null
         };
 
@@ -412,6 +424,12 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     public ReadOnlyReactivePropertySlim<bool> CanRemoveAnimation { get; }
 
     public ReadOnlyReactiveProperty<bool> HasExpression { get; }
+
+    // Whether the property takes an expression that is written as text.
+    internal bool SupportsTextExpression
+        => SeparatedComponents.Value is null
+           && PropertyAdapter is IExpressionPropertyAdapter { SupportsExpression: true }
+           && PropertyAdapter.GetEngineProperty() is not IExpressionProperty { IsReference: true };
 
     // Whether the property is linked to another one, and this editor does not show one of several elements.
     internal ReadOnlyReactivePropertySlim<bool> HasLink { get; }
@@ -553,6 +571,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // Whether an edit is being previewed: from the first value it writes to its confirmation or cancellation.
     private protected bool IsPreviewing => _isPreviewing.Value;
 
+    // Says whether an edit is being previewed, at once and at each change. The edit is not committed yet when it ends.
+    internal IObservable<bool> ObservePreviewing() => _isPreviewing;
+
     private protected virtual void BeginPreview() => _isPreviewing.Value = true;
 
     // The keyframes the edit being made has added.
@@ -587,6 +608,8 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         if (FindEditingKeyFrame(property) is { } keyFrame)
         {
             keyFrame.Value.Value = value;
+            // That can be the one this edit added with an earlier value.
+            AddedKeyFrames.FitEasings();
         }
         else if (NewKeyTime.Value is not { } keyTime || FindAnimation(property) is not { } animation)
         {
@@ -821,6 +844,11 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     // Captures what writes this property's expression after this editor is disposed, as the element panel does
     // when it shows another element while a link target is picked.
+    // Sets an expression over the property's own keyframes. SetExpression keeps to those of the row that the property was
+    // separated from while it has the expression of that row.
+    internal virtual bool SetOwnExpression(string expressionString, [NotNullWhen(false)] out string? error)
+        => SetExpression(expressionString, out error);
+
     internal virtual PropertyLinkExpressionWriter? CreateLinkExpressionWriter() => null;
 
     public virtual void RemoveExpression()

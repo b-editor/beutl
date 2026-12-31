@@ -9,7 +9,7 @@ namespace Beutl.UnitTests.Editor;
 public class TargetObjectSearchHelperTests
 {
     [Test]
-    public void Objects_held_by_a_scene_input_are_not_offered_as_targets()
+    public void Objects_held_by_a_scene_input_or_a_placement_value_are_not_offered_as_targets()
     {
         var scene = new Scene();
         var element = new Element();
@@ -23,6 +23,11 @@ public class TargetObjectSearchHelperTests
         input.Holder.Value = holder;
         scene.Inputs.Add(input);
 
+        var placementHolder = new RectShape { Fill = { Value = new SolidColorBrush(Colors.Lime) } };
+        var placement = new SceneDrawable();
+        placement.InputValues.Add(new SceneInputValue { Holder = { Value = placementHolder } });
+        element.AddObject(placement);
+
         var services = new SceneServices(scene);
         CoreObject[] shapes = TargetObjectSearchHelper.GetAvailableTargets<RectShape>(services)
             .Select(target => target.Object).ToArray();
@@ -31,8 +36,9 @@ public class TargetObjectSearchHelperTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(shapes, Does.Contain(shape).And.Not.Contain(holder));
-            Assert.That(brushes, Does.Contain(shape.Fill.Value).And.Not.Contain(holder.Fill.Value));
+            Assert.That(shapes, Is.EqualTo(new[] { shape }));
+            Assert.That(brushes, Does.Contain(shape.Fill.Value)
+                .And.Not.Contain(holder.Fill.Value).And.Not.Contain(placementHolder.Fill.Value));
         });
     }
 

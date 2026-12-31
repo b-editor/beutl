@@ -94,7 +94,7 @@ public class SilenceSplitTabTests
         {
             openedOnUi |= Dispatcher.UIThread.CheckAccess();
             started.TrySetResult();
-            if (!openedOnUi && !release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            if (!openedOnUi && !release.Wait(TestLimits.Hang)) throw new TimeoutException();
             return null;
         });
         TestShell.Decoders.Register(decoder.Object);
@@ -102,7 +102,7 @@ public class SilenceSplitTabTests
         Task analysis = model.AnalyzeAsync();
         try
         {
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             Assert.That(openedOnUi, Is.False);
             if (nested) referenced.Children.Clear(); else scene.Children.Remove(element);
             release.Set();
@@ -177,7 +177,7 @@ public class SilenceSplitTabTests
         {
             if (!applyingContext.Value) return null;
             started.TrySetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            if (!release.Wait(TestLimits.Hang)) throw new TimeoutException();
             return null;
         });
         TestShell.Decoders.Register(decoder.Object);
@@ -186,7 +186,7 @@ public class SilenceSplitTabTests
         applyingContext.Value = false;
         try
         {
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             if (edit) audio.Start.Value = MediaTime.FromSeconds(1);
             release.Set();
             await applying;
@@ -252,7 +252,7 @@ public class SilenceSplitTabTests
             if (step != StorageWriteStep.Replace || !path.EndsWith(".belm", StringComparison.Ordinal)
                 || Interlocked.Increment(ref writes) != 2) return;
             started.TrySetResult();
-            if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+            if (!release.Wait(TestLimits.Hang)) throw new TimeoutException();
             if (action == "fail") throw new IOException("Injected progress save failure");
         });
         using var status = model.Status.Subscribe(_ => Assert.That(Dispatcher.UIThread.CheckAccess(), Is.True));
@@ -267,7 +267,7 @@ public class SilenceSplitTabTests
                         [new UpdatePropertyValueOperation<string>(earlier, nameof(Scene.Name), "Earlier", "") { SequenceNumber = 1 }]);
                 Assert.That(earlierFailed, Is.True);
             }
-            Task first = await Task.WhenAny(started.Task, applying).WaitAsync(TimeSpan.FromSeconds(10));
+            Task first = await Task.WhenAny(started.Task, applying).WaitAsync(TestLimits.Hang);
             Assert.That(first, Is.SameAs(started.Task), $"{model.Status.Value}; writes: {writes}");
             await HeadlessTestHelpers.WaitUntilAsync(() => model.IsBusy.Value && bar.Value is > 0 and < 100);
             HeadlessTestHelpers.Render();
@@ -288,7 +288,7 @@ public class SilenceSplitTabTests
             if (action is "retarget" or "close")
             {
                 if (action == "retarget") tab.Show(audio); else tab.Dispose();
-                await applying.WaitAsync(TimeSpan.FromSeconds(10));
+                await applying.WaitAsync(TestLimits.Hang);
             }
             release.Set();
             await applying;
@@ -349,7 +349,7 @@ public class SilenceSplitTabTests
         {
             openedOnUi |= Dispatcher.UIThread.CheckAccess();
             started.TrySetResult();
-            if (!openedOnUi && !release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            if (!openedOnUi && !release.Wait(TestLimits.Hang)) throw new TimeoutException();
             return null;
         });
         TestShell.Decoders.Register(decoder.Object);
@@ -360,7 +360,7 @@ public class SilenceSplitTabTests
         {
             applying = new SilenceSplitService(editor.HistoryManager, TestShell.Configuration.EditorConfig, decoders: TestShell.Decoders).ApplyAsync(scene, audio,
                 [new(MediaTime.FromSeconds(3), MediaTime.FromSeconds(1))], SilenceSplitMode.RippleDelete, true, cancellation.Token);
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             Assert.That(openedOnUi, Is.False, "source metadata and fragment preparation belong to the worker");
             Assert.That(applying.IsCompleted, Is.False);
             Assert.That(scene.Children, Has.Count.EqualTo(2));
@@ -501,7 +501,7 @@ public class SilenceSplitTabTests
             elements[0].IsLocked.Value = true;
             OpenMenu(elements[0], false, click: false);
 
-            void OpenMenu(Element target, bool enabled, bool click)
+            void OpenMenu(Element target, bool offered, bool click)
             {
                 HeadlessTestHelpers.Render();
                 var element = view.GetVisualDescendants().OfType<ElementView>()
@@ -510,8 +510,8 @@ public class SilenceSplitTabTests
                 flyout.ShowAt(element);
                 HeadlessTestHelpers.Render(3);
                 var item = element.FindControl<FAMenuFlyoutItem>("autoSplitBySilence")!;
-                Assert.That(item.IsEnabled, Is.EqualTo(enabled));
-                HeadlessCapture.SaveIfRequested(element, nameof(SilenceSplitTabTests), $"audio-menu-{grouped}-{enabled}");
+                Assert.That(flyout.Items.Contains(item), Is.EqualTo(offered));
+                HeadlessCapture.SaveIfRequested(element, nameof(SilenceSplitTabTests), $"audio-menu-{grouped}-{offered}");
                 if (click) item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 flyout.Hide();
             }
@@ -822,6 +822,13 @@ public class SilenceSplitTabTests
             session.Scroll(waveform, new Point(waveform.Bounds.Width * 0.5, 2), new Vector(0, 0.02), modifier);
         Assert.That(model.PreviewRange.Duration.ToSeconds(), Is.LessThan(previous), "fractional wheel input must accumulate");
         Assert.That(model.Ranges, Is.SameAs(ranges));
+    }
+
+    [AvaloniaTest]
+    public async Task SmartMagnify_resets_the_waveform_range()
+    {
+        using var session = await PreviewSession.CreateAsync(1200);
+        SmartMagnify.CheckAnalysisReset(session.View, session.Model);
     }
 
     [AvaloniaTest]

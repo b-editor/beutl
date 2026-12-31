@@ -110,5 +110,9 @@ internal static class DeserializationIncidents
         string? Message,
         JsonObject? Json = null,
         CoreObject? Owner = null,
-        JsonNode? SourceJson = null);
+        JsonNode? SourceJson = null)
+    {
+        // Of the object that could not be read, or of the one that has lost a value.
+        internal Guid? ObjectId => (Fallback as CoreObject ?? Owner)?.Id.Value;
+    }
 }

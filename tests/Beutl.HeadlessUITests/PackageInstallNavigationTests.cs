@@ -78,7 +78,7 @@ public class PackageInstallNavigationTests
             HeadlessTestHelpers.Render();
             var page = window.GetVisualDescendants().OfType<PackageDetailsPage>().Single();
             var viewModel = (PackageDetailsPageViewModel)page.DataContext!;
-            await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
+            await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render();
 
             Assert.Multiple(() =>
@@ -95,7 +95,7 @@ public class PackageInstallNavigationTests
             HeadlessTestHelpers.Render();
             page = window.GetVisualDescendants().OfType<PackageDetailsPage>().Single();
             viewModel = (PackageDetailsPageViewModel)page.DataContext!;
-            await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
+            await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TestLimits.Hang);
             Assert.That(viewModel.SelectedRelease.Value?.Version.Value, Is.EqualTo("2.0.0"));
         }
         finally
@@ -115,7 +115,7 @@ public class PackageInstallNavigationTests
         var package = await app.GetResource<DiscoverService>().GetPackage("Beutl.Sample", CancellationToken.None);
         using var viewModel = new PackageDetailsPageViewModel(package, app,
             TestShell.MainViewModel.EditorService, TestShell.MainViewModel.ProjectService, "9.0.0");
-        await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
+        await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.SelectedRelease.Value, Is.Null);
@@ -146,7 +146,7 @@ public class PackageInstallNavigationTests
             HeadlessTestHelpers.Render();
             var page = window.GetVisualDescendants().OfType<PackageDetailsPage>().Single();
             var viewModel = (PackageDetailsPageViewModel)page.DataContext!;
-            await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
+            await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             Assert.That(viewModel.CurrentRelease.Value?.Version.Value, Is.EqualTo("1.2.3"));
             var message = page.FindControl<TextBlock>("versionSelectionError")!;
@@ -154,7 +154,7 @@ public class PackageInstallNavigationTests
             Assert.That(message.Text, Does.Contain("9.0.0"));
 
             viewModel.Refresh.Execute();
-            await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
+            await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render();
             Assert.That(message.IsVisible, Is.True);
             Assert.That(viewModel.SelectedRelease.Value, Is.Null);
@@ -163,7 +163,7 @@ public class PackageInstallNavigationTests
             Assert.That(viewModel.IsUpdateButtonVisible.Value, Is.True);
             Assert.That(message.IsVisible, Is.False);
             viewModel.Refresh.Execute();
-            await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
+            await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TestLimits.Hang);
             Assert.That(viewModel.SelectedRelease.Value?.Version.Value, Is.EqualTo("2.0.0"));
             Assert.That(viewModel.VersionSelectionError.Value, Is.Null);
         }

@@ -24,7 +24,7 @@ public sealed unsafe class VulkanTimelineSubmissionTests
             {
                 context.SubmitSignalingTimeline(timeline, 5);
 
-                Assert.That(WaitFor(context, timeline, 5, TimeSpan.FromSeconds(10)), Is.EqualTo(Result.Success));
+                Assert.That(WaitFor(context, timeline, 5, TestLimits.Hang), Is.EqualTo(Result.Success));
                 Assert.That(ReadValue(context, timeline), Is.GreaterThanOrEqualTo(5ul));
             }
             finally

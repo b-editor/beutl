@@ -256,5 +256,5 @@ public class ShaderGraphEditorTests
     {
         HeadlessTestHelpers.Render();
         return view.GetVisualDescendants().OfType<GraphNodeView>().All(node => node.Opacity >= 0.99);
-    }, TimeSpan.FromSeconds(3));
+    }, TestLimits.Hang);
 }

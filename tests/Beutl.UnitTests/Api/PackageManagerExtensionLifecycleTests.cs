@@ -476,7 +476,7 @@ public class PackageManagerExtensionLifecycleTests
             assemblies: [],
             loadContext: null,
             [typeof(BlockingLoadViewExtension)]));
-        Assert.That(loadStarted.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(loadStarted.Wait(TestLimits.Hang), Is.True);
 
         var exception = Assert.Throws<InvalidOperationException>(() =>
             manager.LoadExtensionsAndRegister(
@@ -486,7 +486,7 @@ public class PackageManagerExtensionLifecycleTests
                 loadContext: null,
                 [typeof(SuccessfulViewExtension)]));
         releaseLoad.Set();
-        await first.WaitAsync(TimeSpan.FromSeconds(5));
+        await first.WaitAsync(TestLimits.Hang);
 
         Assert.That(exception!.Message, Does.Contain("loading"));
         Assert.That(SuccessfulViewExtension.LoadCount, Is.Zero);
@@ -526,7 +526,7 @@ public class PackageManagerExtensionLifecycleTests
         Assert.That(
             SpinWait.SpinUntil(
                 () => LeaseManagedMcpToolExtension.UnloadCount == 1,
-                TimeSpan.FromSeconds(5)),
+                TestLimits.Hang),
             Is.True);
         await Task.Yield();
         Assert.That(manager.LoadedPackage, Is.Empty);
@@ -571,7 +571,7 @@ public class PackageManagerExtensionLifecycleTests
         Assert.That(
             SpinWait.SpinUntil(
                 () => MaterializingElementSourceHandlerExtension.UnloadCount == 1,
-                TimeSpan.FromSeconds(5)),
+                TestLimits.Hang),
             Is.True);
         using (Assert.EnterMultipleScope())
         {
@@ -607,7 +607,7 @@ public class PackageManagerExtensionLifecycleTests
         Assert.That(
             SpinWait.SpinUntil(
                 () => MaterializingElementSourceHandlerExtension.UnloadCount == 1,
-                TimeSpan.FromSeconds(5)),
+                TestLimits.Hang),
             Is.True);
         using (Assert.EnterMultipleScope())
         {
@@ -663,7 +663,7 @@ public class PackageManagerExtensionLifecycleTests
             lease!.Dispose();
         }
 
-        Assert.That(await unload.WaitAsync(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(await unload.WaitAsync(TestLimits.Hang), Is.True);
         Assert.That(LeaseManagedMcpToolExtension.UnloadCount, Is.EqualTo(1));
     }
 
@@ -972,7 +972,7 @@ public class PackageManagerExtensionLifecycleTests
         public override void Load(IExtensionContext context)
         {
             s_loadStarted!.Set();
-            if (!s_releaseLoad!.Wait(TimeSpan.FromSeconds(10)))
+            if (!s_releaseLoad!.Wait(TestLimits.Hang))
                 throw new TimeoutException("The blocking extension load was not released.");
         }
     }

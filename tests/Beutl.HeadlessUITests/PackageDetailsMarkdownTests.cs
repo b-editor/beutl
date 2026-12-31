@@ -70,7 +70,7 @@ public class PackageDetailsMarkdownTests
         await using var app = new BeutlApiApplication(http, provider, TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
         var package = await app.GetResource<DiscoverService>().GetPackage("Beutl.MarkdownSample", CancellationToken.None);
         using var viewModel = new PackageDetailsPageViewModel(package, app, new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
-        await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
+        await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TestLimits.Hang);
         var page = new PackageDetailsPage { DataContext = viewModel };
         var window = new Window
         {
@@ -257,7 +257,7 @@ public class PackageDetailsMarkdownTests
         await using var app = new BeutlApiApplication(http, provider, TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
         var package = await app.GetResource<DiscoverService>().GetPackage("Beutl.MarkdownSample", CancellationToken.None);
         using var viewModel = new PackageDetailsPageViewModel(package, app, new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
-        await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TimeSpan.FromSeconds(10));
+        await viewModel.IsBusy.FirstAsync(busy => !busy).ToTask().WaitAsync(TestLimits.Hang);
         var page = new PackageDetailsPage { DataContext = viewModel };
         var window = new Window { Content = page, Width = 1100, Height = 950 };
         try
@@ -338,7 +338,7 @@ public class PackageDetailsMarkdownTests
 
     private static async Task WaitForUpdate(MarkdownRenderer renderer, MarkdownDocumentUpdate? previous)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         while (renderer.DocumentUpdate is null || ReferenceEquals(renderer.DocumentUpdate, previous))
         {
             HeadlessTestHelpers.Settle();

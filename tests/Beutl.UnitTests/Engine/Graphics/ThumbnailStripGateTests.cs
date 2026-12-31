@@ -7,7 +7,7 @@ namespace Beutl.UnitTests.Engine.Graphics;
 [TestFixture]
 public class ThumbnailStripGateTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     [Test]
     public async Task EntrantBeyondCapacity_WaitsUntilASlotIsReleased()
@@ -48,7 +48,7 @@ public class ThumbnailStripGateTests
 [NonParallelizable]
 public class SourceVideoThumbnailStripGateTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     [Test]
     public async Task StripsThatEndWithoutYielding_ReleaseTheirSlot()

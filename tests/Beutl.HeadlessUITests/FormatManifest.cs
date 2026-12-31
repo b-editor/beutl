@@ -13,6 +13,7 @@ using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Graphics.Effects;
 using Beutl.Media.Decoding;
+using Beutl.Media.Mattes;
 using Beutl.Serialization;
 using Beutl.ViewModels.Dock;
 
@@ -70,6 +71,8 @@ internal static partial class FormatManifest
             + "by RemoteProtocolSchemaTests; it writes no type names",
         ["Beutl.FFmpegWorker"] =
             "the GPL worker process, which MIT test projects must not reference; it declares no serializable types",
+        ["Beutl.Matting"] =
+            "the models that remove backgrounds; it writes mattes in a format of its own, and declares no serializable types",
         ["Beutl.CefWorker"] =
             "the worker process that draws HTML pages with CEF; it declares no serializable types",
         ["Beutl.Html"] =
@@ -234,6 +237,12 @@ internal static partial class FormatManifest
                 // These effects omit their history until split. Exercise the saved key without adding it to old projects.
                 if (instance is IContinuedInput effect)
                     effect.NotifySplitted(true, new MediaTime(1), new MediaTime(-1));
+                // Picked subjects are saved only once they are picked.
+                if (instance is BackgroundRemoval removal)
+                {
+                    removal.Subjects.Value = BackgroundRemovalSubjects.Picked;
+                    removal.Picks.Value = BackgroundRemovalPicks.Empty.Add(new BackgroundRemovalPick(0, 0.5f, 0.5f, true, 0));
+                }
                 json = CoreSerializer.SerializeToJsonObject((ICoreSerializable)instance);
             }
             catch (Exception ex)

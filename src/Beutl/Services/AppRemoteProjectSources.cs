@@ -20,6 +20,7 @@ using Beutl.Models;
 using Beutl.PreviewStreaming;
 using Beutl.ProjectSystem;
 using Beutl.RemoteControl;
+using Beutl.Serialization;
 using Beutl.Utilities;
 using Beutl.ViewModels.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
@@ -723,7 +724,7 @@ internal sealed class AppRemoteProjectSources
     }
 
     private static string ExportDirectoryPath
-        => Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "remote-control", "exports");
+        => Path.Combine(HomeLayout.GetPath(HomeLayout.RemoteControl), "exports");
 
     private sealed class ExportEntry(
         string exportId,
@@ -825,7 +826,8 @@ internal sealed class AppRemoteProjectSources
         {
             if (!File.Exists(projectFile))
                 throw new RemoteRpcException(RemoteErrorCodes.ProjectFileMissing, "The project file no longer exists.");
-            if (_ledger.Current is not { } window || !window.Services.Any())
+            // A project stays in the window that has loaded it, and the current window gets any other one.
+            if ((_ledger.FindWindow(projectFile) ?? _ledger.Current) is not { } window || !window.Services.Any())
                 throw new RemoteRpcException(RemoteErrorCodes.ProjectHostUnavailable, "Beutl has no window to open the project in.");
             var (projects, editors) = window.Services.First();
 
@@ -835,14 +837,15 @@ internal sealed class AppRemoteProjectSources
             {
                 if (projects.Sessions.FindElsewhere(projectFile) is not null)
                     throw OpenElsewhere();
-                session = await projects.LoadSessionInBackgroundAsync(projectFile, cancellationToken);
+                UnsupportedFileVersionException? unsupported = null;
+                session = await projects.LoadSessionInBackgroundAsync(projectFile, ex => unsupported = ex, cancellationToken);
                 if (session is null)
                 {
                     // Another window can have taken it while this one waited for its turn.
                     throw projects.Sessions.FindElsewhere(projectFile) is not null
                         ? OpenElsewhere()
                         : new RemoteRpcException(RemoteErrorCodes.ProjectUnreadable,
-                            "Beutl could not open the project. Its window shows why.");
+                            unsupported?.Message ?? "Beutl could not open the project. Its window shows why.");
                 }
             }
 
@@ -904,7 +907,7 @@ internal sealed class AppRemoteProjectSources
         });
 
     private static RemoteRpcException OpenElsewhere()
-        => new(RemoteErrorCodes.ProjectOpenElsewhere, "Another Beutl window has the project. Close it there first.");
+        => new(RemoteErrorCodes.ProjectOpenElsewhere, "Another Beutl window is opening the project. Try again in a moment.");
 
     // The services of the windows, the current window first, then the others.
     private IEnumerable<(ProjectService Projects, EditorService Editors)> WindowsCurrentFirst()

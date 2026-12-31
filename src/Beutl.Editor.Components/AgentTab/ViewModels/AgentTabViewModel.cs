@@ -16,6 +16,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     private static readonly ILogger s_logger = Log.CreateLogger<AgentTabViewModel>();
     private readonly IAgentWorkspaceHost _host;
     private readonly IEditorContext _editor;
+    private readonly AgentEditMarks? _editMarks;
+    private readonly IAgentTurnPlayback? _turnPlayback;
     private readonly string _projectPath;
     private readonly AgentProjectThreadSessions _sessions;
     private readonly CancellationTokenSource _lifetime = new();
@@ -25,6 +27,9 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     private string? _sceneName;
     private AgentProviderChoice[] _detectedProviders = [];
     private AgentThreadMetadata? _selectedThread;
+    // The thread that is being loaded, which the next tab shows when this one is taken over meanwhile.
+    private bool _threadLoading;
+    private Guid? _threadLoadingId;
     private AgentPermissionChoiceItem _permissionMode;
     private Guid? _restoredThreadId;
     private bool _restoreNewThread;
@@ -54,6 +59,14 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         Attachments = new ReadOnlyObservableCollection<AgentAttachment>(_attachments);
         Notes = new ReadOnlyObservableCollection<AgentReviewNoteItem>(_notes);
         Timeline = new ReadOnlyObservableCollection<AgentTimelineItemViewModel>(_timeline);
+        _editMarks = (AgentEditMarks?)editor.GetService(typeof(AgentEditMarks));
+        _turnPlayback = (IAgentTurnPlayback?)editor.GetService(typeof(IAgentTurnPlayback));
+        _turnPlayback?.State.Subscribe(state =>
+        {
+            foreach (var item in _timeline.OfType<AgentHistoryItem>())
+                item.ShowPlayback(state);
+        }).DisposeWith(_subscriptions);
+        _editMarks?.Marks.Subscribe(_ => UpdateMarkColors()).DisposeWith(_subscriptions);
         _sessions.StateChanged += OnThreadStateChanged;
         _sessions.MetadataChanged += OnThreadMetadataChanged;
         _sessions.ActivityChanged += OnThreadActivityChanged;
@@ -94,12 +107,15 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 
     public IReadOnlyList<AgentPermissionChoiceItem> PermissionModes { get; } = AgentPermissionChoiceItem.CreateAll();
 
-    public IReadOnlyList<AgentStarterPrompt> StarterPrompts { get; } =
+    private readonly AgentStarterPrompt[] _starterPrompts =
     [
         new(AgentStrings.StarterReviewFrame, AgentStrings.StarterReviewFramePrompt, Icon.Image),
         new(AgentStrings.StarterSuggestCuts, AgentStrings.StarterSuggestCutsPrompt, Icon.Cut),
         new(AgentStrings.StarterRefineTitle, AgentStrings.StarterRefineTitlePrompt, Icon.TextEditStyle)
     ];
+
+    // For another computer, no frame is the current one.
+    public IReadOnlyList<AgentStarterPrompt> StarterPrompts => IsHere ? _starterPrompts : _starterPrompts[1..];
 
     public AgentThreadMetadata? SelectedThread => _selectedThread;
     public Guid? SelectedThreadId => _selectedThread?.Id;
@@ -147,7 +163,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 
     public string ProviderName => SelectedProvider?.Name ?? AgentStrings.Provider;
     public string ProviderStatusLabel => SelectedProvider is { } provider
-        ? $"{provider.Name} · {provider.Availability}" : AgentStrings.NoProvider;
+        ? $"{(_host.ComputerName is { } computer ? string.Format(AgentStrings.ProviderElsewhere, computer, provider.Name) : provider.Name)} · {provider.Availability}"
+        : AgentStrings.NoProvider;
 
     public AgentPermissionChoiceItem SelectedPermissionMode => _permissionMode;
 
@@ -157,10 +174,16 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         set => _host.FollowLiveMcpEdits.Value = value;
     }
 
+    // The project and its agents are on this computer (IAgentWorkspaceHost.ComputerName).
+    public bool IsHere => _host.ComputerName is null;
+
+    // False while the computer with the agents is away. The conversation can still be read then.
+    public bool IsReachable => _host.IsReachable;
+
     internal AgentThreadController? Controller => _controller;
     public bool IsRunning => _controller?.IsRunning == true;
     public bool ShowEmptyState => !IsRunning && _timeline.Count == 0;
-    public bool CanManage => !_disposed && _managementCompletion is null && !_sessions.Lifetime.IsCancellationRequested;
+    public bool CanManage => !_disposed && _host.IsReachable && _managementCompletion is null && !_sessions.Lifetime.IsCancellationRequested;
     public bool CanManageSelected => CanManage && _selectedThread is not null;
     public bool CanDeleteSelected => CanManageSelected && _controller?.CanConfigure == true;
     public bool CanConfigure => CanManage && (_controller?.CanConfigure ?? true);
@@ -176,7 +199,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         var thread = _restoreNewThread ? null
             : threads.FirstOrDefault(thread => thread.Id == _restoredThreadId) ?? threads.FirstOrDefault(thread => !thread.IsArchived);
         ReplaceThreads(threads);
-        await LoadThreadAsync(thread, ct);
+        await LoadThreadAsync(thread, ct, firstRestore: true);
     });
 
     private void ReplaceThreads(IReadOnlyList<AgentThreadMetadata> threads)
@@ -225,7 +248,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     internal Task SelectThreadAsync(AgentThreadMetadata thread)
         => ManageAsync(ct => LoadThreadAsync(_threads.FirstOrDefault(item => item.Id == thread.Id) ?? thread, ct, markRead: true));
 
-    private async Task LoadThreadAsync(AgentThreadMetadata? thread, CancellationToken ct, bool sendingDraft = false, bool markRead = false)
+    private async Task LoadThreadAsync(AgentThreadMetadata? thread, CancellationToken ct, bool sendingDraft = false, bool markRead = false,
+        bool firstRestore = false)
     {
         if (_draftLoaded && thread?.Id == _selectedThread?.Id)
         {
@@ -235,6 +259,40 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             return;
         }
 
+        // An idle controller that no tab shows is released, and this tab shows it only once it is loaded. A turn that was started
+        // elsewhere can end meanwhile.
+        bool loading = _threadLoading;
+        Guid? loadingId = _threadLoadingId;
+        _threadLoading = true;
+        // Only the first restore still stands for the thread the tab was opened on. Later, no thread means a new one.
+        _threadLoadingId = thread?.Id ?? (firstRestore ? _restoredThreadId : null);
+        try
+        {
+            if (thread is null)
+            {
+                await ShowThreadAsync(null, ct, sendingDraft, markRead);
+                return;
+            }
+
+            _sessions.ShowController(thread.Id);
+            try
+            {
+                await ShowThreadAsync(thread, ct, sendingDraft, markRead);
+            }
+            finally
+            {
+                _sessions.HideController(thread.Id);
+            }
+        }
+        finally
+        {
+            _threadLoading = loading;
+            _threadLoadingId = loadingId;
+        }
+    }
+
+    private async Task ShowThreadAsync(AgentThreadMetadata? thread, CancellationToken ct, bool sendingDraft, bool markRead)
+    {
         if (!sendingDraft)
             await SaveDraftAsync();
         string? claimedNewThreadDraftKey = null;
@@ -327,6 +385,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             nameof(ThreadArchiveLabel));
         NotifyAvailability();
     }
+
+    internal void OnReachabilityChanged() => NotifyAvailability();
 
     internal Task RenameThreadAsync(AgentThreadMetadata thread, string name, bool isAutomatic = false) => ManageAsync(async ct =>
     {
@@ -432,7 +492,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 
     public void WriteToJson(JsonObject json)
     {
-        var id = _draftLoaded ? _selectedThread?.Id : _restoredThreadId;
+        var id = _threadLoading ? _threadLoadingId : _draftLoaded ? _selectedThread?.Id : _restoredThreadId;
         string? draftKey = _newThreadDraftKey ?? _restoredNewThreadDraftKey;
         if (id.HasValue)
             json["AgentThreadId"] = id.Value.ToString("D");
@@ -530,6 +590,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         if (_escapeStopTurn.HasValue && (!CanStop || _escapeStopTurn != _controller?.ActiveTurnId))
             ClearEscapeStopHint();
         Notify(
+            nameof(IsReachable),
             nameof(CanManage),
             nameof(CanManageSelected),
             nameof(CanRegenerateTitle),

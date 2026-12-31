@@ -193,12 +193,12 @@ public sealed class LutLibraryStoreTests
                     return newer;
 
                 firstStarted.Set();
-                releaseFirst.Wait(TimeSpan.FromSeconds(10));
+                releaseFirst.Wait(TestLimits.Hang);
                 return older;
             });
 
         Task first = viewModel.LoadAsync();
-        Assert.That(firstStarted.Wait(TimeSpan.FromSeconds(10)), Is.True, "The first scan did not start.");
+        Assert.That(firstStarted.Wait(TestLimits.Hang), Is.True, "The first scan did not start.");
         await viewModel.LoadAsync();
         Assert.That(viewModel.Items.Select(item => item.DisplayName), Is.EqualTo(new[] { "newer" }));
 

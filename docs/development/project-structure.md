@@ -3,7 +3,7 @@
 | Project | Responsibility |
 |---|---|
 | `Beutl.Utilities`, `Beutl.Threading` | Low-level helpers, and the `Dispatcher` with its scheduling primitives. |
-| `Beutl.Core` | `CoreObject`/`IProperty`, serialization, file sources, collections, the Beutl home directory layout, and the installation of software that Beutl or an extension needs and does not ship (`RuntimeComponents`). |
+| `Beutl.Core` | `CoreObject`/`IProperty`, serialization, file sources, collections, the layout of the [Beutl home](beutl-home.md), and the installation of software that Beutl or an extension needs and does not ship (`RuntimeComponents`). |
 | `Beutl.Configuration` | Application settings (`GlobalConfiguration` and its sections). |
 | `Beutl.Language` | Localized string resources; see `src/Beutl.Language/README.md` for which file to use. |
 | `Beutl.Engine` | Core rendering, animation, audio, composition, and media abstractions. It must not depend on UI projects. |

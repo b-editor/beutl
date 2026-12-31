@@ -25,15 +25,15 @@
                         </views:RollingContent.ContentTemplate>
                     </views:RollingContent>
                     <icons:FluentIcon Grid.Column="1" Icon="ChevronDown" FontSize="11" VerticalAlignment="Center"
-                                      Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                      Foreground="{DynamicResource TextFaintBrush}" />
                     <Ellipse Grid.Column="2" x:Name="BackgroundThreadActivityDot" Width="5" Height="5" VerticalAlignment="Center"
-                             Fill="{DynamicResource AccentTextFillColorPrimaryBrush}" IsVisible="{Binding HasBackgroundThreadActivity}"
+                             Fill="{DynamicResource AccentTextBrush}" IsVisible="{Binding HasBackgroundThreadActivity}"
                              ToolTip.Tip="{x:Static lang:AgentStrings.BackgroundThreadActivity}" />
                 </Grid>
                 <Button.Flyout>
-                    <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="agent-thread-picker"
+                    <Flyout Placement="BottomEdgeAlignedLeft"
                             Opening="OnThreadPickerOpening" Opened="OnThreadPickerOpened" Closed="OnThreadPickerClosed">
-                        <StackPanel Width="282" Spacing="6">
+                        <StackPanel Width="282" Spacing="8">
                             <TextBox x:Name="ThreadSearchBox" Text="{Binding ThreadSearch, Mode=TwoWay}" FontSize="12"
                                      MinHeight="30" PlaceholderText="{x:Static lang:AgentStrings.SearchThreads}"
                                      AutomationProperties.Name="{x:Static lang:AgentStrings.SearchThreads}" />
@@ -55,11 +55,13 @@
                                                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
                                                                 <icons:FluentIcon Icon="Pin" FontSize="12" VerticalAlignment="Center"
                                                                                   IsVisible="{Binding Thread.IsPinned}"
-                                                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                                                  Foreground="{DynamicResource TextFaintBrush}" />
+                                                                <!--  Threads of two computers differ only in how their titles end.  -->
                                                                 <TextBlock Grid.Column="1" Text="{Binding Thread.Title}" TextTrimming="CharacterEllipsis" FontSize="13"
-                                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                                           TextWrapping="Wrap" MaxLines="2" ToolTip.Tip="{Binding Thread.Title}"
+                                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
                                                                 <Ellipse Grid.Column="2" x:Name="ThreadUnreadDot" Width="6" Height="6" VerticalAlignment="Center"
-                                                                         IsVisible="{Binding IsUnread}" Fill="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                         IsVisible="{Binding IsUnread}" Fill="{DynamicResource AccentTextBrush}"
                                                                          ToolTip.Tip="{x:Static lang:AgentStrings.UnreadThread}"
                                                                          AutomationProperties.Name="{x:Static lang:AgentStrings.UnreadThread}" />
                                                             </Grid>
@@ -75,18 +77,23 @@
                                                         <Panel Grid.Column="1" VerticalAlignment="Center">
                                                             <icons:FluentIcon x:Name="ThreadRunningIndicator" Icon="Play" FontSize="12"
                                                                               IsVisible="{Binding ShowsRunningIndicator}"
-                                                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                                              Foreground="{DynamicResource TextFaintBrush}"
                                                                               ToolTip.Tip="{x:Static lang:AgentStrings.Running}"
                                                                               AutomationProperties.Name="{x:Static lang:AgentStrings.Running}" />
+                                                            <!--  In the color of the marks that its agent leaves on what it changes.  -->
+                                                            <icons:FluentIcon x:Name="ThreadMarkIndicator" Icon="Play" FontSize="12"
+                                                                              IsVisible="{Binding ShowsMark}"
+                                                                              Foreground="{Binding MarkBrush}"
+                                                                              IsHitTestVisible="False" />
                                                             <icons:FluentIcon x:Name="ThreadAttentionIndicator" Icon="Alert" IconVariant="Filled" FontSize="14"
                                                                               IsVisible="{Binding NeedsAttention}"
-                                                                              Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                                              Foreground="{DynamicResource WarningBrush}"
                                                                               ToolTip.Tip="{x:Static lang:AgentStrings.ThreadNeedsAttention}"
                                                                               AutomationProperties.Name="{x:Static lang:AgentStrings.ThreadNeedsAttention}" />
                                                         </Panel>
                                                         <icons:FluentIcon Grid.Column="2" Icon="Checkmark" FontSize="13" IsVisible="{Binding IsSelected}"
                                                                           VerticalAlignment="Center"
-                                                                          Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                                          Foreground="{DynamicResource AccentTextBrush}" />
                                                     </Grid>
                                                 </Button>
                                                 <Button Grid.Column="1" Theme="{StaticResource ToolTabBarIconButtonTheme}" Click="OnBeginRename"
@@ -121,11 +128,11 @@
                     </Flyout>
                 </Button.Flyout>
                 <FlyoutBase.AttachedFlyout>
-                    <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="agent-thread-picker"
+                    <Flyout Placement="BottomEdgeAlignedLeft"
                             Opened="OnThreadActionOpened" Closed="OnThreadActionClosed">
                         <Panel Width="248">
                             <StackPanel x:Name="RenameForm" Spacing="8">
-                                <TextBlock Text="{x:Static lang:AgentStrings.RenameThread}" FontSize="13" FontWeight="SemiBold" />
+                                <TextBlock Text="{x:Static lang:AgentStrings.RenameThread}" Theme="{StaticResource PopupTitle}" />
                                 <TextBox x:Name="RenameTextBox" PlaceholderText="{x:Static lang:AgentStrings.ThreadName}"
                                          AutomationProperties.Name="{x:Static lang:AgentStrings.ThreadName}" />
                                 <Button Click="OnCommitThreadAction" Classes="accent"
@@ -133,11 +140,11 @@
                                         Content="{x:Static lang:AgentStrings.Save}" HorizontalAlignment="Right" />
                             </StackPanel>
                             <StackPanel x:Name="DeleteForm" Spacing="8">
-                                <TextBlock Text="{x:Static lang:AgentStrings.DeleteConfirm}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{x:Static lang:AgentStrings.DeleteConfirm}" Theme="{StaticResource PopupTitle}" TextWrapping="Wrap" />
                                 <TextBlock x:Name="DeleteTitle" Classes="agent-secondary" TextTrimming="CharacterEllipsis" />
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="5">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                                     <Button Click="OnCancelThreadAction" Content="{x:Static lang:AgentStrings.Cancel}" />
-                                    <Button Click="OnCommitThreadAction" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                    <Button Click="OnCommitThreadAction" Foreground="{DynamicResource ErrorBrush}"
                                             Content="{x:Static lang:AgentStrings.Delete}" />
                                 </StackPanel>
                             </StackPanel>
@@ -162,7 +169,7 @@
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="18">
                                             <TextBlock Text="{Binding Label}" />
                                             <TextBlock Grid.Column="1" Text="{Binding Detail}"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
                                         </Grid>
                                         <ProgressBar Classes="agent-usage" Classes.warning="{Binding IsWarning}" Height="3" Value="{Binding UsedPercent, Mode=OneWay}"
                                                      AutomationProperties.Name="{Binding Label}" />
@@ -182,33 +189,33 @@
             <Button Grid.Column="2" Theme="{StaticResource ToolTabBarIconButtonTheme}" Command="{Binding NewThreadAsync}"
                     IsEnabled="{Binding CanManage}" Width="26" Height="26" Padding="0"
                     ToolTip.Tip="{Binding NewThreadTooltip}" AutomationProperties.Name="{x:Static lang:AgentStrings.NewThread}">
-                <icons:FluentIcon Icon="Add" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <icons:FluentIcon Icon="Add" FontSize="15" Foreground="{DynamicResource TextSecondaryBrush}" />
             </Button>
-            <ToggleButton Grid.Column="3" Theme="{StaticResource ToolTabVisibilityToggleButtonTheme}"
+            <ToggleButton Grid.Column="3" Theme="{StaticResource ToolTabVisibilityToggleButtonTheme}" IsVisible="{Binding IsHere}"
                           IsChecked="{Binding FollowLiveMcpEdits, Mode=TwoWay}" Width="26" Height="26" Padding="0"
                           ToolTip.Tip="{x:Static lang:AgentStrings.FollowEdits}" AutomationProperties.Name="{x:Static lang:AgentStrings.FollowEdits}" />
             <Button Grid.Column="4" x:Name="ThreadActionsButton" Theme="{StaticResource ToolTabBarIconButtonTheme}" IsEnabled="{Binding CanManage}" IsVisible="{Binding ShowComposer}"
                     Width="26" Height="26" Padding="0" ToolTip.Tip="{x:Static lang:AgentStrings.ThreadActions}"
                     AutomationProperties.Name="{x:Static lang:AgentStrings.ThreadActions}">
-                <icons:FluentIcon Icon="MoreHorizontal" FontSize="15" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                <icons:FluentIcon Icon="MoreHorizontal" FontSize="15" Foreground="{DynamicResource TextSecondaryBrush}" />
                 <Button.Flyout>
                     <MenuFlyout Placement="BottomEdgeAlignedRight">
                         <MenuItem Header="{x:Static lang:AgentStrings.RenameThread}" Click="OnBeginRename" IsEnabled="{Binding CanManageSelected}">
                             <MenuItem.Icon><icons:FluentIcon Icon="Edit" FontSize="14" /></MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="{x:Static lang:AgentStrings.RegenerateThreadTitle}" Command="{Binding RegenerateTitleAsync}" IsEnabled="{Binding CanRegenerateTitle}" />
-                        <MenuItem Header="{x:Static lang:AgentStrings.ForkThread}" Command="{Binding ForkThreadAsync}" IsEnabled="{Binding CanManageContext}" />
+                        <MenuItem Header="{x:Static lang:AgentStrings.RegenerateThreadTitle}" Command="{Binding RegenerateTitleAsync}" IsEnabled="{Binding CanRegenerateTitle}" IsVisible="{Binding IsHere}" />
+                        <MenuItem Header="{x:Static lang:AgentStrings.ForkThread}" Command="{Binding ForkThreadAsync}" IsEnabled="{Binding CanManageContext}" IsVisible="{Binding IsHere}" />
                         <MenuItem Header="{Binding ThreadPinLabel}" Command="{Binding ToggleCurrentPinAsync}" IsEnabled="{Binding CanManageSelected}" />
                         <MenuItem Header="{Binding ThreadArchiveLabel}" Command="{Binding ToggleCurrentArchiveAsync}" IsEnabled="{Binding CanManageSelected}" />
-                        <Separator />
-                        <MenuItem Header="{x:Static lang:AgentStrings.CompactContext}" Command="{Binding CompactContextAsync}" IsEnabled="{Binding CanManageContext}" />
-                        <MenuItem Header="{x:Static lang:AgentStrings.ClearContext}" Command="{Binding ClearContextAsync}" IsEnabled="{Binding CanManageContext}" />
+                        <Separator IsVisible="{Binding IsHere}" />
+                        <MenuItem Header="{x:Static lang:AgentStrings.CompactContext}" Command="{Binding CompactContextAsync}" IsEnabled="{Binding CanManageContext}" IsVisible="{Binding IsHere}" />
+                        <MenuItem Header="{x:Static lang:AgentStrings.ClearContext}" Command="{Binding ClearContextAsync}" IsEnabled="{Binding CanManageContext}" IsVisible="{Binding IsHere}" />
                         <Separator />
                         <MenuItem Header="{x:Static lang:AgentStrings.DeleteThread}" Click="OnBeginDelete" IsEnabled="{Binding CanDeleteSelected}">
                             <MenuItem.Icon><icons:FluentIcon Icon="Delete" FontSize="14" /></MenuItem.Icon>
                         </MenuItem>
                         <Separator />
-                        <MenuItem Header="{x:Static lang:AgentStrings.ProjectInstructions}" Click="OnEditInstructions">
+                        <MenuItem Header="{x:Static lang:AgentStrings.ProjectInstructions}" Click="OnEditInstructions" IsVisible="{Binding IsHere}">
                             <MenuItem.Icon><icons:FluentIcon Icon="DocumentText" FontSize="14" /></MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="{x:Static lang:AgentStrings.RefreshThreads}" Command="{Binding RefreshThreadsAsync}">

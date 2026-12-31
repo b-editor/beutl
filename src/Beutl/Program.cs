@@ -6,6 +6,7 @@ using Beutl.Controls.Styling;
 using Beutl.Editor.VersionControl;
 using Beutl.Graphics.Rendering;
 using Beutl.Helpers;
+using Beutl.Logging;
 using Beutl.Services;
 using ReactiveUI.Avalonia.Reactive;
 
@@ -49,6 +50,8 @@ internal static class Program
         args = launch.Arguments;
         ActivationBroker = broker;
 
+        HomeLayoutMigrationResult homeLayout = HomeLayoutMigration.Run(BeutlEnvironment.GetHomeDirectoryPath());
+
         var config = new GlobalConfiguration();
         config.Restore(GlobalConfiguration.DefaultFilePath);
         ViewConfig view = config.ViewConfig;
@@ -56,8 +59,9 @@ internal static class Program
 
         using var telemetry = new Telemetry(config.TelemetryConfig);
         config.LogRestoreFailures();
+        homeLayout.Log(Log.CreateLogger(typeof(HomeLayoutMigration)));
 
-        string jitProfiles = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "jitProfiles");
+        string jitProfiles = HomeLayout.GetPath(HomeLayout.JitProfiles);
         Directory.CreateDirectory(jitProfiles);
 
         ProfileOptimization.SetProfileRoot(jitProfiles);

@@ -77,6 +77,12 @@ public sealed class RemoteTimelineTests
             scene.Layers.Single(layer => layer.ZIndex.Value == 2).Name.Value = "Boxes";
             await harness.WaitForChangeAsync(change => change.Tracks.Any(track => track.Name == "Boxes"));
 
+            Assert.That(overview.Format, Is.EqualTo(new RemoteSceneFormat(160, 90, 44100, "Stereo")));
+            scene.FrameSize.Value = new PixelSize(90, 160);
+            await harness.WaitForChangeAsync(change => change.Format == new RemoteSceneFormat(90, 160, 44100, "Stereo"));
+            (scene.SampleRate.Value, scene.ChannelLayout.Value) = (48000, SpeakerLayout.Surround51);
+            await harness.WaitForChangeAsync(change => change.Format == new RemoteSceneFormat(90, 160, 48000, "Surround51"));
+
             scene.Children.Remove(title);
             var removed = await harness.WaitForChangeAsync(change => change.ElementCount == 2);
             Assert.That(removed.Tracks.Select(track => track.Index), Is.EqualTo(new[] { 2 }));
@@ -136,7 +142,7 @@ public sealed class RemoteTimelineTests
 
             // As a drag does: an edit every few milliseconds, never a quiet spell as long as the settle time.
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            for (int frame = 1; clock.Elapsed < TimeSpan.FromSeconds(1.5); frame++)
+            for (int frame = 1; harness.Changes.Count < 2 && clock.Elapsed < TestLimits.Hang; frame++)
             {
                 box.Start.Value = MediaTime.FromFrames(frame, new Rational(30));
                 await Task.Delay(10);

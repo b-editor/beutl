@@ -91,7 +91,7 @@ public class StartScreenCaptureTests
         ListBox list = view.FindControl<ListBox>("recentList")!;
         await HeadlessTestHelpers.WaitUntilAsync(
             () => list.Items.OfType<RecentProjectItem>().All(item => item.Status.Value is not null),
-            TimeSpan.FromSeconds(20));
+            TestLimits.Hang);
         HeadlessTestHelpers.Render(5);
     }
 

@@ -1,7 +1,8 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:icons="using:FluentIcons.Avalonia.Fluent"
-                    xmlns:pe="using:Beutl.Controls.PropertyEditors">
+                    xmlns:pe="using:Beutl.Controls.PropertyEditors"
+                    xmlns:sty="using:FluentAvalonia.Styling">
     <!--
         Timeline elements sit edge to edge, so the shell's ControlCornerRadius
         reads as too round on them. This is a deliberate exception, not a spot that fell out of sync.
@@ -15,6 +16,9 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="TimelineGroupLayerForeground" Color="#C79BEA" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+            <StaticResource x:Key="TimelineGroupLayerForeground" ResourceKey="TextPrimaryBrush" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -67,7 +71,7 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
 
         <Style Selector="^:pointerover /template/ Border#PART_BorderElement">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
     </ControlTheme>
 
@@ -120,10 +124,10 @@
             </ControlTemplate>
         </Setter>
         <Style Selector="^:pointerover /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ItemHoverBrush}" />
         </Style>
         <Style Selector="^:pressed /template/ Border#PART_Root">
-            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource FillPressedBrush}" />
         </Style>
         <Style Selector="^:checked /template/ Border#PART_Root">
             <Setter Property="Background" Value="{DynamicResource ToggleButtonBackgroundIndeterminate}" />
@@ -163,19 +167,19 @@
                   TargetType="ToggleButton"
                   BasedOn="{StaticResource TimelineToolBarToggleButtonTheme}">
         <Style Selector="^:checked /template/ ContentPresenter#ContentPresenter">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorInverseBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SurfacePanelBrush}" />
         </Style>
         <Style Selector="^.razor:checked /template/ ContentPresenter#ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ToolRazorBrush}" />
         </Style>
         <Style Selector="^.slip:checked /template/ ContentPresenter#ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ToolSlipBrush}" />
         </Style>
         <Style Selector="^.roll:checked /template/ ContentPresenter#ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ToolRollBrush}" />
         </Style>
         <Style Selector="^.slide:checked /template/ ContentPresenter#ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SystemFillColorAttentionBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ToolSlideBrush}" />
         </Style>
         <Style Selector="^:checked:pointerover /template/ ContentPresenter#ContentPresenter">
             <Setter Property="Opacity" Value="0.9" />

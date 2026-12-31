@@ -402,6 +402,28 @@ public sealed partial class ElementPanelTests
         double Top(Control control) => control.TranslatePoint(default, panel.View)!.Value.Y;
     }
 
+    [AvaloniaTest]
+    public async Task The_unit_of_separated_numbers_is_a_field_above_the_row_that_they_share()
+    {
+        var mosaic = new MosaicEffect();
+        using Panel_ panel = await Panel_.OpenAsync(() => WithEffects(new RectShape(), mosaic));
+        OpenHeadings(panel.View);
+        await panel.RestAsync();
+        PropertyEditorViewModel origin = panel.Editor(mosaic.Origin);
+        origin.SeparateComponents();
+        await panel.RestAsync();
+
+        ComponentEditors apart = panel.View.GetVisualDescendants().OfType<ComponentEditors>().Single(editors => editors.Combined?.DataContext == origin);
+        PropertyEditor[] fields = [.. apart.GetVisualDescendants().OfType<PropertyEditor>().Where(field => field.IsEffectivelyVisible)];
+        Avalonia.Rect[] places = [.. fields.Select(field => new Avalonia.Rect(field.TranslatePoint(default, apart)!.Value, field.Bounds.Size))];
+        Assert.Multiple(() =>
+        {
+            Assert.That(fields.Select(field => field.EditorStyle), Is.EqualTo(Enumerable.Repeat(PropertyEditorStyle.Field, 3)));
+            Assert.That(places[0].Width, Is.EqualTo(apart.Bounds.Width));
+            Assert.That(places[1].Top, Is.EqualTo(places[2].Top).And.EqualTo(places[0].Bottom + 8));
+        });
+    }
+
     // Older projects can hold one effect without a group around it.
     [AvaloniaTest]
     public async Task An_effect_that_is_in_no_group_has_a_row_which_deletes_it()
@@ -752,7 +774,7 @@ public sealed partial class ElementPanelTests
         MovementView window = panel.Window.GetVisualDescendants().OfType<MovementView>().Single();
         Assert.That(panel.Window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>(), Is.Empty);
 
-        PropertyFieldsPanel values = window.GetVisualDescendants().OfType<PropertyFieldsPanel>().Single();
+        PropertyFieldsPanel values = window.GetVisualDescendants().OfType<PropertyFieldsPanel>().First();
         Assert.That(values.IsEffectivelyEnabled, Is.True);
         panel.Element.IsLocked.Value = true;
         HeadlessTestHelpers.Render(2);
@@ -770,7 +792,7 @@ public sealed partial class ElementPanelTests
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
         var shown = new List<MediaTime>();
         using IDisposable subscription = panel.Clock.CurrentTime.Subscribe(shown.Add);
-        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        await movement.PlayAsync().WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             // Between where the playhead was and where it goes back to.
@@ -798,7 +820,7 @@ public sealed partial class ElementPanelTests
             await HeadlessTestHelpers.WaitUntilAsync(() => panel.Clock.CurrentTime.Value > MediaTime.FromSeconds(1));
 
         movement.Dispose();
-        await playing.WaitAsync(TimeSpan.FromSeconds(20));
+        await playing.WaitAsync(TestLimits.Hang);
         await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsPlaying.Value);
         HeadlessTestHelpers.Settle(4);
         Assert.Multiple(() =>
@@ -819,7 +841,7 @@ public sealed partial class ElementPanelTests
         panel.EditorContext.Scene.Duration.Value = MediaTime.FromSeconds(end);
         Animate(shape.Width, (1.6, 10), (2, 60));
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
-        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        await movement.PlayAsync().WaitAsync(TestLimits.Hang);
         Assert.That((panel.EditorContext.Player.IsPlaying.Value, panel.Clock.CurrentTime.Value), Is.EqualTo((false, MediaTime.Zero)));
     }
 
@@ -832,7 +854,7 @@ public sealed partial class ElementPanelTests
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
         Task first = movement.PlayAsync();
         await HeadlessTestHelpers.WaitUntilAsync(() => panel.Clock.CurrentTime.Value > MediaTime.FromSeconds(1));
-        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        await movement.PlayAsync().WaitAsync(TestLimits.Hang);
         Assert.That((first.IsCompletedSuccessfully, panel.Clock.CurrentTime.Value), Is.EqualTo((true, MediaTime.Zero)));
     }
 
@@ -844,7 +866,7 @@ public sealed partial class ElementPanelTests
         Animate(shape.Width, (1, 10), (1.8, 60));
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
         panel.EditorContext.IsEnabled.Value = false;
-        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        await movement.PlayAsync().WaitAsync(TestLimits.Hang);
         Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.Zero));
     }
 
@@ -853,7 +875,7 @@ public sealed partial class ElementPanelTests
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
         var shape = (RectShape)panel.Object;
-        Animate(shape.Width, (1, 10), (1.4, 60));
+        Animate(shape.Width, (1, 10), (2.5, 60));
         // It starts with the movement: the preview draws the frame at 0 s, and a drawable that has not changed is not drawn again.
         var gate = new GatedDrawable();
         await TestShell.AddElementAsync(panel.EditorContext, () => gate, MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), 1);
@@ -865,16 +887,17 @@ public sealed partial class ElementPanelTests
         try
         {
             playing = movement.PlayAsync();
-            await arrival.WaitAsync(TimeSpan.FromSeconds(20));
-            await Task.Delay(800);
+            await arrival.WaitAsync(TestLimits.Hang);
+            // Longer than the movement, which would be over by then if it went on meanwhile.
+            await Task.Delay(1800);
         }
         finally
         {
             gate.Open();
         }
 
-        await playing.WaitAsync(TimeSpan.FromSeconds(20));
-        Assert.That(shown, Has.Some.InRange(MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(1.4)));
+        await playing.WaitAsync(TestLimits.Hang);
+        Assert.That(shown, Has.Some.InRange(MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(2.5)));
     }
 
     [AvaloniaTest]

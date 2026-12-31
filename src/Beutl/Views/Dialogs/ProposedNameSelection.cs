@@ -3,9 +3,9 @@ using Beutl.ViewModels.Dialogs;
 
 namespace Beutl.Views.Dialogs;
 
-// The first free name comes once the disk has answered, which can be after the proposed one was selected in its box: by
-// the new project dialog as it opens, or as the user tabs into the box. A name selected as a whole stays selected as a
-// whole then, so typing still replaces it, and the focus stays where it is.
+// The first free name comes once the disk has answered, which can be after the dialog selected the proposed one in its box
+// as it opened. A name selected as a whole stays selected as a whole then, so typing still replaces it, and the focus
+// stays where it is.
 internal static class ProposedNameSelection
 {
     public static IDisposable Keep(NewDocumentViewModel viewModel, TextBox nameBox)

@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Salvo como o modelo "{0}".</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Deseja excluir este arquivo?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Deseja excluir este item do projeto?</value>
   </data>
@@ -263,6 +260,21 @@ Você pode continuar editando quando isso terminar.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>O login se tornou inválido. Entre novamente.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Login concluído</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Login cancelado</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Não foi possível entrar</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Feche esta aba e volte ao Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Volte ao Beutl e entre novamente.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Nenhum arquivo selecionado</value>
   </data>
@@ -421,11 +433,14 @@ Deseja reiniciar o aplicativo?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Vinculado à entrada da cena "{0}"</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Para adicionar uma entrada, pressione + e clique em uma propriedade, ou escolha "Vincular à entrada da cena" no menu de uma propriedade.</value>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Alterado somente neste posicionamento da cena</value>
+  </data>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Adicione uma entrada clicando na propriedade a ser vinculada. Também é possível usar "Vincular à entrada da cena" no menu de uma propriedade.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Selecione um elemento e clique nas propriedades para torná-las entradas. Pressione Esc para terminar.</value>
+    <value>Escolha as propriedades para torná-las entradas: clique em um elemento na pré-visualização ou em um campo do elemento selecionado. Pressione Esc para terminar.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Selecione um elemento e clique nas propriedades para conectar a "{0}". Pressione Esc para terminar.</value>
@@ -514,9 +529,6 @@ Deseja reiniciar o aplicativo?</value>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>O elemento selecionado não renderiza nada (0 × 0 px), então não pode ser salvo como imagem.</value>
   </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>A aplicação foi cancelada porque as configurações da cena se tornaram inválidas ao pausar a reprodução.</value>
-  </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>A validação não está disponível aqui; o script não foi verificado.</value>
   </data>
@@ -587,6 +599,9 @@ Você ainda pode abrir as cópias locais.</value>
   </data>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Parte deste elemento não pôde ser carregada, então ele é somente leitura. As edições dele não são salvas até que o tipo ausente esteja disponível ou o objeto indisponível seja removido.</value>
+  </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Uma expressão fornece este texto, por isso ele não pode ser editado na pré-visualização.</value>
   </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>As árvores de nós do Beutl 1.x não foram migradas</value>

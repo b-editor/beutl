@@ -24,6 +24,39 @@
   <data name="Auto" xml:space="preserve"><value>自动</value></data>
   <data name="FullAccess" xml:space="preserve"><value>完全访问</value></data>
   <data name="FollowEdits" xml:space="preserve"><value>跟随实时编辑</value></data>
+  <data name="EditMark_Changed" xml:space="preserve">
+    <value>更改了{0}</value>
+  </data>
+  <data name="EditMark_Two" xml:space="preserve">
+    <value>{0}和{1}</value>
+  </data>
+  <data name="EditMark_More" xml:space="preserve">
+    <value>{0}及其他 {1} 项</value>
+  </data>
+  <data name="EditMark_ElementChanged" xml:space="preserve">
+    <value>更改了{0}的{1}</value>
+  </data>
+  <data name="EditMark_Added" xml:space="preserve">
+    <value>已添加</value>
+  </data>
+  <data name="EditMark_ElementAdded" xml:space="preserve">
+    <value>添加了{0}</value>
+  </data>
+  <data name="EditMark_ElementRemoved" xml:space="preserve">
+    <value>删除了{0}</value>
+  </data>
+  <data name="EditMark_ElementsChanged" xml:space="preserve">
+    <value>更改了 {0} 个元素</value>
+  </data>
+  <data name="EditMark_ElementsAdded" xml:space="preserve">
+    <value>添加了 {0} 个元素</value>
+  </data>
+  <data name="EditMark_ElementsRemoved" xml:space="preserve">
+    <value>删除了 {0} 个元素</value>
+  </data>
+  <data name="EditMark_Layer" xml:space="preserve">
+    <value>图层</value>
+  </data>
   <data name="SceneContext" xml:space="preserve"><value>场景信息</value></data>
   <data name="SceneContextTooltip" xml:space="preserve"><value>包含场景、播放位置和选中项</value></data>
   <data name="CurrentFrame" xml:space="preserve"><value>当前帧</value></data>
@@ -78,6 +111,21 @@
     <value>、</value>
   </data>
   <data name="RevertTurn" xml:space="preserve"><value>撤销</value></data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>播放</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>仅播放本轮更改的部分</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>退出</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>上一处更改</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>下一处更改</value>
+  </data>
   <data name="TurnReverted" xml:space="preserve"><value>已撤销本轮更改。</value></data>
   <data name="TurnPartlyReverted" xml:space="preserve">
     <value>{0} 的历史已更改，已撤销其余更改。</value>
@@ -461,6 +509,9 @@
   </data>
   <data name="ContextCleared" xml:space="preserve">
     <value>已清除上下文</value>
+  </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>在 {0} 上继续</value>
   </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>已根据后台工作的结果继续</value>
@@ -892,5 +943,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>此卡片由更新版本或不可用版本的 Beutl 创建。</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>请在 {0} 上解决此问题后重试。</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{0} 上的 {1}</value>
   </data>
 </root>

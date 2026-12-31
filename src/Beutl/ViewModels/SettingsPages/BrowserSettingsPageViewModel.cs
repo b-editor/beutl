@@ -46,7 +46,9 @@ public sealed class BrowserSettingsPageViewModel : IDisposable, INotifyPropertyC
         if (profile.BlockAds) _ = LoadFiltersAsync();
     }
 
-    public string[] Engines { get; } = ["Google", "Bing"];
+    internal static readonly string[] AllEngines = ["Google", "Bing"];
+
+    public string[] Engines { get; } = AllEngines;
     public ReactivePropertySlim<int> SelectedEngineIndex { get; }
     public ReactivePropertySlim<bool> SuggestionsEnabled { get; }
     public ReactivePropertySlim<bool> RecordDownloads { get; }

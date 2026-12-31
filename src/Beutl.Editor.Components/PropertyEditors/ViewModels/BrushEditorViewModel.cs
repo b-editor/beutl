@@ -22,7 +22,7 @@ using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
-public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObjectViewModel, IObjectEditorCommands, ITargetPickerViewModel
+public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObjectViewModel, IObjectEditorCommands, ITargetPickerViewModel
 {
     private IDisposable? _revoker;
     private IDisposable? _displayStopsRevoker;
@@ -238,6 +238,12 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
 
     public ReactivePropertySlim<bool> IsExpanded { get; } = new();
 
+    // Whether the window of the brush is open.
+    internal ReactivePropertySlim<bool> IsWindowOpen { get; } = new();
+
+    // Set for the window to open, or to close, by what is not the field of the brush. The field does it once it is on the screen.
+    internal ReactivePropertySlim<bool?> RequestedWindow { get; } = new();
+
     // What the field says in place of a picture: that there is no brush, or which one it refers to.
     internal IReadOnlyReactiveProperty<string?> FieldText => _fieldText ??= Value
         .CombineLatest(CurrentTargetName, (value, reference) => value is null ? StatusStrings.None : value is BrushPresenter ? reference : null)
@@ -409,7 +415,7 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
         switch (Value.Value)
         {
             case LinearGradientBrush linear:
-                WriteAngle(linear, ReadAngle(linear) + 90);
+                WriteAngle(linear, ReadAngle(linear) + 90, new AddedKeyFrames());
                 break;
             case ConicGradientBrush conic:
                 WriteAtPlayhead(conic.Angle, (ReadAtPlayhead(conic.Angle) + 90) % 360, new AddedKeyFrames());
@@ -429,18 +435,25 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
             .Select(_ => Unit.Default)
             .Merge(CurrentTime.Where(_ => FindAnimation(brush.StartPoint) is not null || FindAnimation(brush.EndPoint) is not null)
                 .Select(_ => Unit.Default));
-        return new GradientAngleAdapter(() => ReadAngle(brush), value => WriteAngle(brush, value), changes);
+        // A drag of the field writes the two points at each step, so the keyframes it adds are held from its first step
+        // until the history has taken the edit, or given it back.
+        var added = new AddedKeyFrames();
+        return new GradientAngleAdapter(() => ReadAngle(brush), value =>
+        {
+            if (this.GetService<HistoryManager>() is not { HasPendingOperations: true }) added.Clear();
+            WriteAngle(brush, value, added);
+        }, changes);
     }
 
     private float ReadAngle(LinearGradientBrush brush)
         => GradientLine.GetAngle(ReadAtPlayhead(brush.StartPoint), ReadAtPlayhead(brush.EndPoint), MeasureFilled());
 
-    private void WriteAngle(LinearGradientBrush brush, float angle)
+    private void WriteAngle(LinearGradientBrush brush, float angle, AddedKeyFrames added)
     {
         (RelativePoint start, RelativePoint end) = GradientLine.Turn(
             ReadAtPlayhead(brush.StartPoint), ReadAtPlayhead(brush.EndPoint), MeasureFilled(), angle);
-        WriteAtPlayhead(brush.StartPoint, start, new AddedKeyFrames());
-        WriteAtPlayhead(brush.EndPoint, end, new AddedKeyFrames());
+        WriteAtPlayhead(brush.StartPoint, start, added);
+        WriteAtPlayhead(brush.EndPoint, end, added);
     }
 
     // The size of the object that has the brush, or whose stroke has it. An angle needs no more than its proportions, and those

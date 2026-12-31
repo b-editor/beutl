@@ -115,7 +115,7 @@ public sealed class TrackMatteEditorTests
                 HeadlessTestHelpers.Render();
                 Flyout(sourceView).ShowAt(sourceView);
                 HeadlessTestHelpers.Render();
-                Assert.That(menu.IsEffectivelyEnabled, Is.False);
+                Assert.That(Flyout(sourceView).Items, Does.Not.Contain(menu), "a locked element does not offer it");
                 timeline.GetViewModelFor(source)!.ToggleOutputVisibility();
                 Assert.That(source.IsVisibleInOutput.Value, Is.True, "the service enforces the lock too");
                 Flyout(sourceView).Hide();
@@ -326,16 +326,18 @@ public sealed class TrackMatteEditorTests
         int outside = frame * 10;
         try
         {
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Contains(frame), TimeSpan.FromSeconds(20));
+            // What the edits above still invalidate has to be over before the frames are added.
+            RenderThreadDrain.DrainEvaluations();
+            await HeadlessTestHelpers.WaitUntilAsync(() => !Contains(frame), TestLimits.Hang);
             Add(frame);
             Add(outside);
             ((RectShape)source.Objects[0]).Width.Value = 123;
             editor.HistoryManager.Commit("Edit matte source");
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Contains(frame), TimeSpan.FromSeconds(20));
+            await HeadlessTestHelpers.WaitUntilAsync(() => !Contains(frame), TestLimits.Hang);
             Assert.That(Contains(outside), Is.True);
             Add(frame);
             Assert.That(editor.HistoryManager.Undo(), Is.True);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Contains(frame), TimeSpan.FromSeconds(20));
+            await HeadlessTestHelpers.WaitUntilAsync(() => !Contains(frame), TestLimits.Hang);
         }
         finally { cache.Clear(); cache.IsEnabled = enabled; }
 
@@ -390,7 +392,7 @@ public sealed class TrackMatteEditorTests
                 {
                     HeadlessTestHelpers.Render();
                     return first.Bounds.Height > 0;
-                }, TimeSpan.FromSeconds(2), "The track matte submenu did not lay out its items.");
+                }, TestLimits.Hang, "The track matte submenu did not lay out its items.");
                 return;
             }
             catch (TimeoutException) when (attempt < 3)

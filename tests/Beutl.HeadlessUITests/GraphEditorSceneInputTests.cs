@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Reactive.Linq;
+using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -15,8 +16,8 @@ using Beutl.Editor.Components.GraphEditorTab.Views;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
-using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
-using Beutl.Editor.Components.SceneSettingsTab.Views;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
+using Beutl.Editor.Components.SceneInputs.Views;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
@@ -693,8 +694,8 @@ public sealed class GraphEditorSceneInputTests
         button!.BringIntoView();
         HeadlessTestHelpers.Render(3);
         await RevealHostTests.UntilSettled(host.View);
-        Assert.That(button.IsEffectivelyVisible, Is.True);
-        HeadlessTestHelpers.Click(button);
+        Assert.That(button!.IsEffectivelyVisible, Is.True);
+        HeadlessTestHelpers.Click(button!);
         HeadlessTestHelpers.Render(3);
         await RevealHostTests.UntilSettled(host.View);
     }
@@ -749,7 +750,7 @@ public sealed class GraphEditorSceneInputTests
 
     private sealed class SettingsHost : IDisposable
     {
-        private SettingsHost(Window window, SceneSettingsTabViewModel tab, SceneSettingsTabView view)
+        private SettingsHost(Window window, ScenePanelViewModel tab, ScenePanelView view)
         {
             Window = window;
             Tab = tab;
@@ -757,13 +758,13 @@ public sealed class GraphEditorSceneInputTests
         }
 
         public Window Window { get; }
-        public SceneSettingsTabViewModel Tab { get; }
-        public SceneSettingsTabView View { get; }
+        public ScenePanelViewModel Tab { get; }
+        public ScenePanelView View { get; }
 
         public static Task<SettingsHost> OpenAsync(EditViewModel editor)
         {
-            var tab = new SceneSettingsTabViewModel(editor);
-            var view = new SceneSettingsTabView { DataContext = tab };
+            var tab = new ScenePanelViewModel(editor, editor.Scene, Observable.Return(true));
+            var view = new ScenePanelView { DataContext = tab };
             var window = new Window
             {
                 Content = view,

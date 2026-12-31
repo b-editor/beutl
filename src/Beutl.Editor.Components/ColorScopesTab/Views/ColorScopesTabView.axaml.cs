@@ -4,16 +4,20 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 using Beutl.Editor.Components.ColorScopesTab.ViewModels;
+using Beutl.Editor.Components.Helpers;
 
 namespace Beutl.Editor.Components.ColorScopesTab.Views;
 
 public partial class ColorScopesTabView : UserControl
 {
+    private readonly CompositeDisposable _settings = [];
     private ColorScopesTabViewModel? _subscribedViewModel;
 
     public ColorScopesTabView()
     {
         InitializeComponent();
+        ZebraHighThresholdField.Limit(0, 1, 0.01f);
+        ZebraLowThresholdField.Limit(0, 1, 0.01f);
 
         DataContextChanged += OnDataContextChanged;
     }
@@ -32,8 +36,11 @@ public partial class ColorScopesTabView : UserControl
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
-        if (DataContext is ColorScopesTabViewModel)
+        _settings.Clear();
+        if (DataContext is ColorScopesTabViewModel viewModel)
         {
+            ZebraHighThresholdField.Connect(viewModel.ZebraHighThreshold).DisposeWith(_settings);
+            ZebraLowThresholdField.Connect(viewModel.ZebraLowThreshold).DisposeWith(_settings);
             RefreshCurrentScope();
         }
 

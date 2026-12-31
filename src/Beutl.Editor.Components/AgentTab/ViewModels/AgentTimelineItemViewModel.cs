@@ -2,6 +2,7 @@
 using System.Text.RegularExpressions;
 using Beutl.Agents;
 using Beutl.Editor.Components.VersionControlTab.ViewModels;
+using Beutl.Editor.VersionControl.Changes;
 using FluentAvalonia.UI.Controls;
 using FluentIcons.Common;
 using LiveMarkdown.Avalonia;
@@ -206,6 +207,8 @@ internal sealed class AgentTurnStatsItem(Guid? turnId, DateTimeOffset startedAt,
 
     public int Segment { get; } = segment;
     public bool IsRunning => _elapsedMs is null;
+    // Neither stopped nor failed.
+    public bool HasCompleted => _completed is not null;
     public string WorkTime => Duration is { } duration
         ? string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnWorkedFor, duration)
         : string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnWorkingFor,
@@ -325,6 +328,10 @@ internal sealed class AgentLiveStatus(object activity, Icon icon, string text) :
 
 internal sealed class AgentPlanItem(AgentPlanUpdated entry) : AgentTimelineItemViewModel(entry.TurnId)
 {
+    public string? PlanId => Entry.PlanId;
+    public bool IsMarkdown => Entry.Markdown is not null;
+    public string? Markdown => Entry.Markdown;
+    public bool HasExplanation => !IsMarkdown && !string.IsNullOrEmpty(Explanation);
     public IReadOnlyList<AgentPlanRow> Steps => Entry.Steps.Select(step => new AgentPlanRow(step.Text, step.Status)).ToArray();
     public string? Explanation => Entry.Explanation;
     public string Progress => $"{Entry.Steps.Count(step => step.Status == AgentPlanStepStatus.Completed)}/{Entry.Steps.Count}";
@@ -335,7 +342,8 @@ internal sealed class AgentPlanItem(AgentPlanUpdated entry) : AgentTimelineItemV
         set
         {
             field = value;
-            Notify(nameof(Steps), nameof(Explanation), nameof(Progress));
+            Notify(nameof(Entry), nameof(PlanId), nameof(IsMarkdown), nameof(Markdown),
+                nameof(Steps), nameof(Explanation), nameof(HasExplanation), nameof(Progress));
         }
     } = entry;
 }
@@ -390,7 +398,7 @@ internal sealed class AgentGoBackMenu(
 // What an AgentHistoryItem asks of its tab.
 internal sealed record AgentTurnHistoryActions(
     Func<AgentHistoryItem, Task> Revert, Action<VersionChangeTarget> Open, Func<Guid, PixelSize?> FindFrameSize,
-    Func<Guid, Task<AgentTurnFrames?>> RenderAsync);
+    Func<Guid, Task<AgentTurnFrames?>> RenderAsync, Func<AgentTurnHistoryRecorded, SceneChanges?> FindPlayable, Action<Guid, SceneChanges> Play);
 
 internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, string? scene, AgentTurnHistoryActions actions)
     : AgentTimelineItemViewModel(entry.TurnId), IDisposable
@@ -467,6 +475,39 @@ internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, string? s
     }
 
     public Task RevertAsync() => actions.Revert(this);
+
+    // What the turn changed of the tab's scene, when any of it can be seen or heard.
+    private Lazy<SceneChanges?> Playable => field ??= new(() => TurnId is null ? null : actions.FindPlayable(entry));
+    public bool CanPlay => Playable.Value is not null;
+    public bool IsPlaying
+    {
+        get;
+        private set
+        {
+            if (Set(ref field, value))
+                Notify(nameof(PlayText), nameof(PlayIcon), nameof(PlayIconVariant));
+        }
+    }
+    public string PlayText => IsPlaying ? AgentStrings.ExitTurnPlayback : AgentStrings.PlayTurn;
+    public Icon PlayIcon => IsPlaying ? Icon.Stop : Icon.Play;
+    public IconVariant PlayIconVariant => IsPlaying ? IconVariant.Filled : IconVariant.Regular;
+
+    public void Play()
+    {
+        if (TurnId is { } turnId && Playable.Value is { } changes)
+            actions.Play(turnId, changes);
+    }
+
+    // Marks the rows of what the preview plays at the moment.
+    public void ShowPlayback(AgentTurnPlaybackState? state)
+    {
+        bool wasPlaying = IsPlaying;
+        IsPlaying = state is not null && state.TurnId == TurnId;
+        if (!wasPlaying && !IsPlaying)
+            return;
+        foreach (var row in Rows)
+            row.IsPlayed = IsPlaying && state!.Current.Parts.Any(part => part.ElementId == row.ElementId);
+    }
 
     private async Task ShowPicturesAsync()
     {

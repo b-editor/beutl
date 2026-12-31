@@ -376,7 +376,7 @@ public sealed class Scene3DAsyncFlushTests
         {
             for (int i = 0; i < asyncTasks.Length; i++)
             {
-                using Bitmap actual = await asyncTasks[i].WaitAsync(TimeSpan.FromSeconds(10));
+                using Bitmap actual = await asyncTasks[i].WaitAsync(TestLimits.Hang);
                 Assert.That(actual.GetPixelSpan().ToArray(), Is.EqualTo(expectedFrames[i]),
                     $"Async readback frame {i} must match synchronous snapshot byte-for-byte.");
             }

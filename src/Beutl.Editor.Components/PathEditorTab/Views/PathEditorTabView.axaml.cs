@@ -45,6 +45,12 @@ public partial class PathEditorTabView : PathEditorViewBase
         PointPropertyList.AddHandler(PropertyEditor.ValueChangedEvent, OnInspectorPropertyChanged, handledEventsToo: true);
         PointPropertyList.AddHandler(PropertyEditor.ValueConfirmedEvent, OnInspectorPropertyChanged, handledEventsToo: true);
         AddHandler(PointerTouchPadGestureMagnifyEvent, OnMagnify);
+        MacOSEvents.AddSmartMagnifyHandler(this, (_, e) =>
+        {
+            if (!new Rect(canvas.Bounds.Size).Contains(e.GetPosition(canvas))) return;
+            if (!SkipUpdatePosition) Fit(false);
+            e.Handled = true;
+        });
 
         this.GetObservable(DataContextProperty)
             .Select(v => v as PathEditorTabViewModel)
@@ -68,10 +74,10 @@ public partial class PathEditorTabView : PathEditorViewBase
         this.GetObservable(BoundsProperty).Subscribe(_ => UpdateResponsiveLayout());
 
         StrokeToggleButton.GetObservable(ToggleButton.IsCheckedProperty)
-            .Subscribe(v => BindToggledBrush(v, ref _strokeBindingRevoker, Shape.StrokeProperty, "AccentFillColorDefaultBrush"));
+            .Subscribe(v => BindToggledBrush(v, ref _strokeBindingRevoker, Shape.StrokeProperty, "AccentBrush"));
 
         FillToggleButton.GetObservable(ToggleButton.IsCheckedProperty)
-            .Subscribe(v => BindToggledBrush(v, ref _fillBindingRevoker, Shape.FillProperty, "ControlFillColorDefaultBrush"));
+            .Subscribe(v => BindToggledBrush(v, ref _fillBindingRevoker, Shape.FillProperty, "FillRestBrush"));
     }
 
     private void BindToggledBrush(bool? isChecked, ref IDisposable? revoker, StyledProperty<Avalonia.Media.IBrush?> property, string resourceKey)

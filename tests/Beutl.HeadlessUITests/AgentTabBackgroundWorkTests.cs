@@ -16,7 +16,7 @@ namespace Beutl.HeadlessUITests;
 // What outlives a turn: the commands that an agent left in the background, and what it does by itself once they end.
 public sealed class AgentTabBackgroundWorkTests
 {
-    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     [AvaloniaTest]
     public async Task TheAgentGoesOnByItselfOnceACommandInTheBackgroundHasEnded()

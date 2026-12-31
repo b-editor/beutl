@@ -1,5 +1,9 @@
-﻿using Avalonia.Controls;
+﻿using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
@@ -11,6 +15,7 @@ using Beutl.Media.Proxy;
 using Beutl.Pages.SettingsPages;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.SettingsPages;
+using FluentAvalonia.UI.Controls;
 using Moq;
 
 namespace Beutl.HeadlessUITests;
@@ -353,6 +358,370 @@ public sealed class SettingsPageViewModelTests
             Assert.That(proxies.MaxTotalBytes.Value, Is.EqualTo(20L * 1024 * 1024 * 1024));
             Assert.That(proxies.DefaultPreset.Value, Is.EqualTo((int)ProxyPreset.Eighth));
         });
+    }
+
+    // Whatever is typed into the Maximum store size box, once Enter is pressed or the box is left, a number the setting
+    // accepts stays as typed and any other text is set back to what the setting holds, without a validation error. The
+    // binding keeps following the setting afterwards.
+    [AvaloniaTest]
+    public void Proxy_max_total_gib_box_resyncs_text_on_confirm_or_blur_for_all_inputs(
+        [Values("en-US", "de-DE")] string cultureName,
+        [Values("LostFocus", "Enter", "EnterThenLostFocus")] string trigger)
+    {
+        TestGpu.RequireAnyDevice();
+
+        CultureInfo previousCulture = CultureInfo.CurrentCulture;
+        CultureInfo culture = CultureInfo.GetCultureInfo(cultureName);
+        CultureInfo.CurrentCulture = culture;
+        try
+        {
+            var configuration = new GlobalConfiguration();
+            ProxyStoreConfig proxies = configuration.ProxyStoreConfig;
+            using var viewModel = new PerformanceSettingsPageViewModel(configuration);
+            var page = new PerformanceSettingsPage { DataContext = viewModel };
+            var window = new Window { Content = page, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+            using var host = new ControlHost(window);
+            HeadlessTestHelpers.Render(3);
+
+            var box = Input<TextBox>(page, SettingsStrings.ProxyStoreMaxTotalGiB);
+            var otherBox = Input<TextBox>(page, SettingsStrings.ProxyStoreRootPath);
+            page.GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
+            HeadlessTestHelpers.Render(3);
+            if (cultureName == "en-US" && trigger == "LostFocus")
+                HeadlessCapture.SaveIfRequested(window, nameof(SettingsPageViewModelTests), "performance-proxy-max-size");
+
+            const long GiB = 1024L * 1024 * 1024;
+            NumberFormatInfo format = culture.NumberFormat;
+
+            // What is typed, the bytes the setting holds then and the text the box shows then; null is the start size.
+            var cases = new List<(string Input, long? Bytes, string? Text)>();
+
+            // The setting takes these, so they stay as typed. Most of them are not a whole number of bytes in GiB.
+            foreach (double gib in new[] { 5, 7.7, 12.3, 12.5, 20, 33.3, 100.1, 499.99, 500 })
+            {
+                string typed = gib.ToString(culture);
+                cases.Add((typed, (long)Math.Round(gib * GiB), typed));
+            }
+
+            // The rest is set back to the size the setting holds then, in GiB.
+            foreach ((string input, long? heldGiB) in new (string, long?)[]
+            {
+                ("99999999", 500),
+                (500.5.ToString(culture), 500),
+                ("501", 500),
+                (4.9.ToString(culture), 5),
+                ("1", 5),
+                ("0", 5),
+                ("-10", 5),
+                ("", null),
+                ("   ", null),
+                ("abc", null),
+                ("Infinity", null),
+                // The group separator is not read as the decimal point, so only the "0" before it was taken.
+                ($"0{format.NumberGroupSeparator}5", 5),
+                (format.NaNSymbol, 50),
+                (format.PositiveInfinitySymbol, 500),
+                (format.NegativeInfinitySymbol, 5),
+            })
+            {
+                cases.Add((input, heldGiB * GiB, heldGiB?.ToString(culture)));
+            }
+
+            foreach (long startGiB in new long[] { 5, 12, 500 })
+            {
+                foreach ((string input, long? bytes, string? text) in cases)
+                {
+                    proxies.MaxTotalBytes.Value = startGiB * GiB;
+                    HeadlessTestHelpers.Settle();
+
+                    string combo = $"culture={cultureName} start={startGiB}GiB input=\"{input}\" trigger={trigger}";
+                    TypeIntoBox(window, box, input, combo);
+                    Confirm(window, otherBox, trigger);
+
+                    long expectedBytes = bytes ?? startGiB * GiB;
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(proxies.MaxTotalBytes.Value, Is.EqualTo(expectedBytes), combo);
+                        Assert.That(viewModel.ProxyStoreMaxTotalGiB.Value, Is.EqualTo((double)expectedBytes / GiB), combo);
+                        Assert.That(box.Text, Is.EqualTo(text ?? startGiB.ToString(culture)), combo);
+                        Assert.That(DataValidationErrors.GetHasErrors(box), Is.False, combo);
+                    });
+
+                    // A change from outside still reaches the box, also back to the start size.
+                    long externalGiB = startGiB == 500 ? 100 : startGiB;
+                    proxies.MaxTotalBytes.Value = externalGiB * GiB;
+                    HeadlessTestHelpers.Settle();
+                    Assert.That(box.Text, Is.EqualTo(externalGiB.ToString(culture)),
+                        $"External config update did not reach TextBox ({combo}).");
+                }
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
+    }
+
+    [AvaloniaTest]
+    public void Proxy_max_total_gib_box_allows_mid_typing_sequential_edits_and_null_datacontext()
+    {
+        TestGpu.RequireAnyDevice();
+
+        var configuration = new GlobalConfiguration();
+        ProxyStoreConfig proxies = configuration.ProxyStoreConfig;
+        proxies.MaxTotalBytes.Value = ProxyStoreConfig.MinTotalBytes;
+        using var viewModel = new PerformanceSettingsPageViewModel(configuration);
+        var page = new PerformanceSettingsPage { DataContext = viewModel };
+        var window = new Window { Content = page, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        using var host = new ControlHost(window);
+        HeadlessTestHelpers.Render(3);
+
+        var box = Input<TextBox>(page, SettingsStrings.ProxyStoreMaxTotalGiB);
+        var otherBox = Input<TextBox>(page, SettingsStrings.ProxyStoreRootPath);
+        CultureInfo culture = CultureInfo.CurrentCulture;
+        string decimalSep = culture.NumberFormat.NumberDecimalSeparator;
+
+        // Mid-typing "1" -> "10" -> "100" from any start value (and clearing or typing a trailing decimal point)
+        // must not be overwritten on every keystroke before confirmation or blur.
+        foreach (long startBytes in new[]
+        {
+            ProxyStoreConfig.MinTotalBytes,
+            12L * 1024 * 1024 * 1024,
+            ProxyStoreConfig.DefaultTotalBytes,
+            ProxyStoreConfig.MaxTotalBytesLimit,
+        })
+        {
+            proxies.MaxTotalBytes.Value = startBytes;
+            HeadlessTestHelpers.Settle();
+            TypeIntoBox(window, box, "", $"clear from {startBytes}");
+            Assert.That(box.Text, Is.EqualTo(""), "Clearing the box must stay empty while focused.");
+
+            window.KeyTextInput("1");
+            HeadlessTestHelpers.Settle();
+            Assert.That(box.Text, Is.EqualTo("1"), "First digit must stay while focused.");
+
+            window.KeyTextInput("0");
+            HeadlessTestHelpers.Settle();
+            Assert.That(box.Text, Is.EqualTo("10"), "Second digit must stay while focused.");
+
+            window.KeyTextInput("0");
+            HeadlessTestHelpers.Settle();
+            Assert.That(box.Text, Is.EqualTo("100"));
+            Assert.That(proxies.MaxTotalBytes.Value, Is.EqualTo(100L * 1024 * 1024 * 1024));
+            Confirm(window, otherBox, "LostFocus");
+            Assert.That(box.Text, Is.EqualTo("100"));
+        }
+
+        proxies.MaxTotalBytes.Value = 12L * 1024 * 1024 * 1024;
+        HeadlessTestHelpers.Settle();
+        TypeIntoBox(window, box, "12" + decimalSep, "trailing decimal");
+        Assert.That(box.Text, Is.EqualTo("12" + decimalSep), "Trailing decimal point must stay while focused.");
+        window.KeyTextInput("3");
+        HeadlessTestHelpers.Settle();
+        Confirm(window, otherBox, "Enter");
+        Assert.Multiple(() =>
+        {
+            Assert.That(proxies.MaxTotalBytes.Value, Is.EqualTo((long)Math.Round(12.3 * 1024d * 1024d * 1024d)));
+            Assert.That(box.Text, Is.EqualTo(12.3.ToString(culture)));
+        });
+
+        // Sequential edits after clamp/reset: over cap -> blur -> valid edit -> over cap -> Enter -> external updates.
+        proxies.MaxTotalBytes.Value = ProxyStoreConfig.MaxTotalBytesLimit;
+        HeadlessTestHelpers.Settle();
+        TypeIntoBox(window, box, "99999999", "over cap while focused");
+        Assert.That(box.Text, Is.EqualTo("99999999"), "Over-cap text stays while still focused.");
+        Confirm(window, otherBox, "LostFocus");
+        Assert.Multiple(() =>
+        {
+            Assert.That(proxies.MaxTotalBytes.Value, Is.EqualTo(ProxyStoreConfig.MaxTotalBytesLimit));
+            Assert.That(box.Text, Is.EqualTo("500"));
+            Assert.That(DataValidationErrors.GetHasErrors(box), Is.False);
+        });
+
+        TypeIntoBox(window, box, "20", "valid edit after reset");
+        Confirm(window, otherBox, "Enter");
+        Assert.Multiple(() =>
+        {
+            Assert.That(proxies.MaxTotalBytes.Value, Is.EqualTo(20L * 1024 * 1024 * 1024));
+            Assert.That(box.Text, Is.EqualTo("20"));
+        });
+
+        TypeIntoBox(window, box, "99999999", "over cap again");
+        Confirm(window, otherBox, "Enter");
+        Assert.Multiple(() =>
+        {
+            Assert.That(proxies.MaxTotalBytes.Value, Is.EqualTo(ProxyStoreConfig.MaxTotalBytesLimit));
+            Assert.That(box.Text, Is.EqualTo("500"));
+        });
+
+        proxies.MaxTotalBytes.Value = 100L * 1024 * 1024 * 1024;
+        HeadlessTestHelpers.Settle();
+        Assert.That(box.Text, Is.EqualTo(100d.ToString(culture)));
+
+        // Switching DataContext to null and confirming/blurring must not throw.
+        Assert.That(box.Focus(), Is.True);
+        HeadlessTestHelpers.Settle();
+        page.DataContext = null;
+        HeadlessTestHelpers.Settle();
+        Assert.DoesNotThrow(() =>
+        {
+            Confirm(window, otherBox, "Enter");
+            Confirm(window, otherBox, "LostFocus");
+        });
+    }
+
+    // Opening the box's context menu is not leaving the box, so a cleared box can still be pasted into.
+    [AvaloniaTest]
+    public async Task Proxy_max_total_gib_box_context_menu_paste_works_after_clearing()
+    {
+        TestGpu.RequireAnyDevice();
+
+        const long GiB = 1024L * 1024 * 1024;
+        var configuration = new GlobalConfiguration();
+        ProxyStoreConfig proxies = configuration.ProxyStoreConfig;
+        proxies.MaxTotalBytes.Value = 60 * GiB;
+        using var viewModel = new PerformanceSettingsPageViewModel(configuration);
+        var page = new PerformanceSettingsPage { DataContext = viewModel };
+        var window = new Window { Content = page, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        using var host = new ControlHost(window);
+        HeadlessTestHelpers.Render(3);
+
+        var box = Input<TextBox>(page, SettingsStrings.ProxyStoreMaxTotalGiB);
+        var otherBox = Input<TextBox>(page, SettingsStrings.ProxyStoreRootPath);
+        page.GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
+        HeadlessTestHelpers.Render(3);
+        await window.Clipboard!.SetTextAsync("100");
+
+        TypeIntoBox(window, box, "", "clear before right-click");
+        FACommandBarFlyout menu = OpenContextMenu(box);
+        Assert.That(menu.IsOpen, Is.True, "The context menu did not stay open.");
+        Assert.That(box.Text, Is.Empty);
+
+        FACommandBarButton paste = menu.SecondaryCommands.OfType<FACommandBarButton>()
+            .Single(button => button.HotKey?.Key == Key.V);
+        // The menu animates open, so wait until the item can be hit.
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                HeadlessTestHelpers.Render();
+                return window.InputHitTest(HeadlessTestHelpers.Center(paste, window)) is Control hit
+                    && (hit == paste || paste.IsVisualAncestorOf(hit));
+            },
+            message: "The Paste item never became clickable.");
+        HeadlessTestHelpers.Click(paste);
+        await HeadlessTestHelpers.WaitUntilAsync(() => box.Text == "100", message: "Paste did not write the box.");
+
+        Confirm(window, otherBox, "LostFocus");
+        Assert.Multiple(() =>
+        {
+            Assert.That(proxies.MaxTotalBytes.Value, Is.EqualTo(100 * GiB));
+            Assert.That(box.Text, Is.EqualTo("100"));
+            Assert.That(DataValidationErrors.GetHasErrors(box), Is.False);
+        });
+    }
+
+    // However the context menu closes, leaving the box afterwards sets the text back. All text boxes share the menu,
+    // and another box opening it must not have it closed either.
+    [AvaloniaTest]
+    public void Proxy_max_total_gib_box_resyncs_text_after_dismissing_context_menu_and_leaving()
+    {
+        TestGpu.RequireAnyDevice();
+
+        const long GiB = 1024L * 1024 * 1024;
+        var configuration = new GlobalConfiguration();
+        ProxyStoreConfig proxies = configuration.ProxyStoreConfig;
+        using var viewModel = new PerformanceSettingsPageViewModel(configuration);
+        var page = new PerformanceSettingsPage { DataContext = viewModel };
+        var window = new Window { Content = page, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        using var host = new ControlHost(window);
+        HeadlessTestHelpers.Render(3);
+
+        var box = Input<TextBox>(page, SettingsStrings.ProxyStoreMaxTotalGiB);
+        var otherBox = Input<TextBox>(page, SettingsStrings.ProxyStoreRootPath);
+        page.GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
+        HeadlessTestHelpers.Render(3);
+
+        foreach ((string input, string reset) in new[] { ("", "60"), ("99999999", "500") })
+        {
+            foreach (string dismissal in new[] { "Escape", "click elsewhere", "the other box's menu" })
+            {
+                string combo = $"input=\"{input}\" dismissal={dismissal}";
+                proxies.MaxTotalBytes.Value = 60 * GiB;
+                HeadlessTestHelpers.Settle();
+                TypeIntoBox(window, box, input, combo);
+
+                TextBox clicked = dismissal == "the other box's menu" ? otherBox : box;
+                FACommandBarFlyout menu = OpenContextMenu(clicked);
+                Assert.That(menu.IsOpen, Is.True, $"The context menu did not stay open ({combo}).");
+                Assert.That(menu.Target, Is.SameAs(clicked), combo);
+                Assert.That(box.Text, Is.EqualTo(input), combo);
+
+                if (dismissal == "click elsewhere")
+                {
+                    HeadlessTestHelpers.Click(otherBox, move: true);
+                }
+                else
+                {
+                    window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+                    window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+                    HeadlessTestHelpers.Render();
+                }
+
+                Assert.That(menu.IsOpen, Is.False, $"The context menu did not close ({combo}).");
+
+                Confirm(window, otherBox, "LostFocus");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(box.Text, Is.EqualTo(reset), combo);
+                    Assert.That(DataValidationErrors.GetHasErrors(box), Is.False, combo);
+                });
+            }
+        }
+    }
+
+    // Right-clicks the box and returns the menu it opens.
+    private static FACommandBarFlyout OpenContextMenu(TextBox box)
+    {
+        HeadlessTestHelpers.Click(box, button: MouseButton.Right, move: true, ticks: 3);
+        return (FACommandBarFlyout)box.ContextFlyout!;
+    }
+
+    private static void TypeIntoBox(Window window, TextBox box, string input, string context)
+    {
+        Assert.That(box.Focus(), Is.True, $"Could not focus box ({context}).");
+        box.SelectAll();
+        // The key and text events run the dispatcher's jobs themselves.
+        window.KeyPressQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Backspace, RawInputModifiers.None);
+        foreach (char ch in input)
+        {
+            window.KeyTextInput(ch.ToString());
+        }
+    }
+
+    private static void Confirm(Window window, Control otherControl, string trigger)
+    {
+        switch (trigger)
+        {
+            case "LostFocus":
+                otherControl.Focus();
+                HeadlessTestHelpers.Settle();
+                break;
+            case "Enter":
+                window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                HeadlessTestHelpers.Settle();
+                break;
+            case "EnterThenLostFocus":
+                window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+                HeadlessTestHelpers.Settle();
+                otherControl.Focus();
+                HeadlessTestHelpers.Settle();
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(trigger), trigger, null);
+        }
     }
 
     [AvaloniaTest]

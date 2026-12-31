@@ -251,6 +251,12 @@
   <data name="TimelineAutoScrollMode_PageScroll" xml:space="preserve">
     <value>Rolagem por página</value>
   </data>
+  <data name="FileDoubleClickAction" xml:space="preserve">
+    <value>Clique duplo em um arquivo</value>
+  </data>
+  <data name="FileDoubleClickAction_Description" xml:space="preserve">
+    <value>O que um clique duplo ou Enter faz com um arquivo na guia de arquivos.</value>
+  </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>Formato de exibição do tempo</value>
   </data>
@@ -373,6 +379,12 @@
   </data>
   <data name="Keymap" xml:space="preserve">
     <value>Mapa de teclas</value>
+  </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>Pesquisar configurações</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>Nenhuma configuração correspondente</value>
   </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>Pesquisar atalhos</value>
@@ -783,7 +795,8 @@
     <value>Permitir o controle por {0}?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} pede para controlar o Beutl neste computador. Permita somente se for o seu celular e se a chave corresponder: {1}</value>
+    <value>Pede para controlar o Beutl neste computador. Permita somente se for o seu celular e se a chave corresponder.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Permitir</value>
@@ -796,6 +809,103 @@
   </data>
   <data name="RemoteControl_SaveFailed" xml:space="preserve">
     <value>Could not save the remote control settings. Check that the Beutl folder can be written to.</value>
+  </data>
+  <data name="OtherComputers" xml:space="preserve">
+    <value>Outros computadores</value>
+  </data>
+  <data name="OtherComputers_Description" xml:space="preserve">
+    <value>Use o Beutl dos computadores conectados à mesma conta para exportar, sincronizar e operar. Cada computador precisa ser permitido uma vez.</value>
+  </data>
+  <data name="OtherComputers_OwnName" xml:space="preserve">
+    <value>Nome deste computador</value>
+  </data>
+  <data name="OtherComputers_Empty" xml:space="preserve">
+    <value>Os computadores conectados à mesma conta aparecem aqui.</value>
+  </data>
+  <data name="OtherComputers_LoadFailed" xml:space="preserve">
+    <value>Não foi possível carregar a lista de computadores.</value>
+  </data>
+  <data name="OtherComputers_Retry" xml:space="preserve">
+    <value>Tentar novamente</value>
+  </data>
+  <data name="OtherComputers_Online" xml:space="preserve">
+    <value>On-line</value>
+  </data>
+  <data name="OtherComputers_Offline" xml:space="preserve">
+    <value>Off-line</value>
+  </data>
+  <data name="OtherComputers_Waiting" xml:space="preserve">
+    <value>Aguardando permissão</value>
+  </data>
+  <data name="OtherComputers_Denied" xml:space="preserve">
+    <value>Negado</value>
+  </data>
+  <data name="OtherComputers_LastConnected" xml:space="preserve">
+    <value>Última conexão: {0}</value>
+  </data>
+  <data name="OtherComputers_Connect" xml:space="preserve">
+    <value>Conectar</value>
+  </data>
+  <data name="OtherComputers_ConnectAgain" xml:space="preserve">
+    <value>Conectar novamente</value>
+  </data>
+  <data name="OtherComputers_WaitingDetails" xml:space="preserve">
+    <value>Permita na notificação em {0}.</value>
+  </data>
+  <data name="OtherComputers_DeniedDetails" xml:space="preserve">
+    <value>O pedido foi negado no outro computador.</value>
+  </data>
+  <data name="OtherComputers_Unreachable" xml:space="preserve">
+    <value>Não foi possível conectar ao outro computador.</value>
+  </data>
+  <data name="OtherComputers_Outdated" xml:space="preserve">
+    <value>Para conectar, atualize o Beutl no outro computador.</value>
+  </data>
+  <data name="OtherComputers_AskingDetails" xml:space="preserve">
+    <value>Pede para usar o Beutl deste computador.</value>
+  </data>
+  <data name="OtherComputers_Unlink" xml:space="preserve">
+    <value>Desvincular</value>
+  </data>
+  <data name="OtherComputers_RemoveFromList" xml:space="preserve">
+    <value>Remover da lista</value>
+  </data>
+  <data name="OtherComputers_RequestTitle" xml:space="preserve">
+    <value>Permitir {0}?</value>
+  </data>
+  <data name="OtherComputers_RequestMessage" xml:space="preserve">
+    <value>Ele poderá exportar, sincronizar projetos e operar agentes com o Beutl deste computador. Permita somente se for o seu computador e as chaves corresponderem.
+{0}</value>
+  </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Conectar a {0}?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Conecte somente se o outro computador mostrar a mesma chave.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Aguardando confirmação</value>
+  </data>
+  <data name="OtherComputers_AllowedTitle" xml:space="preserve">
+    <value>{0} foi permitido</value>
+  </data>
+  <data name="OtherComputers_AllowedMessage" xml:space="preserve">
+    <value>Para concluir a conexão, confirme no outro computador que as chaves correspondem.</value>
+  </data>
+  <data name="OtherComputers_LinkedTitle" xml:space="preserve">
+    <value>Conectado a {0}</value>
+  </data>
+  <data name="OtherComputers_LinkedMessage" xml:space="preserve">
+    <value>Você pode desvinculá-lo a qualquer momento em Outros computadores, nas configurações.</value>
+  </data>
+  <data name="OtherComputers_Unknown" xml:space="preserve">
+    <value>Computador desconhecido</value>
+  </data>
+  <data name="OtherComputers_RenameFailed" xml:space="preserve">
+    <value>Não foi possível alterar o nome. Verifique a conexão e tente novamente.</value>
+  </data>
+  <data name="OtherComputers_RemoveFailed" xml:space="preserve">
+    <value>Não foi possível remover o computador da lista. Verifique a conexão e tente novamente.</value>
   </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>Sincronização de configurações</value>

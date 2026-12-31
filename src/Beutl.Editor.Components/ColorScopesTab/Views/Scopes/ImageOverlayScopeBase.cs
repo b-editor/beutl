@@ -42,7 +42,7 @@ public abstract class ImageOverlayScopeBase : HdrScopeControlBase
             context.FillRectangle(bgBrush, new Rect(0, 0, bounds.Width, bounds.Height));
         }
 
-        var bitmap = RenderedBitmap;
+        var bitmap = DisplayBitmap;
         if (bitmap != null && bounds.Width > 0 && bounds.Height > 0)
         {
             var pixelSize = bitmap.PixelSize;

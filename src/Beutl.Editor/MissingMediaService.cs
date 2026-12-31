@@ -99,7 +99,7 @@ public sealed class MissingMediaService
         ];
     }
 
-    private static string? ResolveFolderRemote(
+    internal static string? ResolveFolderRemote(
         Project? project,
         SharedMediaFolders folders,
         string name)

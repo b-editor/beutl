@@ -16,6 +16,7 @@ using Avalonia.VisualTree;
 using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Extensibility;
 using Beutl.Pages;
@@ -307,7 +308,7 @@ public class SettingsGroupTests
                     dialog.MouseDown(point, MouseButton.Left);
                     dialog.MouseUp(point, MouseButton.Left);
                     HeadlessTestHelpers.Render();
-                    Assert.That(dialog.GetVisualDescendants().OfType<FAPickerFlyoutPresenter>(), Is.Not.Empty);
+                    Assert.That(dialog.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>(), Is.Not.Empty);
                     dialog.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
                     dialog.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
                 }

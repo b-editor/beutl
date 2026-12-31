@@ -15,6 +15,7 @@ using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.Components.VersionControl.Views;
@@ -72,7 +73,7 @@ public class VersionControlTabViewTests
             Assert.That(bar.IsEffectivelyVisible, Is.False);
 
             tab.ViewModel.PullCommand.Execute();
-            IProgress<string> progress = await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            IProgress<string> progress = await started.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>
             {
@@ -111,7 +112,7 @@ public class VersionControlTabViewTests
             HeadlessCapture.SaveIfRequested(window, nameof(VersionControlTabViewTests), "pull-downloading-lfs");
 
             tab.ViewModel.CancelRemoteOperationCommand.Execute();
-            await tab.ViewModel.RemoteOperationCompletion.WaitAsync(TimeSpan.FromSeconds(2));
+            await tab.ViewModel.RemoteOperationCompletion.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render();
             Assert.That(bar.IsEffectivelyVisible, Is.False);
         }
@@ -219,12 +220,11 @@ public class VersionControlTabViewTests
                 Assert.That(branchButton.Flyout.IsOpen, Is.False);
                 Assert.That(branchPrompt.IsOpen, Is.True);
                 Assert.That(branchPrompt.Target, Is.SameAs(branchButton));
-                Assert.That(branchPrompt.Presenter, Is.TypeOf<FAPickerFlyoutPresenter>());
+                Assert.That(branchPrompt.Presenter, Is.TypeOf<DraggablePickerFlyoutPresenter>());
                 Assert.That(branchPrompt.Presenter!.Width, Is.EqualTo(320));
-                Assert.That(branchPrompt.Presenter.Padding, Is.EqualTo(new Thickness(8, 4)));
                 Assert.That(
-                    branchPrompt.TitleTextBlock.Text,
-                    Is.EqualTo(Strings.VersionControl_NewBranch));
+                    branchPrompt.Title,
+                    Is.EqualTo(Strings.VersionControl_NewBranch.TrimEnd('…')));
                 Assert.That(
                     branchPrompt.PrimaryTextBox.PlaceholderText,
                     Is.EqualTo(Strings.VersionControl_BranchName));
@@ -490,8 +490,8 @@ public class VersionControlTabViewTests
             {
                 Assert.That(tabPrompt.IsOpen, Is.True);
                 Assert.That(
-                    tabPrompt.TitleTextBlock.Text,
-                    Is.EqualTo(Strings.VersionControl_CreateBranchTitle));
+                    tabPrompt.Title,
+                    Is.EqualTo(Strings.VersionControl_CreateBranchTitle.TrimEnd('…')));
                 Assert.That(
                     tabPrompt.PrimaryTextBox.Text,
                     Is.EqualTo($"restore-{selectedCommitInfo.ShortSha}"));
@@ -510,11 +510,11 @@ public class VersionControlTabViewTests
                 Strings.VersionControl_Pull,
                 longWarning);
             HeadlessTestHelpers.Render();
-            FAPickerFlyoutPresenter presenter = tabPrompt.Presenter!;
-            ScrollViewer presenterScrollViewer = presenter
+            DraggablePickerFlyoutPresenter presenter = tabPrompt.Presenter!;
+            ScrollViewer messageScrollViewer = presenter
                 .GetVisualDescendants()
                 .OfType<ScrollViewer>()
-                .Single(scrollViewer => scrollViewer.Name == "ScrollViewer");
+                .Single(scrollViewer => scrollViewer.Content == tabPrompt.MessageTextBlock);
             Assert.Multiple(() =>
             {
                 Assert.That(tabPrompt.IsOpen, Is.True);
@@ -522,9 +522,6 @@ public class VersionControlTabViewTests
                 Assert.That(
                     tabPrompt.MessageTextBlock.Text,
                     Is.EqualTo(longWarning));
-                Assert.That(
-                    tabPrompt.TitleTextBlock.TextWrapping,
-                    Is.EqualTo(TextWrapping.Wrap));
                 Assert.That(
                     tabPrompt.MessageTextBlock.TextWrapping,
                     Is.EqualTo(TextWrapping.Wrap));
@@ -535,11 +532,8 @@ public class VersionControlTabViewTests
                     tabPrompt.MessageTextBlock.Bounds.Height,
                     Is.GreaterThan(30));
                 Assert.That(
-                    ScrollViewer.GetHorizontalScrollBarVisibility(presenter),
-                    Is.EqualTo(ScrollBarVisibility.Disabled));
-                Assert.That(
-                    presenterScrollViewer.Extent.Width,
-                    Is.LessThanOrEqualTo(presenterScrollViewer.Viewport.Width));
+                    messageScrollViewer.Extent.Width,
+                    Is.LessThanOrEqualTo(messageScrollViewer.Viewport.Width));
                 Assert.That(tabPrompt.PrimaryTextBox.IsVisible, Is.False);
                 Assert.That(tabPrompt.SecondaryTextBox.IsVisible, Is.False);
             });
@@ -560,10 +554,10 @@ public class VersionControlTabViewTests
             Assert.Multiple(() =>
             {
                 Assert.That(
-                    tabPrompt.PrimaryLabelTextBlock.Text,
+                    tabPrompt.PrimaryTextBox.Tag,
                     Is.EqualTo(Strings.VersionControl_IdentityName));
                 Assert.That(
-                    tabPrompt.SecondaryLabelTextBlock.Text,
+                    tabPrompt.SecondaryTextBox.Tag,
                     Is.EqualTo(Strings.VersionControl_IdentityEmail));
                 Assert.That(tabPrompt.PrimaryTextBox.Text, Is.EqualTo("Headless User"));
                 Assert.That(

@@ -108,7 +108,7 @@ public class EditorSwitchMenuTests
 
             original.SaveCompletion.SetResult(saveSucceeds);
             // Either a replacement or a failure notification completes this signal.
-            await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completed.Task.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -130,7 +130,7 @@ public class EditorSwitchMenuTests
         {
             original.SaveCompletion.TrySetResult(false);
             if (original.SaveCalls > 0)
-                await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await completed.Task.WaitAsync(TestLimits.Hang);
             closeMenu?.Invoke();
             await TestReset.ResetShellAsync();
             TestShell.Extensions.RemoveExtensions(packageId);
@@ -153,8 +153,8 @@ public class EditorSwitchMenuTests
         try
         {
             original.SaveCompletion.SetResult(true);
-            await switching.WaitAsync(TimeSpan.FromSeconds(5));
-            using var lease = await waiting.WaitAsync(TimeSpan.FromSeconds(5));
+            await switching.WaitAsync(TestLimits.Hang);
+            using var lease = await waiting.WaitAsync(TestLimits.Hang);
             Assert.That(tab.Context.Value, Is.SameAs(replacement.CreatedContext));
             Assert.That(original.DisposeCalls, Is.EqualTo(1));
         }

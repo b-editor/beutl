@@ -41,9 +41,6 @@
   <data name="ProjectTemplateSaved" xml:space="preserve">
     <value>Salvato come modello "{0}".</value>
   </data>
-  <data name="ConfirmDeleteFile" xml:space="preserve">
-    <value>Eliminare questo file?</value>
-  </data>
   <data name="ConfirmExcludeItem" xml:space="preserve">
     <value>Escludere questo elemento dal progetto?</value>
   </data>
@@ -263,6 +260,21 @@ Sarà possibile continuare a modificare al termine.</value>
   <data name="SigninInvalid" xml:space="preserve">
     <value>L'accesso non è più valido. Accedere di nuovo.</value>
   </data>
+  <data name="SignInPage_SignedIn" xml:space="preserve">
+    <value>Accesso effettuato</value>
+  </data>
+  <data name="SignInPage_Canceled" xml:space="preserve">
+    <value>Accesso annullato</value>
+  </data>
+  <data name="SignInPage_Failed" xml:space="preserve">
+    <value>Accesso non riuscito</value>
+  </data>
+  <data name="SignInPage_Return" xml:space="preserve">
+    <value>Chiudi questa scheda e torna a Beutl.</value>
+  </data>
+  <data name="SignInPage_Retry" xml:space="preserve">
+    <value>Torna a Beutl e accedi di nuovo.</value>
+  </data>
   <data name="FileNotSelected" xml:space="preserve">
     <value>Nessun file selezionato</value>
   </data>
@@ -421,11 +433,14 @@ Riavviare l'applicazione?</value>
   <data name="LinkedToSceneInput" xml:space="preserve">
     <value>Collegato all'input della scena "{0}"</value>
   </data>
-  <data name="SceneInputs_Empty" xml:space="preserve">
-    <value>Per aggiungere un input, premi + e fai clic su una proprietà, oppure scegli "Collega all'input della scena" nel menu di una proprietà.</value>
+  <data name="SceneInput_ChangedInPlacement" xml:space="preserve">
+    <value>Modificato solo in questo posizionamento della scena</value>
+  </data>
+  <data name="SceneInputs_Add" xml:space="preserve">
+    <value>Aggiungi un input facendo clic sulla proprietà da collegare. Puoi usare anche "Collega all'input della scena" nel menu di una proprietà.</value>
   </data>
   <data name="SceneInputs_PickNew" xml:space="preserve">
-    <value>Selezionare un elemento e fare clic sulle proprietà da trasformare in input. Premere Esc per terminare.</value>
+    <value>Scegliere le proprietà da trasformare in input: fare clic su un elemento nell'anteprima o su un campo dell'elemento selezionato. Premere Esc per terminare.</value>
   </data>
   <data name="SceneInput_PickConnections" xml:space="preserve">
     <value>Selezionare un elemento e fare clic sulle proprietà da collegare a "{0}". Premere Esc per terminare.</value>
@@ -514,9 +529,6 @@ Riavviare l'applicazione?</value>
   <data name="SaveImageElementRendersNothing" xml:space="preserve">
     <value>L'elemento selezionato non renderizza nulla (0 × 0 px), quindi non può essere salvato come immagine.</value>
   </data>
-  <data name="SceneSettings_ApplyCanceledInputsInvalid" xml:space="preserve">
-    <value>Applicazione annullata perché le impostazioni della scena sono diventate non valide durante la pausa della riproduzione.</value>
-  </data>
   <data name="ScriptValidationUnavailable" xml:space="preserve">
     <value>La convalida non è disponibile qui; lo script non è stato controllato.</value>
   </data>
@@ -587,6 +599,9 @@ Sarà comunque possibile aprire le copie locali.</value>
   </data>
   <data name="RecoveryProtectedElementToolTip" xml:space="preserve">
     <value>Una parte di questo elemento non è stata caricata, quindi è di sola lettura. Le sue modifiche non vengono salvate finché il tipo mancante non è disponibile o l'oggetto non disponibile non viene rimosso.</value>
+  </data>
+  <data name="TextGivenByExpression" xml:space="preserve">
+    <value>Un'espressione fornisce questo testo, quindi non è possibile modificarlo nell'anteprima.</value>
   </data>
   <data name="UnmigratedNodeTreeTitle" xml:space="preserve">
     <value>Gli alberi di nodi di Beutl 1.x non sono stati migrati</value>

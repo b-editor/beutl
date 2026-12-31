@@ -33,7 +33,7 @@ public class VersionControlToolBarTests
         string root = Path.Combine(BeutlHomeIsolation.CurrentHome!, "adoption-without-editor");
         var repository = new RepositoryInfo(root, root);
         bool accepted = await TestShell.VersionControl.ConfirmAdoptExistingRepositoryAsync(repository, CancellationToken.None)
-            .WaitAsync(TimeSpan.FromSeconds(3));
+            .WaitAsync(TestLimits.Hang);
         Assert.That(accepted, Is.False);
         Assert.That(TestShell.VersionControl.PendingRepositoryAdoption, Is.Null);
     }
@@ -59,7 +59,7 @@ public class VersionControlToolBarTests
             blocker.SetupGet(x => x.IsSelected).Returns(selected);
             Assert.That(editor.OpenToolTab(blocker.Object), Is.True);
             bool accepted = await TestShell.VersionControl.ConfirmAdoptExistingRepositoryAsync(
-                new RepositoryInfo(root, root), CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(3));
+                new RepositoryInfo(root, root), CancellationToken.None).WaitAsync(TestLimits.Hang);
             Assert.That(accepted, Is.False);
             Assert.That(TestShell.VersionControl.PendingRepositoryAdoption, Is.Null);
         }
@@ -98,7 +98,7 @@ public class VersionControlToolBarTests
                 secondEditor.CloseToolTab(secondTab);
             else
                 secondTab.AcceptRepositoryAdoptionCommand.Execute();
-            Assert.That(await confirmation.WaitAsync(TimeSpan.FromSeconds(3)), Is.EqualTo(!close));
+            Assert.That(await confirmation.WaitAsync(TestLimits.Hang), Is.EqualTo(!close));
             Assert.That(TestShell.VersionControl.PendingRepositoryAdoption, Is.Null);
             Assert.That(request.Respond(true), Is.False);
         }

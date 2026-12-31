@@ -20,7 +20,7 @@
   <data name="Destination" xml:space="preserve"><value>To {0}</value></data>
   <data name="Selection" xml:space="preserve"><value>{0}/{1} selected · {2}</value></data>
   <data name="BundleSize" xml:space="preserve"><value>{0} files · {1}</value></data>
-  <data name="NoAssets" xml:space="preserve"><value>No files to show.</value></data>
+  <data name="NoAssets" xml:space="preserve"><value>No files to show</value></data>
   <data name="Scanning" xml:space="preserve"><value>Checking project references…</value></data>
   <data name="Working" xml:space="preserve"><value>Applying changes…</value></data>
   <data name="Finished" xml:space="preserve"><value>Operation complete.</value></data>

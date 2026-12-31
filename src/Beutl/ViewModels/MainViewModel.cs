@@ -16,6 +16,7 @@ using Beutl.Media.Decoding;
 using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
+using Beutl.Services.ProjectSync;
 using Beutl.ViewModels.ExtensionsPages;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,6 +46,7 @@ public sealed partial class MainViewModel : BasePageViewModel
     private readonly VersionControlCoordinators _versionControl;
     // Unloads the projects in the background that have been idle for the time the settings give.
     private readonly ProjectIdleUnloader _idleUnloader;
+    private ProjectSyncNotices? _projectSyncNotices;
     internal CaptionDocumentSerializer CaptionSerializer => _app.CaptionCatalog.Serializer;
     private readonly AgentHostEndpoint _agentHostEndpoint;
     private readonly BeutlAgentWorkspaceHost _agentWorkspaceHost;
@@ -108,6 +110,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         _agentHostEndpoint = new AgentHostEndpoint(_projectService, _editorService, _app.SessionId);
         _editorService.AgentHost = _agentHostEndpoint;
         _editorService.BrowserSettingsHost = new BrowserSettingsHost(CreateSettingsDialog);
+        _editorService.CreateSettings = CreateSettingsDialog;
         _editorService.StorageProviders = new Beutl.Editor.Components.FileBrowserTab.FileBrowserStorageProviderRegistry(
             new BeutlStorageProvider(notifications, _beutlClients, CreateSettingsDialog));
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
@@ -125,18 +128,24 @@ public sealed partial class MainViewModel : BasePageViewModel
             _editorService.AgentWorkspaceHost?.ThreadSessions.StopTurnsOfProjectsNotLoaded(
                 file => _projectService.Sessions.Find(file) is not null, AgentStrings.TurnStoppedProjectLeft));
 
+        OtherProjects = new OtherProjectSlot(_projectService, _editorService, Services);
         RepositoryClone = new RepositoryCloneWorkflow(_beutlClients, _projectService, _versionControl, Configuration);
         // What the user picks of a scene in a window of its own brings that window to the front.
         Commands = new WindowCommands(window: this, main: this, _editorService.SelectedTabItem, _editorService.ShowTabItem);
         ProjectDiskDeletion = new ProjectDiskDeletion(_projectService, _editorService);
         ProjectDiskRename = new ProjectDiskRename(_projectService, _editorService);
+        BindProjectSync(app.RemoteControl.Synchronizer, app.RemoteControl.ProjectOverview);
+
         SceneDiskRename = new SceneDiskRename(_projectService, _editorService);
 
         IsProjectOpened = _projectService.IsOpened;
         NameOfOpenProject = _projectService.CurrentProject.Select(v =>
                 v is { Uri.LocalPath: { } path } ? Path.GetFileName(path) : null)
             .ToReadOnlyReactivePropertySlim();
-        WindowTitle = NameOfOpenProject.Select(v => string.IsNullOrWhiteSpace(v) ? "Beutl" : $"Beutl - {v}")
+        IObservable<string?> otherProjectName = OtherProjects.Current.Select(static project
+            => project?.FileName.Select(string? (name) => $"{name} ({project.ComputerName})") ?? Observable.Return<string?>(null)).Switch();
+        WindowTitle = NameOfOpenProject.CombineLatest(otherProjectName, static (own, other) => own ?? other)
+            .Select(v => string.IsNullOrWhiteSpace(v) ? "Beutl" : $"Beutl - {v}")
             .ToReadOnlyReactivePropertySlim("Beutl");
         TitleBreadcrumbBar = new TitleBreadcrumbBarViewModel(this, _editorService);
         TitleBarBranch = new TitleBarBranchViewModel(notifications,
@@ -148,6 +157,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             .Select(tab => tab?.Context ?? Observable.Return<IEditorContext?>(null))
             .Switch()
             .Select(context => (context as EditViewModel)?.ExportPanel)
+            .CombineLatest(OtherProjects.ExportPanel, static (own, other) => other ?? own)
             .ToReadOnlyReactivePropertySlim();
         Status = new TitleBarStatusViewModel(
             IsRunningStartupTasks,
@@ -189,7 +199,7 @@ public sealed partial class MainViewModel : BasePageViewModel
 
     public EditorHostViewModel EditorHost { get; }
 
-    // What the export button of the title bar opens, for the scene that shows. Null while none does.
+    // What the export button of the title bar opens, for the scene that shows, also when it is on another computer. Null while none does.
     internal ReadOnlyReactivePropertySlim<Export.ExportPanelViewModel?> ExportPanel { get; }
 
     public ProjectListViewModel ProjectList { get; }
@@ -222,6 +232,52 @@ public sealed partial class MainViewModel : BasePageViewModel
     internal ProjectDiskDeletion ProjectDiskDeletion { get; }
 
     internal ProjectDiskRename ProjectDiskRename { get; }
+
+    // What the user does with projects on other computers. Null when this Beutl has nothing to do with others.
+    internal ProjectSyncCommands? ProjectSync { get; private set; }
+
+    internal OtherProjectSlot OtherProjects { get; }
+
+    // The project of another computer that the window shows in place of an editor.
+    internal IReadOnlyReactiveProperty<OtherProjectViewModel?> OtherProject => OtherProjects.Current;
+
+    // What a click on a project of another computer does: it is used over there. While that computer is away, the copy here opens, if there
+    // is one.
+    internal async Task OpenElsewhereAsync(RecentProjectItem item)
+    {
+        if (item is not { Computer: { } computer, Project: { } project } || ProjectSync is not { } commands) return;
+
+        if (!item.IsAway.Value) await OtherProjects.ShowAsync(computer, project, commands);
+        else if (commands.Overview.FindCopy(computer, project.Id) is not null) await commands.OpenAsync(computer, project);
+    }
+
+    // Both are those of the app, unless a test gives others.
+    internal void BindProjectSync(ProjectSynchronizer? synchronizer, ProjectSyncOverview? overview)
+    {
+        _projectSyncNotices?.Dispose();
+        if (ProjectSync is { } before)
+        {
+            before.Overview.Changed -= ShowArrivingFiles;
+            before.Dispose();
+        }
+
+        (ProjectSync, _projectSyncNotices) = (null, null);
+        _projectService.Synchronizer = synchronizer;
+        _editorService.ProjectFilesWritten = synchronizer is null ? null : synchronizer.OnSaved;
+        _editorService.FindArrivingFiles = synchronizer is null ? null : synchronizer.GetArrivals;
+        if (synchronizer is null || overview is null) return;
+
+        ProjectSync = new ProjectSyncCommands(synchronizer, overview, _projectService, _editorService, _projectService.Notifications);
+        _projectSyncNotices = new ProjectSyncNotices(synchronizer, overview, ProjectSync, _projectService, _projectService.Notifications);
+        overview.Changed += ShowArrivingFiles;
+    }
+
+    private void ShowArrivingFiles()
+    {
+        // Most of the time there are none.
+        if (ProjectSync?.Overview.Arrivals is { } files && files.Count + _editorService.ArrivingFiles.Value.Count > 0)
+            _editorService.ArrivingFiles.Value = files;
+    }
 
     internal SceneDiskRename SceneDiskRename { get; }
 

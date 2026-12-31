@@ -1,7 +1,9 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
+using Beutl.Api.Services;
 using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.FFmpegIpc;
@@ -13,16 +15,21 @@ using Beutl.Media.Decoding;
 using Beutl.Media.Encoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
+using Beutl.RemoteControl;
+using Beutl.Serialization;
 using Beutl.Services;
+using Beutl.Services.ComputerExports;
+using Beutl.Services.OtherComputers;
 using Beutl.Services.PrimitiveImpls;
 using DynamicData;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
+using Reactive.Bindings.Extensions;
 
 namespace Beutl.ViewModels.Tools;
 
-public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOutputProgressSource, IOutputDestination, IOutputRunReport
+public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOutputProgressSource, IOutputDestination, IOutputRunReport, IOutputElsewhere
 {
     /// <summary>
     /// The key of a preset that sets the output frame size, the frame rate and the sample rate. Platform presets carry
@@ -39,20 +46,23 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     private const string VideoSettingsKey = "VideoSettings";
     private const string AudioSettingsKey = "AudioSettings";
 
-    private readonly EditViewModel _editViewModel;
-    internal INotificationService Notifications => _editViewModel.GetRequiredService<INotificationService>();
+    private readonly IExportEditor _editor;
+    internal INotificationService Notifications => _editor.GetRequiredService<INotificationService>();
     private readonly ILogger _logger = Log.CreateLogger<OutputViewModel>();
     private readonly ReadOnlyObservableCollection<ControllableEncodingExtension> _encoders;
-    // How often a file that came out above SizeLimit is encoded again, each time at a lower bit rate.
-    private const int MaxSizeRetries = 3;
     private readonly CompositeDisposable _disposable = [];
     private readonly OutputProgressTracker _progress = new();
     private (string File, long Bytes)? _written;
+    private TimeSpan _preparation;
+    // Of the run on another computer.
+    private TaskCompletionSource _sent = new();
+    private TaskCompletionSource _left = new();
+    private bool _stopsQueue;
 
-    public OutputViewModel(EditViewModel editViewModel)
+    internal OutputViewModel(IExportEditor editor)
     {
-        _editViewModel = editViewModel;
-        Model = editViewModel.Scene;
+        _editor = editor;
+        Model = editor.Scene;
         Controller = SelectedEncoder
             .CombineLatest(DestinationFile)
             .CombineWithPrevious()
@@ -110,7 +120,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposable);
 
-        _editViewModel.ExtensionProvider
+        editor.GetRequiredService<ExtensionProvider>()
             .GetExtensions<ControllableEncodingExtension>()
             .AsObservableChangeSet()
             .Filter(DestinationFile.Select<string?, Func<ControllableEncodingExtension, bool>>(f => f == null
@@ -147,6 +157,28 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     /// <summary>How many bytes the file may have, or null for any number. One that has more is encoded again.</summary>
     internal long? SizeLimit { get; set; }
 
+    /// <summary>The computer that exports, or null for this one. A scene of another computer is exported there.</summary>
+    internal ExportComputer? Computer { get => _editor.Elsewhere?.Computer ?? field; set; }
+
+    string? IOutputElsewhere.ComputerKey => Computer?.Key.Value;
+
+    string? IOutputElsewhere.ComputerName => Computer?.Name;
+
+    private SentExports? SentExports => _editor.GetService<RemoteControlService>()?.SentExports;
+
+    /// <summary>Tells the exports that another computer makes for this output from all others. It is saved with the output.</summary>
+    public Guid Id { get; private set; } = Guid.NewGuid();
+
+    bool IOutputElsewhere.WasSent => SentExports?.Find(Id)?.GoesOnElsewhere == true;
+
+    Task IOutputElsewhere.Sent => _sent.Task;
+
+    bool IOutputElsewhere.HasLeft => _left.Task.IsCompleted;
+
+    bool IOutputElsewhere.StopsQueue => _stopsQueue;
+
+    void IOutputElsewhere.Leave() => _left.TrySetResult();
+
     /// <summary>Export supersampling factor: Off (1) / 2x / 4x.</summary>
     public int[] SupersampleFactors { get; } = [1, 2, 4];
 
@@ -162,6 +194,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     IReadOnlyReactiveProperty<OutputProgress> IOutputProgressSource.Progress => _progress.Progress;
 
     (string File, long Bytes)? IOutputRunReport.Written => _written;
+
+    TimeSpan IOutputRunReport.Preparation => _preparation;
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -181,8 +215,14 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
     private async Task RunCoreAsync(CancellationToken cancellationToken)
     {
         _written = null;
+        _preparation = TimeSpan.Zero;
         _progress.Start();
         cancellationToken.ThrowIfCancellationRequested();
+        if (Computer is { } computer)
+        {
+            await RunElsewhereAsync(computer, cancellationToken);
+            return;
+        }
 
         // Read once: the output can be set to something else during the export, and the export must use what it validated.
         int supersampleFactor = SupersampleFactor.Value;
@@ -193,13 +233,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         if (videoEnabled)
             EnsureSupersamplingFits();
 
-        // An output that an earlier version saved can lack either.
-        if (destinationFile == null)
-            throw ReportMissingSetting(Strings.Output_DestinationMissing, nameof(DestinationFile));
-        if (selectedEncoder == null)
-            throw ReportMissingSetting(Strings.Output_EncoderMissing, nameof(SelectedEncoder));
-        if (settingsController == null)
-            throw new InvalidOperationException(MessageStrings.UnexpectedError);
+        EnsureHasSettings(destinationFile, selectedEncoder, settingsController);
 
         // The export renders this copy, taken on the UI thread, so edits made while it runs do not reach it.
         Scene scene = SceneSnapshot.Create(Model);
@@ -219,29 +253,31 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         cancellationToken.ThrowIfCancellationRequested();
         EnsureNoSourceIsMissing(missingSources);
 
-        var settings = new EncodeSettings(
-            scene, selectedEncoder, destinationFile,
-            settingsController.VideoSettings.FrameRate.Value, settingsController.AudioSettings.SampleRate.Value,
-            Math.Max(1, supersampleFactor), FrameFit.Value,
-            EncoderSettingsJson.Serialize(settingsController.VideoSettings),
-            EncoderSettingsJson.Serialize(settingsController.AudioSettings));
+        var export = new SceneExport(scene, selectedEncoder, destinationFile)
+        {
+            FrameRate = settingsController.VideoSettings.FrameRate.Value,
+            SampleRate = settingsController.AudioSettings.SampleRate.Value,
+            RenderScale = Math.Max(1, supersampleFactor),
+            FrameFit = FrameFit.Value,
+            Video = EncoderSettingsJson.Serialize(settingsController.VideoSettings),
+            Audio = EncoderSettingsJson.Serialize(settingsController.AudioSettings),
+            SizeLimit = SizeLimit,
+            Prepared = controller =>
+            {
+                if (controller.IsVideoEnabled) ClearEditViewModelCaches();
+            },
+            // Publishing a long image sequence takes many file operations, so the stage shows while it runs. On the UI
+            // thread, as before: a view that stops the run when it sees the stage stops it before anything is published.
+            Publishing = () => Dispatcher.UIThread.Invoke(_progress.Publish),
+        };
         try
         {
-            LogEncodingSettings(settings);
-            for (int attempt = 0; ; attempt++)
-            {
-                try
-                {
-                    _written = await EncodeAsync(settings, cancellationToken);
-                    break;
-                }
-                catch (OutputTooLargeException ex) when (attempt < MaxSizeRetries && settings.TryLowerBitRate(ex.Bytes, SizeLimit!.Value))
-                {
-                    _logger.LogInformation("The file came out at {Bytes} bytes, above the limit of {Limit}. Encoding it again.", ex.Bytes, SizeLimit);
-                    _progress.Start();
-                }
-            }
-
+            LogEncodingSettings(selectedEncoder, export);
+            (IReadOnlyList<string> files, long bytes) = await export.RunAsync(
+                _editor.GetRequiredService<Beutl.Media.FontManager>(), _editor.GetRequiredService<DecoderRegistry>(),
+                _progress, cancellationToken);
+            _written = (files[0], bytes);
+            _preparation = export.Preparation;
             _logger.LogInformation("Encoding process completed successfully.");
             ExportNotices.ShowCompleted(Notifications, _written.Value.File);
         }
@@ -257,80 +293,89 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         }
     }
 
-    // On a worker, publishing included: Cancel has to stay clickable.
-    private Task<(string File, long Bytes)> EncodeAsync(EncodeSettings settings, CancellationToken cancellationToken)
+    // Has the other computer export, or goes on with what it is making already for this output, as after Beutl was started again.
+    private async Task RunElsewhereAsync(ExportComputer computer, CancellationToken cancellationToken)
     {
-        var stopwatch = Stopwatch.StartNew();
-        var job = new ExportJob(
-            settings.Scene,
-            _editViewModel.GetRequiredService<Beutl.Media.FontManager>(),
-            _editViewModel.GetRequiredService<DecoderRegistry>())
+        (_sent, _left, _stopsQueue) = (new(TaskCreationOptions.RunContinuationsAsynchronously), new(TaskCreationOptions.RunContinuationsAsynchronously), false);
+        SentExport? export = null;
+        try
         {
-            FrameRate = settings.FrameRate,
-            SampleRate = settings.SampleRate,
-            RenderScale = settings.RenderScale,
-            FrameFit = settings.FrameFit,
-            PrepareAsync = (controller, _) =>
+            SentExports exports = SentExports!;
+            export = exports.Find(Id) ?? exports.Start(await CreateRequestAsync(computer, cancellationToken));
+            _ = FollowSentAsync(export.Sent, _sent);
+            using IDisposable progress = export.Progress.ObserveOnUIDispatcher().Subscribe(_progress.Follow);
+            await Task.WhenAny(export.Completion, _left.Task).WaitAsync(cancellationToken);
+            // Its editor closes, and the export goes on without it. The next editor hears what comes of it, also when it has just ended.
+            if (_left.Task.IsCompleted) return;
+
+            try
             {
-                if (settings.Video is not null)
-                    EncoderSettingsJson.Populate(controller.VideoSettings, settings.Video);
-                if (settings.Audio is not null)
-                    EncoderSettingsJson.Populate(controller.AudioSettings, settings.Audio);
-                controller.VideoSettings.SourceSize.Value = settings.Scene.FrameSize.Value;
-                _logger.LogInformation("Using encoding controller: {Controller}", controller);
-                if (controller.IsVideoEnabled)
-                    ClearEditViewModelCaches();
-                return ValueTask.CompletedTask;
-            },
-            ObserveProgress = (providers, controller) => WatchProgress(settings.Scene, providers, controller, stopwatch),
-            AfterEncode = (_, stagedFile) =>
+                _written = await export.Completion;
+            }
+            finally
             {
-                // Before anything is published, so that a file above the limit never takes the place of an earlier one.
-                if (SizeLimit is { } limit && GetFileSize(stagedFile) is var bytes && bytes > limit)
-                {
-                    string size = $"{limit / 1024d / 1024:0.#} MB";
-                    throw new OutputTooLargeException(bytes, string.Format(CultureInfo.CurrentCulture, ExportStrings.Failure_AboveLimit, size));
-                }
-
-                // Publishing a long image sequence takes many file operations, so the stage shows while it runs. On the
-                // UI thread, as before: a view that stops the run when it sees the stage stops it before anything is
-                // published.
-                Dispatcher.UIThread.Invoke(_progress.Publish);
-            },
-        };
-        return Task.Run(async () =>
+                exports.TakeResult(Id);
+            }
+        }
+        catch (OperationCanceledException)
         {
-            ExportJobResult done = await job.RunAsync(settings.Encoder, settings.DestinationFile, cancellationToken).ConfigureAwait(false);
-            // An encoder that writes several files may not write the file the user named.
-            string file = done.PublishedFiles.Count > 0 ? done.PublishedFiles[0] : Path.GetFullPath(settings.DestinationFile);
-            return (file, done.PublishedFiles.Sum(GetFileSize));
-        });
-    }
-
-    // What an encoding is made with. The settings of the encoder are copies, so that a second attempt can change them.
-    private sealed record EncodeSettings(
-        Scene Scene, ControllableEncodingExtension Encoder, string DestinationFile,
-        Rational FrameRate, int SampleRate, float RenderScale, FrameFitMode FrameFit,
-        JsonObject? Video, JsonObject? Audio)
-    {
-        private const int LeastBitRate = 50_000;
-
-        // Takes what was too much off the bit rate of the picture, and a little more. False when it is as low as it gets.
-        public bool TryLowerBitRate(long bytes, long limit)
+            if (cancellationToken.IsCancellationRequested) export?.Stop();
+            // Beutl closes, and the next start goes on with it.
+            else if (export is { WasStopped: false }) _left.TrySetResult();
+            _stopsQueue = export?.StopsQueue == true;
+            throw;
+        }
+        catch (Exception ex)
         {
-            const string Key = nameof(VideoEncoderSettings.Bitrate);
-            if (Video?.TryGetPropertyValueAsJsonValue(Key, out int current) != true || current <= LeastBitRate) return false;
-
-            double seconds = Math.Max(0.1, Scene.Duration.Value.ToSeconds());
-            double lower = Math.Min(current * 0.9, current - ((bytes - (limit * 0.97)) * 8 / seconds));
-            Video[Key] = (int)Math.Max(LeastBitRate, lower);
-            return true;
+            // The user hears of it from the export itself, as it can fail without its editor too.
+            if (export is not null) OutputFailureReporting.MarkFailureAsReported(ex);
+            throw;
+        }
+        finally
+        {
+            _sent.TrySetCanceled(CancellationToken.None);
         }
     }
 
-    private sealed class OutputTooLargeException(long bytes, string message) : Exception(message)
+    private static async Task FollowSentAsync(Task sent, TaskCompletionSource completion)
     {
-        public long Bytes => bytes;
+        await sent.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (sent.IsCompletedSuccessfully) completion.TrySetResult();
+    }
+
+    // The scene is copied here, on the UI thread, so edits made from now on do not reach the export.
+    private async Task<SentExportRequest> CreateRequestAsync(ExportComputer computer, CancellationToken cancellationToken)
+    {
+        string? file = DestinationFile.Value;
+        ControllableEncodingExtension? encoder = SelectedEncoder.Value;
+        EncodingController? controller = Controller.Value;
+        EnsureHasSettings(file, encoder, controller);
+        var settings = new ComputerExportSettings(
+            Path.GetFileName(file), ComputerExportFormats.Describe(encoder, controller),
+            EncoderSettingsJson.Serialize(controller.VideoSettings), EncoderSettingsJson.Serialize(controller.AudioSettings),
+            FrameFit.Value, Math.Max(1, SupersampleFactor.Value), SizeLimit);
+        if (_editor.Elsewhere is { } elsewhere)
+            return new SentExportRequest(Id, computer, file, Model.Id.Value, new SceneThere(elsewhere.Describe(Range.Value)), settings);
+
+        IReadOnlySet<string> sources = ExportSourceValidator.CollectRenderableSources(
+            Model, Range.Value is { } range ? ExportRange.From(Model, range) : ExportRange.From(Model), controller.IsVideoEnabled, controller.IsAudioEnabled, controller.VideoSettings.FrameRate.Value);
+        var scene = new SceneToSend(
+            SceneSnapshot.Capture(Model), Range.Value, _editor.GetRequiredService<Beutl.Media.FontManager>(),
+            Model.FindHierarchicalParent<Project>()?.MinAppVersion ?? FileFormat.Floor);
+        EnsureNoSourceIsMissing(await Task.Run(() => ExportSourceValidator.GetMissingPaths(sources), cancellationToken));
+        return new SentExportRequest(Id, computer, file, Model.Id.Value, scene, settings);
+    }
+
+    // An output that an earlier version saved can lack some.
+    private void EnsureHasSettings(
+        [NotNull] string? destinationFile, [NotNull] ControllableEncodingExtension? encoder, [NotNull] EncodingController? controller)
+    {
+        if (destinationFile == null)
+            throw ReportMissingSetting(Strings.Output_DestinationMissing, nameof(DestinationFile));
+        if (encoder == null)
+            throw ReportMissingSetting(Strings.Output_EncoderMissing, nameof(SelectedEncoder));
+        if (controller == null)
+            throw new InvalidOperationException(MessageStrings.UnexpectedError);
     }
 
     private void EnsureSupersamplingFits()
@@ -372,29 +417,9 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         }
     }
 
-    // Runs on the export's worker once the providers exist; the result is disposed when encoding ends.
-    private IDisposable WatchProgress(
-        Scene scene,
-        ExportMediaProviders providers,
-        EncodingController controller,
-        Stopwatch stopwatch)
-    {
-        bool videoEnabled = controller.IsVideoEnabled;
-        bool audioEnabled = controller.IsAudioEnabled;
-        double whole = ExportRange.From(scene).Duration.ToSeconds() * ((videoEnabled ? 1 : 0) + (audioEnabled ? 1 : 0));
-        IObservable<MediaTime> progress = videoEnabled && audioEnabled
-            ? providers.FrameProgress.CombineLatest(providers.SampleProgress, (video, audio) => video + audio)
-            : videoEnabled ? providers.FrameProgress : providers.SampleProgress;
-        return progress.Subscribe(done =>
-        {
-            if (whole > 0) _progress.Report(Math.Clamp(done.ToSeconds() / whole, 0, 1), stopwatch.Elapsed);
-        });
-    }
-
     private void ReportEncodingFailure(Exception ex)
     {
-        Notifications.ShowError(
-            ExportStrings.FailedTitle, OutputFailureText.Describe(ex) ?? ((IOutputRunReport)this).DescribeFailure(ex) ?? ex.Message);
+        Notifications.ShowError(ExportStrings.FailedTitle, ExportFailures.Describe(ex) ?? ex.Message);
         OutputFailureReporting.MarkFailureAsReported(ex);
         if (ex is FFmpegWorkerException { FFmpegErrorCode: { } ffmpegErrorCode })
         {
@@ -408,18 +433,9 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         }
     }
 
-    string? IOutputRunReport.DescribeFailure(Exception failure)
-        => failure is FFmpegWorkerException worker
-            ? FFmpegErrorMessageMapper.TryClassify(worker.FFmpegErrorCode) switch
-            {
-                FFmpegErrorKind.InvalidData => MessageStrings.FFmpegErrorInvalidData,
-                FFmpegErrorKind.DecoderNotFound => MessageStrings.FFmpegErrorDecoderNotFound,
-                FFmpegErrorKind.DemuxerNotFound => MessageStrings.FFmpegErrorDemuxerNotFound,
-                FFmpegErrorKind.ProtocolNotFound => MessageStrings.FFmpegErrorProtocolNotFound,
-                FFmpegErrorKind.StreamNotFound => MessageStrings.FFmpegErrorStreamNotFound,
-                _ => null,
-            }
-            : null;
+    string? IOutputRunReport.DescribeFailure(Exception failure) => ExportFailures.Describe(failure);
+
+    string? IOutputRunReport.DescribeDetail(Exception failure) => (failure as SentExportException)?.Detail;
 
     private static Exception CreateReportedFailure(string message)
     {
@@ -428,27 +444,13 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         return failure;
     }
 
-    private long GetFileSize(string path)
-    {
-        try
-        {
-            var info = new FileInfo(path);
-            return info.Exists ? info.Length : 0;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Failed to read the size of the output file.");
-            return 0;
-        }
-    }
-
     internal void ClearEditViewModelCaches()
     {
         // Every editor of every window shares one frame cache budget, so clearing it for this export
         // makes room in the background tabs and in the other windows too.
-        _editViewModel.EditorService.ClearAllEditorCaches();
+        _editor.EditorService.ClearAllEditorCaches();
         // An export prepares on a worker, and the tabs change on the UI thread.
-        EditViewModel[] editors = Dispatcher.UIThread.Invoke(() => _editViewModel.EditorService.TabItems
+        EditViewModel[] editors = Dispatcher.UIThread.Invoke(() => _editor.EditorService.TabItems
             .Select(item => item.Context.Value)
             .OfType<EditViewModel>()
             .ToArray());
@@ -465,10 +467,10 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         }
     }
 
-    private void LogEncodingSettings(EncodeSettings settings)
+    private void LogEncodingSettings(ControllableEncodingExtension encoder, SceneExport settings)
     {
         _logger.LogInformation("Encoding settings:");
-        _logger.LogInformation("SelectedEncoder: {SelectedEncoder}", settings.Encoder.Name);
+        _logger.LogInformation("SelectedEncoder: {SelectedEncoder}", encoder.Name);
         _logger.LogInformation("VideoSettings: {VideoSettings}", settings.Video?.ToJsonString(JsonHelper.SerializerOptions));
         _logger.LogInformation("AudioSettings: {AudioSettings}", settings.Audio?.ToJsonString(JsonHelper.SerializerOptions));
     }
@@ -517,6 +519,15 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
         if (PanelState is not null) json[nameof(PanelState)] = PanelState.DeepClone();
         if (SizeLimit is { } limit) json[nameof(SizeLimit)] = limit;
+        if (Computer is { } computer)
+        {
+            json[nameof(Computer)] = new JsonObject
+            {
+                [nameof(ExportComputer.Key)] = computer.Key.Value,
+                [nameof(ExportComputer.Name)] = computer.Name,
+                [nameof(Id)] = Id,
+            };
+        }
 
         _logger.LogInformation("State written to JSON.");
     }
@@ -545,9 +556,8 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
     private void ReadFromJsonCore(JsonObject json, bool applyingPreset)
     {
-        if (DestinationFile.Value == null && applyingPreset)
+        if (DestinationFile.Value == null && applyingPreset && Model.Uri is { LocalPath: { } path })
         {
-            string path = Model.Uri!.LocalPath;
             DestinationFile.Value = Path.Combine(
                 Path.GetDirectoryName(path)!,
                 $"{Path.GetFileNameWithoutExtension(path)}.mp4");
@@ -568,7 +578,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
 
         if (json.TryGetPropertyValueAsJsonValue(nameof(SelectedEncoder), out string? encoderStr)
             && TypeFormat.ToType(encoderStr) is { } encoderType
-            && _editViewModel.ExtensionProvider.GetExtensions<ControllableEncodingExtension>()
+            && _editor.GetRequiredService<ExtensionProvider>().GetExtensions<ControllableEncodingExtension>()
                 .FirstOrDefault(x => x.GetType() == encoderType) is { } encoder)
         {
             SelectedEncoder.Value = encoder;
@@ -588,6 +598,14 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
                 : null;
             PanelState = json[nameof(PanelState)]?.DeepClone() as JsonObject;
             SizeLimit = json.TryGetPropertyValueAsJsonValue(nameof(SizeLimit), out long limit) ? limit : null;
+            Computer = null;
+            if (json[nameof(Computer)] is JsonObject computer
+                && computer.TryGetPropertyValueAsJsonValue(nameof(ExportComputer.Key), out string? value) && RemotePublicKey.TryParse(value, out RemotePublicKey? key)
+                && computer.TryGetPropertyValueAsJsonValue(nameof(ExportComputer.Name), out string? computerName))
+            {
+                Computer = new ExportComputer(key, computerName);
+                if (computer.TryGetPropertyValueAsJsonValue(nameof(Id), out Guid id)) Id = id;
+            }
         }
 
         FrameFit.Value = json.TryGetPropertyValueAsJsonValue(nameof(FrameFit), out string? fit) && Enum.TryParse(fit, out FrameFitMode mode)

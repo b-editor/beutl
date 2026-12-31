@@ -85,7 +85,7 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
             return;
 
         editor.DataContext = position;
-        _isField = PropertiesEditorViewModel.SurfaceOf(model) == PropertyEditorSurface.Field;
+        _isField = PropertiesEditorViewModel.SurfaceOf(model).ShowsFields();
         if (!_isField) editor.MenuContent = new PropertyEditorMenu { DataContext = position, EditComponentsInFlyout = true };
 
         var row = new PropertyLinkRow(

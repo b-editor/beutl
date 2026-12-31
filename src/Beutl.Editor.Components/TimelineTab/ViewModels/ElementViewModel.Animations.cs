@@ -11,6 +11,9 @@ public sealed partial class ElementViewModel
 
     public ReactivePropertySlim<IReadOnlyList<MediaTime>> KeyFrameMarkTimes { get; } = new([]);
 
+    // Where loops repeat the keyframes.
+    public ReactivePropertySlim<IReadOnlyList<MediaTime>> KeyFrameRepeatTimes { get; } = new([]);
+
     // How many times the marks were read, for tests that check that an edit reads only its own element's.
     internal int AnimationMarksReadCount => _keyTimes?.ReadCount ?? 0;
 
@@ -18,6 +21,7 @@ public sealed partial class ElementViewModel
     {
         _keyTimes = new ElementKeyTimes(Model).AddTo(_disposables);
         _keyTimes.Times.Subscribe(times => KeyFrameMarkTimes.Value = times).AddTo(_disposables);
+        _keyTimes.Repeats.Subscribe(times => KeyFrameRepeatTimes.Value = times).AddTo(_disposables);
         _keyTimes.IsShown = _timelineViewAttached;
     }
 
@@ -29,6 +33,8 @@ public sealed partial class ElementViewModel
 
     // The rows of the clip's "Animation" menu, read when the menu opens.
     internal List<AnimationMenuItem> GetAnimationMenu() => ElementAnimations.ReadMenu(Model);
+
+    internal bool HasInlines => Timeline.Inlines.Any(x => x.Element == this);
 
     internal bool IsInlineShown(IAnimatablePropertyAdapter property) => Timeline.FindInline(Model, property) != null;
 

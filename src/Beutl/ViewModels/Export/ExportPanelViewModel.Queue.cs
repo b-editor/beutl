@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Components.OutputTab.ViewModels;
 using Beutl.Media;
+using Beutl.Models;
 using Beutl.Services;
 using Beutl.ViewModels.Tools;
 using Microsoft.Extensions.DependencyInjection;
@@ -82,7 +83,7 @@ internal sealed partial class ExportPanelViewModel
         _queue.Ended += OnEnded;
         _queue.Waiting.CollectionChanged += (_, _) => UpdateJobs();
         _service.Items.CollectionChanged += (_, _) => UpdateJobs();
-        _queue.Current.Subscribe(_ => OnCurrentChanged()).DisposeWith(_disposables);
+        _queue.Running.CollectionChanged += (_, _) => OnRunningChanged();
         // Published from background threads, and the rows take one subscription at a time.
         _editor.EditorService.RunningOutputs
             .ObserveOnUIDispatcher()
@@ -147,7 +148,7 @@ internal sealed partial class ExportPanelViewModel
     // Stops an entry that is exported. One that waits leaves the queue, and goes back to the history when it has one.
     internal void Stop(OutputProfileItem item)
     {
-        if (item != _queue.Current.Value && item.Result is null) Remove(item);
+        if (!_queue.Running.Contains(item) && item.Result is null) Remove(item);
         else _queue.Remove(item);
     }
 
@@ -179,9 +180,16 @@ internal sealed partial class ExportPanelViewModel
     // The exports go on when their list cannot be saved, as on a disk that is full.
     private void SaveEntries(Action save)
     {
+        // The stand-in for a scene of another computer is that of another scene by now, which would get the entries.
+        if (_elsewhere is not null && Scene.Id.Value != _sceneId) return;
+
         try
         {
             save();
+        }
+        catch (DirectoryNotFoundException) when (_elsewhere is not null)
+        {
+            // What this computer keeps of another one goes with their link.
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -217,7 +225,7 @@ internal sealed partial class ExportPanelViewModel
     {
         string? file = (item.Context as IOutputDestination)?.DestinationFile;
         OutputProfileItem[] replaced =
-            [.. _service.Items.Where(other => other != _queue.Current.Value && (other == edited || WritesTo(other, file)))];
+            [.. _service.Items.Where(other => !_queue.Running.Contains(other) && (other == edited || WritesTo(other, file)))];
         if (replaced.Length > 0) _service.Items.Insert(_service.Items.IndexOf(replaced[0]), item);
         else _service.Items.Add(item);
         foreach (OutputProfileItem other in replaced)
@@ -236,22 +244,52 @@ internal sealed partial class ExportPanelViewModel
     // The files that the queue still has to write. That of the entry whose settings are open is not among them, as the next export
     // takes its place.
     private HashSet<string> FindQueuedFiles() => _service.Items
-        .Where(item => item != _edited && (item.Result is null || item == _queue.Current.Value || _queue.Waiting.Contains(item)))
+        .Where(item => item != _edited && (item.Result is null || _queue.Running.Contains(item) || _queue.Waiting.Contains(item)))
         .Select(item => (item.Context as IOutputDestination)?.DestinationFile)
         .OfType<string>()
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    // Other computers went on with exports of the scene while its queue was closed.
+    private void ResumeExports()
+    {
+        if (_isDisposed || SentExports is not { } exports) return;
+
+        Restore();
+        bool hasEnded = false;
+        foreach (OutputProfileItem item in _service.Items.ToArray())
+        {
+            if (item is not { Elsewhere: { } elsewhere }) continue;
+
+            if (exports.TakeResult(elsewhere.Id) is { } result)
+            {
+                item.Result = result;
+                hasEnded = true;
+                if (FindJob(item) is { } job) _unseen.Add(job);
+            }
+            else if (exports.Find(elsewhere.Id) is not null)
+            {
+                _queue.Add([item]);
+            }
+        }
+
+        UpdateJobs();
+        UpdateButton();
+        if (hasEnded) SaveEntries(_service.SaveItems);
+    }
 
     private void OnEnded(OutputProfileItem item)
     {
         if (_isDisposed)
         {
             SaveEntries(_service.SaveItemsUnlessChanged);
-            _service.Dispose();
+            if (_queue.Running.Count == 0) _service.Dispose();
             return;
         }
 
         SaveEntries(_service.SaveItems);
         LearnSpeed(item);
+        // The other computer has the files of the scene now.
+        if (item.Elsewhere is not null) AskAgain();
         UpdateJobs();
         // One that was stopped needs no word, and neither does one that ended before the user's eyes.
         if (item.Result is not { End: OutputEnd.Stopped }
@@ -261,54 +299,71 @@ internal sealed partial class ExportPanelViewModel
         UpdateButton();
     }
 
-    private void OnCurrentChanged()
+    private void OnRunningChanged()
     {
         UpdateJobs();
-        OutputProfileItem? item = _queue.Current.Value;
-        _progress.Disposable = item is null ? null : ((IRunningOutput)item).Progress
+        _progress.Disposable = new CompositeDisposable(_queue.Running.Select(item => ProgressOf(item)
             .ObserveOnUIDispatcher()
             .Subscribe(progress =>
             {
                 FindJob(item)?.Show(progress);
-                ShowProgress(progress);
-            });
+                ShowProgress();
+            })));
         UpdateButton();
     }
 
-    private void ShowProgress(OutputProgress progress)
+    private static IReadOnlyReactiveProperty<OutputProgress> ProgressOf(IRunningOutput item) => item.Progress;
+
+    // How far those are that run now, which are made on different computers.
+    private void ShowProgress()
     {
-        if (_queue.Current.Value is null) return;
+        OutputProgress[] running = [.. _queue.Running.Select(item => ProgressOf(item).Value)];
+        if (running.Length == 0) return;
 
-        ButtonRatio.Value = progress.Ratio ?? 0;
-        ButtonText.Value = ExportFormat.Progress(progress);
-        if (progress.Remaining is not { } rest) return;
+        double ratio = running.Average(progress => progress.Ratio ?? 0);
+        ButtonRatio.Value = ratio;
+        ButtonText.Value = running is [{ Elsewhere: null } only] ? ExportFormat.Progress(only) : ExportFormat.Percent(ratio);
+        if (_queue.Running.FirstOrDefault(IsHere) is not { } here)
+        {
+            QueueText.Value = ExportStrings.KeepEditing;
+        }
+        else if (ProgressOf(here).Value.Remaining is { } rest)
+        {
+            // Those behind it take their time too.
+            foreach (OutputProfileItem item in _queue.Waiting.Where(IsHere))
+                if (item.Context is OutputViewModel output) rest += Estimate(output) ?? TimeSpan.Zero;
+            QueueText.Value = string.Format(ExportStrings.Remaining, ExportFormat.About(ExportFormat.Time(rest)));
+        }
+        else if (QueueText.Value == ExportStrings.KeepEditing)
+        {
+            QueueText.Value = "";
+        }
 
-        // Those behind it take their time too.
-        foreach (OutputProfileItem item in _queue.Waiting)
-            if (item.Context is OutputViewModel output) rest += Estimate(output) ?? TimeSpan.Zero;
-        QueueText.Value = string.Format(ExportStrings.Remaining, ExportFormat.About(ExportFormat.Time(rest)));
+        static bool IsHere(OutputProfileItem item) => item.Elsewhere is null;
     }
 
     private void ShowOthers(ImmutableArray<IRunningOutput> outputs)
     {
         if (_isDisposed) return;
 
-        IRunningOutput[] others = [.. outputs.Where(output => (output as OutputProfileItem)?.EditorContext != _editor)];
+        IRunningOutput[] others = [.. outputs.Where(output => (output as OutputProfileItem)?.EditorContext != _editor && !IsOfQueue(output))];
         _others.Show(others);
         HasOthers.Value = others.Length > 0;
         IsQueueEmpty.Value = _service.Items.Count == 0 && others.Length == 0;
         UpdateButton();
+
+        // One that another computer makes is on the list by itself.
+        bool IsOfQueue(IRunningOutput output) => output.OutputId is { } id && _service.Items.Any(item => item.Elsewhere?.Id == id);
     }
 
     // The exports of this scene come first. What came of them stays until the panel has shown it.
     private void UpdateButton()
     {
         _unseen.RemoveAll(job => !_service.Items.Contains(job.Item));
-        if (_queue.Current.Value is { } current)
+        if (_queue.Running.Count > 0)
         {
-            OutputProgress progress = ((IRunningOutput)current).Progress.Value;
-            ButtonRatio.Value = progress.Ratio ?? 0;
-            Set(ExportButtonState.Running, ExportFormat.Progress(progress));
+            ButtonState.Value = ExportButtonState.Running;
+            ShowProgress();
         }
         else if (_unseen.Count > 0)
         {
@@ -359,10 +414,9 @@ internal sealed partial class ExportPanelViewModel
 
         Dictionary<OutputProfileItem, ExportJobViewModel> known = ActiveJobs.Concat(PastJobs).ToDictionary(job => job.Item);
         ExportJobViewModel[] all = [.. _service.Items.Select(item => known.GetValueOrDefault(item) ?? new ExportJobViewModel(item, this))];
-        OutputProfileItem? current = _queue.Current.Value;
         foreach (ExportJobViewModel job in all)
         {
-            job.Update(job.Item == current ? ExportJobState.Running
+            job.Update(_queue.Running.Contains(job.Item) ? ExportJobState.Running
                 : _queue.Waiting.Contains(job.Item) ? ExportJobState.Waiting
                 : job.Item.Result is null ? ExportJobState.Added
                 : ExportJobState.Past);
@@ -378,10 +432,12 @@ internal sealed partial class ExportPanelViewModel
         HasActiveJobs.Value = ActiveJobs.Count > 0;
         HasPastJobs.Value = PastJobs.Count > 0;
         IsQueueEmpty.Value = all.Length == 0 && _others.Items.Count == 0;
-        IsQueueRunning.Value = current is not null;
+        IsQueueRunning.Value = _queue.Running.Count > 0;
         ExportAllText.Value = HasActiveJobs.Value ? ExportStrings.ExportAll : ExportStrings.ExportAllAgain;
-        if (current is null) QueueText.Value = "";
+        if (!IsQueueRunning.Value) QueueText.Value = "";
         if (IsOpen.Value) DrawJobs();
+        // Those of the queue are not among the others.
+        ShowOthers(_editor.EditorService.RunningOutputs.Value);
         // Whether a name is taken depends on them.
         Check();
 
@@ -410,7 +466,7 @@ internal sealed partial class ExportPanelViewModel
             job.IsDrawn = true;
             TimeRange range = output.Range.Value ?? SceneRange;
             PixelSize size = output.Controller.Value?.VideoSettings.DestinationSize.Value ?? Scene.FrameSize.Value;
-            job.Image.Value = await Thumbnail.RenderAsync(FrameToShow(range, output.Range.Value is not null), size, output.FrameFit.Value);
+            job.Image.Value = await Thumbnail.RenderAsync(ExportPicture.GetTime(range, output.Range.Value is not null), size, output.FrameFit.Value);
         }
     }
 }

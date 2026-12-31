@@ -251,6 +251,12 @@
   <data name="TimelineAutoScrollMode_PageScroll" xml:space="preserve">
     <value>Cuộn theo trang</value>
   </data>
+  <data name="FileDoubleClickAction" xml:space="preserve">
+    <value>Nhấp đúp vào tệp</value>
+  </data>
+  <data name="FileDoubleClickAction_Description" xml:space="preserve">
+    <value>Hành động khi nhấp đúp vào tệp hoặc nhấn Enter trong thẻ Tệp.</value>
+  </data>
   <data name="TimeDisplayFormat" xml:space="preserve">
     <value>Định dạng hiển thị thời gian</value>
   </data>
@@ -373,6 +379,12 @@
   </data>
   <data name="Keymap" xml:space="preserve">
     <value>Phím tắt</value>
+  </data>
+  <data name="SearchSettings" xml:space="preserve">
+    <value>Tìm cài đặt</value>
+  </data>
+  <data name="SearchSettings_NoResults" xml:space="preserve">
+    <value>Không có cài đặt phù hợp</value>
   </data>
   <data name="Keymap_Search" xml:space="preserve">
     <value>Tìm phím tắt</value>
@@ -783,7 +795,8 @@
     <value>Cho phép điều khiển từ {0}?</value>
   </data>
   <data name="RemoteControl_ApprovalMessage" xml:space="preserve">
-    <value>{0} yêu cầu điều khiển Beutl trên máy tính này. Chỉ cho phép nếu đó là điện thoại của bạn và khóa của nó khớp với: {1}</value>
+    <value>Yêu cầu điều khiển Beutl trên máy tính này. Chỉ cho phép nếu đó là điện thoại của bạn và khóa của nó khớp.
+{0}</value>
   </data>
   <data name="RemoteControl_Allow" xml:space="preserve">
     <value>Cho phép</value>
@@ -796,6 +809,103 @@
   </data>
   <data name="RemoteControl_SaveFailed" xml:space="preserve">
     <value>Could not save the remote control settings. Check that the Beutl folder can be written to.</value>
+  </data>
+  <data name="OtherComputers" xml:space="preserve">
+    <value>Máy tính khác</value>
+  </data>
+  <data name="OtherComputers_Description" xml:space="preserve">
+    <value>Dùng Beutl trên các máy tính đã đăng nhập cùng tài khoản để xuất, đồng bộ và điều khiển. Mỗi máy tính cần được cho phép một lần.</value>
+  </data>
+  <data name="OtherComputers_OwnName" xml:space="preserve">
+    <value>Tên của máy tính này</value>
+  </data>
+  <data name="OtherComputers_Empty" xml:space="preserve">
+    <value>Các máy tính đã đăng nhập cùng tài khoản sẽ xuất hiện ở đây.</value>
+  </data>
+  <data name="OtherComputers_LoadFailed" xml:space="preserve">
+    <value>Không thể tải danh sách máy tính.</value>
+  </data>
+  <data name="OtherComputers_Retry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
+  <data name="OtherComputers_Online" xml:space="preserve">
+    <value>Trực tuyến</value>
+  </data>
+  <data name="OtherComputers_Offline" xml:space="preserve">
+    <value>Ngoại tuyến</value>
+  </data>
+  <data name="OtherComputers_Waiting" xml:space="preserve">
+    <value>Đang chờ cho phép</value>
+  </data>
+  <data name="OtherComputers_Denied" xml:space="preserve">
+    <value>Đã bị từ chối</value>
+  </data>
+  <data name="OtherComputers_LastConnected" xml:space="preserve">
+    <value>Kết nối lần cuối: {0}</value>
+  </data>
+  <data name="OtherComputers_Connect" xml:space="preserve">
+    <value>Kết nối</value>
+  </data>
+  <data name="OtherComputers_ConnectAgain" xml:space="preserve">
+    <value>Kết nối lại</value>
+  </data>
+  <data name="OtherComputers_WaitingDetails" xml:space="preserve">
+    <value>Hãy cho phép trong thông báo trên {0}.</value>
+  </data>
+  <data name="OtherComputers_DeniedDetails" xml:space="preserve">
+    <value>Yêu cầu đã bị từ chối trên máy tính kia.</value>
+  </data>
+  <data name="OtherComputers_Unreachable" xml:space="preserve">
+    <value>Không thể kết nối với máy tính kia.</value>
+  </data>
+  <data name="OtherComputers_Outdated" xml:space="preserve">
+    <value>Để kết nối, hãy cập nhật Beutl trên máy tính kia.</value>
+  </data>
+  <data name="OtherComputers_AskingDetails" xml:space="preserve">
+    <value>Yêu cầu sử dụng Beutl trên máy tính này.</value>
+  </data>
+  <data name="OtherComputers_Unlink" xml:space="preserve">
+    <value>Hủy liên kết</value>
+  </data>
+  <data name="OtherComputers_RemoveFromList" xml:space="preserve">
+    <value>Xóa khỏi danh sách</value>
+  </data>
+  <data name="OtherComputers_RequestTitle" xml:space="preserve">
+    <value>Cho phép {0}?</value>
+  </data>
+  <data name="OtherComputers_RequestMessage" xml:space="preserve">
+    <value>Máy này sẽ có thể xuất, đồng bộ dự án và điều khiển tác nhân bằng Beutl trên máy tính này. Chỉ cho phép nếu đó là máy tính của bạn và các khóa khớp nhau.
+{0}</value>
+  </data>
+  <data name="OtherComputers_ConfirmTitle" xml:space="preserve">
+    <value>Kết nối với {0}?</value>
+  </data>
+  <data name="OtherComputers_ConfirmMessage" xml:space="preserve">
+    <value>Chỉ kết nối nếu máy tính kia hiển thị cùng khóa.</value>
+  </data>
+  <data name="OtherComputers_AwaitingConfirmation" xml:space="preserve">
+    <value>Đang chờ xác nhận</value>
+  </data>
+  <data name="OtherComputers_AllowedTitle" xml:space="preserve">
+    <value>Đã cho phép {0}</value>
+  </data>
+  <data name="OtherComputers_AllowedMessage" xml:space="preserve">
+    <value>Để hoàn tất kết nối, hãy xác nhận trên máy tính kia rằng các khóa khớp nhau.</value>
+  </data>
+  <data name="OtherComputers_LinkedTitle" xml:space="preserve">
+    <value>Đã kết nối với {0}</value>
+  </data>
+  <data name="OtherComputers_LinkedMessage" xml:space="preserve">
+    <value>Bạn có thể hủy liên kết bất cứ lúc nào trong mục Máy tính khác của phần cài đặt.</value>
+  </data>
+  <data name="OtherComputers_Unknown" xml:space="preserve">
+    <value>Máy tính không xác định</value>
+  </data>
+  <data name="OtherComputers_RenameFailed" xml:space="preserve">
+    <value>Không thể đổi tên. Hãy kiểm tra kết nối rồi thử lại.</value>
+  </data>
+  <data name="OtherComputers_RemoveFailed" xml:space="preserve">
+    <value>Không thể xóa máy tính khỏi danh sách. Hãy kiểm tra kết nối rồi thử lại.</value>
   </data>
   <data name="SettingsSync" xml:space="preserve">
     <value>Đồng bộ cài đặt</value>

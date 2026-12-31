@@ -5,12 +5,12 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
     // Of the thread index, transcripts and drafts: version 1 is their first released form, and a change raises it.
     internal const int FormatVersion = 1;
 
-    private readonly string _root = Path.Combine(
-        Path.GetFullPath(beutlHome ?? Environment.GetEnvironmentVariable("BEUTL_HOME")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".beutl")),
-        "agent-threads");
+    private readonly string _root = HomeLayout.GetPath(ResolveHome(beutlHome), HomeLayout.AgentThreads);
 
-    internal string BeutlHome => Path.GetDirectoryName(_root)!;
+    internal string BeutlHome { get; } = ResolveHome(beutlHome);
+
+    private static string ResolveHome(string? beutlHome)
+        => Path.GetFullPath(beutlHome ?? BeutlEnvironment.GetHomeDirectoryPath());
 
     // A project's thread index changed: a thread was added, removed, renamed, read or had new activity. Raised after
     // the change is saved, with the project path the caller passed. Handlers run on the writer's thread and must not
@@ -271,7 +271,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
                     return new AgentSessionPoint(sessionId, entryId);
                 // The conversation went on after the last known point, or in no session.
                 case AgentUserMessage or AgentAssistantMessageCompleted { ParentToolCallId: null }
-                    or AgentContextCleared or AgentThreadProviderChanged or AgentCompactionCompleted { UsedHandoff: true }:
+                    or AgentContextCleared or AgentThreadProviderChanged or AgentThreadMoved or AgentCompactionCompleted { UsedHandoff: true }:
                     return null;
             }
         }

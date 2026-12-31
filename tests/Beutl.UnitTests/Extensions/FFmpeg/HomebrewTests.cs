@@ -44,6 +44,45 @@ public sealed class HomebrewTests
         Assert.That(new DirectoryInfo(Link).LinkTarget, Does.EndWith("8.1.4"));
     }
 
+    // Homebrew does not look at what else uses the libraries when the formula has a version in its name (#6500).
+    [TestCase("4.4", 0, "install tool, linkage --test, upgrade --formula broken", Description = "Only what the update broke.")]
+    [TestCase("4.4", 1, "install tool, linkage --test, upgrade --formula broken", Description = "The tool is installed all the same.")]
+    [TestCase("4.3", 0, "install tool", Description = "Nothing else was updated.")]
+    public async Task It_updates_the_programs_that_an_updated_library_broke(string library, int exitCode, string expected)
+    {
+        Directory.CreateSymbolicLink(Link, "../Cellar/tool/8.1.3");
+        Directory.CreateSymbolicLink(Path.Combine(_prefix, "opt", "library"), "../Cellar/library/4.3");
+        WriteBrew($"""
+            echo "$@" >> log
+            case "$1" in
+            install)
+                rm opt/tool opt/library
+                ln -s ../Cellar/tool/8.1.4 opt/tool
+                ln -s ../Cellar/library/{library} opt/library ;;
+            linkage)
+                echo "==> Checking works linkage"
+                echo "==> Checking undeclared linkage"
+                echo "Undeclared dependencies with linkage:"
+                echo "  library"
+                echo "==> Checking broken linkage"
+                echo "Broken dependencies:"
+                echo "  /opt/library/lib/liblibrary.217.dylib (library)"
+                echo "  /opt/library/lib/liblibrary-extra.217.dylib (library)"
+                echo "==> Checking broken-before linkage"
+                echo "Broken dependencies:"
+                echo "  /opt/other/lib/libother.1.dylib (other)"
+                exit 1 ;;
+            upgrade)
+                echo "Error: Not upgrading a pinned package" >&2
+                exit {exitCode} ;;
+            esac
+            """);
+
+        await Homebrew.InstallFormulaAsync(Brew, "tool", "/usr/bin/false", CancellationToken.None);
+
+        Assert.That(string.Join(", ", File.ReadAllLines(Path.Combine(_prefix, "log"))), Is.EqualTo(expected));
+    }
+
     // Killed in the middle, it could leave packages half installed that other programs use.
     [Test]
     public async Task It_puts_its_files_in_order_when_it_is_canceled()
@@ -53,7 +92,7 @@ public sealed class HomebrewTests
             touch started
             while true; do sleep 0.05; done
             """);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         using var cancellation = new CancellationTokenSource();
         Task installing = Homebrew.InstallFormulaAsync(Brew, "tool", "/usr/bin/false", cancellation.Token);
         while (!File.Exists(Path.Combine(_prefix, "started")))

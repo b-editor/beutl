@@ -6,12 +6,12 @@
                     xmlns:panner="using:Beutl.Editor.Components.SoundPannerProperties.Views">
     <!--  One palette for the audio canvases (panner, equalizer, compressor), so they look alike.  -->
     <ControlTheme x:Key="AudioCanvasTheme" TargetType="helpers:AudioCanvas">
-        <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-        <Setter Property="LineBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
-        <Setter Property="HandleBrush" Value="{DynamicResource ControlAltFillColorQuarternaryBrush}" />
-        <Setter Property="AccentBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+        <Setter Property="Background" Value="{DynamicResource FillRestBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineOutlineBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="LineBrush" Value="{DynamicResource LineStrongBrush}" />
+        <Setter Property="HandleBrush" Value="{DynamicResource FillOffBrush}" />
+        <Setter Property="AccentBrush" Value="{DynamicResource AccentBrush}" />
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type panner:SoundPanner}"
@@ -21,16 +21,16 @@
     <ControlTheme x:Key="{x:Type eq:EqualizerCurveEditor}"
                   BasedOn="{StaticResource AudioCanvasTheme}"
                   TargetType="eq:EqualizerCurveEditor">
-        <Setter Property="GridBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+        <Setter Property="GridBrush" Value="{DynamicResource LineOutlineBrush}" />
         <!--  An accent foreground: high contrast paints the accent fill in the window color, which would hide the curve.  -->
-        <Setter Property="CurveBrush" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+        <Setter Property="CurveBrush" Value="{DynamicResource AccentTextBrush}" />
     </ControlTheme>
 
     <ControlTheme x:Key="{x:Type compressor:CompressorCurveEditor}"
                   BasedOn="{StaticResource AudioCanvasTheme}"
                   TargetType="compressor:CompressorCurveEditor">
-        <Setter Property="LineBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+        <Setter Property="LineBrush" Value="{DynamicResource LineOutlineBrush}" />
         <!--  An accent foreground: high contrast paints the accent fill in the window color, which would hide the curve.  -->
-        <Setter Property="AccentBrush" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+        <Setter Property="AccentBrush" Value="{DynamicResource AccentTextBrush}" />
     </ControlTheme>
 </ResourceDictionary>

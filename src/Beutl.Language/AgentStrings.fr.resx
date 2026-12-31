@@ -64,6 +64,39 @@
   <data name="FollowEdits" xml:space="preserve">
     <value>Suivre les modifications en direct</value>
   </data>
+  <data name="EditMark_Changed" xml:space="preserve">
+    <value>Modification : {0}</value>
+  </data>
+  <data name="EditMark_Two" xml:space="preserve">
+    <value>{0} et {1}</value>
+  </data>
+  <data name="EditMark_More" xml:space="preserve">
+    <value>{0} et {1} autres</value>
+  </data>
+  <data name="EditMark_ElementChanged" xml:space="preserve">
+    <value>Modification de {0} : {1}</value>
+  </data>
+  <data name="EditMark_Added" xml:space="preserve">
+    <value>Ajouté</value>
+  </data>
+  <data name="EditMark_ElementAdded" xml:space="preserve">
+    <value>Ajout de {0}</value>
+  </data>
+  <data name="EditMark_ElementRemoved" xml:space="preserve">
+    <value>Suppression de {0}</value>
+  </data>
+  <data name="EditMark_ElementsChanged" xml:space="preserve">
+    <value>{0} éléments modifiés</value>
+  </data>
+  <data name="EditMark_ElementsAdded" xml:space="preserve">
+    <value>{0} éléments ajoutés</value>
+  </data>
+  <data name="EditMark_ElementsRemoved" xml:space="preserve">
+    <value>{0} éléments supprimés</value>
+  </data>
+  <data name="EditMark_Layer" xml:space="preserve">
+    <value>Calque</value>
+  </data>
   <data name="SceneContext" xml:space="preserve">
     <value>Contexte de la scène</value>
   </data>
@@ -183,6 +216,21 @@
   </data>
   <data name="RevertTurn" xml:space="preserve">
     <value>Annuler</value>
+  </data>
+  <data name="PlayTurn" xml:space="preserve">
+    <value>Lire</value>
+  </data>
+  <data name="PlayTurnTip" xml:space="preserve">
+    <value>Lire uniquement ce que ce tour a modifié</value>
+  </data>
+  <data name="ExitTurnPlayback" xml:space="preserve">
+    <value>Quitter</value>
+  </data>
+  <data name="PreviousTurnChange" xml:space="preserve">
+    <value>Modification précédente</value>
+  </data>
+  <data name="NextTurnChange" xml:space="preserve">
+    <value>Modification suivante</value>
   </data>
   <data name="TurnReverted" xml:space="preserve">
     <value>Tour annulé.</value>
@@ -682,6 +730,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Contexte effacé</value>
   </data>
+  <data name="ContinuedOnComputer" xml:space="preserve">
+    <value>Suite sur {0}</value>
+  </data>
   <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
     <value>A continué avec le résultat du travail en arrière-plan</value>
   </data>
@@ -1112,5 +1163,11 @@
   </data>
   <data name="SurfaceUnavailableMessage" xml:space="preserve">
     <value>Cette carte a été créée par une version plus récente ou indisponible de Beutl.</value>
+  </data>
+  <data name="DiagnosticElsewhere" xml:space="preserve">
+    <value>Corrigez le problème sur {0}, puis réessayez.</value>
+  </data>
+  <data name="ProviderElsewhere" xml:space="preserve">
+    <value>{1} sur {0}</value>
   </data>
 </root>

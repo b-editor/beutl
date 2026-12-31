@@ -322,7 +322,7 @@ public class SpacePanKeyTests
             {
                 // The overlay shows only over its clip, which playback on a slow machine must not leave.
                 editor.Scene.Children[0].Length.Value = MediaTime.FromSeconds(600);
-                editor.Player.PathEditor.FigureContext.Value = fixture.Model.FigureContext.Value;
+                fixture.ShowPathInPreview();
                 HeadlessTestHelpers.Render(3);
                 view = fixture.Window.GetVisualDescendants().OfType<PathEditorView>().Single();
                 panPosition = () => editor.Player.FrameMatrix.Value.M31;

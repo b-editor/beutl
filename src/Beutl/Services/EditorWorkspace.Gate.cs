@@ -455,6 +455,7 @@ internal sealed partial class EditorWorkspace
         if (releaseProjectFileWrite)
         {
             _projectFileWriteGate.Release();
+            if (ProjectFile is { } file) Owner.ProjectFilesWritten?.Invoke(file);
         }
 
         // The last reservation on an unloaded project's files can be what kept its workspace.

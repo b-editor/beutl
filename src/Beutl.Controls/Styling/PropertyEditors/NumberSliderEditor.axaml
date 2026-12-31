@@ -14,8 +14,8 @@
         <ResourceDictionary x:Key="Default">
             <!--  What the box under the pointer has more than at rest.  -->
             <SolidColorBrush x:Key="ValueSliderFieldPointerOver" Color="#06000000" />
-            <SolidColorBrush x:Key="ValueSliderFieldTint" Color="#12000000" />
-            <SolidColorBrush x:Key="ValueSliderFieldStrongTint" Color="#1F000000" />
+            <SolidColorBrush x:Key="ValueSliderFieldTint" Color="#0E000000" />
+            <SolidColorBrush x:Key="ValueSliderFieldStrongTint" Color="#1A000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="ValueSliderFieldPointerOver" Color="#07FFFFFF" />
@@ -29,7 +29,7 @@
         <Setter Property="Foreground" Value="{DynamicResource SliderTrackValueFill}" />
         <Setter Property="ThumbBrush" Value="{DynamicResource SliderThumbBackground}" />
         <Setter Property="ThumbBorderBrush" Value="{DynamicResource SliderThumbBorderBrush}" />
-        <Setter Property="TickBrush" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+        <Setter Property="TickBrush" Value="{DynamicResource TextFaintBrush}" />
         <Style Selector="^:disabled">
             <Setter Property="Opacity" Value="0.5" />
         </Style>
@@ -131,7 +131,7 @@
         <Setter Property="Opacity" Value="0" />
         <Setter Property="Background" Value="{DynamicResource ValueSliderFieldPointerOver}" />
         <Setter Property="Foreground" Value="{DynamicResource ValueSliderFieldTint}" />
-        <Setter Property="ThumbBrush" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="ThumbBrush" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushPointerOver}" />
         <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
         <Setter Property="Cursor" Value="SizeWestEast" />
@@ -274,7 +274,7 @@
                     <Border Name="FieldBorder"
                             Theme="{StaticResource PropertyFieldBorder}"
                             ToolTip.Tip="{TemplateBinding HeaderTooltip}">
-                        <Grid ColumnDefinitions="*,Auto">
+                        <Grid ColumnDefinitions="*,Auto,Auto">
                             <!--  The slider takes the presses on the whole field, which what lies over it lets through: the name, the
                                   unit, and the number until it is edited.  -->
                             <Panel>
@@ -308,8 +308,12 @@
                                 </Grid>
                             </Panel>
 
+                            <ContentPresenter Grid.Column="1"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding ValueListContent}" />
+
                             <ContentPresenter Name="PART_MenuContentPresenter"
-                                              Grid.Column="1"
+                                              Grid.Column="2"
                                               VerticalAlignment="Center"
                                               Content="{TemplateBinding MenuContent}"
                                               ContentTemplate="{TemplateBinding MenuContentTemplate}" />
@@ -319,10 +323,10 @@
             </Setter>
 
             <Style Selector="^:has-keyframes /template/ TextBlock#UnitText">
-                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource AnimatedBrush}" />
             </Style>
             <Style Selector="^[IsReadOnly=True] /template/ TextBlock#UnitText, ^:disabled /template/ TextBlock#UnitText">
-                <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
             </Style>
             <Style Selector="^:text-focused /template/ Border#FieldBorder">
                 <Setter Property="BorderBrush" Value="{DynamicResource TextControlBorderBrushFocused}" />
@@ -347,7 +351,7 @@
         </Style>
         <!--  A value with keyframes, which the field shows as it is at the playhead.  -->
         <Style Selector="^:field:has-keyframes /template/ TextBox#PART_InnerTextBox">
-            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AnimatedBrush}" />
         </Style>
 
         <!--  A field lights up by itself.  -->
@@ -359,7 +363,7 @@
             <Setter Property="Opacity" Value="1" />
             <Setter Property="Background" Value="{DynamicResource ValueSliderFieldTint}" />
             <Setter Property="Foreground" Value="{DynamicResource ValueSliderFieldStrongTint}" />
-            <Setter Property="ThumbBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="ThumbBrush" Value="{DynamicResource TextPrimaryBrush}" />
         </Style>
         <Style Selector="^ /template/ local|ValueSliderField#PART_Slider[IsHitTestVisible=False]">
             <Setter Property="Opacity" Value="0" />

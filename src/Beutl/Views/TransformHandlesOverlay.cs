@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Beutl.Controls;
@@ -20,12 +21,14 @@ internal sealed partial class TransformHandlesOverlay : Control
 {
     private const double HandleSize = 8.0;
     private const double EdgeHandleLength = 14.0;
+    private const double LineEndHandleLength = 22.0;
     private const double RotateOuterDistance = 18.0;
     private const double CenterMarkerRadius = 4.0;
 
     private static readonly ImmutableSolidColorBrush s_handleFill = new(Color.FromRgb(0xF0, 0xF0, 0xF0));
     private static readonly ImmutableSolidColorBrush s_accentFill = new(Color.FromRgb(0x1E, 0x90, 0xFF));
     private static readonly IPen s_handleStroke = new ImmutablePen(s_accentFill, 1.5);
+    private static readonly IPen s_lineEndStroke = new ImmutablePen(s_handleFill, 1.5);
     private static readonly IPen s_boxStroke = new ImmutablePen(s_accentFill, 1.0);
 
     private static readonly HandleKind[] s_cornerKinds =
@@ -91,7 +94,31 @@ internal sealed partial class TransformHandlesOverlay : Control
 
     public BtlPoint PivotLocal { get; private set; }
 
+    // The direction of the lines of a text that is wrapped. The handles at their ends change how long they are, and look different.
+    public Orientation? LineDirection
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            HdrOverlay.InvalidateVisual(this);
+        }
+    }
+
     public AvaPoint PivotImage => _pivotImage;
+
+    // Whether something else is edited on the object. It keeps its place.
+    public bool HidesHandles
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            HdrOverlay.InvalidateVisual(this);
+        }
+    }
 
     public void Update(
         BtlDrawable? drawable,
@@ -162,23 +189,17 @@ internal sealed partial class TransformHandlesOverlay : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
+        RenderSelectionBoxes(context);
+        RenderSnapLines(context);
         if (!HasShape) return;
+        if (HidesHandles) return;
         if (!ShowsTransformHandles)
         {
             RenderEditingHandles(context);
             return;
         }
 
-        var geom = new StreamGeometry();
-        using (var ctx = geom.Open())
-        {
-            ctx.BeginFigure(_imageCorners[0], isFilled: false);
-            ctx.LineTo(_imageCorners[1]);
-            ctx.LineTo(_imageCorners[2]);
-            ctx.LineTo(_imageCorners[3]);
-            ctx.EndFigure(isClosed: true);
-        }
-        context.DrawGeometry(null, s_boxStroke, geom);
+        DrawBox(context, _imageCorners);
 
         context.DrawEllipse(s_accentFill, null,
             new AvaRect(
@@ -192,10 +213,12 @@ internal sealed partial class TransformHandlesOverlay : Control
             DrawCornerHandle(context, _imageCorners[i]);
         }
 
-        DrawEdgeHandle(context, LocalEdgeMid(0, 1), _imageCorners[1] - _imageCorners[0]);
-        DrawEdgeHandle(context, LocalEdgeMid(1, 2), _imageCorners[2] - _imageCorners[1]);
-        DrawEdgeHandle(context, LocalEdgeMid(2, 3), _imageCorners[3] - _imageCorners[2]);
-        DrawEdgeHandle(context, LocalEdgeMid(3, 0), _imageCorners[0] - _imageCorners[3]);
+        for (int i = 0; i < 4; i++)
+        {
+            int next = (i + 1) % 4;
+            DrawEdgeHandle(context, LocalEdgeMid(i, next), _imageCorners[next] - _imageCorners[i], IsLineEnd(i));
+        }
+
         RenderEditingHandles(context);
     }
 
@@ -206,7 +229,7 @@ internal sealed partial class TransformHandlesOverlay : Control
     }
 
     // axis is the corner→corner direction vector. Draws a slim rectangle along that axis (so it tracks rotation).
-    private static void DrawEdgeHandle(DrawingContext context, AvaPoint p, Avalonia.Vector axis)
+    private static void DrawEdgeHandle(DrawingContext context, AvaPoint p, Avalonia.Vector axis, bool isLineEnd)
     {
         double len = axis.Length;
         if (len < 1e-6)
@@ -217,14 +240,19 @@ internal sealed partial class TransformHandlesOverlay : Control
         double angle = Math.Atan2(axis.Y, axis.X);
         using (context.PushTransform(Matrix.CreateRotation(angle) * Matrix.CreateTranslation(p.X, p.Y)))
         {
-            var r = new AvaRect(-EdgeHandleLength / 2, -HandleSize / 2, EdgeHandleLength, HandleSize);
-            context.DrawRectangle(s_handleFill, s_handleStroke, r);
+            double length = isLineEnd ? LineEndHandleLength : EdgeHandleLength;
+            var r = new AvaRect(-length / 2, -HandleSize / 2, length, HandleSize);
+            context.DrawRectangle(isLineEnd ? s_accentFill : s_handleFill, isLineEnd ? s_lineEndStroke : s_handleStroke, r);
         }
     }
 
+    // Whether lines start or end at the edge from corner index to the next one.
+    private bool IsLineEnd(int index)
+        => LineDirection == (s_edgeKinds[index] is HandleKind.Left or HandleKind.Right ? Orientation.Horizontal : Orientation.Vertical);
+
     public HandleKind HitTest(AvaPoint imagePoint)
     {
-        if (!HasShape || !ShowsTransformHandles) return HandleKind.None;
+        if (!HasShape || HidesHandles || !ShowsTransformHandles) return HandleKind.None;
 
         double tol = HandleSize / 2 + 2;
         double centerTol = CenterMarkerRadius + 2;
@@ -249,7 +277,8 @@ internal sealed partial class TransformHandlesOverlay : Control
 
         for (int i = 0; i < 4; i++)
         {
-            double distance = EdgeHandleDistance(imagePoint, _imageCorners[i], _imageCorners[(i + 1) % 4]);
+            double distance = EdgeHandleDistance(
+                imagePoint, _imageCorners[i], _imageCorners[(i + 1) % 4], IsLineEnd(i) ? LineEndHandleLength : EdgeHandleLength);
             if (distance < nearestDistance)
             {
                 nearest = s_edgeKinds[i];
@@ -274,7 +303,7 @@ internal sealed partial class TransformHandlesOverlay : Control
     }
 
     // How far p is from the edge handle between a and b, or infinity when p is outside it.
-    private static double EdgeHandleDistance(AvaPoint p, AvaPoint a, AvaPoint b)
+    private static double EdgeHandleDistance(AvaPoint p, AvaPoint a, AvaPoint b, double length)
     {
         AvaVector edge = b - a;
         double len = edge.Length;
@@ -284,7 +313,7 @@ internal sealed partial class TransformHandlesOverlay : Control
         AvaVector d = p - mid;
         double along = d.X * u.X + d.Y * u.Y;
         double perp = d.X * -u.Y + d.Y * u.X;
-        return Math.Abs(along) <= EdgeHandleLength / 2 + 2 && Math.Abs(perp) <= HandleSize / 2 + 2
+        return Math.Abs(along) <= length / 2 + 2 && Math.Abs(perp) <= HandleSize / 2 + 2
             ? AvaPoint.Distance(p, mid)
             : double.PositiveInfinity;
     }

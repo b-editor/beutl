@@ -250,6 +250,8 @@ internal static class LibraryRegistrar
                     .AddFilterEffect<Clipping>(GraphicsStrings.Clipping, GraphicsStrings.Clipping_LibraryDescription)
                     .AddFilterEffect<DiagonalClipping>(GraphicsStrings.DiagonalClipping,
                         GraphicsStrings.DiagonalClipping_LibraryDescription)
+                    .AddFilterEffect<BackgroundRemoval>(GraphicsStrings.BackgroundRemoval,
+                        GraphicsStrings.BackgroundRemoval_LibraryDescription)
                     .AddFilterEffect<ChromaKey>(GraphicsStrings.ChromaKey, GraphicsStrings.ChromaKey_LibraryDescription)
                     .AddFilterEffect<ColorKey>(GraphicsStrings.ColorKey, GraphicsStrings.ColorKey_LibraryDescription)
                     .AddFilterEffect<LumaKey>(GraphicsStrings.LumaKey, GraphicsStrings.LumaKey_LibraryDescription)
@@ -409,6 +411,7 @@ internal static class LibraryRegistrar
                 .AddGroup(AudioStrings.AudioEffectCategory_DelayAndModulation, null,
                     KnownLibraryGroupIds.AudioEffectDelayAndModulation, group => group
                     .AddAudioEffect<DelayEffect>(AudioStrings.DelayEffect, AudioStrings.DelayEffect_LibraryDescription)
+                    .AddAudioEffect<ReverbEffect>(AudioStrings.ReverbEffect, AudioStrings.ReverbEffect_LibraryDescription)
                     .AddAudioEffect<VibratoEffect>(AudioStrings.VibratoEffect,
                         AudioStrings.VibratoEffect_LibraryDescription)
                     .AddAudioEffect<RingModulatorEffect>(AudioStrings.RingModulatorEffect,

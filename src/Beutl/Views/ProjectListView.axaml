@@ -28,6 +28,15 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="controls:ImplicitMotion.AnimatesOffset" Value="True" />
         </Style>
+        <!-- The icon of a heading stands below the title of the pane. -->
+        <Style Selector="ListBox#projectList ListBoxItem.heading">
+            <Setter Property="Padding" Value="10,0,8,0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <!-- It is disabled so that it cannot be chosen, not because something is off. -->
+        <Style Selector="ListBox#projectList ListBoxItem.heading:disabled">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
         <!-- A removal near the end clamps the offset: the list comes down with the rows. -->
         <Style Selector="ListBox#projectList /template/ ScrollViewer">
             <Setter Property="controls:ImplicitMotion.AnimatesClamps" Value="True" />
@@ -43,8 +52,27 @@
         <Style Selector="ListBoxItem:selected Grid.unloaded">
             <Setter Property="Opacity" Value="1" />
         </Style>
+        <!-- One that shares it has something to say, or its files are on their way. -->
+        <Style Selector="Grid.unloaded.standsOut">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <!-- One of a computer that is away. -->
+        <Style Selector="Grid.unloaded.away">
+            <Setter Property="Opacity" Value="0.38" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover Grid.unloaded.away">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
         <Style Selector="Grid.missing > Border">
             <Setter Property="Opacity" Value="0.5" />
+        </Style>
+        <Style Selector="icons|FluentIcon.secondary">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        </Style>
+        <!-- High contrast fills a row that is selected or pointed at with a color that only the text color of the
+             selection can be read on, which the name inherits from the row. ProjectSyncLineView does the same. -->
+        <Style Selector="views|ProjectListView.highContrast ListBoxItem:selected :is(Control).secondary, views|ProjectListView.highContrast ListBoxItem:pointerover :is(Control).secondary, views|ProjectListView.highContrast ListBoxItem:pressed :is(Control).secondary">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
         </Style>
         <!-- Pointed at or dragged, the grip marks the divider as a splitter between tool tabs does. Its resting look is
              set here too, since a value on the element itself would outrank the style that changes it. -->
@@ -67,8 +95,8 @@
         <!-- The same surface as the tool tabs, so the sidebar reads as one of the panels. -->
         <Border x:Name="pane"
                 HorizontalAlignment="Left"
-                Background="{DynamicResource DockSurfacePanelBrush}"
-                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                Background="{DynamicResource SurfacePanelBrush}"
+                BorderBrush="{DynamicResource LineDividerBrush}"
                 BorderThickness="0,0,1,0"
                 ClipToBounds="True"
                 IsVisible="False">
@@ -107,7 +135,7 @@
                     <!-- Selection is the only mark on an entry: whether its project is loaded is not shown. -->
                     <ListBox x:Name="projectList"
                              AutomationProperties.Name="{x:Static lang:Strings.ProjectList_Title}"
-                             ItemsSource="{CompiledBinding Items}"
+                             ItemsSource="{CompiledBinding Rows}"
                              SelectedItem="{CompiledBinding SelectedItem.Value}"
                              SelectionMode="Single">
                         <ListBox.Styles>
@@ -121,7 +149,7 @@
                                     <!-- The start screen's menu, with Open in new window, Close project and Copy path added.
                                          Opening shows the items that depend on whether the project is loaded. -->
                                     <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem" Opening="ItemMenu_Opening">
-                                        <ui:FAMenuFlyoutItem Click="OpenItem_Click" Text="{CompiledBinding OpenLabel}" />
+                                        <ui:FAMenuFlyoutItem Click="OpenItem_Click" />
                                         <ui:FAMenuFlyoutItem Click="OpenInNewWindow_Click"
                                                              Tag="newWindow"
                                                              Text="{x:Static lang:Strings.ProjectList_OpenInNewWindow}" />
@@ -144,17 +172,27 @@
                                         <ui:FAMenuFlyoutItem Click="DeleteFromDisk_Click"
                                                              Tag="deleteFromDisk"
                                                              Text="{x:Static lang:Strings.DeleteFromDiskMenu}" />
-                                        <ui:FAMenuFlyoutItem Click="DeleteHostedRepository_Click"
-                                                             IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                             Text="{x:Static lang:Strings.HostedGit_DeleteRepositoryMenu}" />
+                                        <ui:FAMenuFlyoutItem Click="DeleteHostedRepository_Click" Text="{x:Static lang:Strings.HostedGit_DeleteRepositoryMenu}">
+                                            <ui:FAMenuFlyoutItem.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                                    <Binding Path="IsInCloud" />
+                                                    <Binding Path="IsLocalCopy.Value" />
+                                                </MultiBinding>
+                                            </ui:FAMenuFlyoutItem.IsVisible>
+                                        </ui:FAMenuFlyoutItem>
                                     </ui:FAMenuFlyout>
                                 </Setter>
                             </Style>
                         </ListBox.Styles>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:RecentProjectItem">
+                        <ListBox.DataTemplates>
+                            <DataTemplate DataType="vm:ProjectListHeading">
+                                <views:ProjectListHeadingView />
+                            </DataTemplate>
+                            <DataTemplate DataType="vm:RecentProjectItem">
                                 <Grid Margin="0,6"
+                                      Classes.away="{CompiledBinding IsAway.Value}"
                                       Classes.missing="{CompiledBinding IsMissing.Value}"
+                                      Classes.standsOut="{CompiledBinding Sync.Value.StandsOut, FallbackValue=False, TargetNullValue=False}"
                                       Classes.unloaded="{CompiledBinding !IsLoaded.Value}"
                                       ColumnDefinitions="Auto,*"
                                       ColumnSpacing="10"
@@ -162,19 +200,19 @@
                                     <Border Width="48"
                                             Height="27"
                                             VerticalAlignment="Center"
-                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                            Background="{DynamicResource BlockFillBrush}"
                                             ClipToBounds="True"
                                             CornerRadius="4">
                                         <Panel>
                                             <icons:FluentIcon FontSize="14"
-                                                              Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                              Foreground="{DynamicResource TextFaintBrush}"
                                                               Icon="VideoClip"
                                                               IsVisible="{CompiledBinding HasNoThumbnail.Value}" />
-                                            <Border Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                            <Border Background="{DynamicResource AccentBrush}"
                                                     IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}"
                                                     Opacity="0.10" />
                                             <icons:FluentIcon FontSize="14"
-                                                              Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                              Foreground="{DynamicResource AccentTextBrush}"
                                                               Icon="CloudArrowDown"
                                                               IsVisible="{CompiledBinding ShowRemotePlaceholder.Value}" />
                                             <Image RenderOptions.BitmapInterpolationMode="HighQuality"
@@ -186,45 +224,52 @@
                                         <TextBlock Text="{CompiledBinding Name}"
                                                    TextTrimming="CharacterEllipsis"
                                                    TextWrapping="NoWrap" />
-                                        <!-- Where the project comes from, as the start screen's list shows it. -->
+                                        <!-- That it is a copy of one in the cloud, as the start screen's list shows it. -->
                                         <DockPanel>
                                             <StackPanel Margin="0,0,8,0"
                                                         DockPanel.Dock="Left"
-                                                        IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                        IsVisible="{CompiledBinding IsLocalCopy.Value}"
                                                         Orientation="Horizontal"
                                                         Spacing="4">
                                                 <icons:FluentIcon VerticalAlignment="Center"
+                                                                  Classes="secondary"
                                                                   FontSize="12"
-                                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                                  Icon="{CompiledBinding RepositoryIcon}" />
+                                                                  Icon="HardDrive" />
                                                 <TextBlock VerticalAlignment="Center"
+                                                           Classes="secondary"
                                                            FontSize="12"
-                                                           Text="{CompiledBinding RepositoryLabel.Value}"
+                                                           Text="{x:Static lang:Strings.HostedGit_ClonedProject}"
                                                            Theme="{StaticResource LabelTextBlockStyle}" />
                                             </StackPanel>
-                                            <TextBlock FontSize="12"
-                                                       Text="{CompiledBinding DirectoryName}"
-                                                       TextTrimming="PathSegmentEllipsis"
-                                                       TextWrapping="NoWrap"
-                                                       Theme="{StaticResource LabelTextBlockStyle}" />
+                                            <!-- The folder, or what there is to say about other computers in its place. -->
+                                            <Panel>
+                                                <TextBlock Classes="secondary"
+                                                           FontSize="12"
+                                                           IsVisible="{CompiledBinding Sync.Value, Converter={x:Static ObjectConverters.IsNull}}"
+                                                           Text="{CompiledBinding PlaceText.Value}"
+                                                           TextTrimming="PathSegmentEllipsis"
+                                                           TextWrapping="NoWrap"
+                                                           Theme="{StaticResource LabelTextBlockStyle}" />
+                                                <views:ProjectSyncLineView DataContext="{CompiledBinding Sync.Value}" IsVisible="{CompiledBinding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                            </Panel>
                                         </DockPanel>
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>
-                        </ListBox.ItemTemplate>
+                        </ListBox.DataTemplates>
                     </ListBox>
 
                     <StackPanel x:Name="emptyState"
                                 Margin="20,16"
                                 VerticalAlignment="Top"
                                 controls:RevealMotion.Mode="Fade"
-                                IsVisible="{CompiledBinding !Items.Count}"
+                                IsVisible="{CompiledBinding !Rows.Count}"
                                 Spacing="8">
                         <icons:FluentIcon HorizontalAlignment="Left"
                                           FontSize="24"
-                                          Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                          Foreground="{DynamicResource TextFaintBrush}"
                                           Icon="VideoClip" />
-                        <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                    Text="{x:Static lang:Strings.ProjectList_Empty}"
                                    TextWrapping="Wrap" />
                     </StackPanel>

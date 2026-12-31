@@ -476,7 +476,11 @@ public partial class ImmediateCanvas : IDisposable, IPopable
         GC.SuppressFinalize(this);
         try
         {
-            if (flush && GraphicsContextFactory.SharedContext is { } context)
+            // A target that is rastered on the CPU can be drawn on any thread, but the context belongs to the render
+            // thread. A flush from another one lets go of resources that the render thread lets go of at the same time,
+            // and Skia, which has no lock, then stops the process.
+            if (flush && RenderThread.Dispatcher.CheckAccess()
+                && GraphicsContextFactory.SharedContext is { } context)
             {
                 context.SkiaContext.Flush(true, true);
                 RecordFlush(ImmediateCanvasFlushKind.CanvasClose);

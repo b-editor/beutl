@@ -492,14 +492,14 @@ public class ProjectSessionActivationTests
             TestShell.Project.Opening += hold;
             // Holds the transition so both requests below wait for it.
             Task running = TestShell.Project.OpenProject(current);
-            await held.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await held.Task.WaitAsync(TestLimits.Hang);
 
             Task<ProjectSession?> olderOpen = TestShell.Project.EnsureSessionAsync(older);
             Task<ProjectSession?> newerOpen = TestShell.Project.EnsureSessionAsync(newer);
             release.TrySetResult();
-            await running.WaitAsync(TimeSpan.FromSeconds(10));
-            ProjectSession? olderSession = await olderOpen.WaitAsync(TimeSpan.FromSeconds(10));
-            ProjectSession? newerSession = await newerOpen.WaitAsync(TimeSpan.FromSeconds(10));
+            await running.WaitAsync(TestLimits.Hang);
+            ProjectSession? olderSession = await olderOpen.WaitAsync(TestLimits.Hang);
+            ProjectSession? newerSession = await newerOpen.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -530,7 +530,7 @@ public class ProjectSessionActivationTests
 
             Task<ProjectSession?> first = TestShell.Project.EnsureSessionAsync(file);
             Task<ProjectSession?> second = TestShell.Project.EnsureSessionAsync(file);
-            await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
+            await Task.WhenAll(first, second).WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             ProjectSession session = Registry.Sessions.Single();
@@ -733,15 +733,15 @@ public class ProjectSessionActivationTests
             TestShell.Project.ClosingPreparing += hold;
 
             Task switching = TestShell.Project.OpenProject(b);
-            await deactivating.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await deactivating.Task.WaitAsync(TestLimits.Hang);
             // Both requested while A is still the active session, which the running switch is deactivating.
             Task<ProjectSession?> later = TestShell.Project.EnsureSessionAsync(c);
             Task<bool> close = TestShell.Project.TryCloseProjectAsync(
                 closing.Project, ProjectService.ProjectCloseIntent.DiscardChanges);
             release.TrySetResult();
-            await switching.WaitAsync(TimeSpan.FromSeconds(10));
-            bool closed = await close.WaitAsync(TimeSpan.FromSeconds(10));
-            ProjectSession? laterSession = await later.WaitAsync(TimeSpan.FromSeconds(10));
+            await switching.WaitAsync(TestLimits.Hang);
+            bool closed = await close.WaitAsync(TestLimits.Hang);
+            ProjectSession? laterSession = await later.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -795,9 +795,9 @@ public class ProjectSessionActivationTests
 
                 Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(newer);
                 release.TrySetResult();
-                await holding.WaitAsync(TimeSpan.FromSeconds(10));
-                await close.WaitAsync(TimeSpan.FromSeconds(15));
-                ProjectSession? opened = await open.WaitAsync(TimeSpan.FromSeconds(15));
+                await holding.WaitAsync(TestLimits.Hang);
+                await close.WaitAsync(TestLimits.Hang);
+                ProjectSession? opened = await open.WaitAsync(TestLimits.Hang);
                 HeadlessTestHelpers.Settle();
 
                 Assert.Multiple(() =>
@@ -843,13 +843,13 @@ public class ProjectSessionActivationTests
             holdFile = current;
             TestShell.Project.Opening += hold;
             Task running = TestShell.Project.OpenProject(current);
-            await held.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await held.Task.WaitAsync(TestLimits.Hang);
             Task<ProjectSession?> background = TestShell.Project.EnsureSessionAsync(legacy);
             Task<ProjectSession?> foreground = TestShell.Project.EnsureSessionAsync(newer);
             release.TrySetResult();
-            await running.WaitAsync(TimeSpan.FromSeconds(10));
-            ProjectSession legacySession = (await background.WaitAsync(TimeSpan.FromSeconds(10)))!;
-            await foreground.WaitAsync(TimeSpan.FromSeconds(10));
+            await running.WaitAsync(TestLimits.Hang);
+            ProjectSession legacySession = (await background.WaitAsync(TestLimits.Hang))!;
+            await foreground.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
             Assert.That(Registry.ActiveSession.Value, Is.Not.SameAs(legacySession));
             Assert.That(Notices(), Is.Zero, "The project is not shown yet.");
@@ -894,14 +894,14 @@ public class ProjectSessionActivationTests
             holdFile = current;
             TestShell.Project.Opening += hold;
             Task running = TestShell.Project.OpenProject(current);
-            await held.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await held.Task.WaitAsync(TestLimits.Hang);
 
             Task<ProjectSession?> olderOpen = TestShell.Project.EnsureSessionAsync(older);
             Task<ProjectSession?> newerOpen = TestShell.Project.EnsureSessionAsync(newer);
             release.TrySetResult();
-            await running.WaitAsync(TimeSpan.FromSeconds(10));
-            ProjectSession? olderSession = await olderOpen.WaitAsync(TimeSpan.FromSeconds(10));
-            ProjectSession? newerSession = await newerOpen.WaitAsync(TimeSpan.FromSeconds(10));
+            await running.WaitAsync(TestLimits.Hang);
+            ProjectSession? olderSession = await olderOpen.WaitAsync(TestLimits.Hang);
+            ProjectSession? newerSession = await newerOpen.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -1341,7 +1341,7 @@ public class ProjectSessionActivationTests
             entered.TrySetResult();
             await release.Task;
         });
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await entered.Task.WaitAsync(TestLimits.Hang);
         return (holding, release);
     }
 

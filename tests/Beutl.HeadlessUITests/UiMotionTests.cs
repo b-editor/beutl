@@ -500,7 +500,7 @@ public sealed class UiMotionTests
     }
 
     [AvaloniaTest]
-    public async Task NodePortPoint_cancels_pending_hover_animation_when_pointer_leaves_before_a_frame()
+    public void NodePortPoint_cancels_pending_hover_animation_when_pointer_leaves_before_a_frame()
     {
         var port = new NodePortPoint
         {
@@ -512,14 +512,14 @@ public sealed class UiMotionTests
         {
             window.Show();
             HeadlessTestHelpers.Render();
+            using var clock = new FrameClock(window);
 
             Point center = HeadlessTestHelpers.Center(port, window);
             // Enter and leave before any animation frame runs: the pending hover run must be cancelled.
             window.MouseMove(center);
             window.MouseMove(new Point(2, 2));
 
-            await Task.Delay(150);
-            HeadlessTestHelpers.Render(4);
+            clock.Advance(TimeSpan.FromMilliseconds(500));
             Assert.That(port.VisualRadius, Is.EqualTo(5.0).Within(0.01));
         }
         finally
@@ -529,7 +529,7 @@ public sealed class UiMotionTests
     }
 
     [AvaloniaTest]
-    public async Task ColorPaletteItem_edge_press_keeps_fixed_hit_target_and_fires_click_after_press_animation()
+    public void ColorPaletteItem_edge_press_keeps_fixed_hit_target_and_fires_click_after_press_animation()
     {
         var swatch = new ColorPaletteItem
         {
@@ -555,8 +555,7 @@ public sealed class UiMotionTests
             window.MouseDown(edgePoint, MouseButton.Left);
 
             // Let the press animation complete while holding on the edge.
-            await Task.Delay(150);
-            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
             Assert.That(swatch.Classes.Contains(":pressed"), Is.True);
 
             window.MouseUp(edgePoint, MouseButton.Left);
@@ -571,7 +570,7 @@ public sealed class UiMotionTests
     }
 
     [AvaloniaTest]
-    public async Task RevealMotion_FadesOnHide_FadesOutBeforeHidingExpandedSettingsCard()
+    public void RevealMotion_FadesOnHide_FadesOutBeforeHidingExpandedSettingsCard()
     {
         var card = new OptionsDisplayItem
         {
@@ -589,11 +588,11 @@ public sealed class UiMotionTests
                 .Single(p => p.Name == "ExpandedContentPresenter");
             Assert.That(presenter.IsVisible, Is.True);
 
+            using var clock = new FrameClock(window);
             card.IsExpanded = false;
-            HeadlessTestHelpers.Render(1);
+            clock.NextFrame();
             Assert.That(presenter.IsVisible, Is.True);
-            await Task.Delay(150);
-            HeadlessTestHelpers.Render(4);
+            clock.Advance(TimeSpan.FromMilliseconds(500));
             Assert.That(presenter.IsVisible, Is.False);
             Assert.That(presenter.Opacity, Is.EqualTo(1));
         }

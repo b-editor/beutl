@@ -182,7 +182,7 @@ public sealed class FFmpegMissingLibrariesTests
         var refresh = (Task)editor.GetType().BaseType!.GetMethod("UpdateAsync", InstanceFlags)!
             .Invoke(editor, [query, key, CancellationToken.None])!;
         completion.SetException(failure);
-        await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        await refresh.WaitAsync(TestLimits.Hang);
         Assert.That(await Assert.CatchAsync<Exception>(async () => await pending), Is.SameAs(failure));
     }
 }

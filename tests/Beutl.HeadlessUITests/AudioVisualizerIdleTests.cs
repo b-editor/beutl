@@ -7,6 +7,7 @@ using Avalonia.Media.Imaging;
 using Beutl.Editor.Components.AudioVisualizerTab.ViewModels;
 using Beutl.Editor.Components.AudioVisualizerTab.Views;
 using Beutl.Testing.Headless;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Beutl.HeadlessUITests;
 
@@ -104,7 +105,7 @@ public sealed class AudioVisualizerIdleTests
         bitmap.Render(meter);
         Assert.That(meter.IsSettling, Is.True, "the peak hold is falling toward silence");
 
-        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        var limit = DateTime.UtcNow + TestLimits.Hang;
         while (meter.IsSettling && DateTime.UtcNow < limit)
         {
             Thread.Sleep(30);
@@ -122,7 +123,7 @@ public sealed class AudioVisualizerIdleTests
         using RenderTargetBitmap bitmap = Arrange(meter);
         bitmap.Render(meter);
 
-        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        var limit = DateTime.UtcNow + TestLimits.Hang;
         while (meter.IsSettling && DateTime.UtcNow < limit)
         {
             Thread.Sleep(30);
@@ -137,30 +138,31 @@ public sealed class AudioVisualizerIdleTests
     public void A_clip_light_held_on_by_paused_samples_starts_its_hold_when_they_let_go()
     {
         AudioSampleRingBuffer ring = Ring(amplitude: 1f);
-        var meter = new LevelMeterControl { RingBuffer = ring, PlayheadTime = s_end };
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var meter = new LevelMeterControl { RingBuffer = ring, PlayheadTime = s_end, TimeProvider = time };
         using RenderTargetBitmap bitmap = Arrange(meter);
         bitmap.Render(meter);
-        var limit = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-        while (meter.IsSettling && DateTime.UtcNow < limit)
-        {
-            Thread.Sleep(30);
-            bitmap.Render(meter);
-        }
+        for (int second = 0; meter.IsSettling && second < 10; second++)
+            DrawFor(TimeSpan.FromSeconds(1));
         Assert.That(meter.IsSettling, Is.False);
-        Thread.Sleep(2100);
+        time.Advance(TimeSpan.FromSeconds(2.1));
 
         // Just under the threshold, so that only the light has anything left to do once the rest has settled.
         ring.WriteInterleaved(Sine(0.98f), 2, SampleRate, s_end);
         meter.PlayheadTime = s_end + s_end;
-        limit = DateTime.UtcNow + TimeSpan.FromSeconds(0.5);
-        while (DateTime.UtcNow < limit)
-        {
-            bitmap.Render(meter);
-            Thread.Sleep(30);
-        }
-        bitmap.Render(meter);
+        DrawFor(TimeSpan.FromSeconds(0.5));
 
         Assert.That(meter.IsSettling, Is.True, "the light waits two seconds to go out");
+
+        void DrawFor(TimeSpan duration)
+        {
+            var step = TimeSpan.FromMilliseconds(30);
+            for (TimeSpan drawn = TimeSpan.Zero; drawn < duration; drawn += step)
+            {
+                time.Advance(step);
+                bitmap.Render(meter);
+            }
+        }
     }
 
     // The heaviest smoothing takes the smallest steps, which must not pass for having arrived.

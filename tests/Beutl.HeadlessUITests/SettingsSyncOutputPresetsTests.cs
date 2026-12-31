@@ -435,12 +435,12 @@ public sealed partial class SettingsSyncOutputPresetsTests
     // Turned on without the presets of this environment, the next cycle would take them for removed on another
     // environment and remove them from the file once it can be read again.
     [Test]
-    public void Turning_sync_on_fails_while_the_file_cannot_be_read()
+    public async Task Turning_sync_on_fails_while_the_file_cannot_be_read()
     {
         PresetProcess process = Launch("PC-1", loaded: false, Entry("Web", "web"));
         File.WriteAllText(process.PresetsPath, "{ this is not the presets file");
 
-        Assert.ThrowsAsync<SettingsSyncException>(() => process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud));
+        await Assert.ThrowsAsync<SettingsSyncException>(() => process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud));
 
         Assert.Multiple(() =>
         {
@@ -510,7 +510,7 @@ public sealed partial class SettingsSyncOutputPresetsTests
         string home = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"settings-sync-{Guid.NewGuid():N}");
         Directory.CreateDirectory(home);
         JsonObject platform = Entry("YouTube 1080p 60fps", "platform-" + machineName, presetKey: PlatformKey);
-        new JsonArray([platform, .. entries]).JsonSave(Path.Combine(home, OutputPresetService.FileName));
+        new JsonArray([platform, .. entries]).JsonSave(Path.Combine(home, HomeLayout.OutputPresets));
         var process = new PresetProcess(_server, home, machineName, loaded);
         _processes.Add(process);
         process.Process.SignIn(Account);
@@ -530,7 +530,7 @@ public sealed partial class SettingsSyncOutputPresetsTests
         public PresetProcess(FakeSettingsSyncServer server, string home, string machineName, bool loaded)
         {
             Home = home;
-            PresetsPath = Path.Combine(home, OutputPresetService.FileName);
+            PresetsPath = Path.Combine(home, HomeLayout.OutputPresets);
             Store = new OutputPresetSyncStore(PresetsPath);
             if (loaded)
                 Load();

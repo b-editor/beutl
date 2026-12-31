@@ -1,5 +1,4 @@
-﻿using System.Reactive.Linq;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -304,12 +303,7 @@ public sealed class LinkedTransformHandleTests
 
     private static async Task RenderPreviewAsync(EditViewModel editor)
     {
-        var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using (editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult()))
-        {
-            editor.Player.QueuePreviewRender();
-            await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        }
+        await NewPreviewFrame.RenderAsync(editor.Player);
         HeadlessTestHelpers.Render();
     }
 

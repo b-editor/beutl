@@ -1,4 +1,5 @@
 ﻿using System.Collections.Specialized;
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -9,6 +10,7 @@ using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Services;
 using Beutl.ViewModels;
+using FluentAvalonia.Styling;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -41,7 +43,12 @@ public partial class ProjectListView : UserControl
         resizeGrip.PointerMoved += OnResizeGripPointerMoved;
         resizeGrip.PointerReleased += OnResizeGripPointerReleased;
         resizeGrip.PointerCaptureLost += (_, _) => EndResize();
+        OnActualThemeVariantChanged(null, EventArgs.Empty);
+        ActualThemeVariantChanged += OnActualThemeVariantChanged;
     }
+
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e) =>
+        Classes.Set("highContrast", ActualThemeVariant == FluentAvaloniaTheme.HighContrastTheme);
 
     // A project stays where it is, but a hosted repository goes before those updated earlier. An entry that moves is taken
     // out of the list and put back, so its row cannot move there: it fades in where it lands while the rows it passed move
@@ -65,6 +72,7 @@ public partial class ProjectListView : UserControl
 
     private void OnProjectListContainerPrepared(object? sender, ContainerPreparedEventArgs e)
     {
+        ProjectListHeadingView.Prepare(e.Container, projectList.Items[e.Index]);
         if (_movedItem is not null && ReferenceEquals(e.Container.DataContext, _movedItem))
         {
             _movedItem = null;
@@ -94,8 +102,8 @@ public partial class ProjectListView : UserControl
         base.OnDataContextChanged(e);
         if (_viewModel is not null)
         {
-            _viewModel.HostedRepositorySelected -= OnHostedRepositorySelected;
-            ((INotifyCollectionChanged)_viewModel.Items).CollectionChanged -= OnItemsChanged;
+            _viewModel.RemoteItemSelected -= OnRemoteItemSelected;
+            ((INotifyCollectionChanged)_viewModel.Rows).CollectionChanged -= OnItemsChanged;
         }
         _expandedSubscription?.Dispose();
         _expandedSubscription = null;
@@ -105,8 +113,8 @@ public partial class ProjectListView : UserControl
         _viewModel = DataContext as ProjectListViewModel;
         if (_viewModel is not null)
         {
-            _viewModel.HostedRepositorySelected += OnHostedRepositorySelected;
-            ((INotifyCollectionChanged)_viewModel.Items).CollectionChanged += OnItemsChanged;
+            _viewModel.RemoteItemSelected += OnRemoteItemSelected;
+            ((INotifyCollectionChanged)_viewModel.Rows).CollectionChanged += OnItemsChanged;
             _widthSubscription = _viewModel.PaneWidth.Subscribe(_ => ApplyPaneWidth());
             // The state the pane comes with, read from the settings, shows at once; only a change afterwards moves.
             bool initial = true;
@@ -248,10 +256,7 @@ public partial class ProjectListView : UserControl
     }
 
     // Selecting a hosted repository opens it the way the start screen does: cloning it first.
-    private async void OnHostedRepositorySelected(RecentProjectItem item)
-    {
-        await OpenHostedRepositoryAsync(item);
-    }
+    private async void OnRemoteItemSelected(RecentProjectItem item) => await OpenHostedRepositoryAsync(item);
 
     private async Task OpenHostedRepositoryAsync(RecentProjectItem item)
     {
@@ -268,12 +273,18 @@ public partial class ProjectListView : UserControl
             return;
         }
 
+        if (!ProjectSyncMenu.Update(menu, menu.Items.OfType<FAMenuFlyoutItem>().First(), item, viewModel.Sync))
+        {
+            (e as CancelEventArgs)?.Cancel = true;
+            return;
+        }
+
         bool loaded = viewModel.IsLoaded(item);
         foreach (FAMenuFlyoutItem menuItem in menu.Items.OfType<FAMenuFlyoutItem>())
         {
             menuItem.IsVisible = menuItem.Tag switch
             {
-                // Closing keeps the entry, so it is only for a project that is loaded.
+                // Closing keeps the entry, so it is only for a project that is loaded, or one of another computer that shows.
                 "close" => loaded,
                 // Not where no window can open, as in the previewer.
                 "newWindow" => viewModel.CanOpenInNewWindow(item),
@@ -289,7 +300,7 @@ public partial class ProjectListView : UserControl
         if (sender is not Control { DataContext: RecentProjectItem item } || DataContext is not ProjectListViewModel viewModel)
             return;
 
-        if (item.IsRemoteOnly)
+        if (item.UnclonedRepositoryId is not null)
             await OpenHostedRepositoryAsync(item);
         else
             viewModel.Open(item);
@@ -377,6 +388,24 @@ public partial class ProjectListView : UserControl
         // scroll. At either end the list would select the focused entry, so the key is taken there too.
         if (panel.GetControl(direction, from, projectList.WrapSelection) is not Control next)
             return;
+
+        // Over the headings.
+        direction = direction switch
+        {
+            NavigationDirection.First => NavigationDirection.Down,
+            NavigationDirection.Last => NavigationDirection.Up,
+            _ => direction,
+        };
+        while (!next.IsEnabled)
+        {
+            if (panel.GetControl(direction, next, projectList.WrapSelection) is not Control beyond || ReferenceEquals(beyond, next))
+            {
+                e.Handled = true;
+                return;
+            }
+
+            next = beyond;
+        }
 
         e.Handled = true;
         if (!ReferenceEquals(next, from))

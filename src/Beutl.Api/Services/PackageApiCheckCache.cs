@@ -17,7 +17,7 @@ internal sealed class PackageApiCheckCache(string path)
     private Dictionary<string, string>? _passes;
 
     public PackageApiCheckCache()
-        : this(Path.Combine(Helper.AppRoot, "packageApiChecks.json"))
+        : this(HomeLayout.GetPath(Helper.AppRoot, HomeLayout.PackageApiChecks))
     {
     }
 

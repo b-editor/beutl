@@ -16,11 +16,12 @@ public sealed record AgentTurnCallbacks(
     // the token given to Permission is cancelled, so the prompt can show that answer. Called on the answering thread.
     public Action<AgentPermissionRequest, AgentPermissionDecision>? PermissionAnsweredElsewhere { get; init; }
 
-    // Told when another party answered a question first (AnswerQuestion), as PermissionAnsweredElsewhere.
-    public Action<AgentUserQuestionRequest, IReadOnlyDictionary<string, string[]>>? QuestionAnsweredElsewhere { get; init; }
+    // Told when another party answered a question first (AnswerQuestion), as PermissionAnsweredElsewhere. The answers are
+    // null when the question was answered and nobody here knows with what.
+    public Action<AgentUserQuestionRequest, IReadOnlyDictionary<string, string[]>?>? QuestionAnsweredElsewhere { get; init; }
 }
 
-public sealed partial class AgentRuntimeManager : IAsyncDisposable
+public sealed partial class AgentRuntimeManager : IAgentRuntime, IAsyncDisposable
 {
     // Each open session keeps a provider process, so only the most recently used idle ones stay open.
     private const int MaxIdleProviderSessions = 3;
@@ -57,7 +58,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
 
     // An event that belongs to no running turn: what a command in the background came to after its turn had ended, an
     // AgentBackgroundWorkChanged or an AgentNextMessagePredicted. The first argument is the project path. Raised in order with
-    // the callbacks of the thread's turns, on the runtime's timeline thread, so a handler must not block.
+    // the callbacks of the thread's turns, on the runtime's timeline thread, so a handler must not block. Thread observers
+    // receive these two events as well.
     public event Action<string, AgentTimelineEvent>? BackgroundEventReceived;
 
     // The packages leave out Node.js, which runs the adapters of the agents, so it is installed when the first one is asked
@@ -84,7 +86,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
 
     // What the agent expects the user to write next, since the thread's last turn has ended. Null when it has not told.
     public string? GetPredictedMessage(Guid threadId)
-        => _sessions.TryGetValue(threadId, out var session) ? session.PredictedMessage : null;
+        => _sessions.TryGetValue(threadId, out var session) ? session.Prediction?.Text : null;
 
     public Task<AgentProviderProbeResult> ProbeProviderAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
         => _locator.ProbeAsync(provider, cancellationToken);
@@ -345,7 +347,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public volatile string? InstructionsVersion;
         // Whether it was last opened to tell what the user may write next, and what it told.
         public volatile bool PredictsNextMessage;
-        public volatile string? PredictedMessage;
+        public volatile AgentNextMessagePredicted? Prediction;
         public long LastUsed;
         // The completion source of the automatic idle close that holds Gate now; null when no close does.
         public TaskCompletionSource? ClosingIdle;

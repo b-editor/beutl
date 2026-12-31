@@ -1,5 +1,4 @@
-﻿using System.Reactive.Linq;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -306,10 +305,7 @@ public class EditingHandleTests
 
     private static async Task RenderPreview(EditViewModel editor)
     {
-        var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subscription = editor.Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult());
-        editor.Player.QueuePreviewRender();
-        await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await NewPreviewFrame.RenderAsync(editor.Player);
         HeadlessTestHelpers.Render();
     }
 

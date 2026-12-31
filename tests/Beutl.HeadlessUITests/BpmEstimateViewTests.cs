@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.Audio;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Views;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -185,12 +186,10 @@ public sealed class BpmEstimateViewTests
             Assert.Multiple(() =>
             {
                 Assert.That(view.BpmInput.Value, Is.EqualTo(110m));
-                Assert.That(view.BpmInput.MinWidth, Is.EqualTo(140));
-                Assert.That(view.BpmInput.FormatString, Is.EqualTo("0.0#"));
+                Assert.That(view.BpmInput.NumberFormat, Is.EqualTo("0.0#"));
                 Assert.That(view.OffsetInput.Value, Is.EqualTo(0.4375m));
-                Assert.That(view.OffsetInput.MinWidth, Is.EqualTo(140));
-                Assert.That(view.OffsetInput.FormatString, Is.EqualTo("F3"));
-                Assert.That(view.Fields.Children, Has.Count.EqualTo(4));
+                Assert.That(view.OffsetInput.NumberFormat, Is.EqualTo("F3"));
+                Assert.That(view.Fields.Children, Has.Count.EqualTo(2));
                 Assert.That(flyout.ConfirmButton!.IsEnabled, Is.True);
             });
         }
@@ -233,7 +232,7 @@ public sealed class BpmEstimateViewTests
         };
         gridFlyout.ShowAt(anchor, true);
         HeadlessTestHelpers.Render(3);
-        var gridPresenter = (FAPickerFlyoutPresenter)gridFlyout.Popup.Child!;
+        var gridPresenter = (DraggablePickerFlyoutPresenter)gridFlyout.Popup.Child!;
         HeadlessCapture.SaveIfRequested(gridPresenter, string.Empty, "bpm-grid-flyout");
         gridFlyout.Hide();
         HeadlessTestHelpers.Render(2);
@@ -244,7 +243,7 @@ public sealed class BpmEstimateViewTests
         {
             estimateFlyout.EstimateView.ShowResult(110, 0.4375);
             HeadlessTestHelpers.Render(3);
-            var estimatePresenter = (FAPickerFlyoutPresenter)estimateFlyout.Popup.Child!;
+            var estimatePresenter = (DraggablePickerFlyoutPresenter)estimateFlyout.Popup.Child!;
             HeadlessCapture.SaveIfRequested(estimatePresenter, string.Empty, "estimate-bpm");
 
             Assert.Multiple(() =>

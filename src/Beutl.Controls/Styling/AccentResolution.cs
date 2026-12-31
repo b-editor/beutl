@@ -6,6 +6,11 @@ namespace Beutl.Controls.Styling;
 // Shared by the editor and PackageTools shells. FluentAvalonia resolves OS accents itself.
 public static class AccentResolution
 {
+    /// <summary>
+    /// The accent color of the light and the default dark theme, unless the user chose another one.
+    /// </summary>
+    public static Color DesignAccent { get; } = Color.FromRgb(0x25, 0x63, 0xEB);
+
     // TextOnAccentFillColorDisabled pairs with a fixed translucent white fill, not the accent.
     private static readonly (string Key, byte Alpha)[] s_keys =
     [

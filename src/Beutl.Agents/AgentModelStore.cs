@@ -17,7 +17,7 @@ internal sealed class AgentModelStore(string beutlHome)
         RespectRequiredConstructorParameters = true
     };
 
-    private readonly string _directory = Path.Combine(beutlHome, "agent-models");
+    private readonly string _directory = HomeLayout.GetPath(beutlHome, HomeLayout.AgentModels);
 
     public async Task<IReadOnlyList<AgentModelDescriptor>?> LoadAsync(
         AgentProviderDescriptor provider, CancellationToken cancellationToken = default)

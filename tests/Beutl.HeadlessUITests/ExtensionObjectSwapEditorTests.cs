@@ -74,7 +74,7 @@ public sealed class ExtensionObjectSwapEditorTests
             Assert.That(swap.IsCompleted, Is.False);
         }
 
-        LoadedSceneSwapResult result = await swap.WaitAsync(TimeSpan.FromSeconds(10));
+        LoadedSceneSwapResult result = await swap.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(result.Objects.Swapped, Has.Count.EqualTo(1));
@@ -112,18 +112,7 @@ public sealed class ExtensionObjectSwapEditorTests
         => scene.Children.SelectMany(element => element.Objects).OfType<RectShape>()
             .SelectMany(shape => ((FilterEffectGroup)shape.FilterEffect.Value!).Children);
 
-    private static async Task<bool> IsCollectedAsync(WeakReference reference)
-    {
-        for (int i = 0; reference.IsAlive && i < 10; i++)
-        {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            await Task.Delay(50);
-            HeadlessTestHelpers.Settle();
-        }
-
-        return !reference.IsAlive;
-    }
+    private static Task<bool> IsCollectedAsync(WeakReference reference) => ClosedToolTabReleaseTests.IsCollectedAsync(reference);
 
     // One build of an extension: a collectible assembly with an effect, which each call defines anew under the same
     // name. It derives from a built-in effect, which leaves nothing abstract to emit.

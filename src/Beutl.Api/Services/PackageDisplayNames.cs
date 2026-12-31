@@ -26,7 +26,7 @@ internal sealed class PackageDisplayNames(string filePath)
 
     private Dictionary<string, string>? _saved;
 
-    public static PackageDisplayNames Default { get; } = new(Path.Combine(Helper.AppRoot, "packageDisplayNames.json"));
+    public static PackageDisplayNames Default { get; } = new(HomeLayout.GetPath(Helper.AppRoot, HomeLayout.PackageDisplayNames));
 
     /// <summary>
     /// Raised, on the thread that reported the name, when the name this process knows for an installed package

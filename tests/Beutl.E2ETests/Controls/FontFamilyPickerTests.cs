@@ -244,8 +244,11 @@ public class FontFamilyPickerTests
         });
     }
 
+    // The click is on what the list showed, which the search for the typed text would take away.
     [AvaloniaTest]
-    public void The_checkmark_right_after_typing_confirms_the_best_match_for_the_typed_text()
+    [TestCase("")]
+    [TestCase("beta")]
+    public void A_click_on_a_font_confirms_it_whatever_was_typed(string typed)
     {
         var viewModel = new FontFamilyPickerFlyoutViewModel(TestFonts.Manager, s_families, TimeSpan.FromHours(1));
         viewModel.SelectedItem.Value = Item(viewModel, "Noto Serif");
@@ -253,14 +256,13 @@ public class FontFamilyPickerTests
         bool confirmed = false;
         picker.Flyout.Confirmed += (_, _) => confirmed = true;
 
-        picker.Type("beta");
-        picker.Find<Button>("AcceptButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        HeadlessTestHelpers.Render();
+        picker.Type(typed);
+        HeadlessTestHelpers.Click(picker.Row("Noto Sans JP"), move: true);
 
         Assert.Multiple(() =>
         {
             Assert.That(confirmed, Is.True);
-            Assert.That(viewModel.SelectedItem.Value?.DisplayName, Is.EqualTo("Beta Mono"));
+            Assert.That(viewModel.SelectedItem.Value?.DisplayName, Is.EqualTo("Noto Sans JP"));
             Assert.That(picker.Flyout.IsOpen, Is.False);
         });
     }
@@ -369,18 +371,20 @@ public class FontFamilyPickerTests
     }
 
     [AvaloniaTest]
-    public void Hiding_the_search_box_clears_the_search()
+    public void The_button_in_the_search_box_clears_the_search()
     {
         var viewModel = new FontFamilyPickerFlyoutViewModel(TestFonts.Manager, s_families, TimeSpan.Zero);
         using var picker = PickerHost.Open(viewModel);
+        Button clear = picker.Find<Button>("ClearSearchButton");
+        Assert.That(clear.IsEffectivelyVisible, Is.False);
         picker.Type("beta");
 
-        picker.Presenter.ShowSearchBox = false;
-        HeadlessTestHelpers.Render();
+        HeadlessTestHelpers.Click(clear, move: true);
 
         Assert.Multiple(() =>
         {
-            Assert.That(picker.Presenter.SearchText, Is.Null.Or.Empty);
+            Assert.That(picker.SearchBox.Text, Is.Null.Or.Empty);
+            Assert.That(picker.FocusedElement, Is.SameAs(picker.SearchBox));
             Assert.That(viewModel.Items, Has.Count.EqualTo(s_families.Length));
         });
     }
@@ -552,11 +556,14 @@ public class FontFamilyPickerTests
     [AvaloniaTest]
     public void A_trimmed_name_ends_in_an_ellipsis_even_when_its_font_has_none()
     {
-        // The light test font has no ellipsis, and the row is too narrow for its name.
+        // The light test font has no ellipsis.
         using var fonts = ProjectFonts.Load("BeutlTestBlocks.ttf", "BeutlTestBlocksLight.ttf");
         var light = new FontFamily("Beutl Test Blocks Light");
         Assume.That(TestFonts.Manager.IsRegistered(light), Is.True, "Needs a font stack that gives the light font a family of its own.");
         using var picker = PickerHost.Open(new FontFamilyPickerFlyoutViewModel(TestFonts.Manager, [new FontFamily("Beutl Test Blocks"), light], TimeSpan.Zero));
+        // Too narrow for the name.
+        picker.Presenter.Width = 160;
+        HeadlessTestHelpers.Render(2);
 
         TextBlock name = NameText(picker.List.GetRealizedContainers().Single(row => FontOf(row) == light));
         ShapedTextRun ellipsis = name.TextLayout.TextLines.Single().TextRuns.OfType<ShapedTextRun>().Last();
@@ -621,8 +628,7 @@ public class FontFamilyPickerTests
         });
     }
 
-    // Pinning rebuilds the list, and its rows come back holding other fonts, the clicked row among them. The click
-    // checks its own button whether or not the pin is saved, so the items show that it was.
+    // Pinning rebuilds the list, and its rows come back holding other fonts, the clicked row among them.
     [AvaloniaTest]
     public void Pinning_a_font_shows_a_pin_on_that_font_alone()
     {
@@ -634,6 +640,7 @@ public class FontFamilyPickerTests
 
         Assert.Multiple(() =>
         {
+            Assert.That(picker.Flyout.IsOpen, Is.True, "The pin does not pick its font.");
             Assert.That(PinnedNames(viewModel), Is.EqualTo(new[] { "Noto Sans Arabic" }));
             Assert.That(picker.FontsShownPinned, Is.EqualTo(new[] { "Noto Sans Arabic" }));
         });
@@ -754,12 +761,12 @@ public class FontFamilyPickerTests
 
         public string? HighlightedName => (List.SelectedItem as PinnableLibraryItem)?.DisplayName;
 
-        // The fonts whose rows show a checked pin, top to bottom.
+        // The fonts whose rows show a filled pin, top to bottom.
         public string[] FontsShownPinned =>
         [
             .. List.GetRealizedContainers()
                 .OrderBy(List.IndexFromContainer)
-                .Where(row => PinOf(row).IsChecked == true)
+                .Where(row => ((Control)PinOf(row).Content!).Classes.Contains("pinned"))
                 .Select(row => ((PinnableLibraryItem)row.DataContext!).DisplayName)
         ];
 
@@ -792,18 +799,21 @@ public class FontFamilyPickerTests
             HeadlessTestHelpers.Render();
         }
 
+        public Control Row(string name)
+            => List.GetRealizedContainers().Single(row => ((PinnableLibraryItem)row.DataContext!).DisplayName == name);
+
         // Clicks the pin of a font's row with the pointer, which shows the pin once it is over the row.
         public void ClickPin(string name)
         {
-            Control row = List.GetRealizedContainers().Single(row => ((PinnableLibraryItem)row.DataContext!).DisplayName == name);
+            Control row = Row(name);
             Window.MouseMove(HeadlessTestHelpers.Center(row, Window));
             HeadlessTestHelpers.Render();
             HeadlessTestHelpers.Click(PinOf(row));
         }
 
-        private static ToggleButton PinOf(Control row)
+        private static Button PinOf(Control row)
         {
-            return row.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "ToggleButton");
+            return row.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PART_PinButton");
         }
 
         public void Dispose()

@@ -96,7 +96,7 @@
                             Spacing="2"
                             local:SettingsSyncRow.ThisEnvironmentOnly="True">
                     <TextBlock Text="{x:Static lang:ExtensionsStrings.DevelopmentBuilds}" Theme="{StaticResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                    <TextBlock Foreground="{DynamicResource TextSecondaryBrush}"
                                Text="{x:Static lang:ExtensionsStrings.DevelopmentBuilds_Description}"
                                TextWrapping="Wrap"
                                Theme="{StaticResource CaptionTextBlockStyle}" />

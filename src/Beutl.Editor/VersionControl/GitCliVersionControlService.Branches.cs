@@ -100,6 +100,10 @@ internal sealed partial class GitCliVersionControlService
                 EnsureWorktreeMutationAllowed();
             }
         }
+        else
+        {
+            await PutNamesOfHistoryAsync(repository, runner, cancellationToken).ConfigureAwait(false);
+        }
 
         // With the project open, the switch would still run a post-checkout hook, which can rewrite
         // project files behind the editors, so hooks stay off for it. As one command, the switch also
@@ -237,6 +241,7 @@ internal sealed partial class GitCliVersionControlService
 
         RepositoryInfo repository = GetRepository();
         IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
+        await PutNamesOfHistoryAsync(repository, runner, cancellationToken).ConfigureAwait(false);
         // As git switch does for a branch only one remote has, create the local branch tracking it.
         IReadOnlyList<string> arguments = originOnly
             ?

@@ -36,7 +36,7 @@ public class ProjectPackageExportTests
         }
         finally { writer.Dispose(); }
 
-        Assert.That((await export.WaitAsync(TimeSpan.FromSeconds(15))).Success, Is.True);
+        Assert.That((await export.WaitAsync(TestLimits.Hang)).Success, Is.True);
         Project imported = await ImportAsync(output);
         Assert.That(imported.Name.Value, Is.EqualTo("Current project name"));
         Assert.That(imported.Items.OfType<Scene>().Single().Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
@@ -103,7 +103,7 @@ public class ProjectPackageExportTests
 
         Assert.That(File.ReadAllText(output), Is.EqualTo("previous complete package"));
         Assert.That(editor.IsEnabled.Value, Is.True);
-        Assert.That((await TestShell.MainViewModel.ExportProjectAsync(project, output).WaitAsync(TimeSpan.FromSeconds(15))).Success, Is.True);
+        Assert.That((await TestShell.MainViewModel.ExportProjectAsync(project, output).WaitAsync(TestLimits.Hang)).Success, Is.True);
         Assert.That((await ImportAsync(output)).Items.OfType<Scene>().Single().Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
     }
 
@@ -125,7 +125,7 @@ public class ProjectPackageExportTests
 
         ExportResult result = await TestShell.MainViewModel.ExportProjectAsync(project, output, progress);
         Assert.That(close, Is.Not.Null);
-        await close!.WaitAsync(TimeSpan.FromSeconds(15));
+        await close!.WaitAsync(TestLimits.Hang);
 
         Assert.That(result.Success, Is.True);
         Assert.That(closeWaited, Is.True);
@@ -155,24 +155,25 @@ public class ProjectPackageExportTests
         {
             if (value.Progress != 0.1) return;
             Task<ProjectSession?> activation = TestShell.Project.EnsureSessionAsync(otherFile);
-            switched = PumpUntil(() => activation.IsCompleted, TimeSpan.FromSeconds(15))
+            switched = PumpUntil(() => activation.IsCompleted, TestLimits.Hang)
                        && ReferenceEquals(TestShell.Project.CurrentProject.Value, other);
 
             // The exported project is now in the background, idle for as long as the unloader cares to wait.
             TimeProvider time = TimeProvider.System;
             unloader.Sweep(time.GetTimestamp() + time.TimestampFrequency * 60 * 60 * 24 * 365);
-            PumpUntil(() => unloader.WhenUnloadsCompleteAsync().IsCompleted, TimeSpan.FromSeconds(15));
+            PumpUntil(() => unloader.WhenUnloadsCompleteAsync().IsCompleted, TestLimits.Hang);
             keptByUnloader = TestShell.Project.Sessions.Find(project) is not null;
 
             // A discarding close takes no write lease, so only the export's own guard holds it back.
             discard = TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.DiscardChanges);
+            // short wait: it must not end
             discardWaited = !PumpUntil(() => discard.IsCompleted, TimeSpan.FromMilliseconds(500))
                             && TestShell.Project.Sessions.Find(project) is not null;
         });
 
         ExportResult result = await TestShell.MainViewModel.ExportProjectAsync(project, output, progress);
         Assert.That(discard, Is.Not.Null);
-        bool discarded = await discard!.WaitAsync(TimeSpan.FromSeconds(15));
+        bool discarded = await discard!.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -209,14 +210,14 @@ public class ProjectPackageExportTests
         ProjectLifecycleActivity activityWhileWaiting = workspace.LifecycleActivity.Value;
         bool closeWaited = !close.IsCompleted && TestShell.Project.Sessions.Find(project) is not null;
         Task<ProjectSession?> activation = TestShell.Project.EnsureSessionAsync(otherFile);
-        bool switched = PumpUntil(() => activation.IsCompleted, TimeSpan.FromSeconds(10))
+        bool switched = PumpUntil(() => activation.IsCompleted, TestLimits.Hang)
                         && ReferenceEquals(TestShell.Project.CurrentProject.Value, other);
         bool stillClosing = !close.IsCompleted && TestShell.Project.Sessions.Find(project) is not null;
 
         export.Dispose();
-        bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
-        await close.WaitAsync(TimeSpan.FromSeconds(15));
-        await activation.WaitAsync(TimeSpan.FromSeconds(15));
+        bool closed = PumpUntil(() => close.IsCompleted, TestLimits.Hang);
+        await close.WaitAsync(TestLimits.Hang);
+        await activation.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -257,18 +258,19 @@ public class ProjectPackageExportTests
         });
         try
         {
-            await holding.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await holding.Task.WaitAsync(TestLimits.Hang);
 
             Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
 
             // The close resumes and queues for the transition. It must not cancel the request made after it began.
             export.Dispose();
+            // short wait: it must not end
             bool canceledWhileWaiting = PumpUntil(() => open.IsCompleted, TimeSpan.FromMilliseconds(300));
             release.TrySetResult();
-            await holder.WaitAsync(TimeSpan.FromSeconds(10));
-            bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
-            await close.WaitAsync(TimeSpan.FromSeconds(15));
-            ProjectSession? opened = await open.WaitAsync(TimeSpan.FromSeconds(15));
+            await holder.WaitAsync(TestLimits.Hang);
+            bool closed = PumpUntil(() => close.IsCompleted, TestLimits.Hang);
+            await close.WaitAsync(TestLimits.Hang);
+            ProjectSession? opened = await open.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -304,12 +306,12 @@ public class ProjectPackageExportTests
         Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
         bool openedWhileWaiting = PumpUntil(
             () => open.IsCompleted && TestShell.Project.Sessions.ActiveSession.Value?.IsAt(otherFile) == true,
-            TimeSpan.FromSeconds(10));
+            TestLimits.Hang);
 
         export.Dispose();
-        bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
-        await close.WaitAsync(TimeSpan.FromSeconds(15));
-        ProjectSession? opened = await open.WaitAsync(TimeSpan.FromSeconds(15));
+        bool closed = PumpUntil(() => close.IsCompleted, TestLimits.Hang);
+        await close.WaitAsync(TestLimits.Hang);
+        ProjectSession? opened = await open.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -338,12 +340,12 @@ public class ProjectPackageExportTests
         Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
         bool openedWhileWaiting = PumpUntil(
             () => open.IsCompleted && TestShell.Project.Sessions.ActiveSession.Value?.IsAt(otherFile) == true,
-            TimeSpan.FromSeconds(10));
+            TestLimits.Hang);
 
         export.Dispose();
-        bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
-        await close.WaitAsync(TimeSpan.FromSeconds(15));
-        await open.WaitAsync(TimeSpan.FromSeconds(15));
+        bool closed = PumpUntil(() => close.IsCompleted, TestLimits.Hang);
+        await close.WaitAsync(TestLimits.Hang);
+        await open.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -381,23 +383,23 @@ public class ProjectPackageExportTests
         });
         try
         {
-            await holding.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await holding.Task.WaitAsync(TestLimits.Hang);
 
             // The close finds no barrier outside the transition and queues; the export begins before it gets there.
             Task close = TestShell.Project.CloseProjectAsync();
             Task<ProjectSession?> open = TestShell.Project.EnsureSessionAsync(otherFile);
             takeExport.TrySetResult();
-            await setup.WaitAsync(TimeSpan.FromSeconds(10));
+            await setup.WaitAsync(TestLimits.Hang);
 
             bool switched = PumpUntil(
                 () => open.IsCompleted && TestShell.Project.Sessions.ActiveSession.Value?.IsAt(otherFile) == true,
-                TimeSpan.FromSeconds(10));
+                TestLimits.Hang);
 
             export!.Dispose();
             exportReleased = true;
-            bool closed = PumpUntil(() => close.IsCompleted, TimeSpan.FromSeconds(15));
-            await close.WaitAsync(TimeSpan.FromSeconds(15));
-            ProjectSession? opened = await open.WaitAsync(TimeSpan.FromSeconds(15));
+            bool closed = PumpUntil(() => close.IsCompleted, TestLimits.Hang);
+            await close.WaitAsync(TestLimits.Hang);
+            ProjectSession? opened = await open.WaitAsync(TestLimits.Hang);
 
             Assert.Multiple(() =>
             {
@@ -433,7 +435,7 @@ public class ProjectPackageExportTests
 
         Assert.That(
             await TestShell.Project.TryCloseProjectAsync(project, ProjectService.ProjectCloseIntent.DiscardChanges)
-                .WaitAsync(TimeSpan.FromSeconds(15)),
+                .WaitAsync(TestLimits.Hang),
             Is.True);
     }
 
@@ -464,7 +466,7 @@ public class ProjectPackageExportTests
 
         Assert.That(editor.IsEnabled.Value, Is.True);
         Assert.That(File.Exists(output), Is.False);
-        Assert.That((await TestShell.MainViewModel.ExportProjectAsync(project, output).WaitAsync(TimeSpan.FromSeconds(15))).Success, Is.True);
+        Assert.That((await TestShell.MainViewModel.ExportProjectAsync(project, output).WaitAsync(TestLimits.Hang)).Success, Is.True);
     }
 
     private static async Task<(Project Project, EditViewModel Editor, string Output)> OpenProjectAsync()

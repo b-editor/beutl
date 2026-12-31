@@ -137,6 +137,12 @@
   <data name="ChangeEasing" xml:space="preserve">
     <value>Cambia easing</value>
   </data>
+  <data name="PickSubject" xml:space="preserve">
+    <value>Scegli soggetto</value>
+  </data>
+  <data name="CancelPickingSubjects" xml:space="preserve">
+    <value>Annulla la scelta dei soggetti</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Incolla fotogramma chiave</value>
   </data>
@@ -230,6 +236,9 @@
   <data name="DeleteSceneInput" xml:space="preserve">
     <value>Elimina input della scena</value>
   </data>
+  <data name="RevertToSceneValue" xml:space="preserve">
+    <value>Ripristina il valore della scena</value>
+  </data>
   <data name="MoveSceneInput" xml:space="preserve">
     <value>Sposta input della scena</value>
   </data>
@@ -274,5 +283,11 @@
   </data>
   <data name="AutoSplitByCuts" xml:space="preserve">
     <value>Dividi automaticamente per tagli</value>
+  </data>
+  <data name="AddEffect" xml:space="preserve">
+    <value>Aggiungi effetto</value>
+  </data>
+  <data name="AddTransform" xml:space="preserve">
+    <value>Aggiungi trasformazione</value>
   </data>
 </root>

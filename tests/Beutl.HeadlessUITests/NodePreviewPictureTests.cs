@@ -10,6 +10,10 @@ using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.Views;
+using Beutl.Editor.Components.PropertyEditors;
+using Beutl.Editor.Services;
+using Beutl.Graphics.Effects;
+using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.NodeGraph;
@@ -17,6 +21,9 @@ using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
+using Reactive.Bindings;
 using SkiaSharp;
 using BtlBitmap = Beutl.Media.Bitmap;
 
@@ -138,7 +145,7 @@ public class NodePreviewPictureTests
                 }
             });
             renderThread.Start();
-            Assert.That(renderThread.Join(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(renderThread.Join(TestLimits.Hang), Is.True);
             Assert.That(failure, Is.Null);
             Assert.That(monitorViewModel.DisplayBitmap!.Value, Is.SameAs(firstBitmap), "The UI thread has not run yet.");
 
@@ -411,7 +418,7 @@ public class NodePreviewPictureTests
 
     // No picture is set by hand: the node draws the rectangle it is given on the render thread and hands it on.
     [AvaloniaTest]
-    public async Task A_preview_node_shows_the_picture_of_what_is_connected_to_it()
+    public async Task PreviewNodeGeneratesPicturesOnlyForVisibleStoppedViewers()
     {
         TestGpu.RequireAnyDevice();
         await TestReset.ResetShellAsync();
@@ -431,19 +438,308 @@ public class NodePreviewPictureTests
         graph.Connect(output.InputPort, shape.Output);
         await TestShell.AddElementAsync(editor, () => drawable, MediaTime.Zero, MediaTime.FromSeconds(2));
 
-        using NodeGraphViewModel viewModel = OpenGraph(graph);
-        Window window = ShowGraph(viewModel);
-        try
+        var monitor = preview.Items.OfType<NodeMonitor<Ref<BtlBitmap>?>>().Single();
+        int pictures = 0;
+        monitor.ContentChanged += (_, _) =>
         {
+            if (monitor.Value != null) Interlocked.Increment(ref pictures);
+        };
+
+        void Render(bool expected, string state)
+        {
+            HeadlessTestHelpers.Settle();
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            int before = pictures;
             editor.FrameCacheManager.Value.Clear();
             editor.Player.QueuePreviewRender();
             RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(pictures > before, Is.EqualTo(expected), state);
+        }
 
+        using var playing = new ReactivePropertySlim<bool>(false);
+        var context = NodeGraphTestContext.Create();
+        var player = new Mock<IPreviewPlayer>();
+        player.SetupGet(x => x.IsPlaying).Returns(playing);
+        context.Setup(x => x.GetService(typeof(IPreviewPlayer))).Returns(player.Object);
+        using var viewModel = new NodeGraphViewModel(graph, context.Object);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            Render(true, "visible");
             AssertShows(window, SKColors.Lime, 200, 150);
+            var view = (NodeGraphView)window.Content!;
+            view.IsVisible = false;
+            shape.Fill.Property!.SetValue(new SolidColorBrush(Colors.Red));
+            Render(false, "hidden");
+            Assert.That(monitor.Value, Is.Null);
+            view.IsVisible = true;
+            Render(true, "restored");
+            AssertShows(window, SKColors.Red, 200, 150);
+            var image = window.GetVisualDescendants().OfType<BitmapView>().Single();
+            Size size = image.Bounds.Size;
+            var picture = monitor.Value;
+            playing.Value = true;
+            shape.Fill.Property!.SetValue(new SolidColorBrush(Colors.Blue));
+            Render(false, "playing");
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(window, nameof(NodePreviewPictureTests), "playing");
+            Assert.That(monitor.Value, Is.SameAs(picture));
+            Assert.That(image.Bounds.Size, Is.EqualTo(size));
+            AssertShows(window, SKColors.Red, 200, 150);
+            playing.Value = false;
+            Render(true, "paused");
+            AssertShows(window, SKColors.Blue, 200, 150);
+            shape.Fill.Property!.SetValue(new SolidColorBrush(Colors.Red));
+
+            var node = viewModel.Nodes.Single(n => n.GraphNode == preview);
+            node.IsExpanded.Value = false;
+            Render(false, "collapsed");
+            Assert.That(monitor.Value, Is.Null);
+            playing.Value = true;
+            node.IsExpanded.Value = true;
+            Render(false, "expanded during playback");
+            using var second = OpenGraph(graph);
+            Window other = ShowGraph(second);
+            try
+            {
+                Render(true, "second viewer stopped");
+                playing.Value = false;
+                second.Dispose();
+                second.Dispose();
+                Render(true, "first viewer still open");
+            }
+            finally
+            {
+                other.Close();
+            }
         }
         finally
         {
             window.Close();
+        }
+
+        Render(false, "closed");
+        Assert.That(monitor.Value, Is.Null);
+        int beforeReopen = pictures;
+        using var reopened = new NodeGraphTabViewModel(editor);
+        reopened.Model.Value = graph;
+        var again = new Window
+        {
+            Content = new NodeGraphTabView { DataContext = reopened },
+            Width = 640,
+            Height = 480,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
+        try
+        {
+            again.Show();
+            HeadlessTestHelpers.Render(3);
+            // The editor has to refresh a stopped frame without a seek or another edit.
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(pictures, Is.GreaterThan(beforeReopen));
+            // The full editor also shows the same color in the shape's fill editor.
+            var display = MonitorViewModelOf(reopened.NodeGraph.Value!).DisplayBitmap;
+            Assert.That(display, Is.Not.Null);
+            Assert.That(display!.Value.SKBitmap.GetPixel(100, 75), Is.EqualTo(SKColors.Red));
+            reopened.Model.Value = null;
+            Render(false, "tab cleared");
+        }
+        finally
+        {
+            again.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task PreviewNodeReopensOnCachedFilterEffectFrame()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("nodefilterpicture", 320, 240);
+        var effect = new NodeGraphFilterEffect();
+        GraphModel graph = effect.Model.Value!;
+        var preview = new PreviewNode { Position = { Value = (24, 24) } };
+        var input = new FilterEffectInputNode { Position = { Value = (320, 24) } };
+        var output = new OutputNode { Position = { Value = (320, 180) } };
+        graph.Nodes.AddRange([preview, input, output]);
+        graph.Connect(preview.Input, input.Output);
+        graph.Connect(output.InputPort, input.Output);
+        var shape = new RectShape
+        {
+            Width = { Value = 200 },
+            Height = { Value = 150 },
+            Fill = { Value = new SolidColorBrush(Colors.Lime) },
+            FilterEffect = { Value = effect },
+        };
+        await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(2));
+        var monitor = preview.Items.OfType<NodeMonitor<Ref<BtlBitmap>?>>().Single();
+        var playing = editor.Player.IsPlaying;
+        var cache = editor.FrameCacheManager.Value;
+        cache.IsEnabled = false;
+        using var model = new NodeGraphViewModel(graph, editor);
+        Window first = ShowGraph(model);
+        try
+        {
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(monitor.Value, Is.Not.Null);
+        }
+        finally
+        {
+            first.Close();
+        }
+
+        cache.IsEnabled = true;
+        editor.Player.QueuePreviewRender();
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+        Assert.That(monitor.Value, Is.Null);
+        Assert.That(cache.TryGet(0, out var cached), Is.True);
+        using var frame = cached;
+        Window reopened = ShowGraph(model);
+        try
+        {
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(monitor.Value, Is.Not.Null, "A cached scene frame cannot supply the filter preview.");
+            AssertShows(reopened, SKColors.Lime, 200, 150);
+            HeadlessCapture.SaveIfRequested(reopened, nameof(NodePreviewPictureTests), "cached-filter");
+
+            playing.Value = true;
+            shape.Fill.Value = new SolidColorBrush(Colors.Blue);
+            HeadlessTestHelpers.Settle();
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            editor.Player.QueuePreviewRender();
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(cache.TryGet(0, out var paused), Is.True);
+            using var pausedFrame = paused;
+            AssertShows(reopened, SKColors.Lime, 200, 150);
+            playing.Value = false;
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            AssertShows(reopened, SKColors.Blue, 200, 150);
+            shape.Fill.Value = new SolidColorBrush(Colors.Lime);
+            editor.Player.ToggleEffectComparison();
+            Assert.That(((IEffectComparisonSelection)editor.Player).TryChooseComparisonEffect(effect), Is.True);
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+        }
+        finally
+        {
+            reopened.Close();
+        }
+
+        Assert.That(monitor.Value, Is.Null);
+        Window comparison = ShowGraph(model);
+        try
+        {
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(comparison, nameof(NodePreviewPictureTests), "comparison-filter");
+            Assert.That(monitor.Value, Is.Not.Null, "Reopening during comparison must refresh the live graph.");
+            AssertShows(comparison, SKColors.Lime, 200, 150);
+        }
+        finally
+        {
+            comparison.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task PreviewNodeReopensAfterSelectedEditingStage()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("nodestagepicture", 320, 240);
+        var stage = new CornerPin();
+        var effect = new NodeGraphFilterEffect();
+        GraphModel graph = effect.Model.Value!;
+        var preview = new PreviewNode { Position = { Value = (24, 24) } };
+        var input = new FilterEffectInputNode { Position = { Value = (320, 24) } };
+        var invert = new FilterEffectNode<Invert> { Position = { Value = (320, 120) } };
+        var output = new OutputNode { Position = { Value = (320, 220) } };
+        graph.Nodes.AddRange([preview, input, invert, output]);
+        graph.Connect(preview.Input, input.Output);
+        graph.Connect((IInputPort)invert.Items[1], input.Output);
+        graph.Connect(output.InputPort, (IOutputPort)invert.Items[0]);
+        var shape = new RectShape
+        {
+            Width = { Value = 200 },
+            Height = { Value = 150 },
+            Fill = { Value = new SolidColorBrush(Colors.Lime) },
+        };
+        var effects = (FilterEffectGroup)shape.FilterEffect.Value!;
+        effects.Children.Add(stage);
+        effects.Children.Add(effect);
+        await TestShell.AddElementAsync(editor, () => shape, MediaTime.Zero, MediaTime.FromSeconds(2));
+
+        var monitor = preview.Items.OfType<NodeMonitor<Ref<BtlBitmap>?>>().Single();
+        int pictures = 0;
+        monitor.ContentChanged += (_, _) =>
+        {
+            if (monitor.Value != null) Interlocked.Increment(ref pictures);
+        };
+
+        var cache = editor.FrameCacheManager.Value;
+        cache.IsEnabled = true;
+        editor.Player.QueuePreviewRender();
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+        Assert.That(monitor.Value, Is.Null);
+        Assert.That(editor.Player.PreviewImage.Value!.Value.SKBitmap.GetPixel(100, 75), Is.EqualTo(SKColors.Magenta));
+
+        using var model = new NodeGraphViewModel(graph, editor);
+        int beforeNormal = pictures;
+        Window normal = ShowGraph(model);
+        try
+        {
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(monitor.Value, Is.Not.Null);
+            AssertShows(normal, SKColors.Lime, 200, 150);
+            Assert.That(pictures - beforeNormal, Is.EqualTo(1), "Normal reopen should render the live chain once.");
+        }
+        finally
+        {
+            normal.Close();
+        }
+
+        Assert.That(monitor.Value, Is.Null);
+        editor.GetRequiredService<IEditorSelection>().Select(stage);
+        HeadlessTestHelpers.Settle();
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+        Assert.That(editor.Player.ShownEditingStage.Value, Is.SameAs(stage));
+        Assert.That(editor.Player.PreviewImage.Value!.Value.SKBitmap.GetPixel(100, 75), Is.EqualTo(SKColors.Lime));
+
+        Window staged = ShowGraph(model);
+        try
+        {
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(monitor.Value, Is.Not.Null, "Reopening while an earlier editing stage is selected must refresh the live graph.");
+            AssertShows(staged, SKColors.Lime, 200, 150);
+            Assert.That(editor.Player.ShownEditingStage.Value, Is.SameAs(stage));
+            Assert.That(editor.Player.PreviewImage.Value!.Value.SKBitmap.GetPixel(100, 75), Is.EqualTo(SKColors.Lime));
+        }
+        finally
+        {
+            staged.Close();
+        }
+
+        Assert.That(monitor.Value, Is.Null);
+        using IDisposable clean = ((IPreviewPlayer)editor.Player).AcquireCleanPreview();
+        HeadlessTestHelpers.Settle();
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+        Assert.That(cache.TryGet(0, out var cached), Is.True);
+        using var cachedFrame = cached;
+
+        int beforeClean = pictures;
+        Window stagedClean = ShowGraph(model);
+        try
+        {
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
+            Assert.That(monitor.Value, Is.Not.Null, "Reopening with clean preview and a cached frame must refresh the live graph.");
+            AssertShows(stagedClean, SKColors.Lime, 200, 150);
+            Assert.That(pictures - beforeClean, Is.EqualTo(1), "Clean preview should satisfy the live refresh in a single full-chain render.");
+            Assert.That(editor.Player.ShownEditingStage.Value, Is.SameAs(stage));
+            Assert.That(editor.Player.PreviewImage.Value!.Value.SKBitmap.GetPixel(100, 75), Is.EqualTo(SKColors.Lime));
+            Assert.That(editor.Player.CleanPreviewImage.Value!.Value.SKBitmap.GetPixel(100, 75), Is.EqualTo(SKColors.Magenta));
+        }
+        finally
+        {
+            stagedClean.Close();
         }
     }
 

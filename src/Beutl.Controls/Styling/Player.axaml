@@ -3,6 +3,7 @@
                     xmlns:controls="using:Beutl.Controls"
                     xmlns:icons="using:FluentIcons.Avalonia.Fluent"
                     xmlns:lang="using:Beutl.Language"
+                    xmlns:sty="using:FluentAvalonia.Styling"
                     xmlns:ui="using:FluentAvalonia.UI.Controls">
     <Design.PreviewWith>
         <controls:Player Width="600"
@@ -108,13 +109,13 @@
                     <!--  In the frame-only view it lies over the bottom of the content, on a backdrop of its own.  -->
                     <Panel Name="PART_FooterHost" Grid.Row="1">
                         <Border Name="PART_FooterBackdrop"
-                                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                Background="{DynamicResource SurfacePanelBrush}"
                                 IsVisible="False"
                                 Opacity="0.85" />
                         <Grid Name="PART_Footer" RowDefinitions="Auto,Auto">
                             <Grid.Styles>
                                 <Style Selector="TextBox.invalid">
-                                    <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
                                     <Setter Property="BorderThickness" Value="2" />
                                 </Style>
                             </Grid.Styles>
@@ -154,9 +155,19 @@
                                                    Cursor="IBeam"
                                                    FontFeatures="+tnum"
                                                    FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                                   Foreground="{DynamicResource AccentBrush}"
                                                    Text="{TemplateBinding CurrentTime}"
                                                    ToolTip.Tip="{x:Static lang:Strings.GotoTimecode}">
+                                            <TextBlock.Resources>
+                                                <ResourceDictionary>
+                                                    <ResourceDictionary.ThemeDictionaries>
+                                                        <!--  FluentAvalonia's accent fill has the color of the window here.  -->
+                                                        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+                                                            <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+                                                        </ResourceDictionary>
+                                                    </ResourceDictionary.ThemeDictionaries>
+                                                </ResourceDictionary>
+                                            </TextBlock.Resources>
                                             <TextBlock.Transitions>
                                                 <Transitions>
                                                     <DoubleTransition Property="Opacity" Duration="00:00:00.083" />
@@ -186,12 +197,7 @@
                                                IsLightDismissEnabled="False"
                                                Placement="Top"
                                                PlacementTarget="{Binding ElementName=PART_CurrentTimeTextBox}">
-                                            <Border Padding="0"
-                                                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
-                                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                                    BorderThickness="1"
-                                                    BoxShadow="0 4 16 0 #40000000"
-                                                    CornerRadius="{DynamicResource OverlayCornerRadius}">
+                                            <Border Theme="{StaticResource PopupBorder}">
                                                 <ListBox Name="PART_MarkerListBox"
                                                          MinWidth="200"
                                                          MaxHeight="240"
@@ -202,15 +208,14 @@
                                                         <DataTemplate x:DataType="controls:PlayerMarkerEntry">
                                                             <Grid ColumnDefinitions="*,Auto">
                                                                 <TextBlock Grid.Column="0"
-                                                                           FontWeight="SemiBold"
                                                                            Text="{Binding Name}"
                                                                            VerticalAlignment="Center"
                                                                            TextTrimming="CharacterEllipsis" />
                                                                 <TextBlock Grid.Column="1"
                                                                            Margin="12,0,0,0"
-                                                                           FontSize="11"
+                                                                           FontSize="12"
                                                                            VerticalAlignment="Center"
-                                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                                                            Text="{Binding TimeText}" />
                                                             </Grid>
                                                         </DataTemplate>
@@ -224,17 +229,17 @@
                                                 VerticalAlignment="Center"
                                                 Orientation="Horizontal"
                                                 Spacing="4">
-                                        <TextBlock Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="/" />
+                                        <TextBlock Foreground="{DynamicResource TextFaintBrush}" Text="/" />
                                         <TextBlock Name="PART_DurationTextBlock"
                                                    FontFeatures="+tnum"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
                                                    Text="{TemplateBinding Duration}" />
                                     </StackPanel>
 
                                     <Border Name="PART_PlaybackRateBadge"
                                             Padding="6,1"
                                             VerticalAlignment="Center"
-                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                            Background="{DynamicResource BlockFillBrush}"
                                             CornerRadius="{DynamicResource ControlCornerRadius}"
                                             IsVisible="False"
                                             controls:RevealMotion.Mode="Pop">
@@ -320,6 +325,12 @@
                                                   Content="{TemplateBinding FooterRightContent}" />
                             </controls:PlayerFooterPanel>
                         </Grid>
+                        <!--  As high as what it covers.  -->
+                        <ContentPresenter Name="PART_FooterCover"
+                                          Height="{Binding #PART_Footer.Bounds.Height}"
+                                          VerticalAlignment="Bottom"
+                                          Content="{TemplateBinding FooterCover}"
+                                          IsVisible="{TemplateBinding FooterCover, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </Panel>
                 </Grid>
             </ControlTemplate>
@@ -332,6 +343,13 @@
             <Style Selector="^ /template/ Border#PART_PlaybackRateBadge">
                 <Setter Property="IsVisible" Value="True" />
             </Style>
+        </Style>
+
+        <!--  It keeps its room, and neither clicks nor keys get to it.  -->
+        <Style Selector="^:covered /template/ Grid#PART_Footer">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsEnabled" Value="False" />
+            <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
 
         <!--  The total time goes first: a second row would cost the frame far more than it is worth.  -->
@@ -370,6 +388,9 @@
             </Style>
             <!--  The seek bar reaches 3 px over the top, so the backdrop starts there too.  -->
             <Style Selector="^ /template/ Grid#PART_Footer">
+                <Setter Property="Margin" Value="8,3,8,1" />
+            </Style>
+            <Style Selector="^ /template/ ContentPresenter#PART_FooterCover">
                 <Setter Property="Margin" Value="8,3,8,1" />
             </Style>
         </Style>

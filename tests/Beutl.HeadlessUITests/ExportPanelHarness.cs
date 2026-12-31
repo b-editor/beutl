@@ -19,18 +19,23 @@ internal sealed class ExportPanelHarness : IDisposable
 {
     private const int PackageId = 619100;
 
-    private ExportPanelHarness(EditViewModel editor, PanelEncoder encoder, string folder)
+    private readonly EditViewModel? _editor;
+    private readonly Func<ExportPanelViewModel> _findPanel;
+
+    private ExportPanelHarness(EditViewModel? editor, Func<ExportPanelViewModel> findPanel, PanelEncoder encoder, string folder)
     {
-        Editor = editor;
+        _editor = editor;
+        _findPanel = findPanel;
         Encoder = encoder;
         Folder = folder;
     }
 
-    public EditViewModel Editor { get; }
+    // Of a scene of this computer.
+    public EditViewModel Editor => _editor!;
 
-    public Scene Scene => Editor.Scene;
+    public Scene Scene => Panel.Scene;
 
-    public ExportPanelViewModel Panel => Editor.ExportPanel;
+    public ExportPanelViewModel Panel => _findPanel();
 
     public PanelEncoder Encoder { get; }
 
@@ -61,6 +66,12 @@ internal sealed class ExportPanelHarness : IDisposable
 
     // For a scene that is open already.
     public static ExportPanelHarness Attach(EditViewModel editor)
+        => Attach(editor, () => editor.ExportPanel, Path.Combine(TestShell.ProjectRoot(editor), "exports"));
+
+    // For another panel than that of an editor.
+    public static ExportPanelHarness Attach(Func<ExportPanelViewModel> findPanel, string folder) => Attach(null, findPanel, folder);
+
+    private static ExportPanelHarness Attach(EditViewModel? editor, Func<ExportPanelViewModel> findPanel, string folder)
     {
         var encoder = new PanelEncoder();
         TestShell.Extensions.AddExtensions(PackageId, [encoder, new FFmpegControlledEncodingExtension()]);
@@ -68,12 +79,12 @@ internal sealed class ExportPanelHarness : IDisposable
         FFmpegWorkerCodecCache.Set(
             [CodecRecord.Default, new CodecRecord("libx265", "H.265"), new CodecRecord("prores_ks", "ProRes")],
             [CodecRecord.Default, new CodecRecord("pcm_s16le", "PCM")]);
-        string folder = Path.Combine(TestShell.ProjectRoot(editor), "exports");
         Directory.CreateDirectory(folder);
         // The panel starts as the last export was set, which another test may have left.
         Preferences.Default.Set("Export.Folder", folder);
         Preferences.Default.Set("Export.Purpose", "");
-        return new ExportPanelHarness(editor, encoder, folder);
+        Preferences.Default.Set("Export.Computer", "");
+        return new ExportPanelHarness(editor, findPanel, encoder, folder);
     }
 
     public async Task OpenPanelAsync()
@@ -126,7 +137,7 @@ internal sealed class ExportPanelHarness : IDisposable
     }
 
     public Task WaitUntilIdleAsync()
-        => HeadlessTestHelpers.WaitUntilAsync(() => !Panel.IsQueueRunning.Value, TimeSpan.FromSeconds(20), "The queue did not end.");
+        => HeadlessTestHelpers.WaitUntilAsync(() => !Panel.IsQueueRunning.Value, TestLimits.Hang, "The queue did not end.");
 
     // Exports stand still half way from now on, until the result is set or the test ends.
     public TaskCompletionSource Hold()
@@ -138,16 +149,19 @@ internal sealed class ExportPanelHarness : IDisposable
 
     public Task WaitUntilHalfWayAsync()
         => HeadlessTestHelpers.WaitUntilAsync(
-            () => Panel.ActiveJobs.Any(job => job.Ratio.Value > 0), TimeSpan.FromSeconds(20), "The export did not get half way.");
+            () => Panel.ActiveJobs.Any(job => job.Ratio.Value > 0), TestLimits.Hang, "The export did not get half way.");
 
-    public static void RemoveEncoders() => TestShell.Extensions.RemoveExtensions(PackageId);
+    public static void RemoveEncoders()
+    {
+        TestShell.Extensions.RemoveExtensions(PackageId);
+        FFmpegWorkerCodecCache.Invalidate();
+    }
 
     public void Dispose()
     {
         // An export that is left would hold the workspace, which the tests share.
         Panel.StopAll();
         RemoveEncoders();
-        FFmpegWorkerCodecCache.Invalidate();
     }
 }
 
@@ -162,11 +176,17 @@ internal sealed class PanelEncoder : ControllableEncodingExtension
     // The files that were encoded, with the bit rate of their pictures, in order.
     public IReadOnlyList<(string File, int Bitrate)> Encoded => _encoded;
 
+    // How many files it has begun to encode.
+    public int Started { get; private set; }
+
     // How many bytes a file gets for the settings of its picture.
     public Func<VideoEncoderSettings, int> Length { get; set; } = _ => 1000;
 
     // Waited for before a file is written.
     public Task Release { get; set; } = Task.CompletedTask;
+
+    // Called with the picture and the sound of each file before it is encoded.
+    public Func<IFrameProvider, ISampleProvider, Task>? Encoding { get; set; }
 
     public Exception? Failure { get; set; }
 
@@ -192,6 +212,8 @@ internal sealed class PanelEncoder : ControllableEncodingExtension
 
         public override async ValueTask Encode(IFrameProvider frames, ISampleProvider samples, CancellationToken token)
         {
+            owner.Started++;
+            if (owner.Encoding is { } encoding) await encoding(frames, samples);
             if (!owner.Release.IsCompleted)
             {
                 // Half of it, so that there is progress to show. A report that follows the start too closely is not published.

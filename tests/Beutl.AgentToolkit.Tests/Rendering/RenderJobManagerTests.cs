@@ -21,8 +21,7 @@ public sealed class RenderJobManagerTests
             latest = manager.Enqueue("test", (_, _) => Task.FromResult<JsonNode>(new JsonObject()), new CountingLease());
             await WaitForTerminalAsync(manager, latest);
         }
-        for (int i = 0; i < 50 && manager.Get(oldest) is not null; i++)
-            await Task.Delay(10);
+        await TestLimits.UntilAsync(() => manager.Get(oldest) is null);
         Assert.That(manager.Get(oldest), Is.Null);
         Assert.That(manager.Get(latest)?.State, Is.EqualTo("completed"));
     }
@@ -46,7 +45,7 @@ public sealed class RenderJobManagerTests
             return new JsonObject { ["ok"] = true };
         }, new CountingLease());
 
-        Assert.That(SpinWait.SpinUntil(() => manager.Get(jobId)?.State == "running", 2000), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => manager.Get(jobId)?.State == "running", TestLimits.Hang), Is.True);
         Assert.That(manager.Get(jobId)!.Result, Is.Null);
 
         gate.SetResult();
@@ -115,7 +114,7 @@ public sealed class RenderJobManagerTests
             return (JsonNode)new JsonObject();
         }, new CountingLease());
 
-        Assert.That(SpinWait.SpinUntil(() => manager.Get(jobId)?.State == "running", 2000), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => manager.Get(jobId)?.State == "running", TestLimits.Hang), Is.True);
         Assert.That(manager.Cancel(jobId), Is.True);
 
         RenderJobSnapshot snapshot = await WaitForTerminalAsync(manager, jobId);
@@ -167,7 +166,7 @@ public sealed class RenderJobManagerTests
             await gateA.Task;
             return (JsonNode)new JsonObject();
         }, new CountingLease());
-        Assert.That(SpinWait.SpinUntil(() => startedA, 2000), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => startedA, TestLimits.Hang), Is.True);
 
         string jobB = manager.Enqueue("test", async (_, _) =>
         {
@@ -183,7 +182,7 @@ public sealed class RenderJobManagerTests
         gateA.SetResult();
         await WaitForTerminalAsync(manager, jobA);
 
-        Assert.That(SpinWait.SpinUntil(() => startedB, 2000), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => startedB, TestLimits.Hang), Is.True);
         gateB.SetResult();
         RenderJobSnapshot snapshotB = await WaitForTerminalAsync(manager, jobB);
         Assert.That(snapshotB.State, Is.EqualTo("completed"));
@@ -221,7 +220,7 @@ public sealed class RenderJobManagerTests
             await releaseFirst.Task.ConfigureAwait(false);
             return new JsonObject { ["completed"] = true };
         }, completedLease);
-        await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await firstStarted.Task.WaitAsync(TestLimits.Hang);
 
         string queuedCancelledJob = manager.Enqueue("cancelled", (_, _) =>
         {
@@ -278,19 +277,10 @@ public sealed class RenderJobManagerTests
 
     private static async Task<RenderJobSnapshot> WaitForTerminalAsync(RenderJobManager manager, string jobId)
     {
-        for (int attempt = 0; attempt < 200; attempt++)
-        {
-            RenderJobSnapshot? snapshot = manager.Get(jobId);
-            if (snapshot is not null && snapshot.State != "running")
-            {
-                return snapshot;
-            }
-
-            await Task.Delay(25);
-        }
-
-        Assert.Fail($"Job '{jobId}' did not reach a terminal state in time.");
-        throw new InvalidOperationException("unreachable");
+        RenderJobSnapshot? snapshot = null;
+        Assert.That(await TestLimits.UntilAsync(() => (snapshot = manager.Get(jobId)) is { State: not "running" }), Is.True,
+            $"Job '{jobId}' did not reach a terminal state in time.");
+        return snapshot!;
     }
     [Test]
     public void A_running_job_reports_progress_so_slow_is_distinguishable_from_hung()
@@ -305,11 +295,11 @@ public sealed class RenderJobManagerTests
             return (JsonNode)new JsonObject();
         }, new CountingLease());
 
-        Assert.That(SpinWait.SpinUntil(() => manager.Get(jobId)?.Progress?.Completed == 3, 2000), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => manager.Get(jobId)?.Progress?.Completed == 3, TestLimits.Hang), Is.True);
         RenderJobSnapshot running = manager.Get(jobId)!;
 
         gate.SetResult();
-        Assert.That(SpinWait.SpinUntil(() => manager.Get(jobId)?.State == "completed", 2000), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => manager.Get(jobId)?.State == "completed", TestLimits.Hang), Is.True);
 
         Assert.Multiple(() =>
         {
@@ -334,14 +324,14 @@ public sealed class RenderJobManagerTests
             await gate.Task;
             return (JsonNode)new JsonObject();
         }, new CountingLease());
-        Assert.That(SpinWait.SpinUntil(() => startedFirst, 2000), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => startedFirst, TestLimits.Hang), Is.True);
 
         string queued = manager.Enqueue(
             "test",
             (_, _) => Task.FromResult((JsonNode)new JsonObject()),
             new CountingLease());
 
-        Assert.That(SpinWait.SpinUntil(() => manager.Get(queued)?.Progress?.Stage == "queued", 2000), Is.True);
+        Assert.That(SpinWait.SpinUntil(() => manager.Get(queued)?.Progress?.Stage == "queued", TestLimits.Hang), Is.True);
         gate.SetResult();
     }
 
@@ -379,7 +369,7 @@ public sealed class RenderJobManagerTests
             (_, _) => Task.FromResult<JsonNode>(new JsonObject()),
             lease);
 
-        await releaseStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await releaseStarted.Task.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             // The terminal state is published only once the lease is released.
@@ -408,7 +398,7 @@ public sealed class RenderJobManagerTests
 
         try
         {
-            await releaseStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await releaseStarted.Task.WaitAsync(TestLimits.Hang);
             // A reader during the release must not see a failure that the lease failure then rewrites.
             Assert.That(manager.Get(jobId)?.State, Is.EqualTo("running"));
         }

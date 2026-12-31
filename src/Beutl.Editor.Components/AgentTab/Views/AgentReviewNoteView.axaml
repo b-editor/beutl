@@ -7,18 +7,18 @@
     <!-- The frame with the mark, over an icon for a note without one, then what the user said and what it is about. -->
     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
         <Panel Width="52" Height="30" VerticalAlignment="Center">
-            <Border CornerRadius="4" ClipToBounds="True" Background="{DynamicResource ControlAltFillColorSecondaryBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+            <Border CornerRadius="4" ClipToBounds="True" Background="{DynamicResource BlockFillBrush}"
+                    BorderBrush="{DynamicResource LineDividerBrush}" BorderThickness="1">
                 <Panel>
                     <icons:FluentIcon Icon="{Binding Icon}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                      Foreground="{DynamicResource TextSecondaryBrush}" />
                     <Image Source="{Binding Picture.Thumbnail}" Stretch="UniformToFill" />
                 </Panel>
             </Border>
             <Border Width="14" Height="14" CornerRadius="7" Margin="2,2,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
-                    Background="{DynamicResource AccentFillColorDefaultBrush}">
+                    Background="{DynamicResource AccentBrush}">
                 <TextBlock Text="{Binding Number}" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                           Foreground="{DynamicResource OnAccentBrush}" />
             </Border>
         </Panel>
         <StackPanel Grid.Column="1" VerticalAlignment="Center">

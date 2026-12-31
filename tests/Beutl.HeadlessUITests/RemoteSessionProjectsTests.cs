@@ -9,7 +9,7 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class RemoteSessionProjectsTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Timeout = TestLimits.Hang;
 
     [Test]
     public async Task A_close_after_the_count_makes_keep_and_replace_insertions_leave()

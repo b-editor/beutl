@@ -14,7 +14,7 @@ public sealed class RuntimeComponentManagerTests
     public void SetUp()
     {
         _home = Directory.CreateTempSubdirectory("beutl-manager-").FullName;
-        _timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        _timeout = new CancellationTokenSource(TestLimits.Hang);
     }
 
     [TearDown]
@@ -220,7 +220,50 @@ public sealed class RuntimeComponentManagerTests
 
         await manager.CleanUpAsync(_timeout.Token);
 
-        Assert.That(Directory.GetDirectories(_home), Is.EquivalentTo(new[] { running, other }));
+        Assert.That(Directory.Exists(removed), Is.False);
+        Assert.That((Directory.Exists(running), Directory.Exists(other)), Is.EqualTo((true, true)));
+    }
+
+    [Test]
+    public async Task What_an_extension_left_in_its_own_folder_goes_too()
+    {
+        string extension = Path.Combine(_home, "extensions", "Vendor.WaveTools");
+        string removed = Directory.CreateDirectory(Path.Combine(extension, ".removed-12345678")).FullName;
+        File.WriteAllText(Path.Combine(removed, "library.dll"), "It was loaded then.");
+        string installed = Directory.CreateDirectory(Path.Combine(extension, "wavetool")).FullName;
+        using RuntimeComponentManager manager = Manager();
+
+        await manager.CleanUpAsync(_timeout.Token);
+
+        Assert.That(Directory.GetDirectories(extension), Is.EquivalentTo(new[] { installed }));
+    }
+
+    [Test]
+    public async Task Extension_folders_that_cannot_be_listed_do_not_stop_the_cleanup()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            Assert.Ignore("Needs a folder that this user cannot read.");
+            return;
+        }
+
+        string extensions = Directory.CreateDirectory(Path.Combine(_home, "extensions")).FullName;
+        UnixFileMode mode = File.GetUnixFileMode(extensions);
+        var component = new FakeComponent(Path.Combine(_home, "software"));
+        using RuntimeComponentManager manager = Manager();
+        manager.Register(component);
+
+        File.SetUnixFileMode(extensions, UnixFileMode.None);
+        try
+        {
+            await manager.CleanUpAsync(_timeout.Token);
+        }
+        finally
+        {
+            File.SetUnixFileMode(extensions, mode);
+        }
+
+        Assert.That(component.CleanUps, Is.EqualTo(1));
     }
 
     [Test]

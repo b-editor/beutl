@@ -1,6 +1,7 @@
 <local:PresenterListItemEditor x:Class="Beutl.Editor.Components.PropertyEditors.Views.ObjectRow"
                                xmlns="https://github.com/avaloniaui"
                                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                               xmlns:controls="using:Beutl.Controls"
                                xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                                xmlns:icons="using:FluentIcons.Avalonia.Fluent"
                                xmlns:lang="using:Beutl.Language"
@@ -14,7 +15,7 @@
     <local:PresenterListItemEditor.Styles>
         <!--  An object that is off keeps its row, which can turn it on again.  -->
         <Style Selector="TextBlock.off">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}" />
         </Style>
     </local:PresenterListItemEditor.Styles>
     <StackPanel>
@@ -23,44 +24,14 @@
                           AutomationProperties.Name="{Binding ObjectName.Value}"
                           IsChecked="{Binding IsExpanded.Value}"
                           Theme="{StaticResource PropertyHeadingToggleButton}"
-                          ToolTip.Tip="{Binding HoverInfo.Value}" />
+                          ToolTip.Tip="{Binding #nameText.(ToolTip.Tip)}" />
 
-            <!--  Over the button, which takes the clicks that no part of this wants.  -->
-            <Grid Margin="{StaticResource PropertyHeadingContentMargin}" ColumnDefinitions="Auto,*,Auto,Auto">
-                <TextBlock x:Name="nameText"
-                           VerticalAlignment="Center"
-                           Classes.off="{Binding !IsEnabled.Value}"
-                           IsHitTestVisible="False"
-                           Text="{Binding ObjectName.Value}"
-                           TextTrimming="CharacterEllipsis" />
-
-                <icons:FluentIcon x:Name="inactiveMark"
-                                  Grid.Column="2"
-                                  Margin="8,0,4,0"
-                                  VerticalAlignment="Center"
-                                  AutomationProperties.Name="{Binding InactiveReason.Value, FallbackValue={x:Null}}"
-                                  FontSize="16"
-                                  Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                  Icon="Warning"
-                                  IconVariant="Filled"
-                                  IsVisible="{Binding InactiveReason.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"
-                                  ToolTip.Tip="{Binding InactiveReason.Value, FallbackValue={x:Null}}" />
-
-                <TextBlock x:Name="summaryText"
-                           Grid.Column="1"
-                           Margin="8,0,4,0"
-                           HorizontalAlignment="Right"
-                           VerticalAlignment="Center"
-                           FontSize="12"
-                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                           IsHitTestVisible="False"
-                           Text="{Binding Summary.Value}"
-                           TextTrimming="CharacterEllipsis" />
-
-                <StackPanel Grid.Column="3"
+            <!--  Over the button, which takes the clicks that no part of this wants. The buttons come first, as a name can be cut off.  -->
+            <DockPanel Margin="{StaticResource PropertyHeadingContentMargin}">
+                <StackPanel x:Name="rowButtons"
                             VerticalAlignment="Center"
-                            Orientation="Horizontal"
-                            Spacing="4">
+                            DockPanel.Dock="Right"
+                            Orientation="Horizontal">
                     <Button x:Name="selectButton"
                             Padding="0"
                             AutomationProperties.Name="{x:Static lang:Strings.EditInFrame}"
@@ -108,7 +79,37 @@
                                   IsEnabled="{Binding CanEditProperty.Value}"
                                   Theme="{StaticResource VisibilityToggleButtonStyle}" />
                 </StackPanel>
-            </Grid>
+
+                <icons:FluentIcon x:Name="inactiveMark"
+                                  Margin="8,0,4,0"
+                                  VerticalAlignment="Center"
+                                  AutomationProperties.Name="{Binding InactiveReason.Value, FallbackValue={x:Null}}"
+                                  DockPanel.Dock="Right"
+                                  FontSize="16"
+                                  Foreground="{DynamicResource WarningBrush}"
+                                  Icon="Warning"
+                                  IconVariant="Filled"
+                                  IsVisible="{Binding InactiveReason.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}, FallbackValue=False}"
+                                  ToolTip.Tip="{Binding InactiveReason.Value, FallbackValue={x:Null}}" />
+
+                <controls:TrimmedTextBlock x:Name="nameText"
+                                           VerticalAlignment="Center"
+                                           Classes.off="{Binding !IsEnabled.Value}"
+                                           Description="{Binding HoverInfo.Value}"
+                                           DockPanel.Dock="Left"
+                                           IsHitTestVisible="False"
+                                           Text="{Binding ObjectName.Value}" />
+
+                <TextBlock x:Name="summaryText"
+                           Margin="8,0,4,0"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextFaintBrush}"
+                           IsHitTestVisible="False"
+                           Text="{Binding Summary.Value}"
+                           TextTrimming="CharacterEllipsis" />
+            </DockPanel>
 
             <local:FilterEffectComparisonHeader x:Name="comparisonHeader"
                                                 Margin="40,0,0,0"

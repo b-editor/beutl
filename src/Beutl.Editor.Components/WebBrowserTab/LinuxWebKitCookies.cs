@@ -86,7 +86,7 @@ internal static partial class LinuxWebKitCookies
     [SupportedOSPlatform("linux")]
     private static async Task PersistCookiesAsync(IPlatformHandle handle)
     {
-        string path = Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "browser", "WebKit", "cookies.sqlite");
+        string path = Path.Combine(HomeLayout.GetPath(HomeLayout.Browser), "WebKit", "cookies.sqlite");
         try
         {
             // The store holds the user's sign-ins. Like a browser profile, only the user may enter its folder,

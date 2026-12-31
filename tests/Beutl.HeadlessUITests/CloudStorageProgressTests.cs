@@ -52,7 +52,7 @@ public sealed class CloudStorageProgressTests
             var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(stream) };
             response.Content.Headers.ContentLength = 8;
             scope.Handler.Requests[1].Completion.SetResult(response);
-            await stream.SecondReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await stream.SecondReadStarted.Task.WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Render();
             var ring = itemView.GetVisualDescendants().OfType<ProgressRing>().Single(control => control.IsEffectivelyVisible);
             Assert.That(ring.IsIndeterminate, Is.False);
@@ -100,7 +100,7 @@ public sealed class CloudStorageProgressTests
             var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(stream) };
             response.Content.Headers.ContentLength = 8;
             scope.Handler.Requests[1].Completion.SetResult(response);
-            await stream.SecondReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await stream.SecondReadStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.That(target.Activity.Progress.Value, Is.EqualTo(50));
             if (outcome == "cancel") vm.CancelTransfer.Execute();
             if (outcome == "signout") SignIn(scope.Clients, null);
@@ -126,7 +126,7 @@ public sealed class CloudStorageProgressTests
         var operation = vm.DownloadAsync(vm.CaptureActionContext([item])!, destination, CancellationToken.None);
         await WaitFor(() => scope.Handler.Requests.Count == 2);
         scope.Handler.Requests[1].Completion.SetResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(stream) });
-        await stream.SecondReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await stream.SecondReadStarted.Task.WaitAsync(TestLimits.Hang);
         Assert.That(item.Activity.IsActive.Value, Is.True);
         Assert.That(item.Activity.IsIndeterminate.Value, Is.True);
         stream.Resume.TrySetResult();

@@ -332,7 +332,7 @@ public sealed class ExportCompositorParityTests
             {
                 foreach (DrawableGroup.Resource group in resources.OfType<DrawableGroup.Resource>())
                 {
-                    if (group.Children.Count > 0) fed.Add(group.GetOriginal());
+                    if (group.Children.Count > 0) fed.Add(group.RequireOriginal());
                 }
             },
         };

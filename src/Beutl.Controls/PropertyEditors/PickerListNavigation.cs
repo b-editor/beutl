@@ -39,28 +39,44 @@ internal static class PickerListNavigation
         }
     }
 
-    // Left and Right move to the previous and next tile, Up and Down a row of `columns` tiles.
-    public static void MoveSelectionInGrid(ListBox listBox, KeyEventArgs e, int columns)
+    // Moves by tile and by row through the items of a PickerItemsPanel.
+    public static void MoveSelectionInGrid(ListBox listBox, KeyEventArgs e, int columns, IReadOnlyList<PickerItemGroup>? groups)
     {
-        int step = e.Key switch
-        {
-            Key.Left => -1,
-            Key.Right => 1,
-            Key.Up => -columns,
-            Key.Down => columns,
-            _ => 0,
-        };
-        if (step == 0 || listBox.ItemCount == 0) return;
+        if (e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down) || listBox.ItemCount == 0) return;
 
-        int current = listBox.SelectedIndex;
-        int next = current < 0 ? 0 : current + step;
-        // A row up from the first row, or down from the last, stays where it is.
-        if (next < 0 || next >= listBox.ItemCount)
-            next = Math.Abs(step) > 1 ? Math.Max(current, 0) : Math.Clamp(next, 0, listBox.ItemCount - 1);
-
-        listBox.SelectedIndex = next;
+        listBox.SelectedIndex = GetNextInGrid(e.Key, listBox.SelectedIndex, listBox.ItemCount, columns, groups);
         ScrollSelectedIntoView(listBox);
         e.Handled = true;
+    }
+
+    // The item that an arrow key goes to from the one at current. Each group starts a row of its own, and a row that is too
+    // short for the column has its last item instead.
+    internal static int GetNextInGrid(Key key, int current, int count, int columns, IReadOnlyList<PickerItemGroup>? groups)
+    {
+        if (current < 0) return 0;
+        if (key == Key.Left) return Math.Max(current - 1, 0);
+        if (key == Key.Right) return Math.Min(current + 1, count - 1);
+
+        (int start, int end) = GetGroup(current);
+        int column = (current - start) % columns;
+        int rowStart = current - column;
+        if (key == Key.Down)
+        {
+            if (rowStart + columns < end)
+                return Math.Min(current + columns, end - 1);
+
+            return end < count ? Math.Min(end + column, GetGroup(end).End - 1) : current;
+        }
+
+        if (rowStart > start) return current - columns;
+        if (start == 0) return current;
+
+        int above = GetGroup(start - 1).Start;
+        int lastRowStart = above + ((start - 1 - above) / columns * columns);
+        return Math.Min(lastRowStart + column, start - 1);
+
+        (int Start, int End) GetGroup(int index)
+            => groups?.FirstOrDefault(group => index < group.End) is { } group ? (group.Start, group.End) : (0, count);
     }
 
     // Only a click or Enter confirms an item, so the arrow keys move just the highlight; a focused item would take Enter first.
@@ -68,7 +84,7 @@ internal static class PickerListNavigation
     {
         listBox.Tapped += (_, e) =>
         {
-            if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: { } item })
+            if (FindTappedItem(e) is { } item)
                 confirm(item);
         };
         listBox.AddHandler(InputElement.KeyDownEvent, (_, e) =>
@@ -81,20 +97,23 @@ internal static class PickerListNavigation
         }, RoutingStrategies.Tunnel);
     }
 
-    public static void FocusList(ListBox? target)
+    // The item that a click was on, unless it was for a button in the item.
+    public static object? FindTappedItem(TappedEventArgs e)
     {
-        if (target is null) return;
-        if (target.SelectedIndex < 0 && target.ItemCount > 0)
-            target.SelectedIndex = 0;
+        for (var visual = e.Source as Visual; visual != null; visual = visual.GetVisualParent())
+        {
+            if (visual is Button) return null;
+            if (visual is ListBoxItem item) return item.DataContext;
+        }
 
-        target.Focus();
+        return null;
     }
 
     private static void ScrollSelectedIntoView(ListBox listBox)
     {
-        if (listBox.SelectedItem is { } item)
+        if (listBox.SelectedIndex >= 0)
         {
-            listBox.ScrollIntoView(item);
+            listBox.ScrollIntoView(listBox.SelectedIndex);
         }
     }
 }

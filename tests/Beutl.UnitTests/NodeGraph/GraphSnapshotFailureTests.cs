@@ -205,7 +205,7 @@ public sealed class GraphSnapshotFailureTests
         original.UninitializeCallback = () =>
         {
             cleanupEntered.SetResult();
-            if (!releaseCleanup.Wait(TimeSpan.FromSeconds(10)))
+            if (!releaseCleanup.Wait(TestLimits.Hang))
                 throw new TimeoutException("The test did not release graph cleanup.");
         };
         Task owner = Task.Run(() =>
@@ -220,7 +220,7 @@ public sealed class GraphSnapshotFailureTests
         });
         try
         {
-            await cleanupEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await cleanupEntered.Task.WaitAsync(TestLimits.Hang);
             Exception? failure = competingDispose
                 ? Assert.Catch(snapshot.Dispose)
                 : Assert.Catch(() => snapshot.Build(competingModel, CompositionContext.Default));
@@ -234,7 +234,7 @@ public sealed class GraphSnapshotFailureTests
         finally
         {
             releaseCleanup.Set();
-            await owner.WaitAsync(TimeSpan.FromSeconds(5));
+            await owner.WaitAsync(TestLimits.Hang);
         }
 
         Assert.That(original.CreatedResources.Single().UninitializeCount, Is.EqualTo(1));

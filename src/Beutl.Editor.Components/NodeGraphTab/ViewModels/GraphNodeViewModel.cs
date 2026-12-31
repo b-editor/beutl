@@ -8,6 +8,7 @@ using Avalonia.Media.Immutable;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.NodeGraphTab.Views;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Effects;
@@ -228,8 +229,6 @@ public sealed class GraphNodeViewModel : IDisposable, IJsonSerializable, IProper
         // Node presentation also applies to properties that cannot expose an input port.
         // Normal property-panel minimum widths would clip indented node editors.
         editor.MinWidth = 0;
-        if (editor is Beutl.Controls.PropertyEditors.PropertyEditor propertyEditor)
-            propertyEditor.EditorStyle = Beutl.Controls.PropertyEditors.PropertyEditorStyle.Compact;
 
         if (root == null || path == null || path.Count == 0
             || context is not IServiceProvider services
@@ -239,7 +238,13 @@ public sealed class GraphNodeViewModel : IDisposable, IJsonSerializable, IProper
             p.Model is INestedInputPort nested && nested.RootMember.Id == root.Id.Value
             && nested.PropertyPath.SequenceEqual(path)
             && ReferenceEquals(nested.Property?.GetEngineProperty(), property));
-        if (port == null) return editor;
+        if (port == null)
+        {
+            // The element panel hides it as well while it has nothing to edit.
+            if (context is IOptionalEditor optional) editor[!Visual.IsVisibleProperty] = optional.HasContent.ToBinding();
+            return editor;
+        }
+
         editor.DataContext = context;
         return new NodePortView { ProvidedEditor = editor, DataContext = port };
     }
@@ -402,6 +407,7 @@ public sealed class GraphNodeViewModel : IDisposable, IJsonSerializable, IProper
     public object? GetService(Type serviceType)
     {
         if (serviceType == typeof(IPropertyEditorControlHost)) return this;
+        if (serviceType == typeof(PropertyEditorSurface)) return PropertyEditorSurface.NodeObject;
         if (serviceType == typeof(GraphNode))
         {
             return GraphNode;

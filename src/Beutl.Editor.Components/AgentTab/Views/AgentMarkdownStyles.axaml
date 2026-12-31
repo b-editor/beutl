@@ -3,17 +3,28 @@
         xmlns:icons="using:FluentIcons.Avalonia.Fluent"
         xmlns:lang="using:Beutl.Language"
         xmlns:md="using:LiveMarkdown.Avalonia"
+        xmlns:sty="using:FluentAvalonia.Styling"
         xmlns:views="using:Beutl.Editor.Components.AgentTab.Views">
     <Styles.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://LiveMarkdown.Avalonia/Defaults.axaml" />
+                <!--  Merged, so that the high contrast dictionary below wins over them.  -->
+                <ResourceDictionary>
+                    <SolidColorBrush x:Key="ForegroundColor" Color="{DynamicResource TextFillColorPrimary}" />
+                    <SolidColorBrush x:Key="CodeInlineColor" Color="{DynamicResource TextFillColorPrimary}" />
+                </ResourceDictionary>
             </ResourceDictionary.MergedDictionaries>
-            <SolidColorBrush x:Key="ForegroundColor" Color="{DynamicResource TextFillColorPrimary}" />
+            <ResourceDictionary.ThemeDictionaries>
+                <!--  Only FluentAvalonia's brushes have the colors of high contrast; its TextFillColor* colors are red there.  -->
+                <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+                    <StaticResource x:Key="ForegroundColor" ResourceKey="TextPrimaryBrush" />
+                    <StaticResource x:Key="CodeInlineColor" ResourceKey="TextPrimaryBrush" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
             <SolidColorBrush x:Key="BorderColor" Color="{DynamicResource DividerStrokeColorDefault}" />
             <SolidColorBrush x:Key="CardBackgroundColor" Color="{DynamicResource ControlFillColorDefault}" />
             <SolidColorBrush x:Key="SecondaryCardBackgroundColor" Color="{DynamicResource ControlFillColorDefault}" />
-            <SolidColorBrush x:Key="CodeInlineColor" Color="{DynamicResource TextFillColorPrimary}" />
             <SolidColorBrush x:Key="QuoteBorderColor" Color="{DynamicResource ControlStrokeColorDefault}" />
         </ResourceDictionary>
     </Styles.Resources>
@@ -21,24 +32,24 @@
     <StyleInclude Source="avares://LiveMarkdown.Avalonia/Styles.axaml" />
     <Style Selector="md|MarkdownTextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource BeutlUIFontFamily}" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="LineHeight" Value="23" />
-        <Setter Property="SelectionBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource OnAccentBrush}" />
     </Style>
     <Style Selector="md|CodeBlock md|MarkdownTextBlock">
         <Setter Property="LineHeight" Value="18" />
     </Style>
     <Style Selector="md|MarkdownRenderer md|CodeInline">
-        <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource BlockFillBrush}" />
         <Setter Property="Padding" Value="3,0" />
         <Setter Property="FontFamily" Value="{x:Static views:AgentComposerTypography.CodeFontFamily}" />
     </Style>
     <Style Selector="md|MarkdownRenderer md|Link, md|MarkdownRenderer md|Link:clicked">
-        <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
     </Style>
     <Style Selector="md|MarkdownRenderer md|MarkdownTable">
-        <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource LineDividerBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="6" />
         <Setter Property="Margin" Value="0" />
@@ -97,11 +108,11 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Border CornerRadius="7" BorderThickness="1" ClipToBounds="True"
-                        Background="{DynamicResource ControlAltFillColorSecondaryBrush}"
-                        BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                        Background="{DynamicResource BlockFillBrush}"
+                        BorderBrush="{DynamicResource LineDividerBrush}">
                     <Grid RowDefinitions="Auto,*">
                         <Border Padding="8,2,4,2" BorderThickness="0,0,0,1"
-                                BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                BorderBrush="{DynamicResource LineDividerBrush}">
                             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2">
                                 <TextBlock x:Name="PART_LanguageTextBlock" Text="{TemplateBinding Language}"
                                            Classes="agent-caption" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />

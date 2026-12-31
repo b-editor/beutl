@@ -1,23 +1,26 @@
-﻿using System.Collections.ObjectModel;
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using Beutl.Configuration;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
 using Beutl.Editor.Components.LibraryThumbnails;
 using Beutl.Editor.Services;
 using Beutl.Editor.Services.LibraryThumbnails;
+using Beutl.Graphics.Effects;
+using Beutl.Graphics.Transitions;
 using Beutl.Media.Decoding;
 using Beutl.Services;
 using DynamicData;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
+using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<LibraryItem>, ILibraryItemPickerViewModel
 {
-    private const string PinnedItemsKey = "LibraryService.PinnedItems";
+    internal const string PinnedItemsKey = "LibraryService.PinnedItems";
     internal const string ShowTilesKey = "LibraryItemPicker.ShowTiles";
     private static readonly TimeSpan s_searchDelay = TimeSpan.FromMilliseconds(100);
 
@@ -25,13 +28,12 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
     private readonly string _format;
     private readonly Type _baseType;
     private readonly Task<PinnableLibraryItem[]> _itemsTask;
-    private readonly Dictionary<LibraryItem, LibraryEffectCategory?> _effectCategories = [];
-    private readonly List<LibraryCategoryKey> _categoryKeys = [];
-    private readonly ObservableCollection<string> _categories = [];
+    private readonly Dictionary<LibraryItem, PickerSection> _sections = [];
+    // For what has no category, such as the types that are only listed among all.
+    private readonly PickerSection _otherSection = new(int.MaxValue, Strings.Others);
     private Task<PinnableLibraryItem[]>? _allItemsTask;
     private PinnableLibraryItem[] _allReferenceItems = [];
     private int _catalogVersion;
-    private bool _updatingCategories;
     private string? _appliedReferenceSearchText;
 
     // `thumbnailContent` captures what the tiles show each type on: the object or edge the picked type is added to.
@@ -53,32 +55,29 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
     internal SelectLibraryItemDialogViewModel(SceneRenderServices renderServices, LibraryService libraryService, string format,
         Type baseType, Task<PinnableLibraryItem[]>? itemsTask, Task<PinnableLibraryItem[]>? allItemsTask,
         Func<CancellationToken, Task<LibraryThumbnailSubject?>>? thumbnailContent)
-        // A name whose type is not loaded here, such as one of an extension that is not installed, stays in the list
-        // as it is: settings sync (#5190) shares the list, and dropping the name would unpin the item everywhere.
-        : base(PinnedItemsKey, s_searchDelay, static name => TypeFormat.ToType(name) is { } type ? TypeFormat.ToString(type) : name)
+        : base(PinnedItemsKey, s_searchDelay, NormalizePinName)
     {
         _libraryService = libraryService;
         _format = format;
         _baseType = baseType;
         _allItemsTask = allItemsTask;
         HasThumbnails = LibraryThumbnailRenderer.HasThumbnails(baseType);
-        Thumbnails = HasThumbnails ? new LibraryThumbnailSet(renderServices, thumbnailContent) : null;
+        HasPictures = HasThumbnails || libraryService.GetTypesFromFormat(format).Any(LibraryThumbnailRenderer.CanRender);
+        Thumbnails = HasPictures ? new LibraryThumbnailSet(renderServices, thumbnailContent) : null;
         ShowTiles.Value = Preferences.Default.Get(ShowTilesKey, true);
         ShowTiles.Skip(1).Subscribe(value => Preferences.Default.Set(ShowTilesKey, value));
-        _effectCategories = LibraryEffectCategories.Collect(libraryService.Items, format);
-        LibraryEffectCategory[] categories = _effectCategories.Values.OfType<LibraryEffectCategory>()
-            .DistinctBy(category => category.Key).ToArray();
-        if (categories.Length > 0)
+        var sections = new Dictionary<LibraryCategoryKey, PickerSection>();
+        foreach ((LibraryItem item, LibraryEffectCategory? category) in LibraryEffectCategories.Collect(libraryService.Items, format))
         {
-            _categories = [Strings.AllEffectCategories, .. categories.Select(category => category.Title)];
-            _categoryKeys.AddRange(categories.Select(category => category.Key));
-            if (_effectCategories.ContainsValue(null))
+            if (category == null) continue;
+
+            if (!sections.TryGetValue(category.Key, out PickerSection? section))
             {
-                _categoryKeys.Add(default);
-                _categories.Add(Strings.Others);
+                section = new PickerSection(sections.Count, category.Title, category.Description);
+                sections.Add(category.Key, section);
             }
 
-            SelectedCategoryIndex.Skip(1).Where(_ => !_updatingCategories).Subscribe(_ => RefreshCatalog());
+            _sections.Add(item, section);
         }
 
         IReadOnlyList<LibraryItem> registered = _libraryService.GetItemsFromFormat(_format);
@@ -117,15 +116,20 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
         InitializeReferences(targets);
     }
 
+    // A name whose type is not loaded here, such as one of an extension that is not installed, stays in the list as it is:
+    // settings sync (#5190) shares the list, and dropping the name would unpin the item everywhere.
+    internal static string NormalizePinName(string name)
+        => TypeFormat.ToType(name) is { } type ? TypeFormat.ToString(type) : name;
+
+    public bool HasPictures { get; }
+
     // Whether the listed types have moving thumbnails, which the picker can show as tiles.
     public bool HasThumbnails { get; }
 
     // Whether the picker shows the items as tiles, remembered across pickers.
     public ReactiveProperty<bool> ShowTiles { get; } = new();
 
-    public IReadOnlyList<string> Categories => _categories;
-
-    public ReactiveProperty<int> SelectedCategoryIndex { get; } = new();
+    public bool HasSections => _sections.Count > 0;
 
     public ReactiveProperty<bool> ShowAll { get; } = new();
 
@@ -273,14 +277,27 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
             SingleTypeLibraryItem { Id: { } id } => id,
             _ => type == null ? null : TypeFormat.ToString(type),
         };
+        Icon? icon = HasPictures && type != null ? LibraryEntryLooks.FindIcon(type) : null;
+        IAnimatedThumbnailSource? thumbnail = icon == null && type != null ? Thumbnails?.GetSource(libraryItem, type) : null;
+        if (HasPictures && type != null && thumbnail == null)
+            icon ??= LibraryEntryLooks.GetDefaultIcon(GetKind(type), type);
+
         return new SearchablePickerEntry<LibraryItem>(
             libraryItem, item.DisplayName, pinName, libraryItem, item.Description)
         {
-            Thumbnail = type == null ? null : Thumbnails?.GetSource(libraryItem, type),
+            Section = HasSections ? _sections.GetValueOrDefault(libraryItem, _otherSection) : null,
+            Thumbnail = thumbnail,
+            Icon = icon,
         };
     }
 
-    // The tiles' thumbnails, while the picker is open.
+    private static LibraryKind GetKind(Type type)
+    {
+        if (type.IsAssignableTo(typeof(FilterEffect))) return LibraryKind.Effects;
+        return type.IsAssignableTo(typeof(ClipTransition)) ? LibraryKind.Transitions : LibraryKind.Elements;
+    }
+
+    // The pictures of the items, while the picker is open.
     internal LibraryThumbnailSet? Thumbnails { get; }
 
     // Frees the thumbnails once the picker has closed.
@@ -309,55 +326,8 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
         var items = ShowAll.Value ? await LoadAllItems() : await _itemsTask;
         if (version != Volatile.Read(ref _catalogVersion)) return;
 
-        UpdateOtherCategory(items);
-
-        IEnumerable<PinnableLibraryItem> matchingItems = items;
-        int categoryIndex = SelectedCategoryIndex.Value;
-        if (categoryIndex > 0 && categoryIndex < Categories.Count)
-        {
-            LibraryCategoryKey category = _categoryKeys[categoryIndex - 1];
-            matchingItems = matchingItems.Where(item => GetEffectCategoryKey(item) == category);
-        }
-
         // Apply the latest search text, including input received while the catalog was loading.
-        SetEntries(matchingItems.Select(CreateEntry));
-    }
-
-    private LibraryCategoryKey GetEffectCategoryKey(PinnableLibraryItem item)
-        => _effectCategories.GetValueOrDefault((LibraryItem)item.UserData)?.Key ?? default;
-
-    private void UpdateOtherCategory(PinnableLibraryItem[] items)
-    {
-        if (_categoryKeys.Count == 0)
-            return;
-
-        bool hasOthers = _categoryKeys[^1] == default;
-        bool needsOthers = items.Any(item => GetEffectCategoryKey(item) == default);
-        if (hasOthers == needsOthers)
-            return;
-
-        // The picker can change its selection during this update. The current search reads that selection below.
-        _updatingCategories = true;
-        try
-        {
-            if (needsOthers)
-            {
-                _categoryKeys.Add(default);
-                _categories.Add(Strings.Others);
-            }
-            else
-            {
-                if (SelectedCategoryIndex.Value == _categories.Count - 1)
-                    SelectedCategoryIndex.Value = 0;
-
-                _categoryKeys.RemoveAt(_categoryKeys.Count - 1);
-                _categories.RemoveAt(_categories.Count - 1);
-            }
-        }
-        finally
-        {
-            _updatingCategories = false;
-        }
+        SetEntries(items.Select(CreateEntry));
     }
 
     private void ProcessReferenceSearchText()

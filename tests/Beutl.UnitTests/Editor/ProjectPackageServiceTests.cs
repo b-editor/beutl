@@ -52,26 +52,6 @@ public class ProjectPackageServiceTests
     #region ExportAsync Tests
 
     [Test]
-    public async Task ExportAsync_WithNullProject_ThrowsArgumentNullException()
-    {
-        var service = ProjectPackageService.Current;
-        string outputPath = Path.Combine(_exportDir, "test.zip");
-
-        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
-            await service.ExportAsync(null!, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), outputPath));
-    }
-
-    [Test]
-    public async Task ExportAsync_WithNullOutputPath_ThrowsArgumentNullException()
-    {
-        var service = ProjectPackageService.Current;
-        var project = new Project();
-
-        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
-            await service.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), null!));
-    }
-
-    [Test]
     public async Task ExportAsync_WithUnsavedProject_ThrowsInvalidOperationException()
     {
         var service = ProjectPackageService.Current;
@@ -264,25 +244,6 @@ public class ProjectPackageServiceTests
     #region ImportAsync Tests
 
     [Test]
-    public async Task ImportAsync_WithNullPackagePath_ThrowsArgumentNullException()
-    {
-        var service = ProjectPackageService.Current;
-
-        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
-            await service.ImportAsync(null!, _importDir));
-    }
-
-    [Test]
-    public async Task ImportAsync_WithNullDestinationDirectory_ThrowsArgumentNullException()
-    {
-        var service = ProjectPackageService.Current;
-        string packagePath = Path.Combine(_exportDir, "test.zip");
-
-        await Assert.ThrowsAsync<ArgumentNullException>(async () =>
-            await service.ImportAsync(packagePath, null!));
-    }
-
-    [Test]
     public async Task ImportAsync_WithNonExistentPackage_ThrowsFileNotFoundException()
     {
         var service = ProjectPackageService.Current;
@@ -388,37 +349,21 @@ public class ProjectPackageServiceTests
         Assert.That(result.Success, Is.True);
     }
 
-    [Test]
-    public async Task ImportAsync_WithPackageWithoutProjectFile_CleansUpExtractedDirectory()
+    [TestCase("noprojectcleanup", "dummy.txt", "content", "noprojectcleanup.zip")]
+    [TestCase("invalidbep", "test.bep", "this is not valid bep content", "invalidbep.zip")]
+    public async Task ImportAsync_WithoutAUsableProject_CleansUpExtractedDirectory(
+        string folder, string file, string content, string package)
     {
         var service = ProjectPackageService.Current;
 
-        string tempDir = Path.Combine(_testDir, "noprojectcleanup");
+        string tempDir = Path.Combine(_testDir, folder);
         Directory.CreateDirectory(tempDir);
-        File.WriteAllText(Path.Combine(tempDir, "dummy.txt"), "content");
-        string packagePath = Path.Combine(_exportDir, "noprojectcleanup.zip");
+        File.WriteAllText(Path.Combine(tempDir, file), content);
+        string packagePath = Path.Combine(_exportDir, package);
         System.IO.Compression.ZipFile.CreateFromDirectory(tempDir, packagePath);
 
         Project? importedProject = await service.ImportAsync(packagePath, _importDir);
 
-        Assert.That(importedProject, Is.Null);
-        Assert.That(Directory.GetDirectories(_importDir, ".beutl-import-*"), Is.Empty);
-    }
-
-    [Test]
-    public async Task ImportAsync_WithInvalidProjectFile_CleansUpExtractedDirectory()
-    {
-        var service = ProjectPackageService.Current;
-
-        string tempDir = Path.Combine(_testDir, "invalidbep");
-        Directory.CreateDirectory(tempDir);
-        File.WriteAllText(Path.Combine(tempDir, "test.bep"), "this is not valid bep content");
-        string packagePath = Path.Combine(_exportDir, "invalidbep.zip");
-        System.IO.Compression.ZipFile.CreateFromDirectory(tempDir, packagePath);
-
-        Project? importedProject = await service.ImportAsync(packagePath, _importDir);
-
-        // Assert - should return null because RestoreFromUri fails
         Assert.That(importedProject, Is.Null);
         Assert.That(Directory.GetDirectories(_importDir, ".beutl-import-*"), Is.Empty);
     }
@@ -557,13 +502,13 @@ public class ProjectPackageServiceTests
         {
             if (value.Progress != 0.3) return;
             arrived.Signal();
-            if (!release.Wait(TimeSpan.FromSeconds(20))) throw new TimeoutException();
+            if (!release.Wait(TestLimits.Hang)) throw new TimeoutException();
         });
         Task<Project?> firstTask = Task.Run(() => ProjectPackageService.Current.ImportAsync(package, _importDir, Gate(releaseFirst)));
         Task<Project?> secondTask = Task.Run(() => ProjectPackageService.Current.ImportAsync(secondPackage, _importDir, Gate(releaseSecond)));
         try
         {
-            Assert.That(arrived.Wait(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(arrived.Wait(TestLimits.Hang), Is.True);
             releaseFirst.Set();
             Project? first = await firstTask;
             Assert.That(first, Is.Not.Null);

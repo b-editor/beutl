@@ -10,6 +10,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Agents;
+using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab.GenerativeUi;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
@@ -55,7 +56,7 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
     private IDisposable? _heightInputs;
     // Collapsing a turn or a tool group hides an ancestor; Avalonia does not tell a control that it went out of sight.
     private IDisposable? _ancestorVisibility;
-    private RenderTargetBitmap? _snapshot;
+    private Bitmap? _snapshot;
     private TextBlock? _caption;
     private TextBlock? _message;
     private Button? _jump;
@@ -417,20 +418,13 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard
         try
         {
             double scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-            var bitmap = new RenderTargetBitmap(
+            using var bitmap = new RenderTargetBitmap(
                 new PixelSize((int)Math.Ceiling(bounds.Width * scale), (int)Math.Ceiling(bounds.Height * scale)),
                 new Vector(96 * scale, 96 * scale));
-            try
-            {
-                bitmap.Render(view);
-            }
-            catch
-            {
-                bitmap.Dispose();
-                throw;
-            }
+            bitmap.Render(view);
+            var snapshot = bitmap.ToImmutableBitmap();
             DisposeSnapshot();
-            _snapshot = bitmap;
+            _snapshot = snapshot;
         }
         catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
         {

@@ -555,7 +555,8 @@ public class MultiElementPropertyTests
             window.Show();
             HeadlessTestHelpers.Render(3);
             RevealHost banner = Banner(view);
-            var list = view.FindControl<DrillDownPanel>("pages")!;
+            // It shares its place with the settings of the scene.
+            var list = view.FindControl<DrillDownPanel>("pages")!.GetVisualParent<Panel>()!;
             Assert.That(banner.IsOpen, Is.False);
             using var clock = new FrameClock(window);
 

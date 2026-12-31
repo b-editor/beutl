@@ -13,7 +13,7 @@
 # FileFormat.Floor, the oldest Beutl that reads what this build writes. A pull request that raises it shows
 # here beside the names it changes.
 
-2.0.0-preview.22
+2.0.0-preview.25
 
 ## Assemblies
 # The assemblies built from src/ that this manifest reads. FormatManifest.SkippedProjects says why the
@@ -60,7 +60,7 @@ Beutl.Utilities
   abstract
 [Beutl.Configuration]:EditorConfig
   sealed
-  keys: AutoAdjustSceneDuration, AutoUnloadIdleProject, ClampResizeToOriginalLength, DefaultProjectDirectory, DisplayPeakLuminance, EnablePointerLockInProperty, FrameCacheColorType, FrameCacheMaxSize, FrameCacheScale, IdleUnloadTimeoutMinutes, IsFrameCacheEnabled, IsNodeCacheEnabled, IsOnionSkinEnabled, IsPreviewCheckerboardEnabled, IsPreviewGuideEnabled, IsRippleEnabled, IsTimelineSnapEnabled, IsViewport3DSnapEnabled, LastMediaDirectory, LibraryTabDisplayModes, NodeCacheMaxPixels, NodeCacheMinPixels, OnionSkinNextCount, OnionSkinNextOpacity, OnionSkinPrevCount, OnionSkinPrevOpacity, PreviewGuideAspectRatios, PreviewGuideColor, PreviewGuideGridColumns, PreviewGuideGridRows, PreviewGuideKinds, PreviewGuideOpacity, PreviewSourceMode, SeekOnTimelineClick, SharedMediaFolders, ShowTimelineThumbnailsByDefault, SwapTimelineScrollDirection, TimeDisplayFormat, TimelineAutoScrollMode, TimelineLayerSize, ToneMappingExposure, ToneMappingMode, UseHdrPreview, Viewport3DRotateSnapStep, Viewport3DScaleSnapStep, Viewport3DTranslateSnapStep
+  keys: AutoAdjustSceneDuration, AutoUnloadIdleProject, ClampResizeToOriginalLength, DefaultProjectDirectory, DisplayPeakLuminance, EnablePointerLockInProperty, FileDoubleClickAction, FrameCacheColorType, FrameCacheMaxSize, FrameCacheScale, IdleUnloadTimeoutMinutes, IsFrameCacheEnabled, IsNodeCacheEnabled, IsOnionSkinEnabled, IsPreviewCheckerboardEnabled, IsPreviewGuideEnabled, IsRippleEnabled, IsTimelineSnapEnabled, IsViewport3DSnapEnabled, LastMediaDirectory, LibraryTabDisplayModes, NodeCacheMaxPixels, NodeCacheMinPixels, OnionSkinNextCount, OnionSkinNextOpacity, OnionSkinPrevCount, OnionSkinPrevOpacity, PreviewGuideAspectRatios, PreviewGuideColor, PreviewGuideGridColumns, PreviewGuideGridRows, PreviewGuideKinds, PreviewGuideOpacity, PreviewSourceMode, SeekOnTimelineClick, SharedMediaFolders, ShowMotionPath, ShowPreviewBar, ShowTimelineThumbnailsByDefault, SwapTimelineScrollDirection, TimeDisplayFormat, TimelineAutoScrollMode, TimelineLayerSize, ToneMappingExposure, ToneMappingMode, UseHdrPreview, Viewport3DRotateSnapStep, Viewport3DScaleSnapStep, Viewport3DTranslateSnapStep
 [Beutl.Configuration]:ExtensionConfig
   sealed
   keys: DecoderPriority, EditorExtensions
@@ -90,7 +90,7 @@ Beutl.Utilities
   keys: AutoCommitOnClose, AutoCommitOnSave, EnableForNewProjects, GitExecutablePath, LargeMediaWarningThresholdMb, UseLfsWhenAvailable
 [Beutl.Configuration]:ViewConfig
   sealed
-  keys: AppIcon, CustomAccentColor, IsProjectListExpanded, IsWindowMaximized, LastOpenedProjectFile, LastProjectTemplate, PinnedToolTabs, ProjectListOrder, ProjectListWidth, RecentFiles, RecentProjects, RecentProjectsLayout, ReduceMotion, Theme, UICulture, UseCustomAccentColor, UseNativeContextMenus, WindowProjectFiles
+  keys: AppIcon, CustomAccentColor, IsProjectListExpanded, IsWindowMaximized, LastOpenedProjectFile, LastProjectTemplate, PinnedToolTabs, ProjectListOrder, ProjectListWidth, RecentCommands, RecentFiles, RecentProjects, RecentProjectsLayout, ReduceMotion, Theme, UICulture, UseCustomAccentColor, UseNativeContextMenus, WindowProjectFiles
 [Beutl.Core]Beutl:BeutlApplication
   unsealed
   keys: ActiveProject, Id, Name, Projects
@@ -106,8 +106,14 @@ Beutl.Utilities
 [Beutl.Editor.Components].ElementPropertyTab.ViewModels:MultiElementEditSession:MultiEditRoot
   sealed
   keys: (no public parameterless constructor)
+[Beutl.Editor].Services.LibraryThumbnails:SampleMusic
+  sealed
+  keys: Animations, CenterLevel, Duration, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Speed, Start, SurroundPan, ZIndex
 [Beutl.Editor].Services:ObjectRegenerator:ListWrapper<T>
   sealed
+[Beutl.Editor].Services:PlacedSceneInput:CopyRoot
+  sealed
+  keys: (no public parameterless constructor)
 [Beutl.Editor]:VirtualProjectRoot
   sealed
   keys: Id, Name
@@ -197,6 +203,9 @@ Beutl.Utilities
   sealed
   keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media:CornerRadius>
+  sealed
+  keys: Easing, Id, KeyTime, Name, Value
+[Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media:FontWeight>
   sealed
   keys: Easing, Id, KeyTime, Name, Value
 [Beutl.Engine]Beutl.Animation:KeyFrame<[Beutl.Engine]Beutl.Media:GradientSpreadMethod>
@@ -303,6 +312,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media:CornerRadius>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
+[Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media:FontWeight>
+  unsealed
+  keys: Id, KeyFrames, Name, UseGlobalClock
 [Beutl.Engine]Beutl.Animation:KeyFrameAnimation<[Beutl.Engine]Beutl.Media:GradientSpreadMethod>
   unsealed
   keys: Id, KeyFrames, Name, UseGlobalClock
@@ -377,6 +389,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Audio.Effects:ResamplingEffect
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Method, Name
+[Beutl.Engine]Beutl.Audio.Effects:ReverbEffect
+  sealed
+  keys: Animations, Damping, Decay, Expressions, Id, IsEnabled, Mix, Name, PreDelay, Size
 [Beutl.Engine]Beutl.Audio.Effects:RingModulatorEffect
   sealed
   keys: Animations, Expressions, Frequency, Id, IsEnabled, Mix, Name
@@ -448,6 +463,9 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics.AudioVisualizers:WaveformShape
   abstract
+[Beutl.Engine]Beutl.Graphics.Effects:BackgroundRemoval
+  sealed
+  keys: Accuracy, Animations, Expansion, Expressions, Feather, Id, Invert, IsEnabled, Name, Picks, ReduceFlicker, Subjects
 [Beutl.Engine]Beutl.Graphics.Effects:BlendEffect
   sealed
   keys: Animations, BlendMode, Brush, Expressions, Id, IsEnabled, Name
@@ -681,7 +699,7 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics.Shapes:TextBlock
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, Fill, FilterEffect, FontFamily, FontStyle, FontWeight, Id, IsEnabled, Name, Opacity, Pen, Size, Spacing, SplitByCharacters, Text, TextAlignment, Transform, TransformOrigin, WritingMode
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, BoxHeight, BoxWidth, Expressions, Fill, FilterEffect, FontFamily, FontFeatures, FontStyle, FontVariations, FontWeight, Id, IsEnabled, LetterSpacing, LineSpacing, MaxLines, Name, Opacity, Pen, Size, SplitByCharacters, Text, TextAlignment, Transform, TransformOrigin, Wrapping, WritingMode
 [Beutl.Engine]Beutl.Graphics.Transformation:FallbackTransform
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name
@@ -945,10 +963,10 @@ Beutl.Utilities
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Clear, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:SourceImage
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, FrameFit, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:SourceVideo
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, DeinterlaceFieldOrder, DeinterlaceFrameRateMode, DeinterlaceMethod, DeinterlaceMode, Expressions, FilterEffect, Id, IsEnabled, IsLoop, Name, OffsetPosition, Opacity, Source, Speed, TransferInterpretation, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, DeinterlaceFieldOrder, DeinterlaceFrameRateMode, DeinterlaceMethod, DeinterlaceMode, Expressions, FilterEffect, FrameFit, Id, IsEnabled, IsLoop, Name, OffsetPosition, Opacity, Source, Speed, TransferInterpretation, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:TextScriptParameter
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Value
@@ -1012,6 +1030,9 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Media:FallbackPathSegment
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name
+[Beutl.Engine]Beutl.Media:FontVariation
+  sealed
+  keys: Animations, Axis, Expressions, Id, IsEnabled, Name, Value
 [Beutl.Engine]Beutl.Media:Geometry
   abstract
 [Beutl.Engine]Beutl.Media:GradientBrush
@@ -1498,6 +1519,9 @@ Beutl.Utilities
   keys: Animations, Expressions, Id, IsEnabled, Name
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<T>
   unsealed
+[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Core]Beutl.Collections:ICoreList<[Beutl.Engine]Beutl.Media:FontVariation>>
+  unsealed
+  keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Graphics.Transformation:Transform>
   unsealed
   keys: (no public parameterless constructor)
@@ -1508,6 +1532,9 @@ Beutl.Utilities
   unsealed
   keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:FontFamily>
+  unsealed
+  keys: (no public parameterless constructor)
+[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:FontFeatures>
   unsealed
   keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:FontStyle>
@@ -1525,6 +1552,9 @@ Beutl.Utilities
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:TextAlignment>
   unsealed
   keys: (no public parameterless constructor)
+[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:TextWrapping>
+  unsealed
+  keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[Beutl.Engine]Beutl.Media:WritingMode>
   unsealed
   keys: (no public parameterless constructor)
@@ -1538,6 +1568,9 @@ Beutl.Utilities
   unsealed
   keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[System.Private.CoreLib]System:Boolean>
+  unsealed
+  keys: (no public parameterless constructor)
+[Beutl.NodeGraph]:EnginePropertyBackedInputPort<[System.Private.CoreLib]System:Int32>
   unsealed
   keys: (no public parameterless constructor)
 [Beutl.NodeGraph]:EnginePropertyBackedInputPort<[System.Private.CoreLib]System:Single>
@@ -1730,10 +1763,15 @@ Beutl.Utilities
   keys: BeatOffset, BeatSubdivisions, Bpm, ChannelLayout, Duration, Elements, FrameRate, FrameSize, Groups, Height, Id, Layers, Markers, MasterVolume, Name, SampleRate, Start, Width
 [Beutl.ProjectSystem]:SceneDrawable
   sealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, OffsetPosition, Opacity, ReferencedScene, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, FrameFit, Id, IsEnabled, Name, OffsetPosition, Opacity, ReferencedScene, Transform, TransformOrigin
 [Beutl.ProjectSystem]:SceneInput
   sealed
   keys: Holder, Id, Name, PropertyNames
+[Beutl.ProjectSystem]:SceneInputContent
+  abstract
+[Beutl.ProjectSystem]:SceneInputValue
+  sealed
+  keys: Holder, Id, InputId, Name, PropertyNames
 [Beutl.ProjectSystem]:SceneMarker
   unsealed
   keys: Color, Id, Name, Note, Position, Time
@@ -1769,6 +1807,10 @@ Beutl.Utilities
   NotifyOnly = 0
   WithAppUpdate = 1
   Always = 2
+[Beutl.Configuration]:FileDoubleClickAction
+  numbers
+  AddAtPlayhead = 0
+  OpenWithDefaultApp = 1
 [Beutl.Configuration]:FrameCacheConfigColorType
   numbers
   RGBA = 0
@@ -2277,6 +2319,14 @@ Beutl.Utilities
   Off = 0
   Auto = 1
   On = 2
+[Beutl.Engine]Beutl.Media.Mattes:BackgroundRemovalAccuracy
+  numbers
+  Standard = 0
+  High = 1
+[Beutl.Engine]Beutl.Media.Mattes:BackgroundRemovalSubjects
+  numbers
+  All = 0
+  Picked = 1
 [Beutl.Engine]Beutl.Media:AlignmentX
   numbers
   Left = 0
@@ -2311,6 +2361,11 @@ Beutl.Utilities
   UltraBold = 800
   Black = 900
   UltraBlack = 950
+[Beutl.Engine]Beutl.Media:FrameFit
+  numbers
+  None = 0
+  Fit = 1
+  Fill = 2
 [Beutl.Engine]Beutl.Media:GradientInterpolationSpace
   numbers
   LinearSrgb = 0
@@ -2360,6 +2415,12 @@ Beutl.Utilities
   Start = 0
   Center = 1
   End = 2
+[Beutl.Engine]Beutl.Media:TextWrapping
+  numbers
+  None = 0
+  Wrap = 1
+  ShrinkToBox = 2
+  ShrinkToLines = 3
 [Beutl.Engine]Beutl.Media:TileMode
   numbers
   None = 0
@@ -2664,8 +2725,6 @@ Beutl.Utilities
   id: Beutl.Editor.Components.ProxiesTab.ProxiesTabExtension
 [Beutl.Editor.Components].Scene3DTab:Scene3DTabExtension
   id: Beutl.Editor.Components.Scene3DTab.Scene3DTabExtension
-[Beutl.Editor.Components].SceneSettingsTab:SceneSettingsTabExtension
-  id: Beutl.Editor.Components.SceneSettingsTab.SceneSettingsTabExtension
 [Beutl.Editor.Components].SilenceSplitTab:SilenceSplitTabExtension
   id: Beutl.Editor.Components.SilenceSplitTab.SilenceSplitTabExtension
 [Beutl.Editor.Components].TerminalTab:TerminalTabExtension
@@ -2829,6 +2888,7 @@ timeline.copy
 timeline.cut
 timeline.delete
 timeline.deselectAll
+timeline.deselectEditPoint
 timeline.duplicate
 timeline.exitRazorMode
 timeline.exitRollMode
@@ -2839,6 +2899,7 @@ timeline.fitSelection
 timeline.goToNextGap
 timeline.goToPreviousGap
 timeline.group
+timeline.nextEditPoint
 timeline.nudgeLeftFrame
 timeline.nudgeLeftLarge
 timeline.nudgeLeftSecond
@@ -2846,6 +2907,8 @@ timeline.nudgeRightFrame
 timeline.nudgeRightLarge
 timeline.nudgeRightSecond
 timeline.paste
+timeline.playAroundEditPoint
+timeline.previousEditPoint
 timeline.rename
 timeline.resetZoom
 timeline.saveAsTemplate

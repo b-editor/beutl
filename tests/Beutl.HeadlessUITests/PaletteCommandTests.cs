@@ -9,11 +9,12 @@ using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.DockLayoutTab;
+using Beutl.Editor.Components.ElementPropertyTab;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.HistoryTab;
 using Beutl.Editor.Components.LibraryTab;
 using Beutl.Editor.Components.PreviewSettingsTab;
-using Beutl.Editor.Components.SceneSettingsTab;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Services;
@@ -595,8 +596,8 @@ public class PaletteCommandTests
     {
         EditViewModel editor = await OpenEditorForNewScene("palette-scene-settings");
         Scene scene = editor.Scene;
-        SceneSettingsTabExtension settings = SceneSettingsTabExtension.Instance;
-        Assert.That(settings.DisplayName, Is.EqualTo(Strings.SceneSettings));
+        ElementPropertyTabExtension settings = ElementPropertyTabExtension.Instance;
+        Assert.That(settings.DisplayName, Is.EqualTo(Strings.Properties));
 
         await RunAsync(settings, Execution("sceneSettings.changeSceneSize", editor, new ScriptedInteraction().Input(options =>
         {
@@ -634,7 +635,7 @@ public class PaletteCommandTests
         Rational rate = Rational.Parse(rateText, CultureInfo.InvariantCulture);
         scene.Start.Value = MediaTime.FromFrames(1, rate);
         scene.Duration.Value = MediaTime.FromFrames(301, rate);
-        SceneSettingsTabExtension settings = SceneSettingsTabExtension.Instance;
+        ElementPropertyTabExtension settings = ElementPropertyTabExtension.Instance;
         string typed = TimeSpan.FromTicks(MediaTime.FromFrames(600, rate).ToTicks(MidpointRounding.ToNegativeInfinity)).ToString();
 
         await RunAsync(settings, Execution("sceneSettings.changeSceneStart", editor, new ScriptedInteraction().Input(options => options.Value)));
@@ -660,7 +661,7 @@ public class PaletteCommandTests
         scene.FrameRate.Value = rate;
         var between = new MediaTime(MediaTime.FromFrames(1, rate).Flicks * 997 / 10);
         scene.Start.Value = between;
-        SceneSettingsTabExtension settings = SceneSettingsTabExtension.Instance;
+        ElementPropertyTabExtension settings = ElementPropertyTabExtension.Instance;
 
         await RunAsync(settings, Execution("sceneSettings.changeSceneStart", editor, new ScriptedInteraction().Input(options => options.Value)));
         MediaTime kept = scene.Start.Value;
@@ -682,7 +683,7 @@ public class PaletteCommandTests
     [TestCase("99999999999x1080", 0, 0)]
     public void Scene_size_input_accepts_common_separators(string input, int width, int height)
     {
-        bool parsed = SceneSettingsTabExtension.TryParseSize(input, out PixelSize size);
+        bool parsed = ElementPropertyTabExtension.TryParseSize(input, out PixelSize size);
 
         Assert.That((parsed, size), Is.EqualTo((width > 0, new PixelSize(width, height))));
     }
@@ -820,7 +821,7 @@ public class PaletteCommandTests
         editor.HistoryManager.Clear();
         Assert.That(CanRun(history, Execution("history.jumpToHistory", editor)), Is.False, "Only the initial state.");
 
-        SceneSettingsTabExtension settings = SceneSettingsTabExtension.Instance;
+        ElementPropertyTabExtension settings = ElementPropertyTabExtension.Instance;
         await RunAsync(settings, Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input("00:00:05")));
         await RunAsync(settings, Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input("00:00:06")));
         var interaction = new ScriptedInteraction()
@@ -860,7 +861,7 @@ public class PaletteCommandTests
     public async Task A_cancelled_history_jump_leaves_the_history_alone()
     {
         EditViewModel editor = await OpenEditorForNewScene("palette-history-cancel");
-        SceneSettingsTabExtension settings = SceneSettingsTabExtension.Instance;
+        ElementPropertyTabExtension settings = ElementPropertyTabExtension.Instance;
         await RunAsync(settings, Execution("sceneSettings.changeSceneDuration", editor, new ScriptedInteraction().Input("00:00:05")));
         int current = editor.HistoryManager.CurrentIndex;
         // Cancelled as when the user switches editors after picking, while playback pauses.
@@ -996,7 +997,8 @@ public class PaletteCommandTests
     public async Task Tool_commands_run_from_the_palette_with_their_tab_closed()
     {
         EditViewModel editor = await OpenEditorForNewScene("palette-closed-tab");
-        Assert.That(editor.DockHost.FindToolContext(typeof(SceneSettingsTabExtension)), Is.Null);
+        editor.CloseToolTab(editor.FindToolTab<ElementPropertyTabViewModel>()!);
+        Assert.That(editor.DockHost.FindToolContext(typeof(ElementPropertyTabExtension)), Is.Null);
         CommandPaletteViewModel palette = TestShell.MainViewModel.CommandPalette;
         try
         {
@@ -1016,7 +1018,7 @@ public class PaletteCommandTests
             Assert.Multiple(() =>
             {
                 Assert.That(editor.Scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(9)));
-                Assert.That(editor.DockHost.FindToolContext(typeof(SceneSettingsTabExtension)), Is.Null);
+                Assert.That(editor.DockHost.FindToolContext(typeof(ElementPropertyTabExtension)), Is.Null);
                 Assert.That(palette.IsOpen.Value, Is.False);
             });
         }

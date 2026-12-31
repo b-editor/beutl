@@ -1,0 +1,29 @@
+<UserControl x:Class="Beutl.Editor.Components.PropertyEditors.Views.FontAxesEditor"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:vm="using:Beutl.Editor.Components.PropertyEditors.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="vm:FontAxesEditorViewModel">
+    <StackPanel>
+        <TextBlock x:Name="title"
+                   Margin="8,8,4,4"
+                   Text="{Binding Header}" />
+        <TextBlock x:Name="none"
+                   Margin="8,0,4,4"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   IsVisible="{Binding !HasContent.Value}"
+                   Text="{x:Static lang:StatusStrings.None}" />
+        <ItemsControl x:Name="fields" ItemsSource="{Binding Fields}" />
+        <StackPanel x:Name="others" IsVisible="{Binding ShowsOthers.Value}">
+            <ToggleButton x:Name="othersToggle"
+                          Content="{x:Static lang:GraphicsStrings.FontAxis_Other}"
+                          IsChecked="{Binding IsOthersExpanded.Value}"
+                          Theme="{StaticResource PropertyFieldExpanderToggleButton}" />
+            <ItemsControl x:Name="otherFields"
+                          Margin="0,8,0,0"
+                          IsVisible="False"
+                          ItemsSource="{Binding OtherFields}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -12,9 +12,6 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 // and gives a shape without a stroke one first.
 public sealed partial class PenField : UserControl
 {
-    // Thick enough to be seen on a scene of the usual size.
-    private const float NewThickness = 4;
-
     private Flyout? _settings;
 
     public PenField()
@@ -39,15 +36,7 @@ public sealed partial class PenField : UserControl
     {
         if (ViewModel is not { } viewModel) return;
 
-        if (viewModel.Value.Value is null)
-        {
-            viewModel.SetValue(null, new Pen
-            {
-                Thickness = { Value = NewThickness },
-                Brush = { Value = new SolidColorBrush { Color = { Value = Colors.Black } } },
-            });
-        }
-
+        viewModel.EnsureStroke();
         viewModel.IsExpanded.Value = true;
         viewModel.IsMinorExpanded.Value = true;
         _settings = (Flyout)Resources["Settings"]!;

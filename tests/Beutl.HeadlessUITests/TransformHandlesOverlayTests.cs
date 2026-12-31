@@ -1,6 +1,4 @@
-﻿using System.Reactive.Linq;
-
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -37,7 +35,7 @@ namespace Beutl.HeadlessUITests;
 // boundary outlines, rather than on its layout box.
 [NonParallelizable]
 [TestFixture]
-public class TransformHandlesOverlayTests
+public partial class TransformHandlesOverlayTests
 {
     public enum Content
     {
@@ -54,6 +52,8 @@ public class TransformHandlesOverlayTests
         ScaledAfterTranslate,
         // A box a couple of pixels tall, whose corner handles overlap.
         Thin,
+        // A box whose sides do not meet at a right angle.
+        Skewed,
         // Turned and drawn at twice its size, in the handles' own [Translate, Rotation, Scale] layout.
         ScaledAndTurned,
         // A transform effect applied to its target has no bounds of its own, so its boundary is the whole frame.
@@ -157,7 +157,7 @@ public class TransformHandlesOverlayTests
     [TestCase(Content.TurnedBlurredRect, 0, -30.0, -20.0)]
     [TestCase(Content.ScaledAfterTranslate, 2, 40.0, 24.0)]
     [TestCase(Content.FillsTheFrame, 2, 40.0, 24.0)]
-    public async Task Dragging_a_corner_takes_it_to_the_pointer_and_keeps_the_opposite_corner(
+    public async Task Dragging_a_corner_with_Shift_takes_it_to_the_pointer_and_keeps_the_opposite_corner(
         Content content, int grabbed, double dx, double dy)
     {
         TestGpu.RequireAnyDevice();
@@ -173,9 +173,9 @@ public class TransformHandlesOverlayTests
                 ? TransformHandlesOverlay.HandleKind.TopLeft
                 : TransformHandlesOverlay.HandleKind.BottomRight));
 
-            window.MouseDown(ToWindow(view, window, from), MouseButton.Left);
-            window.MouseMove(ToWindow(view, window, to), RawInputModifiers.LeftMouseButton);
-            window.MouseUp(ToWindow(view, window, to), MouseButton.Left);
+            window.MouseDown(ToWindow(view, window, from), MouseButton.Left, RawInputModifiers.Shift);
+            window.MouseMove(ToWindow(view, window, to), RawInputModifiers.LeftMouseButton | RawInputModifiers.Shift);
+            window.MouseUp(ToWindow(view, window, to), MouseButton.Left, RawInputModifiers.Shift);
             await RenderPreview(editor);
 
             AvaPoint[] after = Corners(overlay);
@@ -280,9 +280,9 @@ public class TransformHandlesOverlayTests
             AvaPoint[] before = Corners(overlay);
             AvaPoint to = before[2] + new Avalonia.Vector(30, 20);
 
-            window.MouseDown(ToWindow(view, window, before[2]), MouseButton.Left);
-            window.MouseMove(ToWindow(view, window, to), RawInputModifiers.LeftMouseButton);
-            window.MouseUp(ToWindow(view, window, to), MouseButton.Left);
+            window.MouseDown(ToWindow(view, window, before[2]), MouseButton.Left, RawInputModifiers.Shift);
+            window.MouseMove(ToWindow(view, window, to), RawInputModifiers.LeftMouseButton | RawInputModifiers.Shift);
+            window.MouseUp(ToWindow(view, window, to), MouseButton.Left, RawInputModifiers.Shift);
             await RenderPreview(editor);
 
             AvaPoint[] after = Corners(overlay);
@@ -377,9 +377,11 @@ public class TransformHandlesOverlayTests
             var playhead = new MediaTime(MediaTime.FromFrames(1, rate).Flicks * 27 / 10);
             clock.Seek(playhead);
             await RenderPreview(editor);
-            window.MouseDown(ToWindow(view, window, from), MouseButton.Left);
-            window.MouseMove(ToWindow(view, window, from + delta), RawInputModifiers.LeftMouseButton);
-            window.MouseUp(ToWindow(view, window, from + delta), MouseButton.Left);
+            // A corner goes where the pointer does only with Shift, which takes a pressed object out of the selection.
+            RawInputModifiers free = corner ? RawInputModifiers.Shift : RawInputModifiers.None;
+            window.MouseDown(ToWindow(view, window, from), MouseButton.Left, free);
+            window.MouseMove(ToWindow(view, window, from + delta), RawInputModifiers.LeftMouseButton | free);
+            window.MouseUp(ToWindow(view, window, from + delta), MouseButton.Left, free);
             Assert.That(clock.CurrentTime.Value, Is.EqualTo(playhead));
 
             // Compare the resulting frame to the exact same frame before the drag.
@@ -556,6 +558,13 @@ public class TransformHandlesOverlayTests
                 canonical.Children.Add(new ScaleTransform(200, 200));
                 return big;
 
+            case Content.Skewed:
+                var skewed = new RectShape();
+                skewed.Width.Value = 100;
+                skewed.Height.Value = 100;
+                ((TransformGroup)skewed.Transform.Value!).Children.Add(new SkewTransform(35, 0));
+                return skewed;
+
             case Content.Thin:
                 var thin = new RectShape();
                 thin.Width.Value = 300;
@@ -600,12 +609,7 @@ public class TransformHandlesOverlayTests
     // Waits for a fresh preview frame, then for the overlay update the frame queues on the UI thread.
     private static async Task RenderPreview(EditViewModel editor)
     {
-        var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using IDisposable subscription = editor.Player.AfterRendered
-            .Take(1)
-            .Subscribe(_ => rendered.TrySetResult());
-        editor.Player.QueuePreviewRender();
-        await rendered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await NewPreviewFrame.RenderAsync(editor.Player);
         HeadlessTestHelpers.Render();
     }
 

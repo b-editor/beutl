@@ -31,7 +31,7 @@ public sealed class MainViewModelShutdownTests
             window.Show();
             window.Close();
             Task closing = GetViewModelDisposeTask(window);
-            await closing.WaitAsync(TimeSpan.FromSeconds(5));
+            await closing.WaitAsync(TestLimits.Hang);
             Assert.That(window.IsVisible, Is.False, "A faulted disposal task must not permanently veto closing.");
         }
         finally
@@ -66,12 +66,12 @@ public sealed class MainViewModelShutdownTests
             window.Show();
             window.Close();
             Task closing = GetViewModelDisposeTask(window);
-            await closing.WaitAsync(TimeSpan.FromSeconds(5));
+            await closing.WaitAsync(TestLimits.Hang);
             Assert.That(window.IsVisible, Is.True);
             Assert.That(viewModel.ProjectService.CurrentProject.Value, Is.Not.Null);
             viewModel.ProjectService.ClosingPreparing -= veto;
             window.Close();
-            await HeadlessTestHelpers.WaitUntilAsync(() => !window.IsVisible, TimeSpan.FromSeconds(10), pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !window.IsVisible, TestLimits.Hang, pump: false);
         }
         finally
         {
@@ -100,11 +100,11 @@ public sealed class MainViewModelShutdownTests
             });
 
         viewModel.Dispose();
-        await installerWaitStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await installerWaitStarted.Task.WaitAsync(TestLimits.Hang);
         Assert.That(handedOff, Is.False);
 
         releaseInstaller.TrySetResult();
-        await viewModel.WaitForDisposalAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await viewModel.WaitForDisposalAsync().WaitAsync(TestLimits.Hang);
 
         Assert.That(handedOff, Is.True);
     }
@@ -118,7 +118,7 @@ public sealed class MainViewModelShutdownTests
             _ => handedOff = true,
             _ => Task.FromException(new InvalidOperationException("wait failed")));
         viewModel.Dispose();
-        await viewModel.WaitForDisposalAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await viewModel.WaitForDisposalAsync().WaitAsync(TestLimits.Hang);
 
         Assert.That(handedOff, Is.True);
     }
@@ -144,7 +144,7 @@ public sealed class MainViewModelShutdownTests
             window.Show();
             window.Close();
             await viewModel.WaitForDisposalAsync();
-            await HeadlessTestHelpers.WaitUntilAsync(() => !window.IsVisible, TimeSpan.FromSeconds(5), pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !window.IsVisible, TestLimits.Hang, pump: false);
 
             Assert.That(handedOffQueue, Is.Not.Null);
             Assert.Throws<ObjectDisposedException>(() =>
@@ -185,8 +185,8 @@ public sealed class MainViewModelShutdownTests
         {
             window.Show();
             window.Close();
-            await viewModel.WaitForDisposalAsync().WaitAsync(TimeSpan.FromSeconds(5));
-            await HeadlessTestHelpers.WaitUntilAsync(() => !window.IsVisible, TimeSpan.FromSeconds(5), pump: false);
+            await viewModel.WaitForDisposalAsync().WaitAsync(TestLimits.Hang);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !window.IsVisible, TestLimits.Hang, pump: false);
 
             Assert.That(viewModel.EditorService.TabItems, Is.Empty);
         }
@@ -229,13 +229,13 @@ public sealed class MainViewModelShutdownTests
         try
         {
             Assert.That(lifetime.TryShutdown(), Is.False, "The first request must be refused while the close drains.");
-            await closeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await closeStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.That(guard.Exits, Is.Zero);
             Assert.That(viewModel.ProjectService.CurrentProject.Value, Is.Not.Null);
 
             // The dispatcher keeps serving callbacks while the close is pending.
             bool pumped = await Dispatcher.UIThread.InvokeAsync(() => true, DispatcherPriority.Input)
-                .GetTask().WaitAsync(TimeSpan.FromSeconds(5));
+                .GetTask().WaitAsync(TestLimits.Hang);
             Assert.That(pumped, Is.True);
 
             Assert.That(lifetime.TryShutdown(), Is.False, "A repeated request joins the in-flight drain.");
@@ -243,7 +243,7 @@ public sealed class MainViewModelShutdownTests
             Assert.That(guard.Reissues, Is.Empty);
 
             releaseClose.TrySetResult();
-            await HeadlessTestHelpers.WaitUntilAsync(() => guard.Reissues.Count > 0, TimeSpan.FromSeconds(10), pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(() => guard.Reissues.Count > 0, TestLimits.Hang, pump: false);
             HeadlessTestHelpers.Settle();
             viewModel.CompleteShutdown();
 
@@ -288,7 +288,7 @@ public sealed class MainViewModelShutdownTests
         try
         {
             Assert.That(lifetime.TryShutdown(), Is.False);
-            await viewModel.WaitForShutdownRequestAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            await viewModel.WaitForShutdownRequestAsync().WaitAsync(TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -301,7 +301,7 @@ public sealed class MainViewModelShutdownTests
 
             viewModel.ProjectService.ClosingPreparing -= veto;
             Assert.That(lifetime.TryShutdown(), Is.False, "The retry drains asynchronously as well.");
-            await HeadlessTestHelpers.WaitUntilAsync(() => guard.Reissues.Count > 0, TimeSpan.FromSeconds(10), pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(() => guard.Reissues.Count > 0, TestLimits.Hang, pump: false);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
@@ -352,12 +352,12 @@ public sealed class MainViewModelShutdownTests
             window.Show();
             window.Close();
             Assert.That(lifetime.TryShutdown(), Is.False);
-            await closeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await closeStarted.Task.WaitAsync(TestLimits.Hang);
             Assert.That(window.IsVisible, Is.True);
 
             releaseClose.TrySetResult();
-            await HeadlessTestHelpers.WaitUntilAsync(() => guard.Reissues.Count > 0, TimeSpan.FromSeconds(10), pump: false);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !window.IsVisible, TimeSpan.FromSeconds(5), pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(() => guard.Reissues.Count > 0, TestLimits.Hang, pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !window.IsVisible, TestLimits.Hang, pump: false);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>

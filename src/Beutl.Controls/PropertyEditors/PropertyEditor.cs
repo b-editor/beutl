@@ -99,6 +99,10 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     [GeneratedStyledProperty]
     public partial object? NameContent { get; set; }
 
+    // What the dot right behind the name of the field style stands for, which the tooltip tells. Without it there is no dot.
+    [GeneratedStyledProperty]
+    public partial string? NameMark { get; set; }
+
     [GeneratedStyledProperty(AddOwnerFrom = typeof(TextBox))]
     public partial bool IsReadOnly { get; set; }
 
@@ -156,10 +160,6 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     // The room that the field style needs beside its name to share a row of a panel with another field: that of a value of
     // the usual length and what follows it. Null for an editor that needs the whole row, as a line of text does.
     internal virtual double? SharedValueWidth => null;
-
-    // The words that the value can be, whose length changes with the language: the longest needs its room on top of
-    // SharedValueWidth.
-    internal virtual IReadOnlyList<string> SharedValueWords => [];
 
     // The name that the field style shows, or null for one whose value says enough.
     internal virtual string? FieldName => Header;
@@ -310,12 +310,13 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         }
     }
 
-    private protected void UpdateAutoCompact(Size availableSize)
+    // Puts the name above the value up to a width, which is larger for a value that needs more room.
+    private protected void UpdateAutoCompact(Size availableSize, double maxWidth = AutoCompactMaxWidth)
     {
         // A field has its name inside the box, so there is nothing to put above it.
         if (!double.IsInfinity(availableSize.Width) && EditorStyle != PropertyEditorStyle.Field)
         {
-            if (availableSize.Width <= AutoCompactMaxWidth)
+            if (availableSize.Width <= maxWidth)
             {
                 if (!PseudoClasses.Contains(":compact"))
                 {
@@ -354,7 +355,7 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         {
             UpdateKeyFrameProperty();
         }
-        else if (change.Property == DescriptionProperty || change.Property == HoverInfoProperty
+        else if (change.Property == DescriptionProperty || change.Property == HoverInfoProperty || change.Property == NameMarkProperty
             || change.Property == HeaderProperty && IsNameCut)
         {
             UpdateHeaderTooltip();
@@ -365,12 +366,13 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     // a box without a menu drops its selection with the focus.
     private void KeepTextMenu(ContextRequestedEventArgs e)
     {
-        if (EditorStyle != PropertyEditorStyle.Field
-            || (e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not { IsFocused: true, ContextFlyout: { } menu } box)
+        if ((e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not { IsFocused: true, ContextFlyout: { } standard } box
+            || (EditorStyle != PropertyEditorStyle.Field && TextMenu is null))
         {
             return;
         }
 
+        FlyoutBase menu = TextMenu ?? standard;
         box.ContextFlyout = menu;
         menu.Closed += Release;
         // Something else can have taken the request.
@@ -386,12 +388,15 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         }
     }
 
+    // The menu for the text while it is edited, in place of the one of any text box.
+    internal virtual FlyoutBase? TextMenu => null;
+
     // What the tooltip ends with, for a value that the field style does not show whole.
     private protected virtual string? ValueTooltip => null;
 
     private protected void UpdateHeaderTooltip()
     {
-        string[] lines = [.. new[] { IsNameCut ? Header : null, HoverInfo ?? Description, ValueTooltip }.OfType<string>().Where(line => line.Length > 0)];
+        string[] lines = [.. new[] { IsNameCut ? Header : null, HoverInfo ?? Description, ValueTooltip, NameMark }.OfType<string>().Where(line => line.Length > 0)];
         SetAndRaise(HeaderTooltipProperty, ref _headerTooltip, lines.Length > 0 ? string.Join('\n', lines) : null);
     }
 

@@ -34,7 +34,7 @@ public class SharedMediaReadersTests
             if (Interlocked.Exchange(ref _openGate, null) is { } gate)
             {
                 _openEntered?.TrySetResult();
-                gate.Wait(TimeSpan.FromSeconds(15));
+                gate.Wait(TestLimits.Hang);
             }
             var reader = Interlocked.Exchange(ref _nextOpen, null)?.Invoke() ?? new FakeReader();
             lock (_opened) _opened.Add(reader);
@@ -247,23 +247,23 @@ public class SharedMediaReadersTests
         Task<MediaReader> slow = Task.Run(() => _pool.Open(s_key, () =>
         {
             started.SetResult();
-            release.Wait(TimeSpan.FromSeconds(15));
+            release.Wait(TestLimits.Hang);
             return new FakeReader();
         }));
         try
         {
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await started.Task.WaitAsync(TestLimits.Hang);
             // A joiner of the slow file waits for its first reader without blocking the pool.
             Task<MediaReader> joiner = Task.Run(() => Open());
             await Task.Delay(50);
 
             using MediaReader other = await Task.Run(() => Open(s_key with { Path = "/media/other.mp4" }))
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestLimits.Hang);
             Assert.That(joiner.IsCompleted, Is.False);
 
             release.Set();
-            using MediaReader first = await slow.WaitAsync(TimeSpan.FromSeconds(10));
-            using MediaReader joined = await joiner.WaitAsync(TimeSpan.FromSeconds(10));
+            using MediaReader first = await slow.WaitAsync(TestLimits.Hang);
+            using MediaReader joined = await joiner.WaitAsync(TestLimits.Hang);
             Assert.That(SharedMediaReaders.UnderlyingOf(joined), Is.SameAs(SharedMediaReaders.UnderlyingOf(first)));
         }
         finally
@@ -296,13 +296,13 @@ public class SharedMediaReadersTests
             blocked.Entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             blocked.Gate = gate;
             Task slow = Task.Run(() => bottom.ReadVideo(5001, out _));
-            await blocked.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await blocked.Entered.Task.WaitAsync(TestLimits.Hang);
 
             Task fast = Task.Run(() => top.ReadVideo(2, out _));
             Assert.That(await Task.WhenAny(fast, Task.Delay(TimeSpan.FromSeconds(5))), Is.SameAs(fast),
                 "a read on another reader must not wait for a slow decode");
             gate.Set();
-            await slow.WaitAsync(TimeSpan.FromSeconds(10));
+            await slow.WaitAsync(TestLimits.Hang);
         }
     }
 
@@ -319,13 +319,13 @@ public class SharedMediaReadersTests
 
         // Top lost its reader to bottom, which is still reading, so top opens another one.
         Task opening = Task.Run(() => top.ReadVideo(1, out _));
-        await _openEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await _openEntered.Task.WaitAsync(TestLimits.Hang);
 
         Task reading = Task.Run(() => bottom.ReadVideo(5001, out _));
         Assert.That(await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(5))), Is.SameAs(reading),
             "the file's other readers keep serving while one opens");
         gate.Set();
-        await opening.WaitAsync(TimeSpan.FromSeconds(10));
+        await opening.WaitAsync(TestLimits.Hang);
         Assert.That(_opened, Has.Count.EqualTo(2));
     }
 
@@ -341,12 +341,12 @@ public class SharedMediaReadersTests
         _openGate = gate;
 
         Task<bool> opening = Task.Run(() => top.ReadVideo(1, out _));
-        await _openEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await _openEntered.Task.WaitAsync(TestLimits.Hang);
         top.Dispose();
         bottom.Dispose();
         gate.Set();
 
-        Assert.That(await opening.WaitAsync(TimeSpan.FromSeconds(10)), Is.False);
+        Assert.That(await opening.WaitAsync(TestLimits.Hang), Is.False);
         Assert.That(_opened, Has.Count.EqualTo(2));
         Assert.That(_opened, Has.All.Matches<FakeReader>(reader => reader is { IsDisposed: true }));
     }
@@ -363,10 +363,10 @@ public class SharedMediaReadersTests
         _openGate = gate;
 
         Task<bool> opening = Task.Run(() => top.ReadVideo(1, out _));
-        await _openEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await _openEntered.Task.WaitAsync(TestLimits.Hang);
         _pool.Invalidate(s_key.Path);
         gate.Set();
-        await opening.WaitAsync(TimeSpan.FromSeconds(10));
+        await opening.WaitAsync(TestLimits.Hang);
 
         Assert.That(_opened, Has.Count.EqualTo(2));
         Assert.That(_opened[1].IsDisposed, Is.True);
@@ -414,16 +414,16 @@ public class SharedMediaReadersTests
         Task<MediaReader> failing = Task.Run(() => _pool.Open(s_key, () =>
         {
             entered.SetResult();
-            gate.Wait(TimeSpan.FromSeconds(15));
+            gate.Wait(TestLimits.Hang);
             throw new IOException("unreadable");
         }));
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await entered.Task.WaitAsync(TestLimits.Hang);
         Task<MediaReader> joiner = Task.Run(() => Open());
         await Task.Delay(50);
         gate.Set();
 
-        Assert.That(async () => await failing.WaitAsync(TimeSpan.FromSeconds(10)), Throws.InstanceOf<IOException>());
-        using MediaReader joined = await joiner.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.That(async () => await failing.WaitAsync(TestLimits.Hang), Throws.InstanceOf<IOException>());
+        using MediaReader joined = await joiner.WaitAsync(TestLimits.Hang);
         Assert.That(joined.HasVideo, Is.True);
         Assert.That(_opened, Has.Count.EqualTo(1));
     }
@@ -508,7 +508,7 @@ public class SharedMediaReadersTests
             {
                 Gate = null;
                 Entered?.TrySetResult();
-                gate.Wait(TimeSpan.FromSeconds(15));
+                gate.Wait(TestLimits.Hang);
             }
             Track(frame, frame + 1, SharedMediaReaders.VideoContinuationFrames);
             image = null;

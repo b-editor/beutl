@@ -11,6 +11,7 @@ using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
 using Beutl.Editor.Components.Scene3DTab;
@@ -678,7 +679,7 @@ public sealed class Scene3DTabTests
             window.KeyPress(Key.F2, RawInputModifiers.None, PhysicalKey.F2, null);
             window.KeyRelease(Key.F2, RawInputModifiers.None, PhysicalKey.F2, null);
             HeadlessTestHelpers.Render(2);
-            Popup popup = window.OpenedPopups.Single(item => item.IsOpen && item.Child is FAPickerFlyoutPresenter);
+            Popup popup = window.OpenedPopups.Single(item => item.IsOpen && item.Child is DraggablePickerFlyoutPresenter);
             Assert.That(popup.PlacementTarget?.FindAncestorOfType<ListBox>(), Is.SameAs(searchList),
                 "The rename box opens at the search result.");
         }
@@ -1055,10 +1056,10 @@ public sealed class Scene3DTabTests
         window.KeyPress(Key.F2, RawInputModifiers.None, PhysicalKey.F2, null);
         window.KeyRelease(Key.F2, RawInputModifiers.None, PhysicalKey.F2, null);
         HeadlessTestHelpers.Render(2);
-        FAPickerFlyoutPresenter presenter = window.OpenedPopups
+        DraggablePickerFlyoutPresenter presenter = window.OpenedPopups
             .Where(popup => popup.IsOpen)
             .Select(popup => popup.Child)
-            .OfType<FAPickerFlyoutPresenter>()
+            .OfType<DraggablePickerFlyoutPresenter>()
             .Single();
         TextBox textBox = presenter.GetVisualDescendants().OfType<TextBox>().Single();
         textBox.Text = name;
@@ -1075,18 +1076,7 @@ public sealed class Scene3DTabTests
         return new WeakReference(editor.FindToolTab<Scene3DTabViewModel>()!);
     }
 
-    private static async Task<bool> IsCollectedAsync(WeakReference reference)
-    {
-        for (int i = 0; reference.IsAlive && i < 10; i++)
-        {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            await Task.Delay(50);
-            HeadlessTestHelpers.Settle();
-        }
-
-        return !reference.IsAlive;
-    }
+    private static Task<bool> IsCollectedAsync(WeakReference reference) => ClosedToolTabReleaseTests.IsCollectedAsync(reference);
 
     private static T RowControl<T>(Control view, Scene3DItemViewModel row, string name) where T : Control
         => view.GetVisualDescendants().OfType<T>().SingleOrDefault(item => item.Name == name && item.DataContext == row)

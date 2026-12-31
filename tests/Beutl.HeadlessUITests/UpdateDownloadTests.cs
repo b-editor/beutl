@@ -120,12 +120,13 @@ public sealed class UpdateDownloadTests
         });
     }
 
-    [Test]
-    public async Task ContentDispositionNameWithDirectoriesKeepsOnlyTheFileName()
+    [TestCase("nested/dir/update.zip", "update.zip")]
+    [TestCase("$(touch pwned).deb", "__touch_pwned_.deb")]
+    public async Task ContentDispositionNameIsReducedToASafeFileName(string sent, string saved)
     {
         using var response = Response(1, 2, 3, 4);
         response.Content.Headers.ContentDisposition =
-            new ContentDispositionHeaderValue("attachment") { FileName = "nested/dir/update.zip" };
+            new ContentDispositionHeaderValue("attachment") { FileName = sent };
         using var client = new HttpClient(new Handler(response));
         var viewModel = ViewModel(Url, client: client);
         using var cache = UpdateDownloadCache.Open(UpdateFolders.DownloadDirectory);
@@ -133,7 +134,7 @@ public sealed class UpdateDownloadTests
         string? result = await viewModel.DownloadFile(cache);
 
         Assert.That(result, Is.EqualTo(Path.Combine(
-            BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "update.zip")));
+            BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", saved)));
     }
 
     [Test]
@@ -152,22 +153,6 @@ public sealed class UpdateDownloadTests
             BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "update.sh")));
         Assert.That(result, Is.Not.EqualTo(Path.Combine(
             BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "update.sh")));
-    }
-
-    [Test]
-    public async Task ContentDispositionNameCannotCarryShellSyntax()
-    {
-        using var response = Response(1, 2, 3, 4);
-        response.Content.Headers.ContentDisposition =
-            new ContentDispositionHeaderValue("attachment") { FileName = "$(touch pwned).deb" };
-        using var client = new HttpClient(new Handler(response));
-        var viewModel = ViewModel(Url, client: client);
-        using var cache = UpdateDownloadCache.Open(UpdateFolders.DownloadDirectory);
-
-        string? result = await viewModel.DownloadFile(cache);
-
-        Assert.That(result, Is.EqualTo(Path.Combine(
-            BeutlEnvironment.GetHomeDirectoryPath(), "tmp", "download", "__touch_pwned_.deb")));
     }
 
     [Test]
@@ -349,7 +334,7 @@ public sealed class UpdateDownloadTests
         else
             DebianPackageInstaller.Start(original, Shell(DebianPackageInstaller.Command), info => child = Process.Start(info));
         using var apt = child!;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var timeout = new CancellationTokenSource(TestLimits.Hang);
         try
         {
             Assert.That(await apt.StandardOutput.ReadLineAsync(timeout.Token), Is.EqualTo("updating"));

@@ -2,6 +2,7 @@
 using Beutl.Animation;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -46,6 +47,9 @@ public partial class PlayerView
 
     private interface IMouseControlHandler
     {
+        // Whether it does more than a press that ends where it began.
+        bool IsDragging => true;
+
         void OnMoved(PointerEventArgs e);
 
         void OnPressed(PointerPressedEventArgs e);
@@ -232,16 +236,32 @@ public partial class PlayerView
 
     private void OnFrameKeyDown(object? sender, KeyEventArgs e)
     {
+        if (HandleSubjectPickKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (_mouseState is not null)
         {
             _mouseState.OnKeyDown(e);
             return;
         }
 
-        if (e.Key == Key.Escape
+        // The property tab ends the adding of inputs as well, but it can be in another window.
+        if (e.Key == Key.Escape && DataContext is PlayerViewModel { AddsSceneInputs.Value: true } adding)
+        {
+            adding.EditViewModel.GetRequiredService<IPropertyLinkSelection>().FinishLinkSelection();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape
             && DataContext is PlayerViewModel { IsCameraMode.Value: true, HasSelected3DObject.Value: true } vm)
         {
             vm.Clear3DSelection();
+            e.Handled = true;
+        }
+        else if (DataContext is PlayerViewModel viewModel && HandleSelectionKey(viewModel, e))
+        {
             e.Handled = true;
         }
     }
@@ -253,7 +273,16 @@ public partial class PlayerView
 
     private void OnFramePointerMoved(object? sender, PointerEventArgs e)
     {
-        _mouseState?.OnMoved(e);
+        if (_mouseState is null)
+        {
+            if (ShowInputTargetAt(e)) return;
+            if (_textEdit is not null) ShowTextCursor(e);
+            else if (!ShowMotionPathCursor(e)) ShowGradientCursor(e);
+            return;
+        }
+
+        _mouseState.OnMoved(e);
+        UpdateSelectionBar();
     }
 
     private void OnFramePointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
@@ -262,6 +291,7 @@ public partial class PlayerView
         // was taken away externally before Release reached us.
         _mouseState?.OnPointerCaptureLost(e);
         _mouseState = null;
+        UpdateSelectionBar();
         _frameOnlyPressPosition = null;
         EndTemporaryHand();
     }
@@ -270,6 +300,7 @@ public partial class PlayerView
     {
         _mouseState?.OnReleased(e);
         _mouseState = null;
+        UpdateSelectionBar();
 
         if (_temporaryHandPlayer is not null && !e.GetCurrentPoint(null).Properties.IsMiddleButtonPressed)
         {
@@ -326,10 +357,31 @@ public partial class PlayerView
         var point = e.GetCurrentPoint(null);
         if (DataContext is PlayerViewModel viewModel)
         {
+            // A press beside the text ends its editing, and is then for what is there.
+            if (_textEdit is { } edit && point.Properties.IsLeftButtonPressed)
+            {
+                if (CreateTextHandler(e.GetPosition(image)) is { } textHandler)
+                {
+                    _mouseState = textHandler;
+                    textHandler.OnPressed(e);
+                    return;
+                }
+
+                edit.End();
+            }
+
             if (point.Properties.IsLeftButtonPressed || point.Properties.IsMiddleButtonPressed
                 || (viewModel.IsCameraMode.Value && point.Properties.IsRightButtonPressed))
             {
                 framePanel.Focus(NavigationMethod.Pointer, e.KeyModifiers);
+            }
+
+            // With any tool but the hand, which still moves the frame.
+            if (point.Properties.IsLeftButtonPressed && CreateInputHandler(viewModel) is { } inputHandler)
+            {
+                _mouseState = inputHandler;
+                inputHandler.OnPressed(e);
+                return;
             }
 
             if (viewModel.IsCameraMode.Value)
@@ -379,6 +431,20 @@ public partial class PlayerView
                         return;
                     }
 
+                    if (CreateGradientHandler(viewModel, imagePoint) is { } gradientHandler)
+                    {
+                        _mouseState = gradientHandler;
+                        gradientHandler.OnPressed(e);
+                        return;
+                    }
+
+                    if (CreateMotionPathHandler(viewModel, imagePoint, e.ClickCount) is { } motionPathHandler)
+                    {
+                        _mouseState = motionPathHandler;
+                        motionPathHandler.OnPressed(e);
+                        return;
+                    }
+
                     if (transformHandlesOverlay.HitTestEditingHandle(imagePoint) is { } editingHandle)
                     {
                         _mouseState = new MouseControlEditingHandle(this, viewModel, editingHandle.Provider, editingHandle.Handle);
@@ -389,9 +455,10 @@ public partial class PlayerView
                     var handler = CreateTransformHandlesHandler(viewModel, kind);
                     _mouseState = handler;
                     handler.OnPressed(e);
-                    // A press with no hit-test answer keeps the drawable the handles follow.
-                    if (!handler.TimedOut)
+                    // A press with no hit-test answer keeps the drawable the handles follow, and one that edits a text has set it.
+                    if (!handler.TimedOut && _textEdit is null)
                         _lastSelected.SetTarget(handler.Drawable);
+                    UpdateSelectionBar();
                     return;
                 }
 

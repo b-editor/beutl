@@ -9,7 +9,7 @@ namespace Beutl.Editor.Components.AgentTab;
 
 internal sealed class AgentAttachmentStore(string beutlHome)
 {
-    internal const string ThreadsFolder = "agent-threads";
+    internal const string ThreadsFolder = HomeLayout.AgentThreads;
     internal const string AttachmentsFolder = "attachments";
     // AgentAttachmentSweep knows the files of this store by these.
     internal const string FramePrefix = "frame-";
@@ -40,7 +40,7 @@ internal sealed class AgentAttachmentStore(string beutlHome)
         => Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            string directory = Path.Combine(beutlHome, ThreadsFolder, AttachmentsFolder);
+            string directory = Path.Combine(HomeLayout.GetPath(beutlHome, ThreadsFolder), AttachmentsFolder);
             Directory.CreateDirectory(directory);
             string path = Path.Combine(directory, $"{prefix}{Guid.NewGuid():N}{extension}");
             using var output = new StagedOutputFile(path);

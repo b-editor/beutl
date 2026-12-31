@@ -69,7 +69,7 @@ internal sealed class FittedFrameProvider(IFrameProvider source, PixelSize outpu
         {
             using var canvas = new SKCanvas(fitted);
             using var copy = new SKPaint { BlendMode = SKBlendMode.Src };
-            canvas.DrawBitmap(picture, (size.Width - picture.Width) / 2, (size.Height - picture.Height) / 2, copy);
+            canvas.DrawBitmap(picture, (size.Width - picture.Width) / 2, (size.Height - picture.Height) / 2, SKSamplingOptions.Default, copy);
         }
         else
         {

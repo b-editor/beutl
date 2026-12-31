@@ -79,7 +79,7 @@ public sealed class ExtensionsPageUpdatesTests
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => !library.IsBusy.Value
                     && library.Packages.OfType<RemoteUserPackageViewModel>().Any(row => row.IsUpdateButtonVisible.Value),
-                TimeSpan.FromSeconds(20));
+                TestLimits.Hang);
             HeadlessTestHelpers.Render();
 
             Assert.That(window.FindControl<FAFrame>("frame")!.Content, Is.InstanceOf<LibraryPage>());
@@ -144,7 +144,7 @@ public sealed class ExtensionsPageUpdatesTests
             LibraryPageViewModel library = context.Library;
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => !library.IsBusy.Value && library.LocalPackages.Any(row => row.Name == name),
-                TimeSpan.FromSeconds(20));
+                TestLimits.Hang);
             HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>

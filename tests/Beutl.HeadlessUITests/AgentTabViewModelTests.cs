@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -14,6 +15,7 @@ using Beutl.Language;
 using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Testing.Headless;
+using FluentIcons.Common;
 using Moq;
 using Reactive.Bindings;
 
@@ -74,7 +76,7 @@ public sealed class AgentTabViewModelTests
         Task sending = viewModel.SendAsync();
         try
         {
-            await firstChunk.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await firstChunk.Task.WaitAsync(TestLimits.Hang);
             await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Timeline.OfType<AgentAssistantItem>().Any());
             Assert.That(viewModel.Timeline.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("Hello"));
             Assert.That(viewModel.Timeline.OfType<AgentAssistantItem>().Single().CanCopy, Is.False);
@@ -82,7 +84,7 @@ public sealed class AgentTabViewModelTests
         finally
         {
             continued.TrySetResult();
-            await sending.WaitAsync(TimeSpan.FromSeconds(10));
+            await sending.WaitAsync(TestLimits.Hang);
         }
         Assert.Multiple(() =>
         {
@@ -95,6 +97,174 @@ public sealed class AgentTabViewModelTests
             Assert.That(viewModel.Timeline.OfType<AgentToolItem>().Single().ServerName, Is.EqualTo("beutl"));
             Assert.That(viewModel.Timeline.OfType<AgentPlanItem>().Single().Steps.Single().IsCompleted, Is.True);
         });
+    }
+
+    [AvaloniaTest]
+    public async Task NamedPlansReplayEachLiveChangeAcrossTurns()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var store = new AgentThreadStore(workspace.Root);
+        var metadata = await workspace.Runtime.CreateThreadAsync(workspace.ProjectPath, workspace.GetProviders().Single(),
+            "Title plans", AgentPermissionMode.Supervised);
+        var thread = metadata.Id;
+        var turn = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var live = new AgentThreadTimeline();
+        var replay = new AgentThreadTimeline();
+        var history = new List<(AgentTimelineEvent Entry, AgentPlanUpdated[] Expected)>();
+        AgentPlanItem[] Apply(AgentTimelineEvent entry, params AgentPlanUpdated[] expected)
+        {
+            history.Add((entry, expected));
+            live.ApplyEntry(entry);
+            var cards = live.Items.OfType<AgentPlanItem>().ToArray();
+            Assert.That(cards.Select(p => p.Entry), Is.EqualTo(expected), $"Live event {history.Count}");
+            return cards;
+        }
+
+        var first = new AgentPlanUpdated(thread, turn, now, [new("Review", AgentPlanStepStatus.Pending)], PlanId: "A");
+        var second = first with { PlanId = "a", Steps = [], Markdown = "**Title**" };
+        var legacy = first with { PlanId = null };
+        var firstCard = Apply(first, first).Single();
+        var secondCard = Apply(second, first, second)[1];
+        Apply(legacy, first, second, legacy);
+        Apply(legacy with { Steps = [] }, first, second);
+        turn = Guid.NewGuid();
+        var text = second with { PlanId = "A", TurnId = turn };
+        Assert.That(Apply(text, text, second)[0], Is.SameAs(firstCard));
+        var empty = first with { TurnId = turn, Steps = [] };
+        Assert.That(Apply(empty, empty, second)[0], Is.SameAs(firstCard));
+        var revised = second with { TurnId = turn, Markdown = "Updated" };
+        Assert.That(Apply(revised, empty, revised)[1], Is.SameAs(secondCard));
+        Apply(new AgentPlanRemoved(thread, turn, now, "missing"), empty, revised);
+        var remove = new AgentPlanRemoved(thread, turn, now, "a");
+        Apply(remove, empty);
+        Apply(remove, empty);
+
+        foreach (var (entry, expected) in history)
+        {
+            await store.AppendAsync(workspace.ProjectPath, entry);
+            var saved = await store.ReadTimelineAsync(workspace.ProjectPath, thread);
+            replay.Restore(saved);
+            var restored = replay.Items.OfType<AgentPlanItem>().ToArray();
+            Assert.That(restored.Select(p => (p.PlanId, p.Entry.TurnId, p.Markdown)),
+                Is.EqualTo(expected.Select(p => (p.PlanId, p.TurnId, p.Markdown))), $"Replay event {saved.Count}");
+            for (int i = 0; i < expected.Length; i++)
+                Assert.That(restored[i].Entry.Steps, Is.EqualTo(expected[i].Steps), $"Replay event {saved.Count}, card {i}");
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task NamedPlansStayOutsideCollapsedTurnWorkAcrossTurnsAndRestore()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        int turnNumber = 0;
+        var turn2Updated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishTurn2 = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        workspace.Bridge.Script = async (request, ct) =>
+        {
+            turnNumber++;
+            var now = DateTimeOffset.UtcNow;
+            if (turnNumber == 1)
+            {
+                workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "inspect", "inspect_scene", "beutl"));
+                workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "inspect", AgentToolStatus.Completed));
+                workspace.Bridge.Emit(new AgentPlanUpdated(request.ThreadId, request.TurnId, now,
+                    [new("Review the opening frame", AgentPlanStepStatus.Completed),
+                     new("Set the title fade", AgentPlanStepStatus.InProgress)], PlanId: "edit"));
+                workspace.Bridge.Emit(new AgentPlanUpdated(request.ThreadId, request.TurnId, now,
+                    [new("Legacy turn step", AgentPlanStepStatus.Completed)]));
+                workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "render", "render_still", "beutl"));
+                workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "render", AgentToolStatus.Completed));
+                workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Drafted the plan."));
+            }
+            else if (turnNumber == 2)
+            {
+                workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "apply", "apply_fade", "beutl"));
+                workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "apply", AgentToolStatus.Completed));
+                workspace.Bridge.Emit(new AgentPlanUpdated(request.ThreadId, request.TurnId, now,
+                    [new("Review the opening frame", AgentPlanStepStatus.Completed),
+                     new("Set the title fade", AgentPlanStepStatus.Completed)], PlanId: "edit"));
+                turn2Updated.SetResult();
+                await finishTurn2.Task.WaitAsync(ct);
+                workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Applied the fade."));
+            }
+            else
+            {
+                workspace.Bridge.Emit(new AgentPlanRemoved(request.ThreadId, request.TurnId, now, "edit"));
+                workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Cleared the plan."));
+            }
+        };
+
+        viewModel.Prompt = "Draft the opening plan";
+        await viewModel.SendAsync();
+
+        var turn1Work = viewModel.DisplayTimeline.OfType<AgentTurnWorkItem>().Single();
+        var namedPlan = viewModel.DisplayTimeline.OfType<AgentPlanItem>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(turn1Work.IsExpanded, Is.False);
+            Assert.That(namedPlan.PlanId, Is.EqualTo("edit"));
+            Assert.That(namedPlan.Progress, Is.EqualTo("1/2"));
+            Assert.That(turn1Work.Entries.OfType<AgentPlanItem>().Select(p => p.PlanId), Is.EqualTo(new string?[] { null }));
+            Assert.That(turn1Work.Entries.OfType<AgentToolItem>().Select(t => t.ToolName),
+                Is.EqualTo(new[] { "inspect_scene", "render_still" }));
+            Assert.That(viewModel.DisplayTimeline.IndexOf(namedPlan), Is.GreaterThan(viewModel.DisplayTimeline.IndexOf(turn1Work)));
+        });
+
+        viewModel.Prompt = "Apply the fade";
+        Task turn2 = viewModel.SendAsync();
+        try
+        {
+            await turn2Updated.Task.WaitAsync(TestLimits.Hang);
+            await HeadlessTestHelpers.WaitUntilAsync(() => namedPlan.Progress == "2/2");
+            Assert.Multiple(() =>
+            {
+                Assert.That(turn1Work.IsExpanded, Is.False);
+                Assert.That(viewModel.DisplayTimeline.OfType<AgentPlanItem>().Single(), Is.SameAs(namedPlan));
+                Assert.That(namedPlan.Progress, Is.EqualTo("2/2"));
+            });
+        }
+        finally
+        {
+            finishTurn2.TrySetResult();
+            await turn2.WaitAsync(TestLimits.Hang);
+        }
+
+        AssertMultiTurnDisplay(viewModel);
+
+        using var reopened = workspace.CreateWorkspace(workspace.Editor);
+        await reopened.InitializeAsync();
+        AssertMultiTurnDisplay(reopened);
+
+        viewModel.Prompt = "Remove the plan";
+        await viewModel.SendAsync();
+        Assert.That(viewModel.DisplayTimeline.OfType<AgentPlanItem>(), Is.Empty);
+        Assert.That(viewModel.Timeline.OfType<AgentPlanItem>().Where(p => p.PlanId is not null), Is.Empty);
+
+        using var reopenedAfterRemove = workspace.CreateWorkspace(workspace.Editor);
+        await reopenedAfterRemove.InitializeAsync();
+        Assert.That(reopenedAfterRemove.DisplayTimeline.OfType<AgentPlanItem>(), Is.Empty);
+
+        static void AssertMultiTurnDisplay(AgentTabViewModel model)
+        {
+            var works = model.DisplayTimeline.OfType<AgentTurnWorkItem>().ToArray();
+            var topLevelPlan = model.DisplayTimeline.OfType<AgentPlanItem>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(works, Has.Length.EqualTo(2));
+                Assert.That(works.Select(w => w.IsExpanded), Is.EqualTo(new[] { false, false }));
+                Assert.That(works[0].Entries.OfType<AgentPlanItem>().Select(p => p.PlanId), Is.EqualTo(new string?[] { null }));
+                Assert.That(works[0].Entries.OfType<AgentToolItem>().Select(t => t.ToolName),
+                    Is.EqualTo(new[] { "inspect_scene", "render_still" }));
+                Assert.That(works[1].Entries.OfType<AgentPlanItem>(), Is.Empty);
+                Assert.That(topLevelPlan.PlanId, Is.EqualTo("edit"));
+                Assert.That(topLevelPlan.Progress, Is.EqualTo("2/2"));
+                Assert.That(model.DisplayTimeline.IndexOf(topLevelPlan), Is.GreaterThan(model.DisplayTimeline.IndexOf(works[0])));
+                Assert.That(model.DisplayTimeline.IndexOf(topLevelPlan), Is.LessThan(model.DisplayTimeline.IndexOf(works[1])));
+            });
+        }
     }
 
     [AvaloniaTest]
@@ -118,7 +288,7 @@ public sealed class AgentTabViewModelTests
         await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Timeline.OfType<AgentPlanItem>().Any());
         Assert.That(viewModel.Timeline.OfType<AgentPlanItem>().Single().Steps, Has.Count.EqualTo(2));
         given.SetResult();
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
         Assert.That(viewModel.Timeline.OfType<AgentPlanItem>(), Is.Empty);
     }
 
@@ -145,7 +315,7 @@ public sealed class AgentTabViewModelTests
         });
 
         opening.SetResult();
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
         Assert.That(viewModel.Timeline.OfType<AgentUserItem>().Single(), Is.SameAs(message));
         Assert.That(viewModel.DisplayTimeline, Has.None.InstanceOf<AgentLiveStatusItem>());
     }
@@ -165,7 +335,7 @@ public sealed class AgentTabViewModelTests
         Assert.That(viewModel.QueuedMessages, Is.Empty);
 
         opening.SetException(new IOException("The provider did not answer."));
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
         Assert.Multiple(() =>
         {
             Assert.That(viewModel.Timeline.OfType<AgentUserItem>(), Is.Empty);
@@ -254,7 +424,7 @@ public sealed class AgentTabViewModelTests
         question.Advance();
         question.Questions[2].Text = "secret-value";
         question.Advance();
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
 
         Assert.Multiple(() =>
         {
@@ -283,6 +453,141 @@ public sealed class AgentTabViewModelTests
         Assert.That(reopened.Timeline.OfType<AgentQuestionItem>().Single().ResolutionText, Is.EqualTo(AgentStrings.Answered));
         var stored = await workspace.Runtime.LoadTimelineAsync(workspace.ProjectPath, viewModel.SelectedThread!.Id);
         Assert.That(stored.OfType<AgentUserQuestionResolved>().Single().Answered, Is.True);
+    }
+
+    private static AgentQuestionItem QuestionCard()
+        => new(new AgentUserQuestionRequest("question", Guid.NewGuid(), Guid.NewGuid(),
+        [
+            new AgentQuestion("color", "Which color?", [new("Blue"), new("Red")]),
+            new AgentQuestion("secret", "Secret?", IsSecret: true),
+        ]));
+
+    [Test]
+    public async Task A_second_answer_leaves_a_question_answered_here_as_it_was()
+    {
+        AgentQuestionItem card = QuestionCard();
+        Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
+        card.Questions[0].SelectedIndex = 1;
+        card.Advance();
+        card.Questions[1].Text = "hunter2";
+        card.Advance();
+        Assert.That(card.IsPending, Is.False);
+        var notifications = new List<string?>();
+        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        card.Complete(new Dictionary<string, string[]>
+        {
+            ["color"] = ["Blue"],
+            ["secret"] = ["another-secret"],
+        });
+
+        IReadOnlyDictionary<string, string[]> given = await answer;
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Is.Empty, "The second answer changed the card.");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.Answered} · Red"));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(card.Questions[1].Text, Is.Null);
+            Assert.That(given["color"], Is.EqualTo(new[] { "Red" }));
+            Assert.That(given["secret"], Is.EqualTo(new[] { "hunter2" }));
+        });
+    }
+
+    [Test]
+    public async Task A_null_answer_after_a_question_answered_here_leaves_its_summary()
+    {
+        AgentQuestionItem card = QuestionCard();
+        Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
+        card.Questions[0].SelectedIndex = 1;
+        card.Advance();
+        card.Questions[1].Text = "hunter2";
+        card.Advance();
+        var notifications = new List<string?>();
+        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        card.Complete(null);
+
+        IReadOnlyDictionary<string, string[]> given = await answer;
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Is.Empty, "The null answer changed the card.");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.Answered} · Red"));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(card.Questions[1].Text, Is.Null);
+            Assert.That(given["color"], Is.EqualTo(new[] { "Red" }));
+            Assert.That(given["secret"], Is.EqualTo(new[] { "hunter2" }));
+        });
+    }
+
+    [Test]
+    public void An_answer_after_a_question_answered_elsewhere_leaves_it_without_a_summary()
+    {
+        AgentQuestionItem card = QuestionCard();
+        card.Questions[1].Text = "hunter2";
+        Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
+        card.Complete(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo(AgentStrings.Answered));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(card.Questions[1].Text, Is.Null);
+            Assert.That(answer.IsCompleted, Is.False);
+        });
+        var notifications = new List<string?>();
+        card.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        card.Complete(new Dictionary<string, string[]> { ["color"] = ["Blue"] });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(notifications, Is.Empty, "The late answer changed the card.");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo(AgentStrings.Answered));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(answer.IsCompleted, Is.False, "The late answer was sent back.");
+        });
+    }
+
+    [Test]
+    public async Task A_second_answer_while_the_first_is_applied_leaves_the_card_to_the_first()
+    {
+        AgentQuestionItem card = QuestionCard();
+        card.Questions[1].Text = "hunter2";
+        Task<IReadOnlyDictionary<string, string[]>> answer = card.Answer;
+        var first = new Dictionary<string, string[]> { ["color"] = ["Red"], ["secret"] = ["first-secret"] };
+        var second = new Dictionary<string, string[]> { ["color"] = ["Blue"], ["secret"] = ["second-secret"] };
+        bool answering = false, answeredTwice = false;
+        var changes = new List<string?>();
+        card.PropertyChanged += (_, e) =>
+        {
+            if (answering) changes.Add(e.PropertyName);
+            if (answeredTwice) return;
+            answeredTwice = answering = true;
+            card.Complete(second);
+            answering = false;
+        };
+
+        card.Complete(first);
+
+        IReadOnlyDictionary<string, string[]> given = await answer;
+        Assert.Multiple(() =>
+        {
+            Assert.That(answeredTwice, Is.True);
+            Assert.That(changes, Is.Empty, "The second answer changed the card.");
+            Assert.That(card.IsPending, Is.False);
+            Assert.That(card.WasAnswered, Is.True);
+            Assert.That(card.ResolutionText, Is.EqualTo($"{AgentStrings.Answered} · Red"));
+            Assert.That(card.ResolutionIcon, Is.EqualTo(Icon.Checkmark));
+            Assert.That(card.Questions[1].Text, Is.Null);
+            Assert.That(given, Is.SameAs(first));
+        });
     }
 
     [AvaloniaTest]
@@ -358,7 +663,7 @@ public sealed class AgentTabViewModelTests
         Assert.That(rightCard.ToolName, Is.EqualTo("Second permission"));
         leftCard.Respond(AgentPermissionDecision.RejectOnce);
         rightCard.Respond(AgentPermissionDecision.AllowOnce);
-        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAll(first, second).WaitAsync(TestLimits.Hang);
         Assert.That(results["First permission"], Is.EqualTo(AgentPermissionDecision.RejectOnce));
         Assert.That(results["Second permission"], Is.EqualTo(AgentPermissionDecision.AllowOnce));
     }
@@ -387,7 +692,7 @@ public sealed class AgentTabViewModelTests
         var firstCard = viewModel.ActivePermission!;
         Assert.That(firstCard.ToolName, Is.EqualTo("First tool"));
         askNext.SetResult();
-        await nextRequested.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await nextRequested.Task.WaitAsync(TestLimits.Hang);
         await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.PendingPermissions.Count == 2);
         Assert.That(viewModel.ActivePermission, Is.SameAs(firstCard));
         Assert.That(viewModel.PermissionQueuePosition, Is.EqualTo("1 / 2"));
@@ -400,7 +705,7 @@ public sealed class AgentTabViewModelTests
         Assert.That(firstCard.IsPending, Is.False);
         secondCard.Respond(AgentPermissionDecision.RejectOnce);
 
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
         Assert.That(viewModel.HasActivePermission, Is.False);
         Assert.That(viewModel.Timeline.OfType<AgentPermissionItem>(), Is.EqualTo(new[] { firstCard, secondCard }));
         Assert.That(decisions, Is.EqualTo(new[] { AgentPermissionDecision.AllowOnce, AgentPermissionDecision.RejectOnce }));
@@ -433,6 +738,65 @@ public sealed class AgentTabViewModelTests
         await restored.DeleteThreadAsync(restored.SelectedThread!);
         Assert.That(restored.Threads.Select(thread => thread.Title), Is.EqualTo(new[] { "Second conversation" }));
         Assert.That(restored.Timeline.OfType<AgentUserItem>().Single().Text, Is.EqualTo("Second conversation"));
+    }
+
+    // A layout saved while the files of a new-thread draft come back reopens that draft, not the thread the tab was opened
+    // on. Deleting the shown thread drops what the composer had loaded, which does not make it the first restore again.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task KeepsTheNewThreadDraftInALayoutSavedWhileItsFilesComeBack(bool deletesTheShownThread)
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        string notes = Path.Combine(workspace.Root, "notes.txt");
+        await File.WriteAllTextAsync(notes, "Notes");
+        var layout = new JsonObject();
+        Guid openedOn;
+        using (var viewModel = workspace.CreateWorkspace(workspace.Editor))
+        {
+            await viewModel.InitializeAsync();
+            viewModel.Prompt = "First conversation";
+            await viewModel.SendAsync();
+            openedOn = viewModel.SelectedThread!.Id;
+            viewModel.WriteToJson(layout);
+        }
+
+        var saved = new List<JsonObject>();
+        using (var viewModel = workspace.CreateWorkspace(workspace.Editor))
+        {
+            viewModel.ReadFromJson(layout);
+            await viewModel.InitializeAsync();
+            if (deletesTheShownThread)
+            {
+                // Archived, it is not shown again when the only other thread is deleted.
+                await viewModel.SetArchivedAsync(viewModel.SelectedThread!);
+                await viewModel.NewThreadAsync();
+                viewModel.Prompt = "Second conversation";
+                await viewModel.SendAsync();
+            }
+
+            AgentThreadMetadata shown = viewModel.SelectedThread!;
+            await viewModel.NewThreadAsync();
+            viewModel.Prompt = "Unsent";
+            await viewModel.AddFilesAsync([notes]);
+            await viewModel.SelectThreadAsync(shown);
+            ((INotifyCollectionChanged)viewModel.Attachments).CollectionChanged += (_, args) =>
+            {
+                if (args.Action != NotifyCollectionChangedAction.Add)
+                    return;
+                var state = new JsonObject();
+                viewModel.WriteToJson(state);
+                saved.Add(state);
+            };
+            await (deletesTheShownThread ? viewModel.DeleteThreadAsync(shown) : viewModel.NewThreadAsync());
+        }
+
+        JsonObject during = saved.Single();
+        Assert.That((string?)during["AgentThreadId"], Is.Not.EqualTo(openedOn.ToString("D")));
+        using var reopened = workspace.CreateWorkspace(workspace.Editor);
+        reopened.ReadFromJson(during);
+        await reopened.InitializeAsync();
+        Assert.That((reopened.SelectedThread?.Id, reopened.Prompt), Is.EqualTo(((Guid?)null, "Unsent")));
     }
 
     [AvaloniaTest]
@@ -596,8 +960,33 @@ public sealed class AgentTabViewModelTests
         await viewModel.NewThreadAsync();
         Assert.That(sessions.Find(first.Id), Is.Not.Null);
         release.SetResult();
-        await run.WaitAsync(TimeSpan.FromSeconds(10));
+        await run.WaitAsync(TestLimits.Hang);
         await HeadlessTestHelpers.WaitUntilAsync(() => sessions.Find(first.Id) is null);
+    }
+
+    // The end of a turn that somebody has started elsewhere releases its controller when no tab shows it.
+    [AvaloniaTest]
+    public async Task SelectsAThreadWhoseTurnEndsMeanwhile()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var thread = await workspace.Runtime.CreateThreadAsync(
+            workspace.ProjectPath, workspace.GetProviders().Single(), "Opening title", AgentPermissionMode.Supervised);
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        await viewModel.NewThreadAsync();
+        var sessions = workspace.ThreadSessions.ForProject(workspace.ProjectPath);
+        await HeadlessTestHelpers.WaitUntilAsync(() => sessions.Find(thread.Id) is null);
+
+        Task selecting = viewModel.SelectThreadAsync(thread);
+        while (!selecting.IsCompleted)
+        {
+            sessions.ReleaseIfIdle(thread.Id);
+            await Task.Yield();
+        }
+
+        await selecting;
+        Assert.That(viewModel.SelectedThread?.Id, Is.EqualTo(thread.Id));
+        Assert.That(sessions.Find(thread.Id), Is.Not.Null);
     }
 
     [AvaloniaTest]
@@ -658,7 +1047,7 @@ public sealed class AgentTabViewModelTests
             Task opening = viewModel.OpenModelPickerAsync();
             var rows = viewModel.ModelRows;
             answer.SetResult();
-            await opening.WaitAsync(TimeSpan.FromSeconds(10));
+            await opening.WaitAsync(TestLimits.Hang);
             return (rows, viewModel.ModelRows);
         }
     }
@@ -729,7 +1118,7 @@ public sealed class AgentTabViewModelTests
         var card = viewModel.ActivePermission!;
         Assert.That(viewModel.CanStop, Is.True);
         await viewModel.StopAsync();
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
         Assert.That(viewModel.HasActivePermission, Is.False);
         Assert.That(card.IsPending, Is.False);
         Assert.That(card.ResolutionText, Is.EqualTo(AgentStrings.RequestClosed));
@@ -762,7 +1151,7 @@ public sealed class AgentTabViewModelTests
         Assert.That(reattached.ActivePermission, Is.SameAs(card));
         Assert.That(card.IsPending, Is.True);
         card.Respond(AgentPermissionDecision.AllowOnce);
-        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        await sending.WaitAsync(TestLimits.Hang);
     }
 
     [AvaloniaTest]
@@ -937,7 +1326,8 @@ public sealed class AgentTabViewModelTests
     {
         await using var workspace = new AgentTabTestWorkspace();
         await workspace.ThreadSessions.DisposeAsync();
-        string path = Path.Combine(workspace.Root, ".agent-attachments.lock");
+        string path = Path.Combine(
+            Path.GetDirectoryName(HomeLayout.GetPath(workspace.Root, HomeLayout.AgentThreads))!, ".agent-attachments.lock");
         Task<AgentThreadSessionHub> opening;
         using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
@@ -951,7 +1341,7 @@ public sealed class AgentTabViewModelTests
             await Task.WhenAny(opening, Task.Delay(100));
         }
 
-        await using var window = await opening.WaitAsync(TimeSpan.FromSeconds(5));
+        await using var window = await opening.WaitAsync(TestLimits.Hang);
         var queued = await workspace.SavePastedTextAsync("Queued", default);
         AgentAttachmentSweep.Run(path);
         Assert.That(File.Exists(queued.Path), Is.True);
@@ -996,7 +1386,7 @@ public sealed class AgentTabViewModelTests
     {
         await using var workspace = new AgentTabTestWorkspace();
         var file = await workspace.SavePastedTextAsync("Keep", default);
-        string project = Path.Combine(workspace.Root, "agent-threads", Guid.NewGuid().ToString("N"));
+        string project = Path.Combine(HomeLayout.GetPath(workspace.Root, HomeLayout.AgentThreads), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(project);
         await File.WriteAllTextAsync(Path.Combine(project, fileName), "{ not json");
 
@@ -1088,6 +1478,7 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     }
 
     public AgentRuntimeManager Runtime { get; }
+    IAgentRuntime IAgentWorkspaceHost.Runtime => Runtime;
     public AgentThreadSessionHub ThreadSessions { get; }
     public AgentTabTestBridge Bridge { get; } = new();
     public IEditorContext Editor { get; init; } = Mock.Of<IEditorContext>();

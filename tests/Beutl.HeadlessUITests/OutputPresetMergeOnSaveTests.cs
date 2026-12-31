@@ -29,7 +29,7 @@ public sealed class OutputPresetMergeOnSaveTests
 
     private string _directory = null!;
 
-    private string FilePath => Path.Combine(_directory, OutputPresetService.FileName);
+    private string FilePath => Path.Combine(_directory, HomeLayout.OutputPresets);
 
     private string LockPath => FilePath + ".lock";
 
@@ -346,7 +346,7 @@ public sealed class OutputPresetMergeOnSaveTests
                 UserPresets(Start()),
                 Is.EqualTo(new[] { ("Web", "web"), ("Mobile", "mobile"), ("Archive", "archive") }));
             Assert.That(waited, Is.GreaterThan(TimeSpan.FromMilliseconds(500)), "it waits for the lock first");
-            Assert.That(waited, Is.LessThan(TimeSpan.FromSeconds(10)), "but not for as long as the lock is held");
+            Assert.That(waited, Is.LessThan(TestLimits.Hang), "but not for as long as the lock is held");
         });
     }
 

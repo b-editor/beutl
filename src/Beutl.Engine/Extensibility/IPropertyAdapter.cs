@@ -87,6 +87,9 @@ public interface IAnimatablePropertyAdapter<T> : IPropertyAdapter<T>, IAnimatabl
 // The expression over the property's keyframes; the keyframes are IAnimatablePropertyAdapter.Animation.
 public interface IExpressionPropertyAdapter : IPropertyAdapter
 {
+    // False for an input of a node, which has keyframes but takes other values through its port.
+    bool SupportsExpression => true;
+
     IExpression? Expression { get; set; }
 
     bool HasExpression { get; }

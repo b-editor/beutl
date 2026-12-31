@@ -75,7 +75,7 @@ public class ToolTabPinTests
         {
             Assert.That(tab.Element.Value, Is.SameAs(first));
             Assert.That(tab.HasTarget.Value, Is.True);
-            Assert.That(tab.Header.Value, Is.EqualTo(Strings.ElementProperty));
+            Assert.That(tab.Header.Value, Is.EqualTo(Strings.Properties));
         });
 
         tab.IsPinned.Value = true;
@@ -83,14 +83,14 @@ public class ToolTabPinTests
         Assert.Multiple(() =>
         {
             Assert.That(tab.Element.Value, Is.SameAs(first), "a pinned tab ignores the selection");
-            Assert.That(tab.Header.Value, Is.EqualTo(PinnedHeader(Strings.ElementProperty, first)));
+            Assert.That(tab.Header.Value, Is.EqualTo(PinnedHeader(Strings.Properties, first)));
         });
 
         tab.IsPinned.Value = false;
         Assert.Multiple(() =>
         {
             Assert.That(tab.Element.Value, Is.SameAs(first), "an unpinned tab keeps what it shows");
-            Assert.That(tab.Header.Value, Is.EqualTo(Strings.ElementProperty));
+            Assert.That(tab.Header.Value, Is.EqualTo(Strings.Properties));
         });
     }
 
@@ -658,7 +658,7 @@ public class ToolTabPinTests
                 Assert.That(menu.IsOpen, Is.False);
                 Assert.That(pinnable.IsPinned.Value, Is.True);
                 Assert.That(unpin.IsVisible, Is.True);
-                Assert.That(dockable.Title, Is.EqualTo(PinnedHeader(Strings.ElementProperty, element)));
+                Assert.That(dockable.Title, Is.EqualTo(PinnedHeader(Strings.Properties, element)));
                 Assert.That(ToolTip.GetTip(unpin), Is.EqualTo(Strings.UnpinTab));
             });
 
@@ -674,7 +674,7 @@ public class ToolTabPinTests
             {
                 Assert.That(pinnable.IsPinned.Value, Is.False);
                 Assert.That(unpin.IsVisible, Is.False);
-                Assert.That(dockable.Title, Is.EqualTo(Strings.ElementProperty));
+                Assert.That(dockable.Title, Is.EqualTo(Strings.Properties));
             });
         }
         finally

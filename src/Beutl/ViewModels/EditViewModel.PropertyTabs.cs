@@ -1,6 +1,7 @@
 ﻿using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ObjectPropertyTab.ViewModels;
 using Beutl.ProjectSystem;
+using Beutl.ViewModels.Dock;
 
 namespace Beutl.ViewModels;
 
@@ -73,6 +74,15 @@ public partial class EditViewModel
                 () => new ElementPropertyTabViewModel(this),
                 tab => tab.Element.Value = element);
         }
+        else if (selected is null)
+        {
+            // Without a selection they show the settings of the scene. A pinned one keeps its element.
+            foreach (BeutlToolDockable tool in DockHost.Factory.EnumerateTools())
+            {
+                if (tool.ToolContext is ElementPropertyTabViewModel { IsPinned.Value: false } properties)
+                    properties.Element.Value = null;
+            }
+        }
     }
 
     private void OpenInPropertyTab<T>(T? reusable, Func<T> create, Action<T> show)
@@ -84,7 +94,8 @@ public partial class EditViewModel
         T tab = reusable ?? create();
         show(tab);
 
-        if (!DockHost.OpenToolTab(tab, target: null, activate: !_keepFrontTabs) && reusable == null)
+        bool activate = !_keepFrontTabs && (reusable == null || !DockHost.IsAutoHidden(reusable));
+        if (!DockHost.OpenToolTab(tab, target: null, activate) && reusable == null)
         {
             tab.Dispose();
         }

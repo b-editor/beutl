@@ -179,6 +179,13 @@ public sealed partial class EditViewModel
         public void Edit(Action action, string name)
             => editor.HistoryManager.ExecuteInTransaction(action, name);
 
+        public void Record(Action apply, Action revert) => editor.HistoryManager.Record(
+            new CustomOperation(apply, revert)
+            {
+                RetainsNoValues = true,
+                SequenceNumber = editor.HistoryManager.GetNextSequenceNumber()
+            });
+
         public Uri GetElementUri(Element element) => ElementAdderImpl.CreateElementUri(editor.Scene, element);
 
         public double? GetMediaLength(string path)
@@ -228,7 +235,7 @@ public sealed partial class EditViewModel
                         notifications.ShowInformation(title, string.Format(Strings.HtmlCompositionLayoutNotesFormat, report.Message));
                         break;
                     case HtmlCompositionReportKind.LockedElements:
-                        notifications.ShowWarning(title, report.Message ?? string.Empty);
+                        notifications.ShowWarning(title, string.Format(Strings.HtmlCompositionLockedElementsFormat, report.Message));
                         break;
                     case HtmlCompositionReportKind.CopiedElements:
                         notifications.ShowInformation(title, string.Format(Strings.HtmlCompositionCopiedElementsFormat, report.Message));

@@ -147,14 +147,13 @@ public sealed class CommandPaletteReviewTests
     public async Task Retired_non_notifier_extension_can_unload_while_its_snapshot_is_retained()
     {
         var (service, snapshot, assembly) = CreateRetiredCollectibleSnapshot();
-        for (int i = 0; i < 20 && assembly.IsAlive; i++)
+        Assert.That(await TestLimits.UntilAsync(() =>
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
-            await Task.Delay(10);
-        }
-        Assert.That(assembly.IsAlive, Is.False);
+            return !assembly.IsAlive;
+        }), Is.True);
         Assert.That(snapshot.Single().CanExecute(), Is.False);
         GC.KeepAlive(snapshot);
         GC.KeepAlive(service);

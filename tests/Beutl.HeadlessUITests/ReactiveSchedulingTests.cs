@@ -39,7 +39,7 @@ public class ReactiveSchedulingTests
         };
 
         await Task.Run(() => property.Value = 42);
-        var result = await notification.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var result = await notification.Task.WaitAsync(TestLimits.Hang);
 
         using (Assert.EnterMultipleScope())
         {
@@ -63,7 +63,7 @@ public class ReactiveSchedulingTests
                 allTicksOnUIThread &= Dispatcher.UIThread.CheckAccess();
             }, error => completed.TrySetException(error), () => completed.TrySetResult());
 
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await completed.Task.WaitAsync(TestLimits.Hang);
 
         using (Assert.EnterMultipleScope())
         {
@@ -105,7 +105,7 @@ public class ReactiveSchedulingTests
         }
 
         using IDisposable subscription = UiThreadScheduler.Instance.Schedule(0, Run);
-        await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await completed.Task.WaitAsync(TestLimits.Hang);
 
         using (Assert.EnterMultipleScope())
         {
@@ -123,7 +123,7 @@ public class ReactiveSchedulingTests
         Task.Run(() =>
         {
             using IDisposable work = UiThreadScheduler.Instance.Schedule(() => invoked = true);
-        }).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+        }).WaitAsync(TestLimits.Hang).GetAwaiter().GetResult();
 
         Dispatcher.UIThread.RunJobs();
 

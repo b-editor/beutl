@@ -175,7 +175,7 @@ public sealed class TextAnimationUnitRenderingTests
         TextOnPathEffect path = AlongLine(180);
         path.PathOffset.Value = 8;
         TextBlock block = CreateText("  x\u0301A V", Chain(before.Effect, path, after.Effect));
-        block.Spacing.Value = 3;
+        block.LetterSpacing.Value = 3;
         block.Pen.Value = new Pen
         {
             Brush = { Value = Brushes.Red },

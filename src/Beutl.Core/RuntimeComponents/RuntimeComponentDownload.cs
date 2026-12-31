@@ -9,7 +9,10 @@ public sealed record RuntimeComponentDownload(string Url)
     /// <summary>The size of the file in bytes, where it is known. A server that announces another one is not read from.</summary>
     public long? Size { get; init; }
 
-    /// <summary>The checksum of the file, where it is known. A file with another one is refused.</summary>
+    /// <summary>
+    /// The checksum of the file, where it is known. A file with another one is refused. Without one, a download that breaks off starts
+    /// again instead of going on from there.
+    /// </summary>
     public RuntimeComponentChecksum? Checksum { get; init; }
 
     /// <summary>The media type to ask the server for, where it has more than one to give.</summary>

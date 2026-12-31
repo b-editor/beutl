@@ -23,6 +23,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     private FontWeight _weight = FontWeight.Regular;
     private FontStyle _style = FontStyle.Normal;
     private FontFamily _font = FontFamily.Default;
+    private FontAxisValues _axes = FontAxisValues.Empty;
+    private FontFeatures _features = FontFeatures.Empty;
     private float _size = 11;
     private float _spacing = 0;
     private TextRunOrientation _orientation;
@@ -43,6 +45,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     private GlyphOutline[] _glyphOutlines = [];
     private bool _geometriesStale;
     private GlyphPart[] _glyphParts = [];
+    private bool _isRightToLeft;
     private readonly ScaledTextCache _scaledCache;
     private readonly Dictionary<int, (ShapedGlyph Glyph, FormattedText? Text)> _nonOutlineGlyphs = [];
     private readonly List<Rect> _nonOutlineBounds = [];
@@ -112,6 +115,20 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         set => SetProperty(ref _font, value, invalidateFontRuns: true);
     }
 
+    /// <summary>Gets or sets the places on the axes of a variable font, other than the weight.</summary>
+    public FontAxisValues Axes
+    {
+        get => _axes;
+        set => SetProperty(ref _axes, value ?? throw new ArgumentNullException(nameof(value)), invalidateFontRuns: true);
+    }
+
+    /// <summary>Gets or sets the OpenType features the text is shaped with.</summary>
+    public FontFeatures Features
+    {
+        get => _features;
+        set => SetProperty(ref _features, value ?? throw new ArgumentNullException(nameof(value)));
+    }
+
     // > 0
     public float Size
     {
@@ -150,6 +167,9 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     }
 
     public bool BeginOnNewLine { get; set; } = false;
+
+    // The reading over this text and the texts beside it that hold the same one.
+    internal TextRuby? Ruby { get; set; }
 
     public Brush.Resource? Brush { get; set; }
 
@@ -245,6 +265,20 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         return _strokePath;
     }
 
+    // Covers what the stroke draws outside of the letters, and maybe a part of the letters. It needs no cut.
+    internal SKPath? GetStrokeCover()
+    {
+        MeasureAndSetField();
+        return Pen is { StrokeAlignment: StrokeAlignment.Inside } ? null : _strokePath;
+    }
+
+    // The boxes of the glyphs that are pictures, such as those of emoji.
+    internal IReadOnlyList<Rect> GetNonOutlineBounds()
+    {
+        MeasureAndSetField();
+        return _nonOutlineBounds;
+    }
+
     internal SKPath? GetStrokePath(float density)
     {
         density = NormalizeDensity(density);
@@ -279,7 +313,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
     {
         density = NormalizeDensity(density);
         var typeface = new Typeface(Font, Style, Weight);
-        return CreateSKFont(_shapedGlyph?.Typeface ?? Fonts.ResolveSkia(typeface), density);
+        return CreateSKFont(_shapedGlyph?.Typeface ?? Fonts.ResolveSkia(typeface, Axes), density);
     }
 
     private SKFont CreateSKFont(SKTypeface typeface, float density)
@@ -366,6 +400,29 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         return _glyphParts;
     }
 
+    // The direction that all of it is written in.
+    internal bool IsRightToLeft()
+    {
+        MeasureAndSetField();
+        return _isRightToLeft;
+    }
+
+    // Another text that is drawn as this one, which the caller owns.
+    internal FormattedText CopyWith(StringSpan text) => new(Fonts)
+    {
+        Text = text,
+        Font = Font,
+        Style = Style,
+        Weight = Weight,
+        Axes = Axes,
+        Features = Features,
+        Size = Size,
+        Spacing = Spacing,
+        Brush = Brush,
+        Pen = Pen,
+        Ruby = Ruby,
+    };
+
     // A borrowed, already-shaped single-glyph run, owned by this text just like ToGeometries().
     // Keeping the glyph ID and position preserves ligatures, surrogate pairs and character spacing.
     internal FormattedText? GetNonOutlineGlyph(int index)
@@ -381,6 +438,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 Font = Font,
                 Style = Style,
                 Weight = Weight,
+                Axes = Axes,
+                Features = Features,
                 Size = Size,
                 Text = Text,
                 Brush = Brush,
@@ -414,6 +473,36 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         _nonOutlineBounds.Clear();
     }
 
+    // Puts the advance of each cluster, with the letter spacing after it, at the first character of the cluster, and the extent
+    // of the font that a character is drawn with at that character. It only shapes the text, without making its outlines.
+    internal void MeasureAdvances(Span<float> advances, Span<FontExtent> extents)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        using SKFont font = ToSKFont();
+        FontExtent own = FontExtent.Of(font.Metrics.ToFontMetrics());
+        advances.Clear();
+        extents.Fill(own);
+        bool horizontal = Orientation == TextRunOrientation.Horizontal;
+        foreach (ShapedRun run in Shape(font, 1f, capturePenPositions: true, out _))
+        {
+            using SKFont runFont = CreateSKFont(run.Typeface, 1f);
+            FontExtent extent = own.Union(FontExtent.Of(runFont.Metrics.ToFontMetrics()));
+            SKPoint[] pens = run.Result.PenPositions!;
+            for (int i = 0; i < run.Result.Clusters.Length; i++)
+            {
+                int cluster = (int)run.Result.Clusters[i];
+                SKPoint advance = pens[i + 1] - pens[i];
+                advances[cluster] += (Orientation == TextRunOrientation.Upright ? advance.Y : advance.X) + (horizontal ? Spacing : 0);
+                extents[cluster] = extent;
+            }
+        }
+
+        if (horizontal || Spacing == 0) return;
+
+        foreach (int character in StringInfo.ParseCombiningCharacters(Text.ToString()))
+            advances[character] += Spacing;
+    }
+
     private List<ShapedRun> Shape(SKFont font, float density, bool capturePenPositions, out bool rightToLeft)
     {
         rightToLeft = false;
@@ -435,7 +524,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         long revision = Fonts.Revision;
         if (_fontRuns is null || _fontRunsRevision != revision || !ReferenceEquals(_fontRunsPrimary, font.Typeface))
         {
-            _fontRuns = TextFontFallback.GetRuns(Fonts, Text.AsSpan(), font, Style, Weight);
+            _fontRuns = TextFontFallback.GetRuns(Fonts, Text.AsSpan(), font, Style, Weight, Axes);
             _fontRunsPrimary = font.Typeface;
             _fontRunsRevision = revision;
         }
@@ -444,7 +533,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         {
             using SKFont runFont = CreateSKFont(runs[0].Typeface, density);
             using var shaper = new TextShaper(runs[0].Typeface);
-            return [new ShapedRun(runs[0].Typeface, shaper.ShapeWithAdvance(buffer, runFont, letterSpacing, capturePenPositions))];
+            return [new ShapedRun(runs[0].Typeface, shaper.ShapeWithAdvance(buffer, runFont, letterSpacing, capturePenPositions, Features))];
         }
 
         var shapedRuns = new List<ShapedRun>(runs.Count);
@@ -467,7 +556,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                 runBuffer.Direction = buffer.Direction;
                 runBuffer.Language = buffer.Language;
                 runBuffer.GuessSegmentProperties();
-                shapedRuns.Add(new ShapedRun(run.Typeface, shaper.ShapeWithAdvance(runBuffer, runFont, letterSpacing, capturePenPositions)));
+                shapedRuns.Add(new ShapedRun(run.Typeface, shaper.ShapeWithAdvance(runBuffer, runFont, letterSpacing, capturePenPositions, Features)));
             }
         }
         finally
@@ -526,6 +615,7 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         using var fillBuilder = new SKPathBuilder();
         if (updatePathList)
         {
+            _isRightToLeft = rightToLeft;
             ClearNonOutlineGlyphs();
             if (_glyphParts.Length != glyphCount)
                 _glyphParts = new GlyphPart[glyphCount];
@@ -866,6 +956,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
                && Weight == other?.Weight
                && Style == other?.Style
                && Font.Equals(other?.Font)
+               && Axes.Equals(other?.Axes)
+               && Features.Equals(other?.Features)
                && Size == other?.Size
                && Orientation == other?.Orientation
                && Spacing == other?.Spacing
@@ -883,6 +975,8 @@ public class FormattedText : IEquatable<FormattedText>, IDisposable
         hash.Add(Weight);
         hash.Add(Style);
         hash.Add(Font);
+        hash.Add(Axes);
+        hash.Add(Features);
         hash.Add(Size);
         hash.Add(Spacing);
         hash.Add(Orientation);

@@ -421,6 +421,28 @@ public class FilePathComparisonTests
         }
     }
 
+    // It remembers what it has found, and nothing that was not there.
+    [Test]
+    public void A_context_finds_a_link_that_was_made_since_it_looked_for_it()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string canonicalRoot = FilePathComparison.ResolveCanonicalPath(root), path = Path.Combine(root, "link", "file");
+            Directory.CreateDirectory(Path.Combine(root, "target"));
+            FilePathComparison.ResolutionContext context = FilePathComparison.CreateResolutionContext();
+            Assert.That(context.ResolveCanonicalPath(path), Is.EqualTo(Path.Combine(canonicalRoot, "link", "file")));
+
+            SymbolicLinks.CreateOrIgnore(Path.Combine(root, "link"), Path.Combine(root, "target"), directory: true);
+
+            Assert.That(context.ResolveCanonicalPath(path), Is.EqualTo(Path.Combine(canonicalRoot, "target", "file")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Test]
     public void ResolveCanonicalPath_BrokenSymlink_FollowsLinkTargetOutsideRoot()
     {

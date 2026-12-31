@@ -412,7 +412,7 @@ public class GraphEditorEditingTests
         IClipboard clipboard = graph.Window.Clipboard!;
         await clipboard.ClearAsync();
         graph.View.Focus();
-        RawInputModifiers modifier = GraphScope.CommandModifier;
+        RawInputModifiers modifier = GraphScope.ShortcutModifier;
         graph.Window.KeyPress(Key.C, modifier, PhysicalKey.C, null);
         graph.Window.KeyRelease(Key.C, modifier, PhysicalKey.C, null);
         Assert.That(await clipboard.TryGetValueAsync(BeutlDataFormats.KeyFrameSelection), Is.Not.Null);
@@ -760,7 +760,7 @@ public class GraphEditorEditingTests
         var flyout = OpenVelocityFlyout(graph, source);
         Assert.That(flyout.Popup.PlacementTarget, Is.SameAs(graph.View.FindControl<Button>("VelocityButton")));
         var presenter = (DraggablePickerFlyoutPresenter)flyout.Popup.Child!;
-        var numbers = presenter.GetVisualDescendants().OfType<NumericUpDown>().ToDictionary(x => x.Name!);
+        var numbers = presenter.GetVisualDescendants().OfType<NumberSliderEditor<double>>().ToDictionary(x => x.Name!);
         Assert.That(numbers, Has.Count.EqualTo(4));
         Assert.That(presenter.Bounds.Width, Is.LessThanOrEqualTo(width));
         foreach (var number in numbers.Values)
@@ -770,10 +770,10 @@ public class GraphEditorEditingTests
             Assert.That(bounds.Left, Is.GreaterThanOrEqualTo(0));
             Assert.That(bounds.Right, Is.LessThanOrEqualTo(presenter.Bounds.Width));
         }
-        numbers["IncomingSpeed"].Value = 0;
-        numbers["IncomingInfluence"].Value = 45;
-        numbers["OutgoingSpeed"].Value = 0;
-        numbers["OutgoingInfluence"].Value = 45;
+        numbers["IncomingSpeed"].ApplyValue(0);
+        numbers["IncomingInfluence"].ApplyValue(45);
+        numbers["OutgoingSpeed"].ApplyValue(0);
+        numbers["OutgoingInfluence"].ApplyValue(45);
         HeadlessTestHelpers.Render(3);
         var preview = (SplineEasing)graph.Second.Easing.Value;
         Assert.That(preview.X1, Is.EqualTo(0.45f).Within(0.001), "Editing the picker must update the curve immediately.");
@@ -801,7 +801,6 @@ public class GraphEditorEditingTests
 
     [AvaloniaTest]
     [TestCase("DismissButton")]
-    [TestCase("CloseButton")]
     [TestCase("Escape")]
     [TestCase("Outside")]
     [TestCase("Detach")]
@@ -812,15 +811,14 @@ public class GraphEditorEditingTests
         var original = graph.Second.Easing.Value;
         var flyout = OpenVelocityFlyout(graph, "Button");
         var presenter = (DraggablePickerFlyoutPresenter)flyout.Popup.Child!;
-        foreach (var number in presenter.GetVisualDescendants().OfType<NumericUpDown>())
-            number.Value = 45;
+        foreach (var number in presenter.GetVisualDescendants().OfType<NumberSliderEditor<double>>())
+            number.ApplyValue(45);
         Assert.That(graph.Second.Easing.Value, Is.Not.SameAs(original));
         Assert.That(((SplineEasing)graph.Second.Easing.Value).X1, Is.EqualTo(0.45f).Within(0.001));
         Assert.That(graph.Model.HistoryManager.IsEditing, Is.True);
         switch (dismiss)
         {
             case "DismissButton":
-            case "CloseButton":
                 Assert.That(PickerButton(flyout, dismiss).IsEffectivelyVisible, Is.True);
                 PickerButton(flyout, dismiss).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 break;
@@ -887,7 +885,7 @@ public class GraphEditorEditingTests
         try
         {
             var flyout = OpenVelocityFlyout(graph, "Button");
-            flyout.Popup.Child!.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "IncomingSpeed").Value = 0;
+            flyout.Popup.Child!.GetVisualDescendants().OfType<NumberSliderEditor<double>>().Single(x => x.Name == "IncomingSpeed").ApplyValue(0);
             Assert.That(graph.Second.Easing.Value, Is.TypeOf<SplineEasing>());
             Assert.That(edits, Is.GreaterThan(0), "Preview edits must notify the renderer without a history commit.");
             int previews = edits;
@@ -909,10 +907,10 @@ public class GraphEditorEditingTests
         var flyout = OpenVelocityFlyout(graph, "Button");
         if (editAndRevert)
         {
-            var number = flyout.Popup.Child!.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "IncomingInfluence");
-            decimal? value = number.Value;
-            number.Value = 45;
-            number.Value = value;
+            var number = flyout.Popup.Child!.GetVisualDescendants().OfType<NumberSliderEditor<double>>().Single(x => x.Name == "IncomingInfluence");
+            double value = number.Value;
+            number.ApplyValue(45);
+            number.ApplyValue(value);
         }
         PickerButton(flyout, "AcceptButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.That(graph.Second.Easing.Value, Is.SameAs(original));
@@ -930,7 +928,7 @@ public class GraphEditorEditingTests
         graph.First.Value.Value = 120;
         var original = graph.Second.Easing.Value;
         var flyout = OpenVelocityFlyout(graph, "Button");
-        flyout.Popup.Child!.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "IncomingSpeed").Value = 0;
+        flyout.Popup.Child!.GetVisualDescendants().OfType<NumberSliderEditor<double>>().Single(x => x.Name == "IncomingSpeed").ApplyValue(0);
         if (confirm) PickerButton(flyout, "AcceptButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         else flyout.Hide();
         Assert.That(graph.First.Value.Value, Is.EqualTo(120));
@@ -960,7 +958,7 @@ public class GraphEditorEditingTests
         graph.Model.HistoryManager.Commit();
         var original = graph.Second.Easing.Value;
         var flyout = OpenVelocityFlyout(graph, "Button");
-        flyout.Popup.Child!.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "IncomingSpeed").Value = 0;
+        flyout.Popup.Child!.GetVisualDescendants().OfType<NumberSliderEditor<double>>().Single(x => x.Name == "IncomingSpeed").ApplyValue(0);
         graph.Model.HistoryManager.Undo();
         Assert.That(flyout.IsOpen, Is.False);
         Assert.That(graph.First.Value.Value, Is.EqualTo(100));
@@ -982,7 +980,7 @@ public class GraphEditorEditingTests
         var flyout = OpenVelocityFlyout(graph, "Button");
 
         // The preview flushes history first, which runs the queued edit, and that closes the flyout.
-        flyout.Popup.Child!.GetVisualDescendants().OfType<NumericUpDown>().Single(x => x.Name == "IncomingSpeed").Value = 0;
+        flyout.Popup.Child!.GetVisualDescendants().OfType<NumberSliderEditor<double>>().Single(x => x.Name == "IncomingSpeed").ApplyValue(0);
         HeadlessTestHelpers.Render(3);
 
         Assert.Multiple(() =>
@@ -1001,7 +999,7 @@ public class GraphEditorEditingTests
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         graph.Model.SelectedView.Value!.SetSelection([first ? graph.First : graph.Second]);
         var flyout = OpenVelocityFlyout(graph, "Button");
-        var numbers = flyout.Popup.Child!.GetVisualDescendants().OfType<NumericUpDown>().ToDictionary(x => x.Name!);
+        var numbers = flyout.Popup.Child!.GetVisualDescendants().OfType<NumberSliderEditor<double>>().ToDictionary(x => x.Name!);
         Assert.That(numbers["IncomingSpeed"].IsEffectivelyEnabled, Is.EqualTo(!first));
         Assert.That(numbers["IncomingInfluence"].IsEffectivelyEnabled, Is.EqualTo(!first));
         Assert.That(numbers["OutgoingSpeed"].IsEffectivelyEnabled, Is.EqualTo(first));
@@ -1014,8 +1012,8 @@ public class GraphEditorEditingTests
         if (source == "Keyboard")
         {
             graph.View.Focus();
-            graph.Window.KeyPress(Key.K, GraphScope.CommandModifier | RawInputModifiers.Shift, PhysicalKey.None, "k");
-            graph.Window.KeyRelease(Key.K, GraphScope.CommandModifier | RawInputModifiers.Shift, PhysicalKey.None, "k");
+            graph.Window.KeyPress(Key.K, GraphScope.ShortcutModifier | RawInputModifiers.Shift, PhysicalKey.None, "k");
+            graph.Window.KeyRelease(Key.K, GraphScope.ShortcutModifier | RawInputModifiers.Shift, PhysicalKey.None, "k");
         }
         else if (source == "ContextMenu")
         {

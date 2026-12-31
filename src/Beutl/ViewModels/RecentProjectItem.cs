@@ -2,9 +2,11 @@
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Language;
+using Beutl.RemoteControl;
 using Beutl.Services;
-using FluentIcons.Common;
+using Beutl.Services.ProjectSync;
 using Reactive.Bindings;
 using SkiaSharp;
 
@@ -26,7 +28,7 @@ public sealed class RecentProjectItem : IDisposable
     {
         FullName = fullName;
         Name = Path.GetFileNameWithoutExtension(fullName);
-        DirectoryName = Path.GetDirectoryName(fullName);
+        DirectoryName = PlaceText.Value = Path.GetDirectoryName(fullName);
     }
 
     // An entry that holds its picture at thumbnailDecodeWidth, for a list that keeps its entries while it is hidden.
@@ -49,9 +51,23 @@ public sealed class RecentProjectItem : IDisposable
         Name = name;
         UnclonedRepositoryId = repositoryId;
         ThumbnailUpdatedAt = thumbnailUpdatedAt;
-        RepositoryLabel.Value = Strings.HostedGit_CloudProject;
+        PlaceText.Value = ExportFormat.Day(updatedAt);
         Status.Value = RelativeTimeText.Format(updatedAt, DateTimeOffset.Now);
         ShowRemotePlaceholder.Value = !thumbnailUpdatedAt.HasValue;
+    }
+
+    // A project of another computer.
+    internal RecentProjectItem(OtherComputer computer, RemoteProject project, int? thumbnailDecodeWidth = null)
+    {
+        _thumbnailDecodeWidth = thumbnailDecodeWidth;
+        FullName = string.Empty;
+        Name = project.Name;
+        // As that computer writes it, which can have another system.
+        DirectoryName = project.Path.LastIndexOfAny(['/', '\\']) is > 0 and var end ? project.Path[..end] : null;
+        Computer = computer.Key;
+        Project = project;
+        HasNoThumbnail.Value = project.ThumbnailVersion is null;
+        Show(computer, project);
     }
 
     public string FullName { get; }
@@ -60,21 +76,33 @@ public sealed class RecentProjectItem : IDisposable
 
     public string? DirectoryName { get; }
 
+    // What stands below the name where there is room for one thing: the folder, or when a project that is not here was edited.
+    internal ReactivePropertySlim<string?> PlaceText { get; } = new();
+
     internal Guid? UnclonedRepositoryId { get; }
 
     internal DateTimeOffset? ThumbnailUpdatedAt { get; }
 
-    internal bool IsRemoteOnly => UnclonedRepositoryId.HasValue;
+    // The computer that has the project, unless it is this one, and what that computer tells of it.
+    internal RemotePublicKey? Computer { get; }
 
-    internal string OpeningKey => UnclonedRepositoryId is { } id ? $"beutl://repo/open?id={id:D}" : FullName;
+    internal RemoteProject? Project { get; private set; }
 
-    internal string ToolTipText => IsRemoteOnly ? Name : FullName;
+    // There is no file here that one could open.
+    internal bool IsRemoteOnly => UnclonedRepositoryId.HasValue || Computer is not null;
 
-    internal Icon RepositoryIcon => IsRemoteOnly ? Icon.Cloud : Icon.HardDrive;
+    internal string OpeningKey => UnclonedRepositoryId is { } id ? $"beutl://repo/open?id={id:D}"
+        : Computer is { } computer ? ProjectSyncOverview.GetKey(computer, Project!.Id) : FullName;
 
-    internal string OpenLabel => IsRemoteOnly ? Strings.HostedGit_CloneMenu : Strings.Open;
+    internal string ToolTipText => Project?.Path ?? (IsRemoteOnly ? Name : FullName);
 
-    internal ReactivePropertySlim<string?> RepositoryLabel { get; } = new();
+    // Whether the project is only in the cloud, which the heading above it says.
+    internal bool IsInCloud => UnclonedRepositoryId.HasValue;
+
+    internal string OpenLabel => UnclonedRepositoryId.HasValue ? Strings.HostedGit_CloneMenu : Strings.Open;
+
+    // Whether the project here is a copy of one in the cloud.
+    internal ReactivePropertySlim<bool> IsLocalCopy { get; } = new();
 
     public ReactivePropertySlim<Bitmap?> Thumbnail { get; } = new();
 
@@ -89,6 +117,12 @@ public sealed class RecentProjectItem : IDisposable
 
     // Whether the project is loaded in memory now. Only the project list keeps it up to date.
     internal ReactivePropertySlim<bool> IsLoaded { get; } = new();
+
+    // What there is to say about the computers that share the project, in place of its folder. Null for one that nobody shares.
+    internal ReactivePropertySlim<ProjectSyncLine?> Sync { get; } = new();
+
+    // The computer that has the project is away.
+    internal ReactivePropertySlim<bool> IsAway { get; } = new();
 
     // FullName resolved off the UI thread with the rest of the entry; null until it is read.
     internal ReactivePropertySlim<string?> CanonicalFile { get; } = new();
@@ -117,6 +151,56 @@ public sealed class RecentProjectItem : IDisposable
         Status.Value = read.LastEdited is { } lastEdited
             ? RelativeTimeText.Format(new DateTimeOffset(lastEdited), DateTimeOffset.Now)
             : MessageStrings.FileDoesNotExist;
+    }
+
+    // Takes what the computer that has the project tells of it now. Returns whether it has another picture.
+    internal bool Show(OtherComputer computer, RemoteProject project)
+    {
+        bool hasOtherPicture = project.ThumbnailVersion != Project!.ThumbnailVersion;
+        Project = project;
+        IsAway.Value = !computer.IsOnline;
+        PlaceText.Value = project.LastEditedAt is { } at ? ExportFormat.Day(at) : null;
+        Status.Value = project.LastEditedAt is { } edited ? RelativeTimeText.Format(edited, DateTimeOffset.Now) : null;
+        return hasOtherPicture;
+    }
+
+    // The picture of a project of another computer. The one before stays until there is a new one.
+    internal async Task LoadPictureAsync(OtherProjects source, SemaphoreSlim concurrencyGate)
+    {
+        CancellationToken token = _disposal.Token;
+        int version = ++_loadVersion;
+        try
+        {
+            string? file;
+            await concurrencyGate.WaitAsync(token);
+            try
+            {
+                file = await source.GetThumbnailAsync(Computer!, Project!, token);
+            }
+            finally
+            {
+                concurrencyGate.Release();
+            }
+
+            Bitmap? bitmap = file is null ? null : await Task.Run(() => ReadBitmap(() => File.OpenRead(file), _thumbnailDecodeWidth), token);
+            if (token.IsCancellationRequested || version != _loadVersion)
+            {
+                bitmap?.Dispose();
+                return;
+            }
+
+            if (bitmap is not null || Project!.ThumbnailVersion is null)
+            {
+                Bitmap? previous = Thumbnail.Value;
+                Thumbnail.Value = bitmap;
+                previous?.Dispose();
+            }
+
+            HasNoThumbnail.Value = Thumbnail.Value is null;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
     }
 
     internal async Task LoadRemoteThumbnailAsync(

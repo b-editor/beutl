@@ -1,0 +1,251 @@
+<UserControl x:Class="Beutl.Editor.Components.ElementPropertyTab.Views.ScenePanelView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:converters="using:Beutl.Editor.Components.Converters"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:inputs="using:Beutl.Editor.Components.SceneInputs.Views"
+             xmlns:inputsViewModel="using:Beutl.Editor.Components.SceneInputs.ViewModels"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Editor.Components.ElementPropertyTab.Views"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:pe="using:Beutl.Controls.PropertyEditors"
+             xmlns:pev="using:Beutl.Editor.Components.PropertyEditors.Views"
+             xmlns:usage="using:Beutl.Editor.Components.Helpers"
+             xmlns:viewModel="using:Beutl.Editor.Components.ElementPropertyTab.ViewModels"
+             d:DesignHeight="450"
+             d:DesignWidth="375"
+             x:CompileBindings="True"
+             x:DataType="viewModel:ScenePanelViewModel"
+             mc:Ignorable="d">
+    <UserControl.Styles>
+        <StyleInclude Source="PropertySectionStyles.axaml" />
+        <Style Selector="ComboBox#frameRateBox /template/ TextBox#PART_EditableTextBox">
+            <Setter Property="InnerRightContent">
+                <Template>
+                    <TextBlock Margin="4,0,0,0"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               Text="fps" />
+                </Template>
+            </Setter>
+        </Style>
+        <Style Selector=":is(pe|PropertyEditor)#sampleRateEditor /template/ TextBlock#UnitText">
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        </Style>
+        <!--  Beside one with a message below it, a field keeps its height.  -->
+        <Style Selector="pev|PropertyFieldsPanel &gt; :is(Control)">
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+    </UserControl.Styles>
+    <DockPanel>
+        <!--  The same head as that of an element. The scene cannot be hidden or locked, and everything that it has is below.  -->
+        <StackPanel Margin="8,0" DockPanel.Dock="Top">
+            <Grid Height="37"
+                  Margin="0,0,6,0"
+                  ColumnDefinitions="Auto,*">
+                <Border x:Name="tile"
+                        Width="20"
+                        Height="20"
+                        Background="{DynamicResource TextSecondaryBrush}"
+                        CornerRadius="5">
+                    <icons:FluentIcon HorizontalAlignment="Center"
+                                      VerticalAlignment="Center"
+                                      FontSize="14"
+                                      Foreground="{DynamicResource SurfacePanelBrush}"
+                                      Icon="MoviesAndTv" />
+                </Border>
+                <TextBlock x:Name="title"
+                           Grid.Column="1"
+                           Margin="8,0"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           TextWrapping="NoWrap"
+                           ToolTip.Tip="{Binding Name.Value}"><Run Text="{Binding Name.Value, Mode=OneWay}" /><Run Text="{x:Static local:ElementHeadView.Gap}" /><Run FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Text="{x:Static lang:Strings.Scene}" /></TextBlock>
+            </Grid>
+            <local:ElementTimeLine x:Name="timeLine"
+                                   Height="11"
+                                   Margin="0,-5,0,0"
+                                   ClipToBounds="False"
+                                   Length="{Binding Duration.Value}"
+                                   PlayheadBrush="{DynamicResource ErrorBrush}"
+                                   Position="{Binding Position.Value}"
+                                   SeekRequested="TimeLineSeekRequested"
+                                   TrackBrush="{DynamicResource LineDividerBrush}" />
+        </StackPanel>
+
+        <ScrollViewer x:Name="scrollViewer"
+                      controls:ImplicitMotion.AnimatesClamps="True"
+                      controls:ImplicitMotion.Duration="{x:Static pev:ExpandTransitionHelper.DefaultDuration}"
+                      controls:ImplicitMotion.UnclipsMoves="True">
+            <StackPanel>
+                <!--  What a new scene needs first.  -->
+                <pev:PropertyFieldsPanel x:Name="firstSteps"
+                                         Margin="8,5,8,8"
+                                         IsVisible="{Binding IsEmpty.Value}">
+                    <Button x:Name="importButton"
+                            usage:UsageTracking.Feature="ScenePanel.ImportMedia"
+                            Click="ImportClick"
+                            Theme="{StaticResource PropertyActionButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <icons:FluentIcon FontSize="16" Icon="ArrowImport" />
+                            <TextBlock Text="{x:Static lang:Strings.PropertyPanel_ImportMedia}" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="addTextButton"
+                            usage:UsageTracking.Feature="ScenePanel.AddText"
+                            Click="AddTextClick"
+                            Theme="{StaticResource PropertyActionButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <icons:FluentIcon FontSize="16" Icon="TextT" />
+                            <TextBlock Text="{x:Static lang:Strings.PropertyPanel_AddText}" />
+                        </StackPanel>
+                    </Button>
+                </pev:PropertyFieldsPanel>
+
+                <Border x:Name="frameSection"
+                        Classes="section"
+                        Classes.top="{Binding !IsEmpty.Value}">
+                    <Border.Styles>
+                        <!--  Above it is the time line, which divides enough.  -->
+                        <Style Selector="Border.section.top">
+                            <Setter Property="Padding" Value="8,5,8,8" />
+                            <Setter Property="BorderThickness" Value="0" />
+                        </Style>
+                    </Border.Styles>
+                    <StackPanel>
+                        <TextBlock Classes="sectionTitle"
+                                   IsVisible="{Binding IsEmpty.Value}"
+                                   Text="{x:Static lang:Strings.Scene}" />
+                        <pev:PropertyFieldsPanel>
+                            <Border x:Name="aspectField" Theme="{StaticResource PropertyFieldBorder}">
+                                <!--  A frame of another size says its shape in place of a choice.  -->
+                                <ComboBox x:Name="aspectBox"
+                                          AutomationProperties.Name="{x:Static lang:ExportStrings.AspectRatio}"
+                                          ItemsSource="{x:Static viewModel:SceneFrameShape.All}"
+                                          PlaceholderForeground="{DynamicResource TextPrimaryBrush}"
+                                          PlaceholderText="{Binding AspectRatio.Value}"
+                                          SelectionChanged="AspectSelectionChanged"
+                                          Tag="{x:Static lang:ExportStrings.AspectRatio}"
+                                          Theme="{StaticResource PropertyFieldComboBox}">
+                                    <ComboBox.SelectionBoxItemTemplate>
+                                        <DataTemplate x:DataType="viewModel:SceneFrameShape">
+                                            <TextBlock Text="{Binding Ratio}" />
+                                        </DataTemplate>
+                                    </ComboBox.SelectionBoxItemTemplate>
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="viewModel:SceneFrameShape">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{Binding Ratio}" />
+                                                <TextBlock Grid.Column="1"
+                                                           Margin="16,0,0,0"
+                                                           VerticalAlignment="Center"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           Text="{Binding SizeText}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </Border>
+                            <pe:Vector2Editor x:Name="sizeEditor"
+                                              x:TypeArguments="x:Int32"
+                                              EditorStyle="Field"
+                                              FirstHeader="{x:Static lang:Strings.Width}"
+                                              Header="{x:Static lang:Strings.Size}"
+                                              SecondHeader="{x:Static lang:Strings.Height}" />
+                            <ComboBox x:Name="frameRateBox"
+                                      IsEditable="True"
+                                      ItemsSource="{Binding FrameRates}"
+                                      Tag="{x:Static lang:Strings.FrameRate}"
+                                      Theme="{StaticResource PropertyFieldEditableComboBox}" />
+                            <pe:MediaTimeEditor x:Name="startEditor"
+                                                EditorStyle="Field"
+                                                Header="{x:Static lang:Strings.StartTime}" />
+                            <pe:MediaTimeEditor x:Name="durationEditor"
+                                                EditorStyle="Field"
+                                                Header="{x:Static lang:Strings.DurationTime}" />
+                        </pev:PropertyFieldsPanel>
+                        <controls:RevealHost IsOpen="{Binding CanFitDuration.Value}">
+                            <Button x:Name="fitDurationButton"
+                                    Margin="0,8,0,0"
+                                    usage:UsageTracking.Feature="ScenePanel.FitDuration"
+                                    Click="FitDurationClick"
+                                    Theme="{StaticResource PropertyActionButton}">
+                                <TextBlock Text="{x:Static lang:Strings.PropertyPanel_FitDuration}" TextTrimming="CharacterEllipsis" />
+                            </Button>
+                        </controls:RevealHost>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="section">
+                    <StackPanel>
+                        <TextBlock Classes="sectionTitle" Text="{x:Static lang:Strings.Audio}" />
+                        <pev:PropertyFieldsPanel>
+                            <pe:NumberSliderEditor x:Name="masterVolumeEditor"
+                                                   x:TypeArguments="x:Single"
+                                                   EditorStyle="Field"
+                                                   Header="{x:Static lang:Strings.MasterVolume}"
+                                                   Theme="{StaticResource NumberSliderFieldEditorTheme}"
+                                                   UnitSymbol="%" />
+                            <Border x:Name="channelsField" Theme="{StaticResource PropertyFieldBorder}">
+                                <ComboBox x:Name="channelsBox"
+                                          AutomationProperties.Name="{x:Static lang:Strings.AudioChannels}"
+                                          ItemsSource="{x:Static converters:EnumIndexConverters.SpeakerLayoutNames}"
+                                          SelectedIndex="{Binding ChannelLayout.Value, Mode=OneWay, Converter={x:Static converters:EnumIndexConverters.SpeakerLayouts}}"
+                                          SelectionChanged="ChannelsSelectionChanged"
+                                          Tag="{x:Static lang:ExportStrings.AudioChannels}"
+                                          Theme="{StaticResource PropertyFieldComboBox}" />
+                            </Border>
+                            <pe:NumberSliderEditor x:Name="sampleRateEditor"
+                                                   x:TypeArguments="x:Int32"
+                                                   EditorStyle="Field"
+                                                   Header="{x:Static lang:Strings.SampleRate}"
+                                                   Theme="{StaticResource NumberSliderFieldEditorTheme}"
+                                                   UnitSymbol="Hz" />
+                        </pev:PropertyFieldsPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="inputsSection" Classes="section">
+                    <StackPanel>
+                        <Grid>
+                            <TextBlock Classes="sectionTitle" Text="{x:Static lang:Strings.SceneInputs}" />
+                            <Button x:Name="addInputButton"
+                                    AutomationProperties.Name="{x:Static lang:Strings.AddSceneInput}"
+                                    Classes="sectionButton"
+                                    Click="AddInputClick"
+                                    Theme="{StaticResource TransparentButton}"
+                                    ToolTip.Tip="{x:Static lang:MessageStrings.SceneInputs_Add}">
+                                <icons:FluentIcon Icon="Add" />
+                            </Button>
+                        </Grid>
+                        <ItemsControl x:Name="inputsList"
+                                      controls:ItemsMotion.RevealsAddedItems="True"
+                                      DataContext="{Binding Inputs}"
+                                      ItemsSource="{Binding Items}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="inputsViewModel:SceneInputItemViewModel">
+                                    <inputs:SceneInputItemView />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="section">
+                    <StackPanel>
+                        <TextBlock Classes="sectionTitle" Text="{x:Static lang:Strings.Timeline}" />
+                        <pe:NumberSliderEditor x:Name="layersEditor"
+                                               x:TypeArguments="x:Int32"
+                                               EditorStyle="Field"
+                                               Header="{x:Static lang:Strings.Number_of_Layers}"
+                                               Theme="{StaticResource NumberSliderFieldEditorTheme}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

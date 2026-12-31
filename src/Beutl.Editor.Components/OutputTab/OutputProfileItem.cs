@@ -43,7 +43,10 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
 
     // What came of the last run, or null before the first. It is there when the task of the run completes, and saved with the
     // output.
-    internal OutputResult? Result { get; private set; }
+    internal OutputResult? Result { get; set; }
+
+    // The context while another computer makes the output, or null.
+    internal IOutputElsewhere? Elsewhere => Context is IOutputElsewhere { ComputerKey: not null } elsewhere ? elsewhere : null;
 
     // The queue that runs the output now, or null. Set and read on the UI thread.
     internal OutputQueue? Queue { get; set; }
@@ -72,9 +75,14 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
             if (destination is not null)
             {
                 destinationConflict = _runHost.FindRunningOutputWriting(destination);
+                // The export that goes on for this output is no other one.
+                if (destinationConflict?.OutputId is { } running && running == Elsewhere?.Id) destinationConflict = null;
             }
 
-            outputOperation = destinationConflict is null ? _runHost.TryBeginOutputOperation() : null;
+            // One that needs nothing of the project any more does not wait for the workspace, as while the project opens.
+            outputOperation = destinationConflict is not null ? null
+                : Elsewhere is { WasSent: true } ? Disposable.Empty
+                : _runHost.TryBeginOutputOperation();
             if (outputOperation is not null)
             {
                 executionCancellation = new CancellationTokenSource();
@@ -180,16 +188,21 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         List<Exception>? failures = null;
         IDisposable? runningOutput = null;
         long started = Stopwatch.GetTimestamp();
+        IOutputElsewhere? elsewhere = Elsewhere;
         try
         {
             _isRunning.Value = true;
-            runningOutput = _runHost.TrackRunningOutput(this);
+            // An export that another computer makes is on the list by itself, as it can go on without its editor.
+            if (elsewhere is null) runningOutput = _runHost.TrackRunningOutput(this);
 
             executionToken.ThrowIfCancellationRequested();
-            await Context.RunAsync(executionToken);
+            Task run = Context.RunAsync(executionToken);
+            if (elsewhere is not null) _ = ReleaseOnceSentAsync(elsewhere.Sent, outputOperation);
+            await run;
         }
+        // An export that another computer makes can be stopped where it is on the list by itself, too.
         catch (OperationCanceledException)
-            when (executionCancellation.IsCancellationRequested)
+            when (executionCancellation.IsCancellationRequested || elsewhere is not null)
         {
             canceled = true;
         }
@@ -205,7 +218,10 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
             }
 
             CaptureCleanupFailure(executionCancellation.Dispose, ref failures);
-            Result = DescribeRun(Stopwatch.GetElapsedTime(started), canceled, failures?[0]);
+            // Nothing has come yet of one that goes on without its editor.
+            Result = elsewhere?.HasLeft == true
+                ? null
+                : DescribeRun(Stopwatch.GetElapsedTime(started), canceled, failures?[0]) with { Computer = elsewhere?.ComputerName };
 
             lock (_outputOperationSync)
             {
@@ -224,26 +240,28 @@ public sealed class OutputProfileItem : IDisposable, IOutputExecutionController,
         }
     }
 
+    // The project can close from then on. The run lets go of it too when it ends, which does no harm.
+    private static async Task ReleaseOnceSentAsync(Task sent, IDisposable outputOperation)
+    {
+        await sent.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (sent.IsCompletedSuccessfully) outputOperation.Dispose();
+    }
+
     private OutputResult DescribeRun(TimeSpan took, bool canceled, Exception? failure)
     {
         DateTimeOffset now = DateTimeOffset.Now;
         var report = Context as IOutputRunReport;
         if (failure is not null)
         {
-            string error = OutputFailureText.Describe(failure) ?? report?.DescribeFailure(failure) ?? failure.Message;
-            return new OutputResult(OutputEnd.Failed, now, took)
-            {
-                Error = error,
-                Detail = failure.Message == error ? null : failure.Message,
-                IsFolderAtFault = OutputFailureText.IsFolderAtFault(failure),
-            };
+            string? error = OutputFailureText.Describe(failure) ?? report?.DescribeFailure(failure);
+            return OutputResult.OfFailure(failure, now, took, error, report?.DescribeDetail(failure));
         }
 
         if (canceled) return new OutputResult(OutputEnd.Stopped, now, took);
         if (report is not null)
             return report.Written is { } written
-                ? new OutputResult(OutputEnd.Finished, now, took, written.File, written.Bytes)
-                : new OutputResult(OutputEnd.Finished, now, took);
+                ? new OutputResult(OutputEnd.Finished, now, took, written.File, written.Bytes) { Preparation = report.Preparation }
+                : new OutputResult(OutputEnd.Finished, now, took) { Preparation = report.Preparation };
 
         // One of an extension that names its file.
         var file = _runningDestination is { } path ? new FileInfo(path) : null;

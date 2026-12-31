@@ -7,6 +7,7 @@
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:lang="using:Beutl.Language"
+             xmlns:pe="using:Beutl.Controls.PropertyEditors"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:viewModels="using:Beutl.Editor.Components.AudioVisualizerTab.ViewModels"
              xmlns:views="using:Beutl.Editor.Components.AudioVisualizerTab.Views"
@@ -44,113 +45,50 @@
                     <icons:FluentIcon FontSize="16" Icon="Settings" />
                     <Button.Flyout>
                         <Flyout Placement="Bottom">
-                            <Flyout.FlyoutPresenterTheme>
-                                <ControlTheme BasedOn="{StaticResource {x:Type FlyoutPresenter}}"
-                                              TargetType="FlyoutPresenter">
-                                    <Setter Property="Padding" Value="0" />
-                                </ControlTheme>
-                            </Flyout.FlyoutPresenterTheme>
+                            <StackPanel Width="282" Spacing="8">
+                                <TextBlock Text="{x:Static lang:Strings.Settings}" Theme="{StaticResource PopupTitle}" />
 
-                            <StackPanel Width="288">
-                                <StackPanel.Styles>
-                                    <Style Selector="TextBlock.section">
-                                        <Setter Property="Theme" Value="{StaticResource BodyStrongTextBlockStyle}" />
-                                        <Setter Property="FontSize" Value="13" />
-                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        <Setter Property="Margin" Value="0,0,0,4" />
-                                    </Style>
-                                    <Style Selector="TextBlock.field">
-                                        <Setter Property="VerticalAlignment" Value="Center" />
-                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-                                    </Style>
-                                    <Style Selector="Border.value-badge">
-                                        <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
-                                        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
-                                        <Setter Property="Padding" Value="6,1,6,1" />
-                                        <Setter Property="VerticalAlignment" Value="Center" />
-                                        <Setter Property="MinWidth" Value="48" />
-                                    </Style>
-                                    <Style Selector="Border.value-badge > TextBlock">
-                                        <Setter Property="HorizontalAlignment" Value="Center" />
-                                        <Setter Property="FontSize" Value="11" />
-                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-                                    </Style>
-                                </StackPanel.Styles>
-
-                                <Border Padding="16,12,16,12">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <icons:FluentIcon Icon="Settings" FontSize="16" VerticalAlignment="Center" />
-                                        <TextBlock Text="{x:Static lang:Strings.Settings}"
-                                                   Theme="{StaticResource BodyStrongTextBlockStyle}"
-                                                   VerticalAlignment="Center" />
-                                    </StackPanel>
+                                <TextBlock Text="{x:Static lang:Strings.Spectrum}" Theme="{StaticResource PopupSectionTitle}" />
+                                <Border PointerPressed="OnSettingPointerPressed"
+                                        Tag="FftSize"
+                                        Theme="{StaticResource PropertyFieldBorder}"
+                                        ToolTip.Tip="{x:Static lang:Strings.AudioVisualizer_ResetTooltip}">
+                                    <ComboBox ItemsSource="{Binding AvailableFftSizes}"
+                                              SelectedItem="{Binding FftSize.Value, Mode=TwoWay}"
+                                              Tag="{x:Static lang:GraphicsStrings.AudioVisualizer_FftSize}"
+                                              Theme="{StaticResource PropertyFieldComboBox}" />
                                 </Border>
-                                <Separator Height="1" Margin="0" />
+                                <Border PointerPressed="OnSettingPointerPressed"
+                                        Tag="SpectrumShape"
+                                        Theme="{StaticResource PropertyFieldBorder}"
+                                        ToolTip.Tip="{x:Static lang:Strings.AudioVisualizer_ResetTooltip}">
+                                    <ComboBox ItemsSource="{Binding AvailableSpectrumShapes}"
+                                              SelectedItem="{Binding SpectrumShape.Value, Mode=TwoWay}"
+                                              Tag="{x:Static lang:GraphicsStrings.AudioVisualizer_Shape}"
+                                              Theme="{StaticResource PropertyFieldComboBox}" />
+                                </Border>
+                                <pe:NumberSliderEditor x:Name="SmoothingField"
+                                                       x:TypeArguments="x:Single"
+                                                       EditorStyle="Field"
+                                                       Header="{x:Static lang:GraphicsStrings.AudioVisualizer_Smoothing}"
+                                                       NumberFormat="0"
+                                                       PointerPressed="OnSettingPointerPressed"
+                                                       Tag="Smoothing"
+                                                       Theme="{StaticResource NumberSliderFieldEditorTheme}"
+                                                       ToolTip.Tip="{x:Static lang:Strings.AudioVisualizer_ResetTooltip}"
+                                                       UnitSymbol="%" />
 
-                                <StackPanel Margin="16,12,16,8" Spacing="10">
-                                    <TextBlock Classes="section" Text="{x:Static lang:Strings.Spectrum}" />
-
-                                    <Grid ColumnDefinitions="92,*"
-                                          RowDefinitions="Auto,Auto"
-                                          ColumnSpacing="12"
-                                          RowSpacing="8">
-                                        <TextBlock Classes="field" Text="{x:Static lang:GraphicsStrings.AudioVisualizer_FftSize}" />
-                                        <ComboBox Grid.Column="1"
-                                                  HorizontalAlignment="Stretch"
-                                                  ItemsSource="{Binding AvailableFftSizes}"
-                                                  SelectedItem="{Binding FftSize.Value, Mode=TwoWay}"
-                                                  Tag="FftSize"
-                                                  PointerPressed="OnSettingPointerPressed"
-                                                  ToolTip.Tip="{x:Static lang:Strings.AudioVisualizer_ResetTooltip}" />
-
-                                        <TextBlock Grid.Row="1" Classes="field" Text="{x:Static lang:GraphicsStrings.AudioVisualizer_Shape}" />
-                                        <ComboBox Grid.Row="1" Grid.Column="1"
-                                                  HorizontalAlignment="Stretch"
-                                                  ItemsSource="{Binding AvailableSpectrumShapes}"
-                                                  SelectedItem="{Binding SpectrumShape.Value, Mode=TwoWay}"
-                                                  Tag="SpectrumShape"
-                                                  PointerPressed="OnSettingPointerPressed"
-                                                  ToolTip.Tip="{x:Static lang:Strings.AudioVisualizer_ResetTooltip}" />
-                                    </Grid>
-
-                                    <StackPanel Spacing="4"
-                                                Tag="Smoothing"
-                                                PointerPressed="OnSettingPointerPressed"
-                                                ToolTip.Tip="{x:Static lang:Strings.AudioVisualizer_ResetTooltip}">
-                                        <Grid ColumnDefinitions="*,Auto">
-                                            <TextBlock Classes="field" Text="{x:Static lang:GraphicsStrings.AudioVisualizer_Smoothing}" />
-                                            <Border Grid.Column="1" Classes="value-badge">
-                                                <TextBlock Text="{Binding Smoothing.Value, StringFormat={}{0:0}%}" />
-                                            </Border>
-                                        </Grid>
-                                        <Slider Maximum="95"
-                                                Minimum="0"
-                                                TickFrequency="5"
-                                                Value="{Binding Smoothing.Value, Mode=TwoWay}" />
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <Separator Height="1" Margin="0,0,0,4" />
-
-                                <StackPanel Margin="16,8,16,12" Spacing="10">
-                                    <TextBlock Classes="section" Text="{x:Static lang:Strings.AudioVisualizer_Display}" />
-
-                                    <StackPanel Spacing="4"
-                                                Tag="MinDecibels"
-                                                PointerPressed="OnSettingPointerPressed"
-                                                ToolTip.Tip="{x:Static lang:Strings.AudioVisualizer_ResetTooltip}">
-                                        <Grid ColumnDefinitions="*,Auto">
-                                            <TextBlock Classes="field" Text="{x:Static lang:Strings.AudioVisualizer_MinDecibels}" />
-                                            <Border Grid.Column="1" Classes="value-badge">
-                                                <TextBlock Text="{Binding MinDecibels.Value, StringFormat={}{0:0} dB}" />
-                                            </Border>
-                                        </Grid>
-                                        <Slider Maximum="-40"
-                                                Minimum="-120"
-                                                TickFrequency="10"
-                                                Value="{Binding MinDecibels.Value, Mode=TwoWay}" />
-                                    </StackPanel>
-                                </StackPanel>
+                                <TextBlock Text="{x:Static lang:Strings.AudioVisualizer_Display}" Theme="{StaticResource PopupSectionTitle}" />
+                                <pe:NumberSliderEditor x:Name="MinDecibelsField"
+                                                       x:TypeArguments="x:Single"
+                                                       EditorStyle="Field"
+                                                       Header="{x:Static lang:Strings.AudioVisualizer_MinDecibels}"
+                                                       NumberFormat="0"
+                                                       PointerPressed="OnSettingPointerPressed"
+                                                       Tag="MinDecibels"
+                                                       Theme="{StaticResource NumberSliderFieldEditorTheme}"
+                                                       ToolTip.Tip="{x:Static lang:Strings.AudioVisualizer_ResetTooltip}"
+                                                       UnitSymbol="dB" />
                             </StackPanel>
                         </Flyout>
                     </Button.Flyout>

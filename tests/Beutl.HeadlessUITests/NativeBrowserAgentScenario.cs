@@ -892,15 +892,10 @@ internal static partial class NativeBrowserFrameTestHost
 
             async Task WaitAsync(params string[] names)
             {
-                for (int attempt = 0; attempt < 50; attempt++)
+                await TestLimits.UntilAsync(() =>
                 {
-                    lock (received)
-                    {
-                        if (names.All(received.ContainsKey)) break;
-                    }
-
-                    await Task.Delay(100, token);
-                }
+                    lock (received) return names.All(received.ContainsKey);
+                });
 
                 lock (received)
                 {
@@ -1035,7 +1030,11 @@ internal static partial class NativeBrowserFrameTestHost
 
             // The page around it does not know what the player requested, nor does the player's server learn of that page.
             Assert.That(Value(await tools.BrowserNetworkRequests(type: "media", cancellationToken: token)).Total, Is.Zero);
-            BrowserRequest stream = Value(await tools.BrowserNetworkRequests(type: "media", @ref: frame, cancellationToken: token)).Requests.Single();
+            // The engine counts a request once its answer has ended, which can be a moment after the click.
+            IReadOnlyList<BrowserRequest> streams = [];
+            await TestLimits.UntilAsync(async () => (streams = Value(
+                await tools.BrowserNetworkRequests(type: "media", @ref: frame, cancellationToken: token)).Requests).Count > 0, 100);
+            BrowserRequest stream = streams.Single();
             Assert.That(stream.Url, Is.EqualTo(player + "/stream.wav"));
             foreach (BrowserDownloadResponse saved in new[]
             {
@@ -1072,7 +1071,7 @@ internal static partial class NativeBrowserFrameTestHost
             {
                 // The page can be done before its frames are, and the click's answer is a moment later still.
                 string last = "";
-                for (var waited = Stopwatch.StartNew(); waited.Elapsed < TimeSpan.FromSeconds(60);)
+                for (var waited = Stopwatch.StartNew(); waited.Elapsed < TestLimits.Hang;)
                 {
                     ToolResult<BrowserReadPageResponse> read = await tools.BrowserReadPage(@ref: element, cancellationToken: token);
                     if (read.Value?.Content.Contains(text, StringComparison.Ordinal) == true) return read.Value;
@@ -1103,8 +1102,13 @@ internal static partial class NativeBrowserFrameTestHost
             <script>
             const root = document.getElementById('player').attachShadow({ mode: 'open' });
             root.innerHTML = '<audio src="/inside.wav?signature=abc" preload="auto"></audio><iframe src="/frame"></iframe>';
-            window.many = Promise.all(Array.from({ length: 300 }, (_, i) => fetch('/data/' + i).then(r => r.text())))
-                .then(() => fetch('/list.m3u8')).then(() => fetch('/missing')).then(() => 'done');
+            // Now and then one of so many connections at once fails in Chromium before it reaches the server.
+            const load = (path, tries = 5) => fetch(path).catch(error => {
+                if (tries === 1) throw error;
+                return load(path, tries - 1);
+            });
+            window.many = Promise.all(Array.from({ length: 300 }, (_, i) => load('/data/' + i).then(r => r.text())))
+                .then(() => load('/list.m3u8')).then(() => load('/missing')).then(() => 'done');
             </script></body>
             """, "text/html"));
         server.MapGet("/frame", () => Results.Content("<!doctype html><script>fetch('/in-frame.json')</script>", "text/html"));
@@ -1134,7 +1138,8 @@ internal static partial class NativeBrowserFrameTestHost
         window.Content = view;
         var tools = new BrowserTools(new TabDriver(vm));
         await OpenAsync(tools, site + "/", token);
-        Assert.That(Value(await tools.BrowserEvaluate("window.many", timeoutSeconds: 60, cancellationToken: token)).Result, Is.EqualTo("\"done\""));
+        BrowserEvaluateResponse many = Value(await tools.BrowserEvaluate("window.many", timeoutSeconds: 60, cancellationToken: token));
+        Assert.That(many.Result, Is.EqualTo("\"done\""), many.Exception);
 
         BrowserNetworkRequestsResponse media = Value(await tools.BrowserNetworkRequests(type: "media", cancellationToken: token));
         BrowserNetworkRequestsResponse all = Value(await tools.BrowserNetworkRequests(limit: 200, cancellationToken: token));
@@ -1215,8 +1220,13 @@ internal static partial class NativeBrowserFrameTestHost
     // Waits longer than the tools do by themselves, as the first page also waits for the engine to start.
     private static async Task OpenAsync(BrowserTools tools, string url, CancellationToken token)
     {
-        BrowserNavigateResponse opened = Value(await tools.BrowserNavigate(url: url, waitSeconds: 60, cancellationToken: token));
-        Assert.That(opened.Page.IsLoading, Is.False, url);
+        // The first page of a scenario also waits for the engine to start, which has taken a runner more than a minute.
+        bool loading = Value(await tools.BrowserNavigate(url: url, waitSeconds: 60, cancellationToken: token)).Page.IsLoading;
+        while (loading)
+        {
+            await Task.Delay(200, token);
+            loading = Value(await tools.ListBrowserTabs(token)).Tabs.Single().IsLoading;
+        }
     }
 
     private static T Value<T>(ToolResult<T> result)
@@ -1272,8 +1282,9 @@ internal static partial class NativeBrowserFrameTestHost
 
     private sealed class TabDriver(WebBrowserTabViewModel tab, bool losesFirstAnswer = false) : IBrowserDriver
     {
-        public ValueTask<IReadOnlyList<BrowserTabInfo>> ListTabsAsync(CancellationToken cancellationToken)
-            => ValueTask.FromResult<IReadOnlyList<BrowserTabInfo>>([]);
+        public async ValueTask<IReadOnlyList<BrowserTabInfo>> ListTabsAsync(CancellationToken cancellationToken)
+            => await EditorBrowserDriver.OnUiThreadAsync(
+                () => Task.FromResult<IReadOnlyList<BrowserTabInfo>>([Describe()]), cancellationToken);
 
         public ValueTask<BrowserTabInfo> OpenTabAsync(Uri? url, CancellationToken cancellationToken) => throw new NotSupportedException();
 
@@ -1291,7 +1302,9 @@ internal static partial class NativeBrowserFrameTestHost
                 await tab.Agent.AcquireAsync(
                     request.Access == BrowserAccess.Act ? BrowserAgentAccess.Act : BrowserAgentAccess.Read, request.Destination,
                     navigating: !request.WaitForLoad, () => { }, () => null, cancellationToken),
-                () => new BrowserTabInfo(tab.Agent.Id, tab.CurrentUri.AbsoluteUri, tab.PageTitle, tab.IsLoading.Value, true), () => null),
+                Describe, () => null),
                 cancellationToken);
+
+        private BrowserTabInfo Describe() => new(tab.Agent.Id, tab.CurrentUri.AbsoluteUri, tab.PageTitle, tab.IsLoading.Value, true);
     }
 }

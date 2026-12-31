@@ -4,25 +4,29 @@
                     xmlns:view="using:Beutl.Editor.Components.GraphEditorTab.Views"
                     xmlns:icons="using:FluentIcons.Avalonia.Fluent"
                     xmlns:lang="using:Beutl.Language"
+                    xmlns:sty="using:FluentAvalonia.Styling"
                     xmlns:viewModel="using:Beutl.Editor.Components.GraphEditorTab.ViewModels">
     <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-            <SolidColorBrush x:Key="GraphEditorBackgroundBrush">#F5F5F5</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorGridLineBrush">#19000000</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorScaleTextBrush">#B4404040</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorControlPointFillBrush">#E0EAF5</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorControlPointStrokeBrush">#4080D0</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorHandleLineBrush">#80606060</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorKeyFrameBrush">#FF8C3D</SolidColorBrush>
-        </ResourceDictionary>
+        <!--  The light theme and the default dark one take these from their color tokens (FluentColorResources).  -->
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="GraphEditorBackgroundBrush">#1E1E1E</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorGridLineBrush">#28FFFFFF</SolidColorBrush>
-            <SolidColorBrush x:Key="GraphEditorScaleTextBrush">#B4C8C8C8</SolidColorBrush>
+            <SolidColorBrush x:Key="GraphEditorScaleTextBrush">#FFFFFF</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorControlPointFillBrush">#203050</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorControlPointStrokeBrush">#60A0FF</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorHandleLineBrush">#80D0D0D0</SolidColorBrush>
             <SolidColorBrush x:Key="GraphEditorKeyFrameBrush">#FFB84D</SolidColorBrush>
+        </ResourceDictionary>
+        <!--  The rulers and the playhead have system colors in high contrast, so the canvas needs them too.
+              The lines at the values are weaker than the text, but still at 3 to 1 or more in the contrast themes of Windows.  -->
+        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+            <SolidColorBrush x:Key="GraphEditorBackgroundBrush" Color="{DynamicResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="GraphEditorGridLineBrush" Color="{DynamicResource SystemColorWindowTextColor}" Opacity="0.6" />
+            <SolidColorBrush x:Key="GraphEditorScaleTextBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="GraphEditorControlPointFillBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="GraphEditorControlPointStrokeBrush" Color="{DynamicResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="GraphEditorHandleLineBrush" Color="{DynamicResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="GraphEditorKeyFrameBrush" Color="{DynamicResource SystemColorHighlightColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -54,6 +58,7 @@
                        Easing="{Binding Model.Easing.Value}"
                        EndX="{Binding Right.Value}"
                        EndY="{Binding EndY.Value}"
+                       IsVisible="{Binding ShowsLine.Value}"
                        StartX="{Binding Left.Value}"
                        StartY="{Binding StartY.Value}"
                        Stroke="{Binding Stroke.Value}"

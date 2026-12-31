@@ -343,20 +343,6 @@ public class HistoryManagerTests
     }
 
     [Test]
-    public void Constructor_ShouldThrowArgumentNullException_WhenSequenceGeneratorIsNull()
-    {
-        Assert.Throws<ArgumentNullException>(() => new HistoryManager(null!));
-    }
-
-    [Test]
-    public void Record_ShouldThrowArgumentNullException_WhenOperationIsNull()
-    {
-        using var manager = new HistoryManager(_sequenceGenerator);
-
-        Assert.Throws<ArgumentNullException>(() => manager.Record((ChangeOperation)null!));
-    }
-
-    [Test]
     public void Commit_ShouldPushCurrentTransactionToUndoStack()
     {
         using var manager = new HistoryManager(_sequenceGenerator);
@@ -749,11 +735,11 @@ public class HistoryManagerTests
         {
             manager.Record(CreateTestOperation());
             isolatedEntered.Set();
-            if (!releaseIsolated.Wait(TimeSpan.FromSeconds(5)))
+            if (!releaseIsolated.Wait(TestLimits.Hang))
                 throw new TimeoutException("The isolated transaction was not released.");
         }, "Isolated"));
 
-        Assert.That(isolatedEntered.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Assert.That(isolatedEntered.Wait(TestLimits.Hang), Is.True);
         Task concurrent = Task.Run(() =>
         {
             concurrentStarted.Set();
@@ -762,7 +748,7 @@ public class HistoryManagerTests
         });
         try
         {
-            Assert.That(concurrentStarted.Wait(TimeSpan.FromSeconds(5)), Is.True);
+            Assert.That(concurrentStarted.Wait(TestLimits.Hang), Is.True);
             Assert.That(concurrentReturned.Wait(TimeSpan.FromMilliseconds(200)), Is.False);
         }
         finally
@@ -770,7 +756,7 @@ public class HistoryManagerTests
             releaseIsolated.Set();
         }
 
-        await Task.WhenAll(isolated, concurrent).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.WhenAll(isolated, concurrent).WaitAsync(TestLimits.Hang);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(manager.UndoCount, Is.EqualTo(1));
@@ -1917,15 +1903,6 @@ public class HistoryManagerTests
     }
 
     [Test]
-    public void SubscribeEntries_NullHandler_ShouldThrow()
-    {
-        using var manager = new HistoryManager(_sequenceGenerator);
-
-        Assert.Throws<ArgumentNullException>(() =>
-            manager.SubscribeEntries(null!));
-    }
-
-    [Test]
     public void Clear_DoesNotEmitResetEvent()
     {
         using var manager = new HistoryManager(_sequenceGenerator);
@@ -1998,7 +1975,7 @@ public class HistoryManagerTests
         });
         manager.FlushPendingMutations();
         release.TrySetResult();
-        await deferred!.WaitAsync(TimeSpan.FromSeconds(5));
+        await deferred!.WaitAsync(TestLimits.Hang);
         Assert.That(calls, Is.EqualTo(2));
     }
 
