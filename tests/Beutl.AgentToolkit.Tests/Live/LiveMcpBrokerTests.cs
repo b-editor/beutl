@@ -235,20 +235,19 @@ public sealed class LiveMcpBrokerTests
             });
         await server.Client.ListToolsAsync();
         // An editor whose port accepts connections but closes them at once: alive, yet not answering.
-        var listener = new TcpListener(IPAddress.Loopback, 0);
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using var stop = new CancellationTokenSource();
         Task closing = Task.Run(async () =>
         {
             try
             {
                 while (true)
-                    (await listener.AcceptTcpClientAsync()).Dispose();
+                    (await listener.AcceptTcpClientAsync(stop.Token)).Dispose();
             }
-            catch (ObjectDisposedException) { }
-            catch (SocketException) { }
+            catch (OperationCanceledException) { }
         });
-        using var stop = new CancellationTokenSource();
         Task watcher = server.Services.GetRequiredService<LiveMcpBroker>().WatchAsync(TimeSpan.FromMilliseconds(50), stop.Token);
         try
         {
@@ -263,7 +262,6 @@ public sealed class LiveMcpBrokerTests
         {
             stop.Cancel();
             await watcher;
-            listener.Stop();
             await closing;
         }
     }
