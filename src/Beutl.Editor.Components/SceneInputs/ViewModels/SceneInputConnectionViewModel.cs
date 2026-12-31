@@ -3,18 +3,20 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Transitions;
+using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.SceneInputs.ViewModels;
 
-// A property that follows an input, or the ones that one row joins.
+// A property that follows an input, or the ones that one row joins, or a field in a node graph that a wire of the input leads to.
 internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly SceneInputConnectionsViewModel _connections;
     private readonly IEditorContext _editorContext;
     private readonly Scene _scene;
     private readonly IReadOnlyList<IProperty> _properties;
+    private readonly Connection? _wire;
     private readonly CoreObject? _owner;
     private readonly Element? _element;
     private readonly SceneInput? _input;
@@ -24,18 +26,23 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
         SceneInputConnectionsViewModel connections,
         IEditorContext editorContext,
         Scene scene,
-        IReadOnlyList<IProperty> properties)
+        IReadOnlyList<IProperty> properties,
+        Connection? wire = null)
     {
         _connections = connections;
         _editorContext = editorContext;
         _scene = scene;
         _properties = properties;
-        _owner = properties[0].GetOwnerObject();
+        _wire = wire;
+        var port = wire?.Input.Value.Value;
+        _owner = port?.FindHierarchicalParent<GraphNode>() ?? properties.FirstOrDefault()?.GetOwnerObject();
         _element = (_owner as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true);
         _input = (_owner as IHierarchical)?.FindHierarchicalParent<SceneInput>();
 
         ElementLabel = _element is not null ? GetElementLabel(_element) : _input?.Name.Value ?? Strings.Element;
-        PropertyPath = string.Join(" › ", [.. GetOwnerNames(), SceneInputOperations.GetRowName(properties)]);
+        PropertyPath = _owner is GraphNode node && port is not null
+            ? $"{GetNodeLabel(node)} › {port.Display.Value?.GetName() ?? port.Name.Value}"
+            : string.Join(" › ", [.. GetOwnerNames(), SceneInputOperations.GetRowName(properties)]);
         CanUnlink = true;
         _editability = _element is null ? null : ElementEditability.Observe(_element, scene).Subscribe(SetCanUnlink);
     }
@@ -56,8 +63,27 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
         return string.IsNullOrWhiteSpace(label) ? Strings.Element : label;
     }
 
+    private static string GetNodeLabel(GraphNode node)
+        => !string.IsNullOrWhiteSpace(node.Name.Value) ? node.Name.Value
+            : GraphNodeRegistry.FindItem(node.GetType())?.DisplayName ?? FallbackHelper.GetTypeName(node);
+
     public void Reveal()
     {
+        if (_owner is GraphNode node && node.FindHierarchicalParent<GraphModel>() is { } graph)
+        {
+            _editorContext.GetService<ISceneLocator>()?.Locate(
+                new SceneLocation
+                {
+                    Scene = _scene,
+                    Element = _element,
+                    RootGraph = node.EnumerateAncestors<GraphModel>().Last(),
+                    ContainingGraph = graph,
+                    GraphNode = node,
+                },
+                SceneLocateOptions.OpenNodeGraph);
+            return;
+        }
+
         // The row of the other input is in the list that the popup was opened from.
         if (_input is not null)
         {
@@ -88,7 +114,10 @@ internal sealed class SceneInputConnectionViewModel : INotifyPropertyChanged, ID
         if (!CanUnlink) return;
 
         MediaTime time = _editorContext.GetService<IEditorClock>()?.CurrentTime.Value ?? MediaTime.Zero;
-        SceneInputOperations.Unlink(_properties, time);
+        if (_wire is not null)
+            SceneInputOperations.Disconnect(_wire, time);
+        else
+            SceneInputOperations.Unlink(_properties, time);
         _editorContext.GetService<HistoryManager>()?.Commit(CommandNames.UnlinkSceneInput);
         _connections.Reload();
     }

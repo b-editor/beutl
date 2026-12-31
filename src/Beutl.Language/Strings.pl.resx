@@ -1283,6 +1283,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Podziel w bieżącej klatce</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Stopklatka</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Wstaw tutaj</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Stąd do końca</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Długość stopklatki</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Zatrzymano do końca</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Nie można wstawić, ponieważ jeden z elementów jest zablokowany</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Grupuj zaznaczone elementy</value>
   </data>

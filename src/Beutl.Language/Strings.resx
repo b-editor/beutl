@@ -1283,6 +1283,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Split by Current Frame</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Freeze Frame</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Insert Here</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>From Here to the End</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Length of the still</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Frozen to the end</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Cannot insert it because an element is locked</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Group Selected Elements</value>
   </data>

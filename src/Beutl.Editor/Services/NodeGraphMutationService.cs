@@ -19,16 +19,20 @@ internal enum NodeConnectionRejection
     NotDynamicPortNode,
     WrongSide,
     NoPortType,
+    NoInputValue,
     IncompatibleType
 }
 
 internal sealed class NodeGraphMutationService : INodeGraphMutationService
 {
     private readonly HistoryManager _historyManager;
+    private readonly Func<MediaTime> _getTime;
 
-    public NodeGraphMutationService(HistoryManager historyManager)
+    // getTime gives the time whose picture an edit leaves as it is.
+    public NodeGraphMutationService(HistoryManager historyManager, Func<MediaTime>? getTime = null)
     {
         _historyManager = historyManager ?? throw new ArgumentNullException(nameof(historyManager));
+        _getTime = getTime ?? (static () => MediaTime.Zero);
     }
 
     public bool AddNode(GraphModel graph, GraphNode node, double x, double y)
@@ -298,6 +302,9 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
             return NodeConnectionRejection.WrongSide;
         if (mate.AssociatedType is null)
             return NodeConnectionRejection.NoPortType;
+        // Its new port is a new input of the scene, which takes over the value of the field.
+        if (node is SceneInputsNode && !(mate is IInputPort field && SceneInputOperations.CanCreateFrom(field)))
+            return NodeConnectionRejection.NoInputValue;
 
         if (mate is IInputPort input)
         {
@@ -320,12 +327,19 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         if (!IsEditable(graph)) return NodeConnectOutcome.None;
 
         NodeConnectOutcome outcome = ConnectCore(graph, node1, port1, node2, port2);
-        if (outcome == NodeConnectOutcome.PortAdded) _historyManager.Commit(CommandNames.AddPort);
+        if (outcome == NodeConnectOutcome.PortAdded)
+            _historyManager.Commit((port1 is null ? node1 : node2) is SceneInputsNode ? CommandNames.CreateSceneInput : CommandNames.AddPort);
         else if (outcome == NodeConnectOutcome.Connected) _historyManager.Commit(CommandNames.ConnectPort);
         return outcome;
     }
 
-    private static NodeConnectOutcome ConnectCore(GraphModel graph,
+    // Adds a port for mate to a node that offers one, and connects them, once CheckAddPort has nothing against it.
+    internal static bool AddPort(GraphNode node, INodePort mate, MediaTime time)
+        => node is SceneInputsNode inputs
+            ? SceneInputOperations.ConnectNew((IInputPort)mate, time, inputs)
+            : ((IDynamicPortNode)node).AddNodePort(mate, out _);
+
+    private NodeConnectOutcome ConnectCore(GraphModel graph,
         GraphNode node1, INodePort? port1,
         GraphNode node2, INodePort? port2)
     {
@@ -334,7 +348,7 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
             GraphNode node = port1 is null ? node1 : node2;
             INodePort? mate = port1 ?? port2;
             return mate is not null && CanAddPort(graph, node, mate)
-                && ((IDynamicPortNode)node).AddNodePort(mate, out _)
+                && AddPort(node, mate, _getTime())
                 ? NodeConnectOutcome.PortAdded
                 : NodeConnectOutcome.None;
         }

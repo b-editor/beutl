@@ -35,6 +35,7 @@ public partial class CommandPaletteView : UserControl
         // ルートで Bubble をフックする。矢印キーは ListBox の標準動作に任せる。
         AddHandler(KeyDownEvent, OnRootKeyDown, RoutingStrategies.Bubble, handledEventsToo: false);
         QueryTextBox.AddHandler(KeyDownEvent, OnQueryKeyDown, RoutingStrategies.Tunnel);
+        HighContrastClass.Follow(this);
     }
 
     protected override void OnDataContextChanged(EventArgs e)

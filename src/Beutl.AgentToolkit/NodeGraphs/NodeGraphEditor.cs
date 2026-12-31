@@ -309,6 +309,8 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
                     hint: grownOnOutputSide ? "Connect to it instead of from it." : "Connect from it instead of to it."),
                 NodeConnectionRejection.NoPortType => ReconcileException.Rejected(
                     $"'{Describe(mate)}' has no type for a new port to take.", hint: "Name the port to connect to."),
+                NodeConnectionRejection.NoInputValue => ReconcileException.Rejected(
+                    $"'{Describe(mate)}' has no value that an input of the scene could hold.", hint: "Connect it to a port that '" + Describe(node) + "' has."),
                 NodeConnectionRejection.InputOccupied or NodeConnectionRejection.InputLocked => ReconcileException.Rejected(
                     $"'{Describe(mate)}' is already connected or cannot be connected now.", hint: "Disconnect it first."),
                 NodeConnectionRejection.WouldCloseCycle => ReconcileException.Rejected(
@@ -317,7 +319,7 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
             };
         }
 
-        if (!((IDynamicPortNode)node).AddNodePort(mate, out _))
+        if (!NodeGraphMutationService.AddPort(node, mate, node.Start))
         {
             throw ReconcileException.Rejected($"'{Describe(node)}' could not add a port for '{Describe(mate)}'.", hint: "Name an existing port instead.");
         }

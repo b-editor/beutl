@@ -14,12 +14,14 @@ using Beutl.Engine;
 using Beutl.Graphics.Effects;
 using Beutl.Language;
 using Beutl.NodeGraph;
+using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Group;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using FluentAvalonia.UI.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
+using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.NodeGraphTab.ViewModels;
 
@@ -29,6 +31,7 @@ public sealed class GraphNodeViewModel : IDisposable, IJsonSerializable, IProper
     private readonly string _defaultName;
     private readonly FilterEffect? _editingStage;
     private readonly Dictionary<INestedInputPort, InputPortViewModel> _nestedItems = new();
+    private readonly SceneNodeInputs? _sceneInputs;
     private bool _synchronizingNestedItems;
 
     public GraphNodeViewModel(GraphNode node, NodeGraphViewModel nodeGraphViewModel)
@@ -108,7 +111,16 @@ public sealed class GraphNodeViewModel : IDisposable, IJsonSerializable, IProper
 
         GraphNode.NestedInputPortsChanged += OnNestedInputPortsChanged;
         SynchronizeNestedItems();
+        if (node is SceneNode sceneNode) _sceneInputs = new SceneNodeInputs(sceneNode, this).DisposeWith(_disposables);
         InitItems();
+        // Without an input, nothing else in the node tells what it is for.
+        if (node is SceneInputsNode)
+        {
+            NewPortHint = Items.CollectionChangedAsObservable().Select(_ => 0).Prepend(0)
+                .Select(_ => Items.Count == 0 ? NodeGraphStrings.NewSceneInputHint : null)
+                .ToReadOnlyReactivePropertySlim()
+                .DisposeWith(_disposables);
+        }
     }
 
     public GraphNode GraphNode { get; }
@@ -175,6 +187,8 @@ public sealed class GraphNodeViewModel : IDisposable, IJsonSerializable, IProper
     }
 
     public CoreList<NodeMemberViewModel> Items { get; } = [];
+
+    public IReadOnlyReactiveProperty<string?>? NewPortHint { get; }
 
     public CoreList<InputPortViewModel> NestedItems { get; } = [];
 
@@ -322,8 +336,21 @@ public sealed class GraphNodeViewModel : IDisposable, IJsonSerializable, IProper
         }
     }
 
+    // Puts a new row in the place of one whose field no longer edits what it shows.
+    internal void Recreate(NodeMemberViewModel item)
+    {
+        int index = Items.IndexOf(item);
+        if (index < 0 || item.Model is not { } model) return;
+
+        Items[index] = CreateNodeMemberViewModel(model);
+        item.Dispose();
+    }
+
     private NodeMemberViewModel CreateNodeMemberViewModel(INodeMember item)
     {
+        if (item is SceneInputsNode.IValuePort value) return SceneInputPortViewModel.Create(value, this);
+        if (item is SceneNode.IInputValuePort placed && _sceneInputs?.CreateRow(placed) is { } row) return row;
+
         IPropertyEditorFactory factory = EditorContext.GetRequiredService<IPropertyEditorFactory>();
         IPropertyEditorContext? context = item.Property is { } aproperty ? factory.CreateNodeEditor(aproperty) : null;
 

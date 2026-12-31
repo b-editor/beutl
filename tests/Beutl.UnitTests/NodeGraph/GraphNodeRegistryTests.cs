@@ -117,7 +117,7 @@ public class GraphNodeRegistryTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(NodeTypes(inputAndOutput), Is.EqualTo(new[]
-                { typeof(LayerInputNode), typeof(OutputNode), typeof(FilterEffectInputNode) }));
+                { typeof(LayerInputNode), typeof(SceneInputsNode), typeof(OutputNode), typeof(FilterEffectInputNode) }));
             Assert.That(NodeTypes(drawing), Is.EqualTo(new[]
                 { typeof(TextNode), typeof(ImageSourceNode), typeof(VideoSourceNode), typeof(SceneNode) }));
             Assert.That(NodeTypes(geometry), Is.EqualTo(new[]

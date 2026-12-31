@@ -609,6 +609,9 @@
   <data name="PixelRectangle" xml:space="preserve">
     <value>Прямоугольник в пикселях</value>
   </data>
+  <data name="NewSceneInputHint" xml:space="preserve">
+    <value>Проведите связь, чтобы создать вход</value>
+  </data>
   <data name="Port_CenterX" xml:space="preserve">
     <value>Центр по X</value>
   </data>

@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Collections;
 using Beutl.Configuration;
@@ -17,7 +18,11 @@ using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
+using FluentAvalonia.Styling;
 using FluentAvalonia.UI.Controls;
+using FluentIcons.Avalonia.Fluent;
+using Reactive.Bindings;
+using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.HeadlessUITests;
 
@@ -229,6 +234,77 @@ public class EditorHostFallbackTests
         {
             window.Close();
             HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // #6681: high contrast fills a row that is selected or pointed at with the color of the selection, on which the folder,
+    // the status and what stands about other computers can hardly be read. The tiles have no fill and keep their colors.
+    [AvaloniaTest]
+    public async Task The_texts_of_a_project_follow_its_row_in_high_contrast([Values] RecentProjectsLayout layout)
+    {
+        await TestReset.ResetShellAsync();
+        string[] files = CreateProjectFiles("row-colors", 7);
+        string missing = Path.Combine(Path.GetDirectoryName(files[0])!, "missing.bep");
+        using var recent = new RecentProjectsScope(layout, [.. files, missing]);
+        using ThemeVariantScope scope = ThemeVariantScope.Use(FluentAvaloniaTheme.HighContrastTheme);
+        var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
+        // Room for every row or tile, so that each can be pointed at.
+        var window = new Window { Content = view, Width = layout == RecentProjectsLayout.List ? 480 : 1200, Height = 1000 };
+        var held = new List<IDisposable>();
+        try
+        {
+            window.Show();
+            await WaitForItemsAsync(view);
+            ListBox list = RecentList(view);
+            RecentProjectItem Item(int index) => (RecentProjectItem)Row(list, files[index]).DataContext!;
+
+            held.Add(Keep(Item(1).IsLocalCopy, true));
+            held.Add(Keep(Item(2).Sync, new ProjectSyncLine("Sent", Icon.Checkmark)));
+            held.Add(Keep(Item(3).Sync, new ProjectSyncLine("New from another computer", Icon.ArrowDownload, IsNew: true)));
+            held.Add(Keep(Item(4).IsLocalCopy, true));
+            held.Add(Keep(Item(4).Sync, new ProjectSyncLine("Changed on both computers", Icon.Warning, IsCaution: true)));
+            view.SetValue(EditorHostFallback.OpeningFileProperty, Item(5).OpeningKey);
+            held.Add(Keep(Item(6).HasNoThumbnail, false));
+            held.Add(Keep(Item(6).ShowRemotePlaceholder, true));
+            HeadlessTestHelpers.Render(4);
+            FrameClock.SkipMotion(window);
+
+            ListBoxItem[] rows = RowTextColors.Rows(list);
+            Assert.That(rows, Has.Length.EqualTo(files.Length + 1));
+            RowTextColors.Capture(list, Row(list, files[1]), Row(list, files[4]), nameof(EditorHostFallbackTests),
+                layout == RecentProjectsLayout.List ? "start-screen" : "start-screen-tiles");
+
+            RowTextColors.AssertColors(list, rows, BrushOf, fills: layout == RecentProjectsLayout.List);
+        }
+        finally
+        {
+            held.ForEach(subscription => subscription.Dispose());
+            window.Close();
+            view.DataContext = null;
+            await TestReset.ResetShellAsync();
+            HeadlessTestHelpers.Settle();
+        }
+
+        static string? BrushOf(ListBoxItem row, Control mark)
+        {
+            if (mark.FindAncestorOfType<ProjectSyncLineView>() is { DataContext: ProjectSyncLine line })
+                return line.IsNew ? "AccentTextBrush" : line.IsCaution ? "WarningBrush" : "TextSecondaryBrush";
+
+            return mark switch
+            {
+                FluentIcon { Icon: Icon.VideoClip } => "TextFaintBrush",
+                FluentIcon { Icon: Icon.CloudArrowDown } => "AccentTextBrush",
+                TextBlock text when text.Text == ((RecentProjectItem)row.DataContext!).Name => null,
+                // The folder, the status, and the mark and label of a copy of one in the cloud.
+                _ => "TextSecondaryBrush",
+            };
+        }
+
+        // The list reads its entries and what other computers have in the background, which would put that in place of this.
+        static IDisposable Keep<T>(ReactivePropertySlim<T> property, T value)
+        {
+            property.Value = value;
+            return property.Subscribe(_ => property.Value = value);
         }
     }
 
