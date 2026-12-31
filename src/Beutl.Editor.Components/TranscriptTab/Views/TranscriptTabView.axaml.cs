@@ -6,7 +6,9 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.Helpers;
@@ -15,7 +17,9 @@ using Beutl.Editor.Services;
 using Beutl.Language;
 using Beutl.Speech;
 using FluentAvalonia.UI.Controls;
+using FluentIcons.Avalonia.Fluent;
 using Microsoft.Extensions.DependencyInjection;
+using Icon = FluentIcons.Common.Icon;
 
 namespace Beutl.Editor.Components.TranscriptTab.Views;
 
@@ -118,8 +122,14 @@ public sealed partial class TranscriptTabView : UserControl
         bool hasText = model.State == TranscriptTabState.Text;
         Bar.IsVisible = Scroll.IsVisible = Foot.IsVisible = hasText;
         Empty.IsVisible = !hasText && model.State != TranscriptTabState.Loading;
-        Missing.IsVisible = hasText && model.HasMissing;
-        MissingText.Text = string.Format(Strings.Transcript_NotHeard, TranscriptParagraphView.Format(model.Timeline.MissingSeconds));
+        bool hasFailed = model.HasFailedDownload;
+        Missing.IsVisible = hasText && (model.HasMissing || hasFailed);
+        MissingText.Text = hasFailed ? Strings.Transcript_DownloadFailed
+            : string.Format(Strings.Transcript_NotHeard, TranscriptParagraphView.Format(model.Timeline.MissingSeconds));
+        MissingButton.IsVisible = !hasFailed;
+        RetryButton.IsVisible = hasFailed;
+        string language = SpeechLanguages.GetName(model.Language);
+        MissingButton.Content = string.Format(Strings.Transcript_TranscribeIn, language);
         SpeechModelStatus download = model.ModelStatus;
         double megabytes = Math.Round(download.BytesTotal / Megabyte);
         DownloadBar.IsVisible = model.State == TranscriptTabState.Downloading;
@@ -132,28 +142,32 @@ public sealed partial class TranscriptTabView : UserControl
             TranscriptTabState.Failed => (Strings.Transcript_DownloadFailed, Strings.Transcript_DownloadFailed_Description),
             _ => (Strings.Transcript_Empty, download.State == SpeechModelState.Ready
                 ? Strings.Transcript_Empty_Description
-                : $"{Strings.Transcript_Empty_Description}\n{string.Format(Strings.Transcript_ModelSize, megabytes)}"),
+                : $"{Strings.Transcript_Empty_Description}\n{string.Format(Strings.Transcript_ModelSize, Math.Round(megabytes / 10) * 10)}"),
         };
-        // With sound on one layer there is nothing to choose.
-        bool choosesLayers = model.State == TranscriptTabState.Empty && model.SoundLayers.Count > 1;
-        TargetText.IsVisible = FirstButton.IsVisible = choosesLayers;
-        if (choosesLayers)
-            UpdateLayers(model);
+        bool isFirst = model.State == TranscriptTabState.Empty;
+        TargetText.IsVisible = FirstButton.IsVisible = isFirst;
+        if (isFirst)
+            UpdateOptions(model, language);
         else
             FirstButton.Flyout?.Hide();
-        EmptyButton.IsVisible = !choosesLayers && model.State is TranscriptTabState.Empty or TranscriptTabState.Failed || model.CanStopDownload;
+        EmptyButton.IsVisible = model.State == TranscriptTabState.Failed || (model.State == TranscriptTabState.Downloading && model.IsDownloading);
         EmptyButton.Classes.Set("accent", model.State != TranscriptTabState.Downloading);
-        EmptyButton.Content = model.State switch
-        {
-            TranscriptTabState.Downloading => Strings.Cancel,
-            TranscriptTabState.Failed => ComponentStrings.Retry,
-            _ => Strings.Transcript_Transcribe,
-        };
+        EmptyButton.Content = model.State == TranscriptTabState.Downloading ? Strings.Cancel : ComponentStrings.Retry;
         UpdateFoot();
     }
 
-    private void UpdateLayers(TranscriptTabViewModel model)
+    private void UpdateOptions(TranscriptTabViewModel model, string language)
     {
+        LanguageText.Text = language;
+        // With sound on one layer there is only the language to choose.
+        LayerOptions.IsVisible = model.SoundLayers.Count > 1;
+        if (!LayerOptions.IsVisible)
+        {
+            TargetText.Text = string.Format(Strings.Transcript_TargetLanguage, language);
+            FirstButton.Classes.Set("primaryDisabled", false);
+            return;
+        }
+
         string[] wanted = [.. model.SoundLayers.Where(model.IsWanted).Select(model.GetLayerLabel)];
         TargetText.Text = string.Format(Strings.Transcript_Target, wanted.Length == model.SoundLayers.Count ? Strings.Transcript_AllLayers : wanted switch
         {
@@ -161,15 +175,16 @@ public sealed partial class TranscriptTabView : UserControl
             [var one] => one,
             [var one, var two] => string.Format(Strings.Transcript_TwoLayers, one, two),
             [var one, var two, ..] => string.Format(Strings.Transcript_MoreLayers, one, two, wanted.Length - 2),
-        });
+        }) + $" ・ {language}";
         FirstButton.Classes.Set("primaryDisabled", wanted.Length == 0);
         AllLayersBox.IsChecked = wanted.Length == model.SoundLayers.Count ? true : wanted.Length == 0 ? false : null;
         foreach (CheckBox box in LayerBoxes.Children.OfType<CheckBox>())
             box.IsChecked = model.IsWanted((int)box.Tag!);
     }
 
-    private void OnLayersOpening(object? sender, EventArgs e)
+    private void OnOptionsOpening(object? sender, EventArgs e)
     {
+        ShowLanguages(false);
         LayerBoxes.Children.Clear();
         if (_viewModel is not { } model)
             return;
@@ -188,12 +203,73 @@ public sealed partial class TranscriptTabView : UserControl
 
     private void OnAllLayersClick(object? sender, RoutedEventArgs e) => _viewModel?.ChooseLayer(null);
 
+    private void OnLanguageButtonClick(object? sender, RoutedEventArgs e) => ShowLanguages(true);
+
+    // In the place of the other options. The one that is chosen closes them all.
+    private void ShowLanguages(bool shows)
+    {
+        Options.IsVisible = !shows;
+        Languages.IsVisible = shows;
+        LanguageList.Children.Clear();
+        if (!shows || _viewModel is not { } model)
+            return;
+        foreach (string language in SpeechLanguages.Offered)
+        {
+            bool isChosen = language == model.Language;
+            string name = SpeechLanguages.GetName(language);
+            var button = new Button
+            {
+                Tag = language,
+                Theme = (ControlTheme)this.FindResource("CompactFlyoutItemButtonTheme")!,
+                Padding = new Thickness(12, 0),
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    Children =
+                    {
+                        new FluentIcon { Icon = Icon.Checkmark, FontSize = 16, Opacity = isChosen ? 1 : 0 },
+                        new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center },
+                    },
+                },
+            };
+            AutomationProperties.SetName(button, name);
+            button.Click += (_, _) =>
+            {
+                FirstButton.Flyout?.Hide();
+                _viewModel?.ChooseLanguage(language);
+            };
+            LanguageList.Children.Add(button);
+            // The keys go on from the one that was chosen.
+            if (isChosen)
+                Dispatcher.UIThread.Post(() => button.Focus());
+        }
+    }
+
+    private void OnMissingLanguagesOpening(object? sender, EventArgs e)
+    {
+        if (sender is FAMenuFlyout menu && _viewModel is { } model)
+            FillLanguages(menu.Items, language => language == model.Language, model.ChooseLanguage);
+    }
+
+    private static void FillLanguages(System.Collections.IList items, Func<string, bool> isChecked, Action<string> choose)
+    {
+        items.Clear();
+        foreach (string language in SpeechLanguages.Offered)
+        {
+            var item = new FAToggleMenuFlyoutItem { Text = SpeechLanguages.GetName(language), IsChecked = isChecked(language), Tag = language };
+            item.Click += (_, _) => choose(language);
+            items.Add(item);
+        }
+    }
+
     private void UpdateFoot()
     {
         if (_viewModel is not { } model)
             return;
-        ListenBar.IsVisible = model.IsListening;
-        ListenBar.Value = model.Progress;
+        SpeechModelStatus download = model.ModelStatus;
+        ListenBar.IsVisible = model.IsListening || model.IsDownloading;
+        ListenBar.Value = !model.IsDownloading ? model.Progress : download.BytesTotal > 0 ? (double)download.BytesDone / download.BytesTotal : 0;
         bool hasSelection = model.Selection.Count > 0;
         bool isLocked = model.Selection.Any(static item => item.Clip.IsLocked);
         int places = model.SelectedPlaces;
@@ -201,16 +277,19 @@ public sealed partial class TranscriptTabView : UserControl
         StatusText.Text = isLocked ? Strings.Transcript_Locked
             : hasSelection ? places > 1 ? $"{string.Format(Strings.Transcript_Places, places)} ・ {seconds}" : seconds
             : model.IsListening ? string.Format(Strings.Transcript_Listening, Math.Round(model.Progress * 100))
+            : model.IsDownloading ? string.Format(
+                Strings.Transcript_DownloadProgress, Math.Round(download.BytesDone / Megabyte), Math.Round(download.BytesTotal / Megabyte))
             : TranscriptParagraphView.Format(model.Timeline.End);
         CorrectButton.IsVisible = hasSelection && !model.CanRestore;
         CorrectButton.IsEnabled = model.CanCorrect;
-        bool offersSubtitles = !hasSelection && !model.IsListening;
+        bool offersSubtitles = !hasSelection && !model.IsListening && !model.IsDownloading;
         MainButton.IsVisible = !offersSubtitles || model.CanAddSubtitles || model.HasSubtitles;
         MainButton.IsEnabled = !hasSelection || model.CanCut || model.CanRestore;
         MainButton.Classes.Set("accent", offersSubtitles && model.CanAddSubtitles);
         MainButton.Content = model.CanRestore ? Strings.Transcript_Restore
             : hasSelection ? Strings.Delete
             : model.IsListening ? Strings.Stop
+            : model.IsDownloading ? Strings.Cancel
             : model.CanAddSubtitles ? Strings.Transcript_AddSubtitles : Strings.Transcript_SubtitleTemplate;
         ToolTip.SetTip(MainButton, offersSubtitles && model.CanAddSubtitles ? Strings.Transcript_AddSubtitles_Tip
             : hasSelection && !model.CanRestore ? Strings.Transcript_Cut_Tip : null);
@@ -328,7 +407,7 @@ public sealed partial class TranscriptTabView : UserControl
         if (view == null || last == null || view.GetBounds(items[0], last) is not { } bounds || view.TranslatePoint(bounds.TopLeft, TextPanel) is not { } place)
             return;
         _isCorrecting = true;
-        CorrectionBox.Text = string.Concat(items.Select(static item => item.Text));
+        CorrectionBox.Text = string.Concat(items.Select(static item => item.Text)).TrimEnd();
         CorrectionBox.Width = Math.Clamp(bounds.Width + 28, 64, Math.Max(64, TextPanel.Bounds.Width - 48));
         Canvas.SetLeft(CorrectionFrame, Math.Clamp(place.X - 6, 0, Math.Max(0, TextPanel.Bounds.Width - CorrectionBox.Width)));
         Canvas.SetTop(CorrectionFrame, place.Y + 1);
@@ -385,7 +464,9 @@ public sealed partial class TranscriptTabView : UserControl
     private void OnMenuOpening(object? sender, EventArgs e)
     {
         ShowCutItem.IsChecked = _viewModel?.ShowsCutWords == true;
-        AgainItem.IsEnabled = _viewModel?.IsListening == false;
+        AgainItem.IsEnabled = _viewModel is { IsListening: false, IsDownloading: false };
+        if (_viewModel is { } model)
+            FillLanguages(AgainItem.Items, model.UsedLanguages.Contains, language => _ = model.ListenAgainAsync(language));
         LayersItem.Items.Clear();
         LayersItem.IsVisible = _viewModel?.SoundLayers.Count > 1;
         foreach (int layer in _viewModel?.SoundLayers ?? [])
@@ -420,7 +501,7 @@ public sealed partial class TranscriptTabView : UserControl
 
     private void OnListenClick(object? sender, RoutedEventArgs e) => _ = _viewModel?.ListenAsync();
 
-    private void OnAgainClick(object? sender, RoutedEventArgs e) => _ = _viewModel?.ListenAsync(again: true);
+    private void OnRetryClick(object? sender, RoutedEventArgs e) => _ = _viewModel?.RetryAsync();
 
     private void OnCorrectClick(object? sender, RoutedEventArgs e) => BeginCorrection();
 
@@ -428,7 +509,7 @@ public sealed partial class TranscriptTabView : UserControl
     {
         if (_viewModel is not { } model)
             return;
-        if (model.Selection.Count == 0 && !model.IsListening)
+        if (model.Selection.Count == 0 && !model.IsListening && !model.IsDownloading)
         {
             string? current = model.CanAddSubtitles ? null : model.SubtitleTemplate;
             if (await _templates.ChooseAsync(MainButton, model.GetTemplates(), current) is { } template)

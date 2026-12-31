@@ -46,6 +46,9 @@
                 <Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
             </Style>
         </ControlTheme>
+        <ControlTheme x:Key="TranscriptOptionsPresenterTheme" BasedOn="{StaticResource CompactFlyoutPresenterTheme}" TargetType="FlyoutPresenter">
+            <Setter Property="MinWidth" Value="180" />
+        </ControlTheme>
     </UserControl.Resources>
     <UserControl.Styles>
         <!--  The theme has the accent color for a split button that is checked, which this one looks like.  -->
@@ -89,7 +92,8 @@
                             <ui:FAMenuFlyoutSubItem x:Name="LayersItem" Text="{x:Static lang:Strings.Transcript_Layers}" />
                             <ui:FAMenuFlyoutItem x:Name="CopyItem" Text="{x:Static lang:Strings.Transcript_CopyText}" Click="OnCopyTextClick" />
                             <ui:FAMenuFlyoutSeparator />
-                            <ui:FAMenuFlyoutItem x:Name="AgainItem" Text="{x:Static lang:Strings.Transcript_Again}" Click="OnAgainClick" />
+                            <!--  Each language starts at once.  -->
+                            <ui:FAMenuFlyoutSubItem x:Name="AgainItem" Text="{x:Static lang:Strings.Transcript_Again}" />
                         </ui:FAMenuFlyout>
                     </Button.Flyout>
                 </Button>
@@ -108,15 +112,32 @@
             <SplitButton x:Name="FirstButton" HorizontalAlignment="Center" Classes="accent" Content="{x:Static lang:Strings.Transcript_Transcribe}"
                          Click="OnEmptyButtonClick">
                 <SplitButton.Flyout>
-                    <!--  It stays open while one picks. A press on the button closes it and starts.  -->
-                    <Flyout Placement="Bottom" OverlayDismissEventPassThrough="True" Opening="OnLayersOpening">
-                        <StackPanel Spacing="4" AutomationProperties.Name="{x:Static lang:Strings.Transcript_Layers}">
-                            <CheckBox x:Name="AllLayersBox" Content="{x:Static lang:Strings.Transcript_AllLayers}" Click="OnAllLayersClick" />
-                            <Separator />
-                            <ScrollViewer MaxHeight="224" HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel x:Name="LayerBoxes" Margin="0,0,12,0" />
+                    <!--  It stays open while one picks layers. A press on the button closes it and starts.  -->
+                    <Flyout Placement="Bottom" OverlayDismissEventPassThrough="True" Opening="OnOptionsOpening"
+                            FlyoutPresenterTheme="{StaticResource TranscriptOptionsPresenterTheme}">
+                        <Panel>
+                            <StackPanel x:Name="Options">
+                                <Button x:Name="LanguageButton" Click="OnLanguageButtonClick" Theme="{StaticResource CompactFlyoutItemButtonTheme}"
+                                        HorizontalContentAlignment="Stretch" Padding="12,0">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                        <TextBlock Text="{x:Static lang:SettingsStrings.Language}" />
+                                        <TextBlock x:Name="LanguageText" Grid.Column="1" Margin="12,0,0,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <icons:FluentIcon Grid.Column="2" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Icon="ChevronRight" />
+                                    </Grid>
+                                </Button>
+                                <StackPanel x:Name="LayerOptions" AutomationProperties.Name="{x:Static lang:Strings.Transcript_Layers}">
+                                    <Border Height="1" Margin="-4,4" Background="{DynamicResource LineDividerBrush}" />
+                                    <CheckBox x:Name="AllLayersBox" Margin="12,0" Content="{x:Static lang:Strings.Transcript_AllLayers}" Click="OnAllLayersClick" />
+                                    <Border Height="1" Margin="-4,4" Background="{DynamicResource LineDividerBrush}" />
+                                    <ScrollViewer MaxHeight="224" HorizontalScrollBarVisibility="Disabled">
+                                        <StackPanel x:Name="LayerBoxes" Margin="12,0" />
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </StackPanel>
+                            <ScrollViewer x:Name="Languages" MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel x:Name="LanguageList" AutomationProperties.Name="{x:Static lang:SettingsStrings.Language}" />
                             </ScrollViewer>
-                        </StackPanel>
+                        </Panel>
                     </Flyout>
                 </SplitButton.Flyout>
             </SplitButton>
@@ -145,10 +166,28 @@
         </ScrollViewer>
 
         <Border x:Name="Missing" Grid.Row="2" BorderBrush="{DynamicResource LineDividerBrush}" BorderThickness="0,1,0,0" Padding="11,6,8,6">
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock x:Name="MissingText" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+            <Grid Container.Name="TranscriptMissing" Container.Sizing="Width" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                <Grid.Styles>
+                    <Style Selector="SplitButton#MissingButton">
+                        <Setter Property="Grid.Column" Value="1" />
+                    </Style>
+                    <!--  In a narrow tab the button goes below the text.  -->
+                    <ContainerQuery Name="TranscriptMissing" Query="max-width:320">
+                        <Style Selector="SplitButton#MissingButton">
+                            <Setter Property="Grid.Row" Value="1" />
+                            <Setter Property="Grid.Column" Value="0" />
+                            <Setter Property="Grid.ColumnSpan" Value="2" />
+                        </Style>
+                    </ContainerQuery>
+                </Grid.Styles>
+                <TextBlock x:Name="MissingText" LineHeight="28" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
                            TextTrimming="CharacterEllipsis" />
-                <Button Grid.Column="1" Content="{x:Static lang:Strings.Transcript_Transcribe}" Click="OnListenClick" Height="28" MinHeight="0" Padding="11,0" />
+                <SplitButton x:Name="MissingButton" HorizontalAlignment="Right" Click="OnListenClick" Height="28" MinHeight="0" Padding="11,0">
+                    <SplitButton.Flyout>
+                        <ui:FAMenuFlyout Placement="TopEdgeAlignedRight" Opening="OnMissingLanguagesOpening" />
+                    </SplitButton.Flyout>
+                </SplitButton>
+                <Button x:Name="RetryButton" Grid.Column="1" Content="{x:Static lang:ComponentStrings.Retry}" Click="OnRetryClick" Height="28" MinHeight="0" Padding="11,0" />
             </Grid>
         </Border>
 

@@ -55,8 +55,10 @@ internal sealed class PhonemeAligner(string model) : IDisposable
     }
 
     // The likeliest way through: no sound, the first phoneme, no sound, the second one, and so on, where each lasts one step or more and no
-    // sound can be left out between two different phonemes. The first and last step of each phoneme.
-    internal static (int First, int Last)[]? FindPath(ReadOnlySpan<float> scores, int steps, int classes, IReadOnlyList<int> phonemes)
+    // sound can be left out between two different phonemes. The first and last step of each phoneme. There can be several steps to each
+    // row of scores.
+    internal static (int First, int Last)[]? FindPath(
+        ReadOnlySpan<float> scores, int steps, int classes, IReadOnlyList<int> phonemes, int blank = Blank, int stepsPerRow = 1)
     {
         int states = phonemes.Count * 2 + 1;
         int repeated = 0;
@@ -73,11 +75,11 @@ internal sealed class PhonemeAligner(string model) : IDisposable
         var previous = new float[states];
         var moves = new byte[steps * states];
         Array.Fill(previous, float.NegativeInfinity);
-        previous[0] = scores[Blank];
+        previous[0] = scores[blank];
         previous[1] = scores[phonemes[0]];
         for (int step = 1; step < steps; step++)
         {
-            ReadOnlySpan<float> row = scores.Slice(step * classes, classes);
+            ReadOnlySpan<float> row = scores.Slice(step / stepsPerRow * classes, classes);
             for (int state = 0; state < states; state++)
             {
                 float best = previous[state];
@@ -86,7 +88,7 @@ internal sealed class PhonemeAligner(string model) : IDisposable
                     (best, move) = (previous[state - 1], 1);
                 if (state > 1 && state % 2 == 1 && phonemes[state / 2] != phonemes[state / 2 - 1] && previous[state - 2] > best)
                     (best, move) = (previous[state - 2], 2);
-                current[state] = best + row[state % 2 == 0 ? Blank : phonemes[state / 2]];
+                current[state] = best + row[state % 2 == 0 ? blank : phonemes[state / 2]];
                 moves[step * states + state] = move;
             }
 

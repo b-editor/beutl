@@ -37,6 +37,9 @@ public sealed record Transcript(ImmutableArray<SpeechRange> Ranges, ImmutableArr
     /// <summary>The subtitles that were made from the words, in all scenes.</summary>
     public ImmutableArray<SpeechSubtitle> Subtitles { get; init; } = [];
 
+    /// <summary>The language that was last chosen to listen to it, or null for one from before there was a choice, which was Japanese.</summary>
+    public string? Language { get; init; }
+
     /// <summary>One of nothing.</summary>
     public static Transcript Empty { get; } = new([], []);
 

@@ -64,6 +64,114 @@ public class SpeechTests
     }
 
     [Test]
+    public void Path_CanTakeEveryRowTwice_ForFastSpeech()
+        => Assert.That(PhonemeAligner.FindPath([-5, -0.1f, -5, -5, -5, -0.1f], 4, 3, [1, 2], blank: 0, stepsPerRow: 2), Is.EqualTo(new[] { (0, 1), (2, 3) }));
+
+    [Test]
+    public void Edges_GoToWhereAWordLikelyStartsAndEnds_InTheOrderOfTheWords()
+    {
+        // The words start at 12 and 40 and end at 30 and 58, a little away from where they were found roughly.
+        var boundaries = new float[100 * 2];
+        Array.Fill(boundaries, -8);
+        (boundaries[12 * 2], boundaries[30 * 2 + 1], boundaries[40 * 2], boundaries[58 * 2 + 1]) = (8, 8, 8, 8);
+
+        Assert.That(WordAligner.PlaceEdges(boundaries, 100, [(16, 32), (32, 64)]), Is.EqualTo(new[] { (12, 30), (40, 58) }));
+        Assert.That(WordAligner.PlaceEdges(boundaries, 4, [(0, 2), (2, 4)]), Is.Null, "too little room for two words");
+    }
+
+    [Test]
+    public void Pieces_BecomeWords_WithThePunctuationAndTheSpaceAfterThem()
+    {
+        Assert.That(MultilingualTranscriber.Divide([" ...", " Uh", ",", " every", "one", " costs", " $", "5", "."]), Is.EqualTo(new[] { "Uh, ", "everyone ", "costs ", "$5. " }));
+        Assert.That(MultilingualTranscriber.Divide([" Ça", " va", " ?"]), Is.EqualTo(new[] { "Ça ", "va ? " }));
+        Assert.That(MultilingualTranscriber.Divide([" 羽毛", "会", "飞", "。", "Ma", "la", " B"]), Is.EqualTo(new[] { "羽毛", "会", "飞。", "Mala ", "B " }));
+    }
+
+    [TestCase("Uh, ", "en", true)]
+    [TestCase("um ", "en", true)]
+    [TestCase("Umbrella ", "en", false)]
+    // The same letters are the word "one" in Portuguese, and "at" in German.
+    [TestCase("um ", "pt", false)]
+    [TestCase("um ", "de", false)]
+    [TestCase("Ähm, ", "de", true)]
+    public void Fillers_AreThoseOfTheLanguage(string word, string language, bool isFiller)
+        => Assert.That(MultilingualTranscriber.IsFiller(word, language), Is.EqualTo(isFiller));
+
+    [TestCase("Straße, ", "▁strasse")]
+    [TestCase("3.5% ", "▁3.5")]
+    [TestCase("l’été ", "▁lété")]
+    public void Letters_AreThoseThatTheModelTimes(string word, string letters)
+        => Assert.That(WordAligner.Prepare(word), Is.EqualTo(letters));
+
+    [Test]
+    public void Tokens_AreJoinedInTheOrderOfTheFile_AndUnknownLettersAreBytes()
+    {
+        string file = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(file, """
+                {"model": {"vocab": {"a": 0, "b": 1, "c": 2, "bc": 3, "ab": 4, "<0xC3>": 5, "<0xA9>": 6}, "merges": [["b", "c"], ["a", "b"]]}}
+                """);
+            var tokens = new BpeTokenizer(file);
+
+            Assert.That(tokens.Encode("abcabé"), Is.EqualTo(new[] { 0, 3, 4, 5, 6 }));
+            Assert.That(tokens.GetToken(3), Is.EqualTo("bc"));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Test]
+    public void Loop_IsWrittenOnce()
+    {
+        List<int> tokens = [7, .. Enumerable.Repeat(new[] { 1, 2 }, 8).SelectMany(static turn => turn)];
+        Assert.That(CohereModel.EndLoop(tokens), Is.True);
+        Assert.That(tokens, Is.EqualTo(new[] { 7, 1, 2 }));
+
+        Assert.That(CohereModel.EndLoop([1, 2, 1, 2, 1, 2, 3]), Is.False);
+    }
+
+    [Test]
+    public void Graph_HasItsProductsInWholeNumbers_AndTheRestAsItWas()
+    {
+        // A model with a version and a graph of two nodes, of which the second one is such a product.
+        byte[] other = [0x22, 3, .. "Add"u8];
+        byte[] product = [0x22, 11, .. "MatMulNBits"u8];
+        byte[] level = [0x2a, 21, 0x0a, 14, .. "accuracy_level"u8, 0x18, 4, 0xa0, 0x01, 2];
+        byte[] Create(byte[] last)
+        {
+            byte[] graph = [0x0a, (byte)other.Length, .. other, 0x0a, (byte)last.Length, .. last];
+            return [0x08, 10, 0x3a, (byte)graph.Length, .. graph];
+        }
+
+        Assert.That(OnnxGraphFile.WithIntegerProducts(Create(product)), Is.EqualTo(Create([.. product, .. level])));
+        Assert.That(() => OnnxGraphFile.WithIntegerProducts([0x3a, 100, 1]), Throws.InstanceOf<InvalidDataException>());
+    }
+
+    [Test]
+    public void Sound_IsDividedWhereItIsQuiet_WithoutAShortRest()
+    {
+        const int Second = SpeechFeatures.SampleRate;
+        float[] sound = CreateTone(400, Second, 45);
+        Array.Clear(sound, 21 * Second, Second / 2);
+        Array.Clear(sound, 33 * Second, Second / 2);
+
+        Assert.That(Find(sound.Length), Is.EqualTo(21.25).Within(0.3), "the rest would be too short after 33 seconds");
+        Assert.That(Find(90 * Second), Is.EqualTo(33.25).Within(0.3));
+
+        double Find(int rest) => SpeechTranscriber.FindPieceLength(sound, 35 * Second, rest) / (double)Second;
+    }
+
+    [Test]
+    public void Sentences_EndWithTheirPunctuation_InEveryScript()
+    {
+        Assert.That(new[] { "home. ", "晴れです。", "Really?” ", "كيف؟ " }.All(SpeechText.EndsSentence), Is.True);
+        Assert.That(new[] { "Dr. ", "J. ", "well... ", "3.5 " }.Any(SpeechText.EndsSentence), Is.False);
+    }
+
+    [Test]
     public void Transcript_KnowsWhatIsMissing_AndReplacesWhatIsHeardAgain()
     {
         Transcript transcript = Transcript.Empty

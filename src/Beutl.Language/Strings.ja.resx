@@ -5267,6 +5267,12 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="Transcript_Target" xml:space="preserve">
     <value>対象: {0}</value>
   </data>
+  <data name="Transcript_TargetLanguage" xml:space="preserve">
+    <value>言語: {0}</value>
+  </data>
+  <data name="Transcript_TranscribeIn" xml:space="preserve">
+    <value>文字起こし（{0}）</value>
+  </data>
   <data name="Transcript_AllLayers" xml:space="preserve">
     <value>すべてのレイヤー</value>
   </data>
@@ -5298,13 +5304,16 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>文字起こしがありません</value>
   </data>
   <data name="Transcript_Empty_Description" xml:space="preserve">
-    <value>日本語の音声を、このコンピューターで文字にします。</value>
+    <value>音声を、このコンピューターで文字にします。</value>
   </data>
   <data name="Transcript_ModelSize" xml:space="preserve">
     <value>はじめにモデルをダウンロードします（約{0} MB）。</value>
   </data>
   <data name="Transcript_Downloading" xml:space="preserve">
     <value>モデルをダウンロード中</value>
+  </data>
+  <data name="Transcript_DownloadProgress" xml:space="preserve">
+    <value>モデルをダウンロード中 {0} / {1} MB</value>
   </data>
   <data name="Transcript_DownloadFailed" xml:space="preserve">
     <value>モデルをダウンロードできません</value>

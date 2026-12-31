@@ -79,6 +79,8 @@ internal sealed record SpeechTimeline(
     public const double ShownSilence = 0.75;
     public const double Breath = 0.15;
     private const double ParagraphSilence = 1.2;
+    // As many letters as an alphabet needs for what kanji and kana say in one.
+    public const double LettersPerWide = 2.6;
     private const int ParagraphLetters = 60;
 
     public static SpeechTimeline Empty { get; } = new([], [], []);
@@ -221,6 +223,7 @@ internal sealed record SpeechTimeline(
         var paragraphs = new List<TranscriptParagraph>();
         var current = new List<TranscriptItem>();
         int letters = 0;
+        bool isWide = false;
         for (int i = 0; i < items.Count; i++)
         {
             TranscriptItem item = items[i];
@@ -228,9 +231,10 @@ internal sealed record SpeechTimeline(
                 Finish();
             current.Add(item);
             letters += item.Word?.Text.Length ?? 0;
-            bool endsSentence = item.Word?.Text is [.., '。' or '?' or '？' or '!' or '！'];
+            isWide |= item.Word?.Text.Any(SpeechText.IsWide) == true;
+            bool endsSentence = item.Word is { } word && SpeechText.EndsSentence(word.Text);
             if ((item.IsSilence && !item.IsCut && item.MediaEnd - item.MediaStart >= ParagraphSilence)
-                || (endsSentence && letters >= ParagraphLetters && !(i + 1 < items.Count && items[i + 1].IsSilence)))
+                || (endsSentence && letters >= (isWide ? ParagraphLetters : ParagraphLetters * LettersPerWide) && !(i + 1 < items.Count && items[i + 1].IsSilence)))
             {
                 Finish();
             }
@@ -245,6 +249,7 @@ internal sealed record SpeechTimeline(
                 paragraphs.Add(new TranscriptParagraph(paragraphs.Count, [.. current]));
             current.Clear();
             letters = 0;
+            isWide = false;
         }
     }
 }

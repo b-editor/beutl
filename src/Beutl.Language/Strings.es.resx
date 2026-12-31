@@ -5272,6 +5272,12 @@ cuando el registro del historial está activado.</value>
   <data name="Transcript_Target" xml:space="preserve">
     <value>Se transcribe: {0}</value>
   </data>
+  <data name="Transcript_TargetLanguage" xml:space="preserve">
+    <value>Idioma: {0}</value>
+  </data>
+  <data name="Transcript_TranscribeIn" xml:space="preserve">
+    <value>Transcribir ({0})</value>
+  </data>
   <data name="Transcript_AllLayers" xml:space="preserve">
     <value>Todas las capas</value>
   </data>
@@ -5303,13 +5309,16 @@ cuando el registro del historial está activado.</value>
     <value>Sin transcripción</value>
   </data>
   <data name="Transcript_Empty_Description" xml:space="preserve">
-    <value>Transcribe el habla en japonés en este equipo.</value>
+    <value>Transcribe el habla en este equipo.</value>
   </data>
   <data name="Transcript_ModelSize" xml:space="preserve">
     <value>Primero se descargan los modelos (unos {0} MB).</value>
   </data>
   <data name="Transcript_Downloading" xml:space="preserve">
     <value>Descargando los modelos</value>
+  </data>
+  <data name="Transcript_DownloadProgress" xml:space="preserve">
+    <value>Descargando los modelos {0} / {1} MB</value>
   </data>
   <data name="Transcript_DownloadFailed" xml:space="preserve">
     <value>No se pudieron descargar los modelos</value>

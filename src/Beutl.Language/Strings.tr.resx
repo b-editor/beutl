@@ -5271,6 +5271,12 @@ indirilen medya burada görünür.</value>
   <data name="Transcript_Target" xml:space="preserve">
     <value>Yazıya dökülecek: {0}</value>
   </data>
+  <data name="Transcript_TargetLanguage" xml:space="preserve">
+    <value>Dil: {0}</value>
+  </data>
+  <data name="Transcript_TranscribeIn" xml:space="preserve">
+    <value>Yazıya dök ({0})</value>
+  </data>
   <data name="Transcript_AllLayers" xml:space="preserve">
     <value>Tüm katmanlar</value>
   </data>
@@ -5302,13 +5308,16 @@ indirilen medya burada görünür.</value>
     <value>Döküm yok</value>
   </data>
   <data name="Transcript_Empty_Description" xml:space="preserve">
-    <value>Japonca konuşmayı bu bilgisayarda yazıya döker.</value>
+    <value>Konuşmayı bu bilgisayarda yazıya döker.</value>
   </data>
   <data name="Transcript_ModelSize" xml:space="preserve">
     <value>Önce modeller indirilir (yaklaşık {0} MB).</value>
   </data>
   <data name="Transcript_Downloading" xml:space="preserve">
     <value>Modeller indiriliyor</value>
+  </data>
+  <data name="Transcript_DownloadProgress" xml:space="preserve">
+    <value>Modeller indiriliyor {0} / {1} MB</value>
   </data>
   <data name="Transcript_DownloadFailed" xml:space="preserve">
     <value>Modeller indirilemedi</value>

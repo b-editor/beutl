@@ -5271,6 +5271,12 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="Transcript_Target" xml:space="preserve">
     <value>Da trascrivere: {0}</value>
   </data>
+  <data name="Transcript_TargetLanguage" xml:space="preserve">
+    <value>Lingua: {0}</value>
+  </data>
+  <data name="Transcript_TranscribeIn" xml:space="preserve">
+    <value>Trascrivi ({0})</value>
+  </data>
   <data name="Transcript_AllLayers" xml:space="preserve">
     <value>Tutti i livelli</value>
   </data>
@@ -5302,13 +5308,16 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Nessuna trascrizione</value>
   </data>
   <data name="Transcript_Empty_Description" xml:space="preserve">
-    <value>Trascrive il parlato in giapponese, su questo computer.</value>
+    <value>Trascrive il parlato, su questo computer.</value>
   </data>
   <data name="Transcript_ModelSize" xml:space="preserve">
     <value>Prima vengono scaricati i modelli (circa {0} MB).</value>
   </data>
   <data name="Transcript_Downloading" xml:space="preserve">
     <value>Download dei modelli</value>
+  </data>
+  <data name="Transcript_DownloadProgress" xml:space="preserve">
+    <value>Download dei modelli {0} / {1} MB</value>
   </data>
   <data name="Transcript_DownloadFailed" xml:space="preserve">
     <value>Impossibile scaricare i modelli</value>
