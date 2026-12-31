@@ -330,7 +330,7 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
             PlacedSceneInputEdits.Prepare(this);
             prop.SetValue(list);
         }
-        else
+        else if (List.Value.Count > 0)
         {
             PlacedSceneInputEdits.Prepare(this);
             List.Value.Clear();

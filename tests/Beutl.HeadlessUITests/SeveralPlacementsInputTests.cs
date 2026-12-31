@@ -237,9 +237,16 @@ public sealed class SeveralPlacementsInputTests
         var lut = new LutEffect();
         host.Bar.Pen.Value = pen;
         host.Bar.FilterEffect.Value = lut;
+        var plain = new Pen { DashArray = { Value = [] } };
+        host.AddToScene(new RectShape { Pen = { Value = plain } });
         host.AddInput("Dashes", pen.DashArray);
         host.AddInput("LUT", lut.Source);
+        host.AddInput("No dashes", plain.DashArray);
         host.Select();
+
+        host.FieldOf<ListEditorViewModel<float>>("No dashes").Reset();
+        HeadlessTestHelpers.Settle();
+        Assert.That(host.Placements.Select(placement => placement.InputValues.Count), Is.All.Zero, "There was nothing to clear.");
 
         host.FieldOf<ListEditorViewModel<float>>("Dashes").AddItem(5);
         HeadlessTestHelpers.Settle();

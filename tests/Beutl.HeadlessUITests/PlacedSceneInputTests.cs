@@ -572,6 +572,24 @@ public sealed class PlacedSceneInputTests
         });
     }
 
+    // What such a placement shows of the scene is made anew whenever a value of any of them changes.
+    [AvaloniaTest]
+    public async Task The_first_edit_is_not_lost_where_the_time_of_a_placement_follows_an_expression()
+    {
+        using Host host = await Host.OpenAsync();
+        host.Bar.Fill.Value = GradientOf(Colors.White, Colors.Black);
+        host.AddInput("Fill", host.Bar.Fill);
+        SceneDrawable other = await host.PlaceAgainAsync();
+        host.Placement.OffsetPosition.Expression = Expression.CreateReference<MediaTime>(other.Id.Value, nameof(SceneDrawable.OffsetPosition));
+        await host.SelectTogetherAsync(other);
+
+        ((BrushEditorViewModel)host.Field("Fill")).InsertGradientStop(1, new GradientStop(Colors.Blue, 0.5f));
+        host.Render();
+
+        Color[] expected = [Colors.White, Colors.Blue, Colors.Black];
+        Assert.That(new[] { ColorsOf(FillOf(host.Placement)), ColorsOf(FillOf(other)) }, Is.All.EqualTo(expected));
+    }
+
     [AvaloniaTest]
     public async Task A_drag_that_ends_where_it_began_gives_none_of_two_placements_a_color([Values] bool isGradient)
     {
