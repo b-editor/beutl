@@ -7,7 +7,7 @@ using RoyalTerminal.Terminal;
 
 namespace Beutl.Editor.Components.TerminalTab.Views;
 
-internal sealed class ShellTerminalControl : TerminalControl
+internal sealed class ShellTerminalControl : TerminalControl, IStandardEditTarget
 {
     public ShellTerminalControl()
     {
@@ -19,6 +19,28 @@ internal sealed class ShellTerminalControl : TerminalControl
             new(Key.V, KeyModifiers.Control | KeyModifiers.Shift),
             new(Key.Insert, KeyModifiers.Shift),
         ]);
+    }
+
+    // The shell can take the keys of these actions as input.
+    public bool TryExecuteEditAction(StandardEditAction action)
+    {
+        switch (action)
+        {
+            case StandardEditAction.Cut:
+                _ = RunClipboardActionAsync(CutSelectionAsync);
+                return true;
+            case StandardEditAction.Copy:
+                _ = RunClipboardActionAsync(CopySelectionAsync);
+                return true;
+            case StandardEditAction.Paste:
+                _ = RunClipboardActionAsync(PasteAsync);
+                return true;
+            case StandardEditAction.SelectAll:
+                SelectAll();
+                return true;
+            default:
+                return false;
+        }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -51,7 +73,7 @@ internal sealed class ShellTerminalControl : TerminalControl
         base.OnPointerPressed(e);
     }
 
-    internal static async Task RunClipboardActionAsync(Func<Task> action)
+    private static async Task RunClipboardActionAsync(Func<Task> action)
     {
         try
         {

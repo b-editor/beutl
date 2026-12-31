@@ -1,4 +1,6 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.Collections.Immutable;
+using System.ComponentModel.DataAnnotations;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Beutl.Composition;
 using Beutl.Engine;
@@ -25,6 +27,10 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
     [DataType(CustomDataTypes.Code)]
     public IExpressionProperty<string> FragmentShader { get; } = Property.CreateExpression(GetDefaultShader());
 
+    [Display(Name = nameof(GraphicsStrings.ScriptParameters), ResourceType = typeof(GraphicsStrings))]
+    [ScriptParameters(ScriptLanguage.Glsl)]
+    public IListProperty<ScriptParameter> Parameters { get; } = Property.CreateList<ScriptParameter>();
+
     private static string GetDefaultShader()
     {
         return """
@@ -42,6 +48,8 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
                    float width;      // render target width (device px)
                    float height;     // render target height (device px)
                    float scale;      // working scale w (1.0 = unscaled); multiply absolute-px literals by this
+                   // What follows has the value of the parameter with its name:
+                   // float for a number, vec4 for a color, vec2 for a point, bool or float for a yes or no.
                } pc;
 
                void main() {
@@ -101,19 +109,31 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
         }
         """));
 
+    // A script that is ready to run. ConstantsSize is that of its push constants, and Parameters are those of them that are not
+    // the effect's own.
+    internal sealed record PreparedProgram(
+        ShaderProgram Program, bool UsesDepth, int ConstantsSize, ImmutableArray<ShaderValueLayout> Parameters);
+
     // Compiles every stage of the fullscreen program and checks it against the pass that binds it.
-    private static (ShaderProgram Program, bool UsesDepth) PrepareProgram(string script, VulkanShaderCompiler compiler)
+    private static PreparedProgram PrepareProgram(string script, VulkanShaderCompiler compiler)
     {
         var program = ShaderProgram.Fullscreen(new ShaderSource(script));
         var interfaces = program.Stages.ToDictionary(pair => pair.Key,
             pair => new ShaderInterface(compiler.CompileToSpirv(pair.Value.Text, pair.Key), pair.Key));
         bool usesDepth = interfaces.TryGetValue(ShaderStage.Fragment, out ShaderInterface? fragment)
             && fragment.Bindings.Any(static b => b.Slot == 1 && b.Type == DescriptorType.CombinedImageSampler);
-        ShaderInterface.ValidateProgram(interfaces, CreateGraph(program, default, usesDepth).Passes[^1]);
-        return (program, usesDepth);
+        int ownSize = Unsafe.SizeOf<PushConstants>();
+        int constantsSize = Math.Max(ownSize, fragment?.PushConstantSize ?? 0);
+        ShaderInterface.ValidateProgram(interfaces, CreateGraph(program, new byte[constantsSize], usesDepth).Passes[^1]);
+        // Only code that keeps its names tells them.
+        ImmutableArray<ShaderValueLayout> parameters = constantsSize == ownSize
+            ? []
+            : [.. ShaderAuthoringInterface.Read(ShaderAuthoringInterface.CompileSpirv(new ShaderSource(script), ShaderStage.Fragment), ShaderStage.Fragment)
+                .PushConstants.Where(constant => constant.Offset >= ownSize)];
+        return new PreparedProgram(program, usesDepth, constantsSize, parameters);
     }
 
-    private static ShaderGraphDescription CreateGraph(ShaderProgram program, PushConstants constants, bool usesDepth)
+    private static ShaderGraphDescription CreateGraph(ShaderProgram program, byte[] constants, bool usesDepth)
         => ShaderGraphBuilder.Build((Program: program, Constants: constants, UsesDepth: usesDepth), static (graph, state) =>
         {
             ShaderImage output = graph.Image2D("script", graph.Source);
@@ -139,7 +159,7 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
                 if (alignedDepth is not null)
                     pass.SampledImage(1, alignedDepth, SamplerState.NearestClamp);
                 pass.ColorAttachment(0, output);
-                pass.PushConstants(state.Constants);
+                pass.PushConstants((ReadOnlySpan<byte>)state.Constants);
                 pass.ImageSizeConstants(output, 12);
             });
             return graph.Output(output);
@@ -160,8 +180,7 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
 
     public new partial class Resource
     {
-        internal ShaderProgram? _program;
-        internal bool _usesDepth;
+        internal PreparedProgram? _program;
         private string? _recordedShader;
 
         private ScriptTimeline _timeline;
@@ -183,7 +202,6 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
             {
                 _recordedShader = null;
                 _program = null;
-                _usesDepth = false;
                 if (string.IsNullOrWhiteSpace(FragmentShader))
                 {
                     _recordedShader = FragmentShader;
@@ -193,7 +211,7 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
                 {
                     using var compiler = new VulkanShaderCompiler();
                     _recordedShader = FragmentShader;
-                    (_program, _usesDepth) = PrepareProgram(FragmentShader, compiler);
+                    _program = PrepareProgram(FragmentShader, compiler);
                     Version++; // A successful retry must invalidate an already recorded pass-through.
                 }
                 catch (Exception ex)
@@ -207,15 +225,30 @@ public sealed partial class GLSLScriptEffect : FilterEffect, IScriptCompilableEf
 
         protected override void ApplyTo(FilterEffectContext context)
         {
-            if (_program == null)
+            if (_program is not { } program)
                 return;
 
-            context.ShaderGraph(CreateGraph(_program, new PushConstants
+            byte[] constants = new byte[program.ConstantsSize];
+            MemoryMarshal.Write(constants, new PushConstants { Progress = Progress, Duration = Duration, Time = Time });
+            foreach (ShaderValueLayout layout in program.Parameters)
+                WriteParameter(constants, layout);
+            context.ShaderGraph(CreateGraph(program.Program, constants, program.UsesDepth));
+        }
+
+        // A constant without a parameter for it stays zero.
+        private void WriteParameter(Span<byte> constants, ShaderValueLayout layout)
+        {
+            if (layout is not { BitWidth: 32, Columns: 1, ArrayLength: 0 }
+                || ScriptParameterUniforms.Find(Parameters, layout.Name, layout.Rows) is not { } values)
             {
-                Progress = Progress,
-                Duration = Duration,
-                Time = Time
-            }, _usesDepth));
+                return;
+            }
+
+            Span<byte> target = constants[layout.Offset..];
+            if (layout.ScalarKind == ShaderScalarKind.FloatingPoint)
+                MemoryMarshal.AsBytes(values.AsSpan()).CopyTo(target);
+            else if (layout is { Rows: 1, ScalarKind: not ShaderScalarKind.Aggregate })
+                MemoryMarshal.Write(target, (int)MathF.Round(values[0]));
         }
     }
 }

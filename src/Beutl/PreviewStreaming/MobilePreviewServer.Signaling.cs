@@ -114,7 +114,12 @@ internal sealed partial class MobilePreviewServer
                             if (_videoEncoderNeedsRestart || _encoderTask.IsCompleted)
                             {
                                 _videoEncoderNeedsRestart = false;
-                                _encoderTask = Task.Run(EncodeFramesAsync);
+                                var previous = _encoderTask;
+                                _encoderTask = Task.Run(async () =>
+                                {
+                                    await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                                    if (!_stop.IsCancellationRequested) await EncodeFramesAsync().ConfigureAwait(false);
+                                });
                             }
                             if (_audioEncoderNeedsRestart || _audioTask.IsCompleted)
                             {
