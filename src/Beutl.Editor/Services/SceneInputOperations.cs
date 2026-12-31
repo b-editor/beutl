@@ -212,7 +212,7 @@ internal static partial class SceneInputOperations
         ArgumentNullException.ThrowIfNull(input);
 
         Unlink(properties, time);
-        return FindFollowers(scene, input).Count == 0 && scene.Inputs.Remove(input);
+        return FindFollowers(scene, input).Count == 0 && FindWires(scene, input).Count == 0 && scene.Inputs.Remove(input);
     }
 
     // How many inputs of scene the properties of element follow, those of the objects nested in it as well.

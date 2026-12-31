@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.Animation;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -43,10 +44,11 @@ internal sealed class PlacedSceneInput : IDisposable
     public bool IsChanged => Value.DraftFor is null;
 
     // Whether what the scene's value shows here depends on more than its own keyframes: on the time and on other inputs, or on a
-    // place in the scene that moves.
+    // place in the scene that moves, also against the timeline.
     private bool IsDerived
         => _placement.TimeMapping.Any(property => property is IExpressionProperty { HasExpression: true })
-           || Input.GetValueProperties().Any(property => property is IExpressionProperty { HasExpression: true });
+           || Input.GetValueProperties().Any(property => property is IExpressionProperty { HasExpression: true }
+                                                         || !_placement.RunsWithTimeline && property.GetPropertyAnimation() is not null);
 
     // Makes the value the placement's, also without an edit, for a place that shows nothing but what is in the project.
     public void Keep() => Keep(Value);

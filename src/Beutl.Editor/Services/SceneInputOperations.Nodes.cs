@@ -165,8 +165,11 @@ internal static partial class SceneInputOperations
         else if (port.Property is { } field)
         {
             field.SetValue(Convert());
-            if (field is IAnimatablePropertyAdapter animatable && from.ValueType == port.AssociatedType
-                && from.GetPropertyAnimation() is IKeyFrameAnimation animation)
+            if (field is not IAnimatablePropertyAdapter animatable) return;
+
+            // As above, for the keyframes of the port.
+            animatable.Animation = null;
+            if (from.ValueType == port.AssociatedType && from.GetPropertyAnimation() is IKeyFrameAnimation animation)
             {
                 var copy = (IKeyFrameAnimation)ObjectRegeneration.CopyOwnedValue(animation)!;
                 ElementStructureService.MoveLocalKeyFrames(copy, key => key - (port.FindHierarchicalParent<GraphNode>()?.Start ?? MediaTime.Zero));

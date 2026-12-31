@@ -102,6 +102,9 @@ public partial class SceneNode : IScenePlacement
 
     IReadOnlyList<IProperty> IScenePlacement.TimeMapping => [];
 
+    // Time says which moment is there, whatever the time of the graph is.
+    bool IScenePlacement.RunsWithTimeline => false;
+
     // What a wire gives to Time is not known here.
     SceneClock IScenePlacement.CreateClock(Scene scene, MediaTime time)
     {

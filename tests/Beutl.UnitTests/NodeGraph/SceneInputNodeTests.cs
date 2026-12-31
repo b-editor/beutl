@@ -163,6 +163,58 @@ public sealed class SceneInputNodeTests
     }
 
     [Test]
+    public void A_port_with_keyframes_of_its_own_keeps_the_value_of_a_deleted_input()
+    {
+        var node = new SceneNode();
+        _graph.Nodes.Add(node);
+        var field = (NodePropertyAdapter<MediaTime>)node.Time.Property!;
+        field.Animation = new KeyFrameAnimation<MediaTime>
+        {
+            KeyFrames = { new KeyFrame<MediaTime> { Value = { Value = MediaTime.FromSeconds(9) } } },
+        };
+        var input = new SceneInput { PropertyNames = { "Value" }, Holder = { Value = new PortValueHolder<MediaTime> { Value = { Value = MediaTime.FromSeconds(3) } } } };
+        Scene.Inputs.Add(input);
+        SceneInputOperations.Connect(node.Time, input.GetValueProperties()[0]);
+
+        SceneInputOperations.Delete(Scene, input, MediaTime.Zero);
+
+        Assert.That((field.GetValue(), field.Animation), Is.EqualTo((MediaTime.FromSeconds(3), (KeyFrameAnimation<MediaTime>?)null)));
+    }
+
+    [Test]
+    public void An_input_that_a_wire_leaves_stays_when_the_last_link_to_it_goes()
+    {
+        SceneInput input = AddInput(Scene, "Width", 10);
+        SceneInputOperations.Connect(Width, input.GetValueProperties()[0]);
+        var shape = new RectShape();
+        _element.AddObject(shape);
+        SceneInputOperations.Link(input, [shape.Width]);
+
+        Assert.That(SceneInputOperations.Release(Scene, input, [shape.Width], MediaTime.Zero), Is.False);
+
+        Assert.That(Scene.Inputs, Is.EqualTo(new[] { input }));
+    }
+
+    // The scene stands still while Time does, and so does what a field shows for an input that moves.
+    [Test]
+    public void A_field_shows_the_value_at_the_moment_that_the_node_draws()
+    {
+        Scene card = CreateCard(out SceneInput width, out _);
+        width.GetValueProperties()[0].SetPropertyAnimation(TestKeyFrames(0, 1, 100));
+        SceneNode node = AddSceneNode(card);
+        node.Time.Property!.SetValue(MediaTime.FromSeconds(0.5));
+        MediaTime time = MediaTime.FromSeconds(2);
+        using var shown = new PlacedSceneInput(node, card, width, () => time);
+        Assert.That(Shown(), Is.EqualTo(50).Within(0.01));
+
+        time = MediaTime.FromSeconds(4);
+        shown.RefreshDerived();
+        Assert.That(Shown(), Is.EqualTo(50).Within(0.01));
+
+        float Shown() => ((IExpressionProperty<float>)shown.Value.GetValueProperties()[0]).Evaluate(new EvaluationContext(time));
+    }
+
+    [Test]
     public void Wires_are_there_after_loading()
     {
         SceneInput input = AddInput(Scene, "Width", 11);
