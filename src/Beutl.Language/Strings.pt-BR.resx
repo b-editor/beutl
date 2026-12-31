@@ -5250,6 +5250,21 @@ quando o registro do histórico está ativado.</value>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>Camadas a transcrever</value>
   </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>A transcrever: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>Todas as camadas</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>Nenhuma</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} e mais {2}</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

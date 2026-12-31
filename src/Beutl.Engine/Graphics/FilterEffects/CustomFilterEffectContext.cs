@@ -107,6 +107,8 @@ public class CustomFilterEffectContext
     /// <summary>The individual input an enclosing continuation is executing, or null outside one.</summary>
     public FilterEffectInstance? Instance => _settings.Instance;
 
+    internal MediaTime? ClockOffset => _settings.ClockOffset;
+
     /// <summary>Renders dependencies through the active request, or null when the effect runs outside the renderer.</summary>
     public RenderExecutionContext? ExecutionContext => _settings.ExecutionContext;
 

@@ -5250,6 +5250,21 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Transcript_Layers" xml:space="preserve">
     <value>Слои для расшифровки</value>
   </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>Расшифровать: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>Все слои</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>Нет</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} и ещё {2}</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} с</value>
   </data>

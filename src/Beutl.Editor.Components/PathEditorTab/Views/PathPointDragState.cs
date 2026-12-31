@@ -31,6 +31,8 @@ public sealed class PathPointDragState
         Animation = property.GetKeyFrameAnimation() as KeyFrameAnimation<BtlPoint>;
     }
 
+    internal AddedKeyFrames Easings { get; } = new();
+
     private readonly MediaTime _time;
     private readonly BtlPoint _startValue;
 
@@ -58,6 +60,13 @@ public sealed class PathPointDragState
         return Property.Evaluate(ctx);
     }
 
+    // Call before a write to the pair. An undo leaves a drag or a held arrow key running and gives the keyframes back the
+    // easings they had, so this holds the parts beside them unless they are held as they are now.
+    internal void Hold()
+    {
+        if (Animation != null) Easings.HoldForDelta(Animation, Previous, Next);
+    }
+
     public void MoveFromStart(BtlVector delta)
     {
         if (Property.GetPropertyAnimation() is IComponentAnimation<BtlPoint> components)
@@ -69,8 +78,10 @@ public sealed class PathPointDragState
             Property.Value = PathEditorHelper.Round(OldValue + delta);
         else
         {
+            Hold();
             if (Previous != null) Previous.Value.Value = OldPreviousValue + delta;
             if (Next != null) Next.Value.Value = OldNextValue + delta;
+            Easings.FitEasings();
         }
     }
 
@@ -89,9 +100,11 @@ public sealed class PathPointDragState
         }
         else
         {
+            Hold();
             if (Previous != null) Previous.Value.Value += delta;
 
             if (Next != null) Next.Value.Value += delta;
+            Easings.FitEasings();
         }
     }
 }

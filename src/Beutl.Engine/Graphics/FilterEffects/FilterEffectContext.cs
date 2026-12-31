@@ -16,6 +16,8 @@ public sealed partial class FilterEffectContext : IDisposable
     private readonly Lazy<float>? _workingScaleResolver;
     private readonly bool _hasResolvedWorkingScale;
     private bool _disposed;
+    // The stand-in offset of the resource that is recording, which every custom effect it records carries.
+    private MediaTime? _recordingClockOffset;
 
     internal static readonly ObjectPool<float[]> s_colorMatPool;
 
@@ -120,6 +122,7 @@ public sealed partial class FilterEffectContext : IDisposable
         _depthMetadata = obj._depthMetadata;
         InputStamp = obj.InputStamp;
         NodeStamp = obj.NodeStamp;
+        _recordingClockOffset = obj._recordingClockOffset;
     }
 
     private FilterEffectContext(
@@ -136,6 +139,7 @@ public sealed partial class FilterEffectContext : IDisposable
         _items = [];
         _skipColorStages = obj._skipColorStages;
         _depthMetadata = obj._depthMetadata;
+        _recordingClockOffset = obj._recordingClockOffset;
     }
 
     private Rect _bounds;
@@ -393,7 +397,10 @@ public sealed partial class FilterEffectContext : IDisposable
         where T : IEquatable<T>
     {
         _depthMetadata = null;
-        AppendDescription(new FEItem_CustomEffect<T>(data, action, transformBounds));
+        AppendDescription(new FEItem_CustomEffect<T>(data, action, transformBounds)
+        {
+            RecordingClockOffset = _recordingClockOffset,
+        });
     }
 
     /// <summary>
@@ -407,7 +414,7 @@ public sealed partial class FilterEffectContext : IDisposable
     public void CustomEffect<T>(T data, Action<T, CustomFilterEffectContext> action)
     {
         _depthMetadata = null;
-        AddItem(new FEItem_CustomEffect<T>(data, action, null));
+        AddItem(new FEItem_CustomEffect<T>(data, action, null) { RecordingClockOffset = _recordingClockOffset });
         _bounds = Rect.Invalid;
     }
 
@@ -455,7 +462,11 @@ public sealed partial class FilterEffectContext : IDisposable
     {
         ArgumentNullException.ThrowIfNull(transformSamplingBounds);
         _depthMetadata = null;
-        AddItem(new FEItem_CustomEffect<T>(data, action, null) { TransformSamplingBounds = transformSamplingBounds });
+        AddItem(new FEItem_CustomEffect<T>(data, action, null)
+        {
+            RecordingClockOffset = _recordingClockOffset,
+            TransformSamplingBounds = transformSamplingBounds,
+        });
         _bounds = Rect.Invalid;
     }
 
@@ -491,7 +502,11 @@ public sealed partial class FilterEffectContext : IDisposable
         where T : IEquatable<T>
     {
         _depthMetadata = null;
-        AppendDescription(new FEItem_CustomEffect<T>(data, action, transformBounds) { Options = options });
+        AppendDescription(new FEItem_CustomEffect<T>(data, action, transformBounds)
+        {
+            Options = options,
+            RecordingClockOffset = _recordingClockOffset,
+        });
     }
 
     internal void CustomEffect<T>(T data, Action<T, CustomFilterEffectContext> action,
@@ -499,7 +514,11 @@ public sealed partial class FilterEffectContext : IDisposable
     {
         ArgumentNullException.ThrowIfNull(action);
         _depthMetadata = null;
-        AddItem(new FEItem_CustomEffect<T>(data, action, null) { Options = options });
+        AddItem(new FEItem_CustomEffect<T>(data, action, null)
+        {
+            Options = options,
+            RecordingClockOffset = _recordingClockOffset,
+        });
         _bounds = Rect.Invalid;
     }
 
@@ -523,6 +542,10 @@ public sealed partial class FilterEffectContext : IDisposable
 
         RecordingCheckpoint checkpoint = Checkpoint();
         bool skippedColorStages = _skipColorStages;
+        MediaTime? previousClockOffset = _recordingClockOffset;
+        _recordingClockOffset = resource.EvaluationContext is { } evaluation
+            ? evaluation.StandInTimeOffset ?? MediaTime.Zero
+            : previousClockOffset;
         _skipColorStages |= resource.GetOriginal() is { } original
             && resource.EvaluationContext?.Conditions.SkipsColorStages(original) == true;
         try
@@ -540,6 +563,7 @@ public sealed partial class FilterEffectContext : IDisposable
         finally
         {
             _skipColorStages = skippedColorStages;
+            _recordingClockOffset = previousClockOffset;
         }
     }
 
@@ -611,9 +635,13 @@ public sealed partial class FilterEffectContext : IDisposable
         FilterEffect.Resource? evaluated = null;
         try
         {
-            if (execution.Instance?.Time is { } time
-                && source.EvaluationContext is { } evaluation && time != evaluation.Time)
-                evaluated = source.RequireOriginal().ToResource(evaluation.WithTime(time));
+            if (execution.Instance?.Time is { } time && source.EvaluationContext is { } evaluation)
+            {
+                MediaTime sampleTime = time + ((evaluation.StandInTimeOffset ?? MediaTime.Zero)
+                    - (execution.ClockOffset ?? MediaTime.Zero));
+                if (sampleTime != evaluation.Time)
+                    evaluated = source.RequireOriginal().ToResource(evaluation.WithTime(sampleTime));
+            }
             execution.Continuation!.ApplyTo(execution.Targets, execution.Instance, evaluated ?? source);
         }
         finally { evaluated?.Dispose(); }
