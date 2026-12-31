@@ -323,9 +323,6 @@ public partial class GroupNode : GraphNode
         }
     }
 
-    // The mirrored ports, which a load gives their saved names by place.
-    private protected override bool TakesNameFromEntry(INodeMember port) => Items.IndexOf(port) < Items.Count - FixedPortCount;
-
     public override void Serialize(ICoreSerializationContext context)
     {
         base.Serialize(context);
@@ -343,21 +340,23 @@ public partial class GroupNode : GraphNode
             MirrorBoundaryPorts();
         }
 
-        // A load builds the ports anew, in the order they were saved, so they are also given their entries by place. A read
-        // without node-tree keeps the ports, and an entry there may leave some out.
-        if (context.Contains("node-tree") && context.GetValue<JsonArray>("Items") is { } itemsArray)
-        {
-            int index = 0;
-            foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())
-            {
-                if (index < Items.Count)
-                {
-                    INodeMember nodeMember = Items[index];
-                    CoreSerializer.PopulateFromJsonObject(nodeMember, itemJson);
-                }
+        if (context.GetValue<JsonArray>("Items") is { } itemsArray)
+            ReadItemsByPlace(context, itemsArray);
+    }
 
-                index++;
+    // Reads each saved entry into the port at its place. A loop that a read does not rebuild reads them by Id or name only.
+    private protected virtual void ReadItemsByPlace(ICoreSerializationContext context, JsonArray itemsArray)
+    {
+        int index = 0;
+        foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())
+        {
+            if (index < Items.Count)
+            {
+                INodeMember nodeMember = Items[index];
+                CoreSerializer.PopulateFromJsonObject(nodeMember, itemJson);
             }
+
+            index++;
         }
     }
 

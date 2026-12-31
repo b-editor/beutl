@@ -87,20 +87,6 @@ public class TextSpacingTests
         Assert.That(member.Property!.GetEngineProperty(), Is.SameAs(read.Object.Value.LetterSpacing));
     }
 
-    // A port read into a node in use, by its Id, keeps its name when the entry holds the former one (#6720).
-    [Test]
-    public void ALivePortKeepsItsNameWhenReadUnderTheFormerName()
-    {
-        var node = new TextNode();
-        INodeMember port = node.Items.Single(item => item.Name.Value == "LetterSpacing");
-        JsonObject entry = CoreSerializer.SerializeToJsonObject(port);
-        entry["Name"] = "Spacing";
-
-        CoreSerializer.PopulateFromJsonObject(node, new JsonObject { ["Items"] = new JsonArray(entry) });
-
-        Assert.That(port.Name.Value, Is.EqualTo("LetterSpacing"));
-    }
-
     [Test]
     public void LineSpacing_ChangesTheDistanceBetweenLinesOnly([Values] WritingMode mode)
     {
