@@ -32,6 +32,8 @@ public sealed class HandleDragKeyFrameTests
         CornerRelative,
         CornerAbsolute,
         MeshPoint,
+        // A mesh of 2 by 3 cells, with keyframes of 1 by 2 and 2 by 1 on the pair.
+        MeshPointOtherSizes,
         PuppetPin,
     }
 
@@ -75,6 +77,9 @@ public sealed class HandleDragKeyFrameTests
                             worstPanel = Math.Max(worstPanel, panelDeviation / rig.Move);
                             Assert.That(deviation, Is.LessThanOrEqualTo(panelDeviation + rig.Tolerance),
                                 $"{combination}: off by {deviation}, and the panel's split by {panelDeviation}.");
+                            // The panel's split is the same code, so it alone would let both be off together.
+                            Assert.That(deviation, Is.LessThanOrEqualTo(rig.Move * 0.005),
+                                $"{combination}: off by {deviation}, and the value moves {rig.Move} between the pair.");
                         }
                     }
                 }
@@ -198,41 +203,130 @@ public sealed class HandleDragKeyFrameTests
         }
     }
 
-    // #6485: an overshooting spline passes the value of its end between frames 22 and 23 of 60. A mesh is not here, as its
-    // grid has no rise to fit an easing by, so it swings there the same as when the panel writes it.
-    [TestCase(22)]
-    [TestCase(23)]
-    public void DraggingBesideWhereTheSplinePassesItsEnd_DoesNotSwingAndMovesAsThePanelDoes(int offset)
+    // #6485: an overshooting spline passes the value of one of its keyframes, where a part of the split hardly rises, and its
+    // shares are huge until they are fitted to the value written.
+    [Test]
+    public void AnEditOnAnOvershootingSpline_DoesNotSwingAndMovesAsThePanelDoes()
     {
-        using (Assert.EnterMultipleScope())
+        // The first passes its end, the second its start and the last both.
+        SplineEasing[] splines = [EaseOutBack(), EaseInBack(), EaseInOutBack()];
+        var failures = new List<string>();
+        (double Share, string Combination) furthest = (0, "none");
+        double furthestOfMove = 0;
+        foreach ((Target target, bool separate) in Handles())
         {
-            foreach ((Target target, bool separate) in Handles().Where(item => item.Target != Target.MeshPoint))
+            foreach (SplineEasing spline in splines)
             {
-                string combination = $"{target}{(separate ? ", separated" : "")}, frame {offset} of 60";
-                var rig = new Rig(target, separate, EaseOutBack(), s_rate);
-                float[][] before = rig.Sample();
-                int frame = First + offset;
-                float[] shown = rig.Read(rig.At(frame));
-
-                rig.BeginDrag(frame)(rig.Handle(frame) + new Point(4, 4));
-
-                float[][] after = rig.Sample();
-                float[] written = rig.Read(rig.At(frame));
-                for (int i = 0; i < written.Length; i++)
+                float[][] before = new Rig(target, separate, spline.Copy(), s_rate).SamplePair();
+                // Beyond what it covered before and what is written, the value may go only as far as it went past its
+                // keyframes before.
+                double allowed = Overshoot(before);
+                for (int frame = First + 1; frame < Next; frame++)
                 {
-                    // Within what it covered before, widened by no more than the drag moved the value.
-                    double moved = Math.Abs(written[i] - shown[i]) + rig.Tolerance;
-                    Assert.That(after.Min(value => value[i]), Is.GreaterThanOrEqualTo(before.Min(value => value[i]) - moved),
-                        $"{combination}, number {i}");
-                    Assert.That(after.Max(value => value[i]), Is.LessThanOrEqualTo(before.Max(value => value[i]) + moved),
-                        $"{combination}, number {i}");
-                }
+                    string combination = $"{target}{(separate ? ", separated" : "")}, {Describe(spline)}, "
+                        + $"frame {frame - First} of 60";
 
-                var panel = new Rig(target, separate, EaseOutBack(), s_rate);
-                panel.TypeAsThePanel(rig, frame);
-                Assert.That(Deviation(panel.Sample(), after), Is.LessThanOrEqualTo(rig.Tolerance), combination);
+                    // A small and a large move of the handle, each way.
+                    foreach (int move in new[] { 4, -4, 40, -40 })
+                    {
+                        var rig = new Rig(target, separate, spline.Copy(), s_rate);
+                        rig.BeginDrag(frame)(rig.Handle(frame) + new Point(move, move));
+                        float[][] after = Check(rig, before, allowed, frame, $"{combination}, moved by {move}");
+
+                        // The panel writes through the same code, so the small moves are enough to compare with it.
+                        if (Math.Abs(move) > 4) continue;
+
+                        var panel = new Rig(target, separate, spline.Copy(), s_rate);
+                        panel.TypeAsThePanel(rig, frame);
+                        double apart = Deviation(panel.SamplePair(), after);
+                        if (apart > rig.Tolerance) failures.Add($"{combination}, moved by {move}: {apart} off the panel");
+                    }
+
+                    // The reset button of a mesh writes its value too.
+                    if (target is Target.MeshPoint or Target.MeshPointOtherSizes)
+                    {
+                        var rig = new Rig(target, separate, spline.Copy(), s_rate);
+                        ((MeshWarp)rig.Effect).ResetMesh(rig.At(frame));
+                        Check(rig, before, allowed, frame, $"{combination}, reset");
+                    }
+                }
             }
         }
+
+        Assert.That(failures, Is.Empty,
+            $"The furthest beyond: {furthest.Combination}, {furthest.Share:P1} of what is allowed.");
+        TestContext.Out.WriteLine($"Beyond by {furthest.Share:P2} of what is allowed at most ({furthest.Combination}), "
+            + $"{furthestOfMove:P4} of the pair's move.");
+
+        float[][] Check(Rig rig, float[][] before, double allowed, int frame, string combination)
+        {
+            float[][] after = rig.SamplePair();
+            double beyond = Excess(before, rig.Read(rig.At(frame)), after);
+            furthestOfMove = Math.Max(furthestOfMove, beyond / rig.Move);
+            if (beyond / allowed > furthest.Share) furthest = (beyond / allowed, combination);
+            if (beyond > allowed + rig.Tolerance)
+                failures.Add($"{combination}: beyond by {beyond}, and it passed its keyframes by {allowed} before");
+            if (rig.Tracks.Any(track => track.KeyFrames.Count != s_keys.Length + 1))
+                failures.Add($"{combination}: added no keyframe");
+            return after;
+        }
+    }
+
+    // A mesh on no warp is blended on the grid that its two keyframes share, so its rise is read on that grid.
+    [Test]
+    public void AMeshOnNoWarp_WithKeyframesOfOtherSizes_DoesNotSwing()
+    {
+        // What float leaves of the pair's move of 0.4, as for the handles.
+        const double Tolerance = 0.4e-4;
+        var failures = new List<string>();
+        foreach (SplineEasing spline in new[] { EaseOutBack(), EaseInBack(), EaseInOutBack() })
+        {
+            float[][] before = SamplePair(Rig.Animate(s_rate, spline.Copy(), MeshOfOtherSizes));
+            double allowed = Overshoot(before);
+            for (int frame = First + 1; frame < Next; frame++)
+            {
+                foreach (float move in new[] { 0.04f, -0.04f, 0.4f, -0.4f })
+                {
+                    KeyFrameAnimation<MeshWarpGrid> animation = Rig.Animate(s_rate, spline.Copy(), MeshOfOtherSizes);
+                    var added = new AddedKeyFrames();
+                    KeyFrame<MeshWarpGrid> key = added.Add(animation, MediaTime.FromFrames(frame, s_rate));
+                    MeshWarpGrid shown = key.Value.Value!;
+
+                    key.Value.Value = shown.WithPoint(0, shown.Points[0] + new Point(move, move));
+                    added.FitEasings();
+
+                    double beyond = Excess(before, Numbers(key.Value.Value!), SamplePair(animation));
+                    if (beyond > allowed + Tolerance)
+                        failures.Add($"{Describe(spline)}, frame {frame - First} of 60, moved by {move}: {beyond}");
+                }
+            }
+        }
+
+        Assert.That(failures, Is.Empty);
+
+        static float[][] SamplePair(KeyFrameAnimation<MeshWarpGrid> animation)
+            => [.. Enumerable.Range(First, Next - First + 1)
+                .Select(frame => Numbers(animation.Interpolate(MediaTime.FromFrames(frame, s_rate))!))];
+
+        // On 2 by 2, the grid that 1 by 2 and 2 by 1 share.
+        static float[] Numbers(MeshWarpGrid grid)
+            => [.. grid.Resample(2, 2).Points.SelectMany(point => new[] { point.X, point.Y })];
+    }
+
+    // A value of another size is compared on another grid than the split was, whose numbers are not of the same points.
+    [Test]
+    public void AMeshValueOfAnotherSize_KeepsTheSplitEasing()
+    {
+        KeyFrameAnimation<MeshWarpGrid> animation = Rig.Animate(
+            s_rate, EaseInOut(), (_, value) => MeshWarpGrid.CreateIdentity(1, 1).WithPoint(0, value));
+        var added = new AddedKeyFrames();
+        KeyFrame<MeshWarpGrid> key = added.Add(animation, MediaTime.FromFrames(First + 15, s_rate));
+        Easing[] split = [.. animation.KeyFrames.Select(item => item.Easing.Value)];
+
+        key.Value.Value = MeshWarpGrid.CreateIdentity(2, 2);
+        added.FitEasings();
+
+        Assert.That(animation.KeyFrames.Select(item => item.Easing.Value), Is.EqualTo(split));
     }
 
     [Test]
@@ -321,13 +415,39 @@ public sealed class HandleDragKeyFrameTests
         {
             yield return (target, false);
             // A mesh has no X and Y to separate.
-            if (target != Target.MeshPoint) yield return (target, true);
+            if (target is not (Target.MeshPoint or Target.MeshPointOtherSizes)) yield return (target, true);
         }
     }
 
     private static SplineEasing EaseInOut() => new(0.42f, 0, 0.58f, 1);
 
     private static SplineEasing EaseOutBack() => new(0.34f, 1.56f, 0.64f, 1);
+
+    private static SplineEasing EaseInBack() => new(0.36f, 0, 0.66f, -0.56f);
+
+    private static SplineEasing EaseInOutBack() => new(0.68f, -0.6f, 0.32f, 1.6f);
+
+    // The two keyframes of the pair have sizes of their own, 1 by 2 and 2 by 1.
+    private static MeshWarpGrid MeshOfOtherSizes(int frame, Point value)
+    {
+        (int rows, int columns) = frame switch { First => (1, 2), Next => (2, 1), _ => (1, 1) };
+        return MeshWarpGrid.CreateIdentity(rows, columns).WithPoint(0, value);
+    }
+
+    // How far the samples go beyond the first and the last of them, the keyframes, in the number where they go furthest.
+    private static double Overshoot(float[][] samples)
+        => Enumerable.Range(0, samples[0].Length).Max(i => Math.Max(
+            samples.Max(value => value[i]) - Math.Max(samples[0][i], samples[^1][i]),
+            Math.Min(samples[0][i], samples[^1][i]) - samples.Min(value => value[i])));
+
+    // How far the value goes beyond both what it covered before and the value written, in the number where it goes furthest.
+    private static double Excess(float[][] before, float[] written, float[][] after)
+        => Enumerable.Range(0, written.Length).Max(i =>
+        {
+            double lowest = Math.Min(before.Min(value => value[i]), written[i]);
+            double highest = Math.Max(before.Max(value => value[i]), written[i]);
+            return Math.Max(lowest - after.Min(value => value[i]), after.Max(value => value[i]) - highest);
+        });
 
     private static string Describe(Easing easing)
         => easing is SplineEasing spline
@@ -361,7 +481,7 @@ public sealed class HandleDragKeyFrameTests
                 case Target.CornerRelative:
                 case Target.CornerAbsolute:
                     var corner = new CornerPin();
-                    corner.TopLeft.SetKeyFrameAnimation(Animate(rate, easing, value => target == Target.CornerRelative
+                    corner.TopLeft.SetKeyFrameAnimation(Animate(rate, easing, (_, value) => target == Target.CornerRelative
                         ? new RelativePoint(value, RelativeUnit.Relative)
                         : new RelativePoint(
                             new Point(value.X * s_bounds.Width, value.Y * s_bounds.Height), RelativeUnit.Absolute)));
@@ -375,17 +495,24 @@ public sealed class HandleDragKeyFrameTests
                     Move = target == Target.CornerRelative ? 0.4 : 0.4 * s_bounds.Width;
                     break;
                 case Target.MeshPoint:
-                    var mesh = new MeshWarp { Rows = { Value = 1 }, Columns = { Value = 1 } };
-                    MeshWarpGrid identity = MeshWarpGrid.CreateIdentity(1, 1);
-                    mesh.Mesh.SetKeyFrameAnimation(Animate(rate, easing, value => identity.WithPoint(0, value)));
+                case Target.MeshPointOtherSizes:
+                    bool otherSizes = target == Target.MeshPointOtherSizes;
+                    (int rows, int columns) = otherSizes ? (2, 3) : (1, 1);
+                    var mesh = new MeshWarp { Rows = { Value = rows }, Columns = { Value = columns } };
+                    // Added after the effect's size is set, a keyframe keeps a size of its own.
+                    mesh.Mesh.SetKeyFrameAnimation(Animate(rate, easing, (frame, value) => otherSizes
+                        ? MeshOfOtherSizes(frame, value)
+                        : MeshWarpGrid.CreateIdentity(rows, columns).WithPoint(0, value)));
                     (Effect, _id, Property) = (mesh, "0", mesh.Mesh);
-                    _read = time => [.. mesh.Mesh.Evaluate(new EvaluationContext(time))!.Points
+                    // In the effect's size: before the first keyframe the property makes that keyframe's own.
+                    _read = time => [.. mesh.Mesh.Evaluate(new EvaluationContext(time))!
+                        .Resample(rows, columns, mesh.Interpolation.Value).Points
                         .SelectMany(point => new[] { point.X, point.Y })];
                     Move = 0.4;
                     break;
                 default:
                     var pin = new PuppetPin();
-                    pin.Position.SetKeyFrameAnimation(Animate(rate, easing, value => value));
+                    pin.Position.SetKeyFrameAnimation(Animate(rate, easing, (_, value) => value));
                     (Effect, _id, Property) = (new Puppet { Pins = { pin } }, pin.Id.Value.ToString(), pin.Position);
                     _read = time =>
                     {
@@ -423,6 +550,10 @@ public sealed class HandleDragKeyFrameTests
         public float[][] Sample()
             => [.. Enumerable.Range(-5, Last + 11).Select(frame => Read(At(frame)))];
 
+        // The same from the keyframe at First to the one at Next, which are all that a drag between them changes.
+        public float[][] SamplePair()
+            => [.. Enumerable.Range(First, Next - First + 1).Select(frame => Read(At(frame)))];
+
         public Point Handle(int frame)
             => ((IEditingHandleProvider)Effect).GetEditingHandles(Query(frame)).Single(handle => handle.Id == _id).Position;
 
@@ -453,6 +584,9 @@ public sealed class HandleDragKeyFrameTests
                 case (IExpressionProperty<Point> own, IExpressionProperty<Point> other):
                     SetAsThePanel(own, other.Evaluate(context), frame);
                     break;
+                case (IExpressionProperty<MeshWarpGrid> own, IExpressionProperty<MeshWarpGrid> other):
+                    SetAsThePanel(own, other.Evaluate(context)!, frame);
+                    break;
                 default:
                     throw new InvalidOperationException("The rigs are of different effects.");
             }
@@ -467,7 +601,7 @@ public sealed class HandleDragKeyFrameTests
 
         private EditingHandleQuery Query(int frame) => new(At(frame)) { FallbackBounds = s_bounds };
 
-        private static KeyFrameAnimation<T> Animate<T>(Rational rate, Easing easing, Func<Point, T> convert)
+        public static KeyFrameAnimation<T> Animate<T>(Rational rate, Easing easing, Func<int, Point, T> convert)
         {
             var animation = new KeyFrameAnimation<T>();
             foreach ((int frame, Point value) in s_keys)
@@ -475,7 +609,7 @@ public sealed class HandleDragKeyFrameTests
                 var key = new KeyFrame<T>
                 {
                     KeyTime = { Value = MediaTime.FromFrames(frame, rate) },
-                    Value = { Value = convert(value) },
+                    Value = { Value = convert(frame, value) },
                 };
                 // The other keyframes move by easings of their own, which no drag touches.
                 key.Easing.Value = frame switch

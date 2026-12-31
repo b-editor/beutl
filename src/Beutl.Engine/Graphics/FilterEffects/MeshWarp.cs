@@ -12,7 +12,8 @@ using Beutl.Serialization;
 namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.MeshWarp), ResourceType = typeof(GraphicsStrings))]
-public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, IComponentInterpolator<MeshWarpGrid>
+public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, IComponentInterpolator<MeshWarpGrid>,
+    IInterpolationForm
 {
     [ThreadStatic]
     private static HashSet<MeshWarp>? s_interpolating;
@@ -220,6 +221,16 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
         {
             active.Remove(this);
         }
+    }
+
+    // The form that Interpolate blends meshes in: the divisions of this warp at the time, by its interpolation.
+    object IInterpolationForm.ToInterpolationForm(IKeyFrameAnimation animation, object value, MediaTime time)
+    {
+        if (value is not MeshWarpGrid grid) return value;
+
+        var evaluation = new EvaluationContext(animation.ToScene(time));
+        return grid.Resample(
+            Rows.Evaluate(evaluation), Columns.Evaluate(evaluation), Interpolation.Evaluate(evaluation));
     }
 
     private MediaTime ResolveEvaluationTime(MediaTime time)

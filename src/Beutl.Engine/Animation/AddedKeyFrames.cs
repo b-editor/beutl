@@ -125,8 +125,10 @@ internal sealed class AddedKeyFrames
                 // A keyframe in another unit than it had.
                 || ComponentAnimations.FindRise(oldStart, newStart) is null
                 || ComponentAnimations.FindRise(oldEnd, newEnd) is null
-                || ComponentAnimations.FindRise(animation, oldStart, oldEnd) is not { } before
-                || ComponentAnimations.FindRise(animation, newStart, newEnd) is not { } now)
+                || ComponentAnimations.FindRise(animation, oldStart, oldEnd, end.KeyTime.Value) is not { } before
+                || ComponentAnimations.FindRise(animation, newStart, newEnd, end.KeyTime.Value) is not { } now
+                // Meshes of other sizes than these had: their numbers are not of the same points.
+                || before.Length != now.Length)
             {
                 return false;
             }
