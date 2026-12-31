@@ -347,6 +347,12 @@
     <value>タイムラインの要素をメディアの元の長さを超えてリサイズできないようにします</value>
     <comment/>
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>音割れの印を出す基準（dB）</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>0 dBをこの値より大きく超えた所を、タイムラインに赤く示します。</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>タイムラインのサムネイルを既定で表示する</value>
     <comment/>
@@ -676,6 +682,14 @@
   </data>
   <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
     <value>HyperFrames（Apache-2.0）に基づく映像演出のガイドを、エージェントタブとインストールするスキルに追加します。</value>
+    <comment/>
+  </data>
+  <data name="AiAgents_FootageEditingSkill" xml:space="preserve">
+    <value>実写編集スキル</value>
+    <comment/>
+  </data>
+  <data name="AiAgents_FootageEditingSkill_Description" xml:space="preserve">
+    <value>会話、インタビュー、Vlogなど、撮影した素材を編集するためのガイドを、エージェントタブとインストールするスキルに追加します。</value>
     <comment/>
   </data>
   <data name="AiAgents_Subagents" xml:space="preserve">

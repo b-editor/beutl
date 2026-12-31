@@ -51,6 +51,15 @@ public static class BundledAgentToolkitAssets
         FilmCraft("references/storyboard.md"),
         FilmCraft("references/types/launch.md"),
         FilmCraft("references/types/vertical.md"),
+        FootageEditing("SKILL.md"),
+        FootageEditing("references/LICENSE"),
+        FootageEditing("references/SOURCE.md"),
+        FootageEditing("references/editing-montage.md"),
+        FootageEditing("references/genres/LICENSE"),
+        FootageEditing("references/genres/scene-editor.md"),
+        FootageEditing("references/genres/interview-doc.md"),
+        FootageEditing("references/genres/podcast-episode.md"),
+        FootageEditing("references/genres/vlog.md"),
         new(
             AgentToolkitAssetKind.Subagent,
             "beutl-agent-timeline-builder.md",
@@ -88,13 +97,19 @@ public static class BundledAgentToolkitAssets
         return assets;
     }
 
-    // A file of beutl-agent-film-craft, an optional skill.
     private static AssetDescriptor FilmCraft(string path)
+        => Optional("beutl-agent-film-craft", path, AgentToolkitOptionalGroups.FilmCraft);
+
+    private static AssetDescriptor FootageEditing(string path)
+        => Optional("beutl-agent-footage-editing", path, AgentToolkitOptionalGroups.FootageEditing);
+
+    // A file of an optional skill.
+    private static AssetDescriptor Optional(string skill, string path, string group)
         => new(
             AgentToolkitAssetKind.Skill,
-            "beutl-agent-film-craft/" + path,
-            "Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-film-craft." + path.Replace('/', '.'),
-            AgentToolkitOptionalGroups.FilmCraft);
+            $"{skill}/{path}",
+            $"Beutl.AgentToolkit.Installation.Assets.skills.{skill}.{path.Replace('/', '.')}",
+            group);
 
     private sealed record AssetDescriptor(
         AgentToolkitAssetKind Kind,

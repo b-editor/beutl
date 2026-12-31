@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Associer</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Crête {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} sature à lui seul</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Crête du mixage {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Sature à 1 endroit</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Sature à {0} endroits</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Baisser à {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Baisser</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} et {1} autres</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Réduire</value>
   </data>
@@ -4292,6 +4316,24 @@ lorsque l'enregistrement de l'historique est activé.</value>
   </data>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>Formats d'image</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>Assombrit ce que recouvrent les boutons et les textes de {0}, selon ses consignes pour les publicités.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>Pour les scènes en 9:16</value>
   </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>Couleur des repères</value>

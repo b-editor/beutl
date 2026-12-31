@@ -1184,6 +1184,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>编组</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>峰值 {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} 单独已削波</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>混合峰值 {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>1 处削波</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>{0} 处削波</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>降低到 {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>降低</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} 等另外 {1} 个</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>折叠</value>
   </data>
@@ -4290,6 +4314,24 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>宽高比</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>将被 {0} 的按钮和文字遮挡的区域变暗，范围依据其官方广告指南。</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>适用于 9:16 场景</value>
   </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>参考线颜色</value>

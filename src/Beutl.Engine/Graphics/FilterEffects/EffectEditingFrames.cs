@@ -1,5 +1,4 @@
 ﻿using Beutl.Animation;
-using Beutl.Animation.Easings;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics.Rendering;
@@ -87,21 +86,15 @@ internal sealed class EffectEditingFrames
             pending.Capture(bounds);
     }
 
-    // What a handle drag writes on an animated property: the key on the frame, or a new spline-eased key there.
-    internal static void WriteKeyFrame<T>(KeyFrameAnimation<T> animation, KeyFrame<T>? key, MediaTime keyTime, T value)
+    // What a handle drag or a mesh reset writes on an animated property: the key on the frame, or one it adds there, which
+    // added then holds. The value is written once the key is in, which raises Edited, and the parts that adding it split
+    // are fitted to it.
+    internal static void WriteKeyFrame<T>(
+        KeyFrameAnimation<T> animation, KeyFrame<T>? key, MediaTime keyTime, T value, AddedKeyFrames added)
     {
-        if (key is not null)
-        {
-            key.Value.Value = value;
-            return;
-        }
-
-        animation.KeyFrames.Add(new KeyFrame<T>
-        {
-            Easing = { Value = new SplineEasing() },
-            KeyTime = { Value = keyTime },
-            Value = { Value = value },
-        }, out _);
+        key ??= added.Add(animation, keyTime);
+        key.Value.Value = value;
+        added.FitEasings();
     }
 
     internal readonly record struct Pending(EffectEditingFrames Frames, MediaTime DisplayedTime, MediaTime EvaluationTime)

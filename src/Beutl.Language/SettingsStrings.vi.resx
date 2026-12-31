@@ -278,6 +278,12 @@
   <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
     <value>Ngăn các phần tử timeline bị kéo dài quá thời lượng phương tiện gốc</value>
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>Ngưỡng đánh dấu vỡ tiếng (dB)</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>Dòng thời gian đánh dấu đỏ những chỗ âm thanh vượt 0 dB nhiều hơn giá trị này.</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>Mặc định hiện hình thu nhỏ trên timeline</value>
   </data>
@@ -575,6 +581,12 @@
   </data>
   <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
     <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install.</value>
+  </data>
+  <data name="AiAgents_FootageEditingSkill" xml:space="preserve">
+    <value>Footage editing skill</value>
+  </data>
+  <data name="AiAgents_FootageEditingSkill_Description" xml:space="preserve">
+    <value>Adds guidance on editing shot footage, such as dialogue scenes, interviews and vlogs, to the Agent tab and to the skills you install.</value>
   </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
     <value>Tác nhân phụ</value>

@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Group</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Peak {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} clips on its own</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Mix peak {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Clips in 1 place</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Clips in {0} places</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Lower to {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Lower</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Collapse</value>
   </data>
@@ -4293,6 +4317,24 @@ when history recording is enabled.</value>
   </data>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>Aspect ratios</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>Darkens what the buttons and texts of {0} cover, as its guidelines for ads give it.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>For scenes in 9:16</value>
   </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>Guide color</value>

@@ -278,6 +278,12 @@
   <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
     <value>Zaman çizelgesi öğelerinin özgün medya süresinin ötesinde yeniden boyutlandırılmasını engelle</value>
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>Kırpılma işareti eşiği (dB)</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>Zaman çizelgesi, sesin 0 dB'yi bu değerden fazla aştığı yerleri kırmızıyla işaretler.</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>Zaman çizelgesi küçük resimlerini varsayılan olarak göster</value>
   </data>
@@ -575,6 +581,12 @@
   </data>
   <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
     <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install.</value>
+  </data>
+  <data name="AiAgents_FootageEditingSkill" xml:space="preserve">
+    <value>Footage editing skill</value>
+  </data>
+  <data name="AiAgents_FootageEditingSkill_Description" xml:space="preserve">
+    <value>Adds guidance on editing shot footage, such as dialogue scenes, interviews and vlogs, to the Agent tab and to the skills you install.</value>
   </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
     <value>Alt ajanlar</value>

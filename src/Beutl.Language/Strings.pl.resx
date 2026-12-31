@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Grupuj</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Szczyt {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} przesterowuje samodzielnie</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Szczyt miksu {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Przesterowanie w 1 miejscu</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Przesterowanie, miejsca: {0}</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Zmniejsz do {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Zmniejsz</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} i {1} więcej</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Zwiń</value>
   </data>
@@ -4292,6 +4316,24 @@ gdy zapisywanie historii jest włączone.</value>
   </data>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>Proporcje obrazu</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>Przyciemnia to, co zasłaniają przyciski i teksty {0}, zgodnie z wytycznymi dla reklam.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>Dla scen w formacie 9:16</value>
   </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>Kolor prowadnic</value>
