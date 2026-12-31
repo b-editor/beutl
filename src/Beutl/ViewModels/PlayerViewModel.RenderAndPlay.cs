@@ -20,6 +20,8 @@ public partial class PlayerViewModel
     private static readonly TimeSpan s_renderingStatusInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan s_renderedBlocksInterval = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan s_memoryLimitStatusTime = TimeSpan.FromSeconds(5);
+    // How often it goes over the range at most, for the case that something drops frames as fast as they are rendered.
+    private const int MaxRenderingPasses = 3;
 
     // From the first frame that is rendered until the range plays. Changed on the UI thread.
     private volatile RangeRendering? _rendering;
@@ -37,7 +39,7 @@ public partial class PlayerViewModel
 
     public ReactiveCommand RenderAndPlay { get; private set; } = null!;
 
-    private bool CanRenderAndPlay => !_isDisposing && _isEnabled.Value && Scene is not null && _review is null;
+    private bool CanRenderAndPlay => !_isDisposing && _isEnabled.Value && Scene is not null;
 
     private void InitializeRenderAndPlay()
     {
@@ -71,6 +73,8 @@ public partial class PlayerViewModel
         // Something else can have begun while the playback drained.
         if (!CanRenderAndPlay || IsRendering || IsPlaybackActive || Scene is not { } scene) return;
 
+        // As playback of the scene itself, it takes the preview back.
+        _review?.Interrupted();
         Rational rate = GetFrameRate();
         PlaybackRange range = GetRangeToRender(scene, rate);
         if (range.StartFrame >= range.EndFrame) return;
@@ -134,9 +138,10 @@ public partial class PlayerViewModel
         }
         catch (Exception ex)
         {
+            bool isWanted = rendering.State != RangeRenderingState.Canceled;
             rendering.Cancel();
             _logger.LogError(ex, "An exception occurred while drawing frame {Frame}.", rendering.Next);
-            if (_isDisposing) return;
+            if (_isDisposing || !isWanted) return;
 
             // As playback that comes to such a frame.
             _editorClock.Seek(MediaTime.FromFrames(rendering.Next, rate));
@@ -156,12 +161,31 @@ public partial class PlayerViewModel
         // Frames of other places go first when something needs room, and then those at the end of the range.
         cache.Refresh(start, end);
         rendering.Missing = cache.CountMissing(start, end);
+        // Frames that were ready can go meanwhile, such as those of a clip whose proxy is there now.
+        for (int pass = 0; pass < MaxRenderingPasses && cache.CountMissing(start, end) > 0; pass++)
+        {
+            rendering.Next = start;
+            await RenderMissingFramesOnceAsync(rendering, rate);
+            if (rendering.IsFull || rendering.State != RangeRenderingState.Running) return;
+        }
+    }
+
+    private async Task RenderMissingFramesOnceAsync(RangeRendering rendering, Rational rate)
+    {
+        (int start, int end) = rendering.Range;
+        FrameCacheManager cache = rendering.Cache;
         long frameBytes = 0;
         var sinceUpdate = Stopwatch.StartNew();
         for (; rendering.Next < end; rendering.Next++)
         {
             int frame = rendering.Next;
-            if (cache.Contains(frame)) continue;
+            if (cache.Contains(frame))
+            {
+                // What the next one takes, which must not push out one of these.
+                frameBytes = Math.Max(frameBytes, cache.CalculateByteCount(frame, frame + 1));
+                continue;
+            }
+
             if (!cache.HasRoomFor(start, frame, frameBytes))
             {
                 rendering.IsFull = true;
@@ -308,7 +332,7 @@ public partial class PlayerViewModel
     // Whether there was something to cancel.
     internal bool TryCancelRendering()
     {
-        if (_rendering is not { State: RangeRenderingState.Running } rendering) return false;
+        if (_rendering is not { State: not RangeRenderingState.Canceled } rendering) return false;
 
         rendering.Cancel();
         return true;

@@ -1,10 +1,14 @@
-﻿using System.Reactive.Linq;
+﻿using System.Reactive.Disposables;
+using System.Reactive.Linq;
 
 using Avalonia.Headless.NUnit;
 
+using Beutl.Composition;
 using Beutl.Editor.Components.TimelineTab.Models;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
+using Beutl.Graphics;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Models;
@@ -21,7 +25,7 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class RenderAndPlayTests
 {
-    private const int Rate = 10;
+    internal const int Rate = 10;
     // Too many to be rendered before a test does something meanwhile.
     private const int ManyFrames = 6000;
     private static readonly TimeSpan s_timeout = TestLimits.Hang;
@@ -178,11 +182,93 @@ public sealed class RenderAndPlayTests
                 Assert.That(GetKept(editor), Is.EqualTo(new[] { (2, 5) }), "A frame of another place makes room first.");
                 Assert.That(limits, Is.EqualTo(new[] { Time(7) }));
             });
+
+            await editor.Player.RenderAndPlayAsync().WaitAsync(s_timeout);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(GetKept(editor), Is.EqualTo(new[] { (2, 5) }), "A second time must not push out a frame that was ready.");
+                Assert.That(limits, Is.EqualTo(new[] { Time(7), Time(7) }));
+            });
         }
         finally
         {
             budget.MaxSize = size;
         }
+    }
+
+    [AvaloniaTest]
+    public async Task Frames_that_go_during_the_rendering_are_rendered_again()
+    {
+        EditViewModel editor = await OpenEditor(18);
+        await AddProbe(editor, 18);
+        SelectRange(editor, 0, 12);
+        using (RenderedFrameProbe.OnFrame(frame =>
+        {
+            if (frame == 9) editor.FrameCacheManager.Value.DeleteRange(0, 3);
+        }))
+        {
+            await editor.Player.RenderAndPlayAsync().WaitAsync(s_timeout);
+        }
+
+        Assert.That(GetKept(editor), Is.EqualTo(new[] { (0, 12) }));
+    }
+
+    [AvaloniaTest]
+    public async Task A_frame_that_fails_after_the_rendering_was_canceled_leaves_the_playhead()
+    {
+        EditViewModel editor = await OpenEditor(18);
+        await AddProbe(editor, 18);
+        IEditorClock clock = Seek(editor, 0);
+        bool isCanceled = false;
+        using (RenderedFrameProbe.OnFrame(frame =>
+        {
+            if (frame != 5 || !editor.Player.TryCancelRendering()) return;
+            isCanceled = true;
+            throw new InvalidOperationException("The frame fails.");
+        }))
+        {
+            await editor.Player.RenderAndPlayAsync().WaitAsync(s_timeout);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(isCanceled, Is.True);
+            Assert.That(Frame(clock.CurrentTime.Value), Is.Zero);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Playing_what_is_ready_can_be_canceled_until_it_plays()
+    {
+        EditViewModel editor = await OpenEditor(ManyFrames);
+        Seek(editor, 0);
+        using IDisposable noPlayback = editor.Player.IsPlaying.Where(static playing => playing)
+            .Subscribe(_ => Assert.Fail("It must not play after it was canceled."));
+        Task run = await StartAndWaitForFrames(editor);
+
+        Task play = editor.Player.PlayPause.ExecuteAsync();
+        Assert.That(editor.Player.TryCancelRendering(), Is.True);
+
+        await Task.WhenAll(play, run).WaitAsync(s_timeout);
+        Assert.That(editor.Player.IsRendering, Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task It_takes_the_preview_back_from_a_review()
+    {
+        EditViewModel editor = await OpenEditor(18);
+        SelectRange(editor, 4, 9);
+        PlayerViewModel player = editor.Player;
+        player.BeginReview(new(static () => { }, player.EndReview, static () => { }));
+
+        await player.RenderAndPlayAsync().WaitAsync(s_timeout);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(player.IsReviewing.Value, Is.False);
+            Assert.That(GetKept(editor), Is.EqualTo(new[] { (4, 5) }));
+        });
     }
 
     private static async Task<Task> StartAndWaitForFrames(EditViewModel editor)
@@ -219,6 +305,12 @@ public sealed class RenderAndPlayTests
         return editor.Scene.Children.Except(before).Single();
     }
 
+    private static async Task AddProbe(EditViewModel editor, int length)
+    {
+        await TestShell.AddElementAsync(editor, static () => new RenderedFrameProbe(), Time(0), Time(length), layer: 0);
+        RenderThreadDrain.Drain(s_timeout);
+    }
+
     private static async Task<EditViewModel> OpenEditor(int frameCount)
     {
         TestGpu.RequireAnyDevice();
@@ -227,5 +319,29 @@ public sealed class RenderAndPlayTests
         RenderThreadDrain.Drain(s_timeout);
         Assert.That(editor.FrameCacheManager.Value.IsEnabled, Is.False);
         return editor;
+    }
+}
+
+// Tells on the render thread which frame is about to be rendered.
+internal sealed partial class RenderedFrameProbe : Drawable
+{
+    private static Action<int>? s_onFrame;
+
+    public static IDisposable OnFrame(Action<int> action)
+    {
+        Assert.That(Interlocked.CompareExchange(ref s_onFrame, action, null), Is.Null);
+        return Disposable.Create(static () => Volatile.Write(ref s_onFrame, null));
+    }
+
+    public new partial class Resource
+    {
+        partial void PostReconcile(RenderedFrameProbe obj, CompositionContext context)
+            => Volatile.Read(ref s_onFrame)?.Invoke((int)context.Time.ToFrame(new Rational(RenderAndPlayTests.Rate), MidpointRounding.AwayFromZero));
+
+        protected override Size MeasureCore(Size availableSize) => Size.Empty;
+
+        protected override void OnDraw(GraphicsContext2D context)
+        {
+        }
     }
 }
