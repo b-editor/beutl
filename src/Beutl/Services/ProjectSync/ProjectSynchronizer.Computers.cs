@@ -593,8 +593,12 @@ internal sealed partial class ProjectSynchronizer
         if (withThreads) files.Add(new RemoteContentFile(offer.Threads!, comingThreads));
         if (isLater)
         {
-            // What an earlier attempt has left can be something else, and comes again anyway.
+            // What an earlier attempt has left can be something else, and comes again anyway. A part of these contents goes on.
             foreach (RemoteContentFile file in files) Delete(file.Path);
+            foreach (string left in new[] { coming, comingCommits, comingThreads }
+                         .SelectMany(other => Directory.GetFiles(Path.GetDirectoryName(other)!, $"{Path.GetFileName(other)}.*.part"))
+                         .Except(files.Select(file => file.PartPath), SyncedFiles.PathComparer))
+                Delete(left);
             EnsureRoom(path, files.Sum(GetMissing));
         }
 
@@ -605,6 +609,14 @@ internal sealed partial class ProjectSynchronizer
         await entry.Files.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            // A newer one has come meanwhile, and what belongs to it comes the next time.
+            if (isLater && entry.Info.Partners.GetValueOrDefault(computer.Value)?.Arrived is { } arrived
+                && ProjectChanges.Compare(arrived.Changes, offer.State.Changes) == ProjectOrder.Newer)
+            {
+                foreach (RemoteContentFile file in files) Delete(file.Path);
+                return version;
+            }
+
             File.Move(coming, path, overwrite: true);
             if (withCommits) File.Move(comingCommits, commits, overwrite: true);
             else Delete(commits);
@@ -872,7 +884,12 @@ internal sealed partial class ProjectSynchronizer
             if (media.Length > 0)
             {
                 // The project is complete without them.
-                EnsureRoom(file, media.Sum(place => GetMissing(new RemoteContentFile(place.Value, place.Key))));
+                foreach (IGrouping<bool, KeyValuePair<string, RemoteContent>> places in media.ToLookup(place => IsSentFile(place.Key)))
+                {
+                    // Those of messages can be on another drive.
+                    EnsureRoom(places.Key ? places.First().Key : file, places.Sum(place => GetMissing(new RemoteContentFile(place.Value, place.Key))));
+                }
+
                 await FetchMediaAsync(connection, entry, partner.Key, media, known, offer.State.MessageFilesStamp, Show, size => done += size).ConfigureAwait(false);
                 isAny = true;
             }
@@ -906,8 +923,8 @@ internal sealed partial class ProjectSynchronizer
 
     private void EnsureRoom(string file, long missing)
     {
-        if (_services.GetFreeSpace(Path.GetDirectoryName(file)!) is { } space && missing > space - ReservedSpace)
-            throw new RemoteComputerException(RemoteComputerError.StorageFull) { Shortage = new RemoteStorageShortage(missing, Math.Max(0, space - ReservedSpace)) };
+        if (_services.GetFreeSpace(Path.GetDirectoryName(file)!) is { } space && Math.Max(0, space - ReservedSpace) is var room && missing > room)
+            throw new RemoteComputerException(RemoteComputerError.StorageFull) { Shortage = new RemoteStorageShortage(missing, room) };
     }
 
     // Puts the media of earlier versions where Git LFS looks for them, and the files of messages where their messages name them. asked is
