@@ -66,7 +66,7 @@ internal sealed partial class ElementResizeService
         element.Start.Value += clamped;
         element.Length.Value -= clamped;
         SlippableMedia.ApplyOffsetChanges(changes);
-        AdjustHistoryAtCut(element, clamped, constraints.TargetsByBack[element]);
+        AdjustHistoryAtCut(element, clamped, constraints.MediaByBack[element]);
         return clamped;
     }
 
@@ -74,7 +74,9 @@ internal sealed partial class ElementResizeService
         Scene scene, Element element, EditorConfig configuration, DecoderRegistry decoders)
     {
         var roles = new Dictionary<Element, MediaTimeMapping.TrimRole> { [element] = MediaTimeMapping.TrimRole.Back };
-        List<SlippableMedia.Target> targets = SlippableMedia.Collect(element, decoders, new HashSet<Element> { element }, timingRoles: roles);
+        var followers = new List<SlippableMedia.Target>();
+        List<SlippableMedia.Target> targets = SlippableMedia.Collect(element, decoders, new HashSet<Element> { element }, timingRoles: roles,
+            followers: followers);
         bool clampEnd = configuration.ClampResizeToOriginalLength.Value;
         MediaTime min = ClampToNeighbor(element, atStart: true, MediaTime.MinValue);
         MediaTime max = ClampToFrame(scene, [element], atStart: true, MediaTime.MaxValue);
@@ -88,7 +90,7 @@ internal sealed partial class ElementResizeService
         if (max < MediaTime.Zero) max = MediaTime.Zero;
         return new TrimConstraints(min, max, [], targets, [], [], clampEnd)
         {
-            TargetsByBack = new Dictionary<Element, IReadOnlyList<SlippableMedia.Target>> { [element] = targets }
+            MediaByBack = new Dictionary<Element, BackMedia> { [element] = new(targets, followers) }
         };
     }
 

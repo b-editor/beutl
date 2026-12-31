@@ -7,6 +7,8 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.JsonConverters;
+using Beutl.NodeGraph;
+using Beutl.NodeGraph.Nodes;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -66,6 +68,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         // Before any Id is minted: what is matched is not new.
         NameIdMatches matches = keepIdsByName ? NameIdMatcher.Match(currentDocument, desiredDocument) : NameIdMatches.None;
         PrepareNewObjectAnimations(desiredDocument);
+        TakeOutRemovedPorts(session.Root, currentDocument, desiredDocument);
         ThrowIfMalformedTypedObjects(desiredDocument, currentDocument);
 
         HashSet<Guid> newIds = CollectionReconciler.MintMissingIds(
@@ -523,6 +526,11 @@ public sealed partial class Reconciler(Media.FontManager fonts)
             return null;
         }
 
+        // The node gives such a port what holds its value.
+        if (engineObject is IDefaultInputPort port)
+            port.SetPropertyAdapter(Activator.CreateInstance(typeof(NodePropertyAdapter<>).MakeGenericType(port.AssociatedType!), "")!);
+        else if (engineObject is LayerInputNode.ILayerInputPort layerPort)
+            layerPort.SetupProperty("");
         JsonObject json = CoreSerializer.SerializeToJsonObject(
             engineObject, new CoreSerializerOptions { Mode = CoreSerializationMode.EmbedReferencedObjects });
         var names = new HashSet<string>(engineObject.Properties.Select(property => property.Name), StringComparer.Ordinal);

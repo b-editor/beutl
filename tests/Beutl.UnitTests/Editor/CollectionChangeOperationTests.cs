@@ -663,8 +663,9 @@ public class CollectionChangeOperationTests
 
     public delegate (CoreObject Owner, string PropertyPath, IList<string> List) CreateListOwner(string[] items);
 
-    // CollectionChangeOperation reaches the list in three ways: a CoreList in a value-only property, a
-    // ListProperty of an EngineObject, and the NodePropertyAdapter of a DefaultNodeMember.
+    // CollectionChangeOperation reaches the list in four ways: a CoreList in a value-only property, a
+    // ListProperty of an EngineObject, a CoreList that is the value of an expression property, like
+    // Pen.DashArray, and the NodePropertyAdapter of a DefaultNodeMember.
     private static IEnumerable<TestCaseData> ListOwners()
     {
         yield return new TestCaseData(new CreateListOwner(items =>
@@ -684,6 +685,13 @@ public class CollectionChangeOperationTests
 
             return (owner, "Items", owner.Items);
         })).SetArgDisplayNames("EngineObject");
+
+        yield return new TestCaseData(new CreateListOwner(items =>
+        {
+            var owner = new TestEngineObjectWithListValue();
+            owner.Items.Value = new CoreList<string>(items);
+            return (owner, "Items", owner.Items.Value);
+        })).SetArgDisplayNames("EngineObject value");
 
         yield return new TestCaseData(new CreateListOwner(items =>
         {
@@ -715,6 +723,16 @@ public class CollectionChangeOperationTests
     }
 
     [SuppressResourceClassGeneration]
+    private class TestEngineObjectWithListValue : EngineObject
+    {
+        public TestEngineObjectWithListValue()
+        {
+            ScanProperties<TestEngineObjectWithListValue>();
+        }
+
+        public IExpressionProperty<CoreList<string>?> Items { get; } = Property.CreateExpression<CoreList<string>?>();
+    }
+
     private class TestEngineObjectWithList : EngineObject
     {
         public TestEngineObjectWithList()

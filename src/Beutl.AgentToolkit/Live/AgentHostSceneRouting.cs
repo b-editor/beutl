@@ -33,7 +33,8 @@ public static class AgentHostSceneRouting
         "add_transcript_subtitles",
         "plan_composition", "apply_composition", "measure_object_bounds",
         "undo", "redo", "read_history", "reload_from_disk", "render_still", "render_storyboard",
-        "measure_frame_differences", "compare_scene_with_media", "check_scene", "export_video", "add_scene", "save_project"
+        "measure_frame_differences", "compare_scene_with_media", "check_scene", "export_video", "add_scene", "save_project",
+        "rename_project", "rename_scene", "export_project_package", "save_project_template"
     ], StringComparer.Ordinal);
 
     // Tools that accept sceneId but also work without one. get_started summarizes the Elements of the

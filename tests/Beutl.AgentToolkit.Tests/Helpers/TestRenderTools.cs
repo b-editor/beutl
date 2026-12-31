@@ -17,7 +17,8 @@ internal static class TestRenderTools
         RenderJobManager? renderJobs = null,
         IOutputOperationLeaseProvider? outputOperations = null, DecoderRegistry? decoders = null,
         IExportObserver? exports = null,
-        IInstalledExtensionPackages? extensionPackages = null)
+        IInstalledExtensionPackages? extensionPackages = null,
+        IExportPresets? presets = null)
     {
         decoders ??= new DecoderRegistry(new());
         var stillRenderer = new StillRenderer(decoders);
@@ -32,6 +33,7 @@ internal static class TestRenderTools
             renderJobs ?? new RenderJobManager(),
             outputOperations ?? StandaloneOutputOperationLeaseProvider.Instance,
             exports ?? UnobservedExports.Instance,
-            extensionPackages);
+            extensionPackages,
+            presets);
     }
 }

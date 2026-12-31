@@ -9,6 +9,7 @@ using Beutl.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
 using ReactiveUI.Avalonia.Reactive;
+using SkiaSharp;
 
 namespace Beutl;
 
@@ -68,6 +69,10 @@ internal static class Program
         ProfileOptimization.StartProfile("beutl.jitprofile");
 
         UnhandledExceptionHandler.Initialize(telemetry._sessionId, config);
+
+        // Without this call, Skia draws and converts in main memory with SSE2 alone on x64, whatever the processor has.
+        // Neither Avalonia nor SkiaSharp makes it. It has to come before anything draws.
+        SKGraphics.Init();
 
         PackageInstaller.RecoverDataPackageInstalls();
         BuildAvaloniaApp(config, telemetry._sessionId)

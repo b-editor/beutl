@@ -5,6 +5,7 @@ using Beutl.FFmpegIpc;
 using Beutl.FFmpegIpc.Transport;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
+using SkiaSharp;
 
 namespace Beutl.FFmpegWorker;
 
@@ -43,6 +44,9 @@ internal static class Program
             WorkerLog.Error($"Failed to initialize FFmpeg: {ex.Message}", ex);
             return 4;
         }
+
+        // Skiaに、メモリー上の色変換でAVX2やAVX-512を使わせる。呼ばないとx64ではSSE2だけになる。
+        SKGraphics.Init();
 
         // 親プロセス監視（終了時はCancellationTokenでグレースフルシャットダウン）
         if (parentPid > 0)

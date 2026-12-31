@@ -295,8 +295,8 @@ internal sealed partial class ProjectSynchronizer
             if (change.Thread.State.IsDeleted) applied.Add(new AgentSharedChange(change.Id, null));
             else if (change.Thread.Details is { } details)
             {
-                // A conversation that has been split from another one has had what that had.
-                RemoteContentFile[] before = had.GetValueOrDefault(change.From ?? change.Id) ?? [];
+                // A conversation that has been split from another one has had what that had, and what an earlier split gave it.
+                RemoteContentFile[] before = [.. had.GetValueOrDefault(change.Id) ?? [], .. change.From is { } from ? had.GetValueOrDefault(from) ?? [] : []];
                 applied.Add(new AgentSharedChange(change.Id, details, change.Thread.Transcript is { } transcript ? Localize(transcript, before) : null, change.Former));
             }
         }

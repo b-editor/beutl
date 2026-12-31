@@ -128,6 +128,13 @@ internal sealed class OtherProjectStream : IAsyncDisposable
         _ = ConnectAsync(attempt);
     }
 
+    // The other computer has forgotten the connection. When this one notices only later that it is lost, it makes no other one for it.
+    public void Forget()
+    {
+        Leave();
+        State.Value = OtherProjectStreamState.None;
+    }
+
     private void Leave()
     {
         if (_attempt is not { } attempt) return;

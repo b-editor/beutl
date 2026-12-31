@@ -7,6 +7,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Graphics.AudioVisualizers;
 using Beutl.Graphics3D;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -47,6 +48,44 @@ public class ElementSlipServiceTests
 
     private Element AddElement(MediaTime start, MediaTime length, int zIndex = 0)
         => _harness.AddElement(start, length, zIndex);
+
+    // A visualizer draws the sound that plays beside it, from a sound of its own (#6354).
+    [Test]
+    public void The_sound_of_a_visualizer_goes_along_with_a_slip_and_a_roll()
+    {
+        Element front = AddElement(Seconds(0), Seconds(1));
+        Element element = AddElement(Seconds(1), Seconds(3));
+        IProperty<MediaTime> heard = AddMedia(element, nameof(SourceSound), 100).Offset;
+        SourceSound drawn = AddVisualizer(element, durationSeconds: 2);
+
+        Assert.That(_service.Slip(_scene, [element], Seconds(1)), Is.True);
+        Assert.That((heard.Value, drawn.OffsetPosition.Value), Is.EqualTo((Seconds(1), Seconds(1))));
+
+        var resize = new ElementResizeService(_history, new Beutl.Configuration.EditorConfig(), _decoders);
+        Assert.That(resize.Roll(_scene, [new(front, element)], Seconds(1)), Is.True);
+        Assert.That((heard.Value, drawn.OffsetPosition.Value), Is.EqualTo((Seconds(2), Seconds(2))));
+    }
+
+    [Test]
+    public void A_visualizer_alone_slips_within_its_sound()
+    {
+        Element element = AddElement(Seconds(1), Seconds(3));
+        SourceSound drawn = AddVisualizer(element, durationSeconds: 5);
+
+        Assert.That(_service.Slip(_scene, [element], Seconds(4)), Is.True);
+
+        Assert.That(drawn.OffsetPosition.Value.ToSeconds(), Is.EqualTo(2).Within(1e-3));
+    }
+
+    private static SourceSound AddVisualizer(Element element, int durationSeconds)
+    {
+        var source = new SoundSource();
+        source.ReadFrom(new Uri(TestMediaHelper.CreateTestAudioFile(durationSeconds: durationSeconds)));
+        // The time that composing gives a sound inside another object.
+        var sound = new SourceSound { Source = { Value = source }, TimeRange = { Value = element.Range } };
+        element.AddObject(new AudioWaveformDrawable { Source = { Value = sound } });
+        return sound;
+    }
 
     [TestCase(5)]
     [TestCase(100)]

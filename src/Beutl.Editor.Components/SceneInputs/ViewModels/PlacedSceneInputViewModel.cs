@@ -62,14 +62,21 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
 
     public IReadOnlyReactiveProperty<bool> IsChanged => _isChanged;
 
-    private IEnumerable<PlacedSceneInput> All => _others.Append(_input);
+    // The one shown first: a value that another placement gets can make anew what this one shows while it has none, which an edit
+    // has in hand already.
+    private IEnumerable<PlacedSceneInput> All => _others.Prepend(_input);
 
     public void Keep()
     {
         if (All.All(each => each.IsChanged)) return;
 
-        OnEach(static each => each.Keep());
+        KeepForEdit();
         _services.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
+    }
+
+    public void KeepForEdit()
+    {
+        if (!All.All(each => each.IsChanged)) OnEach(static each => each.Keep());
     }
 
     public void Revert()

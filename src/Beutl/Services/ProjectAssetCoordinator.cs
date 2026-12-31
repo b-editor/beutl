@@ -141,11 +141,11 @@ internal sealed class ProjectAssetCoordinator(ProjectService projects, EditorWor
         }
         catch (Exception failure)
         {
-            MainViewModel.ReleaseExportGuards(guards, failure, _logger);
+            ProjectPackageExporter.ReleaseExportGuards(guards, failure, _logger);
             throw;
         }
 
-        MainViewModel.ReleaseExportGuards(guards, null, _logger);
+        ProjectPackageExporter.ReleaseExportGuards(guards, null, _logger);
 
         async Task ExecuteApplyAsync()
         {

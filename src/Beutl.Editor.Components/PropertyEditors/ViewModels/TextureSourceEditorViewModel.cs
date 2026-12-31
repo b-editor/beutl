@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Graphics3D.Textures;
 using Beutl.Services;
@@ -92,6 +93,7 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
         if (!CanReplace(oldValue, newValue)) return;
         if (!EqualityComparer<TextureSource?>.Default.Equals(oldValue, newValue))
         {
+            PlacedSceneInputEdits.Prepare(this);
             PropertyAdapter.SetValue(newValue);
             CompleteElementRepair();
             Commit();

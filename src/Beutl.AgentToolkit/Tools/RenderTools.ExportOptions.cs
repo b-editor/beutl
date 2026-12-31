@@ -14,7 +14,7 @@ public sealed partial class RenderTools
 
     // The limits are those of the export panel.
     private static ExportOutputOptions CreateExportOutputOptions(
-        int? width, int? height, string? frameFit, double? loudnessLufs, double? peakLimitDbtp)
+        int? width, int? height, string? frameFit, double? loudnessLufs, double? peakLimitDbtp, ExportPreset? preset = null)
     {
         if (width.HasValue != height.HasValue)
         {
@@ -29,7 +29,7 @@ public sealed partial class RenderTools
                 $"width and height must be even numbers from {LeastOutputSide} to {MostOutputSide}.", nameof(width));
         }
 
-        if (frameFit is not null && width is null)
+        if (frameFit is not null && width is null && preset?.Size is null)
         {
             throw ReconcileException.Rejected(
                 "frameFit says how the frame fills an output of another shape, so it needs width and height.", nameof(frameFit));
@@ -43,7 +43,7 @@ public sealed partial class RenderTools
 
         if (peakLimitDbtp is { } limit)
         {
-            if (loudnessLufs is null)
+            if (loudnessLufs is null && preset?.Loudness is null)
                 throw ReconcileException.Rejected("peakLimitDbtp needs loudnessLufs.", nameof(peakLimitDbtp));
 
             if (!LoudnessTarget.IsPeakLimit(limit))
@@ -55,26 +55,29 @@ public sealed partial class RenderTools
 
         return new ExportOutputOptions
         {
-            Size = width is { } outputWidth && height is { } outputHeight ? new PixelSize(outputWidth, outputHeight) : null,
+            Preset = preset,
+            Size = width is { } outputWidth && height is { } outputHeight ? new PixelSize(outputWidth, outputHeight) : preset?.Size,
             Fit = frameFit switch
             {
-                null or "letterbox" => FrameFitMode.Letterbox,
+                null => preset?.FrameFit ?? FrameFitMode.Letterbox,
+                "letterbox" => FrameFitMode.Letterbox,
                 "crop" => FrameFitMode.Crop,
                 "blurred_background" => FrameFitMode.BlurredBackground,
                 _ => throw ReconcileException.Rejected("Choose 'letterbox', 'crop', or 'blurred_background'.", nameof(frameFit))
             },
-            Loudness = loudnessLufs is { } loudness
-                ? new LoudnessTarget(loudness, peakLimitDbtp ?? LoudnessTarget.DefaultPeakLimitDb)
+            Loudness = (loudnessLufs ?? preset?.Loudness?.Lufs) is { } loudness
+                ? new LoudnessTarget(loudness, peakLimitDbtp ?? preset?.Loudness?.PeakLimitDb ?? LoudnessTarget.DefaultPeakLimitDb)
                 : null,
         };
     }
 
     // Leaves of the snapshot only the part that is exported, as the export panel does with its range. The times count from the start of
     // the scene, as those of check_scene and measure_audio_loudness do.
-    private static void LimitToExportedPart(Scene snapshot, double? startSeconds, double? durationSeconds)
+    // Returns that part, or null for all of the scene.
+    private static TimeRange? LimitToExportedPart(Scene snapshot, double? startSeconds, double? durationSeconds)
     {
         if (startSeconds is null && durationSeconds is null)
-            return;
+            return null;
 
         Rational rate = snapshot.GetFrameRate();
         double sceneSeconds = snapshot.Duration.Value.ToSeconds();
@@ -100,6 +103,7 @@ public sealed partial class RenderTools
         if (stop <= start) stop = start + frame;
         snapshot.Start.Value = start;
         snapshot.Duration.Value = stop - start;
+        return new TimeRange(start, stop - start);
 
         MediaTime ToFrames(double value) => MediaTime.FromSeconds(value).RoundToFrame(rate, MidpointRounding.AwayFromZero);
     }

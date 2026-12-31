@@ -1,4 +1,5 @@
-﻿using Beutl.Editor;
+﻿using System.Net;
+using Beutl.Editor;
 
 namespace Beutl.Services;
 
@@ -18,19 +19,31 @@ internal static class WebPageFiles
     public static IEnumerable<string> Find(string page)
     {
         var folder = new DirectoryInfo(Path.GetDirectoryName(page)!);
-        // Without what is hidden, such as the history of a repository.
+        bool leavesOut = false;
         FileInfo[] files = !folder.Exists ? [] :
         [
             .. folder.EnumerateFiles("*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
-                .Where(file => !Path.GetRelativePath(folder.FullName, file.FullName).Split(Path.DirectorySeparatorChar)
-                    .Any(part => part.StartsWith('.') || part == "node_modules"))
+                .Where(file =>
+                {
+                    bool isLeftOut = IsLeftOut(Path.GetRelativePath(folder.FullName, file.FullName));
+                    leavesOut |= isLeftOut;
+                    return !isLeftOut;
+                })
                 .Take(ManyFiles + 1),
         ];
+        if (files.Length > ManyFiles || files.Sum(file => file.Length) > LargeFolder) return FindNamed(page, folder.FullName);
+
         // A link to somewhere else leads the page nowhere.
-        return files.Length <= ManyFiles && files.Sum(file => file.Length) <= LargeFolder
-            ? files.Select(file => file.FullName).Where(file => FilePathComparison.IsSameOrDescendant(folder.FullName, file))
-            : FindNamed(page, folder.FullName);
+        IEnumerable<string> found = files.Select(file => file.FullName).Where(file => FilePathComparison.IsSameOrDescendant(folder.FullName, file));
+        return leavesOut && File.Exists(page) ? found.Union(FindNamed(page, folder.FullName)) : found;
     }
+
+    // Unless the page names it, as it can a script: what is hidden, such as the history of a repository, and packages.
+    private static bool IsLeftOut(string path)
+        => path.Split(Path.DirectorySeparatorChar).Any(part => part.StartsWith('.') || part == "node_modules");
+
+    // Those that the page names, for a page whose folder is not its own.
+    public static IEnumerable<string> FindNamed(string page) => FindNamed(page, Path.GetDirectoryName(Path.GetFullPath(page))!);
 
     // The files of the folder that the page names, or a text that it names does.
     private static HashSet<string> FindNamed(string page, string folder)
@@ -39,7 +52,9 @@ internal static class WebPageFiles
         var texts = new Queue<string>([page]);
         while (texts.TryDequeue(out string? text))
         {
-            foreach (string name in FindNames(Uri.UnescapeDataString(File.ReadAllText(text))))
+            string content = File.ReadAllText(text);
+            if (IsPage(text)) content = WebUtility.HtmlDecode(content);
+            foreach (string name in FindNames(Uri.UnescapeDataString(content)))
             {
                 foreach (string start in (ReadOnlySpan<string>)[folder, Path.GetDirectoryName(text)!])
                 {

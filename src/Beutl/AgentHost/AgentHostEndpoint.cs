@@ -30,6 +30,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 using Reactive.Bindings;
@@ -170,6 +171,9 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
 
     // Test seam: exports with these encoders instead of the registered ones.
     internal EncoderRegistration? Encoders { get; init; }
+
+    // Test seam: presets of the test's own.
+    internal IOutputPresetStore Presets { get; init; } = OutputPresetService.Instance;
 
     internal IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> RunningOutputs => _editorService.RunningOutputs;
 
@@ -467,12 +471,17 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddSingleton<IExtensionCapabilitySource>(_extensionTools)
             .AddSingleton<EditorProjectSessionGateway>()
             .AddSingleton<IProjectSessionGateway>(services => services.GetRequiredService<EditorProjectSessionGateway>())
+            .AddSingleton(new ProjectTemplateLocation(BeutlEnvironment.GetHomeDirectoryPath()))
             .AddSingleton<CompositionPlanStore>()
             .AddSingleton(_ => FeedbackClient.CreateDefault(traceId: _feedbackTraceId))
             .AddScoped<AgentSessionManager>()
             .AddScoped(services => new AgentOutputHost(_editorService, services.GetRequiredService<AgentSessionManager>()))
             .AddScoped<IOutputOperationLeaseProvider>(services => services.GetRequiredService<AgentOutputHost>())
             .AddScoped<IExportObserver>(services => services.GetRequiredService<AgentOutputHost>())
+            .AddSingleton<IExtensionEncoders>(new EditorExtensionEncoders(_editorService.ExtensionProvider))
+            .AddSingleton<IExportPresets>(new EditorExportPresets(Presets))
+            .AddSingleton<IExportComputers>(services => new AgentExportComputers(
+                _editorService, services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping))
             .AddAgentToolkitRendering()
             .AddSingleton<ProxyTools.JobHistory>()
             .AddSingleton<Beutl.AgentToolkit.Browser.IBrowserDriver>(new EditorBrowserDriver(_editorService));
@@ -528,6 +537,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .WithTools<AgentHostInstanceTools>(toolSerializerOptions)
             .WithTools<AgentHostTools>(toolSerializerOptions)
             .WithTools<AgentHostViewTools>(toolSerializerOptions)
+            .WithTools<AgentHostProjectTools>(toolSerializerOptions)
             .WithTools<AgentHostUiTools>(toolSerializerOptions)
             .WithTools<AgentHostExtensionTools>(toolSerializerOptions)
             .WithTools<AgentHostStoreTools>(toolSerializerOptions)

@@ -4290,21 +4290,18 @@ public sealed class ElementSplitSpeedTests
             Is.EqualTo(MediaTime.FromSeconds(2)));
     }
 
-    // Only a split follows the sound a visualizer holds. Slip, roll and resize treat the visualizer as before, so its
-    // sound stays where it is and gives the element no original length.
+    // The sound a visualizer holds gives the element no original length, and limits neither a roll nor a resize.
     [Test]
-    public void SlipRollAndResize_OfAVisualizerAlone_LeaveItsSoundAsItIs()
+    public void RollAndResize_OfAVisualizerAlone_AreNotLimitedByItsSound()
         => WithRampSound(source =>
         {
             SourceSound sound = RampSound(source);
             Element front = AddElement(MediaTime.Zero, MediaTime.FromSeconds(1), new RectShape());
             Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(3), Waveform(sound));
-            var slip = new ElementSlipService(_harness.History, decoders: _decoders);
             var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
 
             Assert.That(SlippableMedia.HasOriginalDuration(element, _decoders), Is.False);
             Assert.That(SlippableMedia.GetOriginalDuration(element, _decoders), Is.Null);
-            Assert.That(slip.Slip(_harness.Scene, [element], MediaTime.FromSeconds(1)), Is.False);
             // Rolls the in point before the start of the sound, and resizes past its twelve seconds.
             Assert.That(
                 resize.Roll(_harness.Scene, [new ElementTrimPair(front, element)], MediaTime.FromSeconds(-0.5)), Is.True);

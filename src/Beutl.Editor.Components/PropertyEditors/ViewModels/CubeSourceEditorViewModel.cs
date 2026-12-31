@@ -1,4 +1,5 @@
 ﻿using Beutl.Editor.Components.PropertyEditors.LutLibrary;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Media.Source;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -24,6 +25,7 @@ public sealed class CubeSourceEditorViewModel(IPropertyAdapter<CubeSource?> prop
         if (!IsElementEditable) return;
         if (!EqualityComparer<CubeSource?>.Default.Equals(oldValue, newValue))
         {
+            PlacedSceneInputEdits.Prepare(this);
             WriteValue(newValue);
             Commit();
         }
