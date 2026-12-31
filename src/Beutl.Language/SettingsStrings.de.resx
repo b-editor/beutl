@@ -278,6 +278,12 @@
   <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
     <value>Verhindert, dass Zeitleistenelemente über die ursprüngliche Mediendauer hinaus verlängert werden</value>
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>Schwelle für Übersteuerungsmarken (dB)</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>Die Timeline markiert rot, wo der Ton 0 dB um mehr als diesen Wert überschreitet.</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>Zeitleisten-Miniaturen standardmäßig anzeigen</value>
   </data>

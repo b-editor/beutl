@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Сгруппировать</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Пик {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} перегружает звук сам по себе</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Пик микса {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Перегрузка в 1 месте</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Перегрузка, мест: {0}</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Снизить до {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Снизить</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} и ещё {1}</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Свернуть</value>
   </data>

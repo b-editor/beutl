@@ -278,6 +278,12 @@
   <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
     <value>Zaman çizelgesi öğelerinin özgün medya süresinin ötesinde yeniden boyutlandırılmasını engelle</value>
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>Kırpılma işareti eşiği (dB)</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>Zaman çizelgesi, sesin 0 dB'yi bu değerden fazla aştığı yerleri kırmızıyla işaretler.</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>Zaman çizelgesi küçük resimlerini varsayılan olarak göster</value>
   </data>

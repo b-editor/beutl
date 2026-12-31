@@ -81,6 +81,11 @@ public sealed class SettingsPageViewModelTests
         Assert.That(config.TimelineAutoScrollMode.Value, Is.EqualTo(TimelineAutoScrollMode.AlwaysFollow),
             "No selection writes nothing.");
 
+        var clipping = Input<NumericUpDown>(page, SettingsStrings.ClippingMarkThreshold);
+        Assert.That(clipping.Value, Is.EqualTo(1));
+        clipping.Value = 2.5m;
+        Assert.That(config.ClippingMarkThreshold.Value, Is.EqualTo(2.5f));
+
         var layerSize = Input<ComboBox>(page, SettingsStrings.TimelineLayerSize);
         TimelineLayerSize[] sizes = [TimelineLayerSize.Small, TimelineLayerSize.Medium, TimelineLayerSize.Large];
         Assert.That(layerSize.SelectedIndex, Is.EqualTo(Array.IndexOf(sizes, config.TimelineLayerSize.Value)));

@@ -267,6 +267,18 @@ public partial class EditViewModel
     // cache.
     internal event EventHandler? NestedSceneEdited;
 
+    private Beutl.Editor.Components.Clipping.ClippingMonitor CreateClippingMonitor()
+    {
+        SceneRenderServices services = this.GetRequiredService<SceneRenderServices>();
+        var monitor = new Beutl.Editor.Components.Clipping.ClippingMonitor(
+            Scene, services.Fonts!, services.Decoders!,
+            this.GetRequiredService<GlobalConfiguration>().EditorConfig.ClippingMarkThreshold, () => Player?.IsPlaying.Value == true);
+        // Disposed with this editor, whose event it is.
+        NestedSceneEdited += (_, e) => Dispatcher.UIThread.Post(
+            () => monitor.Invalidate(((ElementEditedEventArgs)e).AffectedRange));
+        return monitor;
+    }
+
     private void OnNestedSceneEdited(object? sender, ElementEditedEventArgs e)
     {
         if (_disposed)

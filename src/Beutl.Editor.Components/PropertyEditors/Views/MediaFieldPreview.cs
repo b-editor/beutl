@@ -9,6 +9,7 @@ using Beutl.Animation;
 using Beutl.Audio;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.Clipping;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.TimelineTab.Services;
@@ -159,7 +160,9 @@ internal sealed class MediaFieldPreview
         IThumbnailsProvider sound, PropertyEditorViewModel viewModel, DecoderRegistry decoders, CompositeDisposable loading)
     {
         var waveform = new WaveformControl { ChunkCount = WaveformBars };
-        var background = new Border { Child = waveform };
+        var marks = new ClippingMarks();
+        marks.Bind(ClippingMarks.MarkBrushProperty, marks.GetResourceObservable("ErrorBrush"));
+        var background = new Border { Child = new Panel { Children = { waveform, marks } } };
         _field.Classes.Add("sound");
         _field.Preview = background;
         if (viewModel.GetService<Element>() is { } element)
@@ -175,6 +178,8 @@ internal sealed class MediaFieldPreview
             }));
         }
 
+        ShowClippings(marks, sound, viewModel, loading);
+
         var drawing = new SerialDisposable();
         loading.Add(drawing);
         bool isDrawn = false;
@@ -189,6 +194,22 @@ internal sealed class MediaFieldPreview
                 drawing.Disposable = cancellation;
                 isDrawn |= await DrawAsync(waveform, sound, decoders, isWhole: isDrawn, cancellation.Token);
             }));
+    }
+
+    private static void ShowClippings(
+        ClippingMarks marks, IThumbnailsProvider provider, PropertyEditorViewModel viewModel, CompositeDisposable loading)
+    {
+        if (provider is not Sound sound || viewModel.GetService<ClippingMonitor>() is not { } monitor
+            || viewModel.GetService<Element>() is not { } element)
+        {
+            return;
+        }
+
+        loading.Add(Observable.FromEventPattern(h => monitor.Changed += h, h => monitor.Changed -= h)
+            .Select(_ => Unit.Default)
+            .StartWith(Unit.Default)
+            .CombineLatest(element.Length.GetObservable(), element.Name.GetObservable())
+            .Subscribe(shown => marks.Show(monitor.GetRanges(sound), shown.Second, shown.Third)));
     }
 
     // Says whether the sound was drawn, which it is not when it changes again before that. isWhole keeps the old bars until all of

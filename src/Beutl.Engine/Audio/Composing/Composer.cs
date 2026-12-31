@@ -72,6 +72,12 @@ public partial class Composer : IComposer
     // peaks that the parent gain could have brought back under full scale.
     internal bool ClampsToFullScale { get; init; } = true;
 
+    // Told what each sound adds to the mix, and from which time on. The buffer is only lent.
+    internal Action<Sound, MediaTime, AudioBuffer>? SoundMixed { get; init; }
+
+    // Told the mix, before its gain and the limiter, which leaves little of what is over full scale.
+    internal Action<MediaTime, AudioBuffer>? Mixed { get; init; }
+
     /// <summary>
     /// The gain of the whole mix, applied before the master limiter. 1 leaves the mix as it is.
     /// </summary>
@@ -227,6 +233,7 @@ public partial class Composer : IComposer
                 }
 
                 mixedBuffer = MixBuffers(buffers, sampleCount);
+                Mixed?.Invoke(range.Start, mixedBuffer);
                 ApplyMasterEffects(mixedBuffer);
 
                 _currentEntry.Clear();
@@ -294,6 +301,7 @@ public partial class Composer : IComposer
             }
 
             mixedBuffer = MixBuffers(buffers, sampleCount);
+            Mixed?.Invoke(range.Start, mixedBuffer);
             if (buffers.Count > 0)
                 ApplyMasterEffects(mixedBuffer);
             return mixedBuffer;
@@ -323,6 +331,7 @@ public partial class Composer : IComposer
             AudioNode outputNode = outputNodes[i];
             AudioDelayLine? delay = GetOutputDelay(entry, outputNode, latencies?[i], isPlayback);
             AudioBuffer buffer = outputNode.Process(context);
+            SoundMixed?.Invoke(entry.Sound, context.TimeRange.Start, buffer);
             int trailingSilence = outputNode is ClipNode { InlineDrainLatencySamples: int latency } clip
                 ? Math.Max(0, clip.InlinePaddingSamples - latency)
                 : 0;

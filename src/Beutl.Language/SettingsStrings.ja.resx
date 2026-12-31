@@ -347,6 +347,12 @@
     <value>タイムラインの要素をメディアの元の長さを超えてリサイズできないようにします</value>
     <comment/>
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>音割れの印を出す基準（dB）</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>0 dBをこの値より大きく超えた所を、タイムラインに赤く示します。</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>タイムラインのサムネイルを既定で表示する</value>
     <comment/>

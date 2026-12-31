@@ -351,6 +351,12 @@
     <value>Prevent timeline elements from being resized beyond the original media duration</value>
     <comment/>
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>Clipping mark threshold (dB)</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>The timeline marks in red where the sound is over 0 dB by more than this.</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>Show timeline thumbnails by default</value>
     <comment/>

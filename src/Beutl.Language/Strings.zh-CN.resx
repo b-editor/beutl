@@ -1184,6 +1184,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>编组</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>峰值 {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} 单独已削波</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>混合峰值 {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>1 处削波</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>{0} 处削波</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>降低到 {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>降低</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} 等另外 {1} 个</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>折叠</value>
   </data>

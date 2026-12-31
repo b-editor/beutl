@@ -1323,6 +1323,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>グループ化</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>最大 {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0}だけで音割れしています</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>重なって最大 {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>1か所で音割れ</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>{0}か所で音割れ</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>{0} に下げる</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>下げる</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} ほか{1}件</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>折りたたむ</value>
   </data>

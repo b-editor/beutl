@@ -1184,6 +1184,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>그룹화</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>최대 {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0}만으로 클리핑이 발생합니다</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>합쳐서 최대 {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>1곳에서 클리핑</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>{0}곳에서 클리핑</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>{0}(으)로 낮추기</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>낮추기</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} 외 {1}개</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>접기</value>
   </data>

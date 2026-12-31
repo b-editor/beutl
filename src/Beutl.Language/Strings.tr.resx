@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Grupla</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Tepe {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} tek başına kırpılıyor</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Karışımın tepesi {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>1 yerde kırpılma</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>{0} yerde kırpılma</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>{0} değerine düşür</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Düşür</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} ve {1} diğer</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Daralt</value>
   </data>

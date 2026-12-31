@@ -339,6 +339,9 @@ public sealed partial class SceneCompositor : ICompositor
         return frame;
     }
 
+    // Whether a sound that was evaluated follows an expression.
+    internal bool HasAudioExpressions => _audioEligibility?.HasAudioExpressions == true;
+
     internal int AudioEligibilityVersion => Volatile.Read(ref _audioEligibilityVersion);
 
     public CompositionFrame EvaluateAudio(TimeRange timeRange) => EvaluateAudio(timeRange, null);
@@ -1003,6 +1006,9 @@ public sealed partial class SceneCompositor : ICompositor
             resource.Dispose();
         }
     }
+
+    // Lets go of what the frames so far have opened. The next one opens it again.
+    internal void ReleaseResources() => ReleaseCachedResources();
 
     private void ReleaseCachedResources(HashSet<EngineObject.Resource>? retained = null)
     {

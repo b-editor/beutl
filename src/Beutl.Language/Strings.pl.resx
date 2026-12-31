@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Grupuj</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Szczyt {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} przesterowuje samodzielnie</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Szczyt miksu {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Przesterowanie w 1 miejscu</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Przesterowanie, miejsca: {0}</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Zmniejsz do {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Zmniejsz</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} i {1} więcej</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Zwiń</value>
   </data>

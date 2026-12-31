@@ -278,6 +278,12 @@
   <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
     <value>Zapobiega zmianie rozmiaru elementów osi czasu poza oryginalny czas trwania multimediów</value>
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>Próg znaczników przesterowania (dB)</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>Oś czasu zaznacza na czerwono miejsca, w których dźwięk przekracza 0 dB o więcej niż ta wartość.</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>Domyślnie pokazuj miniatury na osi czasu</value>
   </data>
