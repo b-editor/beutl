@@ -9,12 +9,14 @@ namespace Beutl.Editor.Components.Helpers;
 internal static class ShownFrame
 {
     public static MediaTime GetShownTime(this IEditorContext editor)
-        => Round(editor, editor.GetRequiredService<IEditorClock>().CurrentTime.Value);
+        => Round(editor.GetService<Scene>(), editor.GetRequiredService<IEditorClock>().CurrentTime.Value);
 
+    // Also while the editor closes, which has no scene any more then.
     public static IObservable<MediaTime> ObserveShownTime(this IEditorContext editor)
-        => editor.GetRequiredService<IEditorClock>().CurrentTime
-            .CombineLatest(editor.GetRequiredService<Scene>().FrameRate.GetObservable(), (time, _) => Round(editor, time));
+    {
+        Scene scene = editor.GetRequiredService<Scene>();
+        return editor.GetRequiredService<IEditorClock>().CurrentTime.CombineLatest(scene.FrameRate.GetObservable(), (time, _) => Round(scene, time));
+    }
 
-    private static MediaTime Round(IEditorContext editor, MediaTime time)
-        => time.RoundToFrame(editor.GetRequiredService<Scene>().GetFrameRate(), MidpointRounding.AwayFromZero);
+    private static MediaTime Round(Scene? scene, MediaTime time) => time.RoundToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero);
 }
