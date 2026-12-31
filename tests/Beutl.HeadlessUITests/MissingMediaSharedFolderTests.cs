@@ -41,6 +41,8 @@ public partial class MissingMediaTests
         var editor = await CreateEditorAsync();
         try
         {
+            // Registering starts git in the folder; wait for it, or Windows may refuse to move the folder.
+            await Service.RefreshRemotesAsync(CancellationToken.None);
             using (editor.HistoryManager.SuppressRecording())
             {
                 AddImage(editor.Scene, first, "FolderFirst");
@@ -132,6 +134,7 @@ public partial class MissingMediaTests
         finally
         {
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
+            await Service.RefreshRemotesAsync(CancellationToken.None);
             await TestReset.ResetShellAsync();
             if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
         }

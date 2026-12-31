@@ -8,6 +8,7 @@ using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.ViewModels;
+using static Beutl.HeadlessUITests.SharedMediaFolderCloneTestSupport;
 
 namespace Beutl.HeadlessUITests;
 
@@ -57,6 +58,7 @@ public sealed class SharedMediaFolderTests
         finally
         {
             config.EditorConfig.SharedMediaFolders.Remove("footage");
+            await Service.RefreshRemotesAsync(CancellationToken.None);
             await TestReset.ResetShellAsync();
             Directory.Delete(work, recursive: true);
         }
@@ -74,6 +76,8 @@ public sealed class SharedMediaFolderTests
         config.EditorConfig.SharedMediaFolders["footage"] = folderA;
         try
         {
+            // Registering starts git in the folder; wait for it, or Windows may refuse to move the folder.
+            await Service.RefreshRemotesAsync(CancellationToken.None);
             (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync(
                 "SharedMove", reset: false);
             ElementAddResult added = await TestShell.AddElementAsync(
@@ -112,6 +116,7 @@ public sealed class SharedMediaFolderTests
         finally
         {
             config.EditorConfig.SharedMediaFolders.Remove("footage");
+            await Service.RefreshRemotesAsync(CancellationToken.None);
             await TestReset.ResetShellAsync();
             Directory.Delete(work, recursive: true);
         }
@@ -142,6 +147,7 @@ public sealed class SharedMediaFolderTests
         finally
         {
             config.EditorConfig.SharedMediaFolders.Remove("footage");
+            await Service.RefreshRemotesAsync(CancellationToken.None);
             await TestReset.ResetShellAsync();
             Directory.Delete(work, recursive: true);
         }

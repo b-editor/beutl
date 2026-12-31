@@ -120,6 +120,8 @@ public sealed class AgentHostMediaToolsTests
             }
 
             config.EditorConfig.SharedMediaFolders["footage"] = footage;
+            // Registering starts git in the folder; wait for it, or Windows may refuse to move the folder.
+            await SharedMediaFolderCloneTestSupport.Service.RefreshRemotesAsync(CancellationToken.None);
             var (project, scene, editor) = await TestShell.OpenNewSceneAsync("AgentSharedRelink", reset: false);
             ElementAddResult added = await TestShell.AddElementAsync(
                 editor,
