@@ -119,11 +119,15 @@ public partial class PlayerView
 
         private Control Image => View.image;
 
-        private KeyFrameState<float>? FindKf(IProperty<float> property)
-            => FindKeyFramePair(property, Clock, EditViewModel.Scene);
+        private KeyFrameState<float>? FindKf(IProperty<float> property, AddedKeyFrames? drag = null)
+            => FindKeyFramePair(property, Clock, EditViewModel.Scene, drag);
 
         private static bool ApplyDelta(KeyFrameState<float>? kf, (float prev, float next) start, float delta)
-            => KeyFrameDeltaHelper.ApplyDelta(kf?.Previous, kf?.Next, start.prev, start.next, delta);
+        {
+            if (kf is null || !KeyFrameDeltaHelper.ApplyDelta(kf.Previous, kf.Next, start.prev, start.next, delta)) return false;
+            kf.Easings.FitEasings();
+            return true;
+        }
 
         private static (float prev, float next) CaptureStartValues(KeyFrameState<float>? kf, float fallback)
             => KeyFrameDeltaHelper.CaptureStartValues(kf?.Previous, kf?.Next, fallback);
@@ -423,11 +427,13 @@ public partial class PlayerView
             IProperty<float>? editedScaleY = PropertyLinks.FindEdited(ensured.Scale.ScaleY) as IProperty<float>;
             IProperty<float>? editedRotation = PropertyLinks.FindEdited(ensured.Rotation.Rotation) as IProperty<float>;
 
-            KeyFrameState<float>? kfTransX = editedTransX is null ? null : FindKf(editedTransX);
-            KeyFrameState<float>? kfTransY = editedTransY is null ? null : FindKf(editedTransY);
-            KeyFrameState<float>? kfScaleX = editedScaleX is null ? null : FindKf(editedScaleX);
-            KeyFrameState<float>? kfScaleY = editedScaleY is null ? null : FindKf(editedScaleY);
-            KeyFrameState<float>? kfRotation = editedRotation is null ? null : FindKf(editedRotation);
+            // One for the drag: axes that follow one property write it by turns, and it must be held once.
+            var easings = new AddedKeyFrames();
+            KeyFrameState<float>? kfTransX = editedTransX is null ? null : FindKf(editedTransX, easings);
+            KeyFrameState<float>? kfTransY = editedTransY is null ? null : FindKf(editedTransY, easings);
+            KeyFrameState<float>? kfScaleX = editedScaleX is null ? null : FindKf(editedScaleX, easings);
+            KeyFrameState<float>? kfScaleY = editedScaleY is null ? null : FindKf(editedScaleY, easings);
+            KeyFrameState<float>? kfRotation = editedRotation is null ? null : FindKf(editedRotation, easings);
 
             BtlMatrix rotationMatrix = ensured.Rotation.CreateMatrix(ctx);
             // The press-time box was drawn through (-pivot) · group · AfterGroup.
@@ -596,6 +602,13 @@ public partial class PlayerView
                 return;
             }
 
+            // Going back through the matrices and rounding a snapped axis can leave a small edit at the start.
+            if (moved.Movement == default)
+            {
+                WriteTranslate(ensured, 0, ensured.StartTransX, 0, ensured.StartTransY);
+                return;
+            }
+
             BtlPoint start = press.Viewport.ToFrame(press.StartImagePos).ToBtlPoint();
             BtlPoint pCurrent = inv.Transform(start + moved.Movement);
             BtlPoint pStart = inv.Transform(start);
@@ -618,8 +631,18 @@ public partial class PlayerView
             WriteTranslate(ensured, newX - ensured.StartTransX, newX, newY - ensured.StartTransY, newY);
         }
 
+        // At the press point restore both the scale and the translation that kept the opposite corner or edge still.
+        private bool RestoreScaleAtStart(PressState press, EnsuredState ensured, AvaPoint current)
+        {
+            if (current != press.StartImagePos) return false;
+            ApplyScale(ensured, ensured.StartScaleX, ensured.StartScaleY);
+            WriteTranslate(ensured, 0, ensured.StartTransX, 0, ensured.StartTransY);
+            return true;
+        }
+
         private void HandleCorner(PressState press, EnsuredState ensured, AvaPoint currentImg)
         {
+            if (RestoreScaleAtStart(press, ensured, currentImg)) return;
             BtlPoint currentLocal = ImagePointToStartLocal(press, currentImg);
             (double anchorX, double anchorY) = CornerAnchorLocal(press, Kind);
 
@@ -650,6 +673,7 @@ public partial class PlayerView
 
         private void HandleEdge(PressState press, EnsuredState ensured, AvaPoint currentImg)
         {
+            if (RestoreScaleAtStart(press, ensured, currentImg)) return;
             BtlPoint currentLocal = ImagePointToStartLocal(press, currentImg);
             (double anchorX, double anchorY) = EdgeAnchorLocal(press, Kind);
 

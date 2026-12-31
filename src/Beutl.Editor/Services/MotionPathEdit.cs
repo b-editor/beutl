@@ -46,8 +46,6 @@ internal sealed class MotionPathEdit
         Dictionary<MotionPathKey, Vector> steps = moved.ToDictionary(key => key, FindStep);
         _x.Apply(movesX ? steps.ToDictionary(step => step.Key, step => step.Value.X) : []);
         _y.Apply(movesY ? steps.ToDictionary(step => step.Key, step => step.Value.Y) : []);
-        // X and Y can share an easing, as the properties of a joined row do, so what both rise by fits it.
-        AddedKeyFrames.FitEasingsTogether([_x.AddedKeyFrames, _y.AddedKeyFrames]);
 
         // Where one that rests with it is scaled to nothing, any place in the frame is out of its reach. It goes on to rest there.
         Vector FindStep(MotionPathKey key)
@@ -142,8 +140,22 @@ internal sealed class MotionPathEdit
         private readonly HashSet<MotionPathKey> _written = [];
         private bool _createdAnimation;
 
-        // The keyframes this adds, and the parts beside those that were there, for Move to fit.
-        public AddedKeyFrames AddedKeyFrames { get; } = new();
+        private readonly AddedKeyFrames _frames = new();
+
+        // The other axis may already have been fitted by the time the pointer moves far enough to add a key.
+        private readonly Dictionary<MotionPathKey, Easing> _easings = path.AllKeys
+            .Where(key => read(key) is null && readOther(key) is not null)
+            .ToDictionary(key => key, key => readOther(key)!.Easing.Value);
+
+        private void CopyEasing(MotionPathKey key, KeyFrame<float> frame)
+        {
+            if (!_easings.TryGetValue(key, out Easing? easing)) return;
+
+            // This axis was at rest, so a large share has no overshoot distance to preserve.
+            frame.Easing.Value = easing is SplineEasing spline && AddedKeyFrames.NeedsFit(spline)
+                ? SplitEasingFit.Fit(spline, [0], [1])
+                : easing.Copy();
+        }
 
         public void Apply(Dictionary<MotionPathKey, float> steps)
         {
@@ -165,7 +177,7 @@ internal sealed class MotionPathEdit
             {
                 foreach (MotionPathKey key in steps.Keys)
                 {
-                    if (read(key) is { } found) AddedKeyFrames.Hold(animation, found);
+                    if (read(key) is { } found) _frames.Hold(animation, found);
                 }
             }
 
@@ -180,6 +192,8 @@ internal sealed class MotionPathEdit
                     : _starts[key];
                 if (read(key) is not null) _written.Add(key);
             }
+
+            _frames.FitEasings();
         }
 
         public void Remove(MotionPathKey key)
@@ -212,9 +226,9 @@ internal sealed class MotionPathEdit
             foreach (MotionPathKey key in resting.Union(missing))
             {
                 bool isBeyond = key.Time < first || key.Time > last;
-                if (AddedKeyFrames.Add(animation, key.Time, logger, scene) is not KeyFrame<float> keyFrame) continue;
+                if (_frames.Add(animation, key.Time, logger, scene) is not KeyFrame<float> keyFrame) continue;
 
-                if (isBeyond && readOther(key) is { } beside) keyFrame.Easing.Value = beside.Easing.Value.Copy();
+                if (isBeyond) CopyEasing(key, keyFrame);
                 if (missing.Contains(key)) _added.Add(key, (keyFrame, keyFrame.Value.Value));
             }
         }
@@ -232,7 +246,7 @@ internal sealed class MotionPathEdit
                     KeyTime = { Value = animation.ToLocal(key.Time) },
                     Value = { Value = axis.Edited!.Value },
                 };
-                if (readOther(key) is { } beside) keyFrame.Easing.Value = beside.Easing.Value.Copy();
+                CopyEasing(key, keyFrame);
                 animation.KeyFrames.Add(keyFrame, out _);
                 if (missing.Contains(key)) _added.Add(key, (keyFrame, keyFrame.Value.Value));
             }
@@ -250,8 +264,8 @@ internal sealed class MotionPathEdit
             foreach (MotionPathKey key in _written) read(key)!.Value.Value = _starts[key];
             _written.Clear();
             foreach ((KeyFrame<float> keyFrame, float value) in _added.Values) keyFrame.Value.Value = value;
-            AddedKeyFrames.FitEasings();
-            AddedKeyFrames.RemoveUnchanged();
+            _frames.FitEasings();
+            _frames.RemoveUnchanged();
             _added.Clear();
         }
     }

@@ -1105,6 +1105,103 @@ public class PathEditorInteractionTests
     }
 
     [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Path_point_drag_limits_overshoot(bool mirror)
+    {
+        using var editor = await Fixture.Create();
+        editor.Key(Key.B);
+        editor.Click(180, 100);
+        editor.Key(Key.V);
+        var incoming = (CubicBezierSegment)editor.Figure.Segments[1];
+        var outgoing = (CubicBezierSegment)editor.Figure.Segments[2];
+        var property = mirror ? outgoing.ControlPoint1 : incoming.ControlPoint2;
+        BtlPoint home = property.Value;
+        var start = new KeyFrame<BtlPoint> { Value = { Value = home } };
+        var end = new KeyFrame<BtlPoint>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(2) },
+            Value = { Value = home },
+            Easing = { Value = new SplineEasing(0.3f, 85, 0.6f, 1) },
+        };
+        var animation = new KeyFrameAnimation<BtlPoint> { KeyFrames = { start, end } };
+        property.SetKeyFrameAnimation(animation);
+        editor.Editor.HistoryManager.Commit("setup");
+        HeadlessTestHelpers.Render(3);
+        BtlPoint point = incoming.ControlPoint2.Value;
+        editor.Drag(new(point.X, point.Y), new(point.X, point.Y - 30));
+        float distance = Math.Abs(start.Value.Value.Y - home.Y);
+        Assert.That(distance, Is.Positive);
+        float middle = Math.Abs(animation.Interpolate(MediaTime.FromSeconds(1)).Y - home.Y);
+        TestContext.Out.WriteLine($"Middle: {middle}");
+        Assert.That(middle, Is.LessThan(distance));
+    }
+
+    [AvaloniaTest]
+    public async Task Mirrored_handle_drag_limits_overshoot_between_the_keyframes_it_moves_apart()
+    {
+        using var editor = await Fixture.Create();
+        editor.Key(Key.B);
+        editor.Click(180, 100);
+        editor.Key(Key.V);
+        var incoming = (CubicBezierSegment)editor.Figure.Segments[1];
+        var outgoing = (CubicBezierSegment)editor.Figure.Segments[2];
+        BtlPoint home = outgoing.ControlPoint1.Value;
+        var start = new KeyFrame<BtlPoint> { Value = { Value = home } };
+        var end = new KeyFrame<BtlPoint>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(2) },
+            Value = { Value = home },
+            Easing = { Value = new SplineEasing(0.3f, 85, 0.6f, 1) },
+        };
+        var animation = new KeyFrameAnimation<BtlPoint> { KeyFrames = { start, end } };
+        outgoing.ControlPoint1.SetKeyFrameAnimation(animation);
+        // The anchor moves, so mirroring puts the two keyframes of the opposite handle in different places.
+        incoming.GetEndPoint().SetKeyFrameAnimation(new KeyFrameAnimation<BtlPoint>
+        {
+            KeyFrames =
+            {
+                new KeyFrame<BtlPoint> { Value = { Value = new(180, 100) } },
+                new KeyFrame<BtlPoint> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = new(180, 140) } },
+            },
+        });
+        editor.Editor.HistoryManager.Commit("setup");
+        ((IEditorClock)editor.Editor.GetService(typeof(IEditorClock))!).Seek(MediaTime.FromSeconds(1));
+        HeadlessTestHelpers.Render(3);
+        BtlPoint point = incoming.ControlPoint2.Value;
+        editor.Drag(new(point.X, point.Y), new(point.X, point.Y - 30));
+        float low = Math.Min(start.Value.Value.Y, end.Value.Value.Y);
+        float high = Math.Max(start.Value.Value.Y, end.Value.Value.Y);
+        Assert.That(high - low, Is.Positive);
+        float[] samples = [.. Enumerable.Range(0, 201).Select(i => animation.Interpolate(MediaTime.FromSeconds(i / 100d)).Y)];
+        TestContext.Out.WriteLine($"Keyframes {low}..{high}, samples {samples.Min()}..{samples.Max()}");
+        Assert.That(samples, Is.All.InRange(low - 0.01f, high + 0.01f));
+    }
+
+    [AvaloniaTest]
+    public async Task Path_nudge_limits_overshoot()
+    {
+        using var editor = await Fixture.Create();
+        var start = new KeyFrame<BtlPoint> { Value = { Value = new(80, 100) } };
+        var end = new KeyFrame<BtlPoint>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(2) },
+            Value = { Value = start.Value.Value },
+            Easing = { Value = new SplineEasing(0.3f, 85, 0.6f, 1) },
+        };
+        var animation = new KeyFrameAnimation<BtlPoint> { KeyFrames = { start, end } };
+        editor.Figure.Segments[0].GetEndPoint().SetKeyFrameAnimation(animation);
+        editor.Editor.HistoryManager.Commit("setup");
+        HeadlessTestHelpers.Render(3);
+        editor.Click(80, 100);
+        editor.Key(Key.Right, RawInputModifiers.Shift);
+        Assert.That(start.Value.Value.X, Is.EqualTo(90));
+        float middle = animation.Interpolate(MediaTime.FromSeconds(1)).X;
+        TestContext.Out.WriteLine($"Middle: {middle}");
+        Assert.That(middle, Is.InRange(80, 90));
+    }
+
+    [AvaloniaTest]
     public async Task Animated_nudge_changes_the_current_keyframe_and_undo_restores_it()
     {
         using var editor = await Fixture.Create();

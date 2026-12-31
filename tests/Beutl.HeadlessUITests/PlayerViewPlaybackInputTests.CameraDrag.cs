@@ -4,6 +4,8 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 
+using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Transformation;
@@ -21,6 +23,111 @@ namespace Beutl.HeadlessUITests;
 
 public partial class PlayerViewPlaybackInputTests
 {
+    [AvaloniaTest]
+    public async Task Camera_drag_limits_overshoot()
+    {
+        EditViewModel editor = await OpenEditor();
+        Scene3D scene = await Add3DScene(editor);
+        var camera = scene.Camera.Value!;
+        Vector3 home = camera.Target.Value;
+        var start = new KeyFrame<Vector3> { Value = { Value = home } };
+        var end = new KeyFrame<Vector3>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(2) },
+            Value = { Value = home },
+            Easing = { Value = new SplineEasing(0.3f, 85, 0.6f, 1) },
+        };
+        var animation = new KeyFrameAnimation<Vector3> { KeyFrames = { start, end } };
+        camera.Target.SetKeyFrameAnimation(animation);
+        editor.HistoryManager.Commit("setup");
+        editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            await PreparePreview(view, window);
+            editor.Player.SelectPreviewTool(PreviewTool.Camera3D);
+            Point point = PreviewCenter(view, window);
+            Point to = point + new Vector(30, 6);
+            window.MouseDown(point, MouseButton.Right);
+            window.MouseMove(to, RawInputModifiers.RightMouseButton);
+            window.MouseUp(to, MouseButton.Right);
+            float distance = Vector3.Distance(home, start.Value.Value);
+            Assert.That(distance, Is.Positive);
+            float middle = Vector3.Distance(home, animation.Interpolate(MediaTime.FromSeconds(1)));
+            TestContext.Out.WriteLine($"Middle: {middle}");
+            Assert.That(middle, Is.LessThan(distance));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
+    public async Task Wheel_steps_of_one_entry_limit_overshoot_as_one_step_does()
+    {
+        EditViewModel editor = await OpenEditor();
+        Scene3D scene = await Add3DScene(editor);
+        var camera = scene.Camera.Value!;
+        Vector3 home = camera.Target.Value;
+        // One unit behind the target, so the part before the middle keyframe rises by one unit.
+        Vector3 behind = home - Vector3.Normalize(home - camera.Position.Value);
+        var original = new SplineEasing(0.3f, 85, 0.6f, 1);
+        var middle = new KeyFrame<Vector3>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(2) },
+            Value = { Value = home },
+            Easing = { Value = original },
+        };
+        camera.Target.SetKeyFrameAnimation(new KeyFrameAnimation<Vector3>
+        {
+            KeyFrames =
+            {
+                new KeyFrame<Vector3> { Value = { Value = behind } },
+                middle,
+                new KeyFrame<Vector3> { KeyTime = { Value = MediaTime.FromSeconds(4) }, Value = { Value = home } },
+            },
+        });
+        editor.HistoryManager.Commit("setup");
+        editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
+        editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(3));
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        TimeSpan pause = CameraWheelEdit.Pause;
+        try
+        {
+            await PreparePreview(view, window);
+            editor.Player.IsMoveMode.Value = false;
+            editor.Player.IsCameraMode.Value = true;
+            Point point = PreviewCenter(view, window);
+            CameraWheelEdit.Pause = TimeSpan.FromHours(1);
+
+            window.MouseWheel(point, new Vector(0, 4));
+            var atOnce = (SplineEasing)middle.Easing.Value;
+            Vector3 moved = middle.Value.Value;
+            editor.HistoryManager.Undo();
+            Assert.That(middle.Easing.Value, Is.SameAs(original));
+
+            for (int i = 0; i < 4; i++) window.MouseWheel(point, new Vector(0, 1));
+            var inSteps = (SplineEasing)middle.Easing.Value;
+            float rise = Vector3.Distance(behind, middle.Value.Value);
+            TestContext.Out.WriteLine($"Y1: {atOnce.Y1} at once, {inSteps.Y1} in steps, rise {rise}");
+            Assert.Multiple(() =>
+            {
+                Assert.That(Vector3.Distance(middle.Value.Value, moved), Is.LessThan(0.001f));
+                Assert.That(inSteps.Y1, Is.EqualTo(atOnce.Y1).Within(0.0001f));
+                // The curve reaches no further past the keyframes than the 84 units it did.
+                Assert.That((inSteps.Y1 - 1) * rise, Is.LessThan(84.1f));
+            });
+            editor.HistoryManager.Undo();
+            Assert.That(middle.Easing.Value, Is.SameAs(original));
+            Assert.That(middle.Value.Value, Is.EqualTo(home));
+        }
+        finally
+        {
+            CameraWheelEdit.Pause = pause;
+            window.Close();
+        }
+    }
+
     [AvaloniaTest]
     public async Task Camera_drag_presents_a_frame_when_more_input_arrives_during_rendering()
     {

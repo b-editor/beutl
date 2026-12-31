@@ -29,7 +29,10 @@ public sealed class PathPointDragState
         OldNextValue = next?.Value.Value ?? default;
         OldValue = property.Value;
         Animation = property.GetKeyFrameAnimation() as KeyFrameAnimation<BtlPoint>;
+        if (Animation != null) Easings.HoldForDelta(Animation, previous, next);
     }
+
+    internal AddedKeyFrames Easings { get; } = new();
 
     private readonly MediaTime _time;
     private readonly BtlPoint _startValue;
@@ -71,6 +74,7 @@ public sealed class PathPointDragState
         {
             if (Previous != null) Previous.Value.Value = OldPreviousValue + delta;
             if (Next != null) Next.Value.Value = OldNextValue + delta;
+            Easings.FitEasings();
         }
     }
 
@@ -92,6 +96,7 @@ public sealed class PathPointDragState
             if (Previous != null) Previous.Value.Value += delta;
 
             if (Next != null) Next.Value.Value += delta;
+            Easings.FitEasings();
         }
     }
 }

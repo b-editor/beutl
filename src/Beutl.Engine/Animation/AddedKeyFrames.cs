@@ -44,12 +44,19 @@ internal sealed class AddedKeyFrames
     // they are fitted like those of a split. Only the first call of an edit for a part counts, and a part next to a keyframe
     // that this edit added is the split's to hold.
     public void Hold(IKeyFrameAnimation animation, IKeyFrame keyFrame)
+        => HoldForDelta(animation, keyFrame, null);
+
+    // The same delta moves both keys, so the part between them keeps its rise, even if rounding
+    // the new values would make it look slightly different.
+    public void HoldForDelta(IKeyFrameAnimation animation, IKeyFrame? previous, IKeyFrame? next)
     {
-        int index = animation.KeyFrames.IndexOf(keyFrame);
+        if ((previous ?? next) is not { } first) return;
+        int index = animation.KeyFrames.IndexOf(first);
         if (index < 0) return;
 
-        if (index > 0) HoldPart(animation, animation.KeyFrames[index - 1], keyFrame);
-        if (index + 1 < animation.KeyFrames.Count) HoldPart(animation, keyFrame, animation.KeyFrames[index + 1]);
+        if (index > 0) HoldPart(animation, animation.KeyFrames[index - 1], first);
+        if (previous != null && next != null) index++;
+        if (index + 1 < animation.KeyFrames.Count) HoldPart(animation, next ?? first, animation.KeyFrames[index + 1]);
     }
 
     // Fits the easing of each part that adding a keyframe split off, or that is held, to the values its two keyframes have
@@ -105,11 +112,13 @@ internal sealed class AddedKeyFrames
         // Held already, unless something else has given end another easing, as an undo does.
         if (IsAdded(start) || IsAdded(end) || _held.Exists(part => ReferenceEquals(part.End, end) && part.IsInPlace)) return;
 
-        if (end.Easing.Value is SplineEasing spline && spline.GetType() == typeof(SplineEasing)
-            && (IsFarOutside(spline.Y1) || IsFarOutside(spline.Y2)))
-        {
-            _held.Add(new Part(animation, start, end));
-        }
+        if (NeedsFit(end.Easing.Value)) _held.Add(new Part(animation, start, end));
+    }
+
+    internal static bool NeedsFit(Easing easing)
+    {
+        return easing is SplineEasing spline && spline.GetType() == typeof(SplineEasing)
+            && (IsFarOutside(spline.Y1) || IsFarOutside(spline.Y2));
 
         static bool IsFarOutside(float share) => share is < -FarOutside or > 1 + FarOutside;
     }

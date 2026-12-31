@@ -1,4 +1,5 @@
 ﻿using Avalonia.Threading;
+using Beutl.Animation;
 using Beutl.Editor;
 using Beutl.Language;
 
@@ -16,6 +17,9 @@ internal sealed class CameraWheelEdit
 
     // How long after a step the next one begins an entry of its own. Settable for tests, where a step can take longer.
     internal static TimeSpan Pause { get; set; } = TimeSpan.FromMilliseconds(400);
+
+    // The steps of one entry are one edit, so they hold the easings beside their keyframes as they were before the first.
+    public AddedKeyFrames Easings { get; } = new();
 
     // Null while another edit owns history; the step is then committed on its own.
     public IDisposable? Enter(HistoryManager history)
@@ -41,6 +45,7 @@ internal sealed class CameraWheelEdit
         _timer.Stop();
         _beforeMutation?.Dispose();
         _beforeMutation = null;
+        Easings.Clear();
         EditSession? session = _session;
         _session = null;
         _history = null;
