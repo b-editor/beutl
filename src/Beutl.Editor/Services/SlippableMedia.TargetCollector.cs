@@ -26,6 +26,7 @@ internal static partial class SlippableMedia
         private readonly SplitBatch? _batch;
         private readonly List<Target> _targets = new();
         private readonly List<Target> _paintTargets = new();
+        private readonly List<Target>? _followers;
         private readonly List<DrawableTimeController> _disabledFlowControllers = new();
         private readonly HashSet<object> _path = new();
         private readonly List<MediaTimeMapping.ControllerLink> _controllers = new();
@@ -34,11 +35,12 @@ internal static partial class SlippableMedia
         private readonly HashSet<Element> _consumedPortalElements = new();
         private bool _opaqueConsumption;
         private int _paintDepth;
+        private int _followerDepth;
 
         public TargetCollector(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers, bool ignoreLoops,
             IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles,
             IReadOnlySet<DrawableTimeController>? reenabledControllers = null, Dictionary<ITimeMappedSource, MediaTime?>? sourceDurations = null,
-            bool forResize = false, SplitBatch? batch = null, bool forSplit = false)
+            bool forResize = false, SplitBatch? batch = null, bool forSplit = false, List<Target>? followers = null)
         {
             _element = element;
             _decoders = decoders;
@@ -47,6 +49,7 @@ internal static partial class SlippableMedia
             _ignoreLoops = ignoreLoops;
             _forResize = forResize;
             _forSplit = forSplit;
+            _followers = followers;
             _timingRoles = timingRoles;
             _reenabledControllers = reenabledControllers;
             // Split copies hold the length of the source they were copied from. Reuse it only
@@ -106,6 +109,8 @@ internal static partial class SlippableMedia
 
         private MediaTime? GetSourceDuration(ITimeMappedSource source)
         {
+            // It limits nothing, so its file stays closed.
+            if (_followerDepth > 0) return null;
             if (_sourceDurations.TryGetValue(source, out MediaTime? duration)) return duration;
             // All re-enabling states use the same pre-edit media. Keep only its
             // duration in this operation's cache so each reader is opened once
@@ -230,7 +235,8 @@ internal static partial class SlippableMedia
 
         private void AddTarget(Target target)
         {
-            if (_paintDepth > 0) _paintTargets.Add(target);
+            if (_followerDepth > 0) _followers!.Add(target);
+            else if (_paintDepth > 0) _paintTargets.Add(target);
             else _targets.Add(target);
         }
 
@@ -271,9 +277,8 @@ internal static partial class SlippableMedia
                                 duration, _timingPeers, _ignoreLoops, _timingRoles, portalInput), _element.Length.Value));
                     }
                     break;
-                // Only a split: a visualizer's sound must not bound a slip, a trim or a resize.
-                case AudioVisualizerDrawable visualizer when _forSplit && ElementStructureService.OwnedSound(visualizer) is { } sound:
-                    CollectFrom(sound);
+                case AudioVisualizerDrawable visualizer when ElementStructureService.OwnedSound(visualizer) is { } sound:
+                    CollectFollower(sound, referenced: false, portalInput);
                     break;
                 case INestedInputs container:
                     foreach (EngineObject child in container.NestedInputs) CollectFrom(child);
@@ -325,11 +330,10 @@ internal static partial class SlippableMedia
                 {
                     foreach (var child in PaintInputs.Children(obj))
                         CollectFrom(child, referenced: referenced, portalInput: portalInput);
-                    // Only a split, as with the sound of a visualizer.
-                    if (_forSplit && obj is IScenePlacement placement)
+                    if (obj is IScenePlacement placement)
                     {
                         foreach (EngineObject child in placement.GetOwnedInputs())
-                            CollectFrom(child, referenced: referenced, portalInput: portalInput);
+                            CollectFollower(child, referenced, portalInput);
                     }
                 }
                 finally
@@ -338,6 +342,22 @@ internal static partial class SlippableMedia
                 }
             }
             _path.Remove(obj);
+        }
+
+        // The sound of a visualizer and what a placement gives the inputs of its scene. A split continues them as any media. A slip or
+        // a trim takes them along, but they do not limit it.
+        private void CollectFollower(EngineObject obj, bool referenced, bool portalInput)
+        {
+            if (_forSplit)
+            {
+                CollectFrom(obj, referenced: referenced, portalInput: portalInput);
+            }
+            else if (_followers != null)
+            {
+                _followerDepth++;
+                CollectFrom(obj, referenced: referenced, portalInput: portalInput);
+                _followerDepth--;
+            }
         }
     }
 }

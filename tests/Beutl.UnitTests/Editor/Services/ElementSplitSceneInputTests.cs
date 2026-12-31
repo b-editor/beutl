@@ -68,6 +68,72 @@ public sealed class ElementSplitSceneInputTests
         Assert.That(times.Select(ReadPosition), Is.EqualTo(uncut).Within(1e-6));
     }
 
+    // The other edits that keep the pictures in place, or slip them, take the video along with the scene (#6777).
+    [TestCase("roll", 1, 2.4, 3.4)]
+    [TestCase("slide", 2, 5, 6)]
+    [TestCase("slip", 1, 2.4, 3.7)]
+    [TestCase("trim the start", 1, 2.4, 3.4)]
+    public void The_video_of_an_input_goes_along_with_an_edit(string edit, int piece, double at, double expected)
+    {
+        SourceVideo video = TrimTestMedia.CreateVideo(30, offsetSeconds: 1.5);
+        video.FilterEffect.Value = new Echo();
+        Element element = Place("video", new DrawableBrush(video));
+        _harness.History.Commit("Setup");
+        Element[] pieces = SplitTwice(element);
+        MediaTime offset = Input(pieces[piece]).OffsetPosition.Value;
+        MediaTime history = ((Echo)Input(pieces[piece]).FilterEffect.Value!).ContinuedDuration.Value;
+
+        Edit(edit, pieces, Seconds(0.3));
+
+        Assert.That(ReadPosition(Seconds(at)), Is.EqualTo(expected).Within(1e-6));
+        // The effect keeps what it draws from before the cut.
+        Assert.That(((Echo)Input(pieces[piece]).FilterEffect.Value!).ContinuedDuration.Value,
+            Is.EqualTo(edit == "slip" ? history : history + Seconds(0.3)));
+        _harness.History.Undo();
+        Assert.That(Input(pieces[piece]).OffsetPosition.Value, Is.EqualTo(offset));
+    }
+
+    // The placed scene limits an edit, and a shorter video for an input does not.
+    [TestCase(1, 5, 5)]
+    [TestCase(8, -3, 0)]
+    public void The_video_of_an_input_does_not_limit_an_edit(double sceneOffset, double delta, double expected)
+    {
+        SourceVideo video = TrimTestMedia.CreateVideo(2);
+        Element element = Place("video", new DrawableBrush(video));
+        var placement = (SceneDrawable)element.Objects.Single();
+        placement.OffsetPosition.Value = Seconds(sceneOffset);
+
+        Edit("slip", [element, element], Seconds(delta));
+
+        Assert.That(placement.OffsetPosition.Value, Is.EqualTo(Seconds(sceneOffset + delta)));
+        Assert.That(video.OffsetPosition.Value, Is.EqualTo(Seconds(expected)));
+    }
+
+    private Element[] SplitTwice(Element element)
+    {
+        var service = new ElementStructureService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders: TestMediaHelper.CreateRegistry());
+        service.Split(_harness.Scene, [element], Seconds(2));
+        service.Split(_harness.Scene, [.. _harness.Scene.Children], Seconds(4));
+        return [.. _harness.Scene.Children.OrderBy(static piece => piece.Start.Value)];
+    }
+
+    // Edits the middle one of the pieces, or the cut before it.
+    private void Edit(string edit, Element[] pieces, MediaTime delta)
+    {
+        var decoders = TestMediaHelper.CreateRegistry();
+        var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), decoders);
+        Assert.That(edit switch
+        {
+            "roll" => resize.Roll(_harness.Scene, [new(pieces[0], pieces[1])], delta),
+            "slide" => resize.Slide(_harness.Scene, [new(pieces[0], [pieces[1]], pieces[2])], delta),
+            "slip" => new ElementSlipService(_harness.History, decoders).Slip(_harness.Scene, [pieces[1]], delta),
+            _ => resize.TrimStart(_harness.Scene, pieces[1], delta),
+        }, Is.True);
+    }
+
+    private static SourceVideo Input(Element piece)
+        => (SourceVideo)((DrawableBrush)((SceneDrawable)piece.Objects.Single()).InputValues.Single().Holder.Value!).Drawable.Value!;
+
     // A frame is not taken from a placement for what it gives an input: the scene would go on.
     [Test]
     public void A_placement_with_a_video_for_an_input_cannot_be_frozen()

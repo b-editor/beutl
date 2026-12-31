@@ -121,16 +121,16 @@ internal sealed partial class ElementResizeService : IElementResizeService
     }
 
     // Roll and slide move the cut while keeping the source in place. A resize moves the source with the edge.
-    private void AdjustHistoryAtCut(Element element, MediaTime delta, IReadOnlyList<SlippableMedia.Target> before)
+    private void AdjustHistoryAtCut(Element element, MediaTime delta, BackMedia before)
     {
-        var owned = ElementStructureService.OwnedSplittables(element);
+        var owned = ElementStructureService.OwnedSplittables(element, withSceneInputs: true);
         // The uncut end stays in place on the element's clock, on which the start moved by delta.
         foreach (var effect in owned.OfType<IUncutEndInput>()) effect.MoveStartKeepingUncutEnd(delta);
         var remaining = owned.OfType<IContinuedInput>().Where(e => e.ContinuedDuration.Value != MediaTime.Zero).ToHashSet();
         if (remaining.Count == 0) return;
 
         var after = ElementStructureService.CollectSplitTargets(element, owned, null, _decoders);
-        foreach (var target in before)
+        foreach (var target in before.Targets.Concat(before.Followers))
         {
             if (target.Offset.GetOwnerObject() is Drawable drawable and ISplittable source
                 && after.TryGetValue(source, out var current) && target.IsMappingSupported && current.IsMappingSupported
