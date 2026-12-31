@@ -1,0 +1,48 @@
+<!--  A brush for each color key whose token ThemeColorTokens fills, bound to it as a theme file binds it. A test puts one of them
+      under the brush key that its theme sets.  -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Reads.SolidBackgroundFillColorBase" Color="{DynamicResource SolidBackgroundFillColorBase}" />
+    <SolidColorBrush x:Key="Reads.ControlOnImageFillColorTertiary" Color="{DynamicResource ControlOnImageFillColorTertiary}" />
+    <SolidColorBrush x:Key="Reads.LayerFillColorDefault" Color="{DynamicResource LayerFillColorDefault}" />
+    <SolidColorBrush x:Key="Reads.LayerFillColorAlt" Color="{DynamicResource LayerFillColorAlt}" />
+    <SolidColorBrush x:Key="Reads.LayerOnMicaBaseAltFillColorDefault" Color="{DynamicResource LayerOnMicaBaseAltFillColorDefault}" />
+    <SolidColorBrush x:Key="Reads.SolidBackgroundFillColorSecondary" Color="{DynamicResource SolidBackgroundFillColorSecondary}" />
+    <SolidColorBrush x:Key="Reads.ControlFillColorInputActive" Color="{DynamicResource ControlFillColorInputActive}" />
+    <SolidColorBrush x:Key="Reads.SolidBackgroundFillColorTertiary" Color="{DynamicResource SolidBackgroundFillColorTertiary}" />
+    <SolidColorBrush x:Key="Reads.ControlSolidFillColorDefault" Color="{DynamicResource ControlSolidFillColorDefault}" />
+    <SolidColorBrush x:Key="Reads.ControlOnImageFillColorSecondary" Color="{DynamicResource ControlOnImageFillColorSecondary}" />
+    <SolidColorBrush x:Key="Reads.ControlOnImageFillColorDisabled" Color="{DynamicResource ControlOnImageFillColorDisabled}" />
+    <SolidColorBrush x:Key="Reads.LayerOnMicaBaseAltFillColorTertiary" Color="{DynamicResource LayerOnMicaBaseAltFillColorTertiary}" />
+    <SolidColorBrush x:Key="Reads.SolidBackgroundFillColorQuarternary" Color="{DynamicResource SolidBackgroundFillColorQuarternary}" />
+    <SolidColorBrush x:Key="Reads.SystemFillColorSolidAttentionBackground" Color="{DynamicResource SystemFillColorSolidAttentionBackground}" />
+    <SolidColorBrush x:Key="Reads.SystemFillColorSolidNeutralBackground" Color="{DynamicResource SystemFillColorSolidNeutralBackground}" />
+    <SolidColorBrush x:Key="Reads.ControlFillColorDefault" Color="{DynamicResource ControlFillColorDefault}" />
+    <SolidColorBrush x:Key="Reads.CardBackgroundFillColorSecondary" Color="{DynamicResource CardBackgroundFillColorSecondary}" />
+    <SolidColorBrush x:Key="Reads.LayerOnMicaBaseAltFillColorSecondary" Color="{DynamicResource LayerOnMicaBaseAltFillColorSecondary}" />
+    <SolidColorBrush x:Key="Reads.ControlFillColorSecondary" Color="{DynamicResource ControlFillColorSecondary}" />
+    <SolidColorBrush x:Key="Reads.ControlFillColorTertiary" Color="{DynamicResource ControlFillColorTertiary}" />
+    <SolidColorBrush x:Key="Reads.SubtleFillColorSecondary" Color="{DynamicResource SubtleFillColorSecondary}" />
+    <SolidColorBrush x:Key="Reads.SubtleFillColorTertiary" Color="{DynamicResource SubtleFillColorTertiary}" />
+    <SolidColorBrush x:Key="Reads.ControlAltFillColorSecondary" Color="{DynamicResource ControlAltFillColorSecondary}" />
+    <SolidColorBrush x:Key="Reads.ControlAltFillColorTertiary" Color="{DynamicResource ControlAltFillColorTertiary}" />
+    <SolidColorBrush x:Key="Reads.DividerStrokeColorDefault" Color="{DynamicResource DividerStrokeColorDefault}" />
+    <SolidColorBrush x:Key="Reads.CardStrokeColorDefault" Color="{DynamicResource CardStrokeColorDefault}" />
+    <SolidColorBrush x:Key="Reads.CardStrokeColorDefaultSolid" Color="{DynamicResource CardStrokeColorDefaultSolid}" />
+    <SolidColorBrush x:Key="Reads.ControlStrokeColorDefault" Color="{DynamicResource ControlStrokeColorDefault}" />
+    <SolidColorBrush x:Key="Reads.ControlStrokeColorSecondary" Color="{DynamicResource ControlStrokeColorSecondary}" />
+    <SolidColorBrush x:Key="Reads.SurfaceStrokeColorDefault" Color="{DynamicResource SurfaceStrokeColorDefault}" />
+    <SolidColorBrush x:Key="Reads.SurfaceStrokeColorFlyout" Color="{DynamicResource SurfaceStrokeColorFlyout}" />
+    <SolidColorBrush x:Key="Reads.ControlStrongStrokeColorDefault" Color="{DynamicResource ControlStrongStrokeColorDefault}" />
+    <SolidColorBrush x:Key="Reads.TextFillColorPrimary" Color="{DynamicResource TextFillColorPrimary}" />
+    <SolidColorBrush x:Key="Reads.TextFillColorSecondary" Color="{DynamicResource TextFillColorSecondary}" />
+    <SolidColorBrush x:Key="Reads.TextFillColorTertiary" Color="{DynamicResource TextFillColorTertiary}" />
+    <SolidColorBrush x:Key="Reads.TextFillColorDisabled" Color="{DynamicResource TextFillColorDisabled}" />
+    <SolidColorBrush x:Key="Reads.AccentTextFillColorDisabled" Color="{DynamicResource AccentTextFillColorDisabled}" />
+    <SolidColorBrush x:Key="Reads.SystemFillColorSuccess" Color="{DynamicResource SystemFillColorSuccess}" />
+    <SolidColorBrush x:Key="Reads.SystemFillColorCaution" Color="{DynamicResource SystemFillColorCaution}" />
+    <SolidColorBrush x:Key="Reads.SystemFillColorCritical" Color="{DynamicResource SystemFillColorCritical}" />
+    <SolidColorBrush x:Key="Reads.SystemFillColorSuccessBackground" Color="{DynamicResource SystemFillColorSuccessBackground}" />
+    <SolidColorBrush x:Key="Reads.SystemFillColorCautionBackground" Color="{DynamicResource SystemFillColorCautionBackground}" />
+    <SolidColorBrush x:Key="Reads.SystemFillColorCriticalBackground" Color="{DynamicResource SystemFillColorCriticalBackground}" />
+</ResourceDictionary>

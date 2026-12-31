@@ -345,6 +345,57 @@
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>Could not pick subjects</value>
   </data>
+  <data name="BackgroundRemoval_Brush" xml:space="preserve">
+    <value>Fix with a Brush</value>
+  </data>
+  <data name="BackgroundRemoval_BrushFixes" xml:space="preserve">
+    <value>Brush Fixes</value>
+  </data>
+  <data name="BackgroundRemoval_BrushPlace" xml:space="preserve">
+    <value>1 place</value>
+  </data>
+  <data name="BackgroundRemoval_BrushPlaces" xml:space="preserve">
+    <value>{0} places</value>
+  </data>
+  <data name="BackgroundRemoval_ClearBrushFixes" xml:space="preserve">
+    <value>Remove All Brush Fixes</value>
+  </data>
+  <data name="BackgroundRemoval_BrushKeeps" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="BackgroundRemoval_BrushKeeps_Tip" xml:space="preserve">
+    <value>Paint over what is missing</value>
+  </data>
+  <data name="BackgroundRemoval_BrushRemoves" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="BackgroundRemoval_BrushRemoves_Tip" xml:space="preserve">
+    <value>Paint over what should go. Also while Alt is held.</value>
+  </data>
+  <data name="BackgroundRemoval_BrushSize" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="BackgroundRemoval_BrushReach" xml:space="preserve">
+    <value>Applies To</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrame" xml:space="preserve">
+    <value>This Frame Only</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrame_Tip" xml:space="preserve">
+    <value>Holds exactly as painted</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrames" xml:space="preserve">
+    <value>{0} Frames Before and After</value>
+  </data>
+  <data name="BackgroundRemoval_ReachVideo" xml:space="preserve">
+    <value>Whole Video</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrames_Tip" xml:space="preserve">
+    <value>Finds the edge of what is painted, and follows it on the other frames</value>
+  </data>
+  <data name="BackgroundRemoval_BrushFollowing" xml:space="preserve">
+    <value>Applying {0}%</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma Key</value>
   </data>

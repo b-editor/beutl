@@ -472,6 +472,10 @@ public sealed partial class ElementView : UserControl
             })
             .DisposeWith(_disposables);
 
+        obj.Clippings.CombineLatest(obj.Model.Length.GetObservable(), obj.Model.Name.GetObservable())
+            .Subscribe(clipped => clippingMarks.Show(clipped.First, clipped.Second, clipped.Third))
+            .DisposeWith(_disposables);
+
         obj.ThumbnailBatchReady += thumbnailStrip.SetThumbnails;
         obj.ThumbnailsClear += OnThumbnailsClear;
         obj.MediaPreviewClear += OnMediaPreviewClear;

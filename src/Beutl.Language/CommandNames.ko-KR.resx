@@ -143,6 +143,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>피사체 선택 취소</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>배경 제거 고치기</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>브러시 수정 지우기</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>브러시 취소</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>키프레임 붙여넣기</value>
   </data>
@@ -271,6 +280,9 @@
   </data>
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>전환 길이 변경</value>
+  </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>음량 낮추기</value>
   </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>트랙 매트 변경</value>

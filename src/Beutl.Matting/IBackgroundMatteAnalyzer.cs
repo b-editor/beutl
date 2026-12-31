@@ -59,6 +59,11 @@ public sealed record BackgroundMatteAnalysisStatus(
     /// something covers it. Its place is transparent there.
     /// </summary>
     public MatteFrameSet HiddenFrames { get; init; } = MatteFrameSet.Empty;
+
+    /// <summary>
+    /// Those of <see cref="Missing"/> that have their matte, but not yet all that was painted over it on the frames around.
+    /// </summary>
+    public MatteFrameSet Uncorrected { get; init; } = MatteFrameSet.Empty;
 }
 
 /// <summary>How much a render would have to analyse first.</summary>
@@ -93,6 +98,10 @@ public interface IBackgroundMatteAnalyzer
     IReadOnlyList<BackgroundMattePickedSubject> FindPickedSubjects(BackgroundMatteSubject subject, int frame);
 
     void CancelPickerDownload();
+
+    // The matte of a frame as the preview would draw it now, with what was painted over it as far as that has been followed to it, or null
+    // while there is none.
+    BackgroundMatte? FindMatte(BackgroundMatteSubject subject, int frame, bool reducesFlicker);
 
     /// <summary>Gets the analysis of a file for a new owner, who then says which of its frames are wanted.</summary>
     IBackgroundMatteAnalysis Open(BackgroundMatteSubject subject);

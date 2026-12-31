@@ -70,8 +70,10 @@ internal sealed partial class ExportPanelViewModel
         }
 
         _preset = item;
-        // Its own frame size decides which option shows.
+        // Its own frame size and loudness decide which options show.
         _options.Remove((ExportPurpose.Preset, SizeChoice));
+        _options.Remove((ExportPurpose.Preset, LoudnessChoice));
+        _customLoudness.Remove(ExportPurpose.Preset);
         SelectPurpose(ExportPurpose.Preset);
     }
 

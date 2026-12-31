@@ -58,6 +58,26 @@
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-film-craft.references.types.launch.md" />
     <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-film-craft\references\types\vertical.md"
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-film-craft.references.types.vertical.md" />
+    <!-- An optional skill (AgentToolkitOptionalGroups.FootageEditing). references\SOURCE.md names the two projects (MIT)
+         that the other files under references\ are copied from; keep them byte for byte so that a sync can diff them. -->
+    <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-footage-editing\SKILL.md"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-footage-editing.SKILL.md" />
+    <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-footage-editing\references\LICENSE"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-footage-editing.references.LICENSE" />
+    <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-footage-editing\references\SOURCE.md"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-footage-editing.references.SOURCE.md" />
+    <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-footage-editing\references\editing-montage.md"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-footage-editing.references.editing-montage.md" />
+    <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-footage-editing\references\genres\LICENSE"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-footage-editing.references.genres.LICENSE" />
+    <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-footage-editing\references\genres\scene-editor.md"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-footage-editing.references.genres.scene-editor.md" />
+    <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-footage-editing\references\genres\interview-doc.md"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-footage-editing.references.genres.interview-doc.md" />
+    <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-footage-editing\references\genres\podcast-episode.md"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-footage-editing.references.genres.podcast-episode.md" />
+    <EmbeddedResource Include="Installation\Assets\skills\beutl-agent-footage-editing\references\genres\vlog.md"
+                      LogicalName="Beutl.AgentToolkit.Installation.Assets.skills.beutl-agent-footage-editing.references.genres.vlog.md" />
     <EmbeddedResource Include="Installation\Assets\agents\beutl-agent-timeline-builder.md"
                       LogicalName="Beutl.AgentToolkit.Installation.Assets.agents.beutl-agent-timeline-builder.md" />
     <EmbeddedResource Include="Installation\Assets\agents\beutl-agent-look-applier.md"

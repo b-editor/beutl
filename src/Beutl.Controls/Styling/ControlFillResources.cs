@@ -63,17 +63,17 @@ internal sealed class ControlFillResources : ResourceProvider
             ["TextControlBorderBrushFocused"] = "AccentBrush",
             ["ComboBoxBackgroundFocused"] = Rest,
             ["SplitButtonBorderBrushDivider"] = Off,
-            // What opens has a fill behind its heading alone.
-            ["ExpanderHeaderBackground"] = Rest,
+            // What opens has a fill behind its heading alone. A theme can give headings and buttons other brushes than fields.
+            ["ExpanderHeaderBackground"] = "PropertyHeadingBackground",
             ["ExpanderHeaderBorderBrush"] = NoBorder,
             ["ExpanderHeaderBorderPointerOverBrush"] = NoBorder,
             ["ExpanderHeaderBorderPressedBrush"] = NoBorder,
             ["ExpanderHeaderDisabledBorderBrush"] = NoBorder,
             ["ExpanderContentBackground"] = "ControlFillColorTransparentBrush",
             ["ExpanderContentBorderBrush"] = NoBorder,
-            ["SliderTrackFill"] = "FillOffBrush",
-            ["SliderTrackFillPointerOver"] = "FillOffBrush",
-            ["SliderTrackFillPressed"] = "FillOffBrush",
+            ["SliderTrackFill"] = "SliderTrackBackground",
+            ["SliderTrackFillPointerOver"] = "SliderTrackBackground",
+            ["SliderTrackFillPressed"] = "SliderTrackBackground",
         };
 
         foreach (string state in (string[])["", "PointerOver", "Pressed", "Disabled"])
@@ -91,7 +91,7 @@ internal sealed class ControlFillResources : ResourceProvider
 
             foreach (string button in (string[])["Button", "RepeatButton", "ToggleButton", "SplitButton"])
             {
-                brushes[$"{button}Background{state}"] = fill;
+                brushes[$"{button}Background{state}"] = $"PropertyHeadingBackground{state}";
                 brushes[$"{button}BorderBrush{state}"] = NoBorder;
             }
 

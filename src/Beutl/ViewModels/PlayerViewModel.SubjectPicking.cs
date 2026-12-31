@@ -41,6 +41,7 @@ public partial class PlayerViewModel : IPreviewSubjectPicker
             return;
         }
 
+        FinishBrush();
         EndPickingSubjects(ReferenceEquals(SubjectPicking.Value?.Effect, effect) ? SubjectPickEnd.HandsOver : SubjectPickEnd.Keeps);
         StopPuppetPinPlacement();
         EndEffectComparison();

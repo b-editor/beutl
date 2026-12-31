@@ -3478,6 +3478,22 @@
         "fonts": {
           "description": "The fonts of the texts.",
           "$ref": "#/$defs/RemoteComputerExportFonts"
+        },
+        "loudness": {
+          "description": "The loudness that the sound gets, in LUFS; absent to leave it as it is mixed.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
+        },
+        "peakLimit": {
+          "description": "What no peak of a sound with a loudness goes above, in dBTP; absent for -1.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -3621,6 +3637,11 @@
               "kind"
             ]
           }
+        },
+        "setsLoudness": {
+          "description": "Whether the host gives the sound of an export the loudness that is asked for. Hosts before 2.0.0-preview.26 do not, and leave it as it is mixed.",
+          "type": "boolean",
+          "default": false
         }
       },
       "required": [
@@ -3677,6 +3698,14 @@
               "content"
             ]
           }
+        },
+        "loudness": {
+          "description": "How loud the sound came out in LUFS, when the job asked for a loudness.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -3751,6 +3780,22 @@
           "description": "How many bytes the file may have; absent for any number.",
           "type": [
             "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "loudness": {
+          "description": "The loudness that the sound gets, in LUFS; absent to leave it as it is mixed.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
+        },
+        "peakLimit": {
+          "description": "What no peak of a sound with a loudness goes above, in dBTP; absent for -1.",
+          "type": [
+            "number",
             "null"
           ],
           "default": null

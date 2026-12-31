@@ -5,6 +5,7 @@ using Beutl.Agents;
 using Beutl.Configuration;
 using Beutl.Converters;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.PreviewSettingsTab.Models;
 using Beutl.Media.Proxy;
 using Beutl.Pages.SettingsPages;
 
@@ -36,6 +37,7 @@ internal static class SettingsSyncValueFormatter
             TimelineLayerSize.Large => SettingsStrings.TimelineLayerSize_Large,
             _ => null,
         }),
+        ["Editor.ClippingMarkThreshold"] = NumberText(decibels => $"{decibels.ToString("F1", CultureInfo.CurrentCulture)} dB"),
         ["Editor.TimelineAutoScrollMode"] = EnumName<TimelineAutoScrollMode>(mode => mode switch
         {
             TimelineAutoScrollMode.None => SettingsStrings.TimelineAutoScrollMode_None,
@@ -247,6 +249,7 @@ internal static class SettingsSyncValueFormatter
             (PreviewGuideKinds.Diagonals, Strings.PreviewGuide_Diagonals),
             (PreviewGuideKinds.CustomGrid, Strings.PreviewGuide_CustomGrid),
             (PreviewGuideKinds.AspectRatio, Strings.PreviewGuide_AspectRatio),
+            .. AppSafeArea.All.Select(area => (area.Kind, area.DisplayName)),
         ];
         string joined = string.Join(
             CultureInfo.CurrentCulture.TextInfo.ListSeparator + " ",

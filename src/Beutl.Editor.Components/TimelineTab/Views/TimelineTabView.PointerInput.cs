@@ -106,6 +106,7 @@ public sealed partial class TimelineTabView
             Scale.Cursor = ReviewSession(viewModel)?.IsMarking.Value == true ? Cursors.Cross : Cursors.Arrow;
         }
 
+        TellClipping(viewModel, Scale.IsPointerOver ? Scale.HitTestClipping(pointerPt.Position.X, posScale.Y) : null);
         if (Scale.IsPointerOver && posScale.Y > Scale.Bounds.Height - 8)
         {
             CacheBlock[] cacheBlocks = viewModel.BufferStatus.CacheBlocks.Value;

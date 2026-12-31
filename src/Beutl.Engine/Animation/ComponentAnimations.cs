@@ -98,6 +98,10 @@ public static class ComponentAnimations
             new("Y", v => v.Rect.Y, (v, n) => new(new Graphics.Rect(v.Rect.X, n, v.Rect.Width, v.Rect.Height), v.Unit)),
             new("Width", v => v.Rect.Width, (v, n) => new(new Graphics.Rect(v.Rect.X, v.Rect.Y, n, v.Rect.Height), v.Unit)),
             new("Height", v => v.Rect.Height, (v, n) => new(new Graphics.Rect(v.Rect.X, v.Rect.Y, v.Rect.Width, n), v.Unit)));
+
+        // A mesh has no components to separate, so it has a rise alone.
+        s_rises[typeof(Graphics.MeshWarpGrid)] = (from, to)
+            => Animators.MeshWarpGridAnimator.FindRise((Graphics.MeshWarpGrid)from, (Graphics.MeshWarpGrid)to);
     }
 
     private static double InLinearLight(byte channel) => Media.Color.SrgbToLinear(channel / 255f);
@@ -312,7 +316,8 @@ public static class ComponentAnimations
             : Equals(x, y) ? 0 : AllComponents;
 
     // How far the second value lies from the first, number by number, in the space that the type is interpolated in: a
-    // number itself, or each component of a value that has them. Null between two units, and for any other type.
+    // number itself, each component of a value that has them, or each point of a mesh. Null between two units, and for any
+    // other type.
     internal static double[]? FindRise(object from, object to)
     {
         Type type = from.GetType();
@@ -324,9 +329,9 @@ public static class ComponentAnimations
             : null;
     }
 
-    // As FindRise, for the values of two keyframes of animation. A track of a separated component holds numbers alone, which
-    // are blended as that component of the whole value is.
-    internal static double[]? FindRise(IKeyFrameAnimation animation, object from, object to)
+    // As FindRise, for the values of two keyframes of animation, as its interpolation takes them at time. A track of a
+    // separated component holds numbers alone, which are blended as that component of the whole value is.
+    internal static double[]? FindRise(IKeyFrameAnimation animation, object from, object to, MediaTime time)
     {
         if (animation.HierarchicalParent is IComponentAnimation separated
             && s_blended.TryGetValue(separated.ValueType, out Func<object, int, double>? blend))
@@ -337,6 +342,9 @@ public static class ComponentAnimations
                     return [blend(to, i) - blend(from, i)];
             }
         }
+
+        if (animation.HierarchicalParent is IInterpolationForm form)
+            (from, to) = (form.ToInterpolationForm(animation, from, time), form.ToInterpolationForm(animation, to, time));
 
         return FindRise(from, to);
     }

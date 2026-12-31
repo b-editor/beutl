@@ -349,6 +349,8 @@ public sealed partial class SchemaGenerator
     private static string? CreateFieldUsageHint(Type ownerType, string fieldName)
         => ownerType == typeof(BackgroundRemoval) && fieldName == nameof(BackgroundRemoval.Picks)
             ? "Clicks that pick what to keep while Subjects is Picked, each {Frame, X, Y, Adds, Subject}: X and Y are fractions of the video's or image's own picture from its top left, not of the scene's frame, Frame is the frame of the file (0 for an image), Subject numbers the subject from 0, and Adds=false takes away. It works on a video or an image where this effect comes before every other one, and until a click adds something every subject is kept."
+            : ownerType == typeof(BackgroundRemoval) && fieldName == nameof(BackgroundRemoval.Strokes)
+            ? "Strokes of a brush that correct what is kept, each {Frame, Keeps, RadiusX, RadiusY, Reach, Points}: Points are x and y in turn along the stroke, as fractions of the video's or image's own picture from its top left, RadiusX and RadiusY are half the brush as fractions of the picture's width and height, Frame is the frame of the file (0 for an image), Keeps=true brings back what is missing and false removes what is too much. With Reach 0 a stroke holds on its frame exactly as painted. With a number of frames, or \"Whole\", what was painted over is cut out along its edge and followed that far on both sides, which suits something missing such as a hand. It works on a video or an image where this effect comes before every other one."
             : null;
 
     private static IReadOnlyList<PropertyDescriptor> CreateProperties(Type type, ConcreteTypeLookup? concreteTypes)

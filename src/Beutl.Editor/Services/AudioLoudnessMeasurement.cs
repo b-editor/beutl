@@ -138,21 +138,17 @@ internal sealed class AudioLoudnessAccumulator
     // Just below 1, so that 16-bit full scale (32767/32768) counts as clipped, as it does in the level meter.
     internal const float ClipThreshold = 0.999f;
 
-    private const double AbsoluteGateLufs = -70;
-    private const int HopsPerSecond = 10;
     private const int MomentaryHops = 4;
     private const int ShortTermHops = 30;
     private const int BinsPerSecond = 50;
 
     private readonly int _sampleRate;
     private readonly TruePeakDetector.Accumulator[] _truePeaks;
-    private readonly List<(double Energy, int Samples)> _hops = [];
+    private readonly LoudnessBlocks _blocks;
     private readonly List<float> _binPeaks = [];
     private readonly int _binSize;
 
     private long _position;
-    private double _hopEnergy;
-    private int _hopSamples;
     private float _binPeak;
     private int _binSamples;
     private long _clippedSamples;
@@ -161,6 +157,7 @@ internal sealed class AudioLoudnessAccumulator
     public AudioLoudnessAccumulator(int sampleRate, int channels)
     {
         _sampleRate = sampleRate;
+        _blocks = new LoudnessBlocks(sampleRate);
         _binSize = Math.Max(1, sampleRate / BinsPerSecond);
         _truePeaks = [.. Enumerable.Range(0, channels).Select(_ => new TruePeakDetector.Accumulator())];
     }
@@ -174,7 +171,7 @@ internal sealed class AudioLoudnessAccumulator
         }
 
         AppendLevels(samples, offset, count);
-        AppendEnergy(energy.Slice(offset, count));
+        _blocks.Append(energy.Slice(offset, count));
         _position += count;
     }
 
@@ -183,11 +180,10 @@ internal sealed class AudioLoudnessAccumulator
         if (_binSamples > 0)
             FinishBin();
 
-        double[] momentary = MeasureBlocks(MomentaryHops);
-        double[] shortTerm = MeasureBlocks(ShortTermHops);
-        double[] gated = Gate(momentary, relativeGateLu: -10);
+        double[] momentary = _blocks.Measure(MomentaryHops);
+        double[] shortTerm = _blocks.Measure(ShortTermHops);
         return new AudioLoudnessMetrics(
-            gated.Length > 0 ? ToLufs(gated.Average()) : null,
+            LoudnessBlocks.Integrate(momentary),
             MaxLufs(momentary),
             MaxLufs(shortTerm),
             MeasureRange(shortTerm),
@@ -235,69 +231,14 @@ internal sealed class AudioLoudnessAccumulator
         _binSamples = 0;
     }
 
-    private void AppendEnergy(ReadOnlySpan<double> energy)
-    {
-        while (!energy.IsEmpty)
-        {
-            // Rates that 100 ms does not divide evenly spread the remainder over the hops.
-            long hop = _hops.Count;
-            int hopSize = (int)(((hop + 1) * _sampleRate / HopsPerSecond) - (hop * _sampleRate / HopsPerSecond));
-            int length = Math.Min(energy.Length, hopSize - _hopSamples);
-            foreach (double value in energy[..length])
-            {
-                _hopEnergy += value;
-            }
-
-            _hopSamples += length;
-            energy = energy[length..];
-            if (_hopSamples == hopSize)
-            {
-                _hops.Add((_hopEnergy, _hopSamples));
-                _hopEnergy = 0;
-                _hopSamples = 0;
-            }
-        }
-    }
-
-    // The mean energy of each full block, one starting at every 100 ms hop.
-    private double[] MeasureBlocks(int hopsPerBlock)
-    {
-        var blocks = new double[Math.Max(0, _hops.Count - hopsPerBlock + 1)];
-        for (int start = 0; start < blocks.Length; start++)
-        {
-            double energy = 0;
-            long samples = 0;
-            for (int i = start; i < start + hopsPerBlock; i++)
-            {
-                energy += _hops[i].Energy;
-                samples += _hops[i].Samples;
-            }
-
-            blocks[start] = energy / samples;
-        }
-
-        return blocks;
-    }
-
-    // The blocks above the absolute gate that also pass a gate relative to the mean of those.
-    private static double[] Gate(double[] blocks, double relativeGateLu)
-    {
-        double[] audible = [.. blocks.Where(block => ToLufs(block) > AbsoluteGateLufs)];
-        if (audible.Length == 0)
-            return [];
-
-        double threshold = audible.Average() * Math.Pow(10, relativeGateLu / 10);
-        return [.. audible.Where(block => block > threshold)];
-    }
-
     private static double? MeasureRange(double[] shortTerm)
     {
-        double[] gated = Gate(shortTerm, relativeGateLu: -20);
+        double[] gated = LoudnessBlocks.Gate(shortTerm, relativeGateLu: -20);
         if (gated.Length == 0)
             return null;
 
         Array.Sort(gated);
-        return ToLufs(Percentile(0.95)) - ToLufs(Percentile(0.10));
+        return LoudnessBlocks.ToLufs(Percentile(0.95)) - LoudnessBlocks.ToLufs(Percentile(0.10));
 
         double Percentile(double fraction)
             => gated[(int)Math.Round((gated.Length - 1) * fraction, MidpointRounding.AwayFromZero)];
@@ -322,10 +263,8 @@ internal sealed class AudioLoudnessAccumulator
     private static double? MaxLufs(double[] blocks)
     {
         double max = blocks.DefaultIfEmpty().Max();
-        return max > 0 ? ToLufs(max) : null;
+        return max > 0 ? LoudnessBlocks.ToLufs(max) : null;
     }
-
-    private static double ToLufs(double energy) => -0.691 + (10 * Math.Log10(energy));
 
     private static double? ToDecibels(float peak)
         => peak > 0 && float.IsFinite(peak) ? 20 * Math.Log10(peak) : null;

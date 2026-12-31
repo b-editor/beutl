@@ -28,6 +28,7 @@ public partial class Composer
             {
                 int drainedSamples = Math.Min(outputLatency, sampleCount);
                 AudioBuffer tail = AudioLatency.FlushIntoWindow(outputNode, context, drainedSamples, sampleCount);
+                SoundMixed?.Invoke(entry.Sound, context.TimeRange.Start, tail);
                 buffers.Add(new MixInput(tail, delay, sampleCount - drainedSamples));
                 SetTailBudget(entry, outputNode, outputLatency, drainedSamples);
             }

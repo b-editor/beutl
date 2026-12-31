@@ -116,7 +116,8 @@ internal sealed class ExportJobViewModel(OutputProfileItem item, ExportPanelView
                 : ExportStrings.Waiting,
             _ when end == OutputEnd.Failed => result!.Error ?? ExportStrings.Failed,
             _ when end == OutputEnd.Finished => Join(
-                ExportFormat.Moment(result!.At), result.Bytes > 0 ? ExportFormat.Size(result.Bytes) : null, result.Computer),
+                ExportFormat.Moment(result!.At), result.Bytes > 0 ? ExportFormat.Size(result.Bytes) : null,
+                result.Loudness is { } loudness ? ExportFormat.Loudness(loudness) : null, result.Computer),
             _ => ExportStrings.Stopped,
         };
     }

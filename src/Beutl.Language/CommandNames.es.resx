@@ -143,6 +143,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>Cancelar la elección de sujetos</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>Corregir recorte</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>Quitar correcciones con pincel</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>Cancelar pincel</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Pegar fotograma clave</value>
   </data>
@@ -271,6 +280,9 @@
   </data>
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>Cambiar duración de la transición</value>
+  </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>Bajar volumen</value>
   </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Cambiar mate de pista</value>
