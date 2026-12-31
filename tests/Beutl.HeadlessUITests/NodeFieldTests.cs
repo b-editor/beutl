@@ -43,7 +43,9 @@ public sealed class NodeFieldTests
         var puppet = At(new FilterEffectNode<Puppet>(), 500, 20);
         puppet.Object.Value.Pins.Add(new PuppetPin());
         var gradient = At(new FactoryNode<LinearGradientBrush>(), 740, 20);
-        GraphNode[] nodes = [At(new TextNode(), 20, 20), shadow, puppet, gradient, At(new ExpressionNode(), 980, 20)];
+        var script = At(new FilterEffectNode<CSharpScriptEffect>(), 1220, 20);
+        script.Object.Value.Parameters.Add(new NumberScriptParameter { Name = { Value = "Radius" } });
+        GraphNode[] nodes = [At(new TextNode(), 20, 20), shadow, puppet, gradient, At(new ExpressionNode(), 980, 20), script];
         await ShowAsync(nodes, async graph =>
         {
             // Numbers that stand apart have names too, and so has their unit.
@@ -64,7 +66,7 @@ public sealed class NodeFieldTests
                 ];
                 Assert.That(starts, Is.Not.Empty.And.All.EqualTo(26).Within(0.01), node.GetType().Name);
             }
-        }, width: 1240);
+        }, width: 1480);
     }
 
     [AvaloniaTest]

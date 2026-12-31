@@ -820,6 +820,9 @@
   <data name="ScriptParameters" xml:space="preserve">
     <value>パラメーター</value>
   </data>
+  <data name="AddScriptParameter" xml:space="preserve">
+    <value>パラメーターを追加</value>
+  </data>
   <data name="ScriptParameterValue" xml:space="preserve">
     <value>値</value>
   </data>

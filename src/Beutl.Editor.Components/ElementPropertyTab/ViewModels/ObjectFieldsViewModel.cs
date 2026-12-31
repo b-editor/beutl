@@ -164,9 +164,17 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
                 _ => null,
             };
             if (shared is not null)
+            {
                 shared.AddRange(group);
-            else
-                sections.Add(new FieldsSectionViewModel(GroupName(group.First()), WithClipping(group)));
+                continue;
+            }
+
+            // An editor with a title of its own is a section below that of its group.
+            ILookup<bool, IPropertyEditorContext> hasOwnTitle = group.ToLookup(context => context is ISectionEditorViewModel);
+            if (hasOwnTitle[false].Any())
+                sections.Add(new FieldsSectionViewModel(GroupName(group.First()), WithClipping(hasOwnTitle[false])));
+            foreach (IPropertyEditorContext titled in hasOwnTitle[true])
+                sections.Add(new FieldsSectionViewModel(null, [titled]));
         }
 
         // What a placed scene is given comes right after which scene it is. Several placements have no values in common yet.

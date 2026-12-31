@@ -1,0 +1,33 @@
+<UserControl x:Class="Beutl.Editor.Components.PropertyEditors.Views.ScriptParametersEditor"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:Beutl.Editor.Components.PropertyEditors.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="vm:ScriptParametersEditorViewModel">
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Beutl.Editor.Components/ElementPropertyTab/Views/PropertySectionStyles.axaml" />
+    </UserControl.Styles>
+    <StackPanel>
+        <Grid x:Name="header" Margin="8,0,2,0">
+            <TextBlock x:Name="title"
+                       Classes="sectionTitle"
+                       Text="{Binding Header}"
+                       ToolTip.Tip="{Binding HoverInfo.Value}" />
+            <Button x:Name="addButton"
+                    AutomationProperties.Name="{x:Static lang:GraphicsStrings.AddScriptParameter}"
+                    Classes="sectionButton"
+                    IsEnabled="{Binding CanEdit.Value}"
+                    Theme="{StaticResource TransparentButton}"
+                    ToolTip.Tip="{x:Static lang:GraphicsStrings.AddScriptParameter}">
+                <Button.Flyout>
+                    <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight" />
+                </Button.Flyout>
+                <icons:FluentIcon Icon="Add" />
+            </Button>
+        </Grid>
+        <ItemsControl x:Name="fields" ItemsSource="{Binding Fields}" />
+    </StackPanel>
+</UserControl>

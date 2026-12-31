@@ -824,6 +824,9 @@
   <data name="ScriptParameters" xml:space="preserve">
     <value>Parametry</value>
   </data>
+  <data name="AddScriptParameter" xml:space="preserve">
+    <value>Dodaj parametr</value>
+  </data>
   <data name="ScriptParameterValue" xml:space="preserve">
     <value>Wartość</value>
   </data>
