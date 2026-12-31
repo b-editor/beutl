@@ -122,6 +122,26 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         return _compared.All(element => counterparts.Find(element) is not null) ? new CounterpartMirror(this, counterparts) : null;
     }
 
+    public IReadOnlyList<CoreObject?> FindOthers(CoreObject obj)
+        => [.. _compared.Select(element => _correspondence.Find(obj, element))];
+
+    public void RunAlone(Action command)
+    {
+        IReadOnlyCollection<Element> before = _replicator.RanThemselves;
+        _replicator.RanThemselves = [.. _replicator.EditableOthers()];
+        try
+        {
+            command();
+        }
+        finally
+        {
+            _replicator.RanThemselves = before;
+        }
+
+        // The editors of the others can be about what the command has replaced.
+        if (!_running) Forget();
+    }
+
     public IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor) => ObserveDifference(editor, null);
 
     private IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor, MultiElementCounterparts? counterparts)
@@ -313,6 +333,10 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 
         public IPropertyEditorMirror? WithCounterparts(CoreObject obj, IProperty property, Func<IProperty, CoreObject?> find)
             => mirror.WithCounterparts(obj, property, find);
+
+        public IReadOnlyList<CoreObject?> FindOthers(CoreObject obj) => mirror.FindOthers(obj);
+
+        public void RunAlone(Action command) => mirror.RunAlone(command);
 
         public IObservable<ElementValueDifference?> ObserveDifference(PropertyEditorViewModel editor)
             => mirror.ObserveDifference(editor, counterparts);
