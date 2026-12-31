@@ -22,6 +22,7 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
@@ -29,6 +30,7 @@ using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transitions;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -1545,55 +1547,43 @@ public sealed class PlacedSceneInputTests
         host.AddInput("Bar opacity", host.Bar.Opacity);
         Element other = (await TestShell.AddElementAsync(
             host.Editor, () => new RectShape(), MediaTime.FromSeconds(6), MediaTime.FromSeconds(1), 5)).Elements.Single();
+        // The fields without their view, which other tests show and which would take most of the time of the runs.
+        host.Window.Close();
         int runs = 0;
         string running = "";
 
-        // Selecting another element and then this one again makes a new panel, in which only an edit of the field says
-        // something new, and an element at 0 s moves no keyframes, for which an edit of the field stands. A value that has
-        // every property is edited where it is, and an unusable one only has to come back in its place.
-        string[] follows = ["undo", "another edit", "edit of the same field"];
-        (string Form, int Start, string Panel, string[] Follows)[] cases =
-        [
-            .. from form in new[] { "none", "width", "height", "reversed" }
-               from run in new (int Start, string Panel, string[] Follows)[]
-               {
-                   (1, "open", follows),
-                   // Without its panel, the field takes no edit.
-                   (1, "other element", follows[..2]),
-                   (1, "other and back", follows[2..]),
-                   (0, "open", follows[2..]),
-               }
-               select (form, run.Start, run.Panel, run.Follows),
-            ("unusable before", 1, "open", follows[1..2]),
-            ("complete", 1, "open", follows[2..]),
-        ];
         List<string> failures = [];
-        foreach ((string form, int start, string panel, string[] after) in cases)
-        {
-            string? committed = null;
-            foreach (string follow in after)
-            {
-                string context = $"{form}, element at {start} s, panel {panel}, then {follow}";
-                try
+        foreach (string form in new[] { "none", "width", "height", "reversed", "unusable before", "complete" })
+            foreach (int start in new[] { 0, 1 })
+                foreach (string panel in new[] { "open", "other element", "other and back" })
                 {
-                    string[] without = Run(form, start, panel, follow, preview: false, commit: false, dismiss: false);
-                    Check(context, without, Run(form, start, panel, follow, preview: true, commit: false, dismiss: true));
+                    string? committed = null;
+                    foreach (string follow in new[] { "undo", "another edit", "edit of the same field" })
+                    {
+                        // Without its panel, the field takes no edit.
+                        if (panel == "other element" && follow == "edit of the same field") continue;
 
-                    // With a step committed during the preview, taking back what follows gives what that step left.
-                    committed ??= Run(form, start, panel, null, preview: true, commit: true, dismiss: false)[0];
-                    string[] expected =
-                    [
-                        .. without.Select((state, i) => (follow == "undo" ? i == 1 : i is 2 or 4) ? committed : state)
-                    ];
-                    Check($"{context}, with a step during the preview", expected,
-                        Run(form, start, panel, follow, preview: true, commit: true, dismiss: true));
+                        string context = $"{form}, element at {start} s, panel {panel}, then {follow}";
+                        try
+                        {
+                            string[] without = Run(form, start, panel, follow, preview: false, commit: false, dismiss: false);
+                            Check(context, without, Run(form, start, panel, follow, preview: true, commit: false, dismiss: true));
+
+                            // With a step committed during the preview, taking back what follows gives what that step left.
+                            committed ??= Run(form, start, panel, null, preview: true, commit: true, dismiss: false)[0];
+                            string[] expected =
+                            [
+                                .. without.Select((state, i) => (follow == "undo" ? i == 1 : i is 2 or 4) ? committed : state)
+                            ];
+                            Check($"{context}, with a step during the preview", expected,
+                                Run(form, start, panel, follow, preview: true, commit: true, dismiss: true));
+                        }
+                        catch (Exception ex)
+                        {
+                            failures.Add($"{context} ({running}): {ex.Message}");
+                        }
+                    }
                 }
-                catch (Exception ex)
-                {
-                    failures.Add($"{context} ({running}): {ex.Message}");
-                }
-            }
-        }
 
         Assert.That(failures, Is.Empty, $"{failures.Count} combinations differ, such as:\n{string.Join('\n', failures.Take(20))}");
 
@@ -1616,7 +1606,7 @@ public sealed class PlacedSceneInputTests
         {
             running = $"preview {preview}, commit {commit}, dismiss {dismiss}";
             host.Tab.Element.Value = null;
-            host.Render();
+            HeadlessTestHelpers.Settle();
             host.Element.Start.Value = MediaTime.FromSeconds(start);
             host.Placement.InputValues.Clear();
             if (form == "unusable before")
@@ -1643,18 +1633,14 @@ public sealed class PlacedSceneInputTests
             host.Element.Name.Value = $"run {++runs}";
             host.History.Commit("before");
             host.Tab.Element.Value = host.Element;
-            host.Seek(start + 1);
+            host.Seek(start + 1, renderTicks: 0);
 
             if (preview)
             {
                 CombinedEditorViewModel<float, Size, (float, float)> field = Field();
                 Size held = field.GetEditingValue();
                 foreach (float more in new[] { 50f, 100f })
-                {
                     field.SetCurrentValueAndGetCoerced(new Size(held.Width, held.Height + more), relative: false);
-                    host.Render();
-                }
-
                 if (commit)
                 {
                     host.Element.Name.Value = $"during {runs}";
@@ -1664,20 +1650,20 @@ public sealed class PlacedSceneInputTests
                 if (dismiss)
                 {
                     field.SetValue(held, held);
-                    host.Render();
+                    HeadlessTestHelpers.Settle();
                 }
             }
 
             if (panel != "open")
             {
                 host.Tab.Element.Value = other;
-                host.Render();
+                HeadlessTestHelpers.Settle();
             }
 
             if (panel == "other and back")
             {
                 host.Tab.Element.Value = host.Element;
-                host.Render();
+                HeadlessTestHelpers.Settle();
             }
 
             List<string> states = [Seen(start)];
@@ -1686,7 +1672,7 @@ public sealed class PlacedSceneInputTests
             if (follow == "undo")
             {
                 host.History.Undo();
-                host.Render();
+                HeadlessTestHelpers.Settle();
                 states.Add(Seen(start));
                 return [.. states];
             }
@@ -1708,12 +1694,12 @@ public sealed class PlacedSceneInputTests
                 opacity.SetValue(opacity.Value.Value, 50);
             }
 
-            host.Render();
+            HeadlessTestHelpers.Settle();
             states.Add(Seen(start));
             foreach (bool redo in new[] { false, true, false })
             {
                 _ = redo ? host.History.Redo() : host.History.Undo();
-                host.Render();
+                HeadlessTestHelpers.Settle();
                 running = $"preview {preview}, commit {commit}, dismiss {dismiss}, state {states.Count}";
                 states.Add(Seen(start));
             }
@@ -1724,17 +1710,21 @@ public sealed class PlacedSceneInputTests
         CombinedEditorViewModel<float, Size, (float, float)> Field()
             => (CombinedEditorViewModel<float, Size, (float, float)>)host.Field("Bar size");
 
-        // The frame and the field at two times, and the placement as the project saves it, without the Ids that each run
-        // makes anew.
+        // The frame, the field and its mark at two times, and the placement as the project saves it, without the Ids that
+        // each run makes anew.
         string Seen(int start)
         {
             var seen = new StringBuilder();
             foreach (double time in new[] { start + 2.5, start + 1.0 })
             {
-                host.Seek(time);
+                host.Seek(time, renderTicks: 0);
                 seen.Append($"frame {host.ShownSize(host.Placement)} ");
                 if (ReferenceEquals(host.Tab.Element.Value, host.Element))
-                    seen.Append($"field {ShownSize(host.Field("Bar size"))} marked {host.IsMarked("Bar size")} ");
+                {
+                    PropertyEditorViewModel field = host.Field("Bar size");
+                    var placed = (IPlacedSceneInputCommands)field.GetService(typeof(IPlacedSceneInputCommands))!;
+                    seen.Append($"field {ShownSize(field)} marked {placed.IsChanged.Value} ");
+                }
             }
 
             JsonObject saved = CoreSerializer.SerializeToJsonObject(host.Placement);
@@ -1864,6 +1854,25 @@ public sealed class PlacedSceneInputTests
             Assert.That(host.Placement.InputValues, Has.Count.EqualTo(1));
             Assert.That(host.ShownSize(host.Placement), Is.EqualTo(new Size(200, 40)));
             Assert.That(host.History.UndoCount, Is.EqualTo(steps + 1));
+        });
+
+        // The numbers of a spring give their parts the same names, and the focus still stays on the one it was on.
+        var transition = new FadeTransition();
+        transition.Easing.Value = new SpringEasing();
+        host.Scene.Children[0].EnterTransition.Value = transition;
+        host.History.Commit("test setup");
+        host.AddInput("Easing", transition.Easing);
+        TextBox Spring(string number) => host.Control("Easing").GetVisualDescendants().OfType<NumberEditor<float>>()
+            .Single(editor => editor.Name == number)
+            .GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "PART_InnerTextBox");
+
+        Assert.That(Spring("PART_SpringStiffnessEditor").Focus(), Is.True);
+        Type(Spring("PART_SpringStiffnessEditor"), "200", Spring("PART_SpringStiffnessEditor").Text!);
+        Press(Key.Tab, PhysicalKey.Tab);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Has.Count.EqualTo(1));
+            Assert.That(Spring("PART_SpringDampingEditor").IsFocused, Is.True);
         });
     }
 

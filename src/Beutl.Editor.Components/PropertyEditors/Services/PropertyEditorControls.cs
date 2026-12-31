@@ -135,7 +135,10 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
             if (fields.ContainerFromItem(next) is not { } replacement) return;
 
             List<Control> parts = FocusableParts(replacement);
-            Control? part = parts.Find(candidate => name is not null && candidate.Name == name) ?? parts.ElementAtOrDefault(index);
+            // The part at the same place, as parts such as the numbers of a spring share a name; else the one of that name.
+            Control? part = parts.ElementAtOrDefault(index) is { } same && same.Name == name
+                ? same
+                : parts.Find(candidate => name is not null && candidate.Name == name);
             if (part?.Focus() == true && part is TextBox box && selection is { } kept)
                 (box.SelectionStart, box.SelectionEnd) = kept;
         }, DispatcherPriority.Loaded);
