@@ -559,6 +559,71 @@ public sealed class PreviewMotionPathTests
         });
     }
 
+    // #6685: X and Y with the keyframes and easings of a joined row, split on frame 22 of 60 where their splines pass their
+    // ends. A later drag of the point there fits both parts again, to what the two rise by, so that they stay one row.
+    [AvaloniaTest]
+    public async Task A_drag_of_the_keyframe_where_both_splines_pass_their_ends_keeps_their_easings_together()
+    {
+        using PreviewEditingHost host = await OpenAsync(
+            () => Moving(Box(), [(0, -300), (2, 300), (4, 300)], [(0, 150), (2, -150), (4, -150)]));
+        TranslateTransform translate = TranslateOf(host);
+        KeyFrameAnimation<float>[] axes =
+            [.. new[] { translate.X, translate.Y }.Select(property => (KeyFrameAnimation<float>)property.GetKeyFrameAnimation()!)];
+        foreach (KeyFrameAnimation<float> axis in axes)
+        {
+            axis.KeyFrames[1].Easing.Value = new SplineEasing(0.34f, 1.56f, 0.64f, 1f);
+            AnimationOperations.InsertKeyFrame(axis, null, MediaTime.FromSeconds(22 / 30.0), NullLogger.Instance);
+        }
+
+        host.History.Commit("test setup");
+        await host.RenderAsync();
+        float[] beforeX = Sample(translate.X), beforeY = Sample(translate.Y);
+        Easing[] easings = Easings();
+        int undoCount = host.History.UndoCount;
+
+        await DragAsync(host, At(host, 1), new Vector(60, 40), over: [new Vector(120, -80), new Vector(-90, 10)]);
+        float[] afterX = Sample(translate.X), afterY = Sample(translate.Y);
+        Assert.Multiple(() =>
+        {
+            Assert.That(afterX.Min(), Is.GreaterThanOrEqualTo(beforeX.Min() - 60));
+            Assert.That(afterX.Max(), Is.LessThanOrEqualTo(beforeX.Max() + 60));
+            Assert.That(afterY.Min(), Is.GreaterThanOrEqualTo(beforeY.Min() - 40));
+            Assert.That(afterY.Max(), Is.LessThanOrEqualTo(beforeY.Max() + 40));
+            foreach ((IKeyFrame x, IKeyFrame y) in axes[0].KeyFrames.Zip(axes[1].KeyFrames).Skip(1))
+                Assert.That(y.Easing.Value.ValuesEqual(x.Easing.Value), Is.True, "One row shares its easings.");
+        });
+
+        host.History.Undo();
+        await host.RenderAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Easings(), Is.EqualTo(easings));
+            Assert.That(Sample(translate.X), Is.EqualTo(beforeX));
+            Assert.That(Sample(translate.Y), Is.EqualTo(beforeY));
+        });
+
+        // Other steps to the same place give the same, and a drag that comes back where it began leaves nothing.
+        await DragAsync(host, At(host, 1), new Vector(60, 40));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Sample(translate.X), Is.EqualTo(afterX));
+            Assert.That(Sample(translate.Y), Is.EqualTo(afterY));
+        });
+        host.History.Undo();
+        await host.RenderAsync();
+
+        await DragAsync(host, At(host, 1), default, over: new Vector(60, 40));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Easings(), Is.EqualTo(easings));
+            Assert.That(Sample(translate.X), Is.EqualTo(beforeX));
+            Assert.That(Sample(translate.Y), Is.EqualTo(beforeY));
+            Assert.That(host.History.UndoCount, Is.EqualTo(undoCount));
+        });
+
+        Easing[] Easings() => [.. axes.SelectMany(axis => axis.KeyFrames).Select(key => key.Easing.Value)];
+    }
+
     // Gives the last keyframe of X the spline.
     private static T Overshooting<T>(T drawable, SplineEasing easing) where T : Drawable
     {

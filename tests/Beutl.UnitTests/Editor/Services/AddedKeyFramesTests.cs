@@ -220,7 +220,98 @@ public class AddedKeyFramesTests
         }
     }
 
-    // A second edit finds the keyframe there and fits nothing, so it goes by the shares that the first one left.
+    // #6685: whatever a later edit of the keyframe writes, no part with control points far outside 0 to 1 goes further
+    // beyond its two keyframes than they reached before that edit, and every other easing stays the object it was.
+    [Test]
+    public void ALaterEdit_TakesNoFarPartFurtherBeyondItsKeyframesAndLeavesEveryOtherEasing()
+    {
+        int far = 0, others = 0;
+        foreach (LaterEdit later in LaterEdits())
+        {
+            foreach (float second in later.SecondValues)
+            {
+                if (later.Begin() is not { } split) continue;
+
+                SplineEasing[] easings = [.. split.Parts.Select(part => part.EasingNow)];
+                double[] reach =
+                    [.. split.Parts.Select(part => Reach(part.EasingNow, part.Start.Value.Value, part.End.Value.Value))];
+
+                Write(split.Animation, second, later.Combination.Time, split.Added);
+
+                for (int i = 0; i < split.Parts.Length; i++)
+                {
+                    Part part = split.Parts[i];
+                    if (!IsFarOutside(easings[i]))
+                    {
+                        others++;
+                        if (!ReferenceEquals(part.EasingNow, easings[i]))
+                            Assert.Fail($"{later}, then {second}, part {i}: {Format(part.EasingNow)} instead of {Format(easings[i])}.");
+                        continue;
+                    }
+
+                    far++;
+                    double beyond = Beyond(split.Animation, part);
+                    // float keeps a value to within a hundred-thousandth of itself.
+                    if (beyond > reach[i] + Tolerance + (reach[i] * 1e-5))
+                    {
+                        Assert.Fail($"{later}, then {second}, part {i}: goes {beyond} beyond its keyframes, and its control points "
+                            + $"reached {reach[i]}. Easing {Format(part.EasingNow)}, {Format(easings[i])} before.");
+                    }
+                }
+            }
+        }
+
+        // The rule above holds for nothing without parts of both kinds.
+        Assert.Multiple(() =>
+        {
+            Assert.That(far, Is.GreaterThan(1000));
+            Assert.That(others, Is.GreaterThan(1000));
+        });
+    }
+
+    // A drag over a keyframe that is there: only its last value counts, and back where it began every easing is the one it was.
+    [Test]
+    public void ALaterDrag_EndsWithTheEasingsOfItsLastValueAndGoesBackToTheOnesItFound()
+    {
+        int refitted = 0;
+        foreach (LaterEdit later in LaterEdits())
+        {
+            float[] values = later.SecondValues;
+            if (later.Begin() is not { } stepped) continue;
+
+            Split direct = later.Begin()!;
+            SplineEasing[] easings = [.. stepped.Parts.Select(part => part.EasingNow)];
+            float start = stepped.Parts[0].End.Value.Value;
+
+            foreach (float value in values)
+            {
+                Write(stepped.Animation, value, later.Combination.Time, stepped.Added);
+                refitted += stepped.Parts.Where((part, i) => !ReferenceEquals(part.EasingNow, easings[i])).Count();
+            }
+
+            Write(direct.Animation, values[^1], later.Combination.Time, direct.Added);
+
+            for (int i = 0; i < stepped.Parts.Length; i++)
+            {
+                if (!stepped.Parts[i].EasingNow.ValuesEqual(direct.Parts[i].EasingNow))
+                {
+                    Assert.Fail($"{later}, part {i}: {Format(stepped.Parts[i].EasingNow)} after other values, "
+                        + $"{Format(direct.Parts[i].EasingNow)} alone.");
+                }
+            }
+
+            Write(stepped.Animation, start, later.Combination.Time, stepped.Added);
+            for (int i = 0; i < stepped.Parts.Length; i++)
+            {
+                if (!ReferenceEquals(stepped.Parts[i].EasingNow, easings[i]))
+                    Assert.Fail($"{later}, part {i}: {Format(stepped.Parts[i].EasingNow)} instead of {Format(easings[i])}.");
+            }
+        }
+
+        Assert.That(refitted, Is.GreaterThan(1000));
+    }
+
+    // A second edit goes by the shares that the first one left, fitted again where they are far outside 0 to 1.
     [Test]
     public void ASecondEditOfTheKeyFrame_GoesNoFurtherBeyondItsKeyframesThanTheSplitsSharesAllow()
     {
@@ -320,6 +411,87 @@ public class AddedKeyFramesTests
         }
 
         static byte ToByte(float number) => (byte)Math.Clamp(MathF.Round(number), 0, 255);
+    }
+
+    // A later edit of the channel of a separated color reaches no further in linear light, where its parts rise, than the
+    // control points did before it.
+    [Test]
+    public void ALaterEditOfASeparatedColorChannel_ReachesNoFurtherInLightThanBeforeIt()
+    {
+        (byte From, byte To)[] moves = [(200, 20), (255, 40), (20, 200), (40, 255), (60, 220)];
+        int far = 0;
+        for (int channel = 0; channel < 3; channel++)
+        {
+            foreach ((byte from, byte to) in moves)
+            {
+                for (int frame = 15; frame <= 30; frame++)
+                {
+                    foreach (byte first in new[] { to, (byte)Math.Clamp(to + 3, 0, 255), (byte)Math.Clamp(to - 3, 0, 255), from })
+                    {
+                        // Typed into the field of the channel, and picked as a whole color.
+                        foreach ((byte second, bool throughTrack) in new (byte, bool)[]
+                                     { (0, true), (128, true), (255, true), (from, true), (0, false), (255, false), (from, false) })
+                        {
+                            string combination = $"channel {channel}, {from} to {to}, frame {frame}, {first} then {second} "
+                                + (throughTrack ? "into the channel" : "into the color");
+                            var brush = new SolidColorBrush();
+                            var grey = Color.FromRgb(100, 100, 100);
+                            brush.Color.SetKeyFrameAnimation(CreateAnimation(
+                                WithChannel(grey, channel, from), WithChannel(grey, channel, to), EaseOutBack()));
+                            var color = (IComponentAnimation<Color>)ComponentAnimations.Separate(brush.Color);
+                            var track = (KeyFrameAnimation<byte>)color.Components[channel].GetKeyFrameAnimation()!;
+                            var added = new AddedKeyFrames();
+                            added.Add(track, Frame(frame), NullLogger.Instance, scene: null);
+                            Write(track, first, Frame(frame), added);
+                            added.RemoveUnchanged();
+                            added.Clear();
+                            if (track.KeyFrames.Count == 2) continue;
+
+                            SplineEasing[] easings = [.. track.KeyFrames.Skip(1).Select(key => (SplineEasing)key.Easing.Value)];
+                            double[][] before = Reaches(track, value => [Light(value)]);
+
+                            if (throughTrack)
+                            {
+                                Write(track, second, Frame(frame), added);
+                            }
+                            else
+                            {
+                                Color shown = AnimationOperations.GetEditingValue<Color>(color, Frame(frame), scene: null);
+                                AnimationOperations.SetEditingValue(
+                                    color, WithChannel(shown, channel, second), Frame(frame), added, NullLogger.Instance,
+                                    scene: null);
+                            }
+
+                            double[][] now = Reaches(track, value => [Light(value)]);
+                            for (int part = 0; part < 2; part++)
+                            {
+                                var easing = (SplineEasing)track.KeyFrames[part + 1].Easing.Value;
+                                if (!IsFarOutside(easings[part]))
+                                {
+                                    Assert.That(easing, Is.SameAs(easings[part]), $"{combination}, part {part}");
+                                    continue;
+                                }
+
+                                far++;
+                                if (now[part][0] > before[part][0] + 1e-6 + (before[part][0] * 1e-6))
+                                {
+                                    Assert.Fail($"{combination}, part {part}: reaches {now[part][0]} in light, against "
+                                        + $"{before[part][0]} before.");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Assert.That(far, Is.GreaterThan(100));
+
+        static Color WithChannel(Color color, int channel, byte value)
+            => Color.FromArgb(
+                color.A, channel == 0 ? value : color.R, channel == 1 ? value : color.G, channel == 2 ? value : color.B);
+
+        static double Light(byte value) => Color.FromRgb(value, value, value).ToLinear().X;
     }
 
     // The tracks of a separated color's channels are bytes, which its animator blends in linear light: that is where a part
@@ -558,6 +730,38 @@ public class AddedKeyFramesTests
 
     private static SplineEasing EaseOutBack() => new(0.34f, 1.56f, 0.64f, 1f);
 
+    // More than the whole rise of the part beyond one of its keyframes, which is where an edit fits an easing again.
+    private static bool IsFarOutside(SplineEasing easing) => easing.Y1 is < -1 or > 2 || easing.Y2 is < -1 or > 2;
+
+    // A first edit of each kind, of splines that overshoot and one that does not, rising and falling, on every frame.
+    private static IEnumerable<LaterEdit> LaterEdits()
+    {
+        (SplineEasing Easing, string Name)[] splines =
+        [
+            (EaseOutBack(), "easeOutBack"),
+            (new SplineEasing(0.68f, -0.6f, 0.32f, 1.6f), "easeInOutBack"),
+            (new SplineEasing(0.2f, 2.5f, 0.4f, 1f), "steep"),
+            (new SplineEasing(0.42f, 0f, 0.58f, 1f), "easeInOut"),
+        ];
+
+        foreach ((SplineEasing spline, string name) in splines)
+        {
+            foreach ((float from, float to) in new[] { (0f, 100f), (100f, 0f) })
+            {
+                float rise = to - from;
+                float[] seconds = [to + (rise * 0.1f), to - (rise * 0.1f), to, from, to + (rise * 3), from - (rise / 2)];
+                for (int frame = 1; frame < 60; frame++)
+                {
+                    var combination = new Combination(spline, name, from, to, frame);
+                    // The next value itself, close to it on both sides, far from it either way, and a keyframe added as it is.
+                    float?[] firsts = [to, to - (rise * 0.005f), to + (rise * 0.005f), to + (rise * 2), from, null];
+                    foreach (float? first in firsts)
+                        yield return new LaterEdit(combination, first, seconds);
+                }
+            }
+        }
+    }
+
     private static IEnumerable<(SplineEasing Easing, string Name)> Splines()
     {
         yield return (new SplineEasing(0.42f, 0f, 0.58f, 1f), "easeInOut");
@@ -748,6 +952,22 @@ public class AddedKeyFramesTests
     }
 
     private sealed record Split(KeyFrameAnimation<float> Animation, AddedKeyFrames Added, float Shown, Part[] Parts);
+
+    // A first edit that leaves a keyframe, and what later edits write to it.
+    private sealed record LaterEdit(Combination Combination, float? First, float[] SecondValues)
+    {
+        // The state the first edit leaves, or null when it ends with the keyframe taken out again.
+        public Split? Begin()
+        {
+            Split split = Combination.Begin();
+            if (First is { } first) Commit(split, first, Combination.Time);
+            else split.Added.Clear();
+
+            return split.Animation.KeyFrames.Count == 3 ? split : null;
+        }
+
+        public override string ToString() => $"{Combination}, {(First is { } first ? first.ToString() : "added as it is")}";
+    }
 
     // One part of the animation as a split left it: the easing it gave its end, and the values of its two keyframes then.
     private sealed class Part(KeyFrame<float> start, KeyFrame<float> end)

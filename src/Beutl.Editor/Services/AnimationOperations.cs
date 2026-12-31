@@ -119,8 +119,9 @@ internal static class AnimationOperations
         => s_getEditingValue.MakeGenericMethod(animation.ValueType)
             .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [animation, time, scene, fallbackOwner], null);
 
-    // Writes value to the keyframe an edit made with the playhead at time changes, or to one it adds, which added then
-    // holds. Separated components are written each on its own, and only those that value changes.
+    // Writes value to the keyframe an edit made with the playhead at time changes, or to one it adds. added holds that one, or
+    // what is beside a keyframe that was there, and fits the easings to the value. Separated components are written each on
+    // its own, and only those that value changes.
     internal static void SetEditingValue<T>(
         IPropertyAnimation animation, T value, MediaTime time, AddedKeyFrames added, ILogger logger, Scene? scene,
         EngineObject? fallbackOwner = null)
@@ -140,8 +141,13 @@ internal static class AnimationOperations
         }
 
         IKeyFrame? Pick(IKeyFrameAnimation keyFrames)
-            => FindEditingKeyFrame(keyFrames, time, scene, fallbackOwner)
-               ?? added.Add(keyFrames, time, logger, scene, fallbackOwner);
+        {
+            if (FindEditingKeyFrame(keyFrames, time, scene, fallbackOwner) is not { } keyFrame)
+                return added.Add(keyFrames, time, logger, scene, fallbackOwner);
+
+            added.Hold(keyFrames, keyFrame);
+            return keyFrame;
+        }
     }
 
     // Emits now and after each change of what the animation makes. Adding or removing a keyframe raises no Edited, and

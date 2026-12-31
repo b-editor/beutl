@@ -7,12 +7,12 @@ namespace Beutl.Editor.Services;
 // value far off once the keyframe that was added takes another value.
 internal static class SplitEasingFit
 {
-    // The easing of a part that rose by oldRise when split was made and rises by newRise now, one for each number of the
-    // value. What a control point reaches beyond the values of its two keyframes goes by the old rise over the new one, so
-    // it keeps its distance where the part rises by more than it did. That factor is held within -1 to 1: a part that
-    // rises by less than it did keeps the split's easing, turned over where it goes the other way now. No control point so
-    // lies further outside 0 to 1 than the split left it, and a later edit of the keyframe, which fits nothing again,
-    // finds no larger shares. split itself is the answer where nothing is left to change.
+    // split is what a split left on a part, or what an edit found on one. oldRise is what the part rose by with it, newRise
+    // what it rises by now, one for each number of the value. What a control point reaches beyond the values of its two
+    // keyframes goes by the old rise over the new one, so it keeps its distance where the part rises by more than it did.
+    // That factor is held within -1 to 1: a part that rises by less than it did keeps split, turned over where it goes the
+    // other way now. No control point so lies further outside 0 to 1 than in split, and a later edit of the keyframe finds
+    // no larger shares. split itself is the answer where nothing is left to change.
     public static SplineEasing Fit(SplineEasing split, IReadOnlyList<double> oldRise, IReadOnlyList<double> newRise)
     {
         double along = 0, length = 0;

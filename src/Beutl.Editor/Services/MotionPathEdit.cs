@@ -46,6 +46,8 @@ internal sealed class MotionPathEdit
         Dictionary<MotionPathKey, Vector> steps = moved.ToDictionary(key => key, FindStep);
         _x.Apply(movesX ? steps.ToDictionary(step => step.Key, step => step.Value.X) : []);
         _y.Apply(movesY ? steps.ToDictionary(step => step.Key, step => step.Value.Y) : []);
+        // X and Y can share an easing, as the properties of a joined row do, so what both rise by fits it.
+        AddedKeyFrames.FitEasingsTogether([_x.AddedKeyFrames, _y.AddedKeyFrames]);
 
         // Where one that rests with it is scaled to nothing, any place in the frame is out of its reach. It goes on to rest there.
         Vector FindStep(MotionPathKey key)
@@ -138,8 +140,10 @@ internal sealed class MotionPathEdit
         // With the values that they were added with, which are those of their own times.
         private readonly Dictionary<MotionPathKey, (KeyFrame<float> KeyFrame, float Value)> _added = [];
         private readonly HashSet<MotionPathKey> _written = [];
-        private AddedKeyFrames? _inserted;
         private bool _createdAnimation;
+
+        // The keyframes this adds, and the parts beside those that were there, for Move to fit.
+        public AddedKeyFrames AddedKeyFrames { get; } = new();
 
         public void Apply(Dictionary<MotionPathKey, float> steps)
         {
@@ -156,6 +160,15 @@ internal sealed class MotionPathEdit
                 _written.Remove(key);
             }
 
+            // All of them before the first value, as the points moved together can share a part.
+            if (axis.Animation is { } animation)
+            {
+                foreach (MotionPathKey key in steps.Keys)
+                {
+                    if (read(key) is { } found) AddedKeyFrames.Hold(animation, found);
+                }
+            }
+
             foreach ((MotionPathKey key, float step) in steps)
             {
                 if ((read(key) ?? _added.GetValueOrDefault(key).KeyFrame) is not { } keyFrame) continue;
@@ -167,8 +180,6 @@ internal sealed class MotionPathEdit
                     : _starts[key];
                 if (read(key) is not null) _written.Add(key);
             }
-
-            _inserted?.FitEasings();
         }
 
         public void Remove(MotionPathKey key)
@@ -194,7 +205,6 @@ internal sealed class MotionPathEdit
                 return;
             }
 
-            _inserted = new AddedKeyFrames();
             // Beyond its keyframes the value rests. The points there keep their place, as the new one moves alone.
             (MediaTime first, MediaTime last) = (animation.ToScene(animation.KeyFrames[0].KeyTime.Value), animation.ToScene(animation.KeyFrames[^1].KeyTime.Value));
             IEnumerable<MotionPathKey> resting = path.AllKeys.Where(key => read(key) is null
@@ -202,7 +212,7 @@ internal sealed class MotionPathEdit
             foreach (MotionPathKey key in resting.Union(missing))
             {
                 bool isBeyond = key.Time < first || key.Time > last;
-                if (_inserted.Add(animation, key.Time, logger, scene) is not KeyFrame<float> keyFrame) continue;
+                if (AddedKeyFrames.Add(animation, key.Time, logger, scene) is not KeyFrame<float> keyFrame) continue;
 
                 if (isBeyond && readOther(key) is { } beside) keyFrame.Easing.Value = beside.Easing.Value.Copy();
                 if (missing.Contains(key)) _added.Add(key, (keyFrame, keyFrame.Value.Value));
@@ -236,9 +246,12 @@ internal sealed class MotionPathEdit
                 _createdAnimation = false;
             }
 
+            // Back to what the drag began with first, so that a keyframe added after this splits the easings as they were.
+            foreach (MotionPathKey key in _written) read(key)!.Value.Value = _starts[key];
+            _written.Clear();
             foreach ((KeyFrame<float> keyFrame, float value) in _added.Values) keyFrame.Value.Value = value;
-            _inserted?.RemoveUnchanged();
-            _inserted = null;
+            AddedKeyFrames.FitEasings();
+            AddedKeyFrames.RemoveUnchanged();
             _added.Clear();
         }
     }
