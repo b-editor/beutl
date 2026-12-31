@@ -611,13 +611,14 @@
                 </v:ElementKeyFrameMarks.Styles>
             </v:ElementKeyFrameMarks>
 
-            <!--  The frames that have clicks which pick subjects, over the keyframe marks and clear of the line of the
-                  analysis.  -->
+            <!--  The frames on which subjects were picked and mattes painted over, above the keyframe marks and clear of the line
+                  of the analysis.  -->
             <v:ElementPickMarks x:Name="pickMarks"
                                 Margin="{Binding PickMarksMargin.Value}"
                                 VerticalAlignment="Bottom"
-                                IsVisible="{Binding PickedAt.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                Positions="{Binding PickedAt.Value}" />
+                                IsVisible="{Binding MatteMarks.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Parts="{Binding MatteMarks.Value.Parts}"
+                                Positions="{Binding MatteMarks.Value.Frames}" />
 
             <!--  The element's markers, along its top edge over the name. Like the keyframe marks it spans the border, so a
                   time maps to the same x as on the clip. Only the pins take the pointer.  -->

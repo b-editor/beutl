@@ -171,7 +171,8 @@ internal sealed class BackgroundRemovalFinder(Scene scene, SceneRenderServices s
                 when video.GetOriginal() is VideoSource { HasUri: true, Uri: { IsFile: true } uri }
                      && FindFirst(clip.FilterEffect) is { } removal:
                 Add(found, clip, removal, new BackgroundMatteSubject(
-                    uri.LocalPath, video.LoadedDeinterlace, false, removal.ProjectFolder, removal.Accuracy, removal.KeptPicks),
+                    uri.LocalPath, video.LoadedDeinterlace, false, removal.ProjectFolder, removal.Accuracy, removal.KeptPicks,
+                    removal.PaintedStrokes),
                     video.GetFrameIndex(clip.SourcePosition));
                 break;
 
@@ -179,7 +180,8 @@ internal sealed class BackgroundRemovalFinder(Scene scene, SceneRenderServices s
             case SourceImage.Resource { Source: { IsOffline: false, Picture: null } image } picture
                 when image.GetOriginal() is ImageSource { HasUri: true, Uri: { IsFile: true } uri }
                      && FindFirst(picture.FilterEffect) is { } removal:
-                Add(found, picture, removal, new BackgroundMatteSubject(uri.LocalPath, default, true, removal.ProjectFolder, removal.Accuracy, removal.KeptPicks), 0);
+                Add(found, picture, removal, new BackgroundMatteSubject(uri.LocalPath, default, true, removal.ProjectFolder, removal.Accuracy, removal.KeptPicks,
+                    removal.PaintedStrokes), 0);
                 break;
 
             case DrawableGroup.Resource group:

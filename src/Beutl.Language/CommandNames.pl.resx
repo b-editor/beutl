@@ -143,6 +143,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>Anuluj wybór obiektów</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>Popraw wycięcie</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>Usuń poprawki pędzlem</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>Anuluj pędzel</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Wklej klatkę kluczową</value>
   </data>

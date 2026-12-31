@@ -139,6 +139,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>被写体の選択を取り消し</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>切り抜きを直す</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>ブラシの修正を消す</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>ブラシを取りやめる</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>キーフレームを貼り付け</value>
   </data>
