@@ -124,6 +124,9 @@ internal sealed class ExportNotifier : IDisposable
         }
     }
 
+    // The window that was used last.
+    public void BringToFront() => _bringToFront();
+
     private void OnClicked(SystemNotificationClick click) => Dispatcher.UIThread.Post(() =>
     {
         // One of an earlier start of Beutl has nothing to open any more.

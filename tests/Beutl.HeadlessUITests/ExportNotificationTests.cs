@@ -112,6 +112,11 @@ public sealed class ExportNotificationTests
         second.SetResult();
         await HeadlessTestHelpers.WaitUntilAsync(() => system.Shown.Count > 0, TestLimits.Hang, "Nothing was told.");
         Assert.That(system.Shown.Select(shown => (shown.Title, shown.Body)), Is.EqualTo(new[] { ("2 exports completed", scene) }));
+
+        // The window that it was in can have closed too.
+        harness.Editor.EditorService.ShowInFront = null;
+        await system.ClickAsync(system.Shown[0]);
+        Assert.That(system.BroughtToFront, Is.EqualTo(1));
     }
 
     // The first export fails when there is a failure for it, and the second one waits for the result to be set.
@@ -263,7 +268,7 @@ public sealed class ExportNotificationTests
     {
         public FakeSystem(ExportPanelHarness harness)
         {
-            Notifier = new ExportNotifier(this, Config, () => IsInFront, () => { });
+            Notifier = new ExportNotifier(this, Config, () => IsInFront, () => BroughtToFront++);
             harness.Panel.Notifier = Notifier;
             harness.Editor.EditorService.ShowInFront = _ =>
             {

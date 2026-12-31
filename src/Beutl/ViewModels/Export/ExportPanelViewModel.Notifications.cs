@@ -75,12 +75,13 @@ internal sealed partial class ExportPanelViewModel
     private static string NameOf(OutputProfileItem item)
         => Path.GetFileName(item.Result?.File ?? (item.Context as IOutputDestination)?.DestinationFile) is { Length: > 0 } name ? name : item.Context.Name.Value;
 
-    // The scene can have been closed since, and then there is only Beutl to show.
+    // The scene can have been closed since, or the window that it was in, and then there is only Beutl to show.
     private async void ShowInFront(Action show)
     {
         try
         {
             if (_editor.EditorService.ShowInFront is { } bring) await bring(_isDisposed ? null : Scene);
+            else Notifier?.BringToFront();
             if (!_isDisposed) show();
         }
         catch (Exception ex)
