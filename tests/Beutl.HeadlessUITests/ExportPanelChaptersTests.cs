@@ -52,12 +52,12 @@ public sealed class ExportPanelChaptersTests
         await harness.SelectAsync(ExportPurpose.Mp4);
         var marker = new SceneMarker(MediaTime.Zero, "Intro");
         harness.Scene.Markers.Add(marker);
-        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.Draft.Value!.ChapterMarkers.Value is not null, TimeSpan.FromSeconds(10), "The new marker is no chapter.");
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.Draft.Value!.ChapterMarkers.Value is not null, TestLimits.Hang, "The new marker is no chapter.");
         Assert.That(Rows(harness), Is.EqualTo(new[] { ("0:00", "Intro", true) }));
 
         marker.Name.Value = "Opening";
         marker.Time.Value = MediaTime.FromSeconds(5);
-        await HeadlessTestHelpers.WaitUntilAsync(() => Rows(harness) is [("0:05", "Opening", true)], TimeSpan.FromSeconds(10), "The list has the old marker.");
+        await HeadlessTestHelpers.WaitUntilAsync(() => Rows(harness) is [("0:05", "Opening", true)], TestLimits.Hang, "The list has the old marker.");
     }
 
     [AvaloniaTest]
