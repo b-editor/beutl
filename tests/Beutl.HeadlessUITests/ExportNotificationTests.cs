@@ -1,13 +1,20 @@
 ﻿using System.Collections.Immutable;
 using System.Reactive.Subjects;
 using System.Xml.Linq;
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Beutl.Configuration;
+using Beutl.Controls;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Language;
+using Beutl.Pages.SettingsPages;
 using Beutl.Services.ExportNotifications;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.Export;
+using Beutl.ViewModels.SettingsPages;
 using Reactive.Bindings;
 
 namespace Beutl.HeadlessUITests;
@@ -167,7 +174,8 @@ public sealed class ExportNotificationTests
         Do(() => a.Progress.Value = new OutputProgress(OutputStage.Running, 0.251));
         Do(() => second.OnNext([a, b]));
         Do(window.Dispose);
-        Do(() => first.OnNext([]));
+        // One on another computer that is cut off is not at work any more, which is known on another thread.
+        Do(() => Task.Run(() => first.OnNext([])).Wait());
         Do(() => a.Progress.Value = new OutputProgress(OutputStage.Running, 0.9));
         Assert.That(display.Shown, Is.EqualTo(new double?[] { 0.25, 0.5, 0.25, null }));
 
@@ -176,6 +184,27 @@ public sealed class ExportNotificationTests
             action();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    [AvaloniaTest]
+    public async Task The_settings_say_that_the_system_keeps_the_notifications_back_with_a_link_that_is_in_reach()
+    {
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-settings");
+        using var system = new FakeSystem(harness) { IsTurnedOff = true };
+        var page = new EditorSettingsPage();
+        var window = new Window { Width = 480, Height = 800, Content = page };
+        window.Show();
+        // As the navigation does it.
+        page.DataContext = new EditorSettingsPageViewModel(new GlobalConfiguration(), null, null, null, null, system.Notifier);
+        HeadlessTestHelpers.Settle();
+
+        HyperlinkButton link = page.GetVisualDescendants().OfType<HyperlinkButton>().Single(button => button.Content as string == SettingsStrings.OpenSystemSettings);
+        var row = link.FindAncestorOfType<OptionsDisplayItem>()!;
+        Assert.That(link.IsEffectivelyVisible, Is.True);
+        Assert.That(
+            link.TranslatePoint(new Point(link.Bounds.Width, 0), row)!.Value.X,
+            Is.LessThanOrEqualTo(row.GetVisualDescendants().OfType<ToggleSwitch>().Single().TranslatePoint(default, row)!.Value.X));
+        window.Close();
     }
 
     [Test]
@@ -194,9 +223,15 @@ public sealed class ExportNotificationTests
     {
         public List<double?> Shown { get; } = [];
 
-        public void Show(double ratio) => Shown.Add(ratio);
+        public void Show(double ratio) => Add(ratio);
 
-        public void Clear() => Shown.Add(null);
+        public void Clear() => Add(null);
+
+        private void Add(double? ratio)
+        {
+            Dispatcher.UIThread.VerifyAccess();
+            Shown.Add(ratio);
+        }
     }
 
     private sealed class FakeOutput(double ratio) : IRunningOutput
@@ -226,12 +261,10 @@ public sealed class ExportNotificationTests
 
     private sealed class FakeSystem : ISystemNotifier, IDisposable
     {
-        private readonly ExportNotifier _notifier;
-
         public FakeSystem(ExportPanelHarness harness)
         {
-            _notifier = new ExportNotifier(this, Config, () => IsInFront, () => { });
-            harness.Panel.Notifier = _notifier;
+            Notifier = new ExportNotifier(this, Config, () => IsInFront, () => { });
+            harness.Panel.Notifier = Notifier;
             harness.Editor.EditorService.ShowInFront = _ =>
             {
                 BroughtToFront++;
@@ -241,7 +274,11 @@ public sealed class ExportNotificationTests
 
         public event Action<SystemNotificationClick>? Clicked;
 
+        public ExportNotifier Notifier { get; }
+
         public EditorConfig Config { get; } = new();
+
+        public bool IsTurnedOff { get; set; }
 
         public bool IsInFront { get; set; }
 
@@ -264,7 +301,7 @@ public sealed class ExportNotificationTests
             return Task.CompletedTask;
         }
 
-        public Task<bool> IsTurnedOffAsync() => Task.FromResult(false);
+        public Task<bool> IsTurnedOffAsync() => Task.FromResult(IsTurnedOff);
 
         public Task ShowAsync(SystemNotification notification)
         {
@@ -276,6 +313,6 @@ public sealed class ExportNotificationTests
         {
         }
 
-        public void Dispose() => _notifier.Dispose();
+        public void Dispose() => Notifier.Dispose();
     }
 }

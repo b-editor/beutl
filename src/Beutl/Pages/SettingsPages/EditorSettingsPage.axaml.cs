@@ -50,6 +50,8 @@ public sealed partial class EditorSettingsPage : UserControl
         base.OnDataContextChanged(e);
         _hostedMediaFoldersFor = null;
         LoadHostedMediaFoldersIfNeeded();
+        // A page that is opened for the first time is in the window before it has this.
+        if (_window is not null) UpdateNotifications();
     }
 
     private void LoadHostedMediaFoldersIfNeeded()

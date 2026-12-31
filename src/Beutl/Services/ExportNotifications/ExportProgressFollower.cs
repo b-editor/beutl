@@ -29,7 +29,8 @@ internal sealed class ExportProgressFollower(IExportProgressDisplay display)
     {
         ImmutableArray<IRunningOutput>[] own = [[]];
         _windows.Add(own);
-        IDisposable subscription = outputs.Subscribe(running =>
+        // One on another computer that loses its connection leaves the list on a thread of its own.
+        IDisposable subscription = outputs.ObserveOnUIDispatcher().Subscribe(running =>
         {
             own[0] = running;
             Update();

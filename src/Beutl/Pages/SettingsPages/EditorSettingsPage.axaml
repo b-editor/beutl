@@ -173,9 +173,7 @@
                     <ctrls:OptionsGroupPanel>
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.NotifiesExportEnd_Description}" Header="{x:Static lang:SettingsStrings.NotifiesExportEnd}" local:SettingsSyncRow.Keys="Editor.NotifiesExportEnd">
                             <ctrls:OptionsDisplayItem.DescriptionLine>
-                                <StackPanel IsVisible="{CompiledBinding ShowsNotificationsTurnedOff.Value}"
-                                            Orientation="Horizontal"
-                                            Spacing="8">
+                                <WrapPanel IsVisible="{CompiledBinding ShowsNotificationsTurnedOff.Value}" ItemSpacing="8">
                                     <TextBlock VerticalAlignment="Center"
                                                Foreground="{DynamicResource WarningBrush}"
                                                Text="{x:Static lang:SettingsStrings.NotifiesExportEnd_TurnedOff}"
@@ -185,7 +183,7 @@
                                                      VerticalAlignment="Center"
                                                      Command="{CompiledBinding OpenSystemSettings}"
                                                      Content="{x:Static lang:SettingsStrings.OpenSystemSettings}" />
-                                </StackPanel>
+                                </WrapPanel>
                             </ctrls:OptionsDisplayItem.DescriptionLine>
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"
