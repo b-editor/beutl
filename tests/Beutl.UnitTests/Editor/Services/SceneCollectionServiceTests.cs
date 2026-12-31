@@ -232,6 +232,36 @@ public sealed class SceneCollectionServiceTests
         static CompositionFrame Inside(CompositionFrame frame) => frame.Objects.OfType<SceneDrawable.Resource>().Single().Frame!.Value;
     }
 
+    // The placement shows 1 s to 3 s of the scene, and the line is locked in it.
+    [Test]
+    public void A_locked_element_of_the_scene_is_cut_like_the_others_and_stays_locked()
+    {
+        SceneCollection collected = _service.Collect(Scene, [_line, _name]);
+        collected.Scene.Children[0].IsLocked.Value = true;
+        Element placed = collected.Placed.Single();
+        placed.Length.Value = Seconds(2);
+        ((SceneDrawable)placed.Objects[0]).OffsetPosition.Value = Seconds(1);
+        _harness.History.Commit("Setup");
+
+        IReadOnlyList<Element> expanded = _service.Expand(Scene, placed).Elements;
+
+        Assert.That(expanded.Select(element => (Describe(element), element.IsLocked.Value)),
+            Is.EquivalentTo(new[] { (("線", 2.0, 2.0, 1), true), (("名前", 2.0, 2.0, 2), false) }));
+    }
+
+    // They are linked, but the sound was moved within its placement.
+    [Test]
+    public void A_sound_that_plays_another_part_stays_placed()
+    {
+        Element bell = Add("ベル", new SourceSound(), 3, 3, 4);
+        Element[] placed = [.. _service.Collect(Scene, [_name, bell]).Placed];
+        ((SceneSound)placed[1].Objects[0]).OffsetPosition.Value = Seconds(1);
+        _harness.History.Commit("Setup");
+
+        Assert.That(_service.Expand(Scene, placed[0]).Elements.Select(element => element.Name.Value), Is.EqualTo(new[] { "名前" }));
+        Assert.That(Scene.Children, Does.Contain(placed[1]));
+    }
+
     // An element of older projects has its picture and its sound together.
     [Test]
     public void The_picture_and_the_sound_of_a_placed_scene_each_come_back_as_they_were()

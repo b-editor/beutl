@@ -5,6 +5,7 @@ using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.ViewModels;
 
@@ -33,6 +34,9 @@ public partial class EditViewModel : IProjectScenes
         using (EditorService.SuppressProjectItemActivation())
         {
             Project project = Project;
+            // Undo left it where another scene shows it.
+            if (project.Items.Contains(scene)) return;
+
             try
             {
                 CoreSerializer.StoreToUri(scene, scene.Uri!);
@@ -52,9 +56,17 @@ public partial class EditViewModel : IProjectScenes
         // It has been placed in another scene since.
         if (Project.Items.OfType<Scene>().Any(other => other != scene && Shows(other, scene))) return;
 
-        using IDisposable open = ReserveProjectFiles();
-        ProjectPersistence.RemoveItemAndPersist(Project, scene);
-        DeleteFiles(scene);
+        try
+        {
+            using IDisposable open = ReserveProjectFiles();
+            ProjectPersistence.RemoveItemAndPersist(Project, scene);
+            DeleteFiles(scene);
+        }
+        catch (Exception ex) when (ex is not ProjectStateDivergedException)
+        {
+            // The rest of the undo brings the elements back, which matters more than a scene or a file that is left over.
+            _logger.LogError(ex, "Failed to remove a scene that was made of elements. ({SceneId})", SceneId);
+        }
     }
 
     private static bool Shows(Scene scene, Scene shown)

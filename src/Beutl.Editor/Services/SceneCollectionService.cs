@@ -179,13 +179,15 @@ internal sealed class SceneCollectionService(
     public SceneExpansion Expand(Scene scene, Element element)
     {
         (Scene inner, EngineObject first) = FindPlacement(element)!.Value;
-        // The picture and the sound of it go together.
+        MediaTime offset = ((ITimeMappedSource)first).OffsetPosition.Value;
+        // The picture and the sound of it go together, where they show the same part.
         Element[] placed =
         [
             .. DuplicateHelper.FindWithGroupSiblings(scene, [element.Id.Value])
-                .Where(item => item == element || (item.Range == element.Range && !scene.IsElementLocked(item) && FindPlacement(item)?.Scene == inner)),
+                .Where(item => item == element || (item.Range == element.Range && !scene.IsElementLocked(item)
+                    && FindPlacement(item) is { } other && other.Scene == inner && ((ITimeMappedSource)other.Content).OffsetPosition.Value == offset)),
         ];
-        MediaTime shift = element.Start.Value - inner.FromWindowTime(((ITimeMappedSource)first).OffsetPosition.Value);
+        MediaTime shift = element.Start.Value - inner.FromWindowTime(offset);
         MediaTime end = shift + inner.FromWindowTime(inner.Duration.Value);
         TimeRange shown = TimeRange.FromRange(element.Start.Value, end < element.Range.End ? end : element.Range.End);
         Element? picture = placed.FirstOrDefault(static item => FindPlacement(item)!.Value.Content is not Sound);
@@ -287,8 +289,21 @@ internal sealed class SceneCollectionService(
         return elements;
 
         IReadOnlyList<Element> Split(MediaTime at)
-            => ElementStructureService.SplitCore(
-                scene, [.. elements.Where(element => element.Range.Contains(at) && element.Start.Value != at)], at, decoders, autoAdjustDuration: false);
+        {
+            Element[] crossing =
+            [
+                .. elements.Where(element => element.Range.Contains(at) && element.Start.Value != at
+                    && ElementStructureService.LeavesAFrameOnEachSide(scene, element, at)),
+            ];
+            // One that is locked ends there too, and both parts stay locked.
+            Element[] locked = [.. crossing.Where(static element => element.IsLocked.Value)];
+            foreach (Element element in locked)
+                element.IsLocked.Value = false;
+            IReadOnlyList<Element> parts = ElementStructureService.SplitCore(scene, crossing, at, decoders, autoAdjustDuration: false);
+            foreach ((Element front, Element back) in crossing.Zip(parts).Where(pair => locked.Contains(pair.First)))
+                front.IsLocked.Value = back.IsLocked.Value = true;
+            return parts;
+        }
 
         void Remove(IEnumerable<Element> gone)
         {
