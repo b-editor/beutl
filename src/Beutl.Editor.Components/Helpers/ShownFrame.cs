@@ -12,7 +12,8 @@ internal static class ShownFrame
         => Round(editor, editor.GetRequiredService<IEditorClock>().CurrentTime.Value);
 
     public static IObservable<MediaTime> ObserveShownTime(this IEditorContext editor)
-        => editor.GetRequiredService<IEditorClock>().CurrentTime.Select(time => Round(editor, time));
+        => editor.GetRequiredService<IEditorClock>().CurrentTime
+            .CombineLatest(editor.GetRequiredService<Scene>().FrameRate.GetObservable(), (time, _) => Round(editor, time));
 
     private static MediaTime Round(IEditorContext editor, MediaTime time)
         => time.RoundToFrame(editor.GetRequiredService<Scene>().GetFrameRate(), MidpointRounding.AwayFromZero);

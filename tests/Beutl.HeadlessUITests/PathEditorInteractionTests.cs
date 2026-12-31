@@ -2363,6 +2363,9 @@ public class PathEditorInteractionTests
         editor.Editor.GetRequiredService<IEditorClock>().Seek(new MediaTime((long)(frame.Flicks * position)));
 
         Assert.That(editor.Editor.Player.PathEditor.IsVisible.Value, Is.EqualTo(position > 0.5));
+        // The frame before it is the nearest one then.
+        editor.Editor.Scene.FrameRate.Value = new Rational(120);
+        Assert.That(editor.Editor.Player.PathEditor.IsVisible.Value, Is.False);
         editor.Editor.Player.PathEditor.FigureContext.Value = null;
     }
 
