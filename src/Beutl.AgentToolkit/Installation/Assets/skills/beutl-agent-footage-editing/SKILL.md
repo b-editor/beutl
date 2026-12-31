@@ -54,7 +54,7 @@ Read `references/editing-montage.md` first: what a cut is for, story order, rhyt
 | Switching cameras | Line the cameras up on something all of them recorded, such as a clap (`analyze_audio_rhythm` lists strong onsets in each file), by their `OffsetPosition`. Keep one sound running through, split the pictures at each switch, and leave the chosen camera |
 | Room tone under the cuts | A `SourceSound` with a quiet stretch of the same recording on its own row, across the joins |
 | Holding on a moment | `freeze_frame` puts a still in and moves the rest back, or stops the picture to the end of the shot |
-| Speakers of different loudness | `level_element_volumes` on their sounds: every cut of one recording gets the same change |
+| Speakers of different loudness | `level_element_volumes` on their sounds: every cut of one recording gets the same change. With the cuts of a single recording it brings those to each other instead |
 | The same look or level on other shots | `copy_element_settings` with the `kinds` to take over |
 | Clicks at a join, ducking, levels, denoise | Short `FadeEffect` fades, `DuckingEffect`, `NoiseReductionEffect`, `EqualizerEffect`, `CompressorEffect`; `beutl-agent-sound-design` describes them, and `measure_audio_loudness` gives the levels |
 | Dissolve, dip to black, whip, zoom | The Element's `EnterTransition` and `ExitTransition`, with `CrossDissolveTransition`, `DipToColorTransition`, `WhipPanTransition`, or `ZoomTransition` |

@@ -62,6 +62,7 @@ public sealed partial class TimelineEditTools
                         : VolumeLevels.FindTargets(scene, [ReadElement(scene, referenceElementId)]).FirstOrDefault(targets.Contains)
                           ?? throw ReconcileException.Rejected("The reference must be one of the elements, with a sound.", nameof(referenceElementId));
                     guard = new SceneAnalysisGuard(session, scene, "level_element_volumes", "loudness measurement");
+                    ObservePlacedScenes(guard, scene);
                     // Asked here, as the copy does not know which elements are kept for recovery.
                     return (SceneSnapshot.Create(scene), targets.Select(element => element.Id.Value).ToArray(),
                         targets.Where(scene.IsElementLocked).Select(element => element.Id.Value).ToHashSet(), chosen?.Id.Value);
@@ -129,4 +130,19 @@ public sealed partial class TimelineEditTools
                 guard?.Dispose();
             }
         });
+
+    // An edit of a scene that an element plays changes its sound too, and does not count as one of the scene around it.
+    private static void ObservePlacedScenes(SceneAnalysisGuard guard, Scene scene)
+    {
+        var known = new HashSet<Scene> { scene };
+        var open = new Queue<Scene>(known);
+        while (open.TryDequeue(out Scene? current))
+        {
+            foreach (Scene placed in SceneSnapshot.EnumerateReferenceTargets(current).OfType<Scene>().Where(known.Add))
+            {
+                guard.Observe(placed);
+                open.Enqueue(placed);
+            }
+        }
+    }
 }

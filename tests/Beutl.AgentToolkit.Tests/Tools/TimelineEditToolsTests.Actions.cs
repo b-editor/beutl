@@ -62,6 +62,25 @@ public sealed partial class TimelineEditToolsTests
     }
 
     [Test]
+    public async Task Freeze_frame_names_every_linked_video_that_it_stopped()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element first = AddElement(scene, 1, 4), second = AddElement(scene, 1, 4, layer: 1);
+        first.AddObject(new SourceVideo());
+        second.AddObject(new SourceVideo());
+        scene.Groups.Add([first.Id.Value, second.Id.Value]);
+        using var session = new AgentToolkitTestSession(scene);
+        await using InProcessAgentToolkitServer server = await StartAsync(session);
+
+        // From their start on, both stop as they are, and nothing is created.
+        var stopped = await CallAsync<FreezeFrameResponse>(server.Client, "freeze_frame", ("elementId", Id(second)), ("timeSeconds", 1));
+
+        Assert.That(stopped.IsSuccess, Is.True, stopped.Error?.Message);
+        Assert.That(stopped.Value!.StillElementIds, Is.EqualTo(new[] { Id(second), Id(first) }));
+        Assert.That(stopped.Value.CreatedElementIds, Is.Empty);
+    }
+
+    [Test]
     public async Task Freeze_frame_is_refused_where_nothing_can_stop_or_move()
     {
         Scene scene = TestWorkspace.CreateScene();

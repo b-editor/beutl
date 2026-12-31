@@ -44,7 +44,7 @@ public sealed partial class TimelineEditTools
                     ?? throw new ReconcileException(new ToolError(ErrorCode.ValidationRejected,
                         "A locked element or layer keeps what comes after that moment from moving back.", elementId,
                         "Ask the user to unlock it, or omit durationSeconds to stop the picture without moving anything."))
-                : [service.FreezeToEnd(scene, element, at)];
+                : service.FreezeToEnd(scene, element, at);
             return new FreezeFrameResponse(ElementIds(stills), ElementIds(scene.Children.Where(child => !before.Contains(child))));
         }, cancellationToken);
 }

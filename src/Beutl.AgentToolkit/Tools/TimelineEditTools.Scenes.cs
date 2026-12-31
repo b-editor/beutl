@@ -34,7 +34,7 @@ public sealed partial class TimelineEditTools
         [Description("IDs of the elements to combine, from read_document_summary. At least two of them, counting linked and grouped ones, must be unlocked.")]
         string[] elementIds,
         CancellationToken cancellationToken = default)
-        => EditScene(CommandNames.CollectIntoScene, (scene, history) =>
+        => EditScene(CommandNames.CollectIntoScene, (session, scene, history) =>
         {
             Element[] elements = DuplicateHelper.FindTargets(scene, ReadElements(scene, elementIds).Select(element => element.Id.Value));
             Element[] locked = [.. elements.Where(scene.IsElementLocked)];
@@ -47,7 +47,7 @@ public sealed partial class TimelineEditTools
             SceneCollection collected;
             try
             {
-                collected = CreateSceneCollections(history).Collect(scene, elements);
+                collected = CreateSceneCollections(session, history).Collect(scene, elements);
             }
             catch (InvalidOperationException ex)
             {
@@ -75,14 +75,14 @@ public sealed partial class TimelineEditTools
         [Description("ID of the element that shows or plays a scene, from read_document_summary.")]
         string elementId,
         CancellationToken cancellationToken = default)
-        => EditScene(CommandNames.ExpandScene, (scene, history) =>
+        => EditScene(CommandNames.ExpandScene, (session, scene, history) =>
         {
             Element element = ReadElement(scene, elementId);
             if (scene.IsElementLocked(element)) throw LockedEdit(scene, element);
             if (!SceneCollectionService.CanExpand(scene, element))
                 throw ReconcileException.Rejected("The element shows no scene, or one without elements.", nameof(elementId));
 
-            SceneExpansion expanded = CreateSceneCollections(history).Expand(scene, element);
+            SceneExpansion expanded = CreateSceneCollections(session, history).Expand(scene, element);
             return new ExpandSceneResponse(ElementIds(expanded.Elements))
             {
                 Warnings = expanded.HasLostSettings
@@ -94,8 +94,8 @@ public sealed partial class TimelineEditTools
             };
         }, cancellationToken);
 
-    private SceneCollectionService CreateSceneCollections(HistoryManager history)
-        => new(history, configuration.EditorConfig, decoders, sessions.RequireSession() switch
+    private SceneCollectionService CreateSceneCollections(IEditingSession session, HistoryManager history)
+        => new(history, configuration.EditorConfig, decoders, session switch
         {
             LiveEditingSession { ProjectScenes: { } live } => live,
             FileEditingSession file => new FileProjectScenes(file),

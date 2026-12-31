@@ -186,17 +186,26 @@ public sealed partial class TimelineEditTools(
     // For an edit that either changes the scene or is refused, with a response of its own.
     private ValueTask<ToolResult<T>> EditScene<T>(
         string commandName, Func<Scene, HistoryManager, T> edit, CancellationToken cancellationToken)
-        => ExecuteAsync(() => MutateSceneAsync(sessions.RequireSession(), (scene, history) =>
+        => EditScene(commandName, (_, scene, history) => edit(scene, history), cancellationToken);
+
+    // The session is the one that the scene belongs to, also when another project is opened meanwhile.
+    private ValueTask<ToolResult<T>> EditScene<T>(
+        string commandName, Func<IEditingSession, Scene, HistoryManager, T> edit, CancellationToken cancellationToken)
+        => ExecuteAsync(() =>
         {
-            T response = default!;
-            history.ExecuteInTransaction(() =>
+            IEditingSession session = sessions.RequireSession();
+            return MutateSceneAsync(session, (scene, history) =>
             {
-                Action? validate = scene.HasTransitions ? CaptureLockedTransitionValidation(scene) : null;
-                response = edit(scene, history);
-                validate?.Invoke();
-            }, commandName, cancellationToken: cancellationToken);
-            return (true, response);
-        }, cancellationToken));
+                T response = default!;
+                history.ExecuteInTransaction(() =>
+                {
+                    Action? validate = scene.HasTransitions ? CaptureLockedTransitionValidation(scene) : null;
+                    response = edit(session, scene, history);
+                    validate?.Invoke();
+                }, commandName, cancellationToken: cancellationToken);
+                return (true, response);
+            }, cancellationToken);
+        });
 
     private static Element ReadElement(Scene scene, string elementId)
     {

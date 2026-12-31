@@ -84,8 +84,9 @@ internal sealed class FreezeFrameService(HistoryManager history, EditorConfig co
         return stills;
     }
 
-    // Stops the picture up to the end of the element. The sound goes on, and nothing gets longer. Gives what stands still.
-    public Element FreezeToEnd(Scene scene, Element element, MediaTime at)
+    // Stops the picture up to the end of the element, and those of the videos linked with it. The sound goes on, and nothing gets longer.
+    // Gives what stands still, that of the element first.
+    public IReadOnlyList<Element> FreezeToEnd(Scene scene, Element element, MediaTime at)
     {
         Element[] stopping =
         [
@@ -108,7 +109,7 @@ internal sealed class FreezeFrameService(HistoryManager history, EditorConfig co
             scene.Groups.RemoveAt(index);
             scene.Groups.Insert(index, group.Union(added));
         }, CommandNames.FreezeToEnd);
-        return stills[0];
+        return stills;
     }
 
     // What of the elements goes on from that time, in the same order. One that starts there is left whole.
