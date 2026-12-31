@@ -764,6 +764,54 @@ public sealed class PreviewMotionPathTests
         Assert.That(Values(translate.Y).Count(value => Math.Abs(value - 20) < 1), Is.EqualTo(1));
     }
 
+    // X has keyframes at 0, 1, 3 and 4 s and Y at 0, 1, 2 and 4 s, and the object rests from 1 to 2 s. A drag of the point at
+    // 1 s takes the one at 2 s along and gives it a keyframe of X. Alt pressed on the way leaves the pressed point alone to
+    // move: the other one goes back, without that keyframe.
+    [AvaloniaTest]
+    public async Task Alt_pressed_in_a_drag_takes_back_what_it_did_to_the_other_point_resting_there()
+    {
+        using PreviewEditingHost host = await OpenAsync(
+            () => Moving(Box(), [(0, -400), (1, 0), (3, 0), (4, 400)], [(0, 100), (1, -40), (2, -40), (4, -200)]));
+        TranslateTransform translate = TranslateOf(host);
+        host.History.Commit("test setup");
+        int steps = host.History.UndoCount;
+        Point start = At(host, 1);
+        host.Window.MouseMove(host.ToWindow(start));
+        host.Window.MouseDown(host.ToWindow(start), MouseButton.Left);
+        host.Window.MouseMove(host.ToWindow(start + new Vector(50, 60)), RawInputModifiers.LeftMouseButton);
+        await host.RenderAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Times(translate.X), Is.EqualTo(new[] { 0.0, 1, 2, 3, 4 }));
+            Assert.That(Values(translate.X), Is.EqualTo(new[] { -400f, 50, 50, 0, 400 }).Within(1));
+            Assert.That(Values(translate.Y), Is.EqualTo(new[] { 100f, 20, 20, -200 }).Within(1));
+        });
+
+        Point to = start + new Vector(70, 60);
+        host.Window.MouseMove(host.ToWindow(to), RawInputModifiers.LeftMouseButton | RawInputModifiers.Alt);
+        await host.RenderAsync();
+        host.Window.MouseUp(host.ToWindow(to), MouseButton.Left, RawInputModifiers.Alt);
+        await host.RenderAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Times(translate.X), Is.EqualTo(new[] { 0.0, 1, 3, 4 }));
+            Assert.That(Values(translate.X), Is.EqualTo(new[] { -400f, 70, 0, 400 }).Within(1));
+            Assert.That(Values(translate.Y), Is.EqualTo(new[] { 100f, 20, -40, -200 }).Within(1));
+            Assert.That(translate.X.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.Easing.Value),
+                Is.All.InstanceOf<LinearEasing>());
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps + 1));
+        });
+
+        host.History.Undo();
+        await host.RenderAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Times(translate.X), Is.EqualTo(new[] { 0.0, 1, 3, 4 }));
+            Assert.That(Values(translate.X), Is.EqualTo(new[] { -400f, 0, 0, 400 }));
+            Assert.That(Values(translate.Y), Is.EqualTo(new[] { 100f, -40, -40, -200 }));
+        });
+    }
+
     [AvaloniaTest]
     public async Task A_keyframe_that_rests_where_the_object_is_scaled_to_nothing_moves_with_the_other_one()
     {

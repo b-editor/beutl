@@ -1137,8 +1137,12 @@ public class PathEditorInteractionTests
         Assert.That(middle, Is.LessThan(distance));
     }
 
+    // The playhead, at 1 s, is between the two keyframes of the opposite handle, before both or after both.
     [AvaloniaTest]
-    public async Task Mirrored_handle_drag_limits_overshoot_between_the_keyframes_it_moves_apart()
+    [TestCase(0d, 2d)]
+    [TestCase(2d, 4d)]
+    [TestCase(0d, 0.5d)]
+    public async Task Mirrored_handle_drag_limits_overshoot_of_the_keyframes_it_moves_apart(double first, double last)
     {
         using var editor = await Fixture.Create();
         editor.Key(Key.B);
@@ -1147,10 +1151,10 @@ public class PathEditorInteractionTests
         var incoming = (CubicBezierSegment)editor.Figure.Segments[1];
         var outgoing = (CubicBezierSegment)editor.Figure.Segments[2];
         BtlPoint home = outgoing.ControlPoint1.Value;
-        var start = new KeyFrame<BtlPoint> { Value = { Value = home } };
+        var start = new KeyFrame<BtlPoint> { KeyTime = { Value = MediaTime.FromSeconds(first) }, Value = { Value = home } };
         var end = new KeyFrame<BtlPoint>
         {
-            KeyTime = { Value = MediaTime.FromSeconds(2) },
+            KeyTime = { Value = MediaTime.FromSeconds(last) },
             Value = { Value = home },
             Easing = { Value = new SplineEasing(0.3f, 85, 0.6f, 1) },
         };
@@ -1173,7 +1177,11 @@ public class PathEditorInteractionTests
         float low = Math.Min(start.Value.Value.Y, end.Value.Value.Y);
         float high = Math.Max(start.Value.Value.Y, end.Value.Value.Y);
         Assert.That(high - low, Is.Positive);
-        float[] samples = [.. Enumerable.Range(0, 201).Select(i => animation.Interpolate(MediaTime.FromSeconds(i / 100d)).Y)];
+        // A keyframe that the playhead is not beside keeps its value.
+        if (first > 1) Assert.That(end.Value.Value, Is.EqualTo(home));
+        if (last < 1) Assert.That(start.Value.Value, Is.EqualTo(home));
+        float[] samples = [.. Enumerable.Range(0, 201)
+            .Select(i => animation.Interpolate(MediaTime.FromSeconds(first + ((last - first) * i / 200))).Y)];
         TestContext.Out.WriteLine($"Keyframes {low}..{high}, samples {samples.Min()}..{samples.Max()}");
         Assert.That(samples, Is.All.InRange(low - 0.01f, high + 0.01f));
     }

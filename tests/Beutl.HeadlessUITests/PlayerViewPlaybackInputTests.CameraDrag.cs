@@ -7,6 +7,8 @@ using Avalonia.Input;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Services;
+using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics3D;
@@ -120,6 +122,64 @@ public partial class PlayerViewPlaybackInputTests
             editor.HistoryManager.Undo();
             Assert.That(middle.Easing.Value, Is.SameAs(original));
             Assert.That(middle.Value.Value, Is.EqualTo(home));
+        }
+        finally
+        {
+            CameraWheelEdit.Pause = pause;
+            window.Close();
+        }
+    }
+
+    // A dolly moves the camera's position and target together. While the link of one of them leads nowhere, it moves the
+    // other as before and leaves that one as it was.
+    [AvaloniaTest]
+    public async Task Wheel_dolly_leaves_the_end_of_a_camera_whose_link_leads_nowhere()
+    {
+        EditViewModel editor = await OpenEditor();
+        Scene3D scene = await Add3DScene(editor);
+        var camera = scene.Camera.Value!;
+        // A link that leads nowhere gives the origin, so the camera looks at a point away from it: with either end there, the
+        // two are still apart and the dolly has a direction.
+        camera.Target.Value = new Vector3(0, 0, 500);
+        editor.HistoryManager.Commit("setup");
+        editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        TimeSpan pause = CameraWheelEdit.Pause;
+        try
+        {
+            await PreparePreview(view, window);
+            editor.Player.IsMoveMode.Value = false;
+            editor.Player.IsCameraMode.Value = true;
+            Point point = PreviewCenter(view, window);
+            // Only the undo below ends the entry of a step.
+            CameraWheelEdit.Pause = TimeSpan.FromHours(1);
+
+            foreach ((IExpressionProperty<Vector3> linked, IExpressionProperty<Vector3> other) in
+                     new[] { (camera.Position, camera.Target), (camera.Target, camera.Position) })
+            {
+                Vector3 linkedStart = linked.Value, otherStart = other.Value;
+                window.MouseWheel(point, new Vector(0, 1));
+                Vector3 dolly = other.Value - otherStart;
+                Assert.That(dolly.Length(), Is.Positive);
+                editor.HistoryManager.Undo();
+
+                linked.Expression = Expression.CreateReference<Vector3>(Guid.NewGuid(), "Position");
+                string link = linked.Expression.ExpressionString;
+                editor.HistoryManager.Commit("link");
+                window.MouseWheel(point, new Vector(0, 1));
+                Assert.Multiple(() =>
+                {
+                    Assert.That(other.Value - otherStart, Is.EqualTo(dolly));
+                    Assert.That(linked.Value, Is.EqualTo(linkedStart));
+                    Assert.That(linked.Expression?.ExpressionString, Is.EqualTo(link));
+                });
+
+                editor.HistoryManager.Undo();
+                Assert.That(other.Value, Is.EqualTo(otherStart));
+                editor.HistoryManager.Undo();
+                Assert.That(linked.Expression, Is.Null);
+            }
         }
         finally
         {

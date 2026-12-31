@@ -311,6 +311,71 @@ public class AddedKeyFramesTests
         Assert.That(refitted, Is.GreaterThan(1000));
     }
 
+    // A drag holds what is beside the keyframes it moves, wherever the playhead is: before the first keyframe, on one, between
+    // two or after the last. No control point there reaches further past its keyframes than it did, and a part whose two
+    // keyframes move together, or neither of them, keeps its easing.
+    [Test]
+    public void ADrag_HoldsWhatIsBesideThePairWhereverThePlayheadIs()
+    {
+        SplineEasing[] splines = [new(0.3f, 85, 0.6f, 1), new(0.3f, -84, 0.6f, 1), new(0.2f, 1, 0.7f, -50)];
+        foreach (SplineEasing spline in splines)
+        {
+            foreach (float delta in new[] { 25f, -25f })
+            {
+                // Keyframes on frames 30, 60, 90 and 120: the playhead before them, on each, between each two and after them.
+                foreach (int frame in new[] { 0, 30, 45, 60, 75, 90, 105, 120, 150 })
+                {
+                    CheckDrag($"{Format(spline)}, delta {delta}, frame {frame}", spline, delta, frame);
+                }
+            }
+        }
+    }
+
+    private static void CheckDrag(string combination, SplineEasing spline, float delta, int frame)
+    {
+        var animation = new KeyFrameAnimation<float>();
+        for (int i = 0; i < 4; i++)
+        {
+            animation.KeyFrames.Add(new KeyFrame<float>
+            {
+                KeyTime = { Value = Frame(30 * (i + 1)) },
+                Value = { Value = 10 * i },
+                Easing = { Value = (SplineEasing)spline.Copy() },
+            });
+        }
+
+        KeyFrame<float>[] keys = [.. animation.KeyFrames.Cast<KeyFrame<float>>()];
+        Part[] parts = [.. Enumerable.Range(1, 3).Select(i => new Part(keys[i - 1], keys[i]))];
+        double[] reaches = [.. parts.Select(part => Reach(part.Easing, part.From, part.To))];
+
+        // One drag holds what it moves in all of its animations, among them one whose keyframes were all removed.
+        var added = new AddedKeyFrames();
+        var empty = new KeyFrameAnimation<float>();
+        (KeyFrame<float>? previous, KeyFrame<float>? next) = AnimationOperations.FindKeyFramePair(empty, Frame(frame), s_rate);
+        added.HoldForDelta(empty, previous, next);
+        (previous, next) = AnimationOperations.FindKeyFramePair(animation, Frame(frame), s_rate);
+        added.HoldForDelta(animation, previous, next);
+
+        (float startPrevious, float startNext) = KeyFrameDeltaHelper.CaptureStartValues(previous, next, 0f);
+        Assert.That(KeyFrameDeltaHelper.ApplyDelta(previous, next, startPrevious, startNext, delta), Is.True, combination);
+        added.FitEasings();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(empty.KeyFrames, Is.Empty, combination);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                Part part = parts[i];
+                string name = $"{combination}, part {i}: {Format(part.EasingNow)}";
+                bool startMoved = ReferenceEquals(part.Start, previous) || ReferenceEquals(part.Start, next);
+                bool endMoved = ReferenceEquals(part.End, previous) || ReferenceEquals(part.End, next);
+                Assert.That(ReferenceEquals(part.EasingNow, part.Easing), Is.EqualTo(startMoved == endMoved), name);
+                Assert.That(Reach(part.EasingNow, part.Start.Value.Value, part.End.Value.Value),
+                    Is.LessThanOrEqualTo(reaches[i] + Tolerance), name);
+            }
+        });
+    }
+
     // A second edit goes by the shares that the first one left, fitted again where they are far outside 0 to 1.
     [Test]
     public void ASecondEditOfTheKeyFrame_GoesNoFurtherBeyondItsKeyframesThanTheSplitsSharesAllow()
