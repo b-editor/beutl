@@ -298,7 +298,8 @@ internal sealed partial class ExportPanelViewModel
         (bool exists, long? free) = await Task.Run(
             () => (File.Exists(file), GetFreeSpace(Path.GetDirectoryName(file))), cancellationToken);
         IReadOnlyList<string> missing = check.Missing;
-        _lacksMedia = missing.Count > 0;
+        // A loudness measured without a file of the sound would be of another mix.
+        _lacksMedia = missing.Count > 0 || check.Unopenable.Count > 0;
         if (missing.Count > 0)
         {
             notices.Add(new ExportNoticeViewModel(

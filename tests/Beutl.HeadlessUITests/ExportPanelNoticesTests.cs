@@ -804,6 +804,26 @@ public sealed class ExportPanelNoticesTests
         }
     }
 
+    // A loudness measured without the sound would be of another mix, as with a file that is missing.
+    [AvaloniaTest]
+    public async Task A_sound_that_cannot_be_opened_hides_the_loudness_of_the_scene()
+    {
+        TestShell.EnsureDecoder<WaveDecoderInfo>();
+        using ExportPanelHarness harness = await ExportPanelHarness.OpenAsync("notice-unopenable-loudness", seconds: 2, filled: 0);
+        string good = harness.PathOf("good.wav");
+        WriteWave(good);
+        await AddSourcesAndSettleAsync(harness, [good], video: false);
+        ExportLoudnessViewModel loudness = harness.Panel.Choices.Single(choice => choice.Name == ExportStrings.Loudness).Loudness!;
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.Measuring.IsCompleted && loudness.IsVisible.Value, TestLimits.Hang);
+
+        await AddSoundAsync(harness, WriteSound(harness, "bad.wav", "not a sound"), layer: 1);
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => harness.Notices.Contains(string.Format(ExportStrings.UnopenableMedia, "bad.wav")), TestLimits.Hang);
+        await harness.SettleAsync();
+
+        Assert.That(loudness.IsVisible.Value, Is.False, "The loudness of a mix without the sound was shown.");
+    }
+
     [AvaloniaTest]
     public async Task Disabling_a_hanging_sound_allows_a_new_sound_to_export()
     {
@@ -837,7 +857,8 @@ public sealed class ExportPanelNoticesTests
 
             first.Elements[0].IsEnabled.Value = false;
             second.Elements[0].IsEnabled.Value = true;
-            await HeadlessTestHelpers.WaitUntilAsync(() => gate.OpenCount == 2, TestLimits.Hang);
+            // Once the check is done, the panel measures the loudness of the new sound, which opens it again.
+            await HeadlessTestHelpers.WaitUntilAsync(() => gate.OpenCount >= 2, TestLimits.Hang);
             await harness.SettleAsync();
             Assert.That(harness.Panel.CanExport.Value, Is.True);
             Assert.That(harness.Notices, Is.Empty);
