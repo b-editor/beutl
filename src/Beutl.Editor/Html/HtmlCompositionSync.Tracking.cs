@@ -316,6 +316,9 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>Where a cut has ended a clip, and where the clip ended before it, by the id of the clip. Undo takes the cut back.</summary>
         public HashSet<(string ClipId, MediaTime Cut, MediaTime End)> Cuts { get; } = [];
 
+        /// <summary>The ones that undo has taken back, which are forgotten once the file is written.</summary>
+        public HashSet<(string ClipId, MediaTime Cut, MediaTime End)> UndoneCuts { get; } = [];
+
         /// <summary>The variables whose values were changed since the file was written, in the order they were changed.</summary>
         public List<DirtyVariable> DirtyVariables { get; } = [];
 

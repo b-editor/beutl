@@ -229,6 +229,8 @@ internal sealed partial class HtmlCompositionSync
             placement.DirtyVariables.RemoveAll(d => Array.IndexOf(variables, d) >= 0);
             placement.HasChangedElements = false;
             placement.Undone.Clear();
+            placement.Cuts.ExceptWith(placement.UndoneCuts);
+            placement.UndoneCuts.Clear();
         }
 
         // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
@@ -411,12 +413,13 @@ internal sealed partial class HtmlCompositionSync
         {
             if (plan.Elements.FirstOrDefault(p => p.ClipId == edit.ClipId && p.Role == HtmlElementRole.Clip) is not { } planned) continue;
 
-            TimeRange front = primaries[edit.ClipId].Element.Range;
+            HtmlCompositionElements.TiedElement primary = primaries[edit.ClipId];
+            TimeRange front = primary.Element.Range;
             MediaTime end = planned.Start + planned.Length;
             // The pieces play up to where the clip ended, which a copy that a person has put there does not.
             MediaTime reached = front.End;
             while (reached < end
-                && tied.FirstOrDefault(t => t.ClipId == edit.ClipId && t.Content != HtmlElementContent.Sound
+                && tied.FirstOrDefault(t => t.ClipId == edit.ClipId && t.Content == primary.Content
                     && SameTime(t.Element.Start.Value, reached) && t.Element.Range.End > reached) is { } piece)
             {
                 reached = piece.Element.Range.End;
@@ -424,7 +427,9 @@ internal sealed partial class HtmlCompositionSync
 
             bool isCut = front.End < end && SameTime(reached, end);
             if (isCut) placement.Cuts.Add((edit.ClipId, front.End, end));
-            else if (placement.Cuts.RemoveWhere(cut => cut.ClipId == edit.ClipId && SameTime(cut.Cut, end) && SameTime(cut.End, front.End)) == 0) continue;
+            else if (placement.Cuts.Where(cut => cut.ClipId == edit.ClipId && SameTime(cut.Cut, end) && SameTime(cut.End, front.End)).ToArray() is { Length: > 0 } undone)
+                placement.UndoneCuts.UnionWith(undone);
+            else continue;
 
             foreach (HtmlClipInfo follower in plan.Composition.Clips.Where(clip => clip.ReferenceId == edit.ClipId))
             {
