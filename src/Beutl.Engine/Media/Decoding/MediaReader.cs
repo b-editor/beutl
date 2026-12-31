@@ -22,6 +22,9 @@ public abstract class MediaReader : IDisposable
 
     public abstract bool HasAudio { get; }
 
+    // Whether the file has an audio stream, including one whose decoder could not be created (HasAudio is then false).
+    internal virtual bool HasAudioStream => HasAudio;
+
     public virtual ProxyResolution? ProxyResolution => null;
 
     public static MediaReader Open(string file, DecoderRegistry decoders)

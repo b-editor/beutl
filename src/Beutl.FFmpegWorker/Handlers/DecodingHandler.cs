@@ -93,6 +93,7 @@ internal sealed partial class DecodingHandler : IDisposable
             ReaderId = id,
             HasVideo = reader.HasVideo,
             HasAudio = reader.HasAudio,
+            HasAudioStream = reader.HasAudioStream,
             VideoSharedMemoryName = videoShmName,
             AudioSharedMemoryName = state.AudioBuffer?.Name,
             AudioBufferSize = state.AudioBuffer?.Capacity ?? 0,
