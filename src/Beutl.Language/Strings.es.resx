@@ -5137,6 +5137,18 @@ cuando el registro del historial está activado.</value>
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>Estas palabras no se pueden restaurar aquí. Use Deshacer en su lugar.</value>
   </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Añadir subtítulos</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Añade un texto por cada frase. Si después elimina o corrige palabras, los subtítulos cambian con ellas.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Plantilla de subtítulos</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Capas que se transcriben</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

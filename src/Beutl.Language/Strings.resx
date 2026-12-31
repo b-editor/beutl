@@ -5137,6 +5137,18 @@ when history recording is enabled.</value>
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>These words cannot be put back here. Use Undo instead.</value>
   </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Add Subtitles</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Adds a text for each sentence. When you delete or correct words later, the subtitles change with them.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Subtitle Template</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Layers to Transcribe</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

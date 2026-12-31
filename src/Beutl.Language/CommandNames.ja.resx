@@ -301,6 +301,12 @@
   <data name="TranscribeAgain" xml:space="preserve">
     <value>文字起こしをやり直す</value>
   </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>字幕を追加</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>字幕のテンプレートを変更</value>
+  </data>
   <data name="CutWords" xml:space="preserve">
     <value>言葉を削除</value>
   </data>

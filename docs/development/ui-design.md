@@ -181,7 +181,9 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - Words are selected as in a text: with a click, by dragging, with Shift, and with the arrow keys. A click also moves the playhead there. **Delete** cuts them out of the picture and the sound that are linked, and what comes later moves up on every layer.
 - What was cut stays in the text, struck through, and comes back alone with **Restore**. The menu of the bar hides it.
 - Filler words have a dotted line below them, and a long silence is a small fill with its length. The buttons of the bar select all of a kind, and a click on one of them leaves it out.
-- The foot has what can be done with the selection. Without one it shows how long the speech is, or how far the transcription is.
+- The foot has what can be done with the selection. Without one it shows how long the speech is, or how far the transcription is, and **Add Subtitles**, in the accent color while there are words without a subtitle, and then **Subtitle Template**.
+- Subtitles follow the words that they were made from (`TranscriptSubtitles`): a cut or a correction changes their text and their time, one without words goes, and comes back with them. One that is locked, or whose text or length was changed by hand, stays as it is. Its place and its look do not count.
+- Music can have words too. **Layers to Transcribe** in the menu of the bar chooses the layers that are listened to, and the menu of an element starts with its layer alone.
 
 ## The property panel
 

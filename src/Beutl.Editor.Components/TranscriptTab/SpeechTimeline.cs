@@ -99,9 +99,13 @@ internal sealed record SpeechTimeline(
         return all;
     }
 
-    public static SpeechTimeline Create(Scene scene, Func<string, Transcript?> find)
+    // The layers that have sound from a file.
+    public static int[] FindLayers(Scene scene) => [.. FindClips(scene).Select(static clip => clip.Element.ZIndex.Value).Distinct().Order()];
+
+    // Of all layers, or only of some.
+    public static SpeechTimeline Create(Scene scene, Func<string, Transcript?> find, IReadOnlySet<int>? layers = null)
     {
-        List<SpeechClip> clips = [.. FindClips(scene).OrderBy(static clip => clip.SceneStart).ThenBy(static clip => clip.Element.ZIndex.Value)];
+        List<SpeechClip> clips = [.. FindClips(scene).Where(clip => layers?.Contains(clip.Element.ZIndex.Value) != false).OrderBy(static clip => clip.SceneStart).ThenBy(static clip => clip.Element.ZIndex.Value)];
         var transcripts = new Dictionary<string, Transcript>();
         var missing = new List<TranscriptionRequest>();
         var items = new List<TranscriptItem>();
@@ -206,7 +210,7 @@ internal sealed record SpeechTimeline(
         void AddSilence(double end)
         {
             // What was cut out of a silence is shorter than it was, and cuts are on frames.
-            double shown = cut != null && !hasWords ? ShownSilence - 2 * Breath * clip.Speed - 0.05 : ShownSilence;
+            double shown = cut != null && !hasWords ? Math.Max(0.1, ShownSilence - 2 * Breath * clip.Speed - 0.05) : ShownSilence;
             if (isKnown && end - at >= shown)
                 items.Add(new TranscriptItem(clip, at, end) { Cut = cut });
         }

@@ -5136,6 +5136,18 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>Diese Wörter können hier nicht wiederhergestellt werden. Verwenden Sie stattdessen „Rückgängig“.</value>
   </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Untertitel hinzufügen</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Fügt für jeden Satz einen Text hinzu. Wenn Sie später Wörter löschen oder korrigieren, ändern sich die Untertitel mit.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Untertitelvorlage</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Zu transkribierende Ebenen</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

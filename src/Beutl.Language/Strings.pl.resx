@@ -5136,6 +5136,18 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>Tych słów nie można tu przywrócić. Użyj zamiast tego polecenia Cofnij.</value>
   </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Dodaj napisy</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Dodaje tekst dla każdego zdania. Gdy później usuniesz lub poprawisz słowa, napisy zmienią się razem z nimi.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Szablon napisów</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Warstwy do transkrypcji</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

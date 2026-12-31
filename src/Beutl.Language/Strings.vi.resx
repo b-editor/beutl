@@ -5136,6 +5136,18 @@ khi bật ghi lịch sử.</value>
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>Không thể khôi phục các từ này tại đây. Hãy dùng Hoàn tác.</value>
   </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Thêm phụ đề</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Thêm một văn bản cho mỗi câu. Khi bạn xóa hoặc sửa từ sau đó, phụ đề cũng thay đổi theo.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Mẫu phụ đề</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Lớp cần chép lời</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} giây</value>
   </data>

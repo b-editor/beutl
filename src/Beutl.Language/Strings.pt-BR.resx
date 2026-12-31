@@ -5136,6 +5136,18 @@ quando o registro do histórico está ativado.</value>
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>Estas palavras não podem ser restauradas aqui. Use Desfazer.</value>
   </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Adicionar legendas</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Adiciona um texto para cada frase. Se você excluir ou corrigir palavras depois, as legendas mudam junto.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Modelo de legenda</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Camadas a transcrever</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

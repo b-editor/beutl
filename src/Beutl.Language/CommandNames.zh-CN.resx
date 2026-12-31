@@ -305,6 +305,12 @@
   <data name="TranscribeAgain" xml:space="preserve">
     <value>重新转录</value>
   </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>添加字幕</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>更改字幕模板</value>
+  </data>
   <data name="CutWords" xml:space="preserve">
     <value>删除词语</value>
   </data>

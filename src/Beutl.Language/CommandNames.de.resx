@@ -305,6 +305,12 @@
   <data name="TranscribeAgain" xml:space="preserve">
     <value>Erneut transkribieren</value>
   </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>Untertitel hinzufügen</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>Untertitelvorlage ändern</value>
+  </data>
   <data name="CutWords" xml:space="preserve">
     <value>Wörter löschen</value>
   </data>

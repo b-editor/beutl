@@ -305,6 +305,12 @@
   <data name="TranscribeAgain" xml:space="preserve">
     <value>Trascrivi di nuovo</value>
   </data>
+  <data name="AddSubtitles" xml:space="preserve">
+    <value>Aggiungi sottotitoli</value>
+  </data>
+  <data name="ChangeSubtitles" xml:space="preserve">
+    <value>Cambia modello di sottotitoli</value>
+  </data>
   <data name="CutWords" xml:space="preserve">
     <value>Elimina parole</value>
   </data>
