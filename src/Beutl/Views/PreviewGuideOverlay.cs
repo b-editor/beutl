@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Controls;
+using Beutl.Editor.Components.PreviewSettingsTab.Models;
 using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,8 @@ internal sealed partial class PreviewGuideOverlay : Control
     private const double LineThickness = 1.0;
     private const double HaloThickness = 3.0;
     private const double HaloOpacity = 0.6;
+    // What an app covers stays recognizable under it.
+    private const double CoveredOpacity = 0.7;
     private const double LabelSize = 11.0;
     private const double LabelPadding = 4.0;
     private const double LabelChipMargin = 3.0;
@@ -133,9 +136,32 @@ internal sealed partial class PreviewGuideOverlay : Control
         double zoom = Zoom;
         double unit = zoom > 0 && double.IsFinite(zoom) ? 1 / zoom : 1;
 
+        IReadOnlyList<IReadOnlyList<Point>> appAreas = layout.GetAppAreaOutlines();
+        if (appAreas.Count > 0)
+        {
+            // Beneath the other guides, which it must not dim.
+            var covered = new StreamGeometry();
+            using (StreamGeometryContext ctx = covered.Open())
+            {
+                ctx.SetFillRule(FillRule.EvenOdd);
+                AddOutline(ctx, [new Point(0, 0), new Point(size.Width, 0), new Point(size.Width, size.Height), new Point(0, size.Height)], true);
+                foreach (IReadOnlyList<Point> outline in appAreas)
+                {
+                    AddOutline(ctx, outline, true);
+                }
+            }
+
+            context.DrawGeometry(new ImmutableSolidColorBrush(Colors.Black, CoveredOpacity * _opacity), null, covered);
+        }
+
         var solid = new StreamGeometry();
         using (StreamGeometryContext ctx = solid.Open())
         {
+            foreach (IReadOnlyList<Point> outline in appAreas)
+            {
+                AddOutline(ctx, outline, false);
+            }
+
             foreach (Rect area in layout.Areas)
             {
                 ctx.BeginFigure(area.TopLeft, false);
@@ -159,6 +185,13 @@ internal sealed partial class PreviewGuideOverlay : Control
         // Only the sides inside the frame: the others lie on its edges.
         var dashed = new StreamGeometry();
         var labels = new List<(Point Origin, FormattedText Text)>();
+        if (layout.AppBands.Count > 0)
+        {
+            var text = new FormattedText(
+                layout.AppNames, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, s_labelTypeface, LabelSize * unit, brush);
+            labels.Add((layout.AppBands[0].TopLeft + new Point(LabelPadding * unit + LabelChipMargin * unit, LabelPadding * unit), text));
+        }
+
         int stacked = 0;
         using (StreamGeometryContext ctx = dashed.Open())
         {
@@ -201,6 +234,17 @@ internal sealed partial class PreviewGuideOverlay : Control
         }
     }
 
+    private static void AddOutline(StreamGeometryContext ctx, IReadOnlyList<Point> points, bool isFilled)
+    {
+        ctx.BeginFigure(points[0], isFilled);
+        for (int i = 1; i < points.Count; i++)
+        {
+            ctx.LineTo(points[i]);
+        }
+
+        ctx.EndFigure(true);
+    }
+
     private static void AddLine(StreamGeometryContext ctx, GuideLine line)
     {
         ctx.BeginFigure(line.Start, false);
@@ -231,6 +275,31 @@ internal sealed class PreviewGuideLayout
     // Each the largest frame of its ratio, centered.
     public List<(PreviewGuideAspectRatio Ratio, Rect Frame)> AspectFrames { get; } = [];
 
+    // What the chosen apps all leave free, from the top down. None in a frame of another shape than theirs.
+    public List<Rect> AppBands { get; } = [];
+
+    public string AppNames { get; private set; } = "";
+
+    // Around each run of bands that touch, down their right sides and up their left ones.
+    public IReadOnlyList<IReadOnlyList<Point>> GetAppAreaOutlines()
+    {
+        var outlines = new List<IReadOnlyList<Point>>();
+        for (int start = 0; start < AppBands.Count;)
+        {
+            int end = start + 1;
+            while (end < AppBands.Count && Math.Abs(AppBands[end].Top - AppBands[end - 1].Bottom) < 1e-6) end++;
+            List<Rect> run = AppBands[start..end];
+            outlines.Add(
+            [
+                .. run.SelectMany(band => new[] { band.TopRight, band.BottomRight }),
+                .. run.AsEnumerable().Reverse().SelectMany(band => new[] { band.BottomLeft, band.TopLeft }),
+            ]);
+            start = end;
+        }
+
+        return outlines;
+    }
+
     public static PreviewGuideLayout Create(
         Size size, PreviewGuideKinds kinds, int columns, int rows, IReadOnlyList<PreviewGuideAspectRatio> aspectRatios)
     {
@@ -238,6 +307,14 @@ internal sealed class PreviewGuideLayout
         double width = size.Width;
         double height = size.Height;
         var bounds = new Rect(size);
+
+        IReadOnlyList<AppSafeArea> apps = AppSafeArea.Selected(kinds);
+        if (apps.Count > 0 && AppSafeArea.Fits(width, height))
+        {
+            layout.AppBands.AddRange(AppSafeArea.Intersect(apps).Select(band => new Rect(
+                new Point(band.Left * width, band.Top * height), new Point(band.Right * width, band.Bottom * height))));
+            layout.AppNames = string.Join(" + ", apps.Select(app => app.ShortName));
+        }
 
         if (kinds.HasFlag(PreviewGuideKinds.ActionSafe))
             layout.Areas.Add(Centered(bounds, ActionSafeScale));

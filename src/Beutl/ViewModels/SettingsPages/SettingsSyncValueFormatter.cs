@@ -5,6 +5,7 @@ using Beutl.Agents;
 using Beutl.Configuration;
 using Beutl.Converters;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.PreviewSettingsTab.Models;
 using Beutl.Media.Proxy;
 using Beutl.Pages.SettingsPages;
 
@@ -247,6 +248,7 @@ internal static class SettingsSyncValueFormatter
             (PreviewGuideKinds.Diagonals, Strings.PreviewGuide_Diagonals),
             (PreviewGuideKinds.CustomGrid, Strings.PreviewGuide_CustomGrid),
             (PreviewGuideKinds.AspectRatio, Strings.PreviewGuide_AspectRatio),
+            .. AppSafeArea.All.Select(area => (area.Kind, area.DisplayName)),
         ];
         string joined = string.Join(
             CultureInfo.CurrentCulture.TextInfo.ListSeparator + " ",

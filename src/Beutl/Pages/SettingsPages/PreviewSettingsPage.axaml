@@ -141,7 +141,8 @@
                                             <CheckBox MinWidth="180"
                                                       Margin="4"
                                                       Content="{CompiledBinding DisplayName}"
-                                                      IsChecked="{CompiledBinding IsChecked.Value}" />
+                                                      IsChecked="{CompiledBinding IsChecked.Value}"
+                                                      ToolTip.Tip="{CompiledBinding ToolTip.Value}" />
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>

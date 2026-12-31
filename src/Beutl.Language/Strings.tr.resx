@@ -4293,6 +4293,24 @@ indirilen medya burada görünür.</value>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>En boy oranları</value>
   </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>{0} düğmelerinin ve metinlerinin kapattığı alanı, reklam yönergelerine göre karartır.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>9:16 sahneler için</value>
+  </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>Kılavuz rengi</value>
   </data>
