@@ -11,92 +11,6 @@ namespace Beutl.Models;
 
 public partial class FrameCacheManager
 {
-    private static unsafe void CopyRows(byte* src, int srcStride, byte* dst, int dstStride, int rowBytes, int rows)
-    {
-        if (srcStride == dstStride)
-        {
-            long length = (long)rowBytes * rows;
-            Buffer.MemoryCopy(src, dst, length, length);
-            return;
-        }
-
-        for (int y = 0; y < rows; y++)
-        {
-            Buffer.MemoryCopy(src + (long)y * srcStride, dst + (long)y * dstStride, rowBytes, rowBytes);
-        }
-    }
-
-    private enum CacheFormat
-    {
-        Bgra8888,
-        I420,
-        LinearRgbaF16
-    }
-
-    private sealed class CachePayload(byte[] data, int dataLength, int width, int height, CacheFormat format)
-    {
-        private int _refCount = 1;
-
-        public byte[] Data { get; } = data;
-        public int DataLength { get; } = dataLength;
-        public int Width { get; } = width;
-        public int Height { get; } = height;
-
-        public bool TryAddRef()
-        {
-            int current = Volatile.Read(ref _refCount);
-            while (current > 0)
-            {
-                int observed = Interlocked.CompareExchange(ref _refCount, current + 1, current);
-                if (observed == current)
-                    return true;
-                current = observed;
-            }
-
-            return false;
-        }
-
-        public void Release()
-        {
-            if (Interlocked.Decrement(ref _refCount) == 0 && Data.Length > 0)
-            {
-                ArrayPool<byte>.Shared.Return(Data);
-            }
-        }
-
-        public unsafe Bitmap DecodeBitmap()
-        {
-            var bitmap = format == CacheFormat.LinearRgbaF16
-                ? Bitmap.CreateUninitialized(Width, Height, BitmapColorType.RgbaF16, BitmapAlphaType.Premul, BitmapColorSpace.LinearSrgb)
-                : Bitmap.CreateUninitialized(Width, Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul);
-            try
-            {
-                if (format != CacheFormat.I420)
-                {
-                    fixed (byte* srcBase = Data)
-                    {
-                        int stride = Width * bitmap.BytesPerPixel;
-                        CopyRows(srcBase, stride, (byte*)bitmap.Data, bitmap.RowBytes, stride, Height);
-                    }
-                }
-                else
-                {
-                    fixed (byte* yuvPtr = Data)
-                    {
-                        YuvConversion.I420ToBgra(yuvPtr, (byte*)bitmap.Data, bitmap.RowBytes, Width, Height);
-                    }
-                }
-
-                return bitmap;
-            }
-            catch
-            {
-                bitmap.Dispose();
-                throw;
-            }
-        }
-    }
-
     private class CacheEntry : IDisposable
     {
         private static long s_nextAccessSequence;
@@ -121,6 +35,9 @@ public partial class FrameCacheManager
         // Rendered to be played later, rather than kept because it was shown. Those go last when something needs room.
         public bool IsKept { get; set; }
 
+        // On the disk, or on the way there.
+        public bool IsStored { get; set; }
+
         public bool IsStale { get; set; }
 
         public PreviewRenderDiagnostics Diagnostics { get; private set; }
@@ -130,6 +47,7 @@ public partial class FrameCacheManager
             CachePayload? old = _payload;
             _payload = payload;
             IsStale = false;
+            IsStored = false;
             Diagnostics = diagnostics;
             LastAccessTime = DateTime.UtcNow;
             AccessSequence = Interlocked.Increment(ref s_nextAccessSequence);
@@ -141,6 +59,9 @@ public partial class FrameCacheManager
             LastAccessTime = DateTime.UtcNow;
             AccessSequence = Interlocked.Increment(ref s_nextAccessSequence);
         }
+
+        // Without counting as a use.
+        public CachePayload? Payload => IsStale ? null : _payload;
 
         public CachePayload? AcquirePayload()
         {
@@ -225,7 +146,7 @@ public partial class FrameCacheManager
                     {
                         fixed (byte* dstBase = data)
                         {
-                            CopyRows((byte*)current.Data, current.RowBytes, dstBase, dstStride, dstStride, h);
+                            CachePayload.CopyRows((byte*)current.Data, current.RowBytes, dstBase, dstStride, dstStride, h);
                         }
 
                         return new CachePayload(data, byteCount, w, h,

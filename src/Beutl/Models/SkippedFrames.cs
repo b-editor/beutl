@@ -15,9 +15,6 @@ internal sealed class SkippedFrames
     private Rational _rate;
     private int _pieceLength = 1;
 
-    // On the thread that changed them.
-    public event Action? Changed;
-
     public bool IsEmpty
     {
         get
@@ -39,18 +36,14 @@ internal sealed class SkippedFrames
 
     public void Add(int frame)
     {
-        bool changed = false;
         lock (_lock)
         {
             int piece = Math.DivRem(frame, _pieceLength).Quotient;
             int count = _skipped.GetValueOrDefault(piece) + 1;
             _skipped[piece] = count;
             if (count >= Math.Min(_pieceLength, Math.Max(2, _pieceLength * SkippedShare)))
-                changed = _pieces.Add(piece);
+                _pieces.Add(piece);
         }
-
-        if (changed)
-            Changed?.Invoke();
     }
 
     // Half-open and in order, with the parts next to each other joined.
@@ -82,14 +75,27 @@ internal sealed class SkippedFrames
     }
 
     // For a part that has become light, such as after an edit.
-    public void Forget(int frame)
-    {
-        bool changed;
-        lock (_lock)
-            changed = _pieces.Remove(Math.DivRem(frame, _pieceLength).Quotient);
+    public void Forget(int frame) => Forget(frame, frame + 1);
 
-        if (changed)
-            Changed?.Invoke();
+    // Every part that has a frame of the range.
+    public void Forget(int start, int end)
+    {
+        lock (_lock)
+            _pieces.RemoveWhere(piece => (long)piece * _pieceLength < end && start < ((long)piece + 1) * _pieceLength);
+    }
+
+    // The parts that an earlier session had found.
+    public void Restore(Rational rate, IEnumerable<(int Start, int End)> ranges)
+    {
+        lock (_lock)
+        {
+            SetRateUnderLock(rate);
+            foreach ((int start, int end) in ranges)
+            {
+                for (int piece = Math.Max(0, start / _pieceLength); piece * _pieceLength < end; piece++)
+                    _pieces.Add(piece);
+            }
+        }
     }
 
     private void SetRateUnderLock(Rational rate)

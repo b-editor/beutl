@@ -26,6 +26,8 @@ public sealed class FrameCacheBudget : IDisposable
     private const int MaxEvictionAttempts = 16;
     private readonly object _lock = new();
     private readonly List<Registration> _registrations = [];
+    // Frames that edits have replaced. They count too, and are the first ones to go.
+    private readonly List<SceneFrames> _replaced = [];
     private readonly IDisposable? _maxSizeSubscription;
     private long _limit;
     private bool _disposed;
@@ -106,6 +108,18 @@ public sealed class FrameCacheBudget : IDisposable
 
             _registrations.Add(new Registration(manager));
         }
+    }
+
+    internal void Register(SceneFrames frames)
+    {
+        lock (_lock)
+            _replaced.Add(frames);
+    }
+
+    internal void Unregister(SceneFrames frames)
+    {
+        lock (_lock)
+            _replaced.Remove(frames);
     }
 
     public void Unregister(FrameCacheManager manager)
@@ -209,6 +223,13 @@ public sealed class FrameCacheBudget : IDisposable
         if (total <= _limit)
             return true;
 
+        foreach (SceneFrames frames in _replaced)
+        {
+            total -= frames.ReleaseReplaced(total - _limit);
+            if (total <= _limit)
+                return true;
+        }
+
         total = EvictOffScreenUnderLock(total, changed);
         if (total <= _limit)
             return true;
@@ -303,6 +324,8 @@ public sealed class FrameCacheBudget : IDisposable
         long total = 0;
         foreach (Registration registration in _registrations)
             total += registration.Manager.TotalByteCount;
+        foreach (SceneFrames frames in _replaced)
+            total += frames.ReplacedBytes;
         return total;
     }
 

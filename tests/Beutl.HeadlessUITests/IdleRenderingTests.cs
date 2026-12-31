@@ -27,8 +27,18 @@ public sealed class IdleRenderingTests
 
     private static EditorConfig Config => TestShell.Configuration.EditorConfig;
 
+    private Func<FrameStore>? _frameStore;
+
+    // The frames stay in memory here; StoredFramesTests has them on the disk.
+    [SetUp]
+    public void SetUp() => (_frameStore, TestShell.Editor.FrameStoreFactory) = (TestShell.Editor.FrameStoreFactory, null);
+
     [TearDown]
-    public void TearDown() => Config.RenderSkippedParts.Value = true;
+    public void TearDown()
+    {
+        Config.RenderSkippedParts.Value = true;
+        TestShell.Editor.FrameStoreFactory = _frameStore;
+    }
 
     [AvaloniaTest]
     public async Task What_playback_skipped_is_rendered_and_plays_from_the_cache_the_next_time()

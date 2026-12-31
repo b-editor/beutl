@@ -1,0 +1,259 @@
+﻿using System.Reactive.Subjects;
+using Avalonia.Headless.NUnit;
+using Beutl.Configuration;
+using Beutl.Editor;
+using Beutl.Editor.Components.TimelineTab.Models;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Graphics.Shapes;
+using Beutl.Media;
+using Beutl.Media.Source;
+using Beutl.Models;
+using Beutl.ProjectSystem;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+
+namespace Beutl.HeadlessUITests;
+
+// Rendered frames outlive the memory, the editor and an edit that is undone.
+[NonParallelizable]
+[TestFixture]
+public sealed class StoredFramesTests
+{
+    private const int Rate = RenderAndPlayTests.Rate;
+    private static readonly TimeSpan s_timeout = TestLimits.Hang;
+
+    private BehaviorSubject<long> _limit = null!;
+    private FrameStore _store = null!;
+    private Func<FrameStore>? _factory;
+
+    private static EditorConfig Config => TestShell.Configuration.EditorConfig;
+
+    [SetUp]
+    public void SetUp()
+    {
+        string root = Path.Combine(TestShell.NewWorkspace("stored-frames"), Guid.NewGuid().ToString("N"));
+        _limit = new BehaviorSubject<long>(long.MaxValue);
+        _store = new FrameStore(new BehaviorSubject<string>(root), _limit, static _ => long.MaxValue);
+        _factory = TestShell.Editor.FrameStoreFactory;
+        TestShell.Editor.FrameStoreFactory = () => _store;
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        await TestReset.ResetShellAsync();
+        TestShell.Editor.FrameStoreFactory = _factory;
+        Config.FrameCacheScale.Value = FrameCacheConfigScale.FitToPreviewer;
+        _store.Dispose();
+    }
+
+    [AvaloniaTest]
+    public async Task They_are_there_when_the_project_is_opened_again()
+    {
+        (Project project, EditViewModel editor) = await OpenEditor();
+        await Render(editor, 4, 12);
+        editor.Player.SkippedFrames.Restore(new Rational(Rate), [(5, 10)]);
+
+        editor = await Reopen(project);
+
+        await Until(() => GetReady(editor).SequenceEqual([(4, 8)]));
+        Assert.That(editor.Player.SkippedFrames.GetRanges(), Is.EqualTo(new[] { (5, 10) }));
+        int rendered = 0;
+        using (RenderedFrameProbe.OnFrame(frame =>
+        {
+            if (frame is >= 4 and < 12) Interlocked.Increment(ref rendered);
+        }))
+        {
+            await Render(editor, 4, 12);
+        }
+
+        Assert.That(rendered, Is.Zero);
+    }
+
+    [AvaloniaTest]
+    public async Task They_are_not_used_when_a_file_of_the_scene_has_changed_meanwhile()
+    {
+        (Project project, EditViewModel editor) = await OpenEditor();
+        await Render(editor, 4, 12);
+        string element = editor.Scene.Children.Single().Uri!.LocalPath;
+        string path = project.Uri!.LocalPath;
+        await Close();
+        Assert.That(_store.TotalBytes, Is.GreaterThan(0));
+        File.AppendAllText(element, "\n");
+
+        editor = await TestShell.ReopenAsync(path);
+
+        await Until(() => _store.TotalBytes == 0);
+        Assert.That(GetReady(editor), Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public async Task Undo_and_redo_bring_back_the_frames_that_were_rendered_there()
+    {
+        (_, EditViewModel editor) = await OpenEditor();
+        await Render(editor, 0, 12);
+
+        await TestShell.AddElementAsync(editor, static () => new RectShape(), Time(5), Time(3), layer: 1);
+        Assert.That(GetReady(editor), Is.EqualTo(new[] { (0, 5), (8, 4) }));
+        await Render(editor, 0, 12);
+        Assert.That(GetReady(editor), Is.EqualTo(new[] { (0, 12) }));
+
+        int rendered = 0;
+        using (RenderedFrameProbe.OnFrame(frame =>
+        {
+            if (frame is >= 5 and < 8) Interlocked.Increment(ref rendered);
+        }))
+        {
+            Assert.That(await editor.UndoAsync(), Is.True);
+            Assert.That(GetReady(editor), Is.EqualTo(new[] { (0, 12) }));
+            using Ref<Bitmap> before = Read(editor, 6);
+
+            Assert.That(await editor.RedoAsync(), Is.True);
+            Assert.That(GetReady(editor), Is.EqualTo(new[] { (0, 12) }));
+            using Ref<Bitmap> after = Read(editor, 6);
+            Assert.That(Pixels(after), Is.Not.EqualTo(Pixels(before)), "Each step has a picture of its own.");
+            Assert.That(rendered, Is.Zero);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Undo_does_not_bring_back_what_something_beside_the_history_has_changed()
+    {
+        (_, EditViewModel editor) = await OpenEditor();
+        await Render(editor, 0, 12);
+        await TestShell.AddElementAsync(editor, static () => new RectShape(), Time(5), Time(3), layer: 1);
+
+        editor.FrameCacheManager.Value.Invalidate();
+        Assert.That(GetReady(editor), Is.Empty);
+        await editor.UndoAsync();
+
+        Assert.That(GetReady(editor), Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public async Task A_range_that_memory_cannot_hold_is_ready_as_a_whole()
+    {
+        (_, EditViewModel editor) = await OpenEditor();
+        FrameCacheBudget budget = editor.EditorService.FrameCacheBudget;
+        long size = budget.MaxSize;
+        try
+        {
+            await Render(editor, 0, 1);
+            budget.MaxSize = editor.FrameCacheManager.Value.CalculateByteCount(0, 1) * 5 / 2;
+            var limits = new List<MediaTime>();
+            using IDisposable subscription = editor.Player.Rendering.Subscribe(status =>
+            {
+                if (status?.Limit is { } limit) limits.Add(limit);
+            });
+
+            await Render(editor, 0, 12);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(GetReady(editor), Is.EqualTo(new[] { (0, 12) }));
+                Assert.That(budget.CalculateByteCount(), Is.LessThanOrEqualTo(budget.MaxSize));
+                Assert.That(limits, Is.Empty);
+            });
+
+            // With no room on the disk either it ends as before.
+            _limit.OnNext(0);
+            editor.FrameCacheManager.Value.RemoveAll();
+            await Render(editor, 0, 12);
+            Assert.That(limits, Is.EqualTo(new[] { Time(2) }));
+        }
+        finally
+        {
+            budget.MaxSize = size;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_former_size_of_the_preview_finds_its_frames_again()
+    {
+        (_, EditViewModel editor) = await OpenEditor();
+        Config.FrameCacheScale.Value = FrameCacheConfigScale.Original;
+        await Render(editor, 0, 5);
+
+        Config.FrameCacheScale.Value = FrameCacheConfigScale.Half;
+        Assert.That(GetReady(editor), Is.Empty);
+        await Render(editor, 2, 4);
+        Assert.That(GetReady(editor), Is.EqualTo(new[] { (2, 2) }));
+
+        Config.FrameCacheScale.Value = FrameCacheConfigScale.Original;
+        Assert.That(GetReady(editor), Is.EqualTo(new[] { (0, 5) }));
+        using Ref<Bitmap> frame = Read(editor, 0);
+        Assert.That(frame.Value.Width, Is.EqualTo(64));
+    }
+
+    [AvaloniaTest]
+    public async Task The_commands_of_the_ruler_delete_them_on_the_disk_too()
+    {
+        (Project project, EditViewModel editor) = await OpenEditor();
+        await Render(editor, 0, 12);
+        editor.FrameCacheManager.Value.Clear();
+        Assert.That(GetReady(editor), Is.EqualTo(new[] { (0, 12) }), "Giving the memory back leaves them on the disk.");
+        editor.Player.SkippedFrames.Restore(new Rational(Rate), [(0, 10)]);
+
+        editor.BufferStatus.DeleteCache(3, 6);
+        Assert.That(GetReady(editor), Is.EqualTo(new[] { (0, 3), (6, 6) }));
+
+        editor.BufferStatus.ClearCache();
+        Assert.Multiple(() =>
+        {
+            Assert.That(GetReady(editor), Is.Empty);
+            Assert.That(editor.Player.SkippedFrames.IsEmpty, Is.True, "Otherwise they come back by themselves.");
+        });
+        editor = await Reopen(project);
+        await _store.FlushAsync();
+        Assert.That(GetReady(editor), Is.Empty);
+    }
+
+    private static (int Start, int Length)[] GetReady(EditViewModel editor)
+        => [.. editor.FrameCacheManager.Value.CalculateBlocks().Select(static block => (block.Start, block.Length))];
+
+    private static Ref<Bitmap> Read(EditViewModel editor, int frame)
+    {
+        Assert.That(editor.FrameCacheManager.Value.TryGet(frame, out Ref<Bitmap>? bitmap), Is.True);
+        return bitmap!;
+    }
+
+    private static byte[] Pixels(Ref<Bitmap> bitmap) => bitmap.Value.GetPixelSpan().ToArray();
+
+    private static async Task Render(EditViewModel editor, int start, int end)
+    {
+        editor.FindToolTab<TimelineTabViewModel>()!.FrameSelection.Value = new FrameSelectionRange(Time(start), Time(end));
+        await editor.Player.RenderAndPlayAsync().WaitAsync(s_timeout);
+    }
+
+    private static async Task Close()
+    {
+        await TestReset.ResetShellAsync();
+    }
+
+    private async Task<EditViewModel> Reopen(Project project)
+    {
+        string path = project.Uri!.LocalPath;
+        await Close();
+        await _store.FlushAsync();
+        EditViewModel editor = await TestShell.ReopenAsync(path);
+        editor.Player.RestTime = s_timeout;
+        return editor;
+    }
+
+    private static MediaTime Time(int frame) => MediaTime.FromFrames(frame, new Rational(Rate));
+
+    private static Task Until(Func<bool> condition) => HeadlessTestHelpers.WaitUntilAsync(condition, s_timeout, pump: false);
+
+    // With an element that tells which frames are rendered.
+    private static async Task<(Project Project, EditViewModel Editor)> OpenEditor()
+    {
+        TestGpu.RequireAnyDevice();
+        (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("stored-frames", 64, 36,
+            frameRate: Rate, sampleRate: 48000, duration: Time(20));
+        RenderThreadDrain.Drain(s_timeout);
+        editor.Player.RestTime = s_timeout;
+        await RenderAndPlayTests.AddProbe(editor, 20);
+        await TestShell.WaitForAutoSavesAsync(editor);
+        return (project, editor);
+    }
+}

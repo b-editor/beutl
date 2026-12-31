@@ -79,6 +79,29 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
+                        <!--  These two delete frames, so they take effect once the text is complete.  -->
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.FrameStorageMaxSize_Description}"
+                                                  Header="{x:Static lang:SettingsStrings.FrameStorageMaxSize}"
+                                                  local:SettingsSyncRow.Keys="Editor.FrameStorageMaxSize">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <TextBox MinWidth="250" Text="{Binding FrameStorageMaxSize.Value, UpdateSourceTrigger=LostFocus}">
+                                    <TextBox.InnerRightContent>
+                                        <TextBlock Margin="8,0"
+                                                   VerticalAlignment="Center"
+                                                   Text="GiB" />
+                                    </TextBox.InnerRightContent>
+                                </TextBox>
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.FrameStoragePath_Description}" Header="{x:Static lang:SettingsStrings.FrameStoragePath}">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <TextBox MinWidth="250"
+                                         VerticalAlignment="Center"
+                                         Text="{Binding FrameStoragePath.Value, UpdateSourceTrigger=LostFocus}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.FrameCacheScale}" local:SettingsSyncRow.Keys="Editor.FrameCacheScale">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding FrameCacheScale.Value}">

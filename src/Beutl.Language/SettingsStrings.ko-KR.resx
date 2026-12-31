@@ -234,12 +234,24 @@
     <comment />
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>최대 바이트</value>
+    <value>메모리 한도</value>
     <comment />
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>이 바이트 수를 초과하지 않도록 캐시 수가 조정됩니다.</value>
+    <value>넘친 부분은 저장소로 옮깁니다.</value>
     <comment />
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>저장소 한도</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>합계가 이 크기를 넘으면 가장 오래 사용하지 않은 프레임부터 삭제합니다. 0이면 저장하지 않습니다.</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>저장소 위치</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>렌더링한 프레임을 저장하는 폴더입니다.</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>배율</value>

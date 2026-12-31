@@ -57,6 +57,7 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
         IsFrameCacheEnabled = SettingBinding.Bind(config.IsFrameCacheEnabled, _disposables);
         AddEditors(factory, FrameCacheProperties,
             new EnginePropertyAdapter<double>(config.FrameCacheMaxSize, config),
+            new EnginePropertyAdapter<double>(config.FrameStorageMaxSize, config),
             new EnginePropertyAdapter<FrameCacheConfigScale>(config.FrameCacheScale, config),
             new EnginePropertyAdapter<FrameCacheConfigColorType>(config.FrameCacheColorType, config));
 

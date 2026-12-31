@@ -88,8 +88,12 @@ public static class UIToneMappingOperatorExtensions
 // settings per environment, so each setting here carries its own [SyncScope].
 public sealed partial class EditorConfig : ConfigurationBase
 {
+    private const double MaxFrameStorageGiB = 8192;
+
     // The memory the GC may use: the physical memory, or a container's or job's limit when one is set. Half of it.
     private static readonly double s_defaultFrameCacheMaxSize = (ulong)GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (1024d * 1024d) / 2;
+
+    public static string DefaultFrameStoragePath => HomeLayout.GetPath(HomeLayout.RenderedFrames);
 
     public EditorConfig()
     {
@@ -121,9 +125,24 @@ public sealed partial class EditorConfig : ConfigurationBase
     public IProperty<bool> IsFrameCacheEnabled { get; } = Property.CreateValue(false);
 
     [Range(0.0, double.MaxValue)]
+    [Unit(PropertyUnit.Megabytes)]
     [Display(Name = nameof(SettingsStrings.FrameCacheMaxSize), ResourceType = typeof(SettingsStrings))]
     [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<double> FrameCacheMaxSize { get; } = Property.CreateValue(s_defaultFrameCacheMaxSize);
+
+    // What the rendered frames of all projects may take of the disk, in GiB. With 0 they are only in memory.
+    [Range(0.0, MaxFrameStorageGiB)]
+    [Unit(PropertyUnit.Gibibytes)]
+    [Display(Name = nameof(SettingsStrings.FrameStorageMaxSize), ResourceType = typeof(SettingsStrings))]
+    [SyncScope(SettingSyncScope.PerEnvironment)]
+    public IProperty<double> FrameStorageMaxSize { get; } = Property.CreateValue(20d);
+
+    // Each value set, also when read, is made absolute, and a blank path is the default one.
+    [SyncScope(SettingSyncScope.NotSynced)]
+    public IProperty<string> FrameStoragePath { get; } = new ValueOnlyProperty<string>(DefaultFrameStoragePath)
+    {
+        Coerce = static (_, value) => NormalizeFrameStoragePath(value)
+    };
 
     [Display(Name = nameof(SettingsStrings.FrameCacheScale), ResourceType = typeof(SettingsStrings))]
     [SyncScope(SettingSyncScope.PerEnvironment)]
@@ -312,6 +331,18 @@ public sealed partial class EditorConfig : ConfigurationBase
     [Range(0.001f, 100f)]
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<float> Viewport3DScaleSnapStep { get; } = Property.CreateValue(0.1f);
+
+    private static string NormalizeFrameStoragePath(string? value)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(value) ? DefaultFrameStoragePath : Path.GetFullPath(value);
+        }
+        catch (Exception ex) when (ex is ArgumentException or System.Security.SecurityException or NotSupportedException or PathTooLongException)
+        {
+            return DefaultFrameStoragePath;
+        }
+    }
 
     /// <summary>Sets <see cref="PreviewSourceMode"/> from a <c>ComboBox.SelectedIndex</c>.</summary>
     /// <remarks>Out-of-range indices, such as the <c>-1</c> of a transient no-selection, are ignored.</remarks>

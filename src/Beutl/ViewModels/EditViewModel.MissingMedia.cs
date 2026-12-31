@@ -510,7 +510,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
     void IMediaRepairHost.ClearRenderCaches()
     {
         Renderer.Value.ClearAllCaches();
-        FrameCacheManager.Value.Clear();
+        FrameCacheManager.Value.Invalidate();
         Player.QueuePreviewRender();
     }
 
@@ -581,7 +581,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
             }
             ScheduleMediaFingerprints();
             Renderer.Value.ClearAllCaches();
-            FrameCacheManager.Value.Clear();
+            FrameCacheManager.Value.Invalidate();
             Player.QueuePreviewRender();
 
             var missing = await _missingMediaDetector.FindMissingAsync(Scene, _mediaReferences, cancellationToken);

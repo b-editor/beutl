@@ -30,6 +30,15 @@ public sealed class RenderAndPlayTests
     private const int ManyFrames = 6000;
     private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
+    private Func<FrameStore>? _frameStore;
+
+    // The frames stay in memory here; StoredFramesTests has them on the disk.
+    [SetUp]
+    public void SetUp() => (_frameStore, TestShell.Editor.FrameStoreFactory) = (TestShell.Editor.FrameStoreFactory, null);
+
+    [TearDown]
+    public void TearDown() => TestShell.Editor.FrameStoreFactory = _frameStore;
+
     [AvaloniaTest]
     public async Task Renders_the_selected_range_and_then_plays_it_and_returns_to_its_start()
     {

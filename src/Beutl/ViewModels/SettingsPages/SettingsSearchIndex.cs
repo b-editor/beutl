@@ -175,6 +175,8 @@ internal static class SettingsSearchIndex
                 new(Strings.RenderSkippedParts, Strings.RenderSkippedParts_Description),
                 new(SettingsStrings.EnableFrameCache),
                 new(SettingsStrings.FrameCacheMaxSize, SettingsStrings.FrameCacheMaxSize_Description),
+                new(SettingsStrings.FrameStorageMaxSize, SettingsStrings.FrameStorageMaxSize_Description),
+                new(SettingsStrings.FrameStoragePath, SettingsStrings.FrameStoragePath_Description) { ThisEnvironmentOnly = true },
                 new(SettingsStrings.FrameCacheScale)
                 {
                     Choices =

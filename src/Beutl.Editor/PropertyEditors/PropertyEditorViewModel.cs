@@ -395,10 +395,12 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             PropertyUnit.Degrees => "°",
             PropertyUnit.Ratio => "×",
             PropertyUnit.Pixels => "px",
+            PropertyUnit.Megabytes => " MB",
+            PropertyUnit.Gibibytes => " GiB",
             _ => null
         };
 
-    public string FormatHeader(string displayName) => _unitSymbol is null ? displayName : $"{displayName} ({_unitSymbol})";
+    public string FormatHeader(string displayName) => _unitSymbol is null ? displayName : $"{displayName} ({_unitSymbol.Trim()})";
 
     public ReactivePropertySlim<string?> Description { get; }
 

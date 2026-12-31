@@ -189,10 +189,22 @@
     <value>Preset selezionato per impostazione predefinita nella scheda dello strumento Proxies.</value>
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>Byte massimi</value>
+    <value>Limite di memoria</value>
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>Il numero di cache verrà regolato in modo da non superare questo numero di byte.</value>
+    <value>Ciò che non ci sta passa all’archiviazione.</value>
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>Limite di archiviazione</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>I fotogrammi usati meno di recente vengono eliminati quando il totale supera questa dimensione. Con 0 non ne viene salvato nessuno.</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>Posizione di archiviazione</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>La cartella in cui vengono salvati i fotogrammi renderizzati.</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>Scala</value>

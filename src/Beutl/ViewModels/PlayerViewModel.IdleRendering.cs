@@ -89,6 +89,7 @@ public partial class PlayerViewModel
 
         CancelIdleRendering();
         _restTimer.Stop();
+        if (!_isDisposing) _editViewModel.StoreFramesLater();
         if (!HasUseForIdleRendering) return;
 
         _restTimer.Interval = RestTime;
@@ -173,6 +174,9 @@ public partial class PlayerViewModel
 
                 if (!cache.HasRoomToKeep(frameBytes)) return;
 
+                await cache.WaitForStoreAsync();
+                if (rendering.IsCanceled) return;
+
                 rendering.Frame = frame;
                 SceneRenderer renderer = GetIdleRenderer(scene);
                 int htmlPrefetchAhead = Math.Clamp(last - frame - 1, 0, 3);
@@ -187,6 +191,7 @@ public partial class PlayerViewModel
                 });
                 if (rendering.IsCanceled) return;
 
+                _editViewModel.RememberFrames();
                 frameBytes = Math.Max(frameBytes, cache.GetByteCount(frame));
                 rendering.Drawn++;
                 pieceTime += made.Time;

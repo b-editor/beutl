@@ -132,7 +132,7 @@ public partial class EditViewModel
             if (_disposed || FrameCacheManager.Value.IsDisposed)
                 return;
 
-            FrameCacheManager.Value.Clear();
+            FrameCacheManager.Value.Invalidate();
             Player.QueuePreviewRender();
             NotifyMissingMedia();
         });
@@ -154,7 +154,7 @@ public partial class EditViewModel
                 if (_disposed || FrameCacheManager.Value.IsDisposed)
                     return;
 
-                FrameCacheManager.Value.Clear();
+                FrameCacheManager.Value.Invalidate();
                 Player.QueuePreviewRender();
             });
             return;
@@ -224,6 +224,8 @@ public partial class EditViewModel
             return;
         }
 
+        // Going back in the history does not bring the former frames back.
+        _frames?.ForgetStates();
         DeleteCachedFrames(cache, affectedRanges);
 
         // While paused, the shown bitmap is cloned into PlayerViewModel and does not observe the

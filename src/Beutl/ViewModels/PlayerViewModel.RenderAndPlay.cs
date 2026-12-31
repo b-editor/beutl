@@ -193,6 +193,7 @@ public partial class PlayerViewModel
                 return;
             }
 
+            await cache.WaitForStoreAsync();
             // Each frame is a job of its own, so that what the preview asks for waits for one frame at most.
             RenderedFrame? drawn = await RenderThread.Dispatcher.InvokeAsync(() => DrawFrame(rendering, frame, rate));
             if (drawn is null || rendering.State != RangeRenderingState.Running)
@@ -208,8 +209,9 @@ public partial class PlayerViewModel
             });
             if (rendering.State != RangeRenderingState.Running) return;
 
+            _editViewModel.RememberFrames();
             long bytes = cache.GetByteCount(frame);
-            if (bytes == 0 && cache.Invalidations == drawn.Invalidations)
+            if (bytes == 0 && cache.Invalidations == drawn.Invalidations && !cache.Contains(frame))
             {
                 rendering.IsFull = true;
                 return;
