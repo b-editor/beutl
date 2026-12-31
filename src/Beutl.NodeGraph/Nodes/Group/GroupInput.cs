@@ -12,20 +12,17 @@ public partial class GroupInput : GraphNode, IDynamicPortNode
     {
         public GroupInputPort()
         {
-            Connections.Attached += conn =>
-            {
-                if (conn is { Value.Input.Value.Value: InputPort<T> inputNodePort })
-                {
-                    ReflectDisplay(inputNodePort);
-                }
-            };
+            Connections.Attached += connection => GroupPortLabel.Restore(this, FindInner(connection));
+            Name.ValueChanged += (_, _) => GroupPortLabel.Update(this, Connections.Select(FindInner));
         }
 
-        private void ReflectDisplay(InputPort<T> inputNodePort)
+        public override void NotifyConnected(Connection connection)
         {
-            Name.Value = inputNodePort.Name.Value;
-            Display.Value = inputNodePort.Display.Value;
+            base.NotifyConnected(connection);
+            GroupPortLabel.Take(this, FindInner(connection));
         }
+
+        private static InputPort<T>? FindInner(Reference<Connection> connection) => connection.Value?.Input.Value.Value as InputPort<T>;
     }
 
     public virtual bool AddNodePort(INodePort port, [NotNullWhen(true)] out Connection? connection)
