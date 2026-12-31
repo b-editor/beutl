@@ -5,6 +5,7 @@ using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Configuration;
+using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Editor.Services.Captions;
 using Beutl.Language;
@@ -91,7 +92,8 @@ public sealed class TranscriptTools(
             HashSet<int>? selected = layers?.ToHashSet();
             string request = $"{language}|{again}|{(selected == null ? "" : string.Join(',', selected.Order()))}";
             // Copies of a project have scenes with the same ID.
-            (string, Guid) place = (project, session.ReadOnSession(() => RequireSceneRoot(session).Id.Value));
+            Scene scene = session.ReadOnSession(() => RequireSceneRoot(session));
+            (string, Guid) place = (project, scene.Id.Value);
             TranscriptionJob? job = jobs.Find(place);
             if (job == null || job.Request != request || job.IsStopping)
             {
@@ -109,7 +111,7 @@ public sealed class TranscriptTools(
                     await jobs.StopAsync(place, job).ConfigureAwait(false);
                 IReadOnlyList<TranscriptionRequest> parts = ReadParts();
                 (string, Transcript?)[] before = again ? Read(session, editor => editor.Remember(project, parts)) : [];
-                job = jobs.Start(place, request, project, language, parts, () => RecordAgainAsync(session, project, before));
+                job = jobs.Start(place, request, project, language, parts, () => RecordAgainAsync(session, scene, project, before));
             }
 
             try
@@ -374,7 +376,7 @@ public sealed class TranscriptTools(
         => session.ReadOnSession(() => read(CreateEditor(RequireSceneRoot(session), session.History)));
 
     // However the transcription ended, as what it has written down stays.
-    private async Task RecordAgainAsync(IEditingSession session, string project, (string, Transcript?)[] before)
+    private async Task RecordAgainAsync(IEditingSession session, Scene scene, string project, (string, Transcript?)[] before)
     {
         if (before.Length == 0)
             return;
@@ -382,9 +384,11 @@ public sealed class TranscriptTools(
         {
             try
             {
-                await EditAsync(session, CommandNames.TranscribeAgain, (_, editor) =>
+                await MutateSceneAsync(session, (current, history) =>
                 {
-                    editor.RecordAgain(project, before);
+                    // A session that has gone on to another scene has let go of the history of this one, whose subtitles still follow.
+                    using HistoryManager? own = current == scene ? null : new HistoryManager(new OperationSequenceGenerator());
+                    CreateEditor(scene, own ?? history).RecordAgain(project, before);
                     return (true, true);
                 }, CancellationToken.None).ConfigureAwait(false);
                 return;
@@ -420,7 +424,7 @@ public sealed class TranscriptTools(
             return result;
         }, cancellationToken);
 
-    private TranscriptEditor CreateEditor(Scene scene, Beutl.Editor.HistoryManager history)
+    private TranscriptEditor CreateEditor(Scene scene, HistoryManager history)
         => new(scene, history, transcription, templates, configuration.EditorConfig, decoders);
 
     private TranscriptText CreateText(Scene scene, string project, int[]? layers = null) => new(scene, media => Find(project, media), layers?.ToHashSet());

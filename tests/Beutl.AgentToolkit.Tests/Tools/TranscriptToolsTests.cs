@@ -213,6 +213,16 @@ public sealed class TranscriptToolsTests
         work.Session.History.Undo();
         Assert.That(work.Subtitles, Is.EqualTo(subtitles));
         Assert.That((await work.Read()).Recordings.Single().Id, Is.EqualTo(name));
+
+        // The agent goes on to another scene meanwhile.
+        ((string, Guid) place, Scene scene) = (work.Place, work.Session.Scene);
+        Success(await work.Call<AddSceneResponse>("add_scene",
+            ("session", work.Session.SessionId), ("width", 640), ("height", 360), ("start", "0"), ("duration", "10")));
+        work.Hear([new SpeechWord("snow.", 1, 1.5)]);
+        TranscriptionJobs jobs = work.Server.Services.GetRequiredService<TranscriptionJobs>();
+        await jobs.StopAsync(place, jobs.Find(place)!);
+        Assert.That(Workspace.GetSubtitles(scene), Is.EqualTo(new[] { "snow." }));
+        Assert.That((work.Subtitles, work.Session.History.CanUndo), Is.EqualTo((Array.Empty<string>(), false)));
     }
 
     private static T Success<T>(ToolResult<T> result)
@@ -244,10 +254,12 @@ public sealed class TranscriptToolsTests
 
         public Element[] Pictures => [.. Session.Scene.Children.Where(static element => element.Objects.Any(static value => value is RectShape))];
 
-        public string[] Subtitles
+        public string[] Subtitles => GetSubtitles(Session.Scene);
+
+        public static string[] GetSubtitles(Scene scene)
             =>
             [
-                .. Session.Scene.Children.OrderBy(static element => element.Start.Value)
+                .. scene.Children.OrderBy(static element => element.Start.Value)
                     .SelectMany(static element => element.Objects.OfType<TextBlock>()).Select(static text => text.Text.Value!),
             ];
 
