@@ -5227,6 +5227,21 @@ cuando el registro del historial está activado.</value>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>Capas que se transcriben</value>
   </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>Se transcribe: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>Todas las capas</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>Ninguna</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} y {2} más</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

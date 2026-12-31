@@ -583,6 +583,55 @@ public class TranscriptTabTests
         Assert.That(button.Content, Is.EqualTo(ComponentStrings.Retry));
     }
 
+    [AvaloniaTest]
+    [SetUICulture("en-US")]
+    public async Task FirstTranscription_ListensToTheLayersThatArePicked()
+    {
+        await using Host host = await Host.OpenAsync([]);
+        using TranscriptionService service = host.CreateService(static () => new Silent());
+        host.Editor.Scene.Children.Remove(host.Sounds[0]);
+        foreach ((string name, int layer) in new[] { ("Camera", 1), ("Guest", 2), ("Music", 5) })
+        {
+            host.AddSoundWithoutText();
+            Element added = host.Editor.Scene.Children[^1];
+            added.Name.Value = name;
+            added.ZIndex.Value = layer;
+        }
+
+        host.Editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 5 }, Name = { Value = "BGM" } });
+        using var tab = new TranscriptTabViewModel(host.Editor, service);
+        var view = new TranscriptTabView { DataContext = tab };
+        host.Window.Content = view;
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Empty);
+        HeadlessTestHelpers.Render(3);
+        SplitButton button = view.FindControl<SplitButton>("FirstButton")!;
+        Assert.That(GetTarget(), Is.EqualTo("To transcribe: All layers"));
+
+        host.Click(GetPart("PART_SecondaryButton"));
+        host.Click(GetBox("All layers"));
+        Assert.That(GetTarget(), Is.EqualTo("To transcribe: None"));
+        Assert.That(GetPart("PART_PrimaryButton").IsEffectivelyEnabled, Is.False);
+        host.Click(GetBox("1 · Camera"));
+        host.Click(GetBox("5 · BGM"));
+        host.Click(GetBox("2 · Guest"));
+        Assert.That(GetTarget(), Is.EqualTo("To transcribe: All layers"));
+        host.Click(GetBox("5 · BGM"));
+        Assert.That(GetTarget(), Is.EqualTo("To transcribe: 1 · Camera, 2 · Guest"));
+        Assert.That(GetBox("All layers").IsChecked, Is.Null);
+
+        // The list is still open, and a press on the button is enough to start.
+        host.Click(GetPart("PART_PrimaryButton"));
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Downloading);
+        tab.StopListening();
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Empty);
+        Assert.That(tab.Layers, Is.EquivalentTo(new[] { 1, 2 }));
+
+        string? GetTarget() => view.FindControl<Avalonia.Controls.TextBlock>("TargetText")!.Text;
+        Button GetPart(string name) => button.GetVisualDescendants().OfType<Button>().Single(part => part.Name == name);
+        CheckBox GetBox(string text) => host.Window.GetVisualDescendants().OfType<CheckBox>()
+            .Single(box => (box.Content as string ?? (box.Content as Avalonia.Controls.TextBlock)?.Text) == text);
+    }
+
     private sealed class Broken : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

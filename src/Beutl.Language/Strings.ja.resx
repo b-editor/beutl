@@ -5222,6 +5222,21 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="Transcript_Layers" xml:space="preserve">
     <value>対象のレイヤー</value>
   </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>対象: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>すべてのレイヤー</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}、{1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}、{1} ほか{2}つ</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0}秒</value>
   </data>

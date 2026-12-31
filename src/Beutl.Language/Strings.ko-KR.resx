@@ -5227,6 +5227,21 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Transcript_Layers" xml:space="preserve">
     <value>받아쓸 레이어</value>
   </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>대상: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>모든 레이어</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} 외 {2}개</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0}초</value>
   </data>

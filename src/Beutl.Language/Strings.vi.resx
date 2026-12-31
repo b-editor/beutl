@@ -5226,6 +5226,21 @@ khi bật ghi lịch sử.</value>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>Lớp cần chép lời</value>
   </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>Cần chép lời: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>Tất cả các lớp</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>Không có</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} và {2} lớp khác</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} giây</value>
   </data>
