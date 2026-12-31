@@ -49,6 +49,7 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
     {
         (Rect bounds, MediaTime evaluationTime) = GetEditingFrame(query);
         Rational rate = IFrameRateSource.ReadFromHierarchy(this);
+        var added = new AddedKeyFrames();
         return position =>
         {
             if (!EffectEditingFrames.HasArea(bounds) || !float.IsFinite(position.X) || !float.IsFinite(position.Y)
@@ -60,12 +61,12 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
 
             if (pin.Position.GetPropertyAnimation() is ComponentAnimation<Point, float> components)
             {
-                SetValueAt((IExpressionProperty<float>)components.Components[0], normalized.X, evaluationTime, rate);
-                SetValueAt((IExpressionProperty<float>)components.Components[1], normalized.Y, evaluationTime, rate);
+                SetValueAt((IExpressionProperty<float>)components.Components[0], normalized.X, evaluationTime, rate, added);
+                SetValueAt((IExpressionProperty<float>)components.Components[1], normalized.Y, evaluationTime, rate, added);
             }
             else
             {
-                SetValueAt(pin.Position, normalized, evaluationTime, rate);
+                SetValueAt(pin.Position, normalized, evaluationTime, rate, added);
             }
         };
     }
@@ -76,7 +77,8 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
 
     string IEditingStageProvider.EditingStageHint => GraphicsStrings.Puppet_EditingPreviewHint;
 
-    private static void SetValueAt<T>(IExpressionProperty<T> property, T value, MediaTime evaluationTime, Rational rate)
+    private static void SetValueAt<T>(
+        IExpressionProperty<T> property, T value, MediaTime evaluationTime, Rational rate, AddedKeyFrames added)
     {
         if (property.HasExpression) return;
 
@@ -105,7 +107,7 @@ public sealed partial class Puppet : FilterEffect, IEditingStageProvider
         }
 
         if (key is not null || !EqualityComparer<T>.Default.Equals(property.Evaluate(new EvaluationContext(evaluationTime)), value))
-            EffectEditingFrames.WriteKeyFrame(animation, key, localTime, value);
+            EffectEditingFrames.WriteKeyFrame(animation, key, localTime, value, added);
     }
 
     private (Rect Bounds, MediaTime Time) GetEditingFrame(EditingHandleQuery query)

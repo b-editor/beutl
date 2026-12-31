@@ -39,6 +39,23 @@ public sealed class MeshWarpGridAnimator : Animator<MeshWarpGrid>
         return InterpolateResampled(progress, oldValue, newValue, targetRows, targetColumns, interpolation);
     }
 
+    // How far each point moves from one mesh to the other, its X then its Y, on the grid that interpolating them uses.
+    internal static double[] FindRise(MeshWarpGrid from, MeshWarpGrid to)
+    {
+        int rows = CommonCells(from.Rows, to.Rows);
+        int columns = CommonCells(from.Columns, to.Columns);
+        MeshWarpGrid start = from.Resample(rows, columns);
+        MeshWarpGrid end = to.Resample(rows, columns);
+        var rise = new double[start.Points.Length * 2];
+        for (int i = 0; i < start.Points.Length; i++)
+        {
+            rise[i * 2] = (double)end.Points[i].X - start.Points[i].X;
+            rise[(i * 2) + 1] = (double)end.Points[i].Y - start.Points[i].Y;
+        }
+
+        return rise;
+    }
+
     private static MeshWarpGrid InterpolateResampled(
         float progress,
         MeshWarpGrid oldValue,

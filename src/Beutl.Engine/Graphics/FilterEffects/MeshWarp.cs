@@ -12,7 +12,8 @@ using Beutl.Serialization;
 namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.MeshWarp), ResourceType = typeof(GraphicsStrings))]
-public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, IComponentInterpolator<MeshWarpGrid>
+public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, IComponentInterpolator<MeshWarpGrid>,
+    IInterpolationForm
 {
     [ThreadStatic]
     private static HashSet<MeshWarp>? s_interpolating;
@@ -82,7 +83,9 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
 
     /// <summary>Resets the base mesh or the mesh keyframe on the current frame to its rest grid.</summary>
     internal void ResetMesh(MediaTime time)
-        => EditMesh(ResolveEvaluationTime(time), grid => MeshWarpGrid.CreateIdentity(grid.Rows, grid.Columns));
+        => EditMesh(
+            ResolveEvaluationTime(time), grid => MeshWarpGrid.CreateIdentity(grid.Rows, grid.Columns),
+            new AddedKeyFrames());
 
     public IReadOnlyList<EditingHandle> GetEditingHandles(EditingHandleQuery query)
     {
@@ -146,19 +149,20 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
     public Action<Point> BeginEditingHandleDrag(string id, EditingHandleQuery query)
     {
         (Rect bounds, MediaTime evaluationTime) = _editingFrames.GetEditingFrame(this, query);
+        var added = new AddedKeyFrames();
         return position =>
         {
             if (!HasArea(bounds) || !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out int index))
                 return;
 
             var normalized = new Point((position.X - bounds.X) / bounds.Width, (position.Y - bounds.Y) / bounds.Height);
-            EditMesh(evaluationTime, grid => index < grid.Points.Length ? grid.WithPoint(index, normalized) : grid);
+            EditMesh(evaluationTime, grid => index < grid.Points.Length ? grid.WithPoint(index, normalized) : grid, added);
         };
     }
 
     string IEditingStageProvider.EditingStageHint => GraphicsStrings.MeshWarp_EditingPreviewHint;
 
-    private void EditMesh(MediaTime time, Func<MeshWarpGrid, MeshWarpGrid> edit)
+    private void EditMesh(MediaTime time, Func<MeshWarpGrid, MeshWarpGrid> edit, AddedKeyFrames added)
     {
         if (Mesh.HasExpression) return;
 
@@ -176,7 +180,7 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
         MeshWarpGrid updated = edit(current);
         if (current.Equals(updated)) return;
 
-        EffectEditingFrames.WriteKeyFrame(animation, key, localTime, updated);
+        EffectEditingFrames.WriteKeyFrame(animation, key, localTime, updated, added);
     }
 
     // The guides and handles show the authored mesh even when animated strength is zero.
@@ -217,6 +221,16 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
         {
             active.Remove(this);
         }
+    }
+
+    // The form that Interpolate blends meshes in: the divisions of this warp at the time, by its interpolation.
+    object IInterpolationForm.ToInterpolationForm(IKeyFrameAnimation animation, object value, MediaTime time)
+    {
+        if (value is not MeshWarpGrid grid) return value;
+
+        var evaluation = new EvaluationContext(animation.ToScene(time));
+        return grid.Resample(
+            Rows.Evaluate(evaluation), Columns.Evaluate(evaluation), Interpolation.Evaluate(evaluation));
     }
 
     private MediaTime ResolveEvaluationTime(MediaTime time)
