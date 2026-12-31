@@ -186,8 +186,19 @@ internal sealed class AgentToolkitInstallationManager
 
     // The entry names the profile it is for. One whose folder is gone is of a profile that was moved, such as this one.
     private bool IsReplaced(InstalledMcpTarget mcp, AgentToolkitTarget target)
-        => McpEntryReader.ReadBeutlHome(mcp, target, UserProfile) is { } home
-           && Directory.Exists(home) && !AgentToolkitInstallationFinder.IsSamePath(home, BeutlHome);
+    {
+        if (McpEntryReader.ReadBeutlHome(mcp, target, UserProfile) is not { } home
+            || !Path.IsPathFullyQualified(home)
+            || AgentToolkitInstallManifestStore.PathComparer.Equals(home, BeutlHome))
+        {
+            return false;
+        }
+
+        // Anyone who changes a project writes its file. Windows signs in to a share that it is only asked about, so one
+        // is taken for another profile's as it is.
+        bool isShare = OperatingSystem.IsWindows() && home[1] != Path.VolumeSeparatorChar;
+        return isShare || (Directory.Exists(home) && !AgentToolkitInstallationFinder.IsSamePath(home, BeutlHome));
+    }
 
     private static bool SupportsMcp(AgentToolkitTarget target) => target.CanRegisterMcp || target.HasRelativeCodexHome;
 
