@@ -280,6 +280,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>音量を下げる</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>音量を揃える</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>トラックマットを変更</value>
   </data>

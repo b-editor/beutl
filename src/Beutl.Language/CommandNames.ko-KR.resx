@@ -284,6 +284,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>음량 낮추기</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>음량 맞추기</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>트랙 매트 변경</value>
   </data>

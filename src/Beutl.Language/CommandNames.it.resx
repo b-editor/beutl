@@ -284,6 +284,9 @@
   <data name="LowerVolume" xml:space="preserve">
     <value>Abbassa volume</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Uniforma volume</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Cambia track matte</value>
   </data>

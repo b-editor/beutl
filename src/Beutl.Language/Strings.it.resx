@@ -2257,6 +2257,84 @@ Esempio: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="EstimateBpmMenu" xml:space="preserve">
     <value>Stima BPM…</value>
   </data>
+  <data name="LevelVolume" xml:space="preserve">
+    <value>Uniforma volume</value>
+  </data>
+  <data name="LevelVolume_ToElement" xml:space="preserve">
+    <value>Adatta a questo elemento</value>
+  </data>
+  <data name="LevelVolume_ToAverage" xml:space="preserve">
+    <value>Adatta alla media</value>
+  </data>
+  <data name="LevelVolume_ToValue" xml:space="preserve">
+    <value>Imposta un valore…</value>
+  </data>
+  <data name="LevelVolume_Measuring" xml:space="preserve">
+    <value>Misurazione del volume {0}</value>
+  </data>
+  <data name="LevelVolume_Done" xml:space="preserve">
+    <value>Volume uniformato</value>
+  </data>
+  <data name="LevelVolume_DoneWithLimiter" xml:space="preserve">
+    <value>Volume uniformato (limiter aggiunto a {0})</value>
+  </data>
+  <data name="LevelVolume_Skipped" xml:space="preserve">
+    <value>{0}. {1} non modificati</value>
+  </data>
+  <data name="LevelVolume_Even" xml:space="preserve">
+    <value>Il volume è già uniforme</value>
+  </data>
+  <data name="LevelVolume_Failed" xml:space="preserve">
+    <value>Impossibile uniformare il volume</value>
+  </data>
+  <data name="LevelVolume_List" xml:space="preserve">
+    <value>Elenco</value>
+  </data>
+  <data name="LevelVolume_Basis" xml:space="preserve">
+    <value>Riferimento</value>
+  </data>
+  <data name="LevelVolume_Average" xml:space="preserve">
+    <value>Media</value>
+  </data>
+  <data name="LevelVolume_Value" xml:space="preserve">
+    <value>Valore</value>
+  </data>
+  <data name="LevelVolume_Element_Tip" xml:space="preserve">
+    <value>Adatta all’elemento su cui si è fatto clic con il pulsante destro</value>
+  </data>
+  <data name="LevelVolume_Average_Tip" xml:space="preserve">
+    <value>Adatta alla media degli elementi selezionati</value>
+  </data>
+  <data name="LevelVolume_Value_Tip" xml:space="preserve">
+    <value>Adatta a un valore in LUFS</value>
+  </data>
+  <data name="LevelVolume_Target" xml:space="preserve">
+    <value>Obiettivo</value>
+  </data>
+  <data name="LevelVolume_Media" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="LevelVolume_Elements" xml:space="preserve">
+    <value>Elemento</value>
+  </data>
+  <data name="LevelVolume_Current" xml:space="preserve">
+    <value>Attuale</value>
+  </data>
+  <data name="LevelVolume_Change" xml:space="preserve">
+    <value>Modifica</value>
+  </data>
+  <data name="LevelVolume_ElementCount" xml:space="preserve">
+    <value>{0} elementi</value>
+  </data>
+  <data name="LevelVolume_AddsLimiter" xml:space="preserve">
+    <value>Agli elementi oltre 0 dB viene aggiunto un limiter</value>
+  </data>
+  <data name="LevelVolume_Apply" xml:space="preserve">
+    <value>Applica</value>
+  </data>
+  <data name="LevelVolume_Select" xml:space="preserve">
+    <value>Seleziona due o più elementi con audio nella timeline, poi scegli Uniforma volume dal loro menu</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Analisi dell'audio dell'elemento…</value>
   </data>

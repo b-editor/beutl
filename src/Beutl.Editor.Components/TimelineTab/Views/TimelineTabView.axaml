@@ -432,5 +432,10 @@
                                     Grid.Column="2"
                                     Margin="12,0,12,20"
                                     VerticalAlignment="Bottom" />
+        <local:TimelineNoticeCard x:Name="noticeCard"
+                                  Grid.Row="1"
+                                  Grid.Column="2"
+                                  Margin="12,0,12,20"
+                                  VerticalAlignment="Bottom" />
     </Grid>
 </UserControl>
