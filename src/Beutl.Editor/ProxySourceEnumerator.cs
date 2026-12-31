@@ -474,30 +474,41 @@ public static partial class ProxySourceEnumerator
 
         // What the placement that draws this scene gives in place of the scene's inputs, as a frame reads them.
         public ObjectSubstitution? Placed { get; init; }
+
+        // The placements whose input values are being walked.
+        public HashSet<IScenePlacement> EnteredPlacements { get; } = new(ReferenceEqualityComparer.Instance);
     }
 
-    // The holders of a placement's input values store media the placement carries, like its own properties do.
+    // The holders of a placement's input values store media the placement carries, like its own properties do. An expression of a
+    // holder can lead back to the placement, which is not walked again then.
     private static IEnumerable<FileSourceUse> EnumerateInputValueSources(
         IScenePlacement placement, TimeRange? localRange, ObjectWalkContext walkContext, bool skipDisabledElements)
     {
-        if (placement.InputValues.Count == 0) yield break;
+        if (placement.InputValues.Count == 0 || !walkContext.EnteredPlacements.Add(placement)) yield break;
 
-        // The frame leaves out a value whose input the scene no longer has, so it must not demand the file. Which scene an
-        // expression picks is not known here, so the files of every value count then.
-        bool leavesOut = skipDisabledElements && !SceneReference.IsDynamic(placement.ReferencedScene);
-        Scene? placed = leavesOut
-            ? ResolveExpressionValue<Scene>((EngineObject)placement, placement.ReferencedScene, walkContext: walkContext) : null;
-        foreach (SceneInputValue value in placement.InputValues)
+        try
         {
-            if (value.Holder.Value is not { } holder
-                || (leavesOut && (placed is null || value.FindInput(placed) is null)))
+            // The frame leaves out a value whose input the scene no longer has, so it must not demand the file. Which scene an
+            // expression picks is not known here, so the files of every value count then.
+            bool leavesOut = skipDisabledElements && !SceneReference.IsDynamic(placement.ReferencedScene);
+            Scene? placed = leavesOut
+                ? ResolveExpressionValue<Scene>((EngineObject)placement, placement.ReferencedScene, walkContext: walkContext) : null;
+            foreach (SceneInputValue value in placement.InputValues)
             {
-                continue;
-            }
+                if (value.Holder.Value is not { } holder
+                    || (leavesOut && (placed is null || value.FindInput(placed) is null)))
+                {
+                    continue;
+                }
 
-            foreach (FileSourceUse source in EnumeratePropertyFileSources(
-                holder, localRange, skipDisabledElements, sceneWindow: walkContext.SceneWindow, walkContext: walkContext))
-                yield return source;
+                foreach (FileSourceUse source in EnumeratePropertyFileSources(
+                    holder, localRange, skipDisabledElements, sceneWindow: walkContext.SceneWindow, walkContext: walkContext))
+                    yield return source;
+            }
+        }
+        finally
+        {
+            walkContext.EnteredPlacements.Remove(placement);
         }
     }
 

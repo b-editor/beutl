@@ -2252,6 +2252,29 @@ public sealed class ExportSourceValidatorTests
             => [.. ExportSourceValidator.CollectRenderableSources(root, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4)), inVisualizer, !inVisualizer)];
     }
 
+    // No panel makes such a value, but a file can hold one.
+    [Test]
+    public void CollectRenderableSources_PlacedSoundValueThatRefersToTheSound_Ends()
+    {
+        string sceneFile = Path.Combine(_root, "scene.wav");
+        var inner = new Scene();
+        inner.Children.Add(CreateSoundElement(_root, sceneFile));
+        var input = new SceneInput { Holder = { Value = new Beutl.Graphics.AudioVisualizers.AudioWaveformDrawable() } };
+        input.PropertyNames.Add("Source");
+        inner.Inputs.Add(input);
+        var root = new Scene();
+        var sound = new SceneSound();
+        root.Children.Add(ElementWith(_root, sound));
+        sound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(root, inner);
+        var holder = new Beutl.Graphics.AudioVisualizers.AudioWaveformDrawable();
+        holder.Source.Expression = new ReferenceExpression<Sound?>(sound.Id.Value);
+        var value = new SceneInputValue { InputId = { Value = input.Id.Value }, Holder = { Value = holder } };
+        value.PropertyNames.Add("Source");
+        sound.InputValues.Add(value);
+
+        Assert.That(ExportSourceValidator.CollectRenderableSources(root, s_wholeScene), Is.EqualTo(new[] { sceneFile }));
+    }
+
     // The keyframes of a placement's value count from the start of its element, whatever part of the scene it shows.
     [TestCase(false)]
     [TestCase(true)]
