@@ -6,6 +6,7 @@ using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.Views;
 using Beutl.Editor.Components.SceneInputs.ViewModels;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
@@ -103,6 +104,10 @@ public sealed class SceneInputNodeRowTests
 
         using var connections = new SceneInputConnectionsViewModel(host.Editor, host.Scene, width);
         Assert.That(connections.Entries.Single().PropertyPath, Is.EqualTo("Rectangle › Width"));
+        connections.Entries.Single().Reveal();
+        HeadlessTestHelpers.Render(5);
+        Assert.That(host.Editor.FindToolTab<NodeGraphTabViewModel>()!.NodeGraph.Value!.Nodes.Single(node => node.IsSelected.Value).GraphNode,
+            Is.SameAs(rect));
 
         connections.Entries.Single().Unlink();
         Assert.Multiple(() =>
@@ -110,6 +115,23 @@ public sealed class SceneInputNodeRowTests
             Assert.That(connections.Entries, Is.Empty);
             Assert.That(rect.Object.Value.Width.Value, Is.EqualTo(620), "The field keeps what the input gave.");
         });
+    }
+
+    // As when an agent writes the input anew: the port and its wires stay, and the field edits the new value.
+    [AvaloniaTest]
+    public async Task A_field_follows_the_value_of_an_input_that_is_replaced()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput width = AddInput(host.Scene, "Band width", 620);
+        host.Add(new SceneInputsNode());
+        INodeMember port = host.Rows<SceneInputsNode>().Single().Model!;
+
+        width.Holder.Value = new RectShape { Id = { Value = width.Holder.Value!.Id.Value }, Width = { Value = 99 } };
+        HeadlessTestHelpers.Render(3);
+
+        NodeMemberViewModel row = host.Rows<SceneInputsNode>().Single();
+        Assert.That(row.Model, Is.SameAs(port));
+        Assert.That(((PropertyEditorViewModel)row.PropertyEditorContext!).PropertyAdapter.GetValue(), Is.EqualTo(99));
     }
 
     private static IInputPort Port(GraphNode node, string name) => node.Items.OfType<IInputPort>().Single(port => port.Name.Value == name);
@@ -177,7 +199,9 @@ public sealed class SceneInputNodeRowTests
         }
 
         public string[] Labels<T>()
-            => [.. _viewModel.Nodes.Single(node => node.GraphNode is T).Items.Select(item => item.Name.Value)];
+            => [.. Rows<T>().Select(item => item.Name.Value)];
+
+        public IReadOnlyList<NodeMemberViewModel> Rows<T>() => _viewModel.Nodes.Single(node => node.GraphNode is T).Items;
 
         public PlacedSceneInputPortViewModel[] VisibleRows()
             => [.. _view.GetVisualDescendants().OfType<NodePortView>().Where(row => row.IsVisible)

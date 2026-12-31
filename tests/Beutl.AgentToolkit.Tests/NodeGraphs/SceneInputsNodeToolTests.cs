@@ -35,4 +35,16 @@ public sealed class SceneInputsNodeToolTests
         Assert.That(scene.Session.History.Undo(), Is.True);
         Assert.That((scene.Scene.Inputs.Count, scene.Graph.Nodes.Count), Is.EqualTo((1, 0)));
     }
+
+    [Test]
+    public void A_port_whose_value_no_input_can_hold_is_refused()
+    {
+        using var scene = new NodeGraphTestScene();
+
+        ToolResult<EditNodeGraphResponse> result = scene.Edit(
+            Add("inputs", "SceneInputsNode"), Add("output", "OutputNode"), Connect("inputs", "output.Output"));
+
+        Assert.That(result.Error?.Message, Does.Contain("no value that an input of the scene could hold"));
+        Assert.That(scene.Scene.Inputs, Is.Empty);
+    }
 }

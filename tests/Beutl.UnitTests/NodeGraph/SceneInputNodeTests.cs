@@ -268,6 +268,84 @@ public sealed class SceneInputNodeTests
         Assert.That(Received(Port(rect, nameof(RectShape.Width))), Is.EqualTo(10));
     }
 
+    // The field of a node that draws a scene has no property of its own until it is edited.
+    [Test]
+    public void A_value_for_another_scene_moves_to_a_new_input_and_back()
+    {
+        SceneNode node = AddSceneNode(CreateCard(out SceneInput width, out _));
+        var port = (IInputPort)InputPorts(node)[0];
+        node.InputValues.Add(CreateValue(width, 33));
+
+        Assert.That(SceneInputOperations.ConnectNew(port, MediaTime.FromSeconds(2)), Is.True);
+        SceneInput outer = Scene.Inputs.Single();
+        Assert.That((outer.Name.Value, outer.GetValueProperties().Single().Value), Is.EqualTo(("Band Width", 33f)));
+
+        outer.GetValueProperties()[0].Value = 44f;
+        SceneInputOperations.Delete(Scene, outer, MediaTime.FromSeconds(2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(node.InputValues.Single().GetValueProperties().Single().Value, Is.EqualTo(44));
+            Assert.That(Draw(node), Is.EqualTo((44, 20)));
+        });
+    }
+
+    [Test]
+    public void A_field_of_another_type_keeps_the_converted_value_of_a_deleted_input()
+    {
+        var node = new SceneNode();
+        _graph.Nodes.Add(node);
+        SceneInput seconds = AddInput(Scene, "Seconds", 3);
+        SceneInputOperations.Connect(node.Time, seconds.GetValueProperties()[0]);
+
+        SceneInputOperations.Delete(Scene, seconds, MediaTime.Zero);
+
+        Assert.That(node.Time.Property!.GetValue(), Is.EqualTo(MediaTime.FromSeconds(3)));
+    }
+
+    // Keyframes of an input count from the start of the scene, and those of a field from the start of the element.
+    [Test]
+    public void Keyframes_of_a_port_move_to_a_new_input_and_back()
+    {
+        var node = new SceneNode();
+        _graph.Nodes.Add(node);
+        var field = (NodePropertyAdapter<MediaTime>)node.Time.Property!;
+        field.Animation = new KeyFrameAnimation<MediaTime>
+        {
+            KeyFrames = { new KeyFrame<MediaTime> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = MediaTime.FromSeconds(9) } } },
+        };
+
+        SceneInputOperations.ConnectNew(node.Time, MediaTime.Zero);
+        SceneInput input = Scene.Inputs.Single();
+        var moved = (IKeyFrameAnimation)input.GetValueProperties()[0].GetPropertyAnimation()!;
+        Assert.That(moved.KeyFrames[0].KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
+
+        field.Animation = null;
+        SceneInputOperations.Delete(Scene, input, MediaTime.Zero);
+        Assert.That(field.Animation!.KeyFrames[0].KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+    }
+
+    [Test]
+    public void The_node_is_added_to_the_left_where_no_other_node_lies()
+    {
+        SceneInput input = AddInput(Scene, "Width", 10);
+        _rect.Position.Value = (576, 40);
+        _graph.Nodes.Add(new RectGeometryNode { Position = { Value = (300, 20) } });
+
+        SceneInputOperations.Connect(Width, input.GetValueProperties()[0]);
+
+        Assert.That(_graph.Nodes.OfType<SceneInputsNode>().Single().Position.Value, Is.EqualTo((25d, 40d)));
+    }
+
+    [Test]
+    public void An_element_follows_only_the_inputs_that_wires_leave()
+    {
+        SceneInput input = AddInput(Scene, "Width", 10);
+        AddInput(Scene, "Other", 20);
+        SceneInputOperations.Connect(Width, input.GetValueProperties()[0]);
+
+        Assert.That(SceneInputOperations.CountFollowed(Scene, _element), Is.EqualTo(1));
+    }
+
     // Keyframes of the node's own values count from the start of the element, as those of its other fields do.
     [Test]
     public void Keyframes_of_a_value_of_the_node_follow_the_element()
