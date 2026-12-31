@@ -26,10 +26,12 @@ public sealed partial class MotionBlur : FilterEffect, IUncutEndInput
 
     // Time already played on the drawable's clock before the start of this piece.
     [Browsable(false)]
+    [SettingKind(SettingKind.Content)]
     public IProperty<MediaTime> ContinuedDuration { get; } = Property.CreateValue<MediaTime>();
 
     // Time from the start of this piece to the end of the element before it was split.
     [Browsable(false)]
+    [SettingKind(SettingKind.Content)]
     public IProperty<MediaTime> UncutDuration { get; } = Property.CreateValue<MediaTime>();
 
     internal override bool SavesProperty(IProperty property)
