@@ -4807,6 +4807,38 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(Names(), Is.EquivalentTo(cut.Select(e => e.Name.Value).Append("more")));
     }
 
+    // Issue #6247: the page and all other clips came with it, at the times of the file.
+    [Test]
+    public void A_clip_pasted_into_a_scene_without_its_page_stays_alone_where_it_is([Values] bool isOpenedAgain)
+    {
+        Place();
+        Element title = At("title");
+        _sync!.Dispose();
+        _scene = new Scene(1920, 1080, "other");
+        _sync = new HtmlCompositionSync(_scene, _host) { Watches = false, WriteDelay = TimeSpan.FromHours(1), ReadDelay = TimeSpan.FromHours(1) };
+        _sync.Start();
+
+        Element pasted = Paste(title, 10);
+        _sync.ReadAdded();
+        if (isOpenedAgain)
+        {
+            pasted.Uri = _host.GetElementUri(pasted);
+            SaveAndReload();
+            Follow();
+            pasted = _scene.Children.Single();
+        }
+
+        _sync.Flush();
+        File.WriteAllText(_file, Edit(Composition, "data-start=\"1\"", "data-start=\"2\""));
+        _sync.Reconcile(_file);
+        pasted.Length.Value = MediaTime.FromSeconds(3);
+        _sync.Flush();
+
+        Assert.That(_scene.Children, Is.EqualTo(new[] { pasted }));
+        Assert.That(TimeOf(pasted), Is.EqualTo((10d, 3d)));
+        Assert.That(Text, Does.Contain("data-start=\"2\" data-duration=\"4\""), "the scene that has the page goes on with it");
+    }
+
     [Test]
     public void Importing_the_file_again_includes_the_previously_deleted_sound()
     {

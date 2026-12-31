@@ -182,6 +182,18 @@ internal sealed partial class HtmlCompositionSync
 
     private void FlushPlacement(Placement placement, bool isReported)
     {
+        if (HoldsOnlyCopies(placement))
+        {
+            lock (_gate)
+            {
+                placement.Dirty.Clear();
+                placement.DirtyVariables.Clear();
+                placement.HasChangedElements = false;
+            }
+
+            return;
+        }
+
         if (!TryReadText(placement, out string text))
         {
             return;

@@ -1062,13 +1062,15 @@ public sealed class HtmlClipPropertiesEditorTests
         await TestReset.ResetShellAsync();
         string path = WritePromo();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"html-clip-file-change-{Guid.NewGuid():N}");
-        await TestShell.AddElementAsync(editor, () => ClipOf(path, "title"), MediaTime.Zero, MediaTime.FromSeconds(2));
+        // The page brings its clips along.
+        await TestShell.AddElementAsync(editor, () => ClipOf(path, ""), MediaTime.Zero, MediaTime.FromSeconds(8));
+        editor.HtmlCompositions!.ReadAdded();
         using var tab = new ElementPropertyTabViewModel(editor);
-        tab.Element.Value = editor.Scene.Children.First();
+        tab.Element.Value = editor.Scene.Children.Single(e => e.Objects.OfType<HtmlClip>().Single().ClipId.Value == "title");
         HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
 
         WritePromo(PromoClipsWithTheSubtitleInTheTitle);
-        editor.HtmlCompositions!.Reconcile(path);
+        editor.HtmlCompositions.Reconcile(path);
 
         Assert.That(vm.OtherClipVariables.Select(v => v.Name), Is.EqualTo(new[] { "price", "accent", "badge" }));
 
