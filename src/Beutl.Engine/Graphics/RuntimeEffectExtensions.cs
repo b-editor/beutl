@@ -3,7 +3,9 @@ using SkiaSharp;
 
 namespace Beutl.Graphics;
 
-/// <summary>Makes shaders and color filters from runtime effects without leaving their uniforms to the finalizer.</summary>
+/// <summary>
+/// Makes shaders and color filters from runtime effects without leaving their uniforms to the finalizer, and uniforms that start at zero.
+/// </summary>
 /// <remarks>
 /// SkiaSharp's <c>ToShader</c> and <c>ToColorFilter</c> overloads that take <see cref="SKRuntimeEffectUniforms"/> copy the
 /// uniforms into a new <see cref="SKData"/> and never dispose it, so each call left one to the finalizer (#5450). The native
@@ -26,7 +28,21 @@ internal static class RuntimeEffectExtensions
         return ToColorFilter(effect, data, null);
     }
 
-    // SkiaSharp keeps the overloads that take the data private.
+    /// <summary>
+    /// Creates the uniforms of an effect with zeros in them. SkiaSharp before 4.159.0 leaves what was in the memory, so a uniform that
+    /// nobody sets would have any value (#6744).
+    /// </summary>
+    public static SKRuntimeEffectUniforms CreateClearedUniforms(this SKRuntimeEffect effect)
+    {
+        var uniforms = new SKRuntimeEffectUniforms(effect);
+        GetData(uniforms).Span.Clear();
+        return uniforms;
+    }
+
+    // SkiaSharp keeps the data and the overloads that take it private.
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "data")]
+    private static extern ref SKData GetData(SKRuntimeEffectUniforms uniforms);
+
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ToShader")]
     private static extern unsafe SKShader ToShader(
         SKRuntimeEffect effect, SKData? uniforms, SKObject[]? children, SKMatrix* localMatrix);
