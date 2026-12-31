@@ -413,9 +413,18 @@ internal sealed partial class HtmlCompositionSync
 
             TimeRange front = primaries[edit.ClipId].Element.Range;
             MediaTime end = planned.Start + planned.Length;
-            bool isCut = front.End < end && tied.Any(t => t.ClipId == edit.ClipId && SameTime(t.Element.Start.Value, front.End));
+            // The pieces play up to where the clip ended, which a copy that a person has put there does not.
+            MediaTime reached = front.End;
+            while (reached < end
+                && tied.FirstOrDefault(t => t.ClipId == edit.ClipId && t.Content != HtmlElementContent.Sound
+                    && SameTime(t.Element.Start.Value, reached) && t.Element.Range.End > reached) is { } piece)
+            {
+                reached = piece.Element.Range.End;
+            }
+
+            bool isCut = front.End < end && SameTime(reached, end);
             if (isCut) placement.Cuts.Add((edit.ClipId, front.End, end));
-            else if (!placement.Cuts.Any(cut => cut.ClipId == edit.ClipId && SameTime(cut.Cut, end) && SameTime(cut.End, front.End))) continue;
+            else if (placement.Cuts.RemoveWhere(cut => cut.ClipId == edit.ClipId && SameTime(cut.Cut, end) && SameTime(cut.End, front.End)) == 0) continue;
 
             foreach (HtmlClipInfo follower in plan.Composition.Clips.Where(clip => clip.ReferenceId == edit.ClipId))
             {

@@ -4642,9 +4642,12 @@ public sealed class HtmlCompositionSyncTests
         sync.Flush();
         Assert.That((Next(), Text), Is.EqualTo((next, Composition)), "after undo");
 
-        intro.Length.Value = MediaTime.FromSeconds(2);
+        intro.Length.Value = MediaTime.FromSeconds(1);
         sync.Flush();
-        Assert.That(TimeOf(At("next")), Is.EqualTo((2.5, 3d)), "a trim moves it as before");
+        Assert.That(TimeOf(At("next")), Is.EqualTo((1.5, 3d)), "a trim moves it as before");
+        intro.Length.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+        Assert.That(Text, Is.EqualTo(Composition), "and so does one that makes it longer again");
     }
 
     [TestCase("demo (audio)")]
