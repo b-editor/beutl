@@ -104,6 +104,7 @@ public partial class TextBlock : Drawable
     /// that is not listed stays where the font has it, and one that the font lacks changes nothing.
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.TextBlock_FontVariations), ResourceType = typeof(GraphicsStrings))]
+    [SettingKind(SettingKind.Text)]
     public IListProperty<FontVariation> FontVariations { get; } = Property.CreateList<FontVariation>();
 
     /// <summary>

@@ -208,9 +208,28 @@ internal static class ElementSettings
     {
         foreach (IProperty property in effect.Properties)
         {
-            if (property.GetAttributes()?.OfType<SettingKindAttribute>().FirstOrDefault()?.Kind != SettingKind.Content) continue;
+            IProperty? own = replaced?.Properties.First(p => p.Name == property.Name);
+            if (property.GetAttributes()?.OfType<SettingKindAttribute>().FirstOrDefault()?.Kind == SettingKind.Content)
+            {
+                property.Value = own?.Value ?? property.DefaultValue;
+                continue;
+            }
 
-            property.Value = replaced?.Properties.First(p => p.Name == property.Name).Value ?? property.DefaultValue;
+            List<CoreObject> left = [.. ReadHeldEffects(own)];
+            foreach (CoreObject held in ReadHeldEffects(property))
+            {
+                CoreObject? same = left.Find(candidate => AreSame(held, candidate));
+                KeepContent(held, same);
+                if (same is not null) left.Remove(same);
+            }
         }
     }
+
+    // The effects in an effect, such as those of a group in a group.
+    private static IEnumerable<CoreObject> ReadHeldEffects(IProperty? property) => property switch
+    {
+        null or IExpressionProperty { IsReference: true } => [],
+        IListProperty items => items.OfType<CoreObject>().Where(item => item is FilterEffect or AudioEffect),
+        _ => property.Value is FilterEffect or AudioEffect ? [(CoreObject)property.Value] : [],
+    };
 }

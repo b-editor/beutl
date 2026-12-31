@@ -88,6 +88,7 @@ public sealed class ElementSettingsTests
             Size = { Value = 52 },
             Fill = { Value = new SolidColorBrush(Colors.Yellow) },
             Pen = { Value = new Pen { Thickness = { Value = 12 } } },
+            FontVariations = { new FontVariation("wdth", 75) },
             Opacity = { Value = 40 },
         });
         var text = new TextBlock { Text = { Value = "To" }, Size = { Value = 36 } };
@@ -101,6 +102,7 @@ public sealed class ElementSettingsTests
             Assert.That(text.Size.Value, Is.EqualTo(52));
             Assert.That((text.Fill.Value as SolidColorBrush)?.Color.Value, Is.EqualTo(Colors.Yellow));
             Assert.That(text.Pen.Value?.Thickness.Value, Is.EqualTo(12));
+            Assert.That(text.FontVariations.Select(axis => (axis.Axis.Value, axis.Value.Value)), Is.EqualTo(new[] { ("wdth", 75f) }));
             Assert.That(text.Opacity.Value, Is.EqualTo(100), "that is another kind");
         });
     }
@@ -198,25 +200,25 @@ public sealed class ElementSettingsTests
     }
 
     // What was painted in one video says nothing about another one.
-    [Test]
-    public void What_was_painted_in_a_video_stays_with_that_video()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void What_was_painted_in_a_video_stays_with_that_video(bool inAGroupOfTheEffects)
     {
         static BackgroundRemoval Create(float x, float feather) => new()
         {
             Feather = { Value = feather },
             Strokes = { Value = new BackgroundRemovalStrokes([new BackgroundRemovalStroke(0, true, 0.1f, 0.1f, 0, [new Point(x, 0.5f)])]) },
         };
-        Element source = Copy(new SourceVideo { FilterEffect = { Value = Group(Create(0.2f, 7)) } });
-        var painted = new SourceVideo { FilterEffect = { Value = Group(Create(0.8f, 1)) } };
+        FilterEffectGroup Hold(BackgroundRemoval effect) => inAGroupOfTheEffects ? Group(Group(effect)) : Group(effect);
+        static BackgroundRemoval Find(FilterEffect effect)
+            => effect is FilterEffectGroup group ? Find(group.Children.Single()) : (BackgroundRemoval)effect;
+        Element source = Copy(new SourceVideo { FilterEffect = { Value = Hold(Create(0.2f, 7)) } });
+        var painted = new SourceVideo { FilterEffect = { Value = Hold(Create(0.8f, 1)) } };
         var plain = new SourceVideo();
 
         ElementSettings.Paste(source, [Add(painted), Add(plain)], [SettingKind.Effects]);
 
-        BackgroundRemoval[] pasted = [.. new[] { painted, plain }.Select(video => video.FilterEffect.Value switch
-        {
-            FilterEffectGroup group => (BackgroundRemoval)group.Children.Single(),
-            var single => (BackgroundRemoval)single!,
-        })];
+        BackgroundRemoval[] pasted = [.. new[] { painted, plain }.Select(video => Find(video.FilterEffect.Value!))];
         Assert.Multiple(() =>
         {
             Assert.That(pasted.Select(effect => effect.Feather.Value), Is.EqualTo(new[] { 7f, 7f }));
