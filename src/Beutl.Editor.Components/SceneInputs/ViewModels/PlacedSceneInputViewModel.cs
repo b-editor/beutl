@@ -213,7 +213,13 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
         });
     }
 
-    private void OnOtherReplaced(object? sender, EventArgs e) => UpdateIsChanged();
+    // The mirror keeps the editors of the others that it made for this one. A dismissal that replaces a value of theirs
+    // gives the field a new editor, so they are made anew too.
+    private void OnOtherReplaced(object? sender, EventArgs e)
+    {
+        if (_releases) OnReplaced(sender, e);
+        else UpdateIsChanged();
+    }
 
     private void OnOtherValuesChanged(object? sender, EventArgs e)
     {

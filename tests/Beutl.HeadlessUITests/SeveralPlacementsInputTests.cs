@@ -120,6 +120,27 @@ public sealed class SeveralPlacementsInputTests
         });
     }
 
+    // The easing editor and the grading wheels end a drag that returned without a commit.
+    [AvaloniaTest]
+    public async Task A_preview_ended_without_a_commit_leaves_the_next_edit_reaching_each_placement()
+    {
+        using Host host = await Host.OpenAsync(2);
+        host.AddInput("Width", host.Bar.Width);
+        host.Give(0, "Width", bar => bar.Width.Value = 100);
+        host.Select();
+
+        NumberEditorViewModel<float> field = host.Field("Width");
+        field.SetCurrentValueAndGetCoerced(180);
+        field.SetCurrentValueAndGetCoerced(100);
+        field.EndPreview(confirmed: true);
+        HeadlessTestHelpers.Settle();
+        Assert.That(host.Placements[1].InputValues, Is.Empty, "The other one goes back to the value of the scene.");
+
+        host.Field("Width").SetValue(100, 250);
+        HeadlessTestHelpers.Settle();
+        Assert.That(host.Widths, Is.EqualTo(new[] { 250f, 250f }));
+    }
+
     [AvaloniaTest]
     public async Task Keyframes_stay_at_their_times_in_each_placement()
     {
