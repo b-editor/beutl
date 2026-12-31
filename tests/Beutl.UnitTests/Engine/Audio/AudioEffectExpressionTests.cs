@@ -46,7 +46,8 @@ public class AudioEffectExpressionTests
                 equalizer.Bands[4].Gain.Value = 12;
                 return equalizer;
             });
-        yield return Case<NoiseReductionEffect>("NoiseReduction.Reduction", 100, e => e.Reduction);
+        yield return Case<NoiseReductionEffect>("NoiseReduction.Reduction", 100, e => e.Reduction,
+            static () => new NoiseReductionEffect { Keep = { Value = NoiseReductionKeep.OtherSounds } });
     }
 
     [TestCaseSource(nameof(Parameters))]
