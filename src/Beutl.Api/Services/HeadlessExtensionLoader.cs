@@ -25,8 +25,8 @@ namespace Beutl.Api.Services;
 /// resolve when it is read; the concrete drawables, effects and other engine types of the assemblies are registered in the
 /// host's library so that get_schema describes them; and the <see cref="McpToolExtension"/>s of those assemblies are
 /// created, which are the tools the server offers, with the <see cref="RuntimeComponentExtension"/>s beside them, which are
-/// the software that the tools can have installed. Nothing else of a package is created: its other extensions are for the
-/// editor. A package that cannot load here is skipped, logged and listed in <see cref="Packages"/> with why; an extension
+/// the software that the tools can have installed, and the <see cref="ControllableEncodingExtension"/>s, which exports can
+/// use. Nothing else of a package is created: its other extensions are for the editor. A package that cannot load here is skipped, logged and listed in <see cref="Packages"/> with why; an extension
 /// that cannot load here, for example because it needs the editor's UI types, is skipped and logged, and the rest of its
 /// package still loads.
 /// </summary>
@@ -153,11 +153,11 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         var extensions = new List<Extension>();
         try
         {
-            // A package that never mentions McpToolExtension cannot hold one, so it is not scanned or created from. The
-            // check is for the whole package: an exported tool can inherit McpToolExtension through a base class in
-            // another assembly of the package, and its own assembly then need not name McpToolExtension.
-            bool mayHoldTools = assemblies.Any(assembly => ReferencesMcpToolExtension(assembly.Location));
-            IEnumerable<Type> types = mayHoldTools ? assemblies.SelectMany(assembly => FindExtensionTypes(assembly, package)) : [];
+            // A package that mentions neither McpToolExtension nor ControllableEncodingExtension cannot hold one, so it is not
+            // scanned or created from. The check is for the whole package: an exported tool can inherit McpToolExtension
+            // through a base class in another assembly of the package, and its own assembly then need not name McpToolExtension.
+            bool mayHoldExtensions = assemblies.Any(assembly => ReferencesUsedExtension(assembly.Location));
+            IEnumerable<Type> types = mayHoldExtensions ? assemblies.SelectMany(assembly => FindExtensionTypes(assembly, package)) : [];
             // The software first, which a tool may look for as it loads.
             foreach (Type type in types.OrderBy(type => type.IsAssignableTo(typeof(McpToolExtension))))
             {
@@ -174,7 +174,7 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Skipping the MCP tools of package {PackageId}: they could not be loaded here.", package.Name);
+            _logger.LogWarning(ex, "Skipping the MCP tools and encoders of package {PackageId}: they could not be loaded here.", package.Name);
             foreach (Extension extension in extensions)
                 RollBack(extension, unload: true);
             extensions.Clear();
@@ -242,8 +242,7 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         return line.Length == 0 ? cause.GetType().Name : $"{cause.GetType().Name}: {line}";
     }
 
-    // The public types that are exported as extensions and derive from McpToolExtension or RuntimeComponentExtension. A type
-    // that needs what this host lacks, such as the editor's UI types, cannot load, and the others of the assembly still do.
+    // The public types that are exported as extensions and are tools, software for them, or encoders. A type that needs what this host lacks, such as the editor's UI types, cannot load, and the others of the assembly still do.
     private IEnumerable<Type> FindExtensionTypes(Assembly assembly, LocalPackage package)
     {
         Type[] types;
@@ -267,7 +266,8 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             {
                 isExtension = type.IsVisible
                               && !type.IsAbstract
-                              && (type.IsAssignableTo(typeof(McpToolExtension)) || type.IsAssignableTo(typeof(RuntimeComponentExtension)))
+                              && (type.IsAssignableTo(typeof(McpToolExtension)) || type.IsAssignableTo(typeof(RuntimeComponentExtension))
+                                  || type.IsAssignableTo(typeof(ControllableEncodingExtension)))
                               && type.GetCustomAttribute<ExportAttribute>() is not null;
             }
             catch (Exception ex)
@@ -422,7 +422,7 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         }
     }
 
-    private static bool ReferencesMcpToolExtension(string path)
+    private static bool ReferencesUsedExtension(string path)
     {
         if (string.IsNullOrEmpty(path))
             return true;
@@ -438,7 +438,8 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             foreach (TypeReferenceHandle handle in reader.TypeReferences)
             {
                 TypeReference reference = reader.GetTypeReference(handle);
-                if (reader.StringComparer.Equals(reference.Name, nameof(McpToolExtension))
+                if ((reader.StringComparer.Equals(reference.Name, nameof(McpToolExtension))
+                     || reader.StringComparer.Equals(reference.Name, nameof(ControllableEncodingExtension)))
                     && reader.StringComparer.Equals(reference.Namespace, "Beutl.Extensibility"))
                 {
                     return true;

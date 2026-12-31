@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Reactive.Disposables;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Extensions;
@@ -9,15 +10,19 @@ using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Workspace;
+using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg;
+using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.FFmpegIpc;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Media.Decoding;
+using Beutl.Media.Encoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -48,7 +53,9 @@ public sealed partial class RenderTools(
     RenderJobManager renderJobs,
     IOutputOperationLeaseProvider outputOperations,
     IExportObserver exports,
-    IInstalledExtensionPackages? extensionPackages = null) : ToolBase
+    IInstalledExtensionPackages? extensionPackages = null,
+    IExportPresets? presets = null,
+    IExportComputers? computers = null) : ToolBase
 {
     private const int MaxStoryboardFrameCount = 48;
     private const int MaxStoryboardSubdivisionLevel = 3;
@@ -259,7 +266,7 @@ public sealed partial class RenderTools(
     }
 
     [McpServerTool(Name = "export_video")]
-    [Description("Exports the current scene through a registered headless encoder to an absolute output path. Omitted frame and audio sample rates use the scene settings (30 fps / 44100 Hz without a scene rate). Control size/quality with crf or bitrate. FFmpeg encoder settings can also be passed as videoCodec, pixelFormat, colorPrimaries, colorTransfer, colorMatrix, colorRange, encoderOptions, audioCodec, audioBitrate and containerOptions; unknown names are errors and these settings never fall back to a non-FFmpeg encoder. Pass width and height with frameFit to write another shape than the scene's, startSeconds and durationSeconds to export a part of it, and loudnessLufs to bring the sound to a delivery loudness; none of them changes the scene. The result's encoderSettings reports the encoder settings the file was written with. If AVFoundation is selected, a requested crf is ignored and reported in the successful result warnings. The warnings also name each node graph node that failed while frames drew, and say once when the render left out objects Beutl could not load, naming the installed package and why when one holds them. The result reports the integrated loudness (audioIntegratedLufs) and true peak (audioTruePeakDbtp) of the written file's audio, which lossy encoding can raise above the mix's; measure_audio_loudness gives the mix's before the export and more readings of the file. Pass background:true to run as a job and poll read_render_job(jobId).")]
+    [Description("Exports the current scene to an absolute output path with the first encoder that writes its file type, or with the one that encoder or preset names; list_export_options lists them, those of installed extensions included. Omitted frame and audio sample rates use the scene settings (30 fps / 44100 Hz without a scene rate). Control size/quality with crf or bitrate. FFmpeg encoder settings can also be passed as videoCodec, pixelFormat, colorPrimaries, colorTransfer, colorMatrix, colorRange, encoderOptions, audioCodec, audioBitrate and containerOptions; unknown names are errors and these settings never fall back to a non-FFmpeg encoder. Pass width and height with frameFit to write another shape than the scene's, startSeconds and durationSeconds to export a part of it, and loudnessLufs to bring the sound to a delivery loudness; none of them changes the scene. In a running editor, computer has another computer of the user make the file, which leaves this one free. The result's encoderSettings reports the encoder settings the file was written with. If AVFoundation is selected, a requested crf is ignored and reported in the successful result warnings. The warnings also name each node graph node that failed while frames drew, and say once when the render left out objects Beutl could not load, naming the installed package and why when one holds them. The result reports the integrated loudness (audioIntegratedLufs) and true peak (audioTruePeakDbtp) of the written file's audio, which lossy encoding can raise above the mix's; measure_audio_loudness gives the mix's before the export and more readings of the file. Pass background:true to run as a job and poll read_render_job(jobId).")]
     public ValueTask<ToolResult<ExportVideoResult>> ExportVideo(
         [Description("Absolute output path. Render outputs use outputPath/outputDirectory; project file tools use path. Existing files require confirmOverwrite.")]
         string outputPath,
@@ -269,8 +276,8 @@ public sealed partial class RenderTools(
         int frameRateDenominator = 1,
         [Description("Audio sample rate. Defaults to the scene sample rate, or 44100 without a scene rate.")]
         int? sampleRate = null,
-        [Description(RenderScaleDescription)]
-        float renderScale = 1,
+        [Description(RenderScaleDescription + " Omit for that of the preset, or 1.")]
+        float? renderScale = null,
         [Description("Constant Rate Factor for the FFmpeg H.264/x265 encoder (0-51, lower is higher quality/larger file; libx264 default is 23). Mutually exclusive with bitrate. AVFoundation has no CRF control; when it is selected, the successful result contains a warning that crf was ignored. Raise it (e.g. 28-30) to shrink hard-to-compress content such as full-frame grain.")]
         int? crf = null,
         [Description("Target average video bitrate in bits per second (e.g. 4000000). Mutually exclusive with crf; forces ABR by dropping the crf option. AVFoundation treats this as a target; the successful result includes a warning when the estimated video bitrate is below 50% of the request. The estimate subtracts configured audio bitrate when known and otherwise identifies its container-wide audio/muxing approximation.")]
@@ -309,6 +316,18 @@ public sealed partial class RenderTools(
         double? loudnessLufs = null,
         [Description("True peak that the sound stays below while loudnessLufs is set, in dBTP from -9 to 0. Defaults to -1.")]
         double? peakLimitDbtp = null,
+        [Description("Name of a preset that the user saved in the export panel, from list_export_options. It gives the encoder, its settings, the fit and the loudness, and the size and the rates where it sets them. Every other parameter that you pass goes before it.")]
+        string? preset = null,
+        [Description("Name of the encoder, from list_export_options, such as 'FFmpeg' or that of an installed extension. No other one is tried then.")]
+        string? encoder = null,
+        [Description("Settings of the encoder's own for the picture, as a name-to-value object, such as {\"Codec\":\"HEVC\"}. list_export_options with fileType lists them with their values. Unknown names are errors. FFmpeg has the parameters above.")]
+        JsonObject? videoSettings = null,
+        [Description("Settings of the encoder's own for the sound, in the same form.")]
+        JsonObject? audioSettings = null,
+        [Description("Saves the settings that this export used as a preset of this name in the export panel, once the file is written. It takes the place of one with that name.")]
+        string? savePresetAs = null,
+        [Description("Running editor only: name of another computer of the user, from list_export_options, that makes the file in place of this one. It gets a copy of the scene and the media it lacks, and the file comes back to outputPath. Combine it with background:true, as sending takes a while.")]
+        string? computer = null,
         [Description(ConfirmOverwriteDescription)]
         bool confirmOverwrite = false,
         [Description("When true, run the export as a background job and return {status:running, jobId} immediately; poll read_render_job(jobId) for completion. Do not issue apply_edit while a background export is running.")]
@@ -319,18 +338,29 @@ public sealed partial class RenderTools(
         {
             using OwnedOutputOperation outputOperation = BeginOutputOperation();
             Scene scene = RequireSceneSnapshot(out Media.FontManager fonts, out UnloadedObjectSceneCapture unloadedObjects);
-            renderScale = ValidateRenderScale(scene, renderScale, "export_video");
             string resolvedPath = ToolPaths.ResolveForWrite(outputPath, nameof(outputPath));
+            ExportPreset? usedPreset = preset is null ? null : RequirePreset(preset, nameof(preset));
+            string? newPreset = NormalizeName(savePresetAs, nameof(savePresetAs));
+            if (newPreset is not null) RequirePresets(nameof(savePresetAs));
+            float scale = ValidateRenderScale(scene, renderScale ?? usedPreset?.Supersampling ?? 1, "export_video");
             ExportEncoderSettings? encoderSettings = CreateExportEncoderSettings(
                 videoCodec, pixelFormat, colorPrimaries, colorTransfer, colorMatrix, colorRange,
                 encoderOptions, audioCodec, audioBitrate, containerOptions, crf);
-            ExportOutputOptions outputOptions = CreateExportOutputOptions(width, height, frameFit, loudnessLufs, peakLimitDbtp);
-            LimitToExportedPart(scene, startSeconds, durationSeconds);
+            ExportOutputOptions outputOptions = CreateExportOutputOptions(width, height, frameFit, loudnessLufs, peakLimitDbtp, usedPreset) with
+            {
+                Encoder = ChooseEncoder(encoder, usedPreset, encoderSettings, videoSettings is not null || audioSettings is not null, resolvedPath),
+                VideoSettings = videoSettings,
+                AudioSettings = audioSettings,
+                KeepsExistingFiles = !confirmOverwrite,
+            };
 
             // Only preflight-reject when FFmpeg is the sole encoder for this container; a non-FFmpeg
             // encoder (e.g. AVFoundation for macOS .mp4/.mov) can export without the worker. Explicit
             // FFmpeg settings need the worker too, because the other encoders would ignore them.
-            if ((videoExporter.RequiresFFmpegWorker(resolvedPath) || encoderSettings is not null)
+            bool needsWorker = outputOptions.Encoder is { } only
+                ? only is FFmpegHeadlessEncodingExtension
+                : videoExporter.RequiresFFmpegWorker(resolvedPath) || encoderSettings is not null;
+            if (needsWorker && computer is null
                 && !FFmpegWorkerProcess.IsWorkerAvailable(AppContext.BaseDirectory))
             {
                 throw new ReconcileException(new ToolError(
@@ -342,11 +372,62 @@ public sealed partial class RenderTools(
 
             Rational frameRate = frameRateNumerator is { } numerator
                 ? new Rational(numerator, frameRateDenominator)
-                : scene.GetFrameRate();
-            int resolvedSampleRate = sampleRate ?? scene.GetSampleRate();
+                : usedPreset?.FrameRate ?? scene.GetFrameRate();
+            int resolvedSampleRate = sampleRate ?? usedPreset?.SampleRate ?? scene.GetSampleRate();
             ValidateExportOptions(frameRate, crf, bitrate);
+            // Names and values that the encoder does not know are refused here, and not by a job.
+            if (outputOptions.Encoder is not null) SetUp(outputOptions.Encoder);
 
             destructiveGuard.EnsureOverwriteAllowed(resolvedPath, confirmOverwrite);
+            if (NormalizeName(computer, nameof(computer)) is { } other)
+            {
+                if (computers is null)
+                {
+                    throw ReconcileException.Rejected(
+                        "Only a running Beutl reaches the user's other computers.", nameof(computer), "Pass the instanceId of a running Beutl, from list_instances.");
+                }
+
+                if (encoderSettings?.PixelFormat is { } format && VideoExporter.FindPixelFormat(format) is null)
+                    throw ReconcileException.Rejected($"The pixel format '{format}' cannot be sent to another computer.", nameof(pixelFormat));
+
+                if (scale != MathF.Round(scale) || scale < 1)
+                    throw ReconcileException.Rejected("Another computer renders at a whole renderScale only, from 1.", nameof(renderScale));
+
+                // The settings of FFmpeg go with its encoder, also when it cannot run here.
+                ControllableEncodingExtension sent = outputOptions.Encoder
+                    ?? (encoderSettings is null ? FindFirst(resolvedPath)
+                        : videoExporter.Encoders.FindAllForOutput(resolvedPath).OfType<FFmpegHeadlessEncodingExtension>().FirstOrDefault())
+                    ?? throw new CodecUnavailableException($"No encoder is registered for '{Path.GetExtension(resolvedPath)}'.");
+                EncodingController controller = SetUp(sent);
+                IEditingSession session = sessions.RequireSession();
+                // Taken before the snapshot is limited to a part, as the other computer gets all of the scene and the part.
+                SceneSnapshot.SceneCapture copy = SceneSnapshot.Capture(scene);
+                TimeRange? part = LimitToExportedPart(scene, startSeconds, durationSeconds);
+                var request = new ComputerExportRequest
+                {
+                    Computer = other,
+                    Scene = copy,
+                    SceneId = scene.Id.Value,
+                    Range = part,
+                    MinAppVersion = session.ReadOnSession(() => (session.Root as Scene)?.FindHierarchicalParent<Project>()?.MinAppVersion) ?? FileFormat.Floor,
+                    Fonts = fonts,
+                    OutputPath = resolvedPath,
+                    Encoder = sent,
+                    Video = EncoderSettingsJson.Serialize(controller.VideoSettings),
+                    Audio = EncoderSettingsJson.Serialize(controller.AudioSettings),
+                    Fit = outputOptions.Fit,
+                    Supersampling = (int)scale,
+                    Loudness = outputOptions.Loudness,
+                    KeepsExistingFiles = outputOptions.KeepsExistingFiles,
+                };
+                outputOperation.Dispose();
+                return await ExportOnComputerAsync(
+                    request, (file, token) => SavePreset(WarnOfOptions(videoExporter.DescribeReceived(scene, file, sent, controller, token)), sent),
+                    background, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            LimitToExportedPart(scene, startSeconds, durationSeconds);
             IReadOnlyList<string> unloadedWarnings = unloadedObjects.ForWindow(ExportRange.From(scene), InstalledPackages());
 
             // Shown from here on, when nothing about the request can be rejected any more, until its output operation ends.
@@ -366,7 +447,7 @@ public sealed partial class RenderTools(
                     resolvedPath,
                     frameRate,
                     resolvedSampleRate,
-                    renderScale,
+                    scale,
                     token,
                     fonts,
                     crf,
@@ -387,7 +468,43 @@ public sealed partial class RenderTools(
                 }
 
                 shown.Complete();
-                return exported;
+                return SavePreset(exported, outputOptions.Encoder ?? videoExporter.Encoders.Encoders.First(used => EncoderRegistration.GetName(used) == exported.Encoder));
+            }
+
+            EncodingController SetUp(ControllableEncodingExtension encoder)
+            {
+                EncodingController controller = encoder.CreateController(resolvedPath);
+                VideoExporter.ConfigureController(controller, scene, frameRate, resolvedSampleRate, crf, bitrate, encoderSettings, outputOptions);
+                return controller;
+            }
+
+            // It does not say which names it did not know.
+            ExportVideoResponse WarnOfOptions(ExportVideoResponse exported) => encoderOptions is { Count: > 0 } || containerOptions is { Count: > 0 }
+                ? exported with { Warnings = [.. exported.Warnings, "The other computer leaves out encoderOptions and containerOptions that its FFmpeg does not know, without an error."] }
+                : exported;
+
+            // The export is done, so a preset that cannot be saved is only told of.
+            ExportVideoResponse SavePreset(ExportVideoResponse exported, ControllableEncodingExtension encoder)
+            {
+                if (newPreset is null) return exported;
+
+                try
+                {
+                    presets!.Save(CreatePreset(newPreset, scene, encoder, SetUp(encoder), outputOptions, scale));
+                    List<string> lost = [];
+                    if (encoderSettings?.PixelFormat is { } format && VideoExporter.FindPixelFormat(format) is null) lost.Add($"pixelFormat '{format}'");
+                    if (!IsPresetScale(scale)) lost.Add(FormattableString.Invariant($"renderScale {scale}"));
+                    return exported with
+                    {
+                        SavedPreset = newPreset,
+                        Warnings = lost.Count == 0 ? exported.Warnings
+                            : [.. exported.Warnings, $"The preset '{newPreset}' does not keep {string.Join(" and ", lost)}, to be passed with it."],
+                    };
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    return exported with { Warnings = [.. exported.Warnings, $"The preset '{newPreset}' could not be saved: {ex.Message}"] };
+                }
             }
 
             if (background)

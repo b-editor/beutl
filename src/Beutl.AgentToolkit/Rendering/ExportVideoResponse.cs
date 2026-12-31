@@ -8,6 +8,15 @@ public sealed record ExportVideoResponse(
     string Encoder,
     IReadOnlyList<string> Warnings)
 {
+    // The computer that made the file, when it was not this one. Encoder is what the export was set up with here then.
+    public string? Computer { get; init; }
+
+    // The preset that the settings were saved as.
+    public string? SavedPreset { get; init; }
+
+    // How many files the encoder wrote, when it is not one, as for an image sequence. OutputPath is the first of them then.
+    public int? FileCount { get; init; }
+
     // The size of the picture that was written; null without video.
     public int? Width { get; init; }
 
