@@ -1,5 +1,6 @@
 ﻿using Beutl.Audio;
 using Beutl.Audio.Effects;
+using Beutl.Audio.VoiceIsolation;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Media;
@@ -33,7 +34,7 @@ public class VoiceIsolationPreparationTests
     }
 
     [Test]
-    public async Task An_export_waits_for_the_model_only_when_it_is_missing_and_needed()
+    public async Task An_export_asks_for_the_model_when_it_needs_it_and_says_whether_it_has_come()
     {
         var voices = new TestVoiceIsolation { IsInstalled = false };
         var decoders = new DecoderRegistry(new ExtensionConfig()) { VoiceIsolation = voices };
@@ -45,7 +46,18 @@ public class VoiceIsolationPreparationTests
         bool isMissing = await VoiceIsolationPreparation.PrepareAsync(scene, s_range, decoders, null, CancellationToken.None);
         bool isThere = await VoiceIsolationPreparation.PrepareAsync(scene, s_range, decoders, null, CancellationToken.None);
 
-        Assert.That((isUnneeded, isMissing, isThere, voices.Prepared), Is.EqualTo((false, true, false, 1)));
+        Assert.That((isUnneeded, isMissing, isThere, voices.Prepared), Is.EqualTo((false, true, false, 2)));
+    }
+
+    [Test]
+    public void An_export_does_not_start_with_a_model_that_is_there_but_cannot_be_loaded()
+    {
+        var decoders = new DecoderRegistry(new ExtensionConfig()) { VoiceIsolation = new TestVoiceIsolation { CanLoad = false } };
+        var scene = new Scene();
+        scene.Children.Add(CreateElement(0, NoiseReductionKeep.VoiceOnly));
+
+        Assert.ThrowsAsync<VoiceIsolationException>(
+            () => VoiceIsolationPreparation.PrepareAsync(scene, s_range, decoders, null, CancellationToken.None));
     }
 
     private static Element CreateElement(double start, NoiseReductionKeep keep)

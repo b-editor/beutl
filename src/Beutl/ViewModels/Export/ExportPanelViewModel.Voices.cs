@@ -25,7 +25,12 @@ internal sealed partial class ExportPanelViewModel
 
         void OnReady() => Dispatcher.UIThread.Post(() =>
         {
-            if (!_isDisposed) Check(atOnce: true);
+            if (_isDisposed) return;
+
+            // What was measured until now had the noise in it.
+            StopMeasuring();
+            _measured = null;
+            Check(atOnce: true);
         });
         voices.Ready += OnReady;
         _disposables.Add(Disposable.Create(() => voices.Ready -= OnReady));

@@ -214,7 +214,7 @@ public sealed partial class ElementPanelTests
     }
 
     // The service of the application, on a computer that has ONNX Runtime but not the model, whose server sends 4 MB of it and then hardly any more.
-    private sealed class VoiceModelHost : IDisposable
+    internal sealed class VoiceModelHost : IDisposable
     {
         private const int Sent = 4 * 1024 * 1024;
         private readonly string _home = Directory.CreateTempSubdirectory("beutl_voices_").FullName;
@@ -243,6 +243,16 @@ public sealed partial class ElementPanelTests
         public VoiceIsolationService Service { get; }
 
         public bool IsBroken { get; set; }
+
+        // Puts the model where the download would. The service sees it with the next bytes that arrive, and nothing can be isolated with it.
+        public void Arrive()
+        {
+            var model = new VoiceModelComponent(_home);
+            string folder = Path.Combine(HomeLayout.GetPath(_home, HomeLayout.SpeechModels), "voice-isolation", "1");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "beutl-speech.json"), "{}");
+            Assert.That(model.InstalledDirectory, Is.EqualTo(folder));
+        }
 
         public void Dispose()
         {

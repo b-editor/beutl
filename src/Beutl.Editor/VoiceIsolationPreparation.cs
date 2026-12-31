@@ -23,8 +23,7 @@ internal static class VoiceIsolationPreparation
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(decoders);
-        // Asked before the scene is walked, as the model is there for every export but the first.
-        if (decoders.VoiceIsolation is not { IsAvailable: true, IsReady: false } voices)
+        if (decoders.VoiceIsolation is not { IsAvailable: true } voices)
             return false;
 
         // The scene is walked on the thread that owns it, as the checks of what an export reads are.
@@ -32,8 +31,10 @@ internal static class VoiceIsolationPreparation
         if (!isNeeded)
             return false;
 
+        // Also asked when the model is there, as one that cannot be loaded leaves the noise in too.
+        bool wasReady = voices.IsReady;
         await voices.PrepareAsync(progress is null ? null : new Reports(progress), cancellationToken).ConfigureAwait(false);
-        return true;
+        return !wasReady;
     }
 
     /// <summary>The elements of <paramref name="scene"/> that play voices in <paramref name="range"/> which are isolated, also in a scene that they show.</summary>

@@ -11,6 +11,8 @@ internal sealed class TestVoiceIsolation : IVoiceIsolationProvider
 
     public bool IsInstalled { get; set; } = true;
 
+    public bool CanLoad { get; set; } = true;
+
     public bool IsReady => IsInstalled;
 
     public List<Isolator> Isolators { get; } = [];
@@ -20,7 +22,7 @@ internal sealed class TestVoiceIsolation : IVoiceIsolationProvider
     public IVoiceIsolator? TryCreate()
     {
         Asked++;
-        if (!IsInstalled)
+        if (!IsInstalled || !CanLoad)
             return null;
         var isolator = new Isolator();
         Isolators.Add(isolator);
@@ -33,7 +35,7 @@ internal sealed class TestVoiceIsolation : IVoiceIsolationProvider
     {
         Prepared++;
         IsInstalled = true;
-        return Task.CompletedTask;
+        return CanLoad ? Task.CompletedTask : Task.FromException(new VoiceIsolationException("The model could not be loaded."));
     }
 
     internal sealed class Isolator : IVoiceIsolator
