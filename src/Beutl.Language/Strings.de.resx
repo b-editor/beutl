@@ -1283,6 +1283,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Am aktuellen Frame teilen</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Standbild</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Hier einfügen</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Ab hier bis zum Ende</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Länge des Standbilds</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Bis zum Ende angehalten</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Einfügen nicht möglich, da ein Element gesperrt ist</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Ausgewählte Elemente gruppieren</value>
   </data>

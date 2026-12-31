@@ -39,6 +39,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>要素を分割</value>
   </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>フリーズフレームを挿入</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>最後まで止める</value>
+  </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>要素を複製</value>
   </data>

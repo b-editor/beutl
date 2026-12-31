@@ -44,6 +44,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Разрезать элемент</value>
   </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>Вставить стоп-кадр</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>Остановить до конца</value>
+  </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>Дублировать элемент</value>
   </data>

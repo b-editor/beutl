@@ -44,6 +44,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>요소 분할</value>
   </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>정지 프레임 삽입</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>끝까지 정지</value>
+  </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>요소 복제</value>
   </data>

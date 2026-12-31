@@ -1283,6 +1283,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Geçerli karede böl</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Kareyi dondur</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Buraya ekle</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Buradan sona kadar</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Dondurma süresi</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Sona kadar donduruldu</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Kilitli bir öğe olduğu için eklenemiyor</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Seçili öğeleri grupla</value>
   </data>

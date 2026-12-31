@@ -1283,6 +1283,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Diviser à l'image actuelle</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Arrêt sur image</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Insérer ici</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>D'ici à la fin</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Durée de l'arrêt sur image</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Figé jusqu'à la fin</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Insertion impossible, car un élément est verrouillé</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Grouper les éléments sélectionnés</value>
   </data>

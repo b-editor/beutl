@@ -44,6 +44,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Split Element</value>
   </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>Insert Freeze Frame</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>Freeze to the End</value>
+  </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>Duplicate Element</value>
   </data>
