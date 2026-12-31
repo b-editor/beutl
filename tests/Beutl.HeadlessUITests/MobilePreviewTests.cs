@@ -412,8 +412,11 @@ public sealed class MobilePreviewTests
     public async Task An_encoder_that_fails_does_not_wait_for_the_frame_of_another_one()
     {
         var encoders = new ConcurrentQueue<HeldEncoder>();
+        bool restartedEarly = false;
         await using var server = MobilePreviewServer.StartDirect("phone", (_, _) => { }, (_, _, _, _) =>
         {
+            if (encoders.Count == 2)
+                restartedEarly = !encoders.Last().Begun.First().Packet.Task.IsCompleted;
             var encoder = new HeldEncoder();
             encoders.Enqueue(encoder);
             return encoder;
@@ -429,7 +432,77 @@ public sealed class MobilePreviewTests
         encoders.First().Begun.First().Packet.SetException(new IOException("The worker is gone."));
 
         await WaitUntil(() => encoders.Last().IsDisposed);
-        Assert.That(encoders.Last().Begun.First().Packet.Task.IsCompleted, Is.False);
+        var pending = encoders.Last().Begun.First().Packet;
+        Assert.That(pending.Task.IsCompleted, Is.False);
+
+        await OfferViewer(server, "phone", hdr: false);
+        server.Publish(image, UIToneMappingOperator.None, 0, true, 2, 7);
+        await OfferViewer(server, "phone", hdr: false);
+        pending.SetResult([0x10]);
+        await WaitUntil(() => encoders.Count == 3);
+        Assert.That(restartedEarly, Is.False);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Sdr_continues_after_hdr_failure(bool playing)
+    {
+        var hdrEncoder = new HeldEncoder();
+        var sdr = new HeldEncoder();
+        int hdrStarts = 0;
+        var errors = new ConcurrentQueue<(string, string?)>();
+        await using var server = MobilePreviewServer.StartDirect("hdr", (id, signal) =>
+        {
+            if (signal.GetProperty("type").GetString() == "error"
+                && !(signal.TryGetProperty("component", out var component) && component.ValueKind == JsonValueKind.String))
+                errors.Enqueue((id, signal.GetProperty("message").GetString()));
+        }, (_, _, hdr, _) =>
+        {
+            if (!hdr) return sdr;
+            Interlocked.Increment(ref hdrStarts);
+            return hdrEncoder;
+        });
+        await OfferViewer(server, "hdr", true);
+        await OfferViewer(server, "sdr", false);
+        using var red = SolidFrame(255, 0, 0);
+        server.Publish(red, UIToneMappingOperator.None, 0, playing, 0, 7);
+        await WaitUntil(() => hdrEncoder.Begun.Count == 1);
+        if (playing)
+        {
+            await WaitUntil(() => sdr.Begun.Count == 1 && red.RefCount == 2);
+            sdr.Begun.First().Packet.SetResult([0x10]);
+        }
+        else
+        {
+            Assert.That(sdr.Begun, Is.Empty);
+        }
+
+        hdrEncoder.Begun.First().Packet.SetException(new IOException("The worker is gone."));
+        await WaitUntil(() => hdrEncoder.IsDisposed && !server.HasHdrViewer);
+        if (playing)
+        {
+            using var blue = SolidFrame(0, 0, 255);
+            server.Publish(blue, UIToneMappingOperator.None, 0, true, 1, 7);
+            await WaitUntil(() =>
+            {
+                var last = sdr.Begun.Last();
+                if (last.Color == new SKColor(0, 0, 255)) return true;
+                last.Packet.TrySetResult([0x10]);
+                return false;
+            });
+        }
+        else
+        {
+            await WaitUntil(() => sdr.Begun.Count == 1);
+            sdr.Begun.First().Packet.SetResult([]);
+            await WaitUntil(() => sdr.Begun.Count == 2);
+            // The failed HDR send wakes the loop too, so only a third encode shows that the paused frame is refined.
+            sdr.Begun.Last().Packet.SetResult([0x10]);
+            await WaitUntil(() => sdr.Begun.Count == 3);
+        }
+        Assert.That(errors, Is.EqualTo(new[] { ("hdr", "hdr-unavailable") }));
+        Assert.That(hdrStarts, Is.EqualTo(1));
+        Assert.That(sdr.IsDisposed, Is.False);
     }
 
     [TestCase(false, "encoding-failed")]
