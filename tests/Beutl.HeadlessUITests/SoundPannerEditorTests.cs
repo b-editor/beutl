@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Audio;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
@@ -330,6 +331,51 @@ public class SoundPannerEditorTests
         Assert.That(host.Sound.Pan.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(2));
         Assert.That(host.ViewModel.Pan.Value, Is.EqualTo(expectedPan).Within(0.01));
         Assert.That(host.ViewModel.SurroundPan.Value, Is.EqualTo(expectedBack).Within(0.01));
+    }
+
+    // #6485: Pan goes from -50 to 50 in 60 frames, and on frame 22 its spline has passed 50 but for a little.
+    [AvaloniaTest]
+    public void DragNextToWhereTheSplinePassesItsEndDoesNotSwing()
+    {
+        var overshoot = new SplineEasing(0.34f, 1.56f, 0.64f, 1f);
+        using var host = new PannerHost(SpeakerLayout.Stereo, 2, sound =>
+        {
+            AddKeys(sound.Pan, global: false, -50, 50);
+            GetKey(sound.Pan, 1).Easing.Value = overshoot;
+        });
+        // The sound starts at 3 s.
+        host.Time.Value = MediaTime.FromSeconds(3 + (22 / 30.0));
+        HeadlessTestHelpers.Render();
+        float shown = host.ViewModel.Pan.Value;
+        Assert.That(shown, Is.EqualTo(49.7f).Within(0.05f));
+        float[] before = Sample(host.Sound.Pan);
+
+        host.BeginDrag();
+        host.Move(70, 0);
+        host.Move(-80, 0);
+        host.Move(shown + 10, 0);
+        host.Release();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(GetKey(host.Sound.Pan, 1).Value.Value, Is.EqualTo(shown + 10).Within(0.5f));
+            Assert.That(Sample(host.Sound.Pan).Min(), Is.GreaterThanOrEqualTo(before.Min() - 10));
+            Assert.That(Sample(host.Sound.Pan).Max(), Is.LessThanOrEqualTo(before.Max() + 10));
+        });
+
+        host.History.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Sound.Pan.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(2));
+            Assert.That(GetKey(host.Sound.Pan, 1).Easing.Value, Is.SameAs(overshoot));
+            Assert.That(Sample(host.Sound.Pan), Is.EqualTo(before));
+        });
+
+        static float[] Sample(IExpressionProperty<float> property)
+        {
+            var animation = (KeyFrameAnimation<float>)property.GetKeyFrameAnimation()!;
+            return [.. Enumerable.Range(0, 601).Select(i => animation.Interpolate(MediaTime.FromSeconds(i / 300.0)))];
+        }
     }
 
     [AvaloniaTest]

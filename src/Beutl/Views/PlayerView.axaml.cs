@@ -71,6 +71,7 @@ public partial class PlayerView : UserControl
                 vm.FrameMatrix.Value *= BtlMatrix.CreateTranslation((float)delta.X, (float)delta.Y);
         };
         SetupFrameOnlyInput();
+        SetupTurnPlaybackInput();
         SetupMarkerPins();
         SetupMotionPath();
         SetupSceneInputs();
@@ -94,6 +95,7 @@ public partial class PlayerView : UserControl
         });
         SetupPointPicking();
         SetupSubjectPicking();
+        SetupCutoutBrush();
 
         framePanel.Focusable = true;
         framePanel.KeyDown += OnFrameKeyDown;
@@ -427,7 +429,9 @@ public partial class PlayerView : UserControl
             SubscribeMotionPath(vm);
             SubscribeSceneInputs(vm);
             SubscribeSubjectPicking(vm);
+            SubscribeCutoutBrush(vm);
             SubscribeAgentMarks(vm);
+            SubscribeTurnPlayback(vm);
             SubscribeArrivals(vm);
             SubscribeNewTexts(vm);
             vm.OverlayDrawableResolver = ResolveOverlayDrawable;
@@ -465,6 +469,7 @@ public partial class PlayerView : UserControl
                 PlaceInputOverlay();
                 PlaceAgentMarks();
                 PlaceSubjectOverlay();
+                PlaceBrushOverlay();
             })
             .DisposeWith(_disposables);
     }
@@ -472,7 +477,7 @@ public partial class PlayerView : UserControl
     private void SubscribeCursor(PlayerViewModel vm)
     {
         var picking = vm.PointPick.CombineLatest(vm.PuppetPlacementEffect, vm.ShownEditingStage, vm.IsFrameOnlyView, vm.SubjectPicking,
-            static (point, effect, stage, frameOnly, subjects) => (point, effect, stage, frameOnly, subjects));
+            vm.CutoutBrush, static (point, effect, stage, frameOnly, subjects, brush) => (point, effect, stage, frameOnly, subjects, brush));
         // While inputs are added, a click does the same with these tools as with any other.
         var marks = vm.IsCropMode.CombineLatest(vm.IsNoteMode, vm.IsCameraMode, vm.AddsSceneInputs,
             static (crop, note, camera, adds) => (crop || note || camera) && !adds);
@@ -480,7 +485,7 @@ public partial class PlayerView : UserControl
             .ObserveOnUIDispatcher()
             .Subscribe(t =>
             {
-                var (point, puppet, stage, frameOnly, subjects) = t.Third;
+                var (point, puppet, stage, frameOnly, subjects, brush) = t.Third;
                 // The frame-only view takes no edits, and its pointer is the plain arrow except while it pans.
                 if (frameOnly)
                 {
@@ -490,7 +495,7 @@ public partial class PlayerView : UserControl
                     return;
                 }
 
-                RevealMotion.SetIsShown(puppetPlacementHint, subjects is null && (puppet is not null || stage is not null));
+                RevealMotion.SetIsShown(puppetPlacementHint, subjects is null && brush is null && (puppet is not null || stage is not null));
                 RevealMotion.SetIsShown(subjectPickBar, subjects is not null);
                 if (subjects is not null)
                     subjectPickMessage.Text = GraphicsStrings.BackgroundRemoval_PickHint;
@@ -500,7 +505,10 @@ public partial class PlayerView : UserControl
                         : GraphicsStrings.Puppet_PreparingPlacement;
                 else if (stage is not null)
                     puppetPlacementMessage.Text = stage.EditingStageHint;
-                if (point is not null || puppet is not null || subjects is not null)
+                // The brush is drawn where it paints.
+                if (brush is not null)
+                    framePanel.Cursor = Cursors.None;
+                else if (point is not null || puppet is not null || subjects is not null)
                     framePanel.Cursor = Cursors.Cross;
                 else if (t.First)
                     framePanel.Cursor = Cursors.Hand;

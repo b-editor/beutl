@@ -27,6 +27,9 @@ internal sealed record OutputResult(OutputEnd End, DateTimeOffset At, TimeSpan T
     // How much of Took went into preparing what the render draws with, which says nothing of how fast it renders.
     public TimeSpan Preparation { get; init; }
 
+    // The loudness in LUFS that the sound was given, or null where it was left as it is mixed.
+    public double? Loudness { get; init; }
+
     // error is what to tell the user, or null for what the exception says. detail goes with it.
     public static OutputResult OfFailure(Exception failure, DateTimeOffset at, TimeSpan took, string? error, string? detail = null)
     {
@@ -54,6 +57,7 @@ internal sealed record OutputResult(OutputEnd End, DateTimeOffset At, TimeSpan T
         if (IsFolderAtFault) json[nameof(IsFolderAtFault)] = true;
         if (Computer is not null) json[nameof(Computer)] = Computer;
         if (Preparation > TimeSpan.Zero) json[nameof(Preparation)] = Preparation.ToString("c", CultureInfo.InvariantCulture);
+        if (Loudness is { } loudness) json[nameof(Loudness)] = loudness;
         return json;
     }
 
@@ -78,6 +82,7 @@ internal sealed record OutputResult(OutputEnd End, DateTimeOffset At, TimeSpan T
                 Preparation = json[nameof(Preparation)]?.GetValue<string>() is { } preparation
                     ? TimeSpan.ParseExact(preparation, "c", CultureInfo.InvariantCulture)
                     : TimeSpan.Zero,
+                Loudness = json[nameof(Loudness)]?.GetValue<double>(),
             };
         }
         catch (Exception ex) when (ex is FormatException or InvalidOperationException or NullReferenceException or OverflowException)
@@ -101,6 +106,9 @@ internal interface IOutputRunReport
 
     // How long the last run prepared before it rendered.
     TimeSpan Preparation => default;
+
+    // The loudness in LUFS that the last run gave its sound, or null when it left it alone.
+    double? Loudness => null;
 }
 
 // Failures that every output can run into, in the words of the user.

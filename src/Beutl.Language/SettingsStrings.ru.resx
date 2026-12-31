@@ -278,6 +278,12 @@
   <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
     <value>Не позволять растягивать элементы таймлайна сверх исходной длительности медиа</value>
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>Порог меток перегрузки (дБ)</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>На таймлайне красным отмечаются места, где звук превышает 0 дБ больше чем на это значение.</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>Показывать миниатюры на таймлайне по умолчанию</value>
   </data>
@@ -575,6 +581,12 @@
   </data>
   <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
     <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install.</value>
+  </data>
+  <data name="AiAgents_FootageEditingSkill" xml:space="preserve">
+    <value>Footage editing skill</value>
+  </data>
+  <data name="AiAgents_FootageEditingSkill_Description" xml:space="preserve">
+    <value>Adds guidance on editing shot footage, such as dialogue scenes, interviews and vlogs, to the Agent tab and to the skills you install.</value>
   </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
     <value>Субагенты</value>

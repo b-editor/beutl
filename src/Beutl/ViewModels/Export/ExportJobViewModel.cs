@@ -45,7 +45,7 @@ internal sealed class ExportJobViewModel(OutputProfileItem item, ExportPanelView
 
     public Icon Icon => item.Context is OutputViewModel ? Icon.MusicNote2 : Icon.PuzzlePiece;
 
-    // Its picture was asked for, whether there was one or not.
+    // Its picture is being drawn or has been. False again where it could not be drawn.
     internal bool IsDrawn { get; set; }
 
     public ReactivePropertySlim<bool> IsRunning { get; } = new();
@@ -116,7 +116,8 @@ internal sealed class ExportJobViewModel(OutputProfileItem item, ExportPanelView
                 : ExportStrings.Waiting,
             _ when end == OutputEnd.Failed => result!.Error ?? ExportStrings.Failed,
             _ when end == OutputEnd.Finished => Join(
-                ExportFormat.Moment(result!.At), result.Bytes > 0 ? ExportFormat.Size(result.Bytes) : null, result.Computer),
+                ExportFormat.Moment(result!.At), result.Bytes > 0 ? ExportFormat.Size(result.Bytes) : null,
+                result.Loudness is { } loudness ? ExportFormat.Loudness(loudness) : null, result.Computer),
             _ => ExportStrings.Stopped,
         };
     }

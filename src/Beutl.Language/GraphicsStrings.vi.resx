@@ -344,6 +344,57 @@
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>Không thể chọn chủ thể</value>
   </data>
+  <data name="BackgroundRemoval_Brush" xml:space="preserve">
+    <value>Sửa bằng cọ</value>
+  </data>
+  <data name="BackgroundRemoval_BrushFixes" xml:space="preserve">
+    <value>Phần sửa bằng cọ</value>
+  </data>
+  <data name="BackgroundRemoval_BrushPlace" xml:space="preserve">
+    <value>1 chỗ</value>
+  </data>
+  <data name="BackgroundRemoval_BrushPlaces" xml:space="preserve">
+    <value>{0} chỗ</value>
+  </data>
+  <data name="BackgroundRemoval_ClearBrushFixes" xml:space="preserve">
+    <value>Xóa mọi phần sửa bằng cọ</value>
+  </data>
+  <data name="BackgroundRemoval_BrushKeeps" xml:space="preserve">
+    <value>Giữ lại</value>
+  </data>
+  <data name="BackgroundRemoval_BrushKeeps_Tip" xml:space="preserve">
+    <value>Tô lên phần bị thiếu</value>
+  </data>
+  <data name="BackgroundRemoval_BrushRemoves" xml:space="preserve">
+    <value>Xóa</value>
+  </data>
+  <data name="BackgroundRemoval_BrushRemoves_Tip" xml:space="preserve">
+    <value>Tô lên phần cần bỏ. Cũng dùng được khi giữ Alt.</value>
+  </data>
+  <data name="BackgroundRemoval_BrushSize" xml:space="preserve">
+    <value>Cỡ</value>
+  </data>
+  <data name="BackgroundRemoval_BrushReach" xml:space="preserve">
+    <value>Áp dụng cho</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrame" xml:space="preserve">
+    <value>Chỉ khung hình này</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrame_Tip" xml:space="preserve">
+    <value>Áp dụng đúng như đã tô</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrames" xml:space="preserve">
+    <value>{0} khung hình trước và sau</value>
+  </data>
+  <data name="BackgroundRemoval_ReachVideo" xml:space="preserve">
+    <value>Toàn bộ video</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrames_Tip" xml:space="preserve">
+    <value>Tìm viền của vật được tô và bám theo nó ở các khung hình khác</value>
+  </data>
+  <data name="BackgroundRemoval_BrushFollowing" xml:space="preserve">
+    <value>Đang áp dụng {0}%</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Luma Key</value>
   </data>
@@ -772,6 +823,9 @@
   </data>
   <data name="ScriptParameters" xml:space="preserve">
     <value>Tham số</value>
+  </data>
+  <data name="AddScriptParameter" xml:space="preserve">
+    <value>Thêm tham số</value>
   </data>
   <data name="ScriptParameterValue" xml:space="preserve">
     <value>Giá trị</value>

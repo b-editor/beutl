@@ -2,6 +2,7 @@
 using System.ComponentModel.DataAnnotations;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.OutputTab;
+using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.Media.Encoding;
 using Beutl.ProjectSystem;
@@ -72,6 +73,7 @@ internal sealed class ExportDetailsViewModel : IDisposable
         Audio.AddRange(ownAudio.Take(1));
         Audio.AddRange([BitRate(audio, audio.Bitrate, 1e3, "kbps"), SampleRate(audio), Channels(audio)]);
         Audio.AddRange(ownAudio.Skip(1));
+        Audio.Add(PeakLimit(_output));
 
         PropertyChangedEventHandler refresh = (_, _) => Refresh(controller);
         video.PropertyChanged += refresh;
@@ -166,6 +168,15 @@ internal sealed class ExportDetailsViewModel : IDisposable
         ExportStrings.Bitrate, Strings.Bitrate_Tip, name,
         () => property.Value <= 0 ? "" : (property.Value / unit).ToString("0.#", CultureInfo.CurrentCulture),
         text => Set(property, text, unit), () => settings.IsUsed(property));
+
+    // Of a sound that gets another loudness.
+    private static ExportTextFieldViewModel PeakLimit(OutputViewModel output) => new(
+        ExportStrings.PeakLimit, ExportStrings.PeakLimit_Tip, "dBTP", () => ExportFormat.Number(output.PeakLimit.Value),
+        text =>
+        {
+            // No limit is above 0, so a number without its sign can only mean the one below.
+            if (ExportFieldText.TryReadNumber(text, out double limit) && LoudnessTarget.IsPeakLimit(-Math.Abs(limit))) output.PeakLimit.Value = -Math.Abs(limit);
+        }, () => output.Loudness.Value is not null);
 
     private static ExportTextFieldViewModel KeyFrames(VideoEncoderSettings video) => new(
         ExportStrings.KeyframeInterval, Strings.KeyframeRate_Tip, ExportStrings.FrameUnit,

@@ -39,6 +39,17 @@
   <data name="CustomSizeLimit" xml:space="preserve"><value>自定义上限</value></data>
   <data name="Format" xml:space="preserve"><value>格式</value></data>
   <data name="AudioQuality" xml:space="preserve"><value>音质</value></data>
+  <data name="Loudness" xml:space="preserve"><value>响度</value></data>
+  <data name="Loudness_Unchanged" xml:space="preserve"><value>不更改</value></data>
+  <data name="Loudness_Video_Tip" xml:space="preserve"><value>视频网站</value></data>
+  <data name="Loudness_Podcast_Tip" xml:space="preserve"><value>播客</value></data>
+  <data name="CustomLoudness" xml:space="preserve"><value>目标响度</value></data>
+  <data name="Loudness_Current" xml:space="preserve"><value>当前 {0}</value></data>
+  <data name="Loudness_Measuring" xml:space="preserve"><value>正在测量… {0}</value></data>
+  <data name="Loudness_NoSound" xml:space="preserve"><value>没有声音</value></data>
+  <data name="Loudness_Limiting" xml:space="preserve"><value>峰值最多降低 {0}</value></data>
+  <data name="PeakLimit" xml:space="preserve"><value>峰值上限</value></data>
+  <data name="PeakLimit_Tip" xml:space="preserve"><value>更改响度时，将峰值限制在此值以下。</value></data>
   <data name="FrameRate" xml:space="preserve"><value>帧率</value></data>
   <data name="Custom" xml:space="preserve"><value>自定义</value></data>
   <data name="Low" xml:space="preserve"><value>低</value></data>
@@ -250,6 +261,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>正在分析背景 {0}</value>
   </data>
+  <data name="MeasuringSound" xml:space="preserve">
+    <value>正在测量声音 {0}</value>
+  </data>
   <data name="BackgroundRemovalPending" xml:space="preserve">
     <value>“{0}”的背景移除尚未分析完毕。将在导出前分析。</value>
   </data>
@@ -357,6 +371,9 @@
   </data>
   <data name="Computer_NoFormat" xml:space="preserve">
     <value>{0} 无法以此格式导出。</value>
+  </data>
+  <data name="Computer_NoLoudness" xml:space="preserve">
+    <value>{0} 上的 Beutl 版本过旧，无法更改响度。</value>
   </data>
   <data name="Computer_NoMedia" xml:space="preserve">
     <value>{0} 无法打开“{1}”。</value>

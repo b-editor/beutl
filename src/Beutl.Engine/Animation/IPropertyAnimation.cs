@@ -51,3 +51,11 @@ internal interface IComponentInterpolator<T>
     // Whether Interpolate is the track's own linear interpolation, so arithmetic on the keys extends it exactly.
     bool InterpolatesLinearly => false;
 }
+
+// The owner of an animation whose interpolation brings each value to a form of its own before it blends them, as a mesh
+// warp brings a mesh to its own divisions. How far the value rises between two keyframes is read in that form.
+internal interface IInterpolationForm
+{
+    // value as the interpolation of animation takes it at time, which is on the animation's clock.
+    object ToInterpolationForm(IKeyFrameAnimation animation, object value, MediaTime time);
+}

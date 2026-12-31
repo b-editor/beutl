@@ -58,19 +58,20 @@ public sealed class McpSkillTests
         // By default an optional skill is neither served nor recommended.
         string[] served = await AssertServesAsync(
             server.Client, BundledAgentToolkitAssets.Load().Offered(AgentToolkitOptionalGroups.None));
-        Assert.That(served, Does.Not.Contain("beutl-agent-film-craft"));
+        Assert.That(served, Does.Not.Contain("beutl-agent-film-craft").And.Not.Contain("beutl-agent-footage-editing"));
     }
 
     [Test]
-    public async Task Stdio_server_serves_and_recommends_an_optional_skill_its_launcher_turns_on()
+    public async Task Stdio_server_serves_and_recommends_the_optional_skills_its_launcher_turns_on()
     {
         await using var server = await InProcessAgentToolkitServer.StartAsync(
             TestWorkspace.CreateDirectory(),
-            optionalSkillGroups: AgentToolkitOptionalGroups.Parse(AgentToolkitOptionalGroups.FilmCraft));
+            optionalSkillGroups: AgentToolkitOptionalGroups.Parse(
+                $"{AgentToolkitOptionalGroups.FilmCraft},{AgentToolkitOptionalGroups.FootageEditing}"));
 
-        // Its references too, with the text the skill names them by; LICENSE has no extension and is served as text.
+        // Their references too, with the text the skill names them by; LICENSE has no extension and is served as text.
         string[] served = await AssertServesAsync(server.Client, BundledAgentToolkitAssets.Load());
-        Assert.That(served, Does.Contain("beutl-agent-film-craft"));
+        Assert.That(served, Does.Contain("beutl-agent-film-craft").And.Contain("beutl-agent-footage-editing"));
     }
 
     // Asserts that the server lists and serves exactly the skills of the expected assets, every file of each, and that

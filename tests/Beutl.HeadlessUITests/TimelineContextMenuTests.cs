@@ -404,7 +404,12 @@ public sealed class TimelineContextMenuTests
         FAMenuFlyout menu = OpenMenu(border, "toggle-link-mixed");
         FAMenuFlyoutItem link = FindItem(menu, Strings.Element_Link);
         FAMenuFlyoutItem unlink = FindItem(menu, Strings.Element_Unlink);
-        var gesture = new KeyGesture(Key.L, KeyGestureHelper.GetCommandModifier());
+        // The keys of this machine: a Mac has others than the test platform.
+        KeyGesture? gesture = GetCommandGestureExtension.GetKeyGesture(
+            typeof(TimelineTabExtension), TimelineTabExtension.ToggleGroupCommandId);
+        // The menu takes its key from the same lookup, so say once which key that is.
+        Assert.That(gesture, Is.Not.Null.And.EqualTo(
+            new KeyGesture(Key.L, OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)));
         Assert.Multiple(() =>
         {
             Assert.That(link.IsEffectivelyEnabled, Is.True);
@@ -416,8 +421,9 @@ public sealed class TimelineContextMenuTests
         menu.Hide();
         TestShell.MainViewModel.ContextCommandManager!.Attach(host.View, TimelineTabExtension.Instance);
         Assert.That(host.View.Focus(), Is.True);
-        host.Window.KeyPress(Key.L, TimelineTestHost.CommandModifier, PhysicalKey.L, null);
-        host.Window.KeyRelease(Key.L, TimelineTestHost.CommandModifier, PhysicalKey.L, null);
+        var modifiers = (RawInputModifiers)(int)gesture!.KeyModifiers;
+        host.Window.KeyPress(gesture.Key, modifiers, PhysicalKey.L, null);
+        host.Window.KeyRelease(gesture.Key, modifiers, PhysicalKey.L, null);
         HeadlessTestHelpers.Render(3);
         Assert.That(host.Scene.Groups, Is.Empty);
 

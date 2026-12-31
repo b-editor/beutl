@@ -116,6 +116,10 @@ public sealed partial class AiAgentConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<bool> EnableFilmCraftSkill { get; } = Property.CreateValue(false);
 
+    // Offers beutl-agent-footage-editing, guidance for editing shot footage (MIT), in the same places. Off by default too.
+    [SyncScope(SettingSyncScope.NotSynced)]
+    public IProperty<bool> EnableFootageEditingSkill { get; } = Property.CreateValue(false);
+
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
     {
         base.OnPropertyChanged(args);

@@ -6,16 +6,22 @@ namespace Beutl.AgentToolkit.Tests.Installation;
 public sealed class AgentToolkitOptionalGroupsTests
 {
     [Test]
-    public void The_setting_turns_the_film_craft_group_on()
+    public void Each_setting_turns_its_own_group_on()
     {
         var config = new AiAgentConfig();
         IReadOnlySet<string> byDefault = AgentToolkitOptionalGroups.FromConfig(config);
         config.EnableFilmCraftSkill.Value = true;
+        IReadOnlySet<string> filmCraft = AgentToolkitOptionalGroups.FromConfig(config);
+        config.EnableFootageEditingSkill.Value = true;
+        IReadOnlySet<string> both = AgentToolkitOptionalGroups.FromConfig(config);
+        config.EnableFilmCraftSkill.Value = false;
 
         Assert.Multiple(() =>
         {
             Assert.That(byDefault, Is.Empty);
-            Assert.That(AgentToolkitOptionalGroups.FromConfig(config), Is.EquivalentTo(new[] { AgentToolkitOptionalGroups.FilmCraft }));
+            Assert.That(filmCraft, Is.EquivalentTo(new[] { AgentToolkitOptionalGroups.FilmCraft }));
+            Assert.That(both, Is.EquivalentTo(new[] { AgentToolkitOptionalGroups.FilmCraft, AgentToolkitOptionalGroups.FootageEditing }));
+            Assert.That(AgentToolkitOptionalGroups.FromConfig(config), Is.EquivalentTo(new[] { AgentToolkitOptionalGroups.FootageEditing }));
         });
     }
 

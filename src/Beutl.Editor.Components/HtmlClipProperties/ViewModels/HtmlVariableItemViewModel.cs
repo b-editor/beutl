@@ -4,6 +4,7 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
+using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Media.Html;
 using Beutl.PropertyAdapters;
@@ -11,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 
-public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableCommands, INotifyPropertyChanged, IDisposable
+public sealed class HtmlVariableItemViewModel : IServiceProvider, INamedValueCommands, INotifyPropertyChanged, IDisposable
 {
     private readonly HtmlClipPropertiesViewModel _parent;
     private readonly Action<HtmlVariableItemViewModel> _onNameChanged;
@@ -36,6 +37,8 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public HtmlVariable Variable { get; }
+
+    EngineObject INamedValueCommands.Target => Variable;
 
     public HtmlVariableDeclaration? Declaration => _declaration;
 
@@ -102,7 +105,7 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
 
     public object? GetService(Type serviceType)
     {
-        if (serviceType == typeof(IHtmlVariableCommands))
+        if (serviceType == typeof(INamedValueCommands))
             return this;
 
         return _parent.GetService(serviceType);

@@ -113,6 +113,39 @@ public sealed class ScriptCompilableEffectTests
     }
 
     [Test]
+    public void CSharp_reads_its_parameters_and_leaves_the_picture_while_one_is_missing()
+    {
+        var radius = new NumberScriptParameter { Name = { Value = "radius" }, Value = { Value = 2 } };
+        var effect = new CSharpScriptEffect
+        {
+            Script = { Value = "Context.Blur(new Size(1, 1)); if (GetNumber(\"radius\") > 2) Context.Blur(new Size(1, 1));" },
+            Parameters = { radius },
+        };
+        using var resource = (CSharpScriptEffect.Resource)effect.ToResource(CompositionContext.Default);
+        Assert.That(CountItems(), Is.EqualTo(1));
+
+        radius.Value.Value = 3;
+        Assert.That(CountItems(), Is.EqualTo(2));
+
+        radius.Name.Value = "renamed";
+        Assert.That(CountItems(), Is.Zero, "What the script did before it asked for the parameter does not stay.");
+
+        radius.Name.Value = "radius";
+        Assert.That(CountItems(), Is.EqualTo(2));
+
+        int CountItems()
+        {
+            int version = resource.Version;
+            bool updateOnly = false;
+            resource.Reconcile(effect, CompositionContext.Default, ref updateOnly);
+            Assert.That(resource.Version != version, Is.EqualTo(updateOnly));
+            using var context = new FilterEffectContext(new Rect(0, 0, 10, 10));
+            context.ApplyTransactional(resource);
+            return context.CountItems();
+        }
+    }
+
+    [Test]
     [NonParallelizable]
     public void Glsl_validates_without_a_graphics_context()
     {
@@ -131,10 +164,10 @@ public sealed class ScriptCompilableEffectTests
         });
     }
 
-    // Valid GLSL that the effect's pass cannot bind: an unbound sampler slot (beyond optional depth at binding = 1), or more push constants than it provides.
+    // Valid GLSL that the effect's pass cannot bind: an unbound sampler slot (beyond optional depth at binding = 1), or more push constants than there is room for.
     [TestCase("layout(set = 0, binding = 2) uniform sampler2D mask;", "texture(mask, fragCoord)")]
     [TestCase("layout(push_constant) uniform PushConstants { float progress; float duration; float time; "
-        + "float width; float height; float scale; float extra; } pc;", "pc.extra")]
+        + "float width; float height; float scale; vec4 extra[7]; } pc;", "pc.extra[0]")]
     public void Glsl_validation_fails_for_a_script_the_effect_cannot_run(string declaration, string factor)
     {
         string script = $$"""

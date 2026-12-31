@@ -19,6 +19,17 @@ public static class TrimGroupCollector
         return members.Where(element => GetEdge(element, leftEdge) == boundary);
     }
 
+    // Which of the elements that are resized by the same edge keep it together where one of them can go no further: those that are
+    // linked, or all of them when one shares a clock. Others go as far as each of them can.
+    internal static IEnumerable<HashSet<Element>> CollectJoined(Scene scene, IReadOnlyCollection<Element> elements, bool sharesClock)
+        => sharesClock
+            ? [[.. elements]]
+            : elements.Select(element => (Element: element, Link: scene.FindGroup(element.Id.Value)))
+                .Where(item => item.Link is not null)
+                .GroupBy(item => item.Link, item => item.Element)
+                .Select(linked => linked.ToHashSet())
+                .Where(linked => linked.Count > 1);
+
     internal static MediaTime GetEdge(Element element, bool leftEdge)
         => leftEdge ? element.Start.Value : element.Range.End;
 
@@ -141,7 +152,7 @@ public static class TrimGroupCollector
         return lanes.Count == 0 ? null : lanes;
     }
 
-    private static Element? FindStartingAt(Scene scene, int zIndex, MediaTime start, Element exclude)
+    internal static Element? FindStartingAt(Scene scene, int zIndex, MediaTime start, Element exclude)
     {
         foreach (Element item in scene.Children)
         {
@@ -151,7 +162,7 @@ public static class TrimGroupCollector
         return null;
     }
 
-    private static Element? FindEndingAt(Scene scene, int zIndex, MediaTime end, Element exclude)
+    internal static Element? FindEndingAt(Scene scene, int zIndex, MediaTime end, Element exclude)
     {
         foreach (Element item in scene.Children)
         {

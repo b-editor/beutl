@@ -415,7 +415,7 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
         switch (Value.Value)
         {
             case LinearGradientBrush linear:
-                WriteAngle(linear, ReadAngle(linear) + 90);
+                WriteAngle(linear, ReadAngle(linear) + 90, new AddedKeyFrames());
                 break;
             case ConicGradientBrush conic:
                 WriteAtPlayhead(conic.Angle, (ReadAtPlayhead(conic.Angle) + 90) % 360, new AddedKeyFrames());
@@ -435,18 +435,25 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
             .Select(_ => Unit.Default)
             .Merge(CurrentTime.Where(_ => FindAnimation(brush.StartPoint) is not null || FindAnimation(brush.EndPoint) is not null)
                 .Select(_ => Unit.Default));
-        return new GradientAngleAdapter(() => ReadAngle(brush), value => WriteAngle(brush, value), changes);
+        // A drag of the field writes the two points at each step, so the keyframes it adds are held from its first step
+        // until the history has taken the edit, or given it back.
+        var added = new AddedKeyFrames();
+        return new GradientAngleAdapter(() => ReadAngle(brush), value =>
+        {
+            if (this.GetService<HistoryManager>() is not { HasPendingOperations: true }) added.Clear();
+            WriteAngle(brush, value, added);
+        }, changes);
     }
 
     private float ReadAngle(LinearGradientBrush brush)
         => GradientLine.GetAngle(ReadAtPlayhead(brush.StartPoint), ReadAtPlayhead(brush.EndPoint), MeasureFilled());
 
-    private void WriteAngle(LinearGradientBrush brush, float angle)
+    private void WriteAngle(LinearGradientBrush brush, float angle, AddedKeyFrames added)
     {
         (RelativePoint start, RelativePoint end) = GradientLine.Turn(
             ReadAtPlayhead(brush.StartPoint), ReadAtPlayhead(brush.EndPoint), MeasureFilled(), angle);
-        WriteAtPlayhead(brush.StartPoint, start, new AddedKeyFrames());
-        WriteAtPlayhead(brush.EndPoint, end, new AddedKeyFrames());
+        WriteAtPlayhead(brush.StartPoint, start, added);
+        WriteAtPlayhead(brush.EndPoint, end, added);
     }
 
     // The size of the object that has the brush, or whose stroke has it. An angle needs no more than its proportions, and those

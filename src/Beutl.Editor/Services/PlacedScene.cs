@@ -15,8 +15,7 @@ internal static class PlacedScene
     {
         Scene? scene = content switch
         {
-            SceneDrawable drawable => SceneReference.Find(drawable, drawable.ReferencedScene),
-            SceneSound sound => SceneReference.Find(sound, sound.ReferencedScene),
+            IScenePlacement placement => SceneReference.Find(placement, placement.ReferencedScene),
             _ => null,
         };
         return scene?.Uri is null || ReferenceEquals(scene, content!.FindHierarchicalParent<Scene>()) ? null : scene;

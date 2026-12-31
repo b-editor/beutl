@@ -46,6 +46,9 @@ public sealed partial class BackgroundMatteService
 
         public SortedSet<int> Missing { get; } = [];
 
+        // The missing frames whose mattes are there, but not all that was painted for them.
+        public SortedSet<int> Uncorrected { get; } = [];
+
         // The mattes that are there and have not been looked into for whether anything is in them.
         public Queue<int> Unexamined { get; } = new();
 
@@ -72,10 +75,13 @@ public sealed partial class BackgroundMatteService
         public string? Model => Sources?.Model;
 
         // What has to be downloaded for the model, the tracker among it for picked subjects.
-        public string? Needed => Model is not { } model ? null : Sources!.Anchors == null ? model : MatteModelNames.WithTracker(model);
+        public string? Needed => Model is not { } model ? null : NeedsTracker ? MatteModelNames.WithTracker(model) : model;
+
+        // Picked subjects are followed by it, and what was painted.
+        public bool NeedsTracker => Sources?.Anchors != null || Uncorrected.Count > 0;
 
         // What the time that a frame takes is measured by: following takes as long again for each subject.
-        public string? TimeKey => Sources?.Anchors is { } anchors ? $"{Needed}x{anchors.Subjects.Length}" : Model;
+        public string? TimeKey => Sources?.Anchors is { } anchors ? $"{MatteModelNames.WithTracker(Model!)}x{anchors.Subjects.Length}" : Model;
 
         public bool HasSubject { get; set; }
 
@@ -219,11 +225,21 @@ public sealed partial class BackgroundMatteService
                         continue;
 
                     List<int> frames = sources.FindMissing(item.Frames.Enumerate(), []);
+                    List<int> uncorrected = FindUncorrected(item.Subject, sources, item.Frames, frames);
                     lock (_lock)
                     {
                         if (_bySubject.TryGetValue(item.Subject, out Analysis? analysis))
+                        {
                             frames.RemoveAll(analysis.Unreadable.Contains);
+                            uncorrected.RemoveAll(analysis.Unreadable.Contains);
+                        }
                     }
+
+                    missing += uncorrected.Count;
+                    if (uncorrected.Count > 0 && GetFrameTime(StrokeTime) is { } step)
+                        seconds += step * uncorrected.Count;
+                    else if (uncorrected.Count > 0)
+                        isKnown = false;
 
                     int count = frames.Count;
                     missing += count;
@@ -464,7 +480,9 @@ public sealed partial class BackgroundMatteService
             if (!keepsStop)
                 analysis.IsStopped = false;
             analysis.Failure = null;
-            analysis.Missing.UnionWith(analysis.Unreadable.Where(analysis.Known.Contains));
+            int[] again = [.. analysis.Unreadable.Where(analysis.Known.Contains)];
+            analysis.Missing.UnionWith(again);
+            analysis.Uncorrected.UnionWith(again.Where(frame => analysis.Sources?.Find(frame) != null));
             analysis.Unreadable.Clear();
             analysis.MissingSet = null;
             // What a preview gave up on is tried again as well.
@@ -525,8 +543,12 @@ public sealed partial class BackgroundMatteService
                 ? analysis.MissingSet ??= MatteFrameSet.Of(analysis.Missing)
                 : analysis.Wanted;
             int count = missing.Count;
-            TimeSpan? remaining = analysis.TimeKey is { } key && GetFrameTime(key) is { } each
-                ? TimeSpan.FromSeconds(each * count)
+            int uncorrected = analysis.IsPrepared ? analysis.Uncorrected.Count : 0;
+            double? each = analysis.TimeKey is { } key ? GetFrameTime(key) : null;
+            double? step = uncorrected > 0 ? GetFrameTime(StrokeTime) : 0;
+            // The time of a frame matters only while there are frames to make.
+            TimeSpan? remaining = step is { } following && (each ?? (uncorrected == count ? 0 : null)) is { } making
+                ? TimeSpan.FromSeconds((making * (count - uncorrected)) + (following * uncorrected))
                 : null;
             BackgroundMatteAnalysisState state = analysis switch
             {
@@ -552,6 +574,7 @@ public sealed partial class BackgroundMatteService
                 analysis.Failure,
                 analysis.FoundNoSubject)
             {
+                Uncorrected = uncorrected > 0 ? MatteFrameSet.Of(analysis.Uncorrected) : MatteFrameSet.Empty,
                 HiddenFrames = analysis.HiddenSet ??= MatteFrameSet.Of(analysis.Hidden.Where(analysis.Wanted.Contains)),
             };
         }
@@ -608,6 +631,7 @@ public sealed partial class BackgroundMatteService
             analysis.Sources = null;
             analysis.Known = MatteFrameSet.Empty;
             analysis.Missing.Clear();
+            analysis.Uncorrected.Clear();
             analysis.Unexamined.Clear();
             analysis.Unreadable.Clear();
             analysis.ForeignFrames.Clear();
@@ -662,6 +686,7 @@ public sealed partial class BackgroundMatteService
 
         var foreign = new List<int>();
         List<int> missing = sources.FindMissing(wanted.Enumerate(), foreign);
+        List<int> uncorrected = FindUncorrected(analysis.Subject, sources, wanted, missing);
         List<int> hidden = [];
         if (sources.Anchors != null)
         {
@@ -683,7 +708,11 @@ public sealed partial class BackgroundMatteService
             analysis.Sources = sources;
             analysis.Missing.Clear();
             analysis.Missing.UnionWith(missing);
+            analysis.Missing.UnionWith(uncorrected);
             analysis.Missing.ExceptWith(analysis.Unreadable);
+            analysis.Uncorrected.Clear();
+            analysis.Uncorrected.UnionWith(uncorrected);
+            analysis.Uncorrected.ExceptWith(analysis.Unreadable);
             analysis.ForeignFrames.Clear();
             analysis.ForeignFrames.UnionWith(foreign);
             analysis.Known = wanted;
@@ -702,7 +731,7 @@ public sealed partial class BackgroundMatteService
             // The mattes that are there now and were not looked into. Picked subjects are there by their clicks.
             foreach (int frame in sources.Anchors == null ? wanted.Enumerate() : [])
             {
-                if (!analysis.Missing.Contains(frame) && !analysis.Unreadable.Contains(frame)
+                if ((!analysis.Missing.Contains(frame) || analysis.Uncorrected.Contains(frame)) && !analysis.Unreadable.Contains(frame)
                     && (!known.Contains(frame) || wasMissing.Contains(frame)))
                 {
                     analysis.Unexamined.Enqueue(frame);
@@ -713,6 +742,20 @@ public sealed partial class BackgroundMatteService
         Conclude(analysis);
         Changed();
         return true;
+    }
+
+    // The frames that have their mattes, but not all that was painted for them.
+    private List<int> FindUncorrected(BackgroundMatteSubject subject, MatteSources sources, MatteFrameSet wanted, List<int> missing)
+    {
+        if (!_models.HasTracker || StrokeCorrections.Of(subject.Strokes, subject.IsStill) is not { Patches.IsEmpty: false } strokes)
+            return [];
+
+        var unmade = missing.ToHashSet();
+        return
+        [
+            .. wanted.Enumerate().Where(frame => strokes.Patches.Any(patch => patch.Covers(frame))
+                && !unmade.Contains(frame) && !IsCorrected(subject, sources.Source, frame)),
+        ];
     }
 
     // Where the mattes of a subject are looked for, as Choose looks for them. Null where this computer has no model for them.
@@ -779,6 +822,7 @@ public sealed partial class BackgroundMatteService
                     if (analysis.Sources?.Source == sources.Source)
                     {
                         analysis.Missing.Add(frame);
+                        analysis.Uncorrected.Remove(frame);
                         analysis.MissingSet = null;
                     }
                 }
@@ -874,14 +918,19 @@ public sealed partial class BackgroundMatteService
         }
 
         Job? job = null;
+        (MatteSources Sources, int Frame)? painted = null;
         lock (_lock)
         {
             changed |= _current != chosen || _installing != installing;
             _current = chosen;
             _installing = installing;
-            if (chosen is { Missing.Count: > 0, Model: { } model })
+            // What was just painted comes before the frames that have no matte yet, as the user looks at it.
+            if (chosen is { Uncorrected.Count: > 0 } && NextFrame(chosen, chosen.Uncorrected) is { } uncorrected)
             {
-                int frame = NextFrame(chosen);
+                painted = (chosen.Sources!, uncorrected);
+            }
+            else if (chosen is { Missing.Count: > 0, Model: { } model } && NextFrame(chosen, chosen.Missing) is { } frame)
+            {
                 BackgroundMatteSubject subject = chosen.Subject;
                 MatteSources sources = chosen.Sources!;
                 job = new Job(
@@ -896,10 +945,20 @@ public sealed partial class BackgroundMatteService
 
         if (changed)
             Changed();
+        long start = _time.GetTimestamp();
+        int before;
+        lock (_lock)
+            before = chosen?.Made ?? 0;
+        if (painted is { } strokes)
+        {
+            StepStrokes(chosen!, strokes.Sources, strokes.Frame);
+            MeasureShared(chosen!, StrokeTime, start, before);
+            return true;
+        }
+
         if (job == null)
             return false;
 
-        long start = _time.GetTimestamp();
         bool isMade = !job.File.Contains(job.Key);
         if (job.Plan == null)
         {
@@ -908,26 +967,28 @@ public sealed partial class BackgroundMatteService
             return true;
         }
 
-        // A step of following makes mattes on the way, also none for a while, so the time is shared among those that came.
-        int before;
-        lock (_lock)
-            before = chosen!.Made;
         Do(job);
+        MeasureShared(chosen!, chosen!.TimeKey!, start, before);
+        return true;
+    }
+
+    // A step of following makes mattes on the way, also none for a while, so the time is shared among those that came.
+    private void MeasureShared(Analysis analysis, string key, long start, int before)
+    {
         double taken = _time.GetElapsedTime(start).TotalSeconds;
         double? each = null;
         lock (_lock)
         {
-            chosen.Seconds += taken;
-            if (chosen.Made > before)
+            analysis.Seconds += taken;
+            if (analysis.Made > before)
             {
-                each = chosen.Seconds / (chosen.Made - before);
-                chosen.Seconds = 0;
+                each = analysis.Seconds / (analysis.Made - before);
+                analysis.Seconds = 0;
             }
         }
 
         if (each is { } seconds)
-            Measure(chosen.TimeKey!, seconds);
-        return true;
+            Measure(key, seconds);
     }
 
     private bool IsReady(Analysis analysis, ref Analysis? installing, ref bool changed)
@@ -1003,10 +1064,9 @@ public sealed partial class BackgroundMatteService
         }
     }
 
-    // From the frame at the playhead to the end, and then from the start to it. Under _lock.
-    private static int NextFrame(Analysis analysis)
+    // From the frame at the playhead to the end, and then from the start to it. Null where a render waits for none of them. Under _lock.
+    private static int? NextFrame(Analysis analysis, SortedSet<int> missing)
     {
-        SortedSet<int> missing = analysis.Missing;
         if (analysis.IsUrgent)
         {
             Handle[] urgent = [.. analysis.Handles.Where(handle => handle.IsUrgent)];
@@ -1019,7 +1079,7 @@ public sealed partial class BackgroundMatteService
                 return after.Min;
         }
 
-        return missing.Min;
+        return missing.Count > 0 ? missing.Min : null;
     }
 
     private void Measure(string model, double seconds)
@@ -1051,7 +1111,9 @@ public sealed partial class BackgroundMatteService
                 // This computer has made a matte of the video now, so what another computer's model made counts no more.
                 if (analysis.ForeignFrames.Count > 0)
                 {
-                    analysis.Missing.UnionWith(analysis.ForeignFrames.Where(frame => !sources.IsMadeHere(frame)));
+                    int[] again = [.. analysis.ForeignFrames.Where(frame => !sources.IsMadeHere(frame))];
+                    analysis.Missing.UnionWith(again);
+                    analysis.Uncorrected.ExceptWith(again);
                     analysis.ForeignFrames.Clear();
                     analysis.HasSubject = analysis.HasMatte = false;
                     analysis.Unexamined.Clear();
@@ -1065,10 +1127,20 @@ public sealed partial class BackgroundMatteService
                     changed = true;
                 }
 
-                if (analysis.Missing.Remove((int)key))
+                if (analysis.Missing.Contains((int)key) && !analysis.Uncorrected.Contains((int)key))
                 {
                     changed = true;
-                    analysis.Made++;
+                    // What was painted for the frame has yet to be followed to it, or was already.
+                    if (IsCorrected(analysis.Subject, sources.Source, (int)key))
+                    {
+                        analysis.Missing.Remove((int)key);
+                        analysis.Made++;
+                    }
+                    else
+                    {
+                        analysis.Uncorrected.Add((int)key);
+                    }
+
                     if (sources.Anchors != null && IsHidden(new TrackPlan(analysis.Subject, sources), (int)key))
                     {
                         analysis.Hidden.Add((int)key);
@@ -1106,6 +1178,7 @@ public sealed partial class BackgroundMatteService
 
             analysis.Unreadable.Add(frame);
             analysis.Missing.Remove(frame);
+            analysis.Uncorrected.Remove(frame);
             analysis.MissingSet = null;
         }
 

@@ -17,6 +17,7 @@ using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.FileBrowserTab.Views;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
+using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Language;
@@ -172,11 +173,11 @@ public sealed class FileBrowserPagesTests
         scope.Browser.Refresh();
         await HeadlessTestHelpers.WaitUntilAsync(() => !scope.Browser.IsLoadingMediaFiles.Value);
         HeadlessTestHelpers.Render(3);
-        Assert.Multiple(() =>
-        {
-            Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Project));
-            Assert.That(scope.EmptyTitle, Is.EqualTo(Strings.FileBrowser_NoMedia));
-        });
+        Assert.That(scope.Browser.Page.Value, Is.EqualTo(FileBrowserPage.Project));
+        // The media are searched again once the watcher has started, and the empty state is hidden until that ends.
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => scope.EmptyTitle == Strings.FileBrowser_NoMedia,
+            message: $"The empty state was expected to say \"{Strings.FileBrowser_NoMedia}\".");
 
         // Also while the media are still looked for.
         using var early = new FileBrowserTabViewModel(CreateContext().Object);
@@ -407,11 +408,11 @@ public sealed class FileBrowserPagesTests
         using Scope scope = await OpenAsync();
         scope.Browser.ShowProject(null);
         HeadlessTestHelpers.Render(3);
-        Assert.Multiple(() =>
-        {
-            Assert.That(scope.EmptyTitle, Is.EqualTo(Strings.FileBrowser_NoMedia));
-            Assert.That(scope.View.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "ImportButton"), Is.True);
-        });
+        // The media are searched again once the watcher has started, and the empty state is hidden until that ends.
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => scope.EmptyTitle == Strings.FileBrowser_NoMedia,
+            message: $"The empty state was expected to say \"{Strings.FileBrowser_NoMedia}\".");
+        Assert.That(scope.View.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "ImportButton"), Is.True);
 
         foreach (FileBrowserViewMode mode in Enum.GetValues<FileBrowserViewMode>())
         {
@@ -815,7 +816,15 @@ public sealed class FileBrowserPagesTests
         scope.Press(Key.C, entry, command);
         HeadlessTestHelpers.Settle();
         scope.Press(Key.V, entry, command);
-        await HeadlessTestHelpers.WaitUntilAsync(() => File.Exists(Path.Combine(_root, "clip (2).txt")));
+        // The copy is there before the paste has let go of the project files, and a paste is refused while they are held.
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () =>
+            {
+                if (!File.Exists(Path.Combine(_root, "clip (2).txt"))) return false;
+                using IProjectFileWriteLease? write = editor.Workspace.TryBeginProjectFileWrite();
+                return write is not null;
+            },
+            message: "The first paste was expected to make clip (2).txt and let go of the project files.");
 
         scope.Browser.NavigateToHome();
         HeadlessTestHelpers.Render(3);

@@ -67,6 +67,7 @@
     "SeekOnTimelineClick": false,
     "ClampResizeToOriginalLength": true,
     "ShowTimelineThumbnailsByDefault": true,
+    "ClippingMarkThreshold": 1,
     "TimelineLayerSize": 64,
     "IsTimelineSnapEnabled": true,
     "IsRippleEnabled": false,
@@ -147,6 +148,7 @@
     "CustomRuntimeProvidersJson": "",
     "FollowLiveMcpEdits": true,
     "EnableFilmCraftSkill": true,
+    "EnableFootageEditingSkill": true,
     "$type": "[Beutl.Configuration]:AiAgentConfig"
   },
   "ProxyStore": {

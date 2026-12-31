@@ -19,6 +19,7 @@ using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.Pages.SettingsPages;
+using Beutl.ProjectSystem;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -117,6 +118,86 @@ public class PreviewGuideOverlayTests
 
         Assert.That(layout.Lines, Is.Empty);
         Assert.That(layout.AspectFrames, Is.Empty);
+    }
+
+    // The numbers of the services' own templates: TikTok's is 720 x 1280 and YouTube's 1080 x 1920.
+    [Test]
+    public void An_app_leaves_the_area_of_its_template_free()
+    {
+        var tikTok = PreviewGuideLayout.Create(new Size(720, 1280), PreviewGuideKinds.TikTok, 1, 1, []);
+        AssertRect(tikTok.AppBands[0], 80, 160, 560, 400);
+        AssertRect(tikTok.AppBands[1], 80, 560, 440, 280);
+        Assert.That(tikTok.GetAppAreaOutlines().Single(), Has.Count.EqualTo(8), "one outline around both");
+
+        var shorts = PreviewGuideLayout.Create(new Size(1080, 1920), PreviewGuideKinds.YouTubeShorts, 1, 1, []);
+        AssertRect(shorts.AppBands.Single(), 48, 288, 840, 960);
+    }
+
+    [Test]
+    public void Several_apps_leave_only_what_is_free_in_all_of_them()
+    {
+        var layout = PreviewGuideLayout.Create(
+            new Size(1080, 1920), PreviewGuideKinds.TikTok | PreviewGuideKinds.InstagramReels | PreviewGuideKinds.YouTubeShorts, 1, 1, []);
+
+        Assert.That(layout.AppBands, Has.Count.EqualTo(2));
+        AssertRect(layout.AppBands[0], 120, 288, 768, 552);
+        AssertRect(layout.AppBands[1], 120, 840, 660, 408);
+        Assert.That(layout.AppNames.Split(" + "), Has.Length.EqualTo(3));
+    }
+
+    [TestCase(608, 1080, true)]
+    [TestCase(1920, 1080, false)]
+    [TestCase(1080, 1350, false)]
+    public void The_area_of_an_app_is_drawn_in_an_upright_frame_alone(double width, double height, bool isDrawn)
+    {
+        var layout = PreviewGuideLayout.Create(new Size(width, height), PreviewGuideKinds.TikTok, 1, 1, []);
+
+        Assert.That(layout.AppBands, isDrawn ? Is.Not.Empty : Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public async Task What_an_app_covers_is_darkened()
+    {
+        TestGpu.RequireAnyDevice();
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-guides-apps", 540, 960);
+        await TestShell.AddElementAsync(editor, () => new RectShape
+        {
+            Width = { Value = 540 },
+            Height = { Value = 960 },
+            Fill = { Value = new Beutl.Media.SolidColorBrush(Beutl.Media.Color.FromRgb(0xC9, 0xB7, 0x9C)) },
+        }, MediaTime.Zero, MediaTime.FromSeconds(2));
+        Config.PreviewGuideKinds.Value = PreviewGuideKinds.TikTok;
+        Config.PreviewGuideColor.Value = "#FFFFFFFF";
+        Config.PreviewGuideOpacity.Value = 0.8f;
+        Config.IsPreviewGuideEnabled.Value = true;
+
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 700, Height = 700 };
+        window.Show();
+        try
+        {
+            HeadlessTestHelpers.Render();
+            await RenderPreview(editor);
+            HeadlessCapture.SaveIfRequested(window, nameof(PreviewGuideOverlayTests), "app-tiktok");
+
+            PreviewGuideOverlay overlay = view.guideOverlay;
+            Size size = overlay.Bounds.Size;
+            using (WriteableBitmap frame = window.CaptureRenderedFrame()!)
+            {
+                int free = Darkest(frame, overlay, new Point(size.Width * 0.5, size.Height * 0.4));
+                Assert.That(free, Is.GreaterThan(150));
+                Assert.That(Brightest(frame, overlay, new Point(size.Width * 0.5, size.Height * 0.9)), Is.LessThan(free / 2), "the texts");
+                Assert.That(Brightest(frame, overlay, new Point(size.Width * 0.8, size.Height * 0.55)), Is.LessThan(free / 2), "the buttons");
+            }
+
+            Config.PreviewGuideKinds.Value |= PreviewGuideKinds.InstagramReels | PreviewGuideKinds.YouTubeShorts;
+            HeadlessTestHelpers.Render();
+            HeadlessCapture.SaveIfRequested(window, nameof(PreviewGuideOverlayTests), "app-all");
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     [AvaloniaTest]
@@ -375,6 +456,32 @@ public class PreviewGuideOverlayTests
 
         T Field<T>(string name) where T : PropertyEditor
             => view.GetVisualDescendants().OfType<T>().Single(field => field.FieldName == name);
+    }
+
+    [AvaloniaTest]
+    public async Task The_guides_of_the_apps_can_be_chosen_in_an_upright_scene()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("preview-guides-apps-tab", 1080, 1920);
+        Config.PreviewGuideKinds.Value = PreviewGuideKinds.TikTok;
+        Config.IsPreviewGuideEnabled.Value = true;
+        using var vm = new PreviewSettingsTabViewModel(editor);
+        var view = new PreviewSettingsTabView { DataContext = vm };
+        using var host = new ControlHost(view, 378, 900);
+        BooleanEditor[] apps = [.. view.GetVisualDescendants().OfType<BooleanEditor>()
+            .Where(field => field.FieldName is "TikTok" || field.FieldName == Strings.PreviewGuide_InstagramReels
+                || field.FieldName == Strings.PreviewGuide_YouTubeShorts)];
+        Assert.That(apps, Has.Length.EqualTo(3));
+        HeadlessCapture.SaveIfRequested(host.Window, nameof(PreviewGuideOverlayTests), "app-tab");
+        HeadlessTestHelpers.Click(apps[2]);
+        Assert.That(Config.PreviewGuideKinds.Value, Is.EqualTo(PreviewGuideKinds.TikTok | PreviewGuideKinds.YouTubeShorts));
+
+        scene.FrameSize.Value = new Beutl.Media.PixelSize(1920, 1080);
+        HeadlessTestHelpers.Render();
+
+        Assert.That(apps.Select(field => field.IsEffectivelyEnabled), Is.All.False);
+        Assert.That(ToolTip.GetTip(apps[0]), Is.EqualTo(Strings.PreviewGuide_AppSafeArea_Unavailable));
+        Assert.That(Config.PreviewGuideKinds.Value.HasFlag(PreviewGuideKinds.TikTok), Is.True, "the choice is kept for the next upright scene");
+        HeadlessCapture.SaveIfRequested(host.Window, nameof(PreviewGuideOverlayTests), "app-tab-wide");
     }
 
     [AvaloniaTest]

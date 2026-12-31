@@ -53,11 +53,13 @@ public sealed partial class TimelineTabView : UserControl
         _usesGestureAxes = usesGestureAxes;
         NativeScrollInput.AttachWhileShown(this, attachNativeInput);
         _rulerDrag = new TimelineRulerDrag(() => _mouseFlag = MouseFlags.Free);
+        _editPointReadout.Tick += (_, _) => EndEditPointReadout();
         InitializeComponent();
         // The way to a mark leads through the overview, which has the marks as well.
         AddHandler(PointerPressedEvent, (_, e) =>
         {
             if (e.Source != Overview) AgentMarks?.DismissFinished();
+            EndTurnPlayback(e);
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         InitializeOverview();
         TimelineEditingModeMenu.Populate(EditingModeMenu);
@@ -140,12 +142,13 @@ public sealed partial class TimelineTabView : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    internal void ShowDragReadout(ElementView owner, PointerEventArgs e, string change, string details)
+    internal void ShowDragReadout(ElementView owner, PointerEventArgs e, string change, string details, bool isStopped = false)
     {
+        _editPointReadout.Stop();
         _dragReadoutOwner = owner;
         // Keep the anchor in viewport coordinates so scrolling leaves it under the pointer.
         Point position = e.GetPosition(TimelinePanel) - ContentScroll.Offset;
-        overlay.SetDragReadout((position, change, details));
+        overlay.SetDragReadout((position, change, details), isStopped);
     }
 
     internal void ClearDragReadout(ElementView? owner = null)
@@ -153,6 +156,7 @@ public sealed partial class TimelineTabView : UserControl
         if (owner != null && _dragReadoutOwner != owner) return;
 
         _dragReadoutOwner = null;
+        _editPointReadout.Stop();
         overlay.SetDragReadout(null);
     }
 
@@ -216,6 +220,8 @@ public sealed partial class TimelineTabView : UserControl
         AttachOverview(vm);
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
         SubscribeNoteRanges(vm);
+        SubscribeTurnPlayback(vm);
+        SubscribeClipping(vm);
         // The saved width can arrive after the view attaches, when the tab's state is read.
         vm.HeaderWidth
             .Subscribe(_ => ApplyHeaderWidth())
@@ -263,6 +269,7 @@ public sealed partial class TimelineTabView : UserControl
             })
             .DisposeWith(_disposables);
         vm.GroupChange.Subscribe(ShowGroupChange).DisposeWith(_disposables);
+        ShowEditPointMoves(vm);
         vm.RunFoldMotion = move =>
         {
             if (UiMotion.IsReduced(this)) move(1);

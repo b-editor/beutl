@@ -27,7 +27,7 @@ public sealed partial class EditView : UserControl
     {
         base.OnKeyDown(e);
         if (DataContext is EditViewModel editor)
-            editor.Player.HandleEffectComparisonEscape(e);
+            editor.Player.HandleEscape(e);
     }
 
     protected override void OnDataContextChanged(EventArgs e)

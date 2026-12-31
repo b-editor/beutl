@@ -62,13 +62,14 @@ public sealed partial class HistoryManager
     }
 
     // Runs edit now when no session is open, otherwise after it closes, in call order. Call on the UI thread.
+    // The edit is recorded with the history origin of this call, also when the call that ends a session runs it.
     public Task RunAfterEditAsync(Action edit, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(edit);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var queued = new QueuedEdit(edit);
+        var queued = new QueuedEdit(edit, HistoryOriginScope.Current);
         lock (_queueLock)
         {
             if (IsEditing || _queuedEdits.Count > 0)
@@ -253,7 +254,7 @@ public sealed partial class HistoryManager
         }
     }
 
-    private sealed class QueuedEdit(Action edit)
+    private sealed class QueuedEdit(Action edit, HistoryOrigin? origin)
     {
         public TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -267,7 +268,12 @@ public sealed partial class HistoryManager
 
             try
             {
-                edit();
+                // Entered when null as well: null is the user, and hides the origin of an agent whose call runs the queue.
+                using (HistoryOriginScope.Enter(origin))
+                {
+                    edit();
+                }
+
                 Completion.TrySetResult();
             }
             catch (Exception ex)

@@ -1,5 +1,4 @@
-﻿using System.Reactive.Linq;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
@@ -111,12 +110,7 @@ internal sealed class PreviewEditingHost : IDisposable
     // Waits for a new frame, and for what the frame changes on the UI thread.
     public async Task RenderAsync()
     {
-        var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using (Player.AfterRendered.Take(1).Subscribe(_ => rendered.TrySetResult()))
-        {
-            Player.QueuePreviewRender();
-            await rendered.Task.WaitAsync(TestLimits.Hang);
-        }
+        await NewPreviewFrame.RenderAsync(Player);
 
         // The handles ask the render thread where the object is, and then a gradient or a caret does.
         for (int i = 0; i < 3; i++) RenderThreadDrain.Drain(TestLimits.Hang);

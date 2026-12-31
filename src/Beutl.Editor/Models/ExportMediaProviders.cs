@@ -2,6 +2,7 @@
 using System.Runtime.ExceptionServices;
 using Beutl.Audio;
 using Beutl.Audio.Composing;
+using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
@@ -23,6 +24,7 @@ internal sealed class ExportMediaProviders : IDisposable
     private FrameProviderImpl? _frameProvider;
     private SceneComposer? _composer;
     private SampleProviderImpl? _sampleProvider;
+    private MixLimiter? _limiter;
 
     private ExportMediaProviders()
     {
@@ -38,6 +40,9 @@ internal sealed class ExportMediaProviders : IDisposable
     /// <summary>Signals the time of each block of samples as the encoder reads it; silent when audio is disabled.</summary>
     public IObservable<MediaTime> SampleProgress => _sampleProgress;
 
+    /// <summary>The loudness that the export has given the sound, once all of it was read.</summary>
+    public double? Loudness => _limiter?.Loudness;
+
     internal static ExportMediaProviders Create(
         Scene scene,
         FontManager fonts,
@@ -49,7 +54,8 @@ internal sealed class ExportMediaProviders : IDisposable
         AudioChannelLayout channelLayout,
         DecoderRegistry decoders,
         Action<Scene>? onFrameRendered,
-        BitmapColorSpace? sdrOutputColorSpace)
+        BitmapColorSpace? sdrOutputColorSpace,
+        LoudnessPlan? loudness = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
 
@@ -70,9 +76,12 @@ internal sealed class ExportMediaProviders : IDisposable
 
             if (audioEnabled)
             {
-                providers._composer = ExportRendererFactory.CreateComposer(scene, fonts, decoders, sampleRate);
+                if (loudness is { } plan) providers._limiter = new MixLimiter(sampleRate, channelLayout, plan);
+                providers._composer = providers._limiter is null
+                    ? ExportRendererFactory.CreateComposer(scene, fonts, decoders, sampleRate)
+                    : ExportRendererFactory.CreateMixComposer(scene, fonts, decoders, sampleRate);
                 providers._sampleProvider = new SampleProviderImpl(
-                    scene, providers._composer, sampleRate, providers._sampleProgress, channelLayout);
+                    scene, providers._composer, sampleRate, providers._sampleProgress, channelLayout, ExportRange.From(scene), providers._limiter);
             }
 
             return providers;

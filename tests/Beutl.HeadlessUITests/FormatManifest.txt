@@ -55,12 +55,12 @@ Beutl.Utilities
 
 [Beutl.Configuration]:AiAgentConfig
   sealed
-  keys: AgentId, ClaudeCodeExecutablePath, CodexExecutablePath, ComposerSendKey, CustomRuntimeProvidersJson, DefaultModel, DefaultPermissionMode, DefaultReasoningEffort, DefaultRuntimeProviderId, EnableFilmCraftSkill, EnableNotificationSound, EnableNotifications, FollowLiveMcpEdits, InstallMcp, InstallScope, InstallSkills, InstallSubagents, McpConfigFileName, McpServersPropertyName, ProjectRoot, SkillsDirectory, StdioArguments, StdioCommand, SteerOnSend, SubagentsDirectory, SuggestNextMessage
+  keys: AgentId, ClaudeCodeExecutablePath, CodexExecutablePath, ComposerSendKey, CustomRuntimeProvidersJson, DefaultModel, DefaultPermissionMode, DefaultReasoningEffort, DefaultRuntimeProviderId, EnableFilmCraftSkill, EnableFootageEditingSkill, EnableNotificationSound, EnableNotifications, FollowLiveMcpEdits, InstallMcp, InstallScope, InstallSkills, InstallSubagents, McpConfigFileName, McpServersPropertyName, ProjectRoot, SkillsDirectory, StdioArguments, StdioCommand, SteerOnSend, SubagentsDirectory, SuggestNextMessage
 [Beutl.Configuration]:ConfigurationBase
   abstract
 [Beutl.Configuration]:EditorConfig
   sealed
-  keys: AutoAdjustSceneDuration, AutoUnloadIdleProject, ClampResizeToOriginalLength, DefaultProjectDirectory, DisplayPeakLuminance, EnablePointerLockInProperty, FileDoubleClickAction, FrameCacheColorType, FrameCacheMaxSize, FrameCacheScale, IdleUnloadTimeoutMinutes, IsFrameCacheEnabled, IsNodeCacheEnabled, IsOnionSkinEnabled, IsPreviewCheckerboardEnabled, IsPreviewGuideEnabled, IsRippleEnabled, IsTimelineSnapEnabled, IsViewport3DSnapEnabled, LastMediaDirectory, LibraryTabDisplayModes, NodeCacheMaxPixels, NodeCacheMinPixels, OnionSkinNextCount, OnionSkinNextOpacity, OnionSkinPrevCount, OnionSkinPrevOpacity, PreviewGuideAspectRatios, PreviewGuideColor, PreviewGuideGridColumns, PreviewGuideGridRows, PreviewGuideKinds, PreviewGuideOpacity, PreviewSourceMode, SeekOnTimelineClick, SharedMediaFolders, ShowMotionPath, ShowPreviewBar, ShowTimelineThumbnailsByDefault, SwapTimelineScrollDirection, TimeDisplayFormat, TimelineAutoScrollMode, TimelineLayerSize, ToneMappingExposure, ToneMappingMode, UseHdrPreview, Viewport3DRotateSnapStep, Viewport3DScaleSnapStep, Viewport3DTranslateSnapStep
+  keys: AutoAdjustSceneDuration, AutoUnloadIdleProject, ClampResizeToOriginalLength, ClippingMarkThreshold, DefaultProjectDirectory, DisplayPeakLuminance, EnablePointerLockInProperty, FileDoubleClickAction, FrameCacheColorType, FrameCacheMaxSize, FrameCacheScale, IdleUnloadTimeoutMinutes, IsFrameCacheEnabled, IsNodeCacheEnabled, IsOnionSkinEnabled, IsPreviewCheckerboardEnabled, IsPreviewGuideEnabled, IsRippleEnabled, IsTimelineSnapEnabled, IsViewport3DSnapEnabled, LastMediaDirectory, LibraryTabDisplayModes, NodeCacheMaxPixels, NodeCacheMinPixels, OnionSkinNextCount, OnionSkinNextOpacity, OnionSkinPrevCount, OnionSkinPrevOpacity, PreviewGuideAspectRatios, PreviewGuideColor, PreviewGuideGridColumns, PreviewGuideGridRows, PreviewGuideKinds, PreviewGuideOpacity, PreviewSourceMode, SeekOnTimelineClick, SharedMediaFolders, ShowMotionPath, ShowPreviewBar, ShowTimelineThumbnailsByDefault, SwapTimelineScrollDirection, TimeDisplayFormat, TimelineAutoScrollMode, TimelineLayerSize, ToneMappingExposure, ToneMappingMode, UseHdrPreview, Viewport3DRotateSnapStep, Viewport3DScaleSnapStep, Viewport3DTranslateSnapStep
 [Beutl.Configuration]:ExtensionConfig
   sealed
   keys: DecoderPriority, EditorExtensions
@@ -483,7 +483,7 @@ Beutl.Utilities
   keys: Amount, Animations, Expressions, Id, IsEnabled, Name
 [Beutl.Engine]Beutl.Graphics.Effects:CSharpScriptEffect
   sealed
-  keys: Animations, Expressions, Id, IsEnabled, Name, Script
+  keys: Animations, Expressions, Id, IsEnabled, Name, Parameters, Script
 [Beutl.Engine]Beutl.Graphics.Effects:ChromaKey
   unsealed
   keys: Animations, Boundary, Color, Expressions, HueRange, Id, IsEnabled, Name, SaturationRange, SpillSuppression
@@ -562,7 +562,7 @@ Beutl.Utilities
   keys: Angle, Animations, Brush, Expressions, Id, IsEnabled, Length, Name, ShadowOnly
 [Beutl.Engine]Beutl.Graphics.Effects:GLSLScriptEffect
   sealed
-  keys: Animations, Expressions, FragmentShader, Id, IsEnabled, Name
+  keys: Animations, Expressions, FragmentShader, Id, IsEnabled, Name, Parameters
 [Beutl.Engine]Beutl.Graphics.Effects:Gamma
   sealed
   keys: Amount, Animations, Expressions, Id, IsEnabled, Name, Strength
@@ -643,7 +643,7 @@ Beutl.Utilities
   keys: Animations, Columns, Expressions, Id, IsEnabled, Mirror, Name, Offset, Rows, Spacing
 [Beutl.Engine]Beutl.Graphics.Effects:SKSLScriptEffect
   sealed
-  keys: Animations, Expressions, Id, IsEnabled, Name, Script
+  keys: Animations, Expressions, Id, IsEnabled, Name, Parameters, Script
 [Beutl.Engine]Beutl.Graphics.Effects:Saturate
   sealed
   keys: Amount, Animations, Expressions, Id, IsEnabled, Name
@@ -1835,6 +1835,9 @@ Beutl.Utilities
   Diagonals = 16
   CustomGrid = 32
   AspectRatio = 64
+  TikTok = 128
+  InstagramReels = 256
+  YouTubeShorts = 512
 [Beutl.Configuration]:PreviewSourceMode
   numbers
   PreferProxy = 0
@@ -2729,6 +2732,8 @@ Beutl.Utilities
   id: Beutl.Editor.Components.SilenceSplitTab.SilenceSplitTabExtension
 [Beutl.Editor.Components].TerminalTab:TerminalTabExtension
   id: Beutl.Editor.Components.TerminalTab.TerminalTabExtension#<guid>
+[Beutl.Editor.Components].TranscriptTab:TranscriptTabExtension
+  id: Beutl.Editor.Components.TranscriptTab.TranscriptTabExtension
 [Beutl.Editor.Components].TransitionTab:TransitionTabExtension
   id: Beutl.Editor.Components.TransitionTab.TransitionTabExtension#<guid>
 [Beutl.Editor.Components].UndisplayableDataTab:UndisplayableDataTabExtension
@@ -2888,6 +2893,7 @@ timeline.copy
 timeline.cut
 timeline.delete
 timeline.deselectAll
+timeline.deselectEditPoint
 timeline.duplicate
 timeline.exitRazorMode
 timeline.exitRollMode
@@ -2898,6 +2904,7 @@ timeline.fitSelection
 timeline.goToNextGap
 timeline.goToPreviousGap
 timeline.group
+timeline.nextEditPoint
 timeline.nudgeLeftFrame
 timeline.nudgeLeftLarge
 timeline.nudgeLeftSecond
@@ -2905,6 +2912,8 @@ timeline.nudgeRightFrame
 timeline.nudgeRightLarge
 timeline.nudgeRightSecond
 timeline.paste
+timeline.playAroundEditPoint
+timeline.previousEditPoint
 timeline.rename
 timeline.resetZoom
 timeline.saveAsTemplate

@@ -1,6 +1,7 @@
 ﻿using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.FFmpegIpc.SharedMemory;
+using Beutl.FFmpegIpc.Transport;
 
 namespace Beutl.Extensions.FFmpeg;
 
@@ -26,7 +27,7 @@ public sealed class PreviewEncoder : IDisposable
     public bool Background => _settings.Background;
 
     // Serialized by the caller; the worker consumes the buffer before acknowledging each request.
-    public async Task<byte[]> EncodeAsync(ReadOnlyMemory<byte> pixels, bool keyFrame, CancellationToken ct)
+    public async Task<Task<byte[]>> BeginEncodeAsync(ReadOnlyMemory<byte> pixels, bool keyFrame, CancellationToken ct)
     {
         var connection = await _worker.EnsureStartedAsync(ct).ConfigureAwait(false);
         if (!_started)
@@ -41,6 +42,14 @@ public sealed class PreviewEncoder : IDisposable
         }
         if (pixels.Length != _buffer.Capacity) throw new ArgumentException("Unexpected preview frame size.", nameof(pixels));
         _buffer.Write(pixels.Span);
+        return RequestPacketAsync(connection, keyFrame, ct);
+    }
+
+    public async Task<byte[]> EncodeAsync(ReadOnlyMemory<byte> pixels, bool keyFrame, CancellationToken ct)
+        => await (await BeginEncodeAsync(pixels, keyFrame, ct).ConfigureAwait(false)).ConfigureAwait(false);
+
+    private static async Task<byte[]> RequestPacketAsync(IpcConnection connection, bool keyFrame, CancellationToken ct)
+    {
         var packet = await connection.RequestAsync<PreviewEncoderFrame, PreviewEncodedPacket>(
             MessageType.EncodePreviewFrame, MessageType.EncodePreviewFrameResult, new(keyFrame), ct).ConfigureAwait(false);
         return packet.Data;

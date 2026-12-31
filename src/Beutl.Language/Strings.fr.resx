@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Associer</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Crête {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} sature à lui seul</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Crête du mixage {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Sature à 1 endroit</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Sature à {0} endroits</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Baisser à {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Baisser</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} et {1} autres</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Réduire</value>
   </data>
@@ -4293,6 +4317,24 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>Formats d'image</value>
   </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>Assombrit ce que recouvrent les boutons et les textes de {0}, selon ses consignes pour les publicités.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>Pour les scènes en 9:16</value>
+  </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>Couleur des repères</value>
   </data>
@@ -4695,6 +4737,51 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="TimelineDrag_MediaOffset" xml:space="preserve">
     <value>Décalage du média {0}</value>
   </data>
+  <data name="EditPoint_Previous" xml:space="preserve">
+    <value>Point de montage précédent</value>
+  </data>
+  <data name="EditPoint_Next" xml:space="preserve">
+    <value>Point de montage suivant</value>
+  </data>
+  <data name="EditPoint_PlayAround" xml:space="preserve">
+    <value>Lire autour du point de montage</value>
+  </data>
+  <data name="EditPoint_Deselect" xml:space="preserve">
+    <value>Désélectionner le point de montage</value>
+  </data>
+  <data name="EditPoint_MediaStart" xml:space="preserve">
+    <value>Début du média atteint</value>
+  </data>
+  <data name="EditPoint_MediaEnd" xml:space="preserve">
+    <value>Fin du média atteinte</value>
+  </data>
+  <data name="EditPoint_TooShort" xml:space="preserve">
+    <value>Impossible de raccourcir davantage</value>
+  </data>
+  <data name="EditPoint_Neighbor" xml:space="preserve">
+    <value>Limité par l’élément voisin</value>
+  </data>
+  <data name="EditPoint_SceneStart" xml:space="preserve">
+    <value>Début de la scène atteint</value>
+  </data>
+  <data name="EditPoint_LinkedLocked" xml:space="preserve">
+    <value>Un élément lié est verrouillé</value>
+  </data>
+  <data name="EditPoint_NeighborLocked" xml:space="preserve">
+    <value>L’élément voisin est verrouillé</value>
+  </data>
+  <data name="EditPoint_AheadOfPicture" xml:space="preserve">
+    <value>{0} avant l’image</value>
+  </data>
+  <data name="EditPoint_BehindPicture" xml:space="preserve">
+    <value>{0} après l’image</value>
+  </data>
+  <data name="EditPoint_AheadOfSound" xml:space="preserve">
+    <value>{0} avant le son</value>
+  </data>
+  <data name="EditPoint_BehindSound" xml:space="preserve">
+    <value>{0} après le son</value>
+  </data>
   <data name="ProjectList_Title" xml:space="preserve">
     <value>Projets</value>
   </data>
@@ -5006,5 +5093,95 @@ lorsque l'enregistrement de l'historique est activé.</value>
   </data>
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>Effacer la recherche</value>
+  </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>Transcription</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>Transcrire</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>Transcrire à nouveau</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>Mots de remplissage</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>Les sélectionne tous, comme « euh ». Cliquez sur un mot pour l’exclure.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>Silences</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>Sélectionne tous les longs silences. La suppression en laisse 0,3 seconde.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>Afficher les mots supprimés</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>Copier le texte</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>Corriger</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>Modifie le texte là où il a été mal compris. L’image et le son ne changent pas.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>Supprime les mots avec leur image et leur son, et avance la suite.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>Restaurer</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Ces mots ne peuvent pas être restaurés ici. Utilisez plutôt Annuler.</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0} s</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0} endroits</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>L’élément est verrouillé</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>Transcription en cours : {0} %</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>Pas encore transcrit : {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>Aucune transcription</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>Transcrit la parole en japonais, sur cet ordinateur.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>Les modèles sont d’abord téléchargés (environ {0} Mo).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>Téléchargement des modèles</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>Impossible de télécharger les modèles</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>Vérifiez la connexion réseau et réessayez.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>Aucun son</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>Ajoutez à la timeline une vidéo avec du son ou un fichier audio.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>Non disponible</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>La transcription n’est pas possible sur ce type d’ordinateur.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>La transcription a échoué. Consultez le journal pour plus de détails.</value>
   </data>
 </root>

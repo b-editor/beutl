@@ -9,17 +9,18 @@ public class CSharpScriptEffectGlobals : CSharpScriptGlobals
     private readonly ScriptGlslProgramCache? _glslPrograms;
 
     public CSharpScriptEffectGlobals(FilterEffectContext context, float progress, float duration, float time)
-        : this(context, progress, duration, time, null)
+        : this(context, progress, duration, time, null, [])
     {
     }
 
     internal CSharpScriptEffectGlobals(
         FilterEffectContext context, float progress, float duration, float time,
-        ScriptGlslProgramCache? glslPrograms)
+        ScriptGlslProgramCache? glslPrograms, IReadOnlyList<ScriptParameter.Resource> parameters)
         : base(progress, duration, time)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _glslPrograms = glslPrograms;
+        Parameters = parameters;
     }
 
     public FilterEffectContext Context => _context;

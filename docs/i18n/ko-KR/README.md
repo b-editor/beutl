@@ -18,7 +18,7 @@ Beutl(발음: /bjútəl/)은 **Windows, macOS, Linux**에서 사용할 수 있�
 
 [다운로드](https://beutl.beditor.net/en#download) · [웹사이트](https://beutl.beditor.net/en) · [문서](https://docs.beutl.beditor.net) · [확장 기능](https://beutl.beditor.net/en/store)
 
-https://github.com/user-attachments/assets/9173335e-d8c4-4046-8c5b-add639db391c
+https://github.com/user-attachments/assets/f224de06-b959-410a-a9dd-f522b2ea1571
 
 _Beutl 편집 화면: 미리 준비한 타이포그래피 애니메이션에 클리핑 리빌, 키프레임, 대칭 스플라인 핸들, 이징이 적용된 줌, 텍스트 정렬을 더해 다듬은 뒤 완성된 결과를 재생하는 모습입니다._
 
@@ -68,7 +68,7 @@ Vulkan 기반 GPU 렌더링을 사용하며, macOS에서는 MoltenVK를, GPU가 
 
 AI 에이전트가 지켜보는 앞에서 지금 열려 있는 프로젝트의 편집을 진행합니다. 에이전트가 만든 모든 결과물은 평범한 레이어, 키프레임, 이펙트로 타임라인에 올라가므로, 언제든 이어받아 작업을 계속할 수 있습니다. 에이전트의 편집과 사용자의 편집은 하나의 실행 취소 기록을 공유합니다.
 
-https://github.com/user-attachments/assets/e6ff856e-7627-494a-a39b-05be80683081
+https://github.com/user-attachments/assets/b8d9ec59-77a6-4372-aaa9-2017f7de2e95
 
 _기록된 에이전트의 편집을 빠르게 재생하는 Beutl의 Agent 탭. 에이전트가 직접 렌더링한 결과에서 발견한 결함을 고친 뒤, 같은 프로젝트를 사람이 손으로 다듬습니다._
 

@@ -502,7 +502,7 @@ internal sealed partial class AgentTabViewModel
 
     private AgentTimelineItemViewModel BindTimelineItem(AgentTimelineItemViewModel item) => item switch
     {
-        AgentHistoryRecordItem history => new AgentHistoryItem(history.Entry, _sceneName, TurnHistoryActions),
+        AgentHistoryRecordItem history => CreateHistoryItem(history.Entry),
         AgentModelChangeItem change => BindModelChange(change.Entry),
         AgentProviderChangeItem change => new AgentTimelineDividerItem(change.TurnId,
             string.Format(CultureInfo.CurrentCulture, AgentStrings.ProviderChangeNotice,

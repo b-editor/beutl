@@ -212,6 +212,25 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
         return null;
     }
 
+    public async Task<RemoteBackgroundStopResult> StopBackgroundTaskAsync(
+        RemoteThreadBackgroundStopParams parameters, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(parameters.TurnId, out Guid turnId) || turnId == Guid.Empty)
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "turnId is not a UUID.");
+        if (string.IsNullOrWhiteSpace(parameters.ToolCallId))
+            throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "toolCallId is empty.");
+        var (file, thread) = await catalog.FindThreadAsync(parameters.ProjectId, parameters.ThreadId, cancellationToken).ConfigureAwait(false);
+        AgentBackgroundStopResult result = await hosts.RunWithAgentHostAsync(file, false,
+            (host, _) => host.Runtime.StopBackgroundTaskAsync(thread.Id, turnId, parameters.ToolCallId, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+        return result switch
+        {
+            AgentBackgroundStopResult.Requested => RemoteBackgroundStopResult.Requested,
+            AgentBackgroundStopResult.Unsupported => RemoteBackgroundStopResult.Unsupported,
+            _ => RemoteBackgroundStopResult.Unavailable,
+        };
+    }
+
     public async Task<RemoteThreadSummary> EditAsync(RemoteThreadEditParams parameters, CancellationToken cancellationToken)
     {
         if (parameters.Title is { } title && string.IsNullOrWhiteSpace(title))

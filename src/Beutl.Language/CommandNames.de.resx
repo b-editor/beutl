@@ -143,6 +143,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>Motivwahl abbrechen</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>Freistellung korrigieren</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>Pinselkorrekturen entfernen</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>Pinsel abbrechen</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Keyframe einfügen</value>
   </data>
@@ -272,6 +281,9 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>Übergangsdauer ändern</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>Lautstärke senken</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>Track-Matte ändern</value>
   </data>
@@ -289,5 +301,17 @@
   </data>
   <data name="AddTransform" xml:space="preserve">
     <value>Transformation hinzufügen</value>
+  </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>Erneut transkribieren</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>Wörter löschen</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>Wörter wiederherstellen</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>Wörter korrigieren</value>
   </data>
 </root>

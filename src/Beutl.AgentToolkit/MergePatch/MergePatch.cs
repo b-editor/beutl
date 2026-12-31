@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
+using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.MergePatch;
 
@@ -42,8 +43,9 @@ public static class MergePatch
                 }
                 else
                 {
+                    // Read from the original owner so an earlier field (such as $type) cannot change validation.
                     result[pair.Key] = Apply(
-                        result.TryGetPropertyValue(pair.Key, out JsonNode? current) ? current : null,
+                        targetObject?[pair.Key],
                         pair.Value,
                         $"{path}/{pair.Key}",
                         mintedIds)?.DeepClone();
@@ -150,6 +152,7 @@ public static class MergePatch
 
             JsonObject currentItem = (JsonObject)result[currentIndex]!;
             ValidateTypeMatch(currentItem, patchItem, id);
+            ValidateInputHolder(target, currentItem, patchItem, path, id);
             JsonObject nextItem = (JsonObject)Apply(currentItem, patchItem, $"{path}[Id={id}]", mintedIds)!;
             RemoveDirectives(nextItem);
             result[currentIndex] = nextItem;
@@ -189,7 +192,7 @@ public static class MergePatch
                 || s_directives.Any(item.ContainsKey));
         }
 
-        // Scene.Markers, Element.Markers, Scene.Inputs and SceneDrawable.InputValues are always Id-keyed, even when
+        // Scene.Markers, Element.Markers, Scene.Inputs and the InputValues of a placed scene are always Id-keyed, even when
         // the list is absent or empty, so Id-less inserts still mint Ids deterministically.
         return path.EndsWith("/Markers", StringComparison.Ordinal)
                || path.EndsWith("/Inputs", StringComparison.Ordinal)
@@ -265,6 +268,29 @@ public static class MergePatch
                 ErrorCode.ValidationRejected,
                 "Only one of $index, $after, or $before may be supplied on an array member."));
         }
+    }
+
+    private static void ValidateInputHolder(JsonArray target, JsonObject current, JsonObject patch, string path, Guid id)
+    {
+        // A merge removes null members, so the input applier would see an omitted Holder and keep the old value.
+        if (!patch.TryGetPropertyValue(nameof(SceneInputContent.Holder), out JsonNode? holder) || holder is not null
+            || current[nameof(SceneInputContent.Holder)] is null)
+            return;
+
+        bool isPlacement = target.Parent is JsonObject owner
+                           && target.GetPropertyName() == nameof(SceneDrawable.InputValues)
+                           && ReadType(owner) is { } type
+                           && (type == IdentityHelper.WriteDiscriminator(typeof(SceneDrawable))
+                               || type == IdentityHelper.WriteDiscriminator(typeof(SceneSound)));
+        if (path != "$/Inputs" && !isPlacement)
+            return;
+
+        string holderPath = $"{path}[Id={id}]/Holder";
+        throw new ReconcileException(new ToolError(
+            ErrorCode.ValidationRejected,
+            $"'{holderPath}' cannot be set to null.",
+            holderPath,
+            $"To remove this entry from {target.GetPropertyName()}, send its Id with \"$delete\": true."));
     }
 
     private static void ValidateTypeMatch(JsonObject current, JsonObject patch, Guid id)

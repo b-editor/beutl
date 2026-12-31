@@ -15,6 +15,7 @@ using Beutl.Editor.Components.CutDetectionTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.SilenceSplitTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.TranscriptTab.ViewModels;
 using Beutl.Editor.Components.Views;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -41,6 +42,8 @@ public sealed partial class ElementView : UserControl
     private MediaTime _pointerPosition;
     private static SimpleColorPickerFlyout? s_colorPickerFlyout;
     private _ResizeBehavior? _resizeBehavior;
+    // The press is the second of a double click that did something else than to choose an edit point.
+    private bool _isDoubleClickTaken;
     // The width of an element's edge that counts as its boundary with the element beside it; the same zone
     // the edge resize uses.
     private const double BoundaryHitWidth = 10;
@@ -155,6 +158,7 @@ public sealed partial class ElementView : UserControl
         // Recovery protection makes an element read-only but still lets it be removed.
         delete.IsVisible = !viewModel.IsLockedByUser.Value;
 
+        transcribe.IsVisible = TranscriptTabViewModel.CanOpen(timeline.EditorContext, model);
         autoSplitBySilence.IsVisible = editable && SilenceSplitViewModel.CanAnalyze(viewModel.Scene, model);
         estimateBpm.IsVisible = editable && BpmEstimateService.CanAnalyze(model);
         detectCuts.IsVisible = editable && CutDetectionViewModel.CanAnalyze(viewModel.Scene, model);
@@ -241,6 +245,12 @@ public sealed partial class ElementView : UserControl
             ? [.. editor.GetRequiredService<IEditorSelection>().SelectedElements]
             : [viewModel.Model];
         await AgentComposerLauncher.SendElementsAsync(editor, elements);
+    }
+
+    private void Transcribe_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel)
+            TranscriptTabViewModel.Open(viewModel.Timeline.EditorContext);
     }
 
     private void AutoSplitBySilence_Click(object? sender, RoutedEventArgs e)
@@ -470,6 +480,10 @@ public sealed partial class ElementView : UserControl
             })
             .DisposeWith(_disposables);
 
+        obj.Clippings.CombineLatest(obj.Model.Length.GetObservable(), obj.Model.Name.GetObservable())
+            .Subscribe(clipped => clippingMarks.Show(clipped.First, clipped.Second, clipped.Third))
+            .DisposeWith(_disposables);
+
         obj.ThumbnailBatchReady += thumbnailStrip.SetThumbnails;
         obj.ThumbnailsClear += OnThumbnailsClear;
         obj.MediaPreviewClear += OnMediaPreviewClear;
@@ -651,22 +665,19 @@ public sealed partial class ElementView : UserControl
     private void ClearDragFeedback()
     {
         _timeline?.ClearDragReadout(this);
-        if (DataContext is ElementViewModel viewModel) _snapFeedback.Clear(viewModel.Timeline);
+        if (DataContext is not ElementViewModel viewModel) return;
+
+        viewModel.Timeline.SetEditPointStopped(false);
+        _snapFeedback.Clear(viewModel.Timeline);
     }
 
-    private string FormatDragTime(MediaTime time)
-    {
-        TimelineTabViewModel timeline = ViewModel.Timeline;
-        var format = timeline.TimeDisplayFormat.Value;
-        string text = TimeDisplayFormatter.Format(time, timeline.FrameRate.Value, format);
-        return format == Beutl.Configuration.TimeDisplayFormat.Frames ? text + "f" : text;
-    }
+    private string FormatDragTime(MediaTime time) => ViewModel.Timeline.FormatTime(time);
 
-    private void ShowDragReadout(PointerEventArgs e, MediaTime delta, string details)
+    private void ShowDragReadout(PointerEventArgs e, MediaTime delta, string details, bool isStopped = false)
     {
         string change = delta < MediaTime.Zero ? "-" + FormatDragTime(-delta) : FormatDragTime(delta);
         if (delta > MediaTime.Zero) change = "+" + change;
-        _timeline?.ShowDragReadout(this, e, change, details);
+        _timeline?.ShowDragReadout(this, e, change, details, isStopped);
     }
 
     // The pressed clip's group or selection and the clip itself. Locked members stay: the Roll/Slide check needs

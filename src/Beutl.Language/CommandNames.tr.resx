@@ -143,6 +143,15 @@
   <data name="CancelPickingSubjects" xml:space="preserve">
     <value>Nesne seçimini iptal et</value>
   </data>
+  <data name="CorrectCutout" xml:space="preserve">
+    <value>Kesimi düzelt</value>
+  </data>
+  <data name="ClearCutoutCorrections" xml:space="preserve">
+    <value>Fırça düzeltmelerini kaldır</value>
+  </data>
+  <data name="CancelCutoutBrush" xml:space="preserve">
+    <value>Fırçayı iptal et</value>
+  </data>
   <data name="PasteKeyFrame" xml:space="preserve">
     <value>Anahtar kareyi yapıştır</value>
   </data>
@@ -272,6 +281,9 @@
   <data name="ChangeTransitionDuration" xml:space="preserve">
     <value>Geçiş süresini değiştir</value>
   </data>
+  <data name="LowerVolume" xml:space="preserve">
+    <value>Ses düzeyini düşür</value>
+  </data>
   <data name="ChangeTrackMatte" xml:space="preserve">
     <value>İz maskesini değiştir</value>
   </data>
@@ -289,5 +301,17 @@
   </data>
   <data name="AddTransform" xml:space="preserve">
     <value>Dönüşüm ekle</value>
+  </data>
+  <data name="TranscribeAgain" xml:space="preserve">
+    <value>Yeniden yazıya dök</value>
+  </data>
+  <data name="CutWords" xml:space="preserve">
+    <value>Sözcükleri sil</value>
+  </data>
+  <data name="RestoreWords" xml:space="preserve">
+    <value>Sözcükleri geri getir</value>
+  </data>
+  <data name="CorrectWords" xml:space="preserve">
+    <value>Sözcükleri düzelt</value>
   </data>
 </root>

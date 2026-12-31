@@ -39,6 +39,7 @@ public sealed partial class SceneCompositor : ICompositor
     private int _participantsVersion;
     private volatile AudioEligibilitySnapshot? _audioEligibility;
     private int _audioEligibilityVersion;
+    private volatile bool _hadAudioExpressions;
     private int _audioPlaybackVersion;
 
     public SceneCompositor(Scene scene, SceneRenderServices services)
@@ -339,11 +340,15 @@ public sealed partial class SceneCompositor : ICompositor
         return frame;
     }
 
+    // Whether a sound follows an expression, as the sounds were last looked at: an edit does not change it before they are again.
+    internal bool HasAudioExpressions => _hadAudioExpressions;
+
     internal int AudioEligibilityVersion => Volatile.Read(ref _audioEligibilityVersion);
 
     public CompositionFrame EvaluateAudio(TimeRange timeRange) => EvaluateAudio(timeRange, null);
 
-    internal CompositionFrame EvaluateAudio(TimeRange timeRange, CompositionContext? conditions)
+    internal CompositionFrame EvaluateAudio(
+        TimeRange timeRange, CompositionContext? conditions, ObjectSubstitution? substitution = null)
     {
         conditions?.CancellationToken.ThrowIfCancellationRequested();
         BeginQueryGeneration();
@@ -368,6 +373,7 @@ public sealed partial class SceneCompositor : ICompositor
         var ctx = new CompositorContext(timeRange.Start, this, flow, currentElements, CompositionTarget.Audio,
             conditions?.EvaluationServices as EvaluationServices);
         ctx.InheritConditions(conditions);
+        if (substitution is not null) ctx.Substitution = substitution;
 
         // 途中でcurrentElementsが変わる可能性があるのでforループで回す
         for (int index = 0; index < currentElements.Count; index++)
@@ -434,6 +440,7 @@ public sealed partial class SceneCompositor : ICompositor
                     hasPotentialFixedLatency = true;
             }
         }
+        _hadAudioExpressions = hasAudioExpressions;
         return _audioEligibility = new AudioEligibilitySnapshot(
             version,
             new CompositionEligibility(allObjects),
@@ -1004,6 +1011,9 @@ public sealed partial class SceneCompositor : ICompositor
         }
     }
 
+    // Lets go of what the frames so far have opened. The next one opens it again.
+    internal void ReleaseResources() => ReleaseCachedResources();
+
     private void ReleaseCachedResources(HashSet<EngineObject.Resource>? retained = null)
     {
         lock (_resourceCacheLock)
@@ -1153,9 +1163,12 @@ public sealed partial class SceneCompositor : ICompositor
         NotifyOuter(affectsAudio);
     }
 
+    // Lets the sound start anew after what a placement gives to the scene changed, which is no edit of the scene.
+    internal void InvalidatePlayback() => Interlocked.Increment(ref _audioPlaybackVersion);
+
     private void OnMasterVolumeEdited(object? sender, EventArgs e)
     {
-        Interlocked.Increment(ref _audioPlaybackVersion);
+        InvalidatePlayback();
         NotifyOuterAudio();
     }
 

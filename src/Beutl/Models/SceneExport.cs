@@ -36,6 +36,9 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
     // How many bytes the file may have, or null for any number.
     public long? SizeLimit { get; init; }
 
+    // How loud the sound is to be, or null for as it is mixed.
+    public LoudnessTarget? Loudness { get; init; }
+
     // Called on a worker once the settings are in place, and before anything renders.
     public Action<EncodingController>? Prepared { get; init; }
 
@@ -45,6 +48,12 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
     // How long the last run prepared before it rendered, with every time that it had to encode again, which is no measure of how fast it
     // renders.
     public TimeSpan Preparation { get; private set; }
+
+    // The loudness that the last run gave the sound, or null when it left it alone.
+    public double? WrittenLoudness { get; private set; }
+
+    // How loud the mix is, which does not change when the scene is encoded again.
+    private MixLoudness? _mixLoudness;
 
     // The files that it wrote, the first one being the one that was asked for, and the size of all of them.
     public async Task<(IReadOnlyList<string> Files, long Bytes)> RunAsync(
@@ -75,6 +84,9 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
             SampleRate = SampleRate,
             RenderScale = RenderScale,
             FrameFit = FrameFit,
+            Loudness = Loudness,
+            MixLoudness = _mixLoudness,
+            LoudnessProgress = new MeasuringReports(progress),
             PrepareAsync = (controller, _) =>
             {
                 if (Video is not null)
@@ -115,7 +127,10 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
             finally
             {
                 Preparation += job.PreparationTime;
+                _mixLoudness = job.MixLoudness;
             }
+
+            WrittenLoudness = done.Loudness;
 
             // An encoder that writes several files may not write the file that was named.
             IReadOnlyList<string> files = done.PublishedFiles.Count > 0 ? done.PublishedFiles : [Path.GetFullPath(destinationFile)];
@@ -173,6 +188,21 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
                 OutputStage.Analyzing,
                 value.WantedFrames > 0 ? (double)value.MadeFrames / value.WantedFrames : 0,
                 value.Remaining));
+    }
+
+    // It comes with every second of sound, which is many times in the time that a percent takes in a long scene.
+    private sealed class MeasuringReports(OutputProgressTracker tracker) : IProgress<double>
+    {
+        private int _percent = -1;
+
+        public void Report(double value)
+        {
+            int percent = (int)(value * 100);
+            if (percent == _percent) return;
+
+            _percent = percent;
+            tracker.Follow(new OutputProgress(OutputStage.Measuring, value));
+        }
     }
 
     private sealed class TooLargeException(long bytes, string message) : Exception(message)

@@ -260,6 +260,11 @@ public class TimelineFitTests
         HeadlessTestHelpers.Render(3);
         HeadlessCapture.SaveIfRequested(menu, nameof(TimelineFitTests), "zoom-menu");
         FAMenuFlyoutItem reset = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == "100%");
+        // The keys of this machine: a Mac has others than the test platform.
+        KeyGesture? resetGesture = GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), "timeline.resetZoom");
+        // The menu takes its key from the same lookup, so say once which key that is.
+        Assert.That(resetGesture, Is.Not.Null.And.EqualTo(
+            new KeyGesture(Key.D0, OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)));
 
         Assert.Multiple(() =>
         {
@@ -274,7 +279,7 @@ public class TimelineFitTests
             Assert.That(fitSelection.Text, Is.EqualTo(Strings.GraphFitSelection));
             Assert.That(fitSelection.InputGesture, Is.EqualTo(KeyGesture.Parse("Shift+F")));
             Assert.That(fitSelection.IsEffectivelyEnabled, Is.False, "Nothing is selected.");
-            Assert.That(reset.InputGesture, Is.EqualTo(new KeyGesture(Key.D0, KeyGestureHelper.GetCommandModifier())));
+            Assert.That(reset.InputGesture, Is.EqualTo(resetGesture));
         });
     }
 

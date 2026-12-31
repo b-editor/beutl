@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <BeutlHostLibrary>true</BeutlHostLibrary>
+    <RepositoryUrl>https://github.com/b-editor/beutl</RepositoryUrl>
+    <Description>Writes down what is said in the media of Beutl: the models, their downloads, and the transcripts they made</Description>
+    <Authors>b-editor</Authors>
+    <IsPackable>false</IsPackable>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Beutl.Core\Beutl.Core.csproj" />
+    <ProjectReference Include="..\Beutl.Engine\Beutl.Engine.csproj" />
+    <!-- ONNX Runtime is downloaded and loaded there, once for all models. -->
+    <ProjectReference Include="..\Beutl.Matting\Beutl.Matting.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
+    <InternalsVisibleTo Include="Beutl.UnitTests" />
+  </ItemGroup>
+
+</Project>

@@ -38,6 +38,26 @@ Use localized resources for `DisplayName`, menu `Header`, and the context's tab 
 - Resolve editor services through the supplied `IEditorContext`; forward `GetService` when the context itself is used as a service provider.
 - Push reactive UI state, including a changing tab title, on the UI thread.
 
+## Keeping the project loaded while a tab works
+
+Beutl unloads a project that is open in the background and has been idle for a while, which closes its tool tabs. When a
+tab runs work of its own that this would end, such as a download or a shell, hold an activity while it runs:
+
+```csharp
+using IDisposable? activity = IToolActivityHost.Begin(editorContext);
+```
+
+Dispose it when the work ends, fails, or the tab closes. It is `null` for an editor with no project to keep loaded.
+
+## Text input and the Edit menu
+
+Plain keys such as Space, J, K and L are editor shortcuts. A `TextBox` keeps them for typing. On any other control that
+takes typed text, set `ContextCommandInput.IsTextInput`.
+
+The Edit menu's Cut, Copy, Paste and Select All then reach the control as the key press of their standard shortcut. A
+control that uses those keys for something else, such as a terminal, implements `IStandardEditTarget` and carries the
+actions out itself. The macOS menu bar always sends the key press.
+
 ## Docking and opening
 
 `DefaultAnchor` only selects the initial dock. Users may re-dock the tab afterward. The host filters menu entries by non-null `ToolTabExtension.Header` and orders them by extension name. Programmatic callers open and close contexts through `IEditorContext.OpenToolTab` and `IEditorContext.CloseToolTab`. A context opened that way joins the dock of an open tab of the same tool, if there is one.

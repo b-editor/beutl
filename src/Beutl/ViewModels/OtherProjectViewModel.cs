@@ -57,6 +57,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
     private Task _beginning = Task.CompletedTask;
     private AgentTabViewModel? _nextTab;
     private string? _pictureVersion;
+    private bool _reloadAgents;
 
     // editors and services are those of the window.
     public OtherProjectViewModel(
@@ -287,6 +288,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
         // Only a name for it here, which the messages are kept under that are not sent yet.
         string path = Path.Combine(_home, $"{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(_session.Project.Id)))[..16]}.bep");
         var runtime = new OtherProjectAgentRuntime(_session, path);
+        runtime.Rewound += OnRewound;
         var host = new OtherProjectAgentHost(
             runtime, ComputerName, _services.GetRequiredService<GlobalConfiguration>().AiAgentConfig, _home,
             _services.GetService<IAgentNotificationSoundPlayer>(), _services.GetService<INotificationService>());
@@ -314,6 +316,7 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
             _logger.LogInformation(ex, "Another computer did not tell of its agents.");
             tab?.Dispose();
             await host.DisposeAsync();
+            _reloadAgents = false;
             return;
         }
         finally
@@ -321,12 +324,31 @@ internal sealed class OtherProjectViewModel : IAsyncDisposable
             _nextTab = null;
         }
 
-        runtime.Rewound += _ => Post(() => _beginning = BeginAgentsAsync(_beginning));
         (AgentTabViewModel? oldTab, OtherProjectAgentHost? oldHost) = (Agents.Value, _agentHost);
         (Agents.Value, _agentHost) = (tab, host);
         oldTab?.Dispose();
         if (oldHost is not null) await oldHost.DisposeAsync();
         ShowState();
+        if (_reloadAgents)
+        {
+            _reloadAgents = false;
+            if (!_closing.IsCancellationRequested)
+                _beginning = BeginAgentsAsync(_beginning);
+        }
+    }
+
+    // The other computer has taken a thread back, so it is read again. A rewind during the initialization of this
+    // agent host waits until that initialization has ended, so two of them never run at once and several start one read.
+    private void OnRewound(Guid _) => Post(RequestAgentReload);
+
+    private void RequestAgentReload()
+    {
+        if (_closing.IsCancellationRequested) return;
+
+        if (_beginning.IsCompleted)
+            _beginning = BeginAgentsAsync(_beginning);
+        else
+            _reloadAgents = true;
     }
 
     // The other computer has more threads now, or other ones, or an agent has begun or ended something.

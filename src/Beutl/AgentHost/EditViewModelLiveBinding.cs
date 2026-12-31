@@ -61,7 +61,7 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         Func<Scene, Action?> captureValidation, CancellationToken cancellationToken)
     {
         var turn = AgentTurnHistoryTracker.RequestTurn;
-        // The queued edit runs after this call may return; keep who asked for it.
+        // Keeps who asked for the edit across the dispatch to the UI thread.
         HistoryOrigin? origin = HistoryOriginScope.Current;
         return await Dispatcher.UIThread.InvokeAsync(async () =>
         {
@@ -112,7 +112,7 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         HistoryOrigin? origin = HistoryOriginScope.Current;
         void Edit()
         {
-            // A queued edit drains only after the user's gesture ends; it still belongs to its caller.
+            // Edit runs on the UI thread, in the origin of the thread that asked for it.
             using (HistoryOriginScope.Enter(origin))
             {
                 RunTracked(turn, () =>

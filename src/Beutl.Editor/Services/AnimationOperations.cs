@@ -129,11 +129,14 @@ internal static class AnimationOperations
         if (animation is IComponentKeyFrames<T> components)
         {
             components.SetValue(value, shown, Pick);
+            // The tracks of components hold numbers alone, so only the whole value tells of a change of its unit.
+            if (ComponentAnimations.FindRise(shown!, value!) is not null) added.FitEasings();
         }
         else if (!EqualityComparer<T>.Default.Equals(value, shown)
                  && Pick((IKeyFrameAnimation)animation) is KeyFrame<T> keyFrame)
         {
             keyFrame.Value.Value = value;
+            added.FitEasings();
         }
 
         IKeyFrame? Pick(IKeyFrameAnimation keyFrames)
@@ -189,49 +192,12 @@ internal static class AnimationOperations
         EngineObject? fallbackOwner = null, Scene? fallbackScene = null)
     {
         logger.LogInformation("Inserting key frame at {KeyTime}", keyTime);
-        bool defaultEasing = easing is null or SplineEasing { X1: 0, Y1: 0, X2: 1, Y2: 1 };
-        KeyFrame<T>? createdKeyFrame = null;
         keyTime = ConvertKeyTime(animation, keyTime, logger, fallbackOwner, fallbackScene);
 
         Scene? scene = FindScene(animation, fallbackOwner, fallbackScene);
-        if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, scene.GetFrameRate()) == null)
-        {
-            (IKeyFrame? prevIKeyFrame, IKeyFrame? nextIKeyFrame) = animation.GetPreviousAndNextKeyFrame(keyTime);
-
-            (KeyFrame<T> Next, SplineEasing Right)? split = null;
-            if (defaultEasing
-                && nextIKeyFrame is KeyFrame<T> nextKeyFrame
-                && prevIKeyFrame is KeyFrame<T> prevKeyFrame
-                && nextKeyFrame.Easing.Value is SplineEasing existingEasing)
-            {
-                var duration = nextKeyFrame.KeyTime.Value - prevKeyFrame.KeyTime.Value;
-                float t = (float)((double)(keyTime - prevKeyFrame.KeyTime.Value).Flicks / duration.Flicks);
-                (easing, SplineEasing right) = SplineEasingHelper.SplitByT(existingEasing, t);
-                split = (nextKeyFrame, right);
-            }
-            else if (defaultEasing && prevIKeyFrame is not null && nextIKeyFrame?.Easing.Value is { } whole and not LinearEasing)
-            {
-                // Another easing cannot be cut in two, but both parts can move as the whole did. What holds goes on to hold.
-                easing = whole.Copy();
-            }
-            else
-            {
-                easing ??= new SplineEasing();
-            }
-
-            createdKeyFrame = new KeyFrame<T>
-            {
-                Value = { Value = animation.Interpolate(keyTime) },
-                Easing = { Value = easing },
-                KeyTime = { Value = keyTime }
-            };
-
-            animation.KeyFrames.Add(createdKeyFrame, out _);
-            if (split is { } s)
-                s.Next.Easing.Value = s.Right;
-        }
-
-        return createdKeyFrame;
+        return animation.KeyFrames.FindKeyFrameOnFrame(keyTime, scene.GetFrameRate()) == null
+            ? KeyFrameInsertion.Insert(animation, easing, keyTime)
+            : null;
     }
 
     // The keyframe at keyTime, or null when there is none.

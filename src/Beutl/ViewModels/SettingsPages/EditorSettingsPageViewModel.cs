@@ -505,6 +505,8 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         SeekOnTimelineClick = SettingBinding.Bind(config.SeekOnTimelineClick, _disposables);
         ClampResizeToOriginalLength = SettingBinding.Bind(config.ClampResizeToOriginalLength, _disposables);
         ShowTimelineThumbnailsByDefault = SettingBinding.Bind(config.ShowTimelineThumbnailsByDefault, _disposables);
+        ClippingMarkThreshold = SettingBinding.Bind(
+            config.ClippingMarkThreshold, v => Math.Round(v, 2), v => (float)v, _disposables, showHeld: true);
         EnablePointerLockInProperty = SettingBinding.Bind(config.EnablePointerLockInProperty, _disposables);
 
         // No folder is the location used last. The text is not set back while typed, so a path keeps its spaces.
@@ -580,6 +582,8 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     public ReactiveProperty<bool> ClampResizeToOriginalLength { get; }
 
     public ReactiveProperty<bool> ShowTimelineThumbnailsByDefault { get; }
+
+    public ReactiveProperty<double> ClippingMarkThreshold { get; }
 
     public ReactiveProperty<int> TimelineLayerSize { get; }
 

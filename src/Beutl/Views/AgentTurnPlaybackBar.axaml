@@ -1,0 +1,77 @@
+﻿<UserControl x:Class="Beutl.Views.AgentTurnPlaybackBar"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Views">
+    <UserControl.Styles>
+        <Style Selector="StackPanel#transport Button">
+            <Setter Property="Theme" Value="{StaticResource TransparentButton}" />
+            <Setter Property="Padding" Value="{DynamicResource ToolTabBarIconButtonPadding}" />
+            <!--  The keys of the preview keep working after a click.  -->
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="StackPanel#transport icons|FluentIcon">
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <!--  Where there is little room, the number stands for the name, which the card in the Agent tab has.  -->
+        <Style Selector="Grid.narrow">
+            <Setter Property="ColumnSpacing" Value="6" />
+            <Style Selector="^ TextBlock#detail">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^.several TextBlock#name">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+        </Style>
+        <Style Selector="Grid#row.tiny StackPanel#transport Button.step">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Grid#row:not(.several) StackPanel#transport Button.step">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="10,*">
+        <local:AgentTurnSegments x:Name="segments"
+                                 Height="16"
+                                 Margin="0,-3"
+                                 Fill="{DynamicResource AgentBrush}"
+                                 Track="{DynamicResource SliderTrackFill}" />
+        <Grid Name="row" Grid.Row="1" ColumnDefinitions="*,Auto,*" ColumnSpacing="12">
+            <Grid Name="description" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="8" VerticalAlignment="Center">
+                <TextBlock Name="count" Foreground="{DynamicResource TextSecondaryBrush}" FontFeatures="+tnum" />
+                <icons:FluentIcon Name="sound" Grid.Column="1" FontSize="16" Icon="Speaker2" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Name="name" Grid.Column="2" MaxWidth="220" TextTrimming="CharacterEllipsis" />
+                <TextBlock Name="detail" Grid.Column="3" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+            </Grid>
+            <StackPanel Name="transport" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Name="previousButton" Classes="step" AutomationProperties.Name="{x:Static lang:AgentStrings.PreviousTurnChange}"
+                        ToolTip.Tip="{x:Static lang:AgentStrings.PreviousTurnChange}">
+                    <icons:FluentIcon Icon="Previous" />
+                </Button>
+                <Button Name="playButton" AutomationProperties.Name="{x:Static lang:Strings.PlayPause}" ToolTip.Tip="{x:Static lang:Strings.PlayPause}">
+                    <icons:FluentIcon Name="playIcon" Icon="Pause" />
+                </Button>
+                <Button Name="nextButton" Classes="step" AutomationProperties.Name="{x:Static lang:AgentStrings.NextTurnChange}"
+                        ToolTip.Tip="{x:Static lang:AgentStrings.NextTurnChange}">
+                    <icons:FluentIcon Icon="Next" />
+                </Button>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TabStrip Name="versions" Theme="{DynamicResource SegmentedTabStrip}" Height="28">
+                    <TabStrip.Styles>
+                        <Style Selector="TabStripItem">
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="Padding" Value="10,0" />
+                            <Setter Property="Focusable" Value="False" />
+                        </Style>
+                    </TabStrip.Styles>
+                    <TabStripItem Name="beforeItem" Content="{x:Static lang:AgentStrings.SurfaceCompareBefore}" />
+                    <TabStripItem Name="afterItem" Content="{x:Static lang:AgentStrings.SurfaceCompareAfter}" />
+                </TabStrip>
+                <Button Name="exitButton" Height="28" MinHeight="0" Padding="10,0" VerticalContentAlignment="Center" Focusable="False"
+                        Content="{x:Static lang:AgentStrings.ExitTurnPlayback}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

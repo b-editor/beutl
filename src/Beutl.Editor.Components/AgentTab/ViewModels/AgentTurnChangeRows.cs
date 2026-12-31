@@ -10,9 +10,15 @@ namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
 // A row of what a turn changed: a scene, where it is not only that of the tab, an element, or a change under it. A click goes
 // to the place that the target names.
-internal abstract class AgentTurnChangeRow(VersionChangeTarget? target, Action<VersionChangeTarget> open)
+internal abstract class AgentTurnChangeRow(VersionChangeTarget? target, Action<VersionChangeTarget> open) : AgentBindable
 {
     public bool HasTarget => target is not null;
+
+    // Of a change of an element, or of the element itself.
+    public Guid? ElementId => target?.Element?.ElementId;
+
+    // While the preview plays what became of its element.
+    public bool IsPlayed { get; set => Set(ref field, value); }
 
     public void Open()
     {

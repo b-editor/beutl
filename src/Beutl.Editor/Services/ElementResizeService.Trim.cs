@@ -13,15 +13,24 @@ internal sealed partial class ElementResizeService
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(pairs);
         ThrowIfAnyNullParticipant(pairs);
-        if (pairs.Count == 0) return false;
+        if (ApplyRoll(scene, pairs, delta) == MediaTime.Zero) return false;
+
+        _historyManager.CommitUnlessJoined(CommandNames.RollElements);
+        return true;
+    }
+
+    // Returns how far the cuts went, which is zero when they cannot move.
+    private MediaTime ApplyRoll(Scene scene, IReadOnlyList<ElementTrimPair> pairs, MediaTime delta)
+    {
+        if (pairs.Count == 0) return MediaTime.Zero;
 
         // One shared delta moves every cut, so a single invalid pair rejects the whole
         // operation — a partial roll would desync the grouped cuts it was asked to keep together.
-        if (!CanRollPairs(scene, pairs)) return false;
+        if (!CanRollPairs(scene, pairs)) return MediaTime.Zero;
 
         TrimConstraints constraints = CreateTrimConstraints(scene, pairs, _configuration, _decoders);
         MediaTime clamped = constraints.Clamp(delta);
-        if (clamped == MediaTime.Zero || !constraints.TryGetOffsetChanges(clamped, out var changes)) return false;
+        if (clamped == MediaTime.Zero || !constraints.TryGetOffsetChanges(clamped, out var changes)) return MediaTime.Zero;
 
         for (int i = 0; i < pairs.Count; i++)
         {
@@ -37,8 +46,7 @@ internal sealed partial class ElementResizeService
         foreach (var (back, targets) in constraints.TargetsByBack)
             AdjustHistoryAtCut(back, clamped, targets);
 
-        _historyManager.CommitUnlessJoined(CommandNames.RollElements);
-        return true;
+        return clamped;
     }
 
     public bool Slide(Scene scene, IReadOnlyList<ElementSlideLane> lanes, MediaTime delta)

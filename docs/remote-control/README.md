@@ -528,6 +528,12 @@ so compaction can move its position undetected.
   message goes on in the next ones, without `replace`. Every later event of the thread follows,
   in order, none twice. Text and reasoning deltas that arrive within about 100 ms are joined into one. The desktop's
   own Agent tab is unaffected.
+- **Background work and prediction:** linked computers negotiate `threads.background` alongside `threads` for the
+  two events that belong to no stored turn: `backgroundWorkChanged` (the commands that still run in the background,
+  and whether the agent waits for or may begin a turn by itself) and `nextMessagePredicted` (the message the agent
+  expects the user to write next). Neither event is stored. Phones and older desktops or computers do not get them,
+  live or when a subscription begins. When a subscription begins, the present background work (when there is work)
+  and present predicted message (when there is one) follow the stored part, once.
 - **Work that outlives a turn:** a turn can end while a command that it started goes on in the background. The command's
   `toolCallCompleted` then follows among the events of later turns, with the `turnId` of its own, so apply it to that
   turn. When the agent goes on by itself after that, a turn begins without a `userMessage`, and its `turnStarted` has
@@ -568,6 +574,7 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
 | `threads/respondSurface` | client → host | `RemoteSurfaceResponseParams` | none (needs `threads.surface`) |
 | `threads/edit` | client → host | `RemoteThreadEditParams` | `RemoteThreadSummary` (needs `threads.edit`) |
 | `threads/delete` | client → host | `RemoteThreadParams` | none (needs `threads.edit`) |
+| `threads/stopBackgroundTask` | client → host | `RemoteThreadBackgroundStopParams` | `RemoteBackgroundStopResult` (needs `threads.background`) |
 
 - **Providers:** `agents/providers` lists the providers set up on the host as its Agent tab offers them, whether each
   one's CLI was found, and their models as the provider last reported them (the built-in ones before that), with the
@@ -607,6 +614,12 @@ phone does here goes through the same thread sessions as the desktop's Agent tab
   tab of their own, and need `threads.edit`. What `threads/edit` does not name stays as it is, and its answer is the
   thread as it is then. The agent, the model and the permission mode do not change while a turn runs, and a thread is not
   deleted then (`-32019`).
+- **Stopping a background command:** `threads/stopBackgroundTask` is for linked computers that negotiated
+  `threads.background`, and names the project, thread, turn and tool call of one command that still runs in the
+  background (or in its turn). The result is `unavailable` when no such command runs, `requested` when the host asked
+  its agent to stop it (its end follows as a `toolCallCompleted` event), or `unsupported` when the agent provider
+  cannot stop it. An older desktop or computer without the capability refuses the method, and the linked computer
+  answers `unsupported` in turn.
 
 ### Playback (`playback`)
 
@@ -701,6 +714,8 @@ playhead is not part of it; `playback/changed` carries the phone's own.
 
 Beutl on another computer shows a project of the host with the methods above, as the phone does: `projects/open` loads
 it, `projects/list` makes the host tell of changes, `timeline/subscribe` shows the timeline, and `threads/*` the agents.
+A linked computer also negotiates `threads.background`, so it gets the background work and prediction events of a
+thread and can stop one background command with `threads/stopBackgroundTask`.
 The paths in an event name files of the host. A client opens none of them, as the same path can be something else there.
 The host exports a scene of the project itself ([`computers.exports.scenes`](#a-scene-of-the-host-computersexportsscenes)),
 and the client receives the file.
@@ -830,11 +845,14 @@ A linked computer has the host export a scene for it. It sends the project and e
   changes, and about twice a second with the progress.
 - **The encoder:** the host uses the one of the client with all its settings. Without it, as on another system, it takes one of
   its own that writes the same format, size, rates and codecs.
+- **The loudness:** with `loudness` in the job, the host measures the mix first and gives it that loudness, with no peak above
+  `peakLimit`. Hosts before 2.0.0-preview.26 take no notice of it and do not say `setsLoudness` in their answer to
+  `computers/exports/check`, so the client does not have them make such an export.
 - **Nothing goes missing unnoticed:** the export fails when the host cannot read an object of the project or open a media file,
   unless the client cannot either and says so in the job.
-- **Receiving:** a `completed` export names the contents of a `RemoteComputerExportResults`, which lists its files. The client
-  gets them on the direct connection, and those of the files. The host keeps them for 24 hours, also when it is started again,
-  or until `computers/exports/remove`.
+- **Receiving:** a `completed` export names the contents of a `RemoteComputerExportResults`, which lists its files, and says how loud
+  the sound came out when the job has a `loudness`. The client gets them on the direct connection, and those of the files. The
+  host keeps them for 24 hours, also when it is started again, or until `computers/exports/remove`.
 - **The end of the link** stops the exports of that client and deletes them. No `computers/exports/changed` tells it so. While
   its session is still open, `computers/exports/start` and `computers/exports/status` answer requests that come after the end
   of the link with `-32004`.

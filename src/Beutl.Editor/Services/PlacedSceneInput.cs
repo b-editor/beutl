@@ -10,7 +10,7 @@ namespace Beutl.Editor.Services;
 // scene's, which the first edit makes the placement's. That goes into the history as one step with the edit.
 internal sealed class PlacedSceneInput : IDisposable
 {
-    private readonly SceneDrawable _placement;
+    private readonly IScenePlacement _placement;
     private readonly Scene _scene;
     private readonly Func<MediaTime> _getTime;
     private readonly List<(
@@ -24,7 +24,7 @@ internal sealed class PlacedSceneInput : IDisposable
     private bool _isKeeping;
     private bool _isDisposed;
 
-    public PlacedSceneInput(SceneDrawable placement, Scene scene, SceneInput input, Func<MediaTime> getTime)
+    public PlacedSceneInput(IScenePlacement placement, Scene scene, SceneInput input, Func<MediaTime> getTime)
     {
         _placement = placement;
         _scene = scene;
@@ -68,7 +68,7 @@ internal sealed class PlacedSceneInput : IDisposable
     // Whether what the scene's value shows here depends on more than its own keyframes: on the time and on other inputs, or on a
     // place in the scene that moves.
     private bool IsDerived
-        => _placement.OffsetPosition.HasExpression
+        => _placement.TimeMapping.Any(property => property is IExpressionProperty { HasExpression: true })
            || Input.GetValueProperties().Any(property => property is IExpressionProperty { HasExpression: true });
 
     // Makes the value the placement's, also without an edit, for a place that shows nothing but what is in the project.
@@ -173,7 +173,7 @@ internal sealed class PlacedSceneInput : IDisposable
     // the first value with a value property and an input whose holder is there.
     private SceneInputValue? FindOwnValue()
         => _placement.InputValues.FirstOrDefault(value => value.InputId.Value == Input.Id.Value
-            && SceneDrawable.HasValueForSubstitution(value, _scene));
+            && value.HasValueForSubstitution(_scene));
 
     private void UpdateWatchedValues()
     {
@@ -481,7 +481,7 @@ internal sealed class PlacedSceneInput : IDisposable
 
         public event EventHandler<IHierarchical>? DescendantDetached;
 
-        public static void Hold(SceneInputValue copy, SceneDrawable placement)
+        public static void Hold(SceneInputValue copy, IScenePlacement placement)
             => ((IModifiableHierarchical)new CopyRoot(placement.FindHierarchicalRoot())).AddChild(copy);
 
         public static void Release(SceneInputValue copy)

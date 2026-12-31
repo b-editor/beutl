@@ -33,6 +33,7 @@ internal sealed partial class ExportPanelViewModel
             [nameof(CustomWidth)] = CustomWidth,
             [nameof(CustomHeight)] = CustomHeight,
             [nameof(CustomLimit)] = CustomLimit,
+            [nameof(CustomLoudness)] = CustomLoudness,
         };
     }
 
@@ -45,6 +46,9 @@ internal sealed partial class ExportPanelViewModel
             : FindPurpose(file);
         foreach ((string id, JsonNode? value) in state?["Options"] as JsonObject ?? [])
             if (value is JsonValue option && option.TryGetValue(out int index) && index >= 0) _options[(purpose, id)] = index;
+        // The panel remembers a loudness, which an entry that an earlier version made has not asked for.
+        if ((state?["Options"] as JsonObject)?.ContainsKey(LoudnessChoice) != true) _options[(purpose, LoudnessChoice)] = 0;
+        _customLoudness[purpose] = Read(nameof(CustomLoudness), StandardCustomLoudness);
         CustomWidth = Read(nameof(CustomWidth), CustomWidth);
         CustomHeight = Read(nameof(CustomHeight), CustomHeight);
         CustomLimit = Read(nameof(CustomLimit), CustomLimit);

@@ -167,6 +167,8 @@ internal sealed class MotionPathEdit
                     : _starts[key];
                 if (read(key) is not null) _written.Add(key);
             }
+
+            _inserted?.FitEasings();
         }
 
         public void Remove(MotionPathKey key)

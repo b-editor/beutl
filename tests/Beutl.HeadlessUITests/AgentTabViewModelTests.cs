@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json.Nodes;
@@ -737,6 +738,65 @@ public sealed class AgentTabViewModelTests
         await restored.DeleteThreadAsync(restored.SelectedThread!);
         Assert.That(restored.Threads.Select(thread => thread.Title), Is.EqualTo(new[] { "Second conversation" }));
         Assert.That(restored.Timeline.OfType<AgentUserItem>().Single().Text, Is.EqualTo("Second conversation"));
+    }
+
+    // A layout saved while the files of a new-thread draft come back reopens that draft, not the thread the tab was opened
+    // on. Deleting the shown thread drops what the composer had loaded, which does not make it the first restore again.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task KeepsTheNewThreadDraftInALayoutSavedWhileItsFilesComeBack(bool deletesTheShownThread)
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        string notes = Path.Combine(workspace.Root, "notes.txt");
+        await File.WriteAllTextAsync(notes, "Notes");
+        var layout = new JsonObject();
+        Guid openedOn;
+        using (var viewModel = workspace.CreateWorkspace(workspace.Editor))
+        {
+            await viewModel.InitializeAsync();
+            viewModel.Prompt = "First conversation";
+            await viewModel.SendAsync();
+            openedOn = viewModel.SelectedThread!.Id;
+            viewModel.WriteToJson(layout);
+        }
+
+        var saved = new List<JsonObject>();
+        using (var viewModel = workspace.CreateWorkspace(workspace.Editor))
+        {
+            viewModel.ReadFromJson(layout);
+            await viewModel.InitializeAsync();
+            if (deletesTheShownThread)
+            {
+                // Archived, it is not shown again when the only other thread is deleted.
+                await viewModel.SetArchivedAsync(viewModel.SelectedThread!);
+                await viewModel.NewThreadAsync();
+                viewModel.Prompt = "Second conversation";
+                await viewModel.SendAsync();
+            }
+
+            AgentThreadMetadata shown = viewModel.SelectedThread!;
+            await viewModel.NewThreadAsync();
+            viewModel.Prompt = "Unsent";
+            await viewModel.AddFilesAsync([notes]);
+            await viewModel.SelectThreadAsync(shown);
+            ((INotifyCollectionChanged)viewModel.Attachments).CollectionChanged += (_, args) =>
+            {
+                if (args.Action != NotifyCollectionChangedAction.Add)
+                    return;
+                var state = new JsonObject();
+                viewModel.WriteToJson(state);
+                saved.Add(state);
+            };
+            await (deletesTheShownThread ? viewModel.DeleteThreadAsync(shown) : viewModel.NewThreadAsync());
+        }
+
+        JsonObject during = saved.Single();
+        Assert.That((string?)during["AgentThreadId"], Is.Not.EqualTo(openedOn.ToString("D")));
+        using var reopened = workspace.CreateWorkspace(workspace.Editor);
+        reopened.ReadFromJson(during);
+        await reopened.InitializeAsync();
+        Assert.That((reopened.SelectedThread?.Id, reopened.Prompt), Is.EqualTo(((Guid?)null, "Unsent")));
     }
 
     [AvaloniaTest]

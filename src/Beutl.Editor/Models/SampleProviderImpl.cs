@@ -3,10 +3,12 @@ using System.Threading.Channels;
 using Beutl.Audio;
 using Beutl.Audio.Composing;
 using Beutl.Configuration;
+using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.Threading;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Models;
@@ -19,6 +21,8 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
     private readonly AudioChannelMatrix? _matrix;
     private readonly Subject<MediaTime> _progress;
     private readonly TimeRange _range;
+    private readonly MixLimiter? _limiter;
+    private readonly DispatchPriority _priority;
     private readonly long _sampleCount;
     private readonly Channel<AudioBuffer> _channel;
     private readonly CancellationTokenSource _cts = new();
@@ -36,6 +40,15 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
 
     public SampleProviderImpl(Scene scene, SceneComposer composer, long sampleRate, Subject<MediaTime> progress,
         AudioChannelLayout outputLayout)
+        // Fixed at the start, so a range edited during the export cannot move or end the samples early. It begins where
+        // the frames do.
+        : this(scene, composer, sampleRate, progress, outputLayout, ExportRange.From(scene), limiter: null)
+    {
+    }
+
+    // limiter gives the mix its loudness, for a composer that leaves out the master limiter.
+    internal SampleProviderImpl(Scene scene, SceneComposer composer, long sampleRate, Subject<MediaTime> progress,
+        AudioChannelLayout outputLayout, TimeRange range, MixLimiter? limiter, DispatchPriority priority = DispatchPriority.Medium)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(outputLayout.ChannelCount, nameof(outputLayout));
         ChannelLayout = outputLayout;
@@ -44,9 +57,9 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
         _sampleRate = sampleRate;
         _progress = progress;
         _chunkSize = (int)sampleRate;
-        // Fixed at the start, so a range edited during the export cannot move or end the samples early. It begins where
-        // the frames do.
-        _range = ExportRange.From(scene);
+        _range = range;
+        _limiter = limiter;
+        _priority = priority;
         _sampleCount = FrameProviderImpl.ToFrameCount(_range.Duration, new Rational(sampleRate));
 
         int bufferSize = Preferences.Default.Get("Output.SampleBufferSize", 3);
@@ -130,17 +143,18 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
         {
             for (long offset = 0; offset < _sampleCount && !_cts.Token.IsCancellationRequested; offset += _chunkSize)
             {
-                var chunk = await ComposeChunk(offset, _cts.Token);
-                try
+                AudioBuffer chunk = await ComposeChunk(offset, _cts.Token);
+                if (_limiter is not null)
                 {
-                    await _channel.Writer.WriteAsync(chunk, _cts.Token);
+                    using AudioBuffer mix = chunk;
+                    chunk = _limiter.Process(mix);
                 }
-                catch
-                {
-                    chunk.Dispose();
-                    throw;
-                }
+
+                await WriteAsync(chunk);
             }
+
+            if (_limiter is not null && !_cts.Token.IsCancellationRequested)
+                await WriteAsync(_limiter.Finish());
         }
         catch (OperationCanceledException)
         {
@@ -154,6 +168,19 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
 
         _logger.LogDebug("Sample composing completed.");
         _channel.Writer.TryComplete();
+
+        async ValueTask WriteAsync(AudioBuffer chunk)
+        {
+            try
+            {
+                await _channel.Writer.WriteAsync(chunk, _cts.Token);
+            }
+            catch
+            {
+                chunk.Dispose();
+                throw;
+            }
+        }
     }
 
     private async ValueTask<AudioBuffer> ComposeChunk(long offset, CancellationToken cancellationToken)
@@ -166,7 +193,7 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
         }
         else
         {
-            return await ComposeThread.Dispatcher.InvokeAsync(() => ComposeCore(offset, length), ct: cancellationToken);
+            return await ComposeThread.Dispatcher.InvokeAsync(() => ComposeCore(offset, length), _priority, cancellationToken);
         }
     }
 

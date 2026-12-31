@@ -1,4 +1,5 @@
-﻿using Beutl.Configuration;
+﻿using System.Runtime.CompilerServices;
+using Beutl.Configuration;
 using Beutl.Language;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
@@ -21,6 +22,7 @@ internal sealed class ElementNudgeService : IElementNudgeService
     private readonly object _gate = new();
     // The nudge window's own edit session, so a nudge never lands in another feature's entry.
     private EditSession? _session;
+    private string? _sessionName;
     private bool _pending;
     // volatile for a quick cross-thread read; the lock-protected re-check in
     // Schedule() is the real guard against ObjectDisposedException on _timer.
@@ -73,21 +75,37 @@ internal sealed class ElementNudgeService : IElementNudgeService
         Element[] elements = [.. targets];
         if (ElementMoveService.LandsInLock(scene, elements, delta, 0)) return;
 
+        Collect(CommandNames.MoveElement, () =>
+        {
+            GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, targets);
+            scene.MoveChildren(0, delta, elements, _configuration.AutoAdjustSceneDuration.Value);
+            boxes?.Apply();
+        });
+    }
+
+    // Runs the edit of a key that repeats. Those of the same name within the window become one step of the history.
+    // Returns false when another edit owns history, and the edit did not run.
+    internal bool Collect(string name, Action edit, [CallerArgumentExpression(nameof(name))] string? expression = null)
+    {
+        if (_disposed) return false;
+        if (_sessionName != name) Flush();
+
         if (_session is not { IsOpen: true })
         {
             // Another edit owns history until it ends; a nudge now would land in its entry.
-            if (_historyManager.IsEditing) return;
-            _session = _historyManager.BeginYieldingEdit(CommandNames.MoveElement);
+            if (_historyManager.IsEditing) return false;
+            _session = _historyManager.BeginYieldingEdit(name, expression);
+            _sessionName = name;
         }
 
         try
         {
             using (_session.Enter())
             {
-                GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, targets);
-                scene.MoveChildren(0, delta, elements, _configuration.AutoAdjustSceneDuration.Value);
-                boxes?.Apply();
+                edit();
             }
+
+            return true;
         }
         finally
         {

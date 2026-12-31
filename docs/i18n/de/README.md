@@ -18,7 +18,7 @@ Beutl (ausgesprochen /bjútəl/) ist eine freie und quelloffene Software zum Sch
 
 [Download](https://beutl.beditor.net/en#download) · [Website](https://beutl.beditor.net/en) · [Dokumentation](https://docs.beutl.beditor.net) · [Erweiterungen](https://beutl.beditor.net/en/store)
 
-https://github.com/user-attachments/assets/9173335e-d8c4-4046-8c5b-add639db391c
+https://github.com/user-attachments/assets/f224de06-b959-410a-a9dd-f522b2ea1571
 
 _Der Beutl-Editor: Eine vorbereitete Typografie-Animation wird mit einer Beschneidungs-Einblendung, Keyframes, symmetrischen Spline-Griffen, einem Zoom mit Easing und Textausrichtung verfeinert, anschließend wird das fertige Ergebnis abgespielt._
 
@@ -68,7 +68,7 @@ Nutzen Sie GPU-Rendering auf Vulkan-Basis, mit MoltenVK unter macOS und einem So
 
 Ein KI-Agent kann in dem Projekt, das Sie geöffnet haben, einen Schnitt aufbauen, während Sie zuschauen. Alles, was er erstellt, landet als gewöhnliche Ebenen, Keyframes und Effekte auf der Zeitleiste, sodass Sie jederzeit übernehmen und weitermachen können. Seine Änderungen und Ihre teilen sich einen gemeinsamen Rückgängig-Verlauf.
 
-https://github.com/user-attachments/assets/e6ff856e-7627-494a-a39b-05be80683081
+https://github.com/user-attachments/assets/b8d9ec59-77a6-4372-aaa9-2017f7de2e95
 
 _Der Agent-Tab von Beutl spielt aufgezeichnete Änderungen eines Agenten im Zeitraffer ab. Der Agent behebt einen Mangel, den er in seinem eigenen Render gefunden hat, danach wird dasselbe Projekt von Hand verfeinert._
 

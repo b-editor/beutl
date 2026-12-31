@@ -128,6 +128,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
                 })
             .AddTo(_disposables);
         TrackSelectionBar();
+        TrackEditPoint();
 
         FitAll = new ReactiveCommandSlim().WithSubscribe(FitScene).DisposeWith(_disposables);
         FrameSelection.Skip(1).Subscribe(_ => RaiseCanExecuteChanged()).DisposeWith(_disposables);
@@ -752,6 +753,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
     public void ClearSelected()
     {
         ClearSelectedElements();
+        ClearEditPoint();
         FrameSelection.Value = null;
     }
 

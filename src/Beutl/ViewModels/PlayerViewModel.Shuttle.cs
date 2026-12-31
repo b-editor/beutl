@@ -109,6 +109,7 @@ public partial class PlayerViewModel
     {
         Scene? scene = Scene;
         if (_isDisposing || _isPausing || _isShuttling || scene == null) return;
+        _review?.Interrupted();
         Rational rate = GetFrameRate();
         UsageTelemetry.Current?.Record("playback.started", feature: "shuttle");
         // Clear a stop request left by a prior Pause() so the flag's "true until the next
