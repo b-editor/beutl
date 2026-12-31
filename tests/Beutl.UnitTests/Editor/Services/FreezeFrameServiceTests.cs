@@ -231,7 +231,7 @@ public sealed class FreezeFrameServiceTests
     [Test]
     public void To_the_end_only_the_picture_stops_and_stays_linked_with_the_sound()
     {
-        Element still = _service.FreezeToEnd(_harness.Scene, _picture, Seconds(6));
+        Element still = _service.FreezeToEnd(_harness.Scene, _picture, Seconds(6))[0];
 
         Assert.Multiple(() =>
         {

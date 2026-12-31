@@ -22,6 +22,7 @@ public static class AgentHostSceneRouting
         "list_markers", "add_marker", "edit_marker", "remove_marker",
         "split_elements", "slip_elements", "ripple_delete", "ripple_trim", "close_gap",
         "duplicate_elements", "roll_elements", "slide_elements",
+        "freeze_frame", "copy_element_settings", "level_element_volumes", "combine_into_scene", "expand_scene",
         "split_on_silence", "split_on_cuts", "find_gaps", "close_all_gaps",
         "save_element_template", "add_element_from_template", "save_object_template", "apply_object_template",
         "read_version_control_status", "read_version_control_history", "commit_project",
