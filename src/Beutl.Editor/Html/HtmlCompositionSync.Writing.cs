@@ -229,7 +229,7 @@ internal sealed partial class HtmlCompositionSync
 
         CopyVariables(written.Following, written.Variables);
         // The picture and the sound of a video are two elements that take the offset and the speed that the file gives the clip.
-        ApplyMediaFollows(written.Follows);
+        ApplyMediaFollows(placement, written.Follows);
 
         lock (_gate)
         {
@@ -373,7 +373,7 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // What an element is to be given because another element of the same clip was changed.
-    private sealed record MediaFollow(Element Element, double MediaStart, double PlaybackRate);
+    private sealed record MediaFollow(string ClipId, Element Element, double MediaStart, double PlaybackRate);
 
     private List<HtmlClipEdit> BuildEdits(
         Placement placement,
@@ -530,6 +530,8 @@ internal sealed partial class HtmlCompositionSync
             (soundElement, sound) = (null, null);
         }
 
+        // A picture that a lock keeps back can differ from the file without having been changed.
+        if (sound is not null && changed.Contains(soundElement!) && !changed.Contains(picture)) video = null;
         double start = ChooseChanged(fileStart, video?.OffsetPosition.Value.ToSeconds(), sound?.OffsetPosition.Value.ToSeconds());
         double rate = ChooseChanged(fileRate, video is null ? null : video.Speed.Value / 100d, sound is null ? null : sound.Speed.Value / 100d);
         edit = edit with { MediaStart = start, PlaybackRate = rate };
@@ -538,10 +540,10 @@ internal sealed partial class HtmlCompositionSync
             edit = edit with { Volume = sound.Gain.Value / 100d };
         }
 
-        follows.Add(new MediaFollow(picture, start, rate));
+        follows.Add(new MediaFollow(clip.Id, picture, start, rate));
         if (soundElement is not null)
         {
-            follows.Add(new MediaFollow(soundElement, start, rate));
+            follows.Add(new MediaFollow(clip.Id, soundElement, start, rate));
         }
 
         return edit;
@@ -562,7 +564,7 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
-    private void ApplyMediaFollows(List<MediaFollow> follows)
+    private void ApplyMediaFollows(Placement placement, List<MediaFollow> follows)
     {
         if (follows.Count == 0)
         {
@@ -572,8 +574,16 @@ internal sealed partial class HtmlCompositionSync
         using (HistoryReplay.Enter())
         using (Suppress())
         {
-            foreach (MediaFollow follow in follows.Where(follow => !_scene.IsElementLocked(follow.Element)))
+            foreach (MediaFollow follow in follows)
             {
+                if (_scene.IsElementLocked(follow.Element))
+                {
+                    // It is compared with what it was last given once it is unlocked.
+                    if (placement.Raw.TryGetValue(follow.ClipId, out ClipRaw raw))
+                        placement.Deferred.TryAdd(follow.Element.Id.Value, new DeferredEdit(raw, placement.Defaults));
+                    continue;
+                }
+
                 foreach (EngineObject obj in follow.Element.Objects)
                 {
                     switch (obj)

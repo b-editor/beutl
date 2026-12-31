@@ -496,13 +496,13 @@ internal sealed partial class HtmlCompositionSync
 
                 DirtyKinds pending = dirty.GetValueOrDefault(item.ClipId);
                 // Undo brings a picture back without the sound that had been put away from it when it was deleted.
-                Guid putAway;
+                (Guid Sound, Guid Picture) putAway;
                 lock (_gate)
                 {
-                    putAway = placement.PutAway.GetValueOrDefault(item.ClipId).Sound;
+                    putAway = placement.PutAway.GetValueOrDefault(item.ClipId);
                 }
 
-                if (pictures.ContainsKey(item.ClipId) && putAway == existing.Element.Id.Value)
+                if (pictures.TryGetValue(item.ClipId, out Element? shown) && putAway == (existing.Element.Id.Value, shown.Id.Value))
                 {
                     pending |= DirtyKinds.Timing;
                 }

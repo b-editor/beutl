@@ -5616,7 +5616,13 @@ public sealed class HtmlCompositionSyncTests
         SetOffset(sound, 2);
         sync.Flush();
         Assert.That((TimeOf(picture), OffsetOf(picture)), Is.EqualTo(((0d, 4d), 1d)), "the locked picture stays as it is");
-        Assert.That(File.ReadAllText(_media), Is.EqualTo(Edit(moved, "data-media-start=\"1\"", "data-media-start=\"2\"")));
+        SetOffset(sound, 3);
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(Edit(moved, "data-media-start=\"1\"", "data-media-start=\"3\"")));
+
+        _scene.Layers.Clear();
+        sync.Reconcile(_media);
+        Assert.That((TimeOf(picture), OffsetOf(picture)), Is.EqualTo(((2d, 4d), 3d)), "it takes what the file says once it is unlocked");
     }
 
     // A lock that the sound was under once says nothing of where it is now.
