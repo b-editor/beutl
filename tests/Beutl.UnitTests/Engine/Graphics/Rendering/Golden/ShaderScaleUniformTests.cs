@@ -269,10 +269,9 @@ public class ShaderScaleUniformTests
         });
     }
 
-    // The second script has a uniform that only the drawing without a declared shader takes.
+    // The second script declares two uniforms at once, which only the drawing without a declared shader takes.
     private const string SkslParameterUniforms =
         """
-        uniform float level;
         uniform int count;
         uniform float isOn;
         uniform float2 at;
@@ -294,8 +293,8 @@ public class ShaderScaleUniformTests
         void main() { outColor = vec4(pc.ink.r, pc.level * float(pc.count), (pc.at.x + pc.at.y) * float(pc.isOn) + pc.missing, 1.0); }
         """;
 
-    [TestCase(typeof(SKSLScriptEffect), SkslParameterUniforms + "\n" + SkslParameterMain)]
-    [TestCase(typeof(SKSLScriptEffect), SkslParameterUniforms + "\nuniform int2 other;\n" + SkslParameterMain)]
+    [TestCase(typeof(SKSLScriptEffect), "uniform float level;\n" + SkslParameterUniforms + "\n" + SkslParameterMain)]
+    [TestCase(typeof(SKSLScriptEffect), "uniform float other, level;\n" + SkslParameterUniforms + "\n" + SkslParameterMain)]
     [TestCase(typeof(GLSLScriptEffect), GlslParameterScript)]
     public void A_shader_takes_the_values_of_the_parameters_with_its_names(Type type, string script)
     {
@@ -319,19 +318,41 @@ public class ShaderScaleUniformTests
         VulkanTestEnvironment.EnsureAvailable();
         VulkanTestEnvironment.InvokeOnRenderThread(() =>
         {
-            Assert.That(Render(), Is.EqualTo(Color.FromRgb(128, 255, 255)));
+            Assert.That(RenderCenter(effect), Is.EqualTo(Color.FromRgb(128, 255, 255)));
             level.Value.Value = 0;
             isOn.Value.Value = false;
-            Assert.That(Render(), Is.EqualTo(Color.FromRgb(128, 0, 0)));
+            Assert.That(RenderCenter(effect), Is.EqualTo(Color.FromRgb(128, 0, 0)));
         });
+    }
 
-        Color Render()
+    [Test]
+    public void A_callback_of_a_CSharp_script_that_misses_a_parameter_does_not_take_the_frame_away()
+    {
+        var effect = new CSharpScriptEffect
         {
-            using Drawable.Resource resource = RotatedRect(() => effect);
-            using Bitmap bitmap = RenderAtScale(resource, Frame, 1f);
-            using Bitmap encoded = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
-            Bgra8888 pixel = encoded.GetRow<Bgra8888>(Frame.Height / 2)[Frame.Width / 2];
-            return Color.FromArgb(pixel.A, pixel.R, pixel.G, pixel.B);
-        }
+            Script =
+            {
+                Value = """
+                    Context.CustomEffect(0, (_, execution) =>
+                    {
+                        if (GetNumber("missing") != 0 || GetText("missing") != "" || GetImage("missing") != null)
+                            throw new Exception();
+                    });
+                    """,
+            },
+        };
+
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(
+            () => Assert.That(RenderCenter(effect), Is.EqualTo(RenderCenter(new FilterEffectGroup()))));
+    }
+
+    private static Color RenderCenter(FilterEffect effect)
+    {
+        using Drawable.Resource resource = RotatedRect(() => effect);
+        using Bitmap bitmap = RenderAtScale(resource, Frame, 1f);
+        using Bitmap encoded = bitmap.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+        Bgra8888 pixel = encoded.GetRow<Bgra8888>(Frame.Height / 2)[Frame.Width / 2];
+        return Color.FromArgb(pixel.A, pixel.R, pixel.G, pixel.B);
     }
 }

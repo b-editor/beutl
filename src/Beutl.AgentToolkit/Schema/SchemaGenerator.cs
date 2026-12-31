@@ -431,7 +431,7 @@ public sealed partial class SchemaGenerator
         }
         else if (ownerType == typeof(CSharpScriptEffect) && propertyName == nameof(CSharpScriptEffect.Script))
         {
-            hints.Add("Synchronous C# that builds the effect on Context, a FilterEffectContext. GetNumber(name), GetColor(name), GetPoint(name), GetFlag(name), GetText(name), and GetImage(name) read evaluated entries from Parameters by their exact names, also inside a Context.CustomEffect callback. A parameter that is not there leaves the source unchanged. Call validate_shader for compilation.");
+            hints.Add("Synchronous C# that builds the effect on Context, a FilterEffectContext. GetNumber(name), GetColor(name), GetPoint(name), GetFlag(name), GetText(name), and GetImage(name) read evaluated entries from Parameters by their exact names, also inside a Context.CustomEffect callback. A parameter that is not there leaves the source unchanged, and in such a callback reads as 0 or nothing. Call validate_shader for compilation.");
         }
         else if (typeof(ICoreList<ScriptParameter>).IsAssignableFrom(valueType))
         {

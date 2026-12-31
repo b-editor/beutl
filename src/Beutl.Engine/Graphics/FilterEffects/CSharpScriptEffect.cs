@@ -180,17 +180,22 @@ public sealed partial class CSharpScriptEffect : FilterEffect, IScriptCompilable
             {
                 // What the script applied before it stopped must not stay.
                 context.ApplyTransactional(() => _scriptRunner(globals).GetAwaiter().GetResult());
-                _missingParameter = null;
+                globals.ReportMissing = ReportMissing;
             }
             catch (ScriptParameterNotFoundException ex)
             {
                 // As with a script that does not compile, the picture stays as it was.
-                if (_missingParameter != ex.Message)
-                {
-                    _missingParameter = ex.Message;
-                    s_logger.LogError("Failed to apply C# script effect: {ErrorText}", ex.Message);
-                }
+                ReportMissing(ex.Message);
             }
+        }
+
+        // Once, not for every frame.
+        private void ReportMissing(string message)
+        {
+            if (_missingParameter == message) return;
+
+            _missingParameter = message;
+            s_logger.LogError("A C# script effect lacks a parameter: {ErrorText}", message);
         }
     }
 }
