@@ -120,10 +120,11 @@ public sealed class TimelineSelectionBarTests
 
         var menu = (FAMenuFlyout)Part<Button>(host, "alignButton").Flyout!;
         string[] expected = ["a:1 b:1 c:1", "a:4 b:3 c:4", "a:0 b:0 c:0", "a:1 b:3 c:6"];
-        Assert.That(menu.Items, Has.Count.EqualTo(expected.Length));
+        FAMenuFlyoutItem[] items = [.. menu.Items.OfType<FAMenuFlyoutItem>().Where(static item => item.Tag is ElementAlignment)];
+        Assert.That(items, Has.Length.EqualTo(expected.Length));
         for (int i = 0; i < expected.Length; i++)
         {
-            ((FAMenuFlyoutItem)menu.Items[i]!).RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            items[i].RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
             HeadlessTestHelpers.Render(2);
             Assert.That(Places(host), Is.EqualTo(expected[i]));
             Assert.That(History(host).UndoCount, Is.EqualTo(undoCount + 1));

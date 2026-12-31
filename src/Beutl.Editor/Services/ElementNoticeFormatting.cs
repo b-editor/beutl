@@ -19,7 +19,7 @@ internal static class ElementNoticeFormatting
     }
 
     // The element's name, or its file name when it has none.
-    private static string GetLabel(Element element)
+    public static string GetLabel(Element element)
     {
         if (!string.IsNullOrWhiteSpace(element.Name.Value)) return element.Name.Value;
 

@@ -6,6 +6,7 @@
              xmlns:lang="using:Beutl.Language"
              xmlns:services="using:Beutl.Editor.Services"
              xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:usage="using:Beutl.Editor.Components.Helpers"
              xmlns:vm="using:Beutl.Editor.Components.TimelineTab.ViewModels"
              x:CompileBindings="True"
              x:DataType="vm:TimelineTabViewModel">
@@ -60,7 +61,7 @@
                     IsEnabled="{Binding CanMoveSelected.Value}"
                     Theme="{StaticResource TransparentButton}">
                 <Button.Flyout>
-                    <ui:FAMenuFlyout Placement="Top">
+                    <ui:FAMenuFlyout Opening="AlignMenuOpening" Placement="Top">
                         <ui:FAMenuFlyoutItem Click="AlignClick"
                                              Tag="{x:Static services:ElementAlignment.Start}"
                                              Text="{x:Static lang:Strings.AlignTime_Start}" />
@@ -73,6 +74,11 @@
                         <ui:FAMenuFlyoutItem Click="AlignClick"
                                              Tag="{x:Static services:ElementAlignment.Sequence}"
                                              Text="{x:Static lang:Strings.AlignTime_Sequence}" />
+                        <ui:FAMenuFlyoutSeparator x:Name="syncSoundSeparator" />
+                        <ui:FAMenuFlyoutItem x:Name="syncSound"
+                                             usage:UsageTracking.Feature="Timeline.SyncSound"
+                                             Click="SyncSoundClick"
+                                             Text="{x:Static lang:Strings.AlignTime_Sound}" />
                     </ui:FAMenuFlyout>
                 </Button.Flyout>
                 <StackPanel Classes="label">

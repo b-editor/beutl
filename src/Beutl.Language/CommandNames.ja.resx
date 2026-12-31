@@ -81,6 +81,15 @@
   <data name="AlignElements" xml:space="preserve">
     <value>要素を整列</value>
   </data>
+  <data name="SyncSound" xml:space="preserve">
+    <value>音声の波形で同期</value>
+  </data>
+  <data name="CorrectSpeed" xml:space="preserve">
+    <value>速さで補正</value>
+  </data>
+  <data name="MuteCameraSound" xml:space="preserve">
+    <value>カメラの音をミュート</value>
+  </data>
   <data name="LinkElements" xml:space="preserve">
     <value>要素をリンク</value>
   </data>

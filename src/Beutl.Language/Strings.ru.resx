@@ -1430,6 +1430,45 @@
   <data name="AlignTime_Sequence" xml:space="preserve">
     <value>Расположить последовательно</value>
   </data>
+  <data name="AlignTime_Sound" xml:space="preserve">
+    <value>Синхронизировать по звуку</value>
+  </data>
+  <data name="SyncSound_Analyzing" xml:space="preserve">
+    <value>Анализ звука {0}</value>
+  </data>
+  <data name="SyncSound_Done" xml:space="preserve">
+    <value>Синхронизировано</value>
+  </data>
+  <data name="SyncSound_Already" xml:space="preserve">
+    <value>Уже синхронизировано</value>
+  </data>
+  <data name="SyncSound_NoMatch" xml:space="preserve">
+    <value>Для «{0}» нет совпадающего звука</value>
+  </data>
+  <data name="SyncSound_NoMatches" xml:space="preserve">
+    <value>Нет совпадающего звука для элементов: {0}</value>
+  </data>
+  <data name="SyncSound_NoRoom" xml:space="preserve">
+    <value>«{0}» оказался бы до начала шкалы времени</value>
+  </data>
+  <data name="SyncSound_Drift" xml:space="preserve">
+    <value>Через {0} мин расхождение {1} с</value>
+  </data>
+  <data name="SyncSound_CorrectSpeed" xml:space="preserve">
+    <value>Исправить скорость</value>
+  </data>
+  <data name="SyncSound_SpeedCorrected" xml:space="preserve">
+    <value>Скорость исправлена</value>
+  </data>
+  <data name="SyncSound_MuteCamera" xml:space="preserve">
+    <value>Отключить звук камеры</value>
+  </data>
+  <data name="SyncSound_CameraMuted" xml:space="preserve">
+    <value>Звук камеры отключён</value>
+  </data>
+  <data name="SyncSound_Failed" xml:space="preserve">
+    <value>Не удалось проанализировать звук</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Согласен</value>
   </data>

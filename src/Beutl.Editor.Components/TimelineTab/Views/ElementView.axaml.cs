@@ -184,6 +184,7 @@ public sealed partial class ElementView : UserControl
         linkSelectedElements.InputGesture = toggleLinkAction is { IsUngroup: false } ? toggleLinkGesture : null;
         unlinkSelectedElements.InputGesture = toggleLinkAction is { IsUngroup: true } ? toggleLinkGesture : null;
         alignMenu.IsVisible = several && timeline.CanAlignSelection();
+        syncSound.IsVisible = syncSoundSeparator.IsVisible = alignMenu.IsVisible && timeline.CanSyncSound();
         transitionMenu.IsVisible = editable && !several;
         PopulatePasteSettingsMenu(viewModel);
         PopulateTrackMatteMenu(viewModel, editable);
@@ -261,6 +262,8 @@ public sealed partial class ElementView : UserControl
         if (DataContext is ElementViewModel viewModel && sender is Control { Tag: ElementAlignment alignment })
             viewModel.Timeline.AlignSelection(alignment);
     }
+
+    private void SyncSound_Click(object? sender, RoutedEventArgs e) => (DataContext as ElementViewModel)?.Timeline.SyncSound();
 
     private async void SendToAgent_Click(object? sender, RoutedEventArgs e)
     {

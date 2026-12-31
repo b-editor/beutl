@@ -1430,6 +1430,45 @@
   <data name="AlignTime_Sequence" xml:space="preserve">
     <value>Ułóż kolejno</value>
   </data>
+  <data name="AlignTime_Sound" xml:space="preserve">
+    <value>Synchronizuj według dźwięku</value>
+  </data>
+  <data name="SyncSound_Analyzing" xml:space="preserve">
+    <value>Analiza dźwięku {0}</value>
+  </data>
+  <data name="SyncSound_Done" xml:space="preserve">
+    <value>Zsynchronizowano</value>
+  </data>
+  <data name="SyncSound_Already" xml:space="preserve">
+    <value>Już zsynchronizowane</value>
+  </data>
+  <data name="SyncSound_NoMatch" xml:space="preserve">
+    <value>Brak pasującego dźwięku dla „{0}”</value>
+  </data>
+  <data name="SyncSound_NoMatches" xml:space="preserve">
+    <value>Brak pasującego dźwięku dla elementów: {0}</value>
+  </data>
+  <data name="SyncSound_NoRoom" xml:space="preserve">
+    <value>„{0}” znalazłby się przed początkiem osi czasu</value>
+  </data>
+  <data name="SyncSound_Drift" xml:space="preserve">
+    <value>Po {0} min różnica {1} s</value>
+  </data>
+  <data name="SyncSound_CorrectSpeed" xml:space="preserve">
+    <value>Skoryguj prędkość</value>
+  </data>
+  <data name="SyncSound_SpeedCorrected" xml:space="preserve">
+    <value>Skorygowano prędkość</value>
+  </data>
+  <data name="SyncSound_MuteCamera" xml:space="preserve">
+    <value>Wycisz dźwięk kamery</value>
+  </data>
+  <data name="SyncSound_CameraMuted" xml:space="preserve">
+    <value>Wyciszono dźwięk kamery</value>
+  </data>
+  <data name="SyncSound_Failed" xml:space="preserve">
+    <value>Nie udało się przeanalizować dźwięku</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Zgadzam się</value>
   </data>
