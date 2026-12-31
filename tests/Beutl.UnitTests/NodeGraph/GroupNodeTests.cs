@@ -80,6 +80,26 @@ public class GroupNodeTests
         Assert.That(group.Items.Single(port => port.Name.Value == "Renamed"), Is.SameAs(named));
     }
 
+    // A read that adds a port to a boundary node, with the name of one the node has, adds it and leaves that one.
+    [Test]
+    public void ASecondBoundaryPortOfOneNameIsAdded()
+    {
+        var input = new GroupInput();
+        INodeMember first = CreatePort(false, "X");
+        input.Items.Add(first);
+        Guid id = first.Id.Value;
+        JsonObject kept = CoreSerializer.SerializeToJsonObject(first);
+        kept.WriteDiscriminator(first.GetType());
+        var added = (JsonObject)kept.DeepClone();
+        var addedId = Guid.NewGuid();
+        added["Id"] = addedId.ToString();
+
+        CoreSerializer.PopulateFromJsonObject(input, new JsonObject { ["Items"] = new JsonArray(kept, added) });
+
+        Assert.That(input.Items.Select(port => port.Id.Value), Is.EqualTo(new[] { id, addedId }));
+        Assert.That(input.Items[0], Is.SameAs(first));
+    }
+
     // A load finds the ports that a node builds by their names, so an entry renames none of them: what was saved under
     // another name would not be found again.
     [Test]
