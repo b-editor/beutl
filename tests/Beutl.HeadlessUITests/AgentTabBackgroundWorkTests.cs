@@ -400,7 +400,7 @@ public sealed class AgentTabBackgroundWorkTests
 
     // #6236: what Stop or a failure leaves in the queue is for the user to send, and what is queued while the agent goes on by itself is not.
     [AvaloniaTest]
-    public async Task WhatIsHeldBackIsNotSentWhenTheAgentGoesOnByItself([Values] bool isStopped)
+    public async Task WhatIsHeldBackIsNotSentWhenTheAgentGoesOnByItself([Values] bool isStopped, [Values] bool steers)
     {
         await using var workspace = new AgentTabTestWorkspace();
         using var model = workspace.CreateWorkspace(workspace.Editor);
@@ -415,6 +415,7 @@ public sealed class AgentTabBackgroundWorkTests
         await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning);
         model.Prompt = "Held back";
         await model.SendAsync();
+        workspace.SteerOnSend = steers;
         if (isStopped) await model.StopAsync();
         else answer.SetException(new InvalidOperationException("It failed."));
         await sending.WaitAsync(s_timeout);

@@ -216,7 +216,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         {
             controller.CancelSchedule();
             if (controller.IsRunning)
-                stopping.Add(controller.StopAsync(reason));
+                stopping.Add(controller.StopAndWaitAsync(reason));
         }
         IsLeaving = true;
         TrackMetadataWork(LeaveCoreAsync(stopping));
@@ -229,7 +229,10 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
             // A message that the agent did not get goes back into the queue.
             await Task.WhenAll(stopping);
             foreach ((Guid threadId, AgentThreadController controller) in _controllers.ToArray())
-                await KeepInDraftAsync(threadId, controller.TakeQueue());
+            {
+                if (controller.QueuedMessages.Count > 0)
+                    await ObserveMetadataWorkAsync(KeepInDraftAsync(threadId, controller.TakeQueue));
+            }
             await ForgetDraftsAsync();
             await CloseSessionsAsync();
         }
@@ -254,14 +257,13 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     }
 
     // The messages that nobody has sent are in the composer the next time.
-    private async Task KeepInDraftAsync(Guid threadId, IReadOnlyList<AgentQueuedMessage> messages)
+    private async Task KeepInDraftAsync(Guid threadId, Func<IReadOnlyList<AgentQueuedMessage>> take)
     {
-        if (messages.Count == 0)
-            return;
         string key = AgentDraftStore.Key(threadId);
         AgentDraft? draft = _liveDrafts.TryGetValue(key, out AgentDraft? live) ? live
             : (await LoadDraftByKeyAsync(key, CancellationToken.None)).Draft;
-        AgentDraft joined = AgentQueuedMessage.Join(messages, draft);
+        // Only now, as they stay in the queue when the draft cannot be read.
+        AgentDraft joined = AgentQueuedMessage.Join(take(), draft);
         await SaveDraftByKeyAsync(key, joined);
         onDraftKept(this, key, joined);
     }
@@ -570,8 +572,11 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public async Task ShutdownAsync()
     {
         FlushingDrafts?.Invoke();
-        await Task.WhenAll(_controllers.ToArray().Select(async entry => await ObserveMetadataWorkAsync(
-            KeepInDraftAsync(entry.Key, await entry.Value.ShutdownAsync()))));
+        await Task.WhenAll(_controllers.ToArray().Select(async entry =>
+        {
+            if (await entry.Value.ShutdownAsync() is { Count: > 0 } messages)
+                await ObserveMetadataWorkAsync(KeepInDraftAsync(entry.Key, () => messages));
+        }));
         await ObserveMetadataWorkAsync(CloseSessionsAsync());
         await _metadataWork;
         await _draftWrites;

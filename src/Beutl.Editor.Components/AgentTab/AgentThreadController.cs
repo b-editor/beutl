@@ -438,6 +438,7 @@ internal sealed partial class AgentThreadController : AgentBindable
             if (await _host.SteerTurnAsync(message.Editor, _project.ProjectPath, request, _project.Lifetime))
             {
                 _queue.Remove(message);
+                ReleaseHeldMessages();
                 UpdateQueue();
             }
             else if (!turn.StopRequested && !_project.Lifetime.IsCancellationRequested)
@@ -510,6 +511,22 @@ internal sealed partial class AgentThreadController : AgentBindable
         return turn.Cancellation.CancelAsync();
     }
 
+    // As above, and ends once the turn has: a message that the agent did not get is in the queue again by then.
+    public async Task StopAndWaitAsync(string? reason)
+    {
+        Task? run = _run;
+        await StopAsync(reason);
+        if (run is not null)
+            await run;
+    }
+
+    // The user has sent something, so the queue goes on after it.
+    private void ReleaseHeldMessages()
+    {
+        foreach (var waiting in _queue)
+            waiting.IsHeld = false;
+    }
+
     private async Task StopBackgroundTaskAsync(AgentToolItem item)
     {
         // The turn that made the call, or null once it has ended and left the command in the background.
@@ -558,8 +575,7 @@ internal sealed partial class AgentThreadController : AgentBindable
             {
                 _lastRun = (message.Provider, message.Scene);
                 _queue.Remove(message);
-                foreach (var waiting in _queue)
-                    waiting.IsHeld = false;
+                ReleaseHeldMessages();
                 UpdateQueue();
                 _transcript.ShowSending(request);
             }
