@@ -3,7 +3,7 @@
   <PropertyGroup>
     <BeutlHostLibrary>true</BeutlHostLibrary>
     <RepositoryUrl>https://github.com/b-editor/beutl</RepositoryUrl>
-    <Description>Finds the subjects of pictures for Beutl's background removal: the models, their downloads, and the mattes they made</Description>
+    <Description>Looks at pictures for Beutl with models: finds their subjects to remove the background, and follows their motion to make the frames of slow videos</Description>
     <Authors>b-editor</Authors>
     <IsPackable>false</IsPackable>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -22,7 +22,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Beutl" />
     <InternalsVisibleTo Include="Beutl.AgentToolkit.Tests" />
+    <InternalsVisibleTo Include="Beutl.Editor.Components" />
     <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
     <InternalsVisibleTo Include="Beutl.Speech" />
     <InternalsVisibleTo Include="Beutl.UnitTests" />

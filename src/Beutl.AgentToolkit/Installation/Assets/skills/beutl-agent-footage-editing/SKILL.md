@@ -33,6 +33,7 @@ Read `references/editing-montage.md` first: what a cut is for, story order, rhyt
 
 - One shot with sound is two Elements: a `SourceVideo`, which is silent, and a `SourceSound` with the same file, on a row of its own. Give both the same `Start`, `Length`, `OffsetPosition` (where in the file the shot begins), and `Speed`.
 - Link the two so that they are edited together, as when a person adds the file: the scene's `Groups` holds one string per link, the Element Ids joined with a colon, such as `"<picture id>:<sound id>"`. Add the Elements first and take their Ids from `createdIds`. `Groups` is replaced as a whole, so repeat the links that should stay.
+- For slow motion, set `FrameInterpolation` of the `SourceVideo` to `OpticalFlow` as well. Without it each frame stands still until the next one, which stutters below about half the speed; `Blend` mixes neighbouring frames, which is softer and costs nothing. The first export with `OpticalFlow` can take minutes, as the motion is worked out first and then kept with the project. Look at stills of fast limbs and of what they cross: where they smear, a higher speed or `Blend` looks better.
 - A file time lands on the timeline at `Start + (fileTime - OffsetPosition) / (Speed / 100)`.
 - Keep the main shots together on one pair of rows, cutaways on a row with a higher `ZIndex` so they cover them, and voice, ambience, and music on rows of their own.
 

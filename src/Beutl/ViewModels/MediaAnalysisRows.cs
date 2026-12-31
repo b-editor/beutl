@@ -1,22 +1,21 @@
 ﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using Beutl.Editor.Components.BackgroundMattes;
 using Beutl.Editor.Components.BackgroundRemovalProperties.ViewModels;
+using Beutl.Editor.Components.MediaAnalysis;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Language;
 using Beutl.Matting;
-using Beutl.Media.Mattes;
 using Beutl.Services;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels;
 
-// A row of the status popup for one analysis of a background removal that runs or waits.
-internal sealed class BackgroundRemovalRowViewModel(BackgroundRemovalSession session, BackgroundMatteSubject subject)
+// A row of the status popup for one analysis that runs or waits.
+internal sealed class MediaAnalysisRowViewModel(IMediaAnalysisSession session, object subject)
 {
-    public BackgroundMatteSubject Subject => subject;
+    public object Subject => subject;
 
-    public BackgroundRemovalSession Session => session;
+    public IMediaAnalysisSession Session => session;
 
     public ReactivePropertySlim<string> Title { get; } = new("");
 
@@ -30,25 +29,24 @@ internal sealed class BackgroundRemovalRowViewModel(BackgroundRemovalSession ses
 
     public void Stop() => session.Stop(subject);
 
-    public void Show(BackgroundRemovalActivity activity)
+    public void Show(MediaAnalysisActivity activity)
     {
-        BackgroundMatteAnalysisStatus status = activity.Status;
-        Title.Value = Format(StatusStrings.BackgroundRemovalRow, activity.Name);
-        double ratio = status.WantedFrames > 0 ? (double)status.MadeFrames / status.WantedFrames : 0;
+        Title.Value = activity.Title;
+        double ratio = activity.Wanted > 0 ? (double)activity.Made / activity.Wanted : 0;
         Ratio.Value = ratio;
-        Status.Value = status.State switch
+        Status.Value = activity.State switch
         {
-            BackgroundMatteAnalysisState.Waiting => StatusStrings.QueuedAnalysis,
-            BackgroundMatteAnalysisState.Installing => GraphicsStrings.BackgroundRemoval_Downloading,
-            _ when subject.IsStill => GraphicsStrings.BackgroundRemoval_Analyzing,
-            _ => status.Remaining is { } remaining
+            MediaAnalysisState.Waiting => StatusStrings.QueuedAnalysis,
+            MediaAnalysisState.Installing => GraphicsStrings.BackgroundRemoval_Downloading,
+            _ when activity.IsIndeterminate => GraphicsStrings.BackgroundRemoval_Analyzing,
+            _ => activity.Remaining is { } remaining
                 ? Format(
                     StatusStrings.AnalysisProgress, ExportFormat.Percent(ratio),
                     BackgroundRemovalPropertiesViewModel.DescribeRemaining(remaining))
                 : ExportFormat.Percent(ratio),
         };
-        ShowsProgress.Value = status.State == BackgroundMatteAnalysisState.Running;
-        IsIndeterminate.Value = subject.IsStill;
+        ShowsProgress.Value = activity.State == MediaAnalysisState.Running;
+        IsIndeterminate.Value = activity.IsIndeterminate;
     }
 
     private static string Format(string format, params object[] arguments)
@@ -56,17 +54,17 @@ internal sealed class BackgroundRemovalRowViewModel(BackgroundRemovalSession ses
 }
 
 // Follows the analyses of the scenes that are open, for the status popup of the title bar.
-internal sealed class BackgroundRemovalRows : IDisposable
+internal sealed class MediaAnalysisRows : IDisposable
 {
     private readonly EditorService _editorService;
-    private readonly ObservableCollection<BackgroundRemovalRowViewModel> _items = [];
+    private readonly ObservableCollection<MediaAnalysisRowViewModel> _items = [];
     private readonly Dictionary<EditorTabItem, IDisposable> _tabs = [];
-    private readonly HashSet<BackgroundRemovalSession> _sessions = [];
+    private readonly HashSet<IMediaAnalysisSession> _sessions = [];
     private readonly ReactivePropertySlim<bool> _hasAny = new();
     private readonly ReactivePropertySlim<double?> _progress = new();
     private bool _isDisposed;
 
-    internal BackgroundRemovalRows(EditorService editorService)
+    internal MediaAnalysisRows(EditorService editorService)
     {
         _editorService = editorService;
         Items = new(_items);
@@ -74,7 +72,7 @@ internal sealed class BackgroundRemovalRows : IDisposable
         ObserveTabs();
     }
 
-    public ReadOnlyObservableCollection<BackgroundRemovalRowViewModel> Items { get; }
+    public ReadOnlyObservableCollection<MediaAnalysisRowViewModel> Items { get; }
 
     public IReadOnlyReactiveProperty<bool> HasAny => _hasAny;
 
@@ -90,7 +88,7 @@ internal sealed class BackgroundRemovalRows : IDisposable
         foreach (IDisposable subscription in _tabs.Values)
             subscription.Dispose();
         _tabs.Clear();
-        foreach (BackgroundRemovalSession session in _sessions)
+        foreach (IMediaAnalysisSession session in _sessions)
             session.Changed -= OnSessionChanged;
         _sessions.Clear();
         _items.Clear();
@@ -120,19 +118,20 @@ internal sealed class BackgroundRemovalRows : IDisposable
     {
         if (_isDisposed) return;
 
-        BackgroundRemovalSession[] current =
+        IMediaAnalysisSession[] current =
         [
             .. _editorService.TabItems
-                .Select(tab => (tab.Context.Value as EditViewModel)?.GetService(typeof(BackgroundRemovalSession)))
-                .OfType<BackgroundRemovalSession>(),
+                .Select(tab => tab.Context.Value)
+                .OfType<EditViewModel>()
+                .SelectMany(editor => editor.AnalysisSessions),
         ];
-        foreach (BackgroundRemovalSession gone in _sessions.Except(current).ToArray())
+        foreach (IMediaAnalysisSession gone in _sessions.Except(current).ToArray())
         {
             gone.Changed -= OnSessionChanged;
             _sessions.Remove(gone);
         }
 
-        foreach (BackgroundRemovalSession added in current.Where(session => _sessions.Add(session)))
+        foreach (IMediaAnalysisSession added in current.Where(session => _sessions.Add(session)))
             added.Changed += OnSessionChanged;
 
         Show();
@@ -145,12 +144,12 @@ internal sealed class BackgroundRemovalRows : IDisposable
     {
         if (_isDisposed) return;
 
-        var listed = new List<(BackgroundRemovalSession Session, BackgroundRemovalActivity Activity)>();
+        var listed = new List<(IMediaAnalysisSession Session, MediaAnalysisActivity Activity)>();
         // Scenes that share a file share its analysis, which is one row.
-        var subjects = new HashSet<BackgroundMatteSubject>();
-        foreach (BackgroundRemovalSession session in _sessions)
+        var subjects = new HashSet<object>();
+        foreach (IMediaAnalysisSession session in _sessions)
         {
-            foreach (BackgroundRemovalActivity activity in session.GetActivities())
+            foreach (MediaAnalysisActivity activity in session.GetActivities())
             {
                 if (subjects.Add(activity.Subject))
                     listed.Add((session, activity));
@@ -159,17 +158,17 @@ internal sealed class BackgroundRemovalRows : IDisposable
 
         for (int i = _items.Count - 1; i >= 0; i--)
         {
-            if (!listed.Any(item => item.Session == _items[i].Session && item.Activity.Subject == _items[i].Subject))
+            if (!listed.Any(item => item.Session == _items[i].Session && item.Activity.Subject.Equals(_items[i].Subject)))
                 _items.RemoveAt(i);
         }
 
         for (int i = 0; i < listed.Count; i++)
         {
-            (BackgroundRemovalSession session, BackgroundRemovalActivity activity) = listed[i];
-            BackgroundRemovalRowViewModel? row = _items.FirstOrDefault(
-                item => item.Session == session && item.Subject == activity.Subject);
+            (IMediaAnalysisSession session, MediaAnalysisActivity activity) = listed[i];
+            MediaAnalysisRowViewModel? row = _items.FirstOrDefault(
+                item => item.Session == session && item.Subject.Equals(activity.Subject));
             if (row is null)
-                _items.Insert(Math.Min(i, _items.Count), row = new BackgroundRemovalRowViewModel(session, activity.Subject));
+                _items.Insert(Math.Min(i, _items.Count), row = new MediaAnalysisRowViewModel(session, activity.Subject));
             else if (_items.IndexOf(row) is var at && at != i && i < _items.Count)
                 _items.Move(at, i);
             row.Show(activity);

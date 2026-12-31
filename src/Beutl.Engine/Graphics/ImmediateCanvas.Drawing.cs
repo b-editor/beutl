@@ -1,6 +1,7 @@
 ﻿using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Media.Html;
+using Beutl.Media.Interpolation;
 using Beutl.Media.Source;
 using Beutl.Media.TextFormatting;
 using SkiaSharp;
@@ -234,9 +235,14 @@ public partial class ImmediateCanvas
 
     public void DrawVideoSource(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen,
         VideoTransferInterpretation interpretation)
+        => DrawVideoSource(source, frame, null, false, fill, pen, interpretation);
+
+    // waits is whether what the interpolation needs is made first where it is not there.
+    internal void DrawVideoSource(VideoSource.Resource source, int frame, VideoInterpolation? interpolation, bool waits,
+        Brush.Resource? fill, Pen.Resource? pen, VideoTransferInterpretation interpretation)
     {
         VerifySourceOperation(source);
-        if (source.Read(frame, out var bitmapRef))
+        if (interpolation is { } between ? source.Read(frame, between, waits, out Ref<Bitmap>? bitmapRef) : source.Read(frame, out bitmapRef))
         {
             using (bitmapRef)
             {

@@ -45,7 +45,7 @@ public sealed class BackgroundMatteAnalysisTests
 
         analysis.SetPlayhead(5);
         analysis.Want(MatteFrameSet.Range(0, 8));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
         Assert.Multiple(() =>
         {
@@ -69,10 +69,10 @@ public sealed class BackgroundMatteAnalysisTests
         };
 
         analysis.Want(MatteFrameSet.Range(0, 10));
-        WaitFor(service, () => analysis.Status is { State: BackgroundMatteAnalysisState.Stopped, MadeFrames: 3 });
+        WaitFor(service, () => analysis.Status is { State: MediaAnalysisState.Stopped, MadeFrames: 3 });
         int seenAtStop = models.Seen.Count;
         analysis.Resume();
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
         Assert.Multiple(() =>
         {
@@ -109,12 +109,12 @@ public sealed class BackgroundMatteAnalysisTests
         using IBackgroundMatteAnalysis analysis = service.Open(Subject());
 
         analysis.Want(MatteFrameSet.Range(0, 3));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Failed);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Failed);
         int calls = models.Calls;
         string message = analysis.Status.Failure!.Message;
         models.Fails = false;
         analysis.Retry();
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
         Assert.Multiple(() =>
         {
@@ -133,10 +133,10 @@ public sealed class BackgroundMatteAnalysisTests
         using IBackgroundMatteAnalysis analysis = service.Open(Subject());
 
         analysis.Want(MatteFrameSet.Range(0, 3));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Installing);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Installing);
         BackgroundMatteAnalysisStatus installing = analysis.Status;
         models.Change(MatteModelDownloadState.Ready);
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
         Assert.Multiple(() =>
         {
@@ -154,14 +154,14 @@ public sealed class BackgroundMatteAnalysisTests
         using IBackgroundMatteAnalysis analysis = service.Open(Subject());
 
         analysis.Want(MatteFrameSet.Range(0, 3));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Failed);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Failed);
         RuntimeComponentFailure? failure = analysis.Status.Failure!.Download;
         service.FindForFile(new MediaFrame(VideoPath, 1), Request());
         service.FindForFile(new MediaFrame(VideoPath, 2), Request());
         int askedBefore = models.Asked.Count;
         models.AfterAsking = MatteModelDownloadState.Ready;
         analysis.Retry();
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
         Assert.Multiple(() =>
         {
@@ -178,18 +178,18 @@ public sealed class BackgroundMatteAnalysisTests
         using BackgroundMatteService service = Create(models);
         using IBackgroundMatteAnalysis analysis = service.Open(Subject());
         analysis.Want(MatteFrameSet.Range(0, 3));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Installing);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Installing);
 
         analysis.Stop();
-        BackgroundMatteAnalysisState stopped = analysis.Status.State;
+        MediaAnalysisState stopped = analysis.Status.State;
         int canceled = models.Canceled;
         models.AfterAsking = MatteModelDownloadState.Ready;
         analysis.Resume();
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
         Assert.Multiple(() =>
         {
-            Assert.That(stopped, Is.EqualTo(BackgroundMatteAnalysisState.Stopped));
+            Assert.That(stopped, Is.EqualTo(MediaAnalysisState.Stopped));
             Assert.That(canceled, Is.EqualTo(1));
             Assert.That(models.Asked, Is.EqualTo(new[] { false, true }));
         });
@@ -215,7 +215,7 @@ public sealed class BackgroundMatteAnalysisTests
 
         here.FindForFile(
             new MediaFrame(VideoPath, 1), Request(waits: true, reducesFlicker: false) with { Accuracy = BackgroundRemovalAccuracy.High });
-        WaitFor(here, () => analysis.Status is { State: BackgroundMatteAnalysisState.Done, FoundNoSubject: false });
+        WaitFor(here, () => analysis.Status is { State: MediaAnalysisState.Done, FoundNoSubject: false });
         BackgroundMatte? shown = here.FindForFile(new MediaFrame(VideoPath, 1), Request(reducesFlicker: false));
 
         Assert.Multiple(() =>
@@ -288,7 +288,7 @@ public sealed class BackgroundMatteAnalysisTests
         using IBackgroundMatteAnalysis analysis = service.Open(Subject());
         analysis.Want(MatteFrameSet.Range(0, 3));
         Task<IDisposable> preparing = service.PrepareAsync([new(Subject(), MatteFrameSet.Range(0, 3))], null, CancellationToken.None);
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Installing);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Installing);
 
         analysis.Stop();
         int canceled = models.Canceled;
@@ -311,15 +311,15 @@ public sealed class BackgroundMatteAnalysisTests
         using BackgroundMatteService service = Create(models);
         using IBackgroundMatteAnalysis analysis = service.Open(Subject());
         analysis.Want(MatteFrameSet.Range(0, 3));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Installing);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Installing);
 
         analysis.Stop();
         analysis.Resume();
         // The worker has looked at the analysis once it has made this one.
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Installing);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Installing);
         models.AfterAsking = MatteModelDownloadState.Ready;
         models.Change(MatteModelDownloadState.Missing);
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
         Assert.That(models.Asked, Is.EqualTo(new[] { false, true }));
     }
@@ -334,8 +334,8 @@ public sealed class BackgroundMatteAnalysisTests
         using IBackgroundMatteAnalysis high = service.Open(Subject() with { Accuracy = BackgroundRemovalAccuracy.High });
         standard.Want(MatteFrameSet.Range(0, 3));
         high.Want(MatteFrameSet.Range(0, 3));
-        WaitFor(service, () => new[] { standard, high }.Any(item => item.Status.State == BackgroundMatteAnalysisState.Installing)
-            && new[] { standard, high }.All(item => item.Status.State != BackgroundMatteAnalysisState.Running));
+        WaitFor(service, () => new[] { standard, high }.Any(item => item.Status.State == MediaAnalysisState.Installing)
+            && new[] { standard, high }.All(item => item.Status.State != MediaAnalysisState.Running));
 
         standard.Stop();
         int afterOne = models.Canceled;
@@ -356,7 +356,7 @@ public sealed class BackgroundMatteAnalysisTests
         models.Lost.Clear();
         File.WriteAllText(VideoPath, "another video");
         BackgroundMatte? output = service.FindForFile(new MediaFrame(VideoPath, 1), Request(waits: true));
-        WaitFor(service, () => analysis.Status is { State: BackgroundMatteAnalysisState.Done, FoundNoSubject: false });
+        WaitFor(service, () => analysis.Status is { State: MediaAnalysisState.Done, FoundNoSubject: false });
 
         Assert.That(output?.Values[0], Is.EqualTo(Model.ValueOf(1)));
     }
@@ -378,9 +378,9 @@ public sealed class BackgroundMatteAnalysisTests
         File.WriteAllText(VideoPath, "another video");
         service.FindForFile(new MediaFrame(VideoPath, 20), Request(reducesFlicker: false));
         gate.Set();
-        WaitFor(service, () => analysis.Status.State is BackgroundMatteAnalysisState.Done or BackgroundMatteAnalysisState.Failed);
+        WaitFor(service, () => analysis.Status.State is MediaAnalysisState.Done or MediaAnalysisState.Failed);
 
-        Assert.That(analysis.Status.State, Is.EqualTo(BackgroundMatteAnalysisState.Done));
+        Assert.That(analysis.Status.State, Is.EqualTo(MediaAnalysisState.Done));
     }
 
     // The export fails with an analysis that the user had stopped before.
@@ -394,13 +394,13 @@ public sealed class BackgroundMatteAnalysisTests
         analysis.Want(MatteFrameSet.Range(0, 3));
         await Assert.ThrowsAsync<BackgroundMatteException>(
             () => service.PrepareAsync([new(Subject(), MatteFrameSet.Range(0, 3))], null, CancellationToken.None).WaitAsync(s_limit));
-        BackgroundMatteAnalysisState failed = analysis.Status.State;
+        MediaAnalysisState failed = analysis.Status.State;
 
         models.Fails = false;
         analysis.Retry();
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
-        Assert.That(failed, Is.EqualTo(BackgroundMatteAnalysisState.Failed));
+        Assert.That(failed, Is.EqualTo(MediaAnalysisState.Failed));
     }
 
     [Test]
@@ -410,10 +410,10 @@ public sealed class BackgroundMatteAnalysisTests
         using BackgroundMatteService service = Create(models);
         using IBackgroundMatteAnalysis analysis = service.Open(Subject());
         analysis.Want(MatteFrameSet.Range(0, 3));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Installing);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Installing);
 
         models.Change(MatteModelDownloadState.Missing);
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Stopped);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Stopped);
 
         Assert.That(models.Seen, Is.Empty);
     }
@@ -436,15 +436,15 @@ public sealed class BackgroundMatteAnalysisTests
         Assert.That(entered.Wait(s_limit), Is.True);
         second.Want(MatteFrameSet.Range(0, 3));
         second.SetPlayhead(0);
-        BackgroundMatteAnalysisState running = first.Status.State;
-        BackgroundMatteAnalysisState waiting = second.Status.State;
+        MediaAnalysisState running = first.Status.State;
+        MediaAnalysisState waiting = second.Status.State;
         gate.Set();
-        WaitFor(service, () => first.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => first.Status.State == MediaAnalysisState.Done);
 
         Assert.Multiple(() =>
         {
-            Assert.That(running, Is.EqualTo(BackgroundMatteAnalysisState.Running));
-            Assert.That(waiting, Is.EqualTo(BackgroundMatteAnalysisState.Waiting));
+            Assert.That(running, Is.EqualTo(MediaAnalysisState.Running));
+            Assert.That(waiting, Is.EqualTo(MediaAnalysisState.Waiting));
             Assert.That(models.Seen, Is.EqualTo(new[] { 10, 1, 2, 3, 11, 12 }));
         });
     }
@@ -456,14 +456,14 @@ public sealed class BackgroundMatteAnalysisTests
         using BackgroundMatteService service = Create(models);
         using IBackgroundMatteAnalysis first = service.Open(Subject());
         first.Want(MatteFrameSet.Range(0, 4));
-        WaitFor(service, () => first.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => first.Status.State == MediaAnalysisState.Done);
 
         using IBackgroundMatteAnalysis second = service.Open(Subject());
         second.Want(MatteFrameSet.Range(2, 6));
-        WaitFor(service, () => first.Status is { State: BackgroundMatteAnalysisState.Done, WantedFrames: 6 });
+        WaitFor(service, () => first.Status is { State: MediaAnalysisState.Done, WantedFrames: 6 });
         // The element of the first one is extended.
         first.Want(MatteFrameSet.Range(0, 8));
-        WaitFor(service, () => second.Status is { State: BackgroundMatteAnalysisState.Done, WantedFrames: 8 });
+        WaitFor(service, () => second.Status is { State: MediaAnalysisState.Done, WantedFrames: 8 });
 
         Assert.That(models.Seen, Is.EqualTo(Enumerable.Range(0, 8)));
     }
@@ -498,7 +498,7 @@ public sealed class BackgroundMatteAnalysisTests
         using IBackgroundMatteAnalysis analysis = service.Open(Subject());
 
         analysis.Want(MatteFrameSet.Range(0, 3));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
         BackgroundMatte? matte = service.FindForFile(new MediaFrame(VideoPath, 1), Request(reducesFlicker: false));
 
         Assert.Multiple(() =>
@@ -560,11 +560,11 @@ public sealed class BackgroundMatteAnalysisTests
         using BackgroundMatteService here = Create(models);
         using IBackgroundMatteAnalysis analysis = here.Open(Subject());
         analysis.Want(MatteFrameSet.Range(0, 4));
-        WaitFor(here, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(here, () => analysis.Status.State == MediaAnalysisState.Done);
         int madeForWhatIsThere = models.Seen.Count;
 
         analysis.Want(MatteFrameSet.Range(0, 6));
-        WaitFor(here, () => analysis.Status is { State: BackgroundMatteAnalysisState.Done, WantedFrames: 6 });
+        WaitFor(here, () => analysis.Status is { State: MediaAnalysisState.Done, WantedFrames: 6 });
 
         Assert.Multiple(() =>
         {
@@ -643,7 +643,7 @@ public sealed class BackgroundMatteAnalysisTests
         Assert.Multiple(() =>
         {
             Assert.That(models.Seen, Is.EqualTo(new[] { 2, 3 }), "only what the export draws");
-            Assert.That(analysis.Status.State, Is.EqualTo(BackgroundMatteAnalysisState.Stopped));
+            Assert.That(analysis.Status.State, Is.EqualTo(MediaAnalysisState.Stopped));
         });
     }
 
@@ -691,7 +691,7 @@ public sealed class BackgroundMatteAnalysisTests
         var wanted = new BackgroundMatteWanted(Subject(), MatteFrameSet.Range(0, 10));
 
         analysis.Want(wanted.Frames);
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
         BackgroundMatteEstimate estimate = await service.EstimateAsync([wanted], CancellationToken.None);
         (await service.PrepareAsync([wanted], null, CancellationToken.None).WaitAsync(s_limit)).Dispose();
         int[] seen = [.. models.Seen];
@@ -714,7 +714,7 @@ public sealed class BackgroundMatteAnalysisTests
         using BackgroundMatteService service = Create(models);
         using IBackgroundMatteAnalysis analysis = service.Open(Subject());
         analysis.Want(MatteFrameSet.Range(0, 3));
-        WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
+        WaitFor(service, () => analysis.Status.State == MediaAnalysisState.Done);
 
         BackgroundMatteEstimate estimate = await service.EstimateAsync(
             [new BackgroundMatteWanted(Subject(), MatteFrameSet.Range(0, 5))], CancellationToken.None);

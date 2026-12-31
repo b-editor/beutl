@@ -1,0 +1,283 @@
+﻿using Beutl.Logging;
+using Beutl.Media;
+using Beutl.Media.Interpolation;
+using Beutl.Media.Mattes;
+using Beutl.Media.Pixel;
+using Beutl.Media.Source;
+using Microsoft.Extensions.Logging;
+using SkiaSharp;
+
+namespace Beutl.Matting.Interpolation;
+
+// Makes the frames in between while they are drawn, where the system is fast enough for it. It gets ready for each size of frames once,
+// which can take long.
+internal sealed class LiveInterpolation(Func<PixelSize, ILiveInterpolator> create) : IDisposable
+{
+    // Each holds memory of the graphics card.
+    private const int MaxSizes = 2;
+    // Those that come next while the video plays are made with the one that is asked for, which takes less time than one after the other.
+    private const int MaxAtOnce = VideoFramePair.MaxMade;
+    private static readonly ILogger s_logger = Log.CreateLogger<LiveInterpolation>();
+    private readonly Lock _lock = new();
+    // The one that was used last comes first.
+    private readonly List<(PixelSize Size, Task<ILiveInterpolator> Interpolator)> _sizes = [];
+    private bool _isDisposed;
+
+    // Raised on any thread when it is ready for another size, or failed to be.
+    public event Action? Changed;
+
+    public MediaAnalysisState State
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _sizes.Any(static item => item.Interpolator.IsFaulted) ? MediaAnalysisState.Failed
+                    : _sizes.Any(static item => !item.Interpolator.IsCompleted) ? MediaAnalysisState.Running
+                    : MediaAnalysisState.Done;
+            }
+        }
+    }
+
+    // Tries the sizes again that failed.
+    public void Retry()
+    {
+        lock (_lock)
+            _sizes.RemoveAll(static item => item.Interpolator.IsFaulted);
+        Changed?.Invoke();
+    }
+
+    // Has it ready for frames of size before they are drawn.
+    public async Task PrepareAsync(PixelSize size, CancellationToken cancellationToken)
+        => await Start(size).WaitAsync(cancellationToken).ConfigureAwait(false);
+
+    public IReadOnlyList<InterpolatedFrame>? FindFrames(in FrameInterpolationRequest request, VideoFramePair pair)
+    {
+        if (pair.Change != FrameChange.Motion)
+            return null;
+
+        var phases = new List<int> { request.Phase };
+        while (request.Step > 0 && phases.Count < MaxAtOnce && phases[^1] + request.Step < FrameMoment.Phases)
+            phases.Add(phases[^1] + request.Step);
+        Bitmap before = pair.Before!, after = pair.After!;
+        if (Make(before, after, [.. phases], request) is not { } made)
+            return null;
+
+        // Only the colors go through.
+        if (IsTransparent(before) || IsTransparent(after))
+        {
+            using Bitmap first = GetAlpha(before), second = GetAlpha(after);
+            Bitmap[] alphas = Make(first, second, [.. phases], request) ?? [];
+            for (int i = 0; i < alphas.Length; i++)
+            {
+                SetAlpha(made[i], alphas[i]);
+                alphas[i].Dispose();
+            }
+        }
+
+        return [.. made.Zip(phases, static (picture, phase) => new InterpolatedFrame(phase, Ref<Bitmap>.Create(picture)))];
+    }
+
+    // The edges of the matte move with the picture. It is made at the size of the frames, for which there is an interpolator already.
+    public BackgroundMatte? FindMatte(in FrameInterpolationRequest request, VideoFramePair pair, BackgroundMatte before, BackgroundMatte after)
+    {
+        if (pair.Before is not { } picture)
+            return null;
+
+        using Bitmap first = Draw(before, picture.Width, picture.Height), second = Draw(after, picture.Width, picture.Height);
+        if (Make(first, second, [request.Phase], request) is not [var made])
+            return null;
+
+        using (made)
+        {
+            using var small = new SKBitmap(new SKImageInfo(before.Width, before.Height, SKColorType.Bgra8888, SKAlphaType.Opaque));
+            using (var canvas = new SKCanvas(small))
+            using (SKImage image = SKImage.FromPixels(made.SKBitmap.PeekPixels()))
+            {
+                canvas.DrawImage(
+                    image, new SKRect(0, 0, small.Width, small.Height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+            }
+
+            var values = new byte[before.Width * before.Height];
+            ReadOnlySpan<byte> pixels = small.GetPixelSpan();
+            for (int i = 0; i < values.Length; i++)
+                values[i] = pixels[(i * 4) + 1];
+            return new BackgroundMatte(before.Width, before.Height, values);
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_lock)
+        {
+            _isDisposed = true;
+            foreach ((_, Task<ILiveInterpolator> interpolator) in _sizes)
+                Release(interpolator);
+            _sizes.Clear();
+        }
+    }
+
+    // Null while it gets ready, or where it could not, unless the request waits.
+    private Bitmap[]? Make(Bitmap before, Bitmap after, int[] phases, in FrameInterpolationRequest request)
+    {
+        while (true)
+        {
+            Task<ILiveInterpolator> starting = Start(new PixelSize(before.Width, before.Height));
+            if (request.Waits)
+                starting.WaitAsync(request.CancellationToken).GetAwaiter().GetResult();
+            else if (!starting.IsCompletedSuccessfully)
+                return null;
+
+            // One at a time, and none is let go of while it is used.
+            lock (_lock)
+            {
+                ObjectDisposedException.ThrowIf(_isDisposed, this);
+                // While it got ready, others may have asked for so many other sizes that it was let go of.
+                if (!_sizes.Exists(item => item.Interpolator == starting))
+                    continue;
+
+                try
+                {
+                    return starting.Result.Make(before, after, Array.ConvertAll(phases, static phase => new FrameMoment(0, phase).Time));
+                }
+                catch (FrameInterpolationException ex) when (!request.Waits)
+                {
+                    s_logger.LogWarning(ex, "A frame could not be interpolated");
+                    return null;
+                }
+            }
+        }
+    }
+
+    private Task<ILiveInterpolator> Start(PixelSize size)
+    {
+        Task<ILiveInterpolator> starting;
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            int index = _sizes.FindIndex(item => item.Size == size);
+            if (index >= 0)
+            {
+                (PixelSize Size, Task<ILiveInterpolator> Interpolator) known = _sizes[index];
+                _sizes.RemoveAt(index);
+                _sizes.Insert(0, known);
+                return known.Interpolator;
+            }
+
+            starting = Task.Factory.StartNew(() => create(size), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            _sizes.Insert(0, (size, starting));
+            while (_sizes.Count > MaxSizes)
+            {
+                Release(_sizes[^1].Interpolator);
+                _sizes.RemoveAt(_sizes.Count - 1);
+            }
+        }
+
+        starting.ContinueWith(
+            finished =>
+            {
+                if (finished.Exception is { } exception)
+                    s_logger.LogWarning(exception.InnerException, "Frames of {Size} cannot be interpolated", size);
+                Changed?.Invoke();
+            },
+            CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        Changed?.Invoke();
+        return starting;
+    }
+
+    private static void Release(Task<ILiveInterpolator> interpolator)
+        => interpolator.ContinueWith(
+            static finished => finished.Result.Dispose(), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion,
+            TaskScheduler.Default);
+
+    private static Bitmap Draw(BackgroundMatte matte, int width, int height)
+    {
+        var picture = new Bitmap(width, height, BitmapColorType.Bgra8888, BitmapAlphaType.Opaque);
+        using var canvas = new SKCanvas(picture.SKBitmap);
+        canvas.DrawImage(
+            matte.Image, new SKRect(0, 0, matte.Width, matte.Height), new SKRect(0, 0, width, height),
+            new SKSamplingOptions(SKFilterMode.Linear), s_white);
+        return picture;
+    }
+
+    private static readonly SKPaint s_white = new() { Color = SKColors.White };
+
+    private static bool IsTransparent(Bitmap picture)
+    {
+        if (picture.AlphaType == BitmapAlphaType.Opaque)
+            return false;
+
+        for (int y = 0; y < picture.Height; y++)
+        {
+            if (picture.ColorType == BitmapColorType.Bgra8888)
+            {
+                foreach (Bgra8888 pixel in picture.GetRow<Bgra8888>(y))
+                {
+                    if (pixel.A != byte.MaxValue)
+                        return true;
+                }
+            }
+            else
+            {
+                ReadOnlySpan<ushort> row = picture.GetRow<ushort>(y);
+                for (int i = 3; i < row.Length; i += 4)
+                {
+                    if (row[i] != ushort.MaxValue)
+                        return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    // How opaque picture is, as a gray one with the same pixels.
+    private static Bitmap GetAlpha(Bitmap picture)
+    {
+        var alpha = Bitmap.CreateUninitialized(picture.Width, picture.Height, picture.ColorType, BitmapAlphaType.Opaque, picture.ColorSpace);
+        for (int y = 0; y < picture.Height; y++)
+        {
+            if (picture.ColorType == BitmapColorType.Bgra8888)
+                Spread<byte>(picture.GetRow(y), alpha.GetRow(y), byte.MaxValue);
+            else
+                Spread<ushort>(picture.GetRow<ushort>(y), alpha.GetRow<ushort>(y), ushort.MaxValue);
+        }
+
+        return alpha;
+    }
+
+    private static void Spread<T>(ReadOnlySpan<T> source, Span<T> result, T opaque)
+        where T : struct
+    {
+        for (int i = 0; i + 3 < source.Length; i += 4)
+        {
+            result[i] = result[i + 1] = result[i + 2] = source[i + 3];
+            result[i + 3] = opaque;
+        }
+    }
+
+    // The colors are multiplied by the alpha, so none of them is above it.
+    private static void SetAlpha(Bitmap picture, Bitmap alpha)
+    {
+        for (int y = 0; y < picture.Height; y++)
+        {
+            if (picture.ColorType == BitmapColorType.Bgra8888)
+                Limit<byte>(alpha.GetRow(y), picture.GetRow(y));
+            else
+                Limit<ushort>(alpha.GetRow<ushort>(y), picture.GetRow<ushort>(y));
+        }
+    }
+
+    private static void Limit<T>(ReadOnlySpan<T> alpha, Span<T> row)
+        where T : struct, System.Numerics.INumber<T>
+    {
+        for (int i = 0; i + 3 < row.Length; i += 4)
+        {
+            T limit = alpha[i + 1];
+            row[i] = T.Min(row[i], limit);
+            row[i + 1] = T.Min(row[i + 1], limit);
+            row[i + 2] = T.Min(row[i + 2], limit);
+            row[i + 3] = limit;
+        }
+    }
+}

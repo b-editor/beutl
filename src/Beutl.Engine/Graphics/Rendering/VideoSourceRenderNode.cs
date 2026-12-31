@@ -1,5 +1,6 @@
 ﻿using Beutl.Engine;
 using Beutl.Media;
+using Beutl.Media.Interpolation;
 using Beutl.Media.Source;
 
 namespace Beutl.Graphics.Rendering;
@@ -21,6 +22,9 @@ public sealed class VideoSourceRenderNode(
 
     public int Frame { get; private set; } = frame;
 
+    // Set where the video shows something between two of its frames, of which Frame is the nearest one.
+    internal VideoInterpolation? Interpolation { get; set; }
+
     public VideoTransferInterpretation TransferInterpretation { get; private set; } = interpretation;
 
     public Rect Bounds { get; private set; } = PenHelper.GetBounds(new Rect(default, source.LogicalFrameSize.ToSize(1)), pen);
@@ -30,6 +34,10 @@ public sealed class VideoSourceRenderNode(
 
     public bool Update(VideoSource.Resource source, int frame, Brush.Resource? fill, Pen.Resource? pen,
         VideoTransferInterpretation interpretation)
+        => Update(source, frame, null, fill, pen, interpretation);
+
+    internal bool Update(VideoSource.Resource source, int frame, VideoInterpolation? interpolation, Brush.Resource? fill,
+        Pen.Resource? pen, VideoTransferInterpretation interpretation)
     {
         bool changed = Update(fill, pen);
         if (!source.Compare(Source))
@@ -46,6 +54,12 @@ public sealed class VideoSourceRenderNode(
         if (Frame != frame)
         {
             Frame = frame;
+            changed = true;
+        }
+
+        if (Interpolation != interpolation)
+        {
+            Interpolation = interpolation;
             changed = true;
         }
 
@@ -82,9 +96,10 @@ public sealed class VideoSourceRenderNode(
         RenderResource<VideoSource.Resource> sourceResource = context.Borrow(source);
 
         context.Publish(context.PaintedSource(
-            state: (source, frame, interpretation: TransferInterpretation),
+            state: (source, frame, interpolation: Interpolation, waits: context.Intent == RenderIntent.Delivery,
+                interpretation: TransferInterpretation),
             draw: static (canvas, fill, pen, state) =>
-                canvas.DrawVideoSource(state.source, state.frame, fill, pen, state.interpretation),
+                canvas.DrawVideoSource(state.source, state.frame, state.interpolation, state.waits, fill, pen, state.interpretation),
             fill: fill,
             pen: pen,
             outputBounds: bounds,

@@ -58,6 +58,9 @@
   <data name="BackgroundRemovalRow" xml:space="preserve">
     <value>Удаление фона: {0}</value>
   </data>
+  <data name="FrameInterpolationRow" xml:space="preserve">
+    <value>Интерполяция кадров: {0}</value>
+  </data>
   <data name="QueuedAnalysis" xml:space="preserve">
     <value>В очереди</value>
   </data>

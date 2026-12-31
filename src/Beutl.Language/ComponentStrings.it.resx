@@ -43,6 +43,7 @@
   <data name="Node_Purpose" xml:space="preserve"><value>Esegue gli agenti IA</value></data>
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Esegue i modelli che rimuovono gli sfondi e trascrivono il parlato</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Trova persone e oggetti per rimuovere lo sfondo</value></data>
+  <data name="Rife_Purpose" xml:space="preserve"><value>Crea i fotogrammi intermedi di un video rallentato</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Segue i soggetti scelti nella rimozione dello sfondo</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>Trascrive il giapponese per montare dal testo</value></data>
   <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>Trascrive altre 13 lingue oltre al giapponese per montare dal testo</value></data>

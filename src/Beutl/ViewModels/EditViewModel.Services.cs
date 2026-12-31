@@ -33,6 +33,11 @@ public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
 
     bool IEditorWindowHost.IsWindowClosed => EditorService.IsWindowClosed;
 
+    // What analyzes the media of this scene.
+    internal IEnumerable<Beutl.Editor.Components.MediaAnalysis.IMediaAnalysisSession> AnalysisSessions
+        => new Beutl.Editor.Components.MediaAnalysis.IMediaAnalysisSession?[] { _backgroundRemoval, _frameInterpolation }
+            .OfType<Beutl.Editor.Components.MediaAnalysis.IMediaAnalysisSession>();
+
     // For tests: every type the registry answers.
     internal IReadOnlyCollection<Type> ServiceTypes => _services.Types;
 
@@ -78,6 +83,7 @@ public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
         .Add<IFrameCacheInvalidator>(() => this)
         .Add<IHistoryNavigator>(() => this)
         .Add<Beutl.Editor.Components.BackgroundMattes.BackgroundRemovalSession>(() => _backgroundRemoval)
+        .Add<Beutl.Editor.Components.MediaAnalysis.FrameInterpolationSession>(() => _frameInterpolation)
         .AddOwned<Beutl.Editor.Components.Clipping.ClippingMonitor>(CreateClippingMonitor)
         .AddOwned<Beutl.Editor.Components.SubjectFraming.SubjectFramingSession>(() => new Beutl.Editor.Components.SubjectFraming.SubjectFramingSession(
             this, EditorService.AppServices.GetService<Beutl.Matting.PeopleFinder>()))

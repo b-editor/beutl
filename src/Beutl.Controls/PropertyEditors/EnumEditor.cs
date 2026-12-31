@@ -14,6 +14,9 @@ public class EnumItem(string? displayName, string? description, object value)
     public string? Description { get; } = description;
 
     public object Value { get; } = value;
+
+    // False for what cannot be chosen here.
+    public bool IsEnabled { get; init; } = true;
 }
 
 public partial class EnumEditor : PropertyEditor, IValueEditorControl<int>
@@ -41,6 +44,8 @@ public partial class EnumEditor : PropertyEditor, IValueEditorControl<int>
         InnerComboBox = e.NameScope.Get<ComboBox>("PART_InnerComboBox");
 
         _disposable = InnerComboBox.AddDisposableHandler(SelectingItemsControl.SelectionChangedEvent, OnComboBoxSelectionChanged);
+        InnerComboBox.ContainerPrepared += static (sender, e) =>
+            e.Container.IsEnabled = (sender as ComboBox)?.Items[e.Index] is not EnumItem { IsEnabled: false };
 
         PrevSelectedIndex = SelectedIndex;
     }

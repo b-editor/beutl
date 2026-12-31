@@ -102,7 +102,7 @@ public sealed class BackgroundRemovalTimelineTests
         {
             Assert.That(before, Is.Zero);
             // The frames of the second and the two around its last one.
-            Assert.That(session.GetActivities().Single().Status.WantedFrames, Is.EqualTo(32));
+            Assert.That(session.GetActivities().Single().Wanted, Is.EqualTo(32));
             Assert.That(session.GetElementProgress(scene.Children.Single()), Is.Not.Null);
         });
     }
@@ -143,7 +143,7 @@ public sealed class BackgroundRemovalTimelineTests
 
         await WaitAsync(() => session.IsSettled && session.GetActivities().Count > 0);
 
-        Assert.That(session.GetActivities().Single().Status.WantedFrames, Is.EqualTo(60));
+        Assert.That(session.GetActivities().Single().Wanted, Is.EqualTo(60));
     }
 
     [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]

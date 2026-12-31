@@ -26,7 +26,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
     private readonly ILogger _logger = Log.CreateLogger<TitleBarStatusViewModel>();
     private readonly CompositeDisposable _disposables = [];
     private readonly RunningOutputRows _runningOutputs = new();
-    private readonly BackgroundRemovalRows _backgroundRemovals;
+    private readonly MediaAnalysisRows _analyses;
     private readonly ObservableCollection<RuntimeInstallationViewModel> _installations = [];
     private readonly EditorService _editorService;
     private readonly AgentHostEndpoint _agentHostEndpoint;
@@ -99,13 +99,13 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim([])
             .DisposeWith(_disposables);
         installations.Subscribe(ShowInstallations).DisposeWith(_disposables);
-        _backgroundRemovals = new BackgroundRemovalRows(editorService).DisposeWith(_disposables);
-        BackgroundRemovalProgress = _backgroundRemovals.Progress;
-        HasBackgroundRemovals = _backgroundRemovals.HasAny;
+        _analyses = new MediaAnalysisRows(editorService).DisposeWith(_disposables);
+        AnalysisProgress = _analyses.Progress;
+        HasAnalyses = _analyses.HasAny;
 
         Activities = IsRunningStartupTasks
             .CombineLatest(RunningAgentCount, RunningOutputCount, AppUpdate, installations, ListActivities)
-            .CombineLatest(HasBackgroundRemovals, (activities, analyzing) => analyzing ? activities | TitleBarActivities.Analysis : activities)
+            .CombineLatest(HasAnalyses, (activities, analyzing) => analyzing ? activities | TitleBarActivities.Analysis : activities)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
@@ -129,9 +129,9 @@ public sealed class TitleBarStatusViewModel : IDisposable
         ToolTip = IsRunningStartupTasks
             .CombineLatest(RunningAgentCount, RunningOutputCount, AppUpdate, installations, BuildToolTip)
             // The rows change with every step of an analysis, which the progress and whether there are any follow.
-            .CombineLatest(HasBackgroundRemovals, BackgroundRemovalProgress, (text, _, _) => string.Join(
+            .CombineLatest(HasAnalyses, AnalysisProgress, (text, _, _) => string.Join(
                 Environment.NewLine,
-                [text, .. _backgroundRemovals.Items.Select(row => $"{row.Title.Value}: {row.Status.Value}")]))
+                [text, .. _analyses.Items.Select(row => $"{row.Title.Value}: {row.Status.Value}")]))
             .ToReadOnlyReactivePropertySlim(StatusStrings.Title)
             .DisposeWith(_disposables);
 
@@ -183,11 +183,11 @@ public sealed class TitleBarStatusViewModel : IDisposable
     public ReadOnlyReactivePropertySlim<double?> InstallProgress { get; }
 
     // The analyses of background removal in the open scenes, which run or wait.
-    internal ReadOnlyObservableCollection<BackgroundRemovalRowViewModel> BackgroundRemovals => _backgroundRemovals.Items;
+    internal ReadOnlyObservableCollection<MediaAnalysisRowViewModel> Analyses => _analyses.Items;
 
-    public IReadOnlyReactiveProperty<bool> HasBackgroundRemovals { get; }
+    public IReadOnlyReactiveProperty<bool> HasAnalyses { get; }
 
-    public IReadOnlyReactiveProperty<double?> BackgroundRemovalProgress { get; }
+    public IReadOnlyReactiveProperty<double?> AnalysisProgress { get; }
 
     public ReadOnlyReactivePropertySlim<TitleBarActivities> Activities { get; }
 

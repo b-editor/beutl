@@ -21,7 +21,7 @@ let package = Package(
             name: "CBeutlAVFShim",
             path: "Sources/CBeutlAVFShim",
             publicHeadersPath: "include",
-            linkerSettings: [.linkedFramework("AVFoundation")]
+            linkerSettings: [.linkedFramework("AVFoundation"), .linkedFramework("VideoToolbox")]
         ),
         .target(
             name: "BeutlAVF",

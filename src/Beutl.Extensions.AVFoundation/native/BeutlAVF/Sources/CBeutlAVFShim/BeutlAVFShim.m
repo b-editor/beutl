@@ -18,3 +18,17 @@ AVAssetWriterInput *_Nullable BeutlAVFCreateWriterInput(
         return nil;
     }
 }
+
+NSString *_Nullable BeutlVTProcess(VTFrameProcessor *processor, id<VTFrameProcessorParameters> parameters)
+{
+    @try {
+        NSError *error = nil;
+        if ([processor processWithParameters:parameters error:&error]) {
+            return nil;
+        }
+
+        return error.localizedDescription ?: @"The frame processor failed.";
+    } @catch (NSException *exception) {
+        return exception.reason ?: exception.name;
+    }
+}

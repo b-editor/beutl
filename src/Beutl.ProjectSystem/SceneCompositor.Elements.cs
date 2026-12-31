@@ -95,7 +95,8 @@ public sealed partial class SceneCompositor
     /// element shows, is left out.
     /// </summary>
     internal void EvaluateElement(
-        Element element, MediaTime time, IList<EngineObject.Resource> resources, CancellationToken cancellationToken = default)
+        Element element, MediaTime time, IList<EngineObject.Resource> resources, Rational? frameRate = null,
+        CancellationToken cancellationToken = default)
     {
         DisposeDetachedResources();
         using var elements = new PooledList<Element>();
@@ -108,6 +109,7 @@ public sealed partial class SceneCompositor
             GraphicsState = null,
             CancellationToken = cancellationToken,
         };
+        if (frameRate is { } rate) context.FrameRate = rate;
         CollectElementObjects(element, context, tmpObjects);
     }
 }

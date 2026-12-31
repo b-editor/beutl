@@ -280,6 +280,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>Analisi degli sfondi {0}</value>
   </data>
+  <data name="AnalyzingMotion" xml:space="preserve">
+    <value>Analisi del movimento {0}</value>
+  </data>
   <data name="MeasuringSound" xml:space="preserve">
     <value>Misurazione del suono {0}</value>
   </data>
@@ -288,6 +291,12 @@
   </data>
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>L’analisi della rimozione dello sfondo di “{0}” e di altri non è completa. Viene eseguita prima dell’esportazione.</value>
+  </data>
+  <data name="FrameInterpolationPending" xml:space="preserve">
+    <value>L’analisi dell’interpolazione fotogrammi di “{0}” non è completa. Viene eseguita prima dell’esportazione.</value>
+  </data>
+  <data name="FrameInterpolationPendingMany" xml:space="preserve">
+    <value>L’analisi dell’interpolazione fotogrammi di “{0}” e di altri non è completa. Viene eseguita prima dell’esportazione.</value>
   </data>
   <data name="VoiceModelPending" xml:space="preserve">
     <value>Manca ancora il modello per la riduzione del rumore di “{0}”. Viene scaricato prima dell’esportazione.</value>

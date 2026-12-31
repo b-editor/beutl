@@ -966,7 +966,7 @@ Beutl.Utilities
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, FrameFit, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:SourceVideo
   unsealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, DeinterlaceFieldOrder, DeinterlaceFrameRateMode, DeinterlaceMethod, DeinterlaceMode, Expressions, FilterEffect, FrameFit, Id, IsEnabled, IsLoop, Name, OffsetPosition, Opacity, Source, Speed, TransferInterpretation, Transform, TransformOrigin
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, DeinterlaceFieldOrder, DeinterlaceFrameRateMode, DeinterlaceMethod, DeinterlaceMode, Expressions, FilterEffect, FrameFit, FrameInterpolation, Id, IsEnabled, IsLoop, Name, OffsetPosition, Opacity, Source, Speed, TransferInterpretation, Transform, TransformOrigin
 [Beutl.Engine]Beutl.Graphics:TextScriptParameter
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Value
@@ -2382,6 +2382,11 @@ Beutl.Utilities
   None = 0
   Fit = 1
   Fill = 2
+[Beutl.Engine]Beutl.Media:FrameInterpolation
+  numbers
+  None = 0
+  Blend = 1
+  OpticalFlow = 2
 [Beutl.Engine]Beutl.Media:GradientInterpolationSpace
   numbers
   LinearSrgb = 0

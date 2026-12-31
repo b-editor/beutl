@@ -43,6 +43,7 @@
   <data name="Node_Purpose" xml:space="preserve"><value>Runs AI agents</value></data>
   <data name="OnnxRuntime_Purpose" xml:space="preserve"><value>Runs the models that remove backgrounds and write down speech</value></data>
   <data name="BiRefNet_Purpose" xml:space="preserve"><value>Finds people and objects to remove the background</value></data>
+  <data name="Rife_Purpose" xml:space="preserve"><value>Makes the frames between those of a slow video</value></data>
   <data name="EdgeTam_Purpose" xml:space="preserve"><value>Follows the subjects that you pick when removing a background</value></data>
   <data name="Haas_Purpose" xml:space="preserve"><value>Writes Japanese down, to edit by text</value></data>
   <data name="CohereTranscribe_Purpose" xml:space="preserve"><value>Writes down 13 other languages than Japanese, to edit by text</value></data>

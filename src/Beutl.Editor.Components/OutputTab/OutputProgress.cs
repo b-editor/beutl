@@ -10,6 +10,8 @@ internal enum OutputStage
     Downloading,
     // The subjects of the pictures whose backgrounds are removed are looked for before anything renders.
     Analyzing,
+    // The motion in slow videos is followed, so that they have frames in between.
+    AnalyzingMotion,
     // The loudness of the sound is measured, so that it can be given another one.
     Measuring,
     Running,

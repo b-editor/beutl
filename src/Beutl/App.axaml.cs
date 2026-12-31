@@ -88,6 +88,7 @@ public sealed class App : Application
     private LoadSideloadExtensionTask? _sideloadExtensionTask;
     private readonly Speech.TranscriptionService _transcription;
     private readonly Speech.VoiceIsolation.VoiceIsolationService _voiceIsolation;
+    private readonly Matting.Interpolation.FrameInterpolationService _frameInterpolation;
     private readonly PeopleFinder _people;
     private readonly SemaphoreSlim _beutlLinkGate = new(1, 1);
     private readonly CancellationTokenSource _activationCts = new();
@@ -122,6 +123,9 @@ public sealed class App : Application
         _voiceIsolation.RegisterTo(_decoders);
         // The waveforms, and what else was made of sounds, are made again with the voices alone.
         _voiceIsolation.Ready += _decoders.Invalidate;
+        // The same, once a slow video is to have frames in between, where the system cannot make them.
+        _frameInterpolation = Matting.Interpolation.FrameInterpolationService.Create(_components, () => _decoders);
+        _frameInterpolation.RegisterTo(_decoders);
         // The same, once a picture is to follow the people in it.
         _people = PeopleFinder.Create(_components, () => _decoders);
         _components.Installed += installer =>
@@ -144,6 +148,7 @@ public sealed class App : Application
             .Add(() => _components)
             .Add(() => _transcription)
             .Add(() => _voiceIsolation)
+            .Add(() => _frameInterpolation)
             .Add(() => _people)
             .Add(() => _componentNotifier)
             .Add(() => _notifications)

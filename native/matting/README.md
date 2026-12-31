@@ -1,4 +1,4 @@
-# Models of the background removal
+# Models of the background removal and the frame interpolation
 
 ## BiRefNet, which finds the edges
 
@@ -55,3 +55,26 @@ venv/bin/python export_edgetam.py out
 ```
 
 To try the files before they are published, put them in the folder that `BEUTL_MATTING_MODELS` names. They are assets of the release `matting-models-2`, published like the model above, and `SubjectTrackerComponent` names it: change `Version`, the URLs, `Size` and `Sha256` of all four together. A file that finds something else than the last one also needs a new name in `MatteModelNames`, by which the tracks in projects are kept.
+
+## RIFE, which follows the motion between two frames
+
+`export_rife.py` makes `rife-4.25.onnx`, which `RifeComponent` downloads when a slow video is first interpolated with the optical flow, on Windows, Linux, and Macs without Apple's own frame interpolation. It is version 4.25 of [Practical-RIFE](https://github.com/hzwer/Practical-RIFE) (MIT, for the code and for the weights), at pinned checksums. The authors publish it on Google Drive only. Nothing is trained here.
+
+Beutl does not take the finished frame from the model, as the exports of others give it, but the motion:
+
+| Output | What it is |
+| --- | --- |
+| `flow` | How far each point moves from the frame before and from the frame after to the moment between them, in pixels, at an eighth of the size |
+| `mask` | How much of the frame before is seen at each point, and the rest of the frame after, at a quarter of the size |
+
+- **Quality:** Beutl moves the frames of the video itself (`FrameWarp`), with all their pixels and bits. The model looks at pictures of at most 1280 pixels, however large the video is, and HDR stays HDR.
+- **Size of the project:** the motion of one moment takes about 60 KB, and a finished frame in 4K several MB.
+- **Any size of picture:** both sides are multiples of 64, and one file serves all of them.
+
+```bash
+venv/bin/python export_rife.py rife-4.25.onnx
+```
+
+It moves a disk between two pictures, and prints how far the model says that it moves, how far the file is from the original, and its size and checksum. The file comes out the same each time.
+
+To try the file before it is published, put it in the folder that `BEUTL_MATTING_MODELS` names. On a Mac that has Apple's function, `BEUTL_INTERPOLATION_MODEL=1` uses the model in its place. It is an asset of the release `matting-models-3`, published like the models above, and `RifeComponent` names it: change `Version`, `Url`, `Size` and `Sha256` together. A file that finds something else than the last one also needs a new name for the files in projects (`FrameInterpolationService`).

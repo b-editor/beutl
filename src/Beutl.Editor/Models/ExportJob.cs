@@ -55,14 +55,14 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
     public Func<EncodingController, CancellationToken, ValueTask>? PrepareAsync { get; init; }
 
     /// <summary>
-    /// How long measuring the mix, the mattes of removed backgrounds and waiting for the model that isolates voices took, also where the
-    /// export fails after them.
+    /// How long measuring the mix, the mattes of removed backgrounds, the motion of slow videos and waiting for the model that isolates voices
+    /// took, also where the export fails after them.
     /// </summary>
     public TimeSpan PreparationTime { get; private set; }
 
     /// <summary>
-    /// Told how far the subjects of the pictures whose backgrounds are removed are, and the download of the model that isolates voices,
-    /// before anything renders.
+    /// Told how far the analyses of removed backgrounds and of slow videos are, and the download of the model that isolates voices, before
+    /// anything renders.
     /// </summary>
     public IProgress<BackgroundMattePreparationProgress>? PreparationProgress { get; init; }
 
@@ -117,24 +117,38 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
             loudness = MixLoudness.Plan(target);
         }
 
-        // What keeps the mattes counted as wanted while the export draws.
+        // What keeps the mattes, and the motion of slow videos, counted as wanted while the export draws.
         IDisposable? mattes = null;
+        IDisposable? motion = null;
         if (videoEnabled)
         {
             // The pages of HTML clips are not left empty for want of their browser: the export waits for it here, off the render thread,
             // and not on the first frame, which would hold up the preview that draws there.
             await HtmlOutputPreparation.PrepareAsync(
                 Scene, ExportRange.From(Scene), FrameRate, decoders, cancellationToken).ConfigureAwait(false);
-            // The mattes of removed backgrounds are made here too, off the render thread, with a progress of their own.
+            // The mattes of removed backgrounds are made here too, off the render thread, with a progress of their own, and so is what the
+            // frames between those of slow videos are made with.
             long start = Stopwatch.GetTimestamp();
+            var services = new SceneRenderServices(fonts, decoders);
             mattes = await BackgroundRemovalPreparation.PrepareAsync(
-                Scene, ExportRange.From(Scene), FrameRate, new SceneRenderServices(fonts, decoders), PreparationProgress, cancellationToken)
-                .ConfigureAwait(false);
-            if (mattes != null)
+                Scene, ExportRange.From(Scene), FrameRate, services, PreparationProgress, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                motion = await FrameInterpolationPreparation.PrepareAsync(
+                    Scene, ExportRange.From(Scene), FrameRate, services, PreparationProgress, cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                mattes?.Dispose();
+                throw;
+            }
+
+            if (mattes != null || motion != null)
                 PreparationTime += Stopwatch.GetElapsedTime(start);
         }
 
-        using IDisposable? wanted = mattes;
+        using IDisposable? wantedMattes = mattes;
+        using IDisposable? wantedMotion = motion;
 
         using var providers = ExportMediaProviders.Create(
             Scene,
@@ -188,7 +202,7 @@ internal sealed record ExportJobResult(
     long FrameCount,
     long SampleCount)
 {
-    /// <summary>How long it was before anything rendered that measuring the mix and the mattes of removed backgrounds took.</summary>
+    /// <summary>How long it was before anything rendered that measuring the mix and the analyses took.</summary>
     public TimeSpan PreparationTime { get; init; }
 
     /// <summary>The loudness that the sound was given, as it went to the encoder, or null where it was left as it is mixed.</summary>

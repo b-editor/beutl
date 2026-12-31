@@ -4,6 +4,8 @@ using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
+using Beutl.Media.Interpolation;
+using Beutl.Media.Mattes;
 using Beutl.Media.Proxy;
 using Microsoft.Extensions.Logging;
 
@@ -58,6 +60,9 @@ public sealed class VideoSource : MediaSource
         // versions and reopens when a proxy is registered for its path.
         private string? _proxyVersionSource;
         private long _observedProxyStoreVersion;
+        // The frames around the moment that is drawn, once a video has something to interpolate.
+        private VideoFramePair? _pair;
+        private CancellationToken _cancellationToken;
 
         public MediaTime Duration { get; private set; }
 
@@ -108,6 +113,30 @@ public sealed class VideoSource : MediaSource
             return _traceOriginal.IsOffline ? this : _traceOriginal;
         }
 
+        private long GetFrameCount()
+        {
+            long frameCount = MediaReader?.VideoInfo.NumFrames ?? 0;
+            // Duration metadata can be rounded slightly above a frame boundary without adding another frame.
+            return frameCount > 0 ? frameCount : Duration.ToFrame(FrameRate, MidpointRounding.AwayFromZero);
+        }
+
+        // The moment that position is at, which is a frame itself at one, before the first and from the last one on.
+        internal FrameMoment GetMoment(MediaTime position)
+        {
+            int nearest = Math.Max(0, GetFrameIndex(position));
+            if (IsOffline || position <= MediaTime.Zero || FrameRate.Numerator <= 0 || FrameRate.Denominator <= 0
+                || FrameRate.Numerator > int.MaxValue)
+            {
+                return new FrameMoment(nearest, 0);
+            }
+
+            var rate = new Rational(FrameRate.Numerator * FrameMoment.Phases, FrameRate.Denominator);
+            (long frame, long phase) = Math.DivRem(position.ToFrame(rate, MidpointRounding.AwayFromZero), FrameMoment.Phases);
+            return frame > FrameMoment.MaxFrame || (GetFrameCount() is > 0 and long count && frame >= count - 1)
+                ? new FrameMoment(nearest, 0)
+                : new FrameMoment((int)frame, (int)phase);
+        }
+
         public int GetFrameIndex(MediaTime position)
         {
             // A reader that reports no frame rate has one frame to show.
@@ -115,10 +144,7 @@ public sealed class VideoSource : MediaSource
                 return 0;
 
             long frame = position.ToFrame(FrameRate, MidpointRounding.AwayFromZero);
-            long frameCount = MediaReader?.VideoInfo.NumFrames ?? 0;
-            // Duration metadata can be rounded slightly above a frame boundary without adding another frame.
-            if (frameCount <= 0)
-                frameCount = Duration.ToFrame(FrameRate, MidpointRounding.AwayFromZero);
+            long frameCount = GetFrameCount();
 
             // Keep nearest-frame sampling, but the last frame remains visible for its whole interval.
             // At higher output rates, rounding alone would request EOF half a source frame too early.
@@ -146,12 +172,78 @@ public sealed class VideoSource : MediaSource
             return _reader.ReadVideo(frame, out bitmap);
         }
 
+        // Reads what is shown at the moment of interpolation, or frame, the nearest one, where that is not there yet or nothing moves.
+        internal bool Read(int frame, in VideoInterpolation interpolation, bool waits, [NotNullWhen(true)] out Ref<Bitmap>? bitmap)
+        {
+            if (TryInterpolate(interpolation, waits, out VideoFramePair? pair))
+            {
+                pair.TryGetMade(interpolation.Kind, interpolation.Moment.Phase, out Ref<Bitmap>? made);
+                bitmap = made!.Clone();
+                return true;
+            }
+
+            // From the pair, as the reader is past the first of the two by now.
+            return pair != null && pair.TryRead(frame, out bitmap) || Read(frame, out bitmap);
+        }
+
+        // The matte of what is shown there, from the mattes of the two frames around it, or null where that is one of the two frames.
+        internal BackgroundMatte? InterpolateMatte(
+            in VideoInterpolation interpolation, bool waits, BackgroundMatte before, BackgroundMatte after)
+        {
+            if (!TryInterpolate(interpolation, waits, out VideoFramePair? pair))
+                return null;
+            return interpolation.Kind == FrameInterpolation.Blend
+                ? FrameMixer.Mix(before, after, interpolation.Moment.Phase)
+                : _loadedDecoders?.FrameInterpolation?.FindMatte(CreateRequest(interpolation, waits), pair, before, after);
+        }
+
+        // Has pair keep the picture at the moment of interpolation. False where there is none, as the moment is a frame, or as what is to
+        // make the picture is not there yet.
+        private bool TryInterpolate(in VideoInterpolation interpolation, bool waits, out VideoFramePair pair)
+        {
+            pair = null!;
+            if (IsDisposed || _reader == null || interpolation.Kind == FrameInterpolation.None)
+                return false;
+
+            pair = _pair ??= new VideoFramePair(number => Read(number, out Ref<Bitmap>? read) ? read : null);
+            (int frame, int phase) = interpolation.Moment;
+            pair.MoveTo(frame);
+            if (phase == 0)
+                return false;
+            if (pair.TryGetMade(interpolation.Kind, phase, out _))
+                return true;
+
+            if (interpolation.Kind == FrameInterpolation.Blend)
+            {
+                if (pair.Change != FrameChange.Motion)
+                    return false;
+                pair.Keep(interpolation.Kind, phase, Ref<Bitmap>.Create(FrameMixer.Mix(pair.Before!, pair.After!, phase)));
+                return true;
+            }
+
+            if (_loadedUri is not { IsFile: true }
+                || _loadedDecoders?.FrameInterpolation?.FindFrames(CreateRequest(interpolation, waits), pair) is not { } made)
+            {
+                return false;
+            }
+
+            foreach (InterpolatedFrame item in made)
+                pair.Keep(interpolation.Kind, item.Phase, item.Picture);
+            return pair.TryGetMade(interpolation.Kind, phase, out _);
+        }
+
+        private FrameInterpolationRequest CreateRequest(in VideoInterpolation interpolation, bool waits)
+            => new(
+                new MediaFrame(_loadedUri!.LocalPath, interpolation.Moment.Frame, _loadedDeinterlace), interpolation.Moment.Phase,
+                interpolation.Step, interpolation.Folder, waits, _cancellationToken);
+
         public override void Reconcile(EngineObject obj, CompositionContext context, ref bool versionBumped)
             => Reconcile((VideoSource)obj, context, VideoDeinterlaceOptions.Default, ref versionBumped);
 
         internal void Reconcile(VideoSource videoSource, CompositionContext context, VideoDeinterlaceOptions deinterlace, ref bool versionBumped)
         {
             base.Reconcile(videoSource, context, ref versionBumped);
+            _cancellationToken = context.CancellationToken;
             deinterlace = deinterlace.Normalize();
             IProxyResolver? proxyResolver = context.PreferProxy ? context.Decoders?.ProxyResolver : null;
             RefreshProxyVersionSource(videoSource, proxyResolver);
@@ -166,6 +258,7 @@ public sealed class VideoSource : MediaSource
                 _loadedDecodersVersion = decoders.Version;
                 _traceOriginal?.Dispose();
                 _traceOriginal = null;
+                _pair?.Clear();
                 _reader?.Dispose();
                 _reader = null;
                 ProxyResolution = null;
@@ -320,6 +413,8 @@ public sealed class VideoSource : MediaSource
             base.Dispose(disposing);
             _traceOriginal?.Dispose();
             _traceOriginal = null;
+            _pair?.Dispose();
+            _pair = null;
             _reader?.Dispose();
             _reader = null;
             _offlineBitmap?.Dispose();

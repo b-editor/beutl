@@ -289,7 +289,7 @@ public sealed partial class BackgroundMatteService
     private string GetTrackPath(string? folder, string source, TrackAnchor anchor)
     {
         string name = $"{source}-{MatteModelNames.Tracker}-{anchor.Hash}{TrackExtension}";
-        return GetMatteFolder(folder) is { } own ? Path.Combine(own, name) : Path.Combine(_cacheFolder, name);
+        return ProjectCache.GetFolder(folder, FolderName) is { } own ? Path.Combine(own, name) : Path.Combine(_cacheFolder, name);
     }
 
     private TrackFile GetTrackFile(TrackPlan plan, TrackAnchor anchor)

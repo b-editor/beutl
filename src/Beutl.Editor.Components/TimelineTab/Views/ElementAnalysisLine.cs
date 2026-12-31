@@ -5,8 +5,8 @@ using Avalonia.Media.Immutable;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
-// A line along the bottom of an element whose removed backgrounds are not all analyzed: the parts that are done in white over a dark
-// track. It lies on the element's color or pictures, so its colors do not follow the theme.
+// A line along the bottom of an element whose pictures are not all analyzed for what it shows of them: the parts that are done in white
+// over a dark track. It lies on the element's color or pictures, so its colors do not follow the theme.
 public sealed class ElementAnalysisLine : Control
 {
     internal const double LineHeight = 3;

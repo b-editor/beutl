@@ -141,6 +141,10 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         using IDisposable? mattes = await BackgroundRemovalPreparation.PrepareAsync(
             scene, new TimeRange(time + scene.Start.Value, MediaTime.Zero), frameRate: null, new SceneRenderServices(fonts, decoders),
             progress: null, cancellationToken).ConfigureAwait(false);
+        // Nor does it follow the motion of a slow video there.
+        using IDisposable? motion = await FrameInterpolationPreparation.PrepareAsync(
+            scene, new TimeRange(time + scene.Start.Value, MediaTime.Zero), frameRate: null, new SceneRenderServices(fonts, decoders),
+            progress: null, cancellationToken).ConfigureAwait(false);
 
         float normalizedScale = float.IsFinite(renderScale) && renderScale > 0f ? renderScale : 1f;
         return await RenderThread.Dispatcher.InvokeAsync(() =>

@@ -16,7 +16,7 @@ namespace Beutl.Matting;
 /// </summary>
 public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, IBackgroundMattePreparer, IBackgroundMatteAnalyzer, IDisposable
 {
-    // The folder of a project in which its mattes are. Git leaves .beutl out, and so do the versions of the project.
+    // The folder of a project in which its mattes are.
     internal const string FolderName = "mattes";
     private const string DrawnPictures = "drawn";
     private const string Extension = ".mattes";
@@ -371,24 +371,13 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
     {
         string name = $"{source}-{model}{Extension}";
         string cached = Path.Combine(_cacheFolder, name);
-        string path = GetMatteFolder(folder) is { } own ? Path.Combine(own, name) : cached;
+        string path = ProjectCache.GetFolder(folder, FolderName) is { } own ? Path.Combine(own, name) : cached;
         lock (_lock)
         {
             if (!_files.TryGetValue(path, out MatteFile? file))
                 _files[path] = file = new MatteFile(path, path == cached ? null : cached);
             return file;
         }
-    }
-
-    // A project can come from anyone. Links in it must not have files written outside of it.
-    private static string? GetMatteFolder(string? project)
-    {
-        if (project == null)
-            return null;
-
-        string own = Path.Combine(project, ".beutl");
-        string mattes = Path.Combine(own, FolderName);
-        return new DirectoryInfo(own).LinkTarget == null && new DirectoryInfo(mattes).LinkTarget == null ? mattes : null;
     }
 
     private static List<BackgroundMatte> Collect(Func<int, MatteFile> fileOf, int index, bool usesNeighbors, out List<int> missing)

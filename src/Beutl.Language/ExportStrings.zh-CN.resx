@@ -280,6 +280,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>正在分析背景 {0}</value>
   </data>
+  <data name="AnalyzingMotion" xml:space="preserve">
+    <value>正在分析运动 {0}</value>
+  </data>
   <data name="MeasuringSound" xml:space="preserve">
     <value>正在测量声音 {0}</value>
   </data>
@@ -288,6 +291,12 @@
   </data>
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>“{0}”等的背景移除尚未分析完毕。将在导出前分析。</value>
+  </data>
+  <data name="FrameInterpolationPending" xml:space="preserve">
+    <value>“{0}”的帧插值尚未分析完毕。将在导出前分析。</value>
+  </data>
+  <data name="FrameInterpolationPendingMany" xml:space="preserve">
+    <value>“{0}”等的帧插值尚未分析完毕。将在导出前分析。</value>
   </data>
   <data name="VoiceModelPending" xml:space="preserve">
     <value>“{0}”的降噪所需的模型尚未就绪。将在导出前下载。</value>

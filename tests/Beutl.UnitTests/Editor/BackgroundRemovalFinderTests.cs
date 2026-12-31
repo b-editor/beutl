@@ -367,16 +367,23 @@ public sealed class BackgroundRemovalFinderTests
         var steadied = new List<int>();
         var plain = new List<int>();
         var still = new List<int>();
+        var between = new List<int>();
+        var steadiedBetween = new List<int>();
 
-        new BackgroundRemovalShot(subject, effect, true, 1).AddWanted(steadied);
-        new BackgroundRemovalShot(subject, effect, false, 1).AddWanted(plain);
-        new BackgroundRemovalShot(subject with { IsStill = true }, effect, true, 0).AddWanted(still);
+        new BackgroundRemovalShot(subject, effect, true, false, 1).AddWanted(steadied);
+        new BackgroundRemovalShot(subject, effect, false, false, 1).AddWanted(plain);
+        new BackgroundRemovalShot(subject with { IsStill = true }, effect, true, false, 0).AddWanted(still);
+        // The picture is made of the frame and of one beside it.
+        new BackgroundRemovalShot(subject, effect, false, true, 4).AddWanted(between);
+        new BackgroundRemovalShot(subject, effect, true, true, 4).AddWanted(steadiedBetween);
 
         Assert.Multiple(() =>
         {
             Assert.That(steadied, Is.EqualTo(new[] { 0, 1, 2, 3 }));
             Assert.That(plain, Is.EqualTo(new[] { 1 }));
             Assert.That(still, Is.EqualTo(new[] { 0 }));
+            Assert.That(between, Is.EqualTo(new[] { 3, 4, 5 }));
+            Assert.That(steadiedBetween, Is.EqualTo(new[] { 1, 2, 3, 4, 5, 6, 7 }));
         });
     }
 

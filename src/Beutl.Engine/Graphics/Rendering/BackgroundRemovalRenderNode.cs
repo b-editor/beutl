@@ -1,5 +1,6 @@
 ﻿using Beutl.Graphics.Effects;
 using Beutl.Media;
+using Beutl.Media.Interpolation;
 using Beutl.Media.Mattes;
 using Beutl.Media.Source;
 
@@ -8,8 +9,10 @@ namespace Beutl.Graphics.Rendering;
 // Tells the effect which frame of which file it is on, as long as nothing but the fit to the frame lies between the two.
 internal sealed class BackgroundRemovalRenderNode(BackgroundRemoval.Resource effect) : FilterEffectRenderNode(effect)
 {
-    // The frame, and where it is drawn in the coordinates of the effect.
-    internal readonly record struct Picture(MediaFrame Frame, Rect Area);
+    // The frame, and where it is drawn in the coordinates of the effect. Video is set with Interpolation, where it shows something between
+    // two of its frames, of which Frame is the nearest one.
+    internal readonly record struct Picture(
+        MediaFrame Frame, Rect Area, VideoInterpolation? Interpolation = null, VideoSource.Resource? Video = null);
 
     public override void Process(RenderNodeContext context)
     {
@@ -42,7 +45,8 @@ internal sealed class BackgroundRemovalRenderNode(BackgroundRemoval.Resource eff
                     when video.GetOriginal() is VideoSource { HasUri: true, Uri: { IsFile: true } uri }:
                     return new Picture(
                         new MediaFrame(uri.LocalPath, source.Frame, video.LoadedDeinterlace),
-                        new Rect(video.LogicalFrameSize.ToSize(1)).TransformToAABB(placement));
+                        new Rect(video.LogicalFrameSize.ToSize(1)).TransformToAABB(placement),
+                        source.Interpolation, source.Interpolation == null ? null : video);
 
                 // An SVG is drawn again at every size, so it has no pixels that a matte could belong to.
                 case ImageSourceRenderNode { Pen: null, Source: { Resource: { IsOffline: false, Picture: null } image } }

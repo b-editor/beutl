@@ -201,7 +201,7 @@ internal sealed partial class ExportPanelViewModel
 
             MeasureLoudness();
             // What an earlier check found is not of an export that ended up without one, such as that of an extension.
-            if (_analysisVersion != version) SetAnalysis([], null, version);
+            if (_analysisVersion != version) SetAnalysis([], [], version);
             if (Purpose.Value == ExportPurpose.Extension || _computer is not { } computer || Draft.Value.Controller.Value is not { } controller)
             {
                 Notices.Replace(notices);
@@ -317,7 +317,7 @@ internal sealed partial class ExportPanelViewModel
 
         AddLengthNotice(notices, controller);
         AddEmptyEndNotice(notices);
-        if (await FindAnalysisAsync(draft, range, version) is { } pending) notices.Add(CreateAnalysisNotice(pending));
+        notices.AddRange(await FindAnalysisNoticesAsync(draft, range, version));
         if (FindVoiceNotice(draft, range) is { } voices) notices.Add(voices);
         if (bytes is { } needed && needed > free)
             notices.Add(new ExportNoticeViewModel(string.Format(ExportStrings.NotEnoughSpace, ExportFormat.Size(needed), ExportFormat.Size(free.Value))));
