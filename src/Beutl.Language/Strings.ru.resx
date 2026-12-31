@@ -5136,6 +5136,18 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>Эти слова нельзя восстановить здесь. Используйте отмену действия.</value>
   </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Добавить субтитры</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Добавляет текст для каждой фразы. Если потом удалить или исправить слова, субтитры изменятся вместе с ними.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Шаблон субтитров</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Слои для расшифровки</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} с</value>
   </data>

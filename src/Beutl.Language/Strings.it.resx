@@ -5136,6 +5136,18 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>Queste parole non possono essere ripristinate qui. Usa invece Annulla.</value>
   </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Aggiungi sottotitoli</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Aggiunge un testo per ogni frase. Se poi elimini o correggi parole, i sottotitoli cambiano con esse.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Modello di sottotitoli</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Livelli da trascrivere</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

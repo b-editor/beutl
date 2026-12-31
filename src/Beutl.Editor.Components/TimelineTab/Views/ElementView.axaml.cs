@@ -250,7 +250,7 @@ public sealed partial class ElementView : UserControl
     private void Transcribe_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is ElementViewModel viewModel)
-            TranscriptTabViewModel.Open(viewModel.Timeline.EditorContext);
+            TranscriptTabViewModel.Open(viewModel.Timeline.EditorContext, viewModel.Model);
     }
 
     private void AutoSplitBySilence_Click(object? sender, RoutedEventArgs e)

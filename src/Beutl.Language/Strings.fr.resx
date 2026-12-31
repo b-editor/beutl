@@ -5136,6 +5136,18 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>Ces mots ne peuvent pas être restaurés ici. Utilisez plutôt Annuler.</value>
   </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Ajouter des sous-titres</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Ajoute un texte pour chaque phrase. Si vous supprimez ou corrigez des mots ensuite, les sous-titres changent avec eux.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Modèle de sous-titres</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Calques à transcrire</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>
   </data>

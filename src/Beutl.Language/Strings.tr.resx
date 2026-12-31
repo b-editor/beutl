@@ -5136,6 +5136,18 @@ indirilen medya burada görünür.</value>
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>Bu sözcükler buraya geri getirilemiyor. Bunun yerine Geri Al’ı kullanın.</value>
   </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>Altyazı ekle</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>Her cümle için bir metin ekler. Sonradan sözcük siler veya düzeltirseniz altyazılar da değişir.</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>Altyazı şablonu</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>Yazıya dökülecek katmanlar</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} sn</value>
   </data>

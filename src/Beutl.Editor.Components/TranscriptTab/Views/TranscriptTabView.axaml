@@ -77,6 +77,7 @@
                     <Button.Flyout>
                         <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight" Opening="OnMenuOpening">
                             <ui:FAToggleMenuFlyoutItem x:Name="ShowCutItem" Text="{x:Static lang:Strings.Transcript_ShowCutWords}" Click="OnShowCutClick" />
+                            <ui:FAMenuFlyoutSubItem x:Name="LayersItem" Text="{x:Static lang:Strings.Transcript_Layers}" />
                             <ui:FAMenuFlyoutItem x:Name="CopyItem" Text="{x:Static lang:Strings.Transcript_CopyText}" Click="OnCopyTextClick" />
                             <ui:FAMenuFlyoutSeparator />
                             <ui:FAMenuFlyoutItem x:Name="AgainItem" Text="{x:Static lang:Strings.Transcript_Again}" Click="OnAgainClick" />

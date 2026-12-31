@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -11,7 +12,10 @@ using Beutl.Editor.Components.TranscriptTab;
 using Beutl.Editor.Components.TranscriptTab.ViewModels;
 using Beutl.Editor.Components.TranscriptTab.Views;
 using Beutl.Editor.Services;
+using Beutl.Editor.Services.Captions;
+using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
+using Beutl.Language;
 using Beutl.Matting;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -21,6 +25,7 @@ using Beutl.Speech;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
+using TextBlock = Beutl.Graphics.Shapes.TextBlock;
 
 namespace Beutl.HeadlessUITests;
 
@@ -252,6 +257,147 @@ public class TranscriptTabTests
     }
 
     [AvaloniaTest]
+    public async Task Subtitles_FollowTheWords_ThroughCutsAndUndo()
+    {
+        await using Host host = await Host.OpenAsync();
+        host.AddSubtitles();
+        Assert.That(host.Subtitles, Is.EqualTo(new[] { ("えーと、今日は晴れです", 0.5, 3.2), ("あの、明日も晴れです", 5, 8.2) }));
+
+        host.Model.ToggleGroup(TranscriptGroup.Fillers);
+        host.Model.CutSelection();
+
+        // Each begins with the word that is its first one now, and the second one has moved up with its words.
+        Assert.That(host.Subtitles, Is.EqualTo(new[] { ("今日は晴れです", 0.5, 2.7), ("明日も晴れです", 4.5, 7.2) }));
+        Assert.That(host.Model.CanAddSubtitles, Is.False);
+        Assert.That(host.SubtitleElements[0].Name.Value, Is.EqualTo("今日は晴れです"), "the timeline shows the words");
+
+        host.Editor.HistoryManager.Undo();
+        Assert.That(host.Subtitles, Is.EqualTo(new[] { ("えーと、今日は晴れです", 0.5, 3.2), ("あの、明日も晴れです", 5, 8.2) }));
+        host.Editor.HistoryManager.Undo();
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Subtitles, Is.Empty);
+        Assert.That(host.Model.CanAddSubtitles, Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task Subtitle_WithoutWords_IsGone_AndComesBackWithThem()
+    {
+        await using Host host = await Host.OpenAsync();
+        host.AddSubtitles();
+
+        host.Model.Select(host.Model.Timeline.Items.Where(static item => item.Word is { Start: < 3 }));
+        host.Model.CutSelection();
+        Assert.That(host.Subtitles.Select(static line => line.Text), Is.EqualTo(new[] { "あの、明日も晴れです" }));
+        Assert.That(host.Model.CanAddSubtitles, Is.False);
+
+        host.Model.Select(host.Model.Timeline.Items.Where(static item => item is { IsCut: true, Word.Start: >= 1 }));
+        host.Model.RestoreSelection();
+
+        Assert.That(host.Subtitles.Select(static line => line.Text), Is.EqualTo(new[] { "今日は晴れです", "あの、明日も晴れです" }));
+        Assert.That(host.Subtitles[0].End, Is.LessThan(host.Subtitles[1].Start));
+    }
+
+    [AvaloniaTest]
+    public async Task Subtitle_EditedByHand_KeepsItsText_AndOneThatWasOnlyMovedFollows()
+    {
+        await using Host host = await Host.OpenAsync();
+        host.AddSubtitles();
+        TextBlock[] texts = [.. host.SubtitleElements.Select(static element => (TextBlock)element.Objects[0])];
+        texts[0].Text.Value = "天気の話";
+        texts[1].Fill.Value = Brushes.Red;
+        host.Editor.HistoryManager.Commit("By hand");
+
+        host.Model.Select(host.Model.Timeline.Items.Where(static item => item.Text is "今日は" or "明日も"));
+        host.Model.CutSelection();
+        Assert.That(host.Subtitles.Select(static line => line.Text), Is.EqualTo(new[] { "天気の話", "あの、晴れです" }));
+
+        host.Model.Select([host.Model.Timeline.Items.Last(static item => item is { IsCut: false, IsSilence: false })]);
+        host.Model.CorrectSelection("雨です。");
+        Assert.That(host.Subtitles.Select(static line => line.Text), Is.EqualTo(new[] { "天気の話", "あの、雨です" }));
+        Assert.That(((SolidColorBrush)((TextBlock)host.SubtitleElements[1].Objects[0]).Fill.Value!).Color.Value, Is.EqualTo(Colors.Red));
+    }
+
+    [AvaloniaTest]
+    public async Task AnotherTemplate_ReplacesAllButTheEditedOnes_AndItsPartsFollowTogether()
+    {
+        await using Host host = await Host.OpenAsync();
+        host.AddSubtitles();
+        Element edited = host.SubtitleElements[0];
+        ((TextBlock)edited.Objects[0]).Text.Value = "天気の話";
+        host.Editor.HistoryManager.Commit("By hand");
+        HeadlessTestHelpers.Render(3);
+        Element replaced = host.SubtitleElements[1];
+
+        host.Model.SetSubtitles(new CaptionTemplate(
+            new CaptionTemplateDescriptor(new CaptionTemplateId("band"), CaptionTemplateProviders.User, "Band"), new BandFactory(), PreserveCaptionPlacementPolicy.Instance));
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(host.SubtitleElements[0], Is.SameAs(edited));
+        Assert.That(host.Editor.Scene.Children, Has.None.SameAs(replaced));
+        Element text = host.SubtitleElements[1];
+        Element band = host.Editor.Scene.Children.Single(static element => element.Name.Value == "Band");
+        Assert.That(band.Range, Is.EqualTo(text.Range));
+        Assert.That(host.Subtitles[1], Is.EqualTo(("あの、明日も晴れです", 5, 8.2)));
+
+        host.Model.Select(host.Model.Timeline.Items.Where(static item => item.Text == "あの、"));
+        host.Model.CutSelection();
+
+        Assert.That(host.Subtitles[1].Text, Is.EqualTo("明日も晴れです"));
+        Assert.That(band.Range, Is.EqualTo(text.Range), "the band behind the words is as long as they are");
+    }
+
+    // A text on a band, which are two elements.
+    private sealed class BandFactory : ICaptionElementFactory
+    {
+        public IReadOnlyList<ElementDescription> CreateElements(CaptionCue cue, CaptionElementContext context) =>
+        [
+            context.CreateDescription(cue, static () => new RectShape(), name: "Band"),
+            context.CreateDescription(cue, () => new TextBlock { Text = { Value = cue.Text } }, layerOffset: 1),
+        ];
+    }
+
+    [AvaloniaTest]
+    public async Task LongSentence_IsDividedAfterACommaIntoPartsOfOneLength()
+    {
+        SpeechWord[] words =
+        [
+            .. "お湯は|三回に|分けて|注ぎますが、|最初は|少しだけ|注いで、|三十秒|待ってから|残りを|ゆっくり|回しながら|注いでください。".Split('|')
+                .Select(static (word, i) => new SpeechWord(word, i * 0.7, (i + 1) * 0.7)),
+        ];
+        await using Host host = await Host.OpenAsync(words);
+
+        host.AddSubtitles();
+
+        Assert.That(host.Subtitles.Select(static line => line.Text), Is.EqualTo(new[] { "お湯は三回に分けて注ぎますが、最初は少しだけ注いで", "三十秒待ってから残りをゆっくり回しながら注いでください" }));
+        Assert.That(host.Subtitles[0].End, Is.EqualTo(host.Subtitles[1].Start).Within(0.001));
+    }
+
+    [AvaloniaTest]
+    public async Task Layers_LeaveOutTheMusic()
+    {
+        await using Host host = await Host.OpenAsync();
+        Element music = host.AddSound(host.Sounds[0].Objects.OfType<SourceSound>().Single().Source.Value!);
+        music.ZIndex.Value = 2;
+        host.Editor.HistoryManager.Commit("Music");
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.Model.SoundLayers, Is.EqualTo(new[] { 1, 2 }));
+        Assert.That(host.Model.Timeline.Clips, Has.Count.EqualTo(2));
+
+        host.Model.ToggleLayer(2);
+        host.AddSubtitles();
+
+        Assert.That(host.Model.Timeline.Clips.Single().Element, Is.SameAs(host.Sounds[0]));
+        Assert.That(host.Subtitles, Has.Length.EqualTo(2));
+        host.Model.ToggleLayer(1);
+        Assert.That(host.Model.Layers, Is.EquivalentTo(new[] { 1 }), "one layer is always wanted");
+        var state = new JsonObject();
+        host.Model.WriteToJson(state);
+        using var other = new TranscriptTabViewModel(host.Editor);
+        other.ReadFromJson(state);
+        Assert.That(other.Layers, Is.EquivalentTo(new[] { 1 }));
+    }
+
+    [AvaloniaTest]
     public async Task SavedText_IsReadFromTheProject_WithoutHoldingUpTheEditor()
     {
         await using Host host = await Host.OpenAsync();
@@ -282,6 +428,33 @@ public class TranscriptTabTests
 
         await HeadlessTestHelpers.WaitUntilAsync(() => service.GetModelStatus().State == SpeechModelState.Missing);
         await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Text);
+    }
+
+    [AvaloniaTest]
+    [SetUICulture("en-US")]
+    public async Task FailedDownload_OffersAnotherTry()
+    {
+        await using Host host = await Host.OpenAsync([]);
+        using TranscriptionService service = host.CreateService(static () => new Broken());
+        host.Editor.Scene.Children.Remove(host.Sounds[0]);
+        host.AddSoundWithoutText();
+        using var tab = new TranscriptTabViewModel(host.Editor, service);
+        host.Window.Content = new TranscriptTabView { DataContext = tab };
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Empty);
+
+        await tab.ListenAsync();
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.State == TranscriptTabState.Failed);
+        HeadlessTestHelpers.Render(3);
+        var button = ((TranscriptTabView)host.Window.Content).FindControl<Button>("EmptyButton")!;
+        Assert.That(button.IsEffectivelyVisible, Is.True);
+        Assert.That(button.Content, Is.EqualTo(ComponentStrings.Retry));
+    }
+
+    private sealed class Broken : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => throw new HttpRequestException(HttpRequestError.ConnectionError, "There is no network.");
     }
 
     // A server that never answers.
@@ -355,6 +528,13 @@ public class TranscriptTabTests
 
         public Element[] Pictures => GetLayer(0);
 
+        public Element[] SubtitleElements
+            => [.. Editor.Scene.Children.Where(static element => element.Objects.Any(static value => value is TextBlock)).OrderBy(static element => element.Start.Value)];
+
+        public (string Text, double Start, double End)[] Subtitles
+            => [.. SubtitleElements.Select(static element => (((TextBlock)element.Objects[0]).Text.Value!,
+                Math.Round(element.Start.Value.ToSeconds(), 3), Math.Round(element.Range.End.ToSeconds(), 3)))];
+
         public string Selected => Join(static (host, item) => host.Model.Selection.Contains(item));
 
         public string CutWords => Join(static (_, item) => item.IsCut);
@@ -405,6 +585,12 @@ public class TranscriptTabTests
             _components.Add(components);
             components.Register(new OnnxRuntimeComponent(_home, OnnxRuntimeDistribution.Current));
             return TranscriptionService.Create(components, () => TestShell.Decoders, new SpeechModelComponent(_home));
+        }
+
+        public void AddSubtitles()
+        {
+            Model.SetSubtitles(Model.GetTemplates()[0]);
+            HeadlessTestHelpers.Render(3);
         }
 
         public void AddSoundWithoutText()

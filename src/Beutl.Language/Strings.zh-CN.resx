@@ -5137,6 +5137,18 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Transcript_CannotRestore" xml:space="preserve">
     <value>无法在此处恢复这些词。请改用“撤销”。</value>
   </data>
+  <data name="Transcript_AddSubtitles" xml:space="preserve">
+    <value>添加字幕</value>
+  </data>
+  <data name="Transcript_AddSubtitles_Tip" xml:space="preserve">
+    <value>为每句话添加一个文本。之后删除或修改词语时，字幕也会随之更改。</value>
+  </data>
+  <data name="Transcript_SubtitleTemplate" xml:space="preserve">
+    <value>字幕模板</value>
+  </data>
+  <data name="Transcript_Layers" xml:space="preserve">
+    <value>要转录的图层</value>
+  </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} 秒</value>
   </data>

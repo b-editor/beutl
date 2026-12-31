@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Beutl.Configuration;
 using Beutl.Editor.Operations;
 using Beutl.Editor.Services;
+using Beutl.Editor.Services.Captions;
 using Beutl.Language;
 using Beutl.Logging;
 using Beutl.Media;
@@ -50,12 +51,14 @@ public sealed class TranscriptTabViewModel : IToolContext
     private readonly HistoryManager _history;
     private readonly TranscriptionService _service;
     private readonly SceneRangeCutService _cuts;
+    private readonly TranscriptSubtitles _subtitles;
     private readonly CompositeDisposable _disposables = [];
     private readonly HashSet<TranscriptItem> _selection = new(ReferenceEqualityComparer.Instance);
     // The next item of the same element or cut, and the items that are one.
     private readonly Dictionary<TranscriptItem, TranscriptItem> _following = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<TranscriptItem> _preceded = new(ReferenceEqualityComparer.Instance);
     private List<TranscriptItem> _shown = [];
+    private List<SubtitleLine> _lines = [];
     // Where a selection with Shift began, and the end that moves.
     private TranscriptItem? _anchor;
     private TranscriptItem? _active;
@@ -81,6 +84,7 @@ public sealed class TranscriptTabViewModel : IToolContext
         _cuts = new SceneRangeCutService(
             _history, editor.GetRequiredService<GlobalConfiguration>().EditorConfig,
             ExtensionGuard.RequireService<Beutl.Media.Decoding.DecoderRegistry>(editor));
+        _subtitles = new TranscriptSubtitles(_scene, editor.GetRequiredService<GlobalConfiguration>().EditorConfig);
         _history.StateChanged.Subscribe(_ => RefreshLater()).AddTo(_disposables);
         _service.Changed += OnTranscriptChanged;
         _service.ModelStatusChanged += RefreshLater;
@@ -113,6 +117,18 @@ public sealed class TranscriptTabViewModel : IToolContext
     internal bool ShowsCutWords { get; private set; } = true;
 
     internal SpeechModelStatus ModelStatus { get; private set; }
+
+    // The layers with sound from a file, and those whose words are wanted, or null for all of them.
+    internal IReadOnlyList<int> SoundLayers { get; private set; } = [];
+
+    internal ImmutableHashSet<int>? Layers { get; private set; }
+
+    internal bool HasSubtitles => _lines.Count > 0;
+
+    // Whether there are words that no subtitle has yet.
+    internal bool CanAddSubtitles { get; private set; }
+
+    internal string? SubtitleTemplate => _lines.Select(static line => line.Subtitle.Template).FirstOrDefault();
 
     // Whether some of the sound has no text yet that could be made now.
     internal bool HasMissing => !_isLoading && !IsListening && Timeline.MissingSeconds > 0.5;
@@ -150,9 +166,18 @@ public sealed class TranscriptTabViewModel : IToolContext
     {
         if (json.TryGetPropertyValueAsJsonValue("showsCutWords", out bool shows))
             SetShowsCutWords(shows);
+        if (json["layers"] is JsonArray layers)
+            SetLayers([.. layers.OfType<JsonValue>().Select(static value => value.TryGetValue(out int layer) ? layer : -1).Where(static layer => layer >= 0)]);
     }
 
-    public void WriteToJson(JsonObject json) => json["showsCutWords"] = ShowsCutWords;
+    public void WriteToJson(JsonObject json)
+    {
+        json["showsCutWords"] = ShowsCutWords;
+        if (Layers != null)
+            json["layers"] = new JsonArray([.. Layers.Order().Select(static layer => (JsonNode)layer)]);
+        else
+            json.Remove("layers");
+    }
 
     public void Dispose()
     {
@@ -165,8 +190,9 @@ public sealed class TranscriptTabViewModel : IToolContext
         _disposables.Dispose();
     }
 
-    // From the menu of an element. Where the models are there already, it listens at once.
-    public static void Open(IEditorContext editor)
+    // From the menu of an element, whose layer is then the one that is wanted: another one may have music with words. Where the models are
+    // there already, it listens at once.
+    public static void Open(IEditorContext editor, Element element)
     {
         var tab = editor.FindToolTab<TranscriptTabViewModel>() ?? new TranscriptTabViewModel(editor);
         if (!editor.OpenToolTab(tab))
@@ -175,6 +201,7 @@ public sealed class TranscriptTabViewModel : IToolContext
             return;
         }
 
+        tab.SetLayers([element.ZIndex.Value]);
         tab._listensOnceLoaded = true;
         tab.ListenOnceLoaded();
     }
@@ -245,10 +272,14 @@ public sealed class TranscriptTabViewModel : IToolContext
         ];
         if (changes.Length == 0)
             return;
-        _history.Record(
-            () => Array.ForEach(changes, change => PutBack(change.Media, change.After)),
-            () => Array.ForEach(changes, change => PutBack(change.Media, change.Before)));
-        _history.Commit(CommandNames.TranscribeAgain);
+        List<SubtitleLine> lines = ReadSubtitles(project);
+        _history.ExecuteInTransaction(() =>
+        {
+            _history.Record(
+                () => Array.ForEach(changes, change => PutBack(change.Media, change.After)),
+                () => Array.ForEach(changes, change => PutBack(change.Media, change.Before)));
+            UpdateSubtitles(project, lines, all: true);
+        }, CommandNames.TranscribeAgain);
 
         void PutBack(string media, Transcript transcript)
             => _service.Update(project, media, known => known with { Ranges = transcript.Ranges, Words = transcript.Words });
@@ -264,6 +295,24 @@ public sealed class TranscriptTabViewModel : IToolContext
     }
 
     internal void StopListening() => _running?.Cancel();
+
+    // One of the layers is always wanted. All of them are the same as none in particular, so that a new one is among them.
+    internal void SetLayers(ImmutableHashSet<int> layers)
+    {
+        ImmutableHashSet<int>? wanted = layers.IsEmpty || layers.IsSupersetOf(SoundLayers) ? null : layers;
+        if (wanted == null ? Layers == null : Layers?.SetEquals(wanted) == true)
+            return;
+        Layers = wanted;
+        Refresh();
+    }
+
+    internal void ToggleLayer(int layer)
+    {
+        ImmutableHashSet<int> now = Layers ?? [.. SoundLayers];
+        ImmutableHashSet<int> next = now.Contains(layer) ? now.Remove(layer) : now.Add(layer);
+        if (!next.IsEmpty)
+            SetLayers(next);
+    }
 
     internal void SetShowsCutWords(bool shows)
     {
@@ -375,15 +424,18 @@ public sealed class TranscriptTabViewModel : IToolContext
                 .Select(group => (group.Key, SceneRangeCutService.Plan(_scene, group.Key.Element, group.Select(cut => TimeRange.FromRange(
                     MediaTime.FromSeconds(cut.Clip.ToScene(cut.Range.Start)), MediaTime.FromSeconds(cut.Clip.ToScene(cut.Range.End))))))),
         ];
+        List<SubtitleLine> lines = ReadSubtitles(project);
         Apply(() =>
         {
             if (!_cuts.Cut(_scene, [.. cuts.Select(static cut => new SceneRangeCut(cut.Clip.Element, cut.Ranges))], CommandNames.CutWords))
                 return;
             foreach ((SpeechClip clip, IReadOnlyList<TimeRange> ranges) in cuts)
             {
-                ChangeCuts(project, clip.Media, transcript => ranges.Aggregate(transcript, (known, range) => known.WithCut(new SpeechRange(
+                Change(project, clip.Media, transcript => ranges.Aggregate(transcript, (known, range) => known.WithCut(new SpeechRange(
                     clip.ToMedia(range.Start.ToSeconds()), clip.ToMedia(range.End.ToSeconds())))));
             }
+
+            UpdateSubtitles(project, lines);
         }, CommandNames.CutWords);
     }
 
@@ -398,6 +450,7 @@ public sealed class TranscriptTabViewModel : IToolContext
                 .OrderByDescending(static group => group.Key.Clip.SceneStart).ThenBy(static group => group.Key.IsBefore)
                 .Select(group => (group.Key, group.Select(GetRange).OrderBy(static range => range.Start).ToArray())),
         ];
+        List<SubtitleLine> lines = ReadSubtitles(project);
         CutPlace[] shown = [.. Timeline.Items.Select(static item => item.Cut).OfType<CutPlace>().Distinct()];
         Apply(() =>
         {
@@ -418,25 +471,67 @@ public sealed class TranscriptTabViewModel : IToolContext
                 {
                     // The same words can be cut in another place that plays the recording, and stay in its text.
                     CutPlace[] others = [.. shown.Where(other => other != place && other.Clip.Media == place.Clip.Media)];
-                    ChangeCuts(project, place.Clip.Media, transcript => ranges
+                    Change(project, place.Clip.Media, transcript => ranges
                         .Where(range => !others.Any(other => other.Start < range.End && range.Start < other.End))
                         .Aggregate(transcript, static (known, range) => known.WithoutCut(range)));
                 }
 
                 MediaTime ToTime(double media) => MediaTime.FromSeconds((media - place.Start) / place.Clip.Speed);
             }
+
+            UpdateSubtitles(project, lines);
         }, CommandNames.RestoreWords);
     }
 
     // Goes back with the edit of the scene that it belongs to.
-    private void ChangeCuts(string project, string media, Func<Transcript, Transcript> change)
+    private void Change(string project, string media, Func<Transcript, Transcript> change)
     {
-        ImmutableArray<SpeechRange> before = Find(project, media)?.Cuts ?? [];
+        Transcript before = Find(project, media) ?? Transcript.Empty;
         _service.Update(project, media, change);
-        ImmutableArray<SpeechRange> after = Find(project, media)?.Cuts ?? [];
-        _history.Record(
-            () => _service.Update(project, media, transcript => transcript with { Cuts = after }),
-            () => _service.Update(project, media, transcript => transcript with { Cuts = before }));
+        Transcript after = Find(project, media) ?? Transcript.Empty;
+        _history.Record(() => PutBack(after), () => PutBack(before));
+
+        void PutBack(Transcript known)
+            => _service.Update(project, media, transcript => transcript with { Cuts = known.Cuts, Subtitles = known.Subtitles });
+    }
+
+    // Those of all layers, as a cut in one moves the others too. They do not hold up what follows them.
+    private List<SubtitleLine> ReadSubtitles(string project)
+    {
+        List<SubtitleLine> lines = _subtitles.Read(SpeechTimeline.Create(_scene, media => Find(project, media)), media => Find(project, media));
+        _cuts.Yielding = lines.SelectMany(static line => line.Elements).ToHashSet();
+        return lines;
+    }
+
+    private void UpdateSubtitles(string project, List<SubtitleLine> lines, bool all = false)
+        => _subtitles.Update(lines, media => Find(project, media), GetTemplate, (media, change) => Change(project, media, change), all);
+
+    internal IReadOnlyList<CaptionTemplate> GetTemplates()
+        => CaptionFileImport.GetTemplates(_editor.GetRequiredService<ObjectTemplateService>());
+
+    // The default one in place of one that was deleted.
+    private CaptionTemplate GetTemplate(string id)
+    {
+        IReadOnlyList<CaptionTemplate> templates = GetTemplates();
+        return templates.FirstOrDefault(template => template.Descriptor.Id.Value == id) ?? templates[0];
+    }
+
+    // For the words that have none yet, or another look for those that are there.
+    internal void SetSubtitles(CaptionTemplate template)
+    {
+        if (GetProjectFolder() is not { } project)
+            return;
+        List<SubtitleLine> lines = ReadSubtitles(project);
+        if (CanAddSubtitles)
+        {
+            SpeechTimeline timeline = SpeechTimeline.Create(_scene, media => Find(project, media));
+            lines = _subtitles.Read(timeline, media => Find(project, media));
+            Apply(() => _subtitles.Add(timeline, lines, template, Layers, (media, change) => Change(project, media, change)), CommandNames.AddSubtitles);
+        }
+        else
+        {
+            Apply(() => _subtitles.ChangeTemplate(lines, template, (media, change) => Change(project, media, change)), CommandNames.ChangeSubtitles);
+        }
     }
 
     // Other letters for the selected words. Picture and sound stay as they are.
@@ -452,12 +547,15 @@ public sealed class TranscriptTabViewModel : IToolContext
         // Only these words, as more of the file may be written down before this is undone.
         SpeechWord[] heard = [.. run.Select(static item => item.Word!)];
         SpeechWord[] corrected = [new SpeechWord(text, heard[0].Start, heard[^1].End)];
-        ClearSelection();
-        _service.Update(project, media, transcript => transcript.Replace(heard, corrected));
-        _history.Record(
-            () => _service.Update(project, media, transcript => transcript.Replace(heard, corrected)),
-            () => _service.Update(project, media, transcript => transcript.Replace(corrected, heard)));
-        _history.Commit(CommandNames.CorrectWords);
+        List<SubtitleLine> lines = ReadSubtitles(project);
+        Apply(() =>
+        {
+            _service.Update(project, media, transcript => transcript.Replace(heard, corrected));
+            _history.Record(
+                () => _service.Update(project, media, transcript => transcript.Replace(heard, corrected)),
+                () => _service.Update(project, media, transcript => transcript.Replace(corrected, heard)));
+            UpdateSubtitles(project, lines);
+        }, CommandNames.CorrectWords);
     }
 
     internal string GetText()
@@ -564,12 +662,15 @@ public sealed class TranscriptTabViewModel : IToolContext
     {
         string? project = GetProjectFolder();
         bool isLoading = false;
-        Timeline = project == null ? SpeechTimeline.Empty : SpeechTimeline.Create(_scene, media =>
-        {
-            isLoading |= !_service.TryFind(project, media, out Transcript? transcript);
-            return transcript;
-        });
+        SoundLayers = SpeechTimeline.FindLayers(_scene);
+        // The footage may have been moved to another layer.
+        if (Layers?.Overlaps(SoundLayers) == false && SoundLayers.Count > 0)
+            Layers = null;
+        SpeechTimeline whole = project == null ? SpeechTimeline.Empty : SpeechTimeline.Create(_scene, FindLater);
+        Timeline = Layers == null || project == null ? whole : SpeechTimeline.Create(_scene, FindLater, Layers);
         _isLoading = isLoading;
+        _lines = project == null ? [] : _subtitles.Read(whole, FindLater);
+        CanAddSubtitles = TranscriptSubtitles.HasWordsWithout(whole, _lines, Layers);
         Paragraphs = ShowsCutWords
             ? Timeline.Paragraphs
             :
@@ -611,6 +712,12 @@ public sealed class TranscriptTabViewModel : IToolContext
         if (_editor.GetService<IEditorClock>() is { } clock)
             OnTimeChanged(clock.CurrentTime.Value);
         ListenOnceLoaded();
+
+        Transcript? FindLater(string media)
+        {
+            isLoading |= !_service.TryFind(project!, media, out Transcript? transcript);
+            return transcript;
+        }
 
         static (Guid, double, bool) GetKey(TranscriptItem item) => (item.Clip.Element.Id.Value, item.MediaStart, item.IsCut);
     }
