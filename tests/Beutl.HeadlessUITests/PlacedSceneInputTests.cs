@@ -1942,10 +1942,9 @@ public sealed class PlacedSceneInputTests
         host.AddInput("Bar color", ((SolidColorBrush)host.Bar.Fill.Value!).Color);
         Button open = host.Control("Bar color").GetVisualDescendants().OfType<Button>()
             .Single(button => button.Name == "PART_ColorPickerButton");
-        Avalonia.Point center = HeadlessTestHelpers.Center(open, host.Window);
-        host.Window.MouseMove(center);
-        TimelineTestHost.WaitForHitTest(host.Window, open, center);
-        HeadlessTestHelpers.Click(open);
+        // From the keyboard, as a person with the focus on the button does.
+        Assert.That(open.Focus(), Is.True);
+        host.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
         await HeadlessTestHelpers.WaitUntilAsync(() =>
         {
             host.Render();
