@@ -103,7 +103,7 @@ internal sealed class WebBrowserTabViewModel : IToolContext
     // Where a file an extension took over goes without asking, while the editor can still add it.
     internal string? ClaimedDownloadDirectory => CanAddDownloadedMedia ? ProjectDownloadDirectory : null;
 
-    internal IDisposable? BeginDownloadActivity() => Helpers.IToolActivityHost.Begin(_editorContext);
+    internal IDisposable? BeginDownloadActivity() => IToolActivityHost.Begin(_editorContext);
 
     internal bool CanAddDownloadedFile(string fileName) => CanAddDownloadedMedia
         && (Graphics.Image.SupportedExtensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase)
