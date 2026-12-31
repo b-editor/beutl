@@ -150,7 +150,8 @@ internal sealed partial class HtmlCompositionSync
         void Start(object? sender, EventArgs e) => Mark(element, DirtyKinds.Start);
         void Length(object? sender, EventArgs e) => Mark(element, DirtyKinds.Length);
         void Layer(object? sender, EventArgs e) => Mark(element, DirtyKinds.Layer);
-        void Media(object? sender, EventArgs e) => Mark(element, DirtyKinds.Media);
+        void Media(object? sender, EventArgs e) => Mark(element, DirtyKinds.Media | DirtyKinds.Part);
+        void Volume(object? sender, EventArgs e) => Mark(element, DirtyKinds.Media);
         Subscribe(subscriptions, element.Start, Start);
         Subscribe(subscriptions, element.Length, Length);
         Subscribe(subscriptions, element.ZIndex, Layer);
@@ -165,7 +166,7 @@ internal sealed partial class HtmlCompositionSync
                 case Sound sound:
                     Subscribe(subscriptions, sound.OffsetPosition, Media);
                     Subscribe(subscriptions, sound.Speed, Media);
-                    Subscribe(subscriptions, sound.Gain, Media);
+                    Subscribe(subscriptions, sound.Gain, Volume);
                     break;
                 case HtmlClip clip when clip.IsEnabled.Value:
                     TrackVariables(element, clip, placement, subscriptions);
@@ -273,6 +274,9 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>The length of the element was changed.</summary>
         Length = 8,
 
+        /// <summary>With <see cref="Media"/>: which part of the media it plays, and how fast, and not only its volume.</summary>
+        Part = 16,
+
         /// <summary>Either of the two: what a person moved or trimmed and the file has not been told yet.</summary>
         Timing = Start | Length,
     }
@@ -309,9 +313,10 @@ internal sealed partial class HtmlCompositionSync
         public HashSet<Guid> Undone { get; } = [];
 
         /// <summary>
-        /// The sound that had been put away from the picture of a video when that was deleted, by the id of the clip. Undo brings the picture back without it.
+        /// The sound that had been put away from the picture of a video when that was deleted, with that picture, by the id of the clip. Undo brings the picture
+        /// back without it.
         /// </summary>
-        public Dictionary<string, Guid> PutAway { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, (Guid Sound, Guid Picture)> PutAway { get; } = new(StringComparer.Ordinal);
 
         /// <summary>Where a cut has ended a clip, and where the clip ended before it, by the id of the clip. Undo takes the cut back.</summary>
         public HashSet<(string ClipId, MediaTime Cut, MediaTime End)> Cuts { get; } = [];

@@ -5471,6 +5471,175 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(TimeOf(_scene.Children.Single(e => e.Id.Value == id)), Is.EqualTo((3d, 2d)));
     }
 
+    private static SourceSound SoundOf(Element element) => element.Objects.OfType<SourceSound>().Single();
+
+    // The parts that the pictures and the sounds play, with the time that each is at, from what AssertEachPlaceInTheHistory gives.
+    private static string[] PartsOf(string place)
+        => [.. place.Split('\n').Where(line => line.StartsWith("demo", StringComparison.Ordinal)).Select(line => line.Trim())];
+
+    private static string Part(bool isSound, double start, double length, double offset, int volume = 50)
+        => $"demo{(isSound ? " (audio)" : "")}: {MediaTime.FromSeconds(start)}, {MediaTime.FromSeconds(length)}, "
+           + (isSound ? $"sound from {MediaTime.FromSeconds(offset)} at {volume} %" : $"video from {MediaTime.FromSeconds(offset)}");
+
+    // Issue #6444: what a picture and a sound play changes only with an edit of one of the two that follow the file together.
+    [Test]
+    public void A_picture_pasted_where_another_piece_of_its_video_starts_goes_on_showing_its_own_part([Values] bool isFirst)
+    {
+        PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        Element[] back = [];
+        Element? pasted = null;
+        List<string> places = AssertEachPlaceInTheHistory(
+            () =>
+            {
+                back = SplitVideo(front);
+                _scene.Groups.Clear();
+            },
+            () =>
+            {
+                _scene.RemoveChild(front[0]);
+                // Which of two pictures that start together follows the file is for their ids to say.
+                do
+                {
+                    if (pasted is not null) _scene.RemoveChild(pasted);
+                    pasted = Paste(front[0], 2, layer: 9);
+                } while (pasted.Id.Value.CompareTo(back[0].Id.Value) < 0 != isFirst);
+            });
+
+        Assert.That(PartsOf(places[^1]), Is.EquivalentTo(new[] { Part(false, 2, 2, 1), Part(true, 0, 2, 1), Part(false, 2, 2, 3), Part(true, 2, 2, 3) }));
+    }
+
+    [Test]
+    public void The_volume_of_another_piece_put_beside_a_picture_changes_nothing_that_the_picture_shows()
+    {
+        PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        Element[] back = [];
+        List<string> places = AssertEachPlaceInTheHistory(
+            () =>
+            {
+                back = SplitVideo(front);
+                _scene.Groups.Clear();
+            },
+            () =>
+            {
+                _scene.RemoveChild(front[1]);
+                back[1].Start.Value = MediaTime.Zero;
+            },
+            () => SoundOf(back[1]).Gain.Value = 80);
+
+        Assert.That(PartsOf(places[^1]), Is.EquivalentTo(new[] { Part(false, 0, 2, 1), Part(false, 2, 2, 3), Part(true, 0, 2, 3, 80) }));
+        Assert.That(places[^1], Does.Contain("data-media-start=\"1\""));
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_a_picture_is_cut_and_pasted_after_its_sound_was_moved()
+    {
+        PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        List<string> places = AssertEachPlaceInTheHistory(
+            () => sound.Start.Value = MediaTime.FromSeconds(3),
+            () => _scene.RemoveChild(picture),
+            () => Paste(picture, 5));
+        Assert.That(PartsOf(places[^1]), Is.EquivalentTo(new[] { Part(false, 5, 4, 1), Part(true, 3, 4, 1) }));
+    }
+
+    [Test]
+    public void A_second_copy_of_the_sound_of_a_video_goes_on_playing_its_own_part_when_the_picture_beside_it_goes()
+    {
+        PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        List<string> places = AssertEachPlaceInTheHistory(
+            () =>
+            {
+                SplitVideo(front);
+                _scene.Groups.Clear();
+            },
+            () =>
+            {
+                SoundOf(Paste(front[1], 0, layer: 9)).Gain.Value = 30;
+            },
+            () => _scene.RemoveChild(front[0]));
+
+        Assert.That(PartsOf(places[^1]), Does.Contain(Part(true, 0, 2, 1, 30)));
+        Assert.That(places[^1], Does.Not.Contain("data-volume=\"0.3\""));
+    }
+
+    [Test]
+    public void A_picture_pasted_after_a_second_copy_of_its_sound_was_changed_goes_on_showing_its_own_part()
+    {
+        PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        List<string> places = AssertEachPlaceInTheHistory(
+            () => _scene.RemoveChild(picture),
+            () => SetOffset(Paste(sound, 0, layer: 9), 2),
+            () => Paste(picture, 5));
+
+        Assert.That(PartsOf(places[^1]), Is.EquivalentTo(new[] { Part(false, 5, 4, 1), Part(true, 0, 4, 1), Part(true, 0, 4, 2) }));
+    }
+
+    [Test]
+    public void The_volume_of_a_sound_pasted_with_a_picture_that_shows_another_part_leaves_the_picture_alone()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] original = [At("demo"), At("demo (audio)")];
+        Array.ForEach(original, element => _scene.RemoveChild(element));
+        SetOffset(original[0], 3);
+        Element[] pasted = [.. original.Select(element => Paste(element, 0))];
+        SoundOf(pasted[1]).Gain.Value = 30;
+        sync.Flush();
+
+        Assert.That(OffsetOf(pasted[0]), Is.EqualTo(3d));
+        Assert.That(File.ReadAllText(_media), Does.Contain("data-media-start=\"3\""));
+    }
+
+    [Test]
+    public void The_sound_pasted_with_a_picture_follows_it_after_its_volume_was_changed()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] original = [At("demo"), At("demo (audio)")];
+        Element[] pasted = [.. original.Select(element => Paste(element, 0, layer: 9))];
+        SoundOf(pasted[1]).Gain.Value = 30;
+        sync.Flush();
+        _scene.RemoveChild(original[0]);
+        sync.Flush();
+
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), DemoTimes, Timing(5, 4)));
+        sync.Reconcile(_media);
+
+        Assert.That(pasted.Append(original[1]).Select(TimeOf), Is.EqualTo(new[] { (5d, 4d), (5d, 4d), (0d, 4d) }));
+    }
+
+    // Issue #6334.
+    [Test]
+    public void An_edit_of_the_sound_of_a_locked_picture_keeps_what_the_file_says_of_the_clip()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        _scene.Groups.Clear();
+        LockLayer(picture.ZIndex.Value);
+        string moved = Edit(MediaComposition, DemoTimes, Timing(2, 4));
+        File.WriteAllText(_media, moved);
+        sync.Reconcile(_media);
+
+        sound.Start.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(moved));
+
+        SetOffset(sound, 2);
+        sync.Flush();
+        Assert.That((TimeOf(picture), OffsetOf(picture)), Is.EqualTo(((0d, 4d), 1d)), "the locked picture stays as it is");
+        SetOffset(sound, 3);
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(Edit(moved, "data-media-start=\"1\"", "data-media-start=\"3\"")));
+
+        _scene.Layers.Clear();
+        sync.Reconcile(_media);
+        Assert.That((TimeOf(picture), OffsetOf(picture)), Is.EqualTo(((2d, 4d), 3d)), "it takes what the file says once it is unlocked");
+    }
+
     // A lock that the sound was under once says nothing of where it is now.
     [Test]
     public void A_sound_that_was_locked_once_stays_where_it_was_put_when_its_picture_is_deleted([Values] bool isLockedAfterwards, [Values] bool isTrimmed)
