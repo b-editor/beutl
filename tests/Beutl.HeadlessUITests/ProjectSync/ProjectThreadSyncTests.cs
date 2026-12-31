@@ -248,13 +248,14 @@ public sealed class ProjectThreadSyncTests
     {
         string file = await _all.Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One"));
         AgentThreadMetadata thread = await Threads(_all.Laptop).CreateAsync(file, "claude-code", "Pictures", AgentPermissionMode.Auto);
-        string picture = _all.Laptop.Drive.WriteImage("desktop/sea.png", SKColors.Blue);
-        await SayAsync(_all.Laptop, file, thread.Id, "Look", Attach(picture));
+        // The same picture at two places.
+        string[] pictures = [_all.Laptop.Drive.WriteImage("desktop/sea.png", SKColors.Blue), _all.Laptop.Drive.WriteImage("desktop/copy.png", SKColors.Blue)];
+        await SayAsync(_all.Laptop, file, thread.Id, "Look", [.. pictures.Select(Attach)]);
         (string here, string there) = await ShareAsync(file);
-        string arrived = (await AttachmentsAsync(_all.Studio, there, thread.Id)).Single().Path;
+        string[] arrived = await PathsAsync(_all.Studio, there);
         await UntilHasAsync(_all.Studio, there, arrived);
 
-        File.Delete(picture);
+        foreach (string picture in pictures) File.Delete(picture);
         if (isStartedAgain)
         {
             await _all.Laptop.StopAsync();
@@ -268,10 +269,13 @@ public sealed class ProjectThreadSyncTests
 
         Assert.Multiple(async () =>
         {
-            Assert.That((await AttachmentsAsync(_all.Studio, there, thread.Id)).Single().Path, Is.EqualTo(arrived));
-            Assert.That(File.Exists(arrived), Is.True);
-            Assert.That((await AttachmentsAsync(_all.Laptop, here, thread.Id)).Single().Path, Is.EqualTo(picture));
+            Assert.That(await PathsAsync(_all.Studio, there), Is.EqualTo(arrived));
+            Assert.That(arrived.Select(File.Exists), Is.All.True);
+            Assert.That(await PathsAsync(_all.Laptop, here), Is.EqualTo(pictures));
         });
+
+        async Task<string[]> PathsAsync(SyncedComputer computer, string copy)
+            => [.. (await AttachmentsAsync(computer, copy, thread.Id)).Select(static attachment => attachment.Path)];
     }
 
     // The computer that has gone on with it heard first that it was deleted, and has told both.

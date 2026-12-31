@@ -42,9 +42,7 @@ internal sealed partial class ProjectSynchronizer
                     continue;
                 }
 
-                (SharedThread read, IReadOnlyDictionary<string, RemoteContentFile> files, _, _) =
-                    await ReadThreadAsync(store, info, thread, cancellationToken).ConfigureAwait(false);
-                foreach (RemoteContentFile content in files.Values) sent[content.Path] = content.Content;
+                (SharedThread read, _, _, _) = await ReadThreadAsync(store, info, thread, cancellationToken, sent).ConfigureAwait(false);
                 string hash = read.State.Hash;
                 threads[thread.Id] = known is { IsDeleted: false } && (known.Read == hash || known.Read.Length == 0)
                     ? known with { Read = hash, Stamp = stamp }
@@ -67,9 +65,11 @@ internal sealed partial class ProjectSynchronizer
         => first.Count == second.Count && first.All(thread => second.GetValueOrDefault(thread.Key) == thread.Value);
 
     // The thread as every computer has it, with the files of its messages by the hashes of their contents, and with the names that they have here.
-    // Files are those that can be given from here. Expected are those that are not here: still on their way, or not to be had so far.
+    // Files are those that can be given from here. Expected are those that are not here: still on their way, or not to be had so far. sent takes
+    // what is in each file that is here, also where two have the same in them.
     private async Task<(SharedThread Thread, IReadOnlyDictionary<string, RemoteContentFile> Files, IReadOnlyCollection<RemoteContentFile> Expected,
-        IReadOnlyCollection<string> Names)> ReadThreadAsync(AgentThreadStore store, SyncedProject info, AgentThreadMetadata thread, CancellationToken cancellationToken)
+        IReadOnlyCollection<string> Names)> ReadThreadAsync(AgentThreadStore store, SyncedProject info, AgentThreadMetadata thread, CancellationToken cancellationToken,
+        Dictionary<string, RemoteContent>? sent = null)
     {
         string file = info.File!;
         string transcript = AgentSharedTranscript.Create(await store.ReadLinesAsync(file, thread.Id, cancellationToken).ConfigureAwait(false));
@@ -88,6 +88,7 @@ internal sealed partial class ProjectSynchronizer
             {
                 names[path] = GetName(content, place);
                 files[content.Sha256] = new RemoteContentFile(content, place);
+                sent?[place] = content;
             }
             else if (FindExpected(info, place) is { } awaited)
             {
