@@ -91,6 +91,19 @@ public sealed partial class SourceSound : IThumbnailsProvider
         [EnumeratorCancellation] CancellationToken cancellationToken, DecoderRegistry? decoders)
     {
         TimeRange range = TimeRange.Value;
+        if (chunkCount > 0 && range.Duration > MediaTime.Zero && indices is not { Count: 0 } && await FindVoiceFileAsync(decoders, cancellationToken)
+                .ConfigureAwait(false) is { } voiceFile)
+        {
+            IReadOnlyList<int> chunks = indices == null
+                ? [.. Enumerable.Range(0, chunkCount)]
+                : [.. indices.Where(i => i >= 0 && i < chunkCount).Distinct().Order()];
+            await foreach (WaveformChunk chunk in ReadVoiceChunksAsync(
+                               decoders!, voiceFile, new TimeRange(MediaTime.Zero, range.Duration), MediaTime.Zero, chunkCount, chunks,
+                               computes: true, cancellationToken).ConfigureAwait(false))
+                yield return chunk;
+            yield break;
+        }
+
         if (chunkCount <= 0 || samplesPerChunk <= 0 || range.Duration <= MediaTime.Zero
             || indices is { Count: 0 } || !await WaveformGate.TryEnterAsync(cancellationToken).ConfigureAwait(false))
             yield break;
@@ -313,6 +326,20 @@ public sealed partial class SourceSound : IThumbnailsProvider
         MediaTime startDelta = default,
         MediaTime durationDelta = default)
     {
+        if (indices.Count > 0 && baseChunkCount > 0 && await FindVoiceFileAsync(decoders, cancellationToken).ConfigureAwait(false) is { } voiceFile)
+        {
+            // The model would not keep up with an edge that is dragged.
+            TimeRange voiceLayout = previewLayout ?? new TimeRange(MediaTime.Zero, TimeRange.Value.Duration);
+            if (voiceLayout.Duration <= MediaTime.Zero)
+                yield break;
+
+            await foreach (WaveformChunk chunk in ReadVoiceChunksAsync(
+                               decoders!, voiceFile, voiceLayout, offsetDelta, baseChunkCount, indices, computes: false, cancellationToken)
+                               .ConfigureAwait(false))
+                yield return chunk;
+            yield break;
+        }
+
         if (indices.Count == 0 || baseChunkCount <= 0 || samplesPerChunk <= 0
             || !await WaveformGate.TryEnterAsync(cancellationToken))
             yield break;
@@ -533,14 +560,16 @@ public sealed partial class SourceSound : IThumbnailsProvider
     }
 
     // The extremes of the left/right average over at most sampleCount samples.
-    private static (float Min, float Max) MeasureMonoRange(AudioBuffer buffer, int sampleCount)
+    private static (float Min, float Max) MeasureMonoRange(AudioBuffer buffer, int sampleCount) => MeasureMonoRange(buffer, 0, sampleCount);
+
+    private static (float Min, float Max) MeasureMonoRange(AudioBuffer buffer, int start, int sampleCount)
     {
-        int count = Math.Min(sampleCount, buffer.SampleCount);
+        int count = Math.Min(sampleCount, buffer.SampleCount - start);
         if (count <= 0)
             return (0f, 0f);
 
-        var firstChannel = buffer.GetChannelData(0);
-        var secondChannel = buffer.GetChannelData(buffer.ChannelCount > 1 ? 1 : 0);
+        var firstChannel = buffer.GetChannelData(0).Slice(start, count);
+        var secondChannel = buffer.GetChannelData(buffer.ChannelCount > 1 ? 1 : 0).Slice(start, count);
         float minValue = float.MaxValue;
         float maxValue = float.MinValue;
         for (int i = 0; i < count; i++)

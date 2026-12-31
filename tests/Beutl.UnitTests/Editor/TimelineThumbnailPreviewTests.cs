@@ -42,6 +42,22 @@ public class TimelineThumbnailPreviewTests
     }
 
     [Test]
+    public void WaveformControl_StillMissesAChunkThatAnotherOnlyStandsInFor()
+    {
+        var control = new WaveformControl();
+        control.SetChunkBatch([new WaveformChunk(0, -1, 1), new WaveformChunk(1, -1, 1) { IsProvisional = true }]);
+        List<int> before = control.GetMissingIndices(0, 2);
+
+        control.SetChunkBatch([new WaveformChunk(1, -0.5f, 0.5f)]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(before, Is.EqualTo(new[] { 1, 2 }));
+            Assert.That(control.GetMissingIndices(0, 2), Is.EqualTo(new[] { 2 }));
+        });
+    }
+
+    [Test]
     public void SourceVideo_TryComputePreviewSourcePosition_HandlesNegativeAndExtendedTimesWithoutWrappingNonLoop()
     {
         var decoders = TestMediaHelper.CreateRegistry();

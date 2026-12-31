@@ -22,6 +22,8 @@ namespace Beutl.UnitTests.Engine.Audio;
 [TestFixture]
 public class NoiseReductionEffectTests
 {
+    private static NoiseReductionEffect CreateEffect() => new() { Keep = { Value = NoiseReductionKeep.OtherSounds } };
+
     private const int SampleRate = 48000;
 
     private static readonly float[] s_noise = Noise(SampleRate * 8, 0.05, 21);
@@ -30,7 +32,7 @@ public class NoiseReductionEffectTests
     [Test]
     public void CreateNode_WiresEveryPropertyAndConnectsTheInput()
     {
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
         using var context = new AudioContext(SampleRate, 2);
         var input = context.AddNode(new SignalSource(s_signal));
 
@@ -46,7 +48,7 @@ public class NoiseReductionEffectTests
     [Test]
     public void CreateNode_ReusesTheNodeAcrossGraphUpdates()
     {
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
         var input = new SignalSource(s_signal);
         using var context = new AudioContext(SampleRate, 2);
         AudioNode node = effect.CreateNode(context, input);
@@ -54,7 +56,7 @@ public class NoiseReductionEffectTests
 
         context.BeginUpdate(context.Nodes.ToArray());
         AudioNode reused = effect.CreateNode(context, input);
-        AudioNode other = new NoiseReductionEffect().CreateNode(context, input);
+        AudioNode other = CreateEffect().CreateNode(context, input);
         context.EndUpdate();
 
         Assert.That(reused, Is.SameAs(node));
@@ -64,7 +66,7 @@ public class NoiseReductionEffectTests
     [Test]
     public void GraphUpdate_RefetchesAudioReadAheadOfTheOutput()
     {
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
         effect.Reduction.Value = 0;
         var source = new SignalSource(s_signal);
         using var context = new AudioContext(SampleRate, 2);
@@ -87,7 +89,7 @@ public class NoiseReductionEffectTests
     [Test]
     public void GraphUpdate_RelearnsTheNoiseFloorOfTheUpdatedUpstream()
     {
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
         var source = new SignalSource(s_noise);
         using var context = new AudioContext(SampleRate, 2);
         AudioNode node = effect.CreateNode(context, source);
@@ -108,7 +110,7 @@ public class NoiseReductionEffectTests
     [Test]
     public void GraphUpdate_ForOwnControlsKeepsTheStreamAndTheNoiseFloor()
     {
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
         var source = new SignalSource(s_signal);
         using var context = new AudioContext(SampleRate, 2);
         AudioNode node = effect.CreateNode(context, source);
@@ -129,7 +131,7 @@ public class NoiseReductionEffectTests
     [Test]
     public void Properties_StartAtTheirDefaults()
     {
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
 
         Assert.That(effect.Reduction.Value, Is.EqualTo(DefaultReductionDb));
         Assert.That(effect.Sensitivity.Value, Is.EqualTo(DefaultSensitivityDb));
@@ -140,7 +142,7 @@ public class NoiseReductionEffectTests
     [Test]
     public void ScanProperties_RegistersNamesAndRanges()
     {
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
 
         AssertNameAndRange(effect.Reduction, nameof(effect.Reduction), MinReductionDb, MaxReductionDb);
         AssertNameAndRange(effect.Sensitivity, nameof(effect.Sensitivity), MinSensitivityDb, MaxSensitivityDb);
@@ -172,7 +174,7 @@ public class NoiseReductionEffectTests
     [Test]
     public void Latency_IsNotReported()
     {
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
         var input = new SignalSource(s_signal, latency: 120);
         using var context = new AudioContext(SampleRate, 2);
         AudioNode node = effect.CreateNode(context, input);
@@ -302,7 +304,7 @@ public class NoiseReductionEffectTests
         using var context = new AudioContext(SampleRate, 2);
         context.AddNode(source);
         AudioNode limited = limiter.CreateNode(context, source);
-        AudioNode reduced = new NoiseReductionEffect().CreateNode(context, limited);
+        AudioNode reduced = CreateEffect().CreateNode(context, limited);
 
         using (reduced.Process(Context(0, SampleRate))) { }
         int latency = reduced.GetDrainLatencySamples(SampleRate);
@@ -414,7 +416,7 @@ public class NoiseReductionEffectTests
     [Test]
     public void AnimatedReduction_FollowsItsKeyframes()
     {
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
         var animation = new KeyFrameAnimation<float>();
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0 }, Easing = { Value = new LinearEasing() } });
         animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 0 }, Easing = { Value = new LinearEasing() } });
@@ -434,7 +436,7 @@ public class NoiseReductionEffectTests
     [Test]
     public void Serialization_PreservesTheEffectAndItsKeyframes()
     {
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
         effect.Reduction.Value = 18;
         effect.Sensitivity.Value = 6;
         effect.Smoothing.Value = 80;
@@ -463,7 +465,7 @@ public class NoiseReductionEffectTests
     {
         WithTemporaryWave(SampleRate, SampleRate * 4, i => (s_signal[i], s_signal[i]), source =>
         {
-            var effect = new NoiseReductionEffect();
+            var effect = CreateEffect();
             effect.Reduction.Value = reduction;
             float[] processed = ComposeSound(source, effect);
             float[] original = ComposeSound(source, null);
@@ -506,7 +508,7 @@ public class NoiseReductionEffectTests
     {
         using var context = new AudioContext(SampleRate, 2);
         context.AddNode(source);
-        AudioNode reduced = new NoiseReductionEffect().CreateNode(context, source);
+        AudioNode reduced = CreateEffect().CreateNode(context, source);
         ClipNode clip = context.CreateClipNode(MediaTime.Zero, AudioProcessContext.GetDurationForSampleCount(duration, SampleRate));
         context.Connect(reduced, clip);
         using AudioBuffer output = clip.Process(Context(0, window));
@@ -519,7 +521,7 @@ public class NoiseReductionEffectTests
         var limiter = new LimiterEffect();
         limiter.Lookahead.Value = 10;
         limiter.Threshold.Value = -12;
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
         effect.Reduction.Value = 0;
         using var context = new AudioContext(SampleRate, 2);
         context.AddNode(source);
@@ -545,7 +547,7 @@ public class NoiseReductionEffectTests
         var limiter = new LimiterEffect();
         limiter.Lookahead.Value = 10;
         limiter.Threshold.Value = 0;
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
         effect.Reduction.Value = 0;
         using var context = new AudioContext(SampleRate, 2);
         context.AddNode(source);
@@ -560,7 +562,7 @@ public class NoiseReductionEffectTests
 
     private static NoiseReductionNode CreateNode(AudioNode source, float reduction = DefaultReductionDb)
     {
-        var effect = new NoiseReductionEffect();
+        var effect = CreateEffect();
         effect.Reduction.Value = reduction;
         var node = new NoiseReductionNode
         {

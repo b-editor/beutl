@@ -20,7 +20,16 @@ internal sealed record ExportComputer(RemotePublicKey Key, string Name);
 // What another computer is to export. Output is the entry of the queue that it is for, and SceneId the scene that has the queue.
 internal sealed record SentExportRequest(
     Guid Output, ExportComputer Computer, string Destination, Guid SceneId, SentExportSource Source, ComputerExportSettings Settings,
-    SentExportChapters? Chapters = null);
+    SentExportChapters? Chapters = null)
+{
+    // An agent asked for it, in this thread of the Agent tab if any. No queue has its output then.
+    public bool IsByAgent { get; init; }
+
+    public Guid? AgentThreadId { get; init; }
+
+    // Nobody allowed to replace a file, so the export fails where one is when it comes back.
+    public bool KeepsExistingFiles { get; init; }
+}
 
 // They are put into the file here, once it is back. Opening names what comes before the first one.
 internal sealed record SentExportChapters(IReadOnlyList<ExportChapter> Items, string Opening);
@@ -106,11 +115,11 @@ internal sealed class SentExport : IRunningOutput
     }
 
     // What the next start of Beutl has to know of it. Media has the names of the media files by their places in the export, Result is
-    // there once it has ended, and IsSceneThere is set when nothing had to be sent.
+    // there once it has ended, IsSceneThere is set when nothing had to be sent, and IsByAgent when no queue waits for the result.
     internal sealed record Record(
         Guid Id, Guid Output, Guid Scene, string Computer, string ComputerName, string Destination, DateTimeOffset StartedAt,
         IReadOnlyDictionary<string, string>? Media = null, bool IsStopped = false, JsonObject? Result = null, bool IsSceneThere = false,
-        SentExportChapters? Chapters = null);
+        bool IsByAgent = false, bool KeepsExistingFiles = false, SentExportChapters? Chapters = null);
 
     public Record Info { get; private set; }
 
@@ -132,6 +141,9 @@ internal sealed class SentExport : IRunningOutput
     // It has just been completed, and its file could not take the chapters.
     public bool LacksChapters { get; private set; }
 
+    // How many files came back, once it is completed.
+    public int FileCount { get; private set; } = 1;
+
     // Nobody wants it any more.
     public bool WasStopped => _stop.IsCancellationRequested || Info.IsStopped;
 
@@ -147,9 +159,9 @@ internal sealed class SentExport : IRunningOutput
 
     public string? DestinationFile => Info.Destination;
 
-    public bool IsByAgent => false;
+    public bool IsByAgent => Info.IsByAgent;
 
-    public Guid? AgentThreadId => null;
+    public Guid? AgentThreadId => _request?.AgentThreadId;
 
     public string Computer => Info.ComputerName;
 
@@ -157,7 +169,7 @@ internal sealed class SentExport : IRunningOutput
 
     public bool GoesOnElsewhere => _sent.Task.IsCompletedSuccessfully;
 
-    public Guid? OutputId => Info.Output;
+    public Guid? OutputId => IsByAgent ? null : Info.Output;
 
     public IReadOnlyReactiveProperty<OutputProgress> Progress => _progress;
 
@@ -379,14 +391,27 @@ internal sealed class SentExport : IRunningOutput
         string[]? names = SequenceNames(files);
         using StagedOutputFile? staged = names is null ? null : Stage();
         RemoteContentFile[] here;
+        string directory = Path.GetDirectoryName(Info.Destination)!;
+        // Receiving replaces what is there, so where nothing may be replaced, the file has another name until it is complete. The
+        // next connection goes on with it.
+        string? aside = names is null && Info.KeepsExistingFiles
+            ? Path.Combine(directory, $".{Info.Id:N}{Path.GetExtension(Info.Destination)}") : null;
         if (names is null)
         {
-            here = [new RemoteContentFile(files[0].Content, Info.Destination)];
+            here = [new RemoteContentFile(files[0].Content, aside ?? Info.Destination)];
         }
         else
         {
             string folder = Path.GetDirectoryName(staged!.TemporaryPath)!;
             here = [.. files.Zip(names, (file, name) => new RemoteContentFile(file.Content, Path.Combine(folder, name)))];
+        }
+
+        if (Info.KeepsExistingFiles
+            && (names is null ? [Info.Destination] : names.Select(name => Path.Combine(directory, name))).FirstOrDefault(Path.Exists) is { } existing)
+        {
+            // An earlier run of Beutl can have left a part of the file.
+            if (aside is not null) Delete(here[0].PartPath);
+            throw new SentExportException(MessageStrings.AlreadyExists, existing);
         }
 
         try
@@ -400,7 +425,22 @@ internal sealed class SentExport : IRunningOutput
             throw;
         }
 
-        string first = staged?.Commit([.. here.Select(file => file.Path)], _token)[0] ?? Info.Destination;
+        string first;
+        try
+        {
+            first = staged?.Commit([.. here.Select(file => file.Path)], _token)[0] ?? Info.Destination;
+            if (aside is not null) File.Move(aside, Info.Destination);
+        }
+        catch (StagedOutputFile.ExistingOutputException ex)
+        {
+            throw new SentExportException(MessageStrings.AlreadyExists, ex.ExistingPath);
+        }
+        catch (IOException) when (aside is not null && Path.Exists(Info.Destination))
+        {
+            Delete(aside);
+            throw new SentExportException(MessageStrings.AlreadyExists, Info.Destination);
+        }
+
         if (names is null && Info.Chapters is { Items.Count: > 0 } chapters)
         {
             // The file is in its place already, so stopping the export does not reach this.
@@ -408,6 +448,7 @@ internal sealed class SentExport : IRunningOutput
             if (!LacksChapters) Chapters = ExportChapter.ToList(chapters.Items);
         }
 
+        FileCount = here.Length;
         try
         {
             await RemoveThereAsync(connection).ConfigureAwait(false);
@@ -425,7 +466,7 @@ internal sealed class SentExport : IRunningOutput
     private StagedOutputFile Stage()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Info.Destination)!);
-        return new StagedOutputFile(Info.Destination);
+        return new StagedOutputFile(Info.Destination) { KeepsExistingFiles = Info.KeepsExistingFiles };
     }
 
     // A single file goes to the requested path unless the encoder added a frame number. Numbered files get the names that an export

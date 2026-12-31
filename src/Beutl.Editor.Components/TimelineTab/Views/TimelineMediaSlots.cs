@@ -2,7 +2,8 @@
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
-internal sealed class TimelineMediaSlots<T>(Action<T>? release = null)
+// What standsIn says yes to is shown, but the slot still misses what belongs there.
+internal sealed class TimelineMediaSlots<T>(Action<T>? release = null, Func<T, bool>? standsIn = null)
 {
     private readonly Dictionary<int, T> _base = new();
     private readonly Dictionary<int, T> _preview = new();
@@ -23,7 +24,7 @@ internal sealed class TimelineMediaSlots<T>(Action<T>? release = null)
         var missing = new List<int>();
         for (int i = start; i <= end; i++)
         {
-            if (!TryGetValue(i, out _))
+            if (!TryGetValue(i, out T? item) || standsIn?.Invoke(item) == true)
                 missing.Add(i);
         }
         return missing;

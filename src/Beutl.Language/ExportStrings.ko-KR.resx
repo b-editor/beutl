@@ -286,6 +286,12 @@
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>‘{0}’ 등의 배경 제거 분석이 남아 있습니다. 내보내기 전에 분석합니다.</value>
   </data>
+  <data name="VoiceModelPending" xml:space="preserve">
+    <value>‘{0}’의 노이즈 제거에 필요한 모델이 아직 없습니다. 내보내기 전에 다운로드합니다.</value>
+  </data>
+  <data name="VoiceModelPendingMany" xml:space="preserve">
+    <value>‘{0}’ 등의 노이즈 제거에 필요한 모델이 아직 없습니다. 내보내기 전에 다운로드합니다.</value>
+  </data>
   <data name="TimeWithAnalysis" xml:space="preserve">
     <value>{0}(분석 {1})</value>
   </data>

@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.Speech;
 
-// The files that write a language down. Each one is pinned to a revision of its publisher and checked.
+// The files of a model for speech. Each one is pinned to a revision of its publisher and checked.
 internal abstract class SpeechModelComponent : RuntimeComponent
 {
     private const string MarkerName = "beutl-speech.json";
@@ -23,12 +23,9 @@ internal abstract class SpeechModelComponent : RuntimeComponent
 
     public long DownloadSize => Files.Sum(static file => file.Size);
 
-    internal override string IconName => "TextQuote";
-
     // Makes what runs of what was downloaded.
-    protected abstract Task PrepareAsync(RuntimeComponentInstallContext context, string work, string finished, CancellationToken cancellationToken);
-
-    public abstract SpeechTranscriber CreateTranscriber(string directory, string language);
+    protected virtual Task PrepareAsync(RuntimeComponentInstallContext context, string work, string finished, CancellationToken cancellationToken)
+        => Task.CompletedTask;
 
     public override RuntimeComponentRefresh Refresh => RuntimeComponentRefresh.None;
 
@@ -72,6 +69,14 @@ internal abstract class SpeechModelComponent : RuntimeComponent
         RuntimeComponentFiles.DeleteUnusedVersions(_root, Folder, MarkerName, s_logger);
         return Task.CompletedTask;
     }
+}
+
+// One that writes languages down.
+internal abstract class TranscriptionModelComponent(string homeDirectory, string folder) : SpeechModelComponent(homeDirectory, folder)
+{
+    internal override string IconName => "TextQuote";
+
+    public abstract SpeechTranscriber CreateTranscriber(string directory, string language);
 }
 
 internal sealed record SpeechModelFile(string Url, string Name, long Size, string Sha256);

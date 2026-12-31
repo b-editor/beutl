@@ -242,6 +242,33 @@
   <data name="NoiseReductionEffect" xml:space="preserve">
     <value>降噪</value>
   </data>
+  <data name="NoiseReductionEffect_Keep" xml:space="preserve">
+    <value>保留的声音</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly" xml:space="preserve">
+    <value>仅人声</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds" xml:space="preserve">
+    <value>其他声音也保留</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly_Description" xml:space="preserve">
+    <value>保留人声并降低其他声音。音乐和环境声也会变小。</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds_Description" xml:space="preserve">
+    <value>仅降低持续的噪声。音乐和环境声会保留。</value>
+  </data>
+  <data name="NoiseReductionEffect_VoiceReduction_Description" xml:space="preserve">
+    <value>对人声以外的声音施加的衰减量。0 dB 保持音频不变；值越大去除的噪声越多，但较轻的人声也可能被削弱。</value>
+  </data>
+  <data name="NoiseReduction_DownloadStopped" xml:space="preserve">
+    <value>下载已停止</value>
+  </data>
+  <data name="NoiseReduction_StopDownload" xml:space="preserve">
+    <value>停止下载</value>
+  </data>
+  <data name="NoiseReduction_VoiceUnavailable" xml:space="preserve">
+    <value>此电脑无法使用“{0}”</value>
+  </data>
   <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
     <value>降噪量 (dB)</value>
   </data>
@@ -387,7 +414,7 @@
     <value>在保持音高的同时改变音频播放速度（时间伸缩、变速、保持音高 / time stretch, speed change, preserve pitch）。</value>
   </data>
   <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
-    <value>减轻嘶嘶声或嗡嗡声等持续的背景噪声（降噪、去除噪声 / denoise, noise removal）。</value>
+    <value>保留人声并去除周围的噪声，或减轻嘶嘶声、嗡嗡声等持续的噪声（降噪、去除噪声 / denoise, noise removal, voice isolation）。</value>
   </data>
   <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
     <value>按半音升高或降低音频的音高（变调器、移调 / pitch shifter, transpose）。</value>

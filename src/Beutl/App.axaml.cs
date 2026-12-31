@@ -83,6 +83,7 @@ public sealed class App : Application
     private Startup? _startUp;
     private LoadSideloadExtensionTask? _sideloadExtensionTask;
     private readonly Speech.TranscriptionService _transcription;
+    private readonly Speech.VoiceIsolation.VoiceIsolationService _voiceIsolation;
     private readonly PeopleFinder _people;
     private readonly SemaphoreSlim _beutlLinkGate = new(1, 1);
     private readonly CancellationTokenSource _activationCts = new();
@@ -110,6 +111,11 @@ public sealed class App : Application
         };
         // Its models are listed with the others, and downloaded when someone asks for a transcript.
         _transcription = Speech.TranscriptionService.Create(_components, () => _decoders);
+        // It is downloaded when an effect first needs it, and until then the sound stays as it is.
+        _voiceIsolation = Speech.VoiceIsolation.VoiceIsolationService.Create(_components);
+        _voiceIsolation.RegisterTo(_decoders);
+        // The waveforms, and what else was made of sounds, are made again with the voices alone.
+        _voiceIsolation.Ready += _decoders.Invalidate;
         // The same, once a picture is to follow the people in it.
         _people = PeopleFinder.Create(_components, () => _decoders);
         _components.Installed += installer =>
@@ -131,6 +137,7 @@ public sealed class App : Application
             .Add(() => _decoders)
             .Add(() => _components)
             .Add(() => _transcription)
+            .Add(() => _voiceIsolation)
             .Add(() => _people)
             .Add(() => _componentNotifier)
             .Add(() => _notifications)

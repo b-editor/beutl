@@ -15,7 +15,7 @@ internal readonly record struct NoiseReductionSettings(
 // statistics track the noise floor, and a two-step decision-directed Wiener rule turns it into gains no
 // lower than the requested reduction. The filtered difference is added to the dry input, so unity gain
 // reproduces the input exactly.
-internal sealed class SpectralNoiseReducer : IReadAheadInput
+internal sealed class SpectralNoiseReducer : INoiseReducer
 {
     // The noise floor is the bias-corrected minimum of the smoothed power over this many sub-windows,
     // which together span the adaptation time.
@@ -150,6 +150,8 @@ internal sealed class SpectralNoiseReducer : IReadAheadInput
         return (int)BitOperations.RoundUpToPowerOf2((uint)Math.Clamp(sampleRate / 50, 256, 8192));
     }
 
+    public void Reset(long origin, long outputStart) => Reset(origin, outputStart, keepNoiseFloor: false);
+
     /// <summary>
     /// Starts a new stream whose input begins at <paramref name="origin"/>, a multiple of the hop size,
     /// and whose output begins at <paramref name="outputStart"/>. Input before the origin is silence,
@@ -157,7 +159,7 @@ internal sealed class SpectralNoiseReducer : IReadAheadInput
     /// <paramref name="keepNoiseFloor"/>, the learned noise floor and gain history survive, and frames
     /// replayed from the same timeline are not counted again.
     /// </summary>
-    public void Reset(long origin, long outputStart, bool keepNoiseFloor = false)
+    public void Reset(long origin, long outputStart, bool keepNoiseFloor)
     {
         if (FloorMod(origin, _hopSize) != 0)
             throw new ArgumentException("The origin must lie on the hop grid.", nameof(origin));

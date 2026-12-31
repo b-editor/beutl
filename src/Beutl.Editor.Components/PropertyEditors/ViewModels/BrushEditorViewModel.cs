@@ -5,6 +5,7 @@ using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -288,6 +289,7 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
         if (!CanReplace(oldValue, newValue)) return;
         if (!EqualityComparer<Brush>.Default.Equals(oldValue, newValue))
         {
+            PlacedSceneInputEdits.Prepare(this);
             WriteEditingValue((IPropertyAdapter<Brush?>)PropertyAdapter, newValue);
             CompleteElementRepair();
             Commit(commandName);
@@ -334,6 +336,9 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
     // several elements takes it through its own editor, but not in a color outside the element that its brush follows.
     internal void WriteColor(Color value)
     {
+        // Before the others, which write first: a placement that takes a value of its own from a preview gives it back when the
+        // preview ends where it began.
+        BeginPreview();
         if (Mirrors(
                 (editor, _) =>
                 {
@@ -380,8 +385,11 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
             ? color
             : null;
 
+    // The element that color is in. A copy of the scene's value, which a placement edits until it has a value of its own, counts
+    // as in the element of that placement.
     private static Element? FindElement(IProperty<Color> color)
-        => (color.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true);
+        => ((SceneInputValue.FindDraftPlacement(color) ?? (object?)color.GetOwnerObject()) as IHierarchical)
+            ?.FindHierarchicalParent<Element>(includeSelf: true);
 
     public void InsertGradientStop(int index, GradientStop item)
         => GradientStopEdits.Insert(this, (Value.Value as GradientBrush)?.GradientStops, index, item);
@@ -484,6 +492,7 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
     {
         if (IsDisposed || Value.Value is not DrawableBrush brush || !CanReplace(brush.Drawable.Value)) return;
 
+        PlacedSceneInputEdits.Prepare(this);
         switch (brush.Drawable.Value)
         {
             case SourceImage image when !isVideo:
@@ -514,6 +523,7 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
         if (!CanReplace(drawable.Drawable.Value)) return;
         if (LibraryItemFactory.CreateInstance(this.GetService<LibraryService>(), libraryItemId, type) is Drawable instance)
         {
+            PlacedSceneInputEdits.Prepare(this);
             drawable.Drawable.Value = instance;
             CompleteElementRepair();
             Commit();
@@ -524,6 +534,7 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
     {
         if (IsDisposed || Value.Value is not IPresenter<Brush> presenter) return;
         if (!CanReplace(presenter.Target.Value)) return;
+        PlacedSceneInputEdits.Prepare(this);
         PresenterEditorHelper.AssignTarget(presenter, target);
         CompleteElementRepair();
         Commit();
@@ -543,6 +554,7 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
         };
         if (!CanReplace(replaced)) return;
 
+        PlacedSceneInputEdits.Prepare(this);
         if (Value.Value is not DrawableBrush drawableBrush)
         {
             drawableBrush = new DrawableBrush();

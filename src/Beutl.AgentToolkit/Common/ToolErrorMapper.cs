@@ -89,6 +89,11 @@ internal static class ToolErrorMapper
                 null,
                 "Retry after the conflicting workspace operation completes."),
             RenderingUnavailableException ex => new ToolError(ex.Code, ex.Message),
+            StagedOutputFile.UnpublishedOutputException { InnerException: StagedOutputFile.ExistingOutputException existing } ex => new ToolError(
+                ErrorCode.OutputNotPublished,
+                $"The export finished, but '{existing.ExistingPath}' exists already, so nothing was replaced; the output is kept in '{ex.KeptPath}'.",
+                existing.ExistingPath,
+                "Move the kept output, or export again to another path or with confirmOverwrite when the overwrite is intentional."),
             StagedOutputFile.UnpublishedOutputException ex => new ToolError(
                 ErrorCode.OutputNotPublished,
                 $"The export finished, but it could not be written to its destination; the output is kept in '{ex.KeptPath}'.",

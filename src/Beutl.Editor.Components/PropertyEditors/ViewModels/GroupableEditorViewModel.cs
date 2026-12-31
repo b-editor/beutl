@@ -2,6 +2,7 @@
 using Avalonia.Input;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -327,6 +328,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
             return;
         }
 
+        PlacedSceneInputEdits.Prepare(this);
         TGroup group = EngineObjectGroups.GetOrCreateGroup<T, TGroup>(
             Value.Value, group => PropertyAdapter.SetValue(group), ChildrenOf, out _);
         IsExpanded.Value = true;
@@ -359,6 +361,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
         // Only the presenter's target is replaced, so check that rather than the whole value.
         if (IsDisposed || Value.Value is not IPresenter<T> presenter) return;
         if (!CanReplace(presenter.Target.Value)) return;
+        PlacedSceneInputEdits.Prepare(this);
         PresenterEditorHelper.AssignTarget(presenter, target);
         CompleteElementRepair();
         Commit();

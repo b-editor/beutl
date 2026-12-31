@@ -387,7 +387,7 @@ public sealed class NodeGraphApplyTests
     }
 
     // A file from which another copy of the scene removed an input: a reload writes each port the file names to its own
-    // place, and none into the one that is left, as a reload does not make a boundary smaller (#6735).
+    // place, and the one that it does not name goes (#6735).
     [Test]
     public void A_reload_without_a_removed_port_writes_the_others_in_place([Values] bool replay)
     {
@@ -397,7 +397,6 @@ public sealed class NodeGraphApplyTests
         GraphNode boundary = loop.Group.Value.Input.Value!;
         Guid inside = boundary.Items.Single(port => port.Name.Value == removed.Name.Value).Id.Value;
         Guid changed = Port(loop, "State 1").Id.Value;
-        JsonObject kept = CoreSerializer.SerializeToJsonObject(removed);
         JsonArray written = [];
 
         Reload(session, scene, file =>
@@ -415,9 +414,57 @@ public sealed class NodeGraphApplyTests
                 Is.Empty, $"{entry["Name"]}");
         }
 
-        if (loop.Items.Contains(removed))
-            Assert.That(Differences(kept, CoreSerializer.SerializeToJsonObject(removed), "$"), Is.Empty);
+        Assert.That(loop.Items, Does.Not.Contain(removed));
         AssertLinks(GraphOf(scene), "removed");
+    }
+
+    // The file names the ports of both boundaries, so taking a state out of one takes no other port, such as the input that is no state,
+    // out of the other.
+    [Test]
+    public void A_reload_without_a_state_of_a_loop_keeps_its_other_inputs([Values] bool replay)
+    {
+        (Scene scene, ShaderLoopNode loop, _) = CreateLoopScene(replay, states: 3);
+        using var session = new AgentToolkitTestSession(scene);
+        INodeMember[] expected = [.. loop.Items.Where(port => port.Name.Value != "State 1")];
+
+        Reload(session, scene, file =>
+        {
+            foreach (GraphNode node in new GraphNode[] { loop.Group.Value.Input.Value!, loop.Group.Value.Output.Value!, loop })
+            {
+                JsonArray items = FindObject(file, node.Id.Value)["Items"]!.AsArray();
+                foreach (INodeMember port in node.Items.Where(port => port.Name.Value == "State 1"))
+                    RemoveById(items, port.Id.Value);
+            }
+        });
+
+        Assert.That(loop.Items, Is.EqualTo(expected).Using<INodeMember>(ReferenceEquals));
+        Assert.That(loop.Group.Value.Input.Value!.Items.Select(port => port.Name.Value), Is.EqualTo(new[] { "Image", "State 2", "Gain" }));
+        Assert.That(loop.Group.Value.Output.Value!.Items.Select(port => port.Name.Value), Is.EqualTo(new[] { "Image", "State 2" }));
+    }
+
+    [Test]
+    public void A_port_of_a_layer_input_comes_and_goes()
+    {
+        (Scene scene, GraphModel graph) = CreateGraphScene();
+        var layer = new LayerInputNode();
+        var target = new RandomSingleNode();
+        graph.Nodes.Add(layer);
+        graph.Nodes.Add(target);
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        JsonObject before = CoreSerializer.SerializeToJsonObject(graph);
+        Assert.That(layer.AddNodePort(target.Items.OfType<IInputPort>().First(), out Connection? link), Is.True);
+        layer.Items.Single().Property!.SetValue(5f);
+        JsonObject added = CoreSerializer.SerializeToJsonObject(graph);
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        graph.Disconnect(link!);
+        layer.Items.Clear();
+        AssertGraph(scene, before, "removed by hand");
+        using var session = new AgentToolkitTestSession(scene);
+
+        Reload(session, scene, _ => { });
+        AssertGraph(scene, added, "reload");
+        Apply(session, scene, document => FindObject(document, layer.Id.Value)["Items"]!.AsArray().Clear());
+        AssertGraph(scene, before, "removed by an agent");
     }
 
     // #6720: a value written to a loop that keeps its ports goes into the port that its entry names, by Id and Name, by Id,
@@ -439,14 +486,10 @@ public sealed class NodeGraphApplyTests
             foreach (INodeMember port in named)
             {
                 bool valued = port.Name.Value != "Image";
-                // A patch by Id that writes no value leaves the document as it is. A patch inserts an entry without an Id,
-                // which is refused for its Setter unless a new loop has a port of its name and $type (#6736).
-                if (way == "patch" && (form.StartsWith("Id")
-                        ? !valued
-                        : form == "Name and $type" && (port.Name.Value == "Gain" || (replay && port == led))))
-                    continue;
+                // A patch by Id that writes no value leaves the document as it is.
+                if (way == "patch" && form.StartsWith("Id") && !valued) continue;
                 // A patch that names the input led out by its name, and in a Repeat by its $type, names the loop's own.
-                INodeMember target = way == "patch" && !form.StartsWith("Id") && port == led ? own : port;
+                INodeMember target = way == "patch" && port == led && (form == "Name" || (form == "Name and $type" && !replay)) ? own : port;
                 string stage = $"by {form}, port {Array.IndexOf(named, port)}, {port.Name.Value}";
                 var entry = new JsonObject();
                 if (form.StartsWith("Id")) entry["Id"] = port.Id.Value.ToString();
@@ -592,6 +635,158 @@ public sealed class NodeGraphApplyTests
             CoreSerializer.SerializeToJsonObject(graph), "reopened");
     }
 
+    // #6735: a port that is taken out of the boundary of a group, inside alone or outside as well, goes with its links, and the
+    // others keep their Ids, values and links. It comes back with an undo.
+    [Test]
+    public void A_removed_port_of_a_group_is_gone_inside_and_outside(
+        [Values(typeof(GroupNode), typeof(ShaderRepeatNode), typeof(ShaderReplayNode))] Type type, [Values] bool output,
+        [Values("desired", "patch", "reload")] string way)
+    {
+        // An agent can name the port on the outside as well.
+        bool alsoOutside = way == "reload" || output == (way == "patch");
+        (Scene scene, GroupNode group) = CreateGroupScene(type);
+        using var session = new AgentToolkitTestSession(scene);
+        GraphNode boundary = output ? group.Group.Value.Output.Value! : group.Group.Value.Input.Value!;
+        INodeMember inside = boundary.Items.Single(port => port.Name.Value == "B"), outside = Port(group, "B", output);
+        // The way out of a state goes with the state.
+        GraphNode? otherBoundary = group is not ShaderLoopNode ? null : output ? group.Group.Value.Input.Value : group.Group.Value.Output.Value;
+        INodeMember? partner = otherBoundary?.Items.Single(port => port.Name.Value == "B");
+        JsonObject before = CoreSerializer.SerializeToJsonObject(GraphOf(scene));
+        JsonObject expected = JsonNode.Parse(before.ToJsonString())!.AsObject();
+        RemovePort(expected, removesLinks: true);
+
+        void RemovePort(JsonObject document, bool removesLinks)
+        {
+            RemoveById(FindObject(document, boundary.Id.Value)["Items"]!.AsArray(), inside.Id.Value);
+            if (!removesLinks && !alsoOutside) return;
+            RemoveById(FindObject(document, group.Id.Value)["Items"]!.AsArray(), outside.Id.Value);
+            if (!removesLinks) return;
+            RemoveLinks(document, inside.Id.Value);
+            RemoveLinks(document, outside.Id.Value);
+            if (partner is null) return;
+            INodeMember outerPartner = Port(group, "B", !output);
+            RemoveById(FindObject(document, otherBoundary!.Id.Value)["Items"]!.AsArray(), partner.Id.Value);
+            RemoveById(FindObject(document, group.Id.Value)["Items"]!.AsArray(), outerPartner.Id.Value);
+            RemoveLinks(document, partner.Id.Value);
+            RemoveLinks(document, outerPartner.Id.Value);
+        }
+
+        if (way == "patch")
+        {
+            JsonObject Deleted(INodeMember port) => new() { ["Id"] = port.Id.Value.ToString(), ["$delete"] = true };
+            var node = new JsonObject
+            {
+                ["Id"] = group.Id.Value.ToString(),
+                ["node-tree"] = new JsonObject
+                {
+                    ["Nodes"] = new JsonArray(new JsonObject { ["Id"] = boundary.Id.Value.ToString(), ["Items"] = new JsonArray(Deleted(inside)) }),
+                },
+            };
+            if (alsoOutside) node["Items"] = new JsonArray(Deleted(outside));
+            ApplyPatch(session, GraphPatch(scene, node));
+        }
+        else if (way == "desired")
+        {
+            Apply(session, scene, document => RemovePort(document, removesLinks: false));
+        }
+        else
+        {
+            // Another copy of Beutl saves neither the port nor its links.
+            Reload(session, scene, file => RemovePort(file, removesLinks: true));
+        }
+
+        AssertGraph(scene, expected, way);
+        Assert.That(session.History.Undo(), Is.True);
+        // The next evaluation says again that the links that came back are connected.
+        foreach (Connection link in GraphOf(scene).EnumerateGraphs().SelectMany(graph => graph.AllConnections))
+            link.Status.Value = ConnectionStatus.Connected;
+        AssertGraph(scene, before, "undo");
+        Assert.That(session.History.Redo(), Is.True);
+        AssertGraph(scene, expected, "redo");
+    }
+
+    [Test]
+    public void A_link_that_moves_off_a_removed_port_stays()
+    {
+        (Scene scene, GroupNode group) = CreateGroupScene(typeof(GroupNode));
+        using var session = new AgentToolkitTestSession(scene);
+        INodeMember removed = Port(group, "B", output: true), kept = Port(group, "C", output: true);
+        GraphNode boundary = group.Group.Value.Output.Value!;
+        Connection link = ((IOutputPort)removed).Connections.Single().Value!;
+        string id = link.Id.Value.ToString();
+        INodeMember target = (INodeMember)link.Input.Value.Value!;
+
+        Apply(session, scene, document =>
+        {
+            RemoveById(FindObject(document, boundary.Id.Value)["Items"]!.AsArray(), boundary.Items.Single(port => port.Name.Value == "B").Id.Value);
+            FindObject(document, link.Id.Value)["Output"] = kept.Id.Value.ToString();
+            FindObject(document, kept.Id.Value)["Connections"]!.AsArray().Add(id);
+        });
+
+        Assert.That(group.Items, Does.Not.Contain(removed));
+        Assert.That(((IInputPort)target).Connection.Value.Value?.Output.Value.Value, Is.SameAs(kept));
+        Assert.That(((IOutputPort)kept).Connections, Has.Count.EqualTo(2));
+        AssertLinks(GraphOf(scene), "moved");
+    }
+
+    // #6736: another copy of Beutl adds a port to the boundary of a group, with a value or an animation, and this one reads the file.
+    [Test]
+    public void A_reload_brings_a_new_port_of_a_group(
+        [Values(typeof(GroupNode), typeof(ShaderRepeatNode), typeof(ShaderReplayNode))] Type type, [Values] bool output, [Values] bool animated)
+    {
+        (Scene scene, GroupNode group) = CreateGroupScene(type);
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject before = CoreSerializer.SerializeToJsonObject(GraphOf(scene));
+        // As the other copy has it.
+        var other = (GraphModel)CoreSerializer.DeserializeFromJsonObject(JsonNode.Parse(before.ToJsonString())!.AsObject(), typeof(GraphModel));
+        var otherGroup = (GroupNode)other.Nodes.Single(node => node.Id.Value == group.Id.Value);
+        INodeMember added = output
+            ? new GroupOutput.GroupOutputPort<float> { Name = { Value = "D" } }
+            : new GroupInput.GroupInputPort<float> { Name = { Value = "D" } };
+        // An undo puts a port back between others.
+        (output ? (GraphNode)otherGroup.Group.Value.Output.Value! : otherGroup.Group.Value.Input.Value!).Items.Insert(1, added);
+        if (!output)
+        {
+            NodePropertyAdapter<float> value = ((DefaultInputPort<float>)Port(otherGroup, "D")).GetProperty()!;
+            value.SetValue(43);
+            if (animated)
+            {
+                value.Animation = new KeyFrameAnimation<float> { KeyFrames = { new KeyFrame<float> { Value = { Value = 12 }, KeyTime = { Value = default } } } };
+            }
+        }
+
+        JsonObject expected = CoreSerializer.SerializeToJsonObject(other);
+        Reload(session, scene, file => FindObject(file, other.Id.Value).ReplaceWith(expected.DeepClone()));
+
+        AssertGraph(scene, expected, "reload");
+        Assert.That(session.History.Undo(), Is.True);
+        AssertGraph(scene, before, "undo");
+    }
+
+    [Test]
+    public void Duplicate_object_copies_a_group_with_ports(
+        [Values(typeof(GroupNode), typeof(ShaderRepeatNode), typeof(ShaderReplayNode))] Type type)
+    {
+        (Scene scene, _) = CreateGroupScene(type);
+        var drawable = (NodeGraphDrawable)GraphOf(scene).HierarchicalParent!;
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<DuplicateObjectResponse> result = session.CreateEditTools().DuplicateObject(drawable.Id.Value.ToString());
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        var copy = (NodeGraphDrawable)scene.Children.Single().Objects.Single(item => item.Id.Value.ToString() == result.Value!.ObjectId);
+        JsonObject original = CoreSerializer.SerializeToJsonObject(drawable.Model.Value!), copied = CoreSerializer.SerializeToJsonObject(copy.Model.Value!);
+        Assert.That(Values(copied), Is.EqualTo(Values(original)));
+        AssertLinks(copy.Model.Value!, "duplicate");
+
+        static string[] Values(JsonNode? node) => node switch
+        {
+            JsonObject obj => [.. obj.SelectMany(member => member.Key is "Setter" or "Name" ? [$"{member.Key}={member.Value?.ToJsonString()}"] : Values(member.Value))],
+            JsonArray array => [.. array.SelectMany(Values)],
+            _ => [],
+        };
+    }
+
     // A scene with an empty node graph in its element, hung from an application as in the editor: a group node follows a
     // replaced boundary node only then.
     private static (Scene Scene, GraphModel Graph) CreateGraphScene()
@@ -642,6 +837,79 @@ public sealed class NodeGraphApplyTests
             var animation = new KeyFrameAnimation<T>();
             animation.KeyFrames.Add(new KeyFrame<T> { Value = { Value = value }, KeyTime = { Value = default } });
             port.GetProperty()!.Animation = animation;
+        }
+    }
+
+    // A group with the inputs and the outputs A, B and C, each with a link inside and outside. The inputs hold 40, 41 and 42.
+    private static (Scene Scene, GroupNode Group) CreateGroupScene(Type type)
+    {
+        (Scene scene, GraphModel graph) = CreateGraphScene();
+        var group = (GroupNode)Activator.CreateInstance(type)!;
+        graph.Nodes.Add(group);
+        GraphGroup inner = group.Group.Value;
+        if (inner.Input.Value is null) inner.Nodes.Add(new GroupInput());
+        if (inner.Output.Value is null) inner.Nodes.Add(new GroupOutput());
+        int value = 40;
+        foreach (string name in (string[])["A", "B", "C"])
+        {
+            var input = new GroupInput.GroupInputPort<float> { Name = { Value = name } };
+            var output = new GroupOutput.GroupOutputPort<float> { Name = { Value = name } };
+            inner.Input.Value!.Items.Add(input);
+            inner.Output.Value!.Items.Add(output);
+            inner.Connect(output, input);
+            input.Name.Value = output.Name.Value = name;
+            ((DefaultInputPort<float>)Port(group, name)).GetProperty()!.SetValue(value++);
+            var source = new RandomSingleNode();
+            var target = new RandomSingleNode();
+            graph.Nodes.Add(source);
+            graph.Nodes.Add(target);
+            graph.Connect((IInputPort)Port(group, name), source.Value);
+            graph.Connect(target.Items.OfType<IInputPort>().First(), (IOutputPort)Port(group, name, output: true));
+        }
+
+        CoreSerializer.StoreToUri(scene, scene.Uri!);
+        return (scene, group);
+    }
+
+    // Takes the links of a port out of a document, with what the ports at their other ends say of them.
+    private static void RemoveLinks(JsonNode? node, Guid port)
+    {
+        JsonObject document = node!.AsObject();
+        while (FindLink(document) is { } link)
+        {
+            string id = link["Id"]!.GetValue<string>();
+            ((JsonArray)link.Parent!).Remove(link);
+            Forget(document, id);
+        }
+
+        JsonObject? FindLink(JsonNode? within) => within switch
+        {
+            JsonObject obj when obj[nameof(GraphModel.AllConnections)] is JsonArray links
+                                && links.OfType<JsonObject>().FirstOrDefault(link => link["Input"]?.ToString() == port.ToString()
+                                                                                     || link["Output"]?.ToString() == port.ToString()) is { } found => found,
+            JsonObject obj => obj.Select(member => FindLink(member.Value)).FirstOrDefault(found => found is not null),
+            JsonArray array => array.Select(FindLink).FirstOrDefault(found => found is not null),
+            _ => null,
+        };
+
+        static void Forget(JsonNode? within, string id)
+        {
+            if (within is JsonObject obj)
+            {
+                foreach ((string key, JsonNode? member) in obj.ToArray())
+                {
+                    if (key == "Connection" && member?.ToString() == id) obj[key] = Guid.Empty.ToString();
+                    else Forget(member, id);
+                }
+            }
+            else if (within is JsonArray array)
+            {
+                foreach (JsonNode? item in array.ToArray())
+                {
+                    if (item is JsonValue && item.ToString() == id) array.Remove(item);
+                    else Forget(item, id);
+                }
+            }
         }
     }
 

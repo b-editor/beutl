@@ -23,6 +23,7 @@ public sealed class DecoderRegistry
     private IProxyResolver? _proxyResolver;
     private Html.IHtmlPageProvider? _htmlPages;
     private Mattes.IBackgroundMatteProvider? _backgroundMattes;
+    private Audio.VoiceIsolation.IVoiceIsolationProvider? _voiceIsolation;
 
     // Written from the UI thread (ProxyMediaServices construction / ReinitializeStore) and read
     // unsynchronized on background decode threads. Volatile access gives the store-root swap prompt
@@ -52,6 +53,13 @@ public sealed class DecoderRegistry
     {
         get => Volatile.Read(ref _backgroundMattes);
         set => Volatile.Write(ref _backgroundMattes, value);
+    }
+
+    // Isolates voices for the effect that reduces noise. Null where the host has no model for it; the effect then leaves the sound as it is.
+    internal Audio.VoiceIsolation.IVoiceIsolationProvider? VoiceIsolation
+    {
+        get => Volatile.Read(ref _voiceIsolation);
+        set => Volatile.Write(ref _voiceIsolation, value);
     }
 
     /// <summary>

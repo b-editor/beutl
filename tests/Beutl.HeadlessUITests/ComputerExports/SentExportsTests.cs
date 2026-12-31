@@ -48,6 +48,33 @@ public sealed class SentExportsTests
         Assert.That(File.ReadAllText(Path.Combine(Destination, names[2])), Is.EqualTo("0002.parts"));
     }
 
+    // What an agent asks for without consent to overwrite.
+    [AvaloniaTest]
+    [TestCase("clip.parts", "clip_0001.parts")]
+    [TestCase("clip.samples", "clip.samples")]
+    public async Task A_file_that_is_there_stays_when_nobody_allowed_to_replace_it(string requested, string existing)
+    {
+        await using AppWithComputers app = await AppWithComputers.StartAsync();
+        var encoder = new FrameEncoder { PartCount = 3 };
+        LinkedComputer studio = await app.AddAsync("Studio PC", encoder);
+        SentExportRequest request = await CreateRequestAsync(studio, encoder, requested);
+        Directory.CreateDirectory(Destination);
+        File.WriteAllText(Path.Combine(Destination, existing), "earlier");
+
+        SentExport export = app.Exports.Start(request with { KeepsExistingFiles = true });
+        SentExportException failure = (await Assert.CatchAsync<SentExportException>(() => export.Completion.WaitAsync(TestLimits.Hang)))!;
+
+        Assert.That(failure.Detail, Is.EqualTo(Path.Combine(Destination, existing)));
+        Assert.That(Directory.GetFiles(Destination).Select(path => $"{Path.GetFileName(path)}: {File.ReadAllText(path)}"), Is.EqualTo(new[] { $"{existing}: earlier" }));
+
+        // Where nothing is, the file gets its name, and nothing else stays there.
+        File.Delete(Path.Combine(Destination, existing));
+        SentExport again = app.Exports.Start(request with { Output = Guid.NewGuid(), KeepsExistingFiles = true });
+        (string file, _) = await again.Completion.WaitAsync(TestLimits.Hang);
+        Assert.That(File.Exists(file), Is.True);
+        Assert.That(Directory.GetFiles(Destination), Has.Length.EqualTo(again.FileCount).And.Length.EqualTo(requested == "clip.parts" ? 3 : 1));
+    }
+
     [AvaloniaTest]
     [TestCase("frame.parts", "_0", "frame_0.parts")]
     [TestCase("frame.parts", "-0001", "frame-0001.parts")]

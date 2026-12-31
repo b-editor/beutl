@@ -286,6 +286,12 @@
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>Анализ удаления фона для «{0}» и других не завершён. Он будет выполнен перед экспортом.</value>
   </data>
+  <data name="VoiceModelPending" xml:space="preserve">
+    <value>Модели для шумоподавления в «{0}» ещё нет. Она будет загружена перед экспортом.</value>
+  </data>
+  <data name="VoiceModelPendingMany" xml:space="preserve">
+    <value>Модели для шумоподавления в «{0}» и других ещё нет. Она будет загружена перед экспортом.</value>
+  </data>
   <data name="TimeWithAnalysis" xml:space="preserve">
     <value>{0} (анализ {1})</value>
   </data>

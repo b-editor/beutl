@@ -66,6 +66,7 @@ public static class AgentToolkitMcpServer
             .AddSingleton<SchemaGenerator>()
             .AddSingleton<IOutputOperationLeaseProvider>(StandaloneOutputOperationLeaseProvider.Instance)
             .AddSingleton<IExportObserver>(UnobservedExports.Instance)
+            .AddSingleton<IExportPresets>(new ProfileExportPresets(HomeLayout.GetPath(profileDirectory, HomeLayout.OutputPresets)))
             .AddAgentToolkitRendering()
             .AddSingleton<FileSessionSource>()
             .AddSingleton<IProjectSessionGateway, FileProjectSessionGateway>()
@@ -93,6 +94,7 @@ public static class AgentToolkitMcpServer
         services.AddSingleton<IExtensionCapabilitySource>(provider => provider.GetRequiredService<HeadlessExtensionTools>().Catalog);
         // open_project and the render tools name the installed package that holds the type of an object this host could not load.
         services.AddSingleton<IInstalledExtensionPackages>(provider => provider.GetRequiredService<HeadlessExtensionTools>());
+        services.AddSingleton<IExtensionEncoders>(provider => provider.GetRequiredService<HeadlessExtensionTools>());
         services.AddOptions<McpServerOptions>()
             .PostConfigure<HeadlessExtensionTools>((options, tools) => tools.Catalog.AddTo(options));
         return services;

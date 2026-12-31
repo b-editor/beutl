@@ -242,6 +242,33 @@
   <data name="NoiseReductionEffect" xml:space="preserve">
     <value>Rauschminderung</value>
   </data>
+  <data name="NoiseReductionEffect_Keep" xml:space="preserve">
+    <value>Behalten</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly" xml:space="preserve">
+    <value>Nur Stimme</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds" xml:space="preserve">
+    <value>Auch andere Klänge</value>
+  </data>
+  <data name="NoiseReductionKeep_VoiceOnly_Description" xml:space="preserve">
+    <value>Behält Stimmen und senkt alles andere ab. Auch Musik und Umgebungsgeräusche werden leiser.</value>
+  </data>
+  <data name="NoiseReductionKeep_OtherSounds_Description" xml:space="preserve">
+    <value>Senkt nur gleichmäßiges Rauschen ab. Musik und Umgebungsgeräusche bleiben erhalten.</value>
+  </data>
+  <data name="NoiseReductionEffect_VoiceReduction_Description" xml:space="preserve">
+    <value>Wie stark alles außer der Stimme gedämpft wird. 0 dB lässt das Audio unverändert; höhere Werte entfernen mehr Rauschen, können aber auch leise Teile der Stimme entfernen.</value>
+  </data>
+  <data name="NoiseReduction_DownloadStopped" xml:space="preserve">
+    <value>Download angehalten</value>
+  </data>
+  <data name="NoiseReduction_StopDownload" xml:space="preserve">
+    <value>Download anhalten</value>
+  </data>
+  <data name="NoiseReduction_VoiceUnavailable" xml:space="preserve">
+    <value>„{0}“ funktioniert auf diesem Computer nicht</value>
+  </data>
   <data name="NoiseReductionEffect_Reduction" xml:space="preserve">
     <value>Minderung (dB)</value>
   </data>
@@ -387,7 +414,7 @@
     <value>Ändert die Wiedergabegeschwindigkeit von Audio bei gleichbleibender Tonhöhe (Zeitdehnung, Geschwindigkeitsänderung, Tonhöhe beibehalten / time stretch, speed change, preserve pitch).</value>
   </data>
   <data name="NoiseReductionEffect_LibraryDescription" xml:space="preserve">
-    <value>Verringert gleichmäßiges Hintergrundrauschen wie Rauschen oder Brummen (Entrauschen, Rauschentfernung / denoise, noise removal).</value>
+    <value>Behält Stimmen und entfernt die Geräusche um sie herum oder verringert gleichmäßiges Rauschen und Brummen (Entrauschen, Rauschentfernung / denoise, noise removal, voice isolation).</value>
   </data>
   <data name="PitchShiftEffect_LibraryDescription" xml:space="preserve">
     <value>Hebt oder senkt die Tonhöhe von Audio in Halbtonschritten (Pitch-Shifter, Transponieren / pitch shifter, transpose).</value>

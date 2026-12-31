@@ -4,19 +4,15 @@ using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Logging;
+using Beutl.Models;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
 
 public sealed class OutputPresetService : IOutputPresetStore
 {
-    // The presets that earlier versions of Beutl made, beside those with a PresetKey. The purposes of the export panel and the
-    // color among its details say the same, so they are kept in the file for those versions and not offered.
-    private static readonly string[] s_formerDefaults = ["High Quality", "Medium Quality", "Low Quality", "HDR10 (PQ)", "HLG"];
-
     // The key that the export panel gives to every preset that it saves.
-    internal const string FileExtensionKey = "FileExtension";
-
+    internal const string FileExtensionKey = ExportPresetFormat.FileExtension;
 
     public static readonly OutputPresetService Instance = new();
     private readonly CoreList<OutputPresetItem> _items = [];
@@ -62,7 +58,7 @@ public sealed class OutputPresetService : IOutputPresetStore
 
     // Whether an earlier version of Beutl made the preset, and not the user, who may give the same names.
     internal static bool IsBuiltIn(OutputPresetItem item)
-        => item.PresetKey is not null || (s_formerDefaults.Contains(item.Name.Value) && !item.Json.ContainsKey(FileExtensionKey));
+        => ExportPresetFormat.IsBuiltIn(item.Name.Value, item.PresetKey, item.Json);
 
     // The ending of the files that the preset is for. One of an earlier version has it in the file that it was saved from.
     internal static string GetFileExtension(OutputPresetItem item)

@@ -2,6 +2,7 @@
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PathEditorTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Services;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Media;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
@@ -103,6 +104,7 @@ public sealed class PathFigureEditorViewModel : ValueEditorViewModel<PathFigure>
         if (Value.Value is { } group
             && Activator.CreateInstance(type) is PathSegment instance)
         {
+            PlacedSceneInputEdits.Prepare(this);
             group.Segments.Add(instance);
             Commit();
         }

@@ -200,14 +200,17 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
         }
     }
 
-    // Shows the analysis of backgrounds as a stage of its own, with what it has made of what it has to.
+    // Shows the analysis of backgrounds as a stage of its own, with what it has made of what it has to, and the download of what isolates
+    // voices, which has no frames, as another.
     private sealed class PreparationReports(OutputProgressTracker tracker) : IProgress<BackgroundMattePreparationProgress>
     {
         public void Report(BackgroundMattePreparationProgress value)
-            => tracker.Follow(new OutputProgress(
-                OutputStage.Analyzing,
-                value.WantedFrames > 0 ? (double)value.MadeFrames / value.WantedFrames : 0,
-                value.Remaining));
+            => tracker.Follow(value is { WantedFrames: 0, DownloadSize: > 0 and var size }
+                ? new OutputProgress(OutputStage.Downloading, Math.Clamp((double)value.DownloadedBytes / size, 0, 1))
+                : new OutputProgress(
+                    OutputStage.Analyzing,
+                    value.WantedFrames > 0 ? (double)value.MadeFrames / value.WantedFrames : 0,
+                    value.Remaining));
     }
 
     // It comes with every second of sound, which is many times in the time that a percent takes in a long scene.

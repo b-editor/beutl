@@ -595,7 +595,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // Says whether an edit is being previewed, at once and at each change. The edit is not committed yet when it ends.
     internal IObservable<bool> ObservePreviewing() => _isPreviewing;
 
-    private protected virtual void BeginPreview() => _isPreviewing.Value = true;
+    internal virtual void BeginPreview() => _isPreviewing.Value = true;
 
     // The keyframes the edit being made has added.
     internal AddedKeyFrames AddedKeyFrames { get; } = new();
