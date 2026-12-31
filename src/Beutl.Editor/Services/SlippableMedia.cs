@@ -94,18 +94,19 @@ internal static partial class SlippableMedia
         }
 
         public bool Fits(MediaTime length, MediaTime startDelta = default, MediaTime offsetDelta = default,
-            bool clampEnd = true, bool allowRecovery = false)
+            bool clampEnd = true, bool allowRecovery = false, bool forwardOnly = false)
         {
             if (!IsSupported) return false;
             MediaTime offset = InitialOffset + offsetDelta;
-            if (offset < MediaTime.Zero) return false;
+            // A split in a loop can leave the back piece an offset from before the file, which the loop wraps. No edit makes one.
+            if (offset < MediaTime.Zero && (offset < InitialOffset || !SampleMappings.All(m => m.LoopsThrough(MediaTime.Zero, length)))) return false;
             foreach (MediaTimeMapping sampleMapping in SampleMappings)
             {
-                if (sampleMapping.SampledRange(MediaTime.Zero, length, startDelta, length - Length, offset: offset) is not { } range) continue;
+                if (sampleMapping.SampledRange(MediaTime.Zero, length, startDelta, length - Length, offset: offset, forwardOnly: forwardOnly) is not { } range) continue;
                 if (allowRecovery)
                 {
                     MediaTimeMapping.Interval nominal = sampleMapping.SampledRange(MediaTime.Zero, length, startDelta,
-                        length - Length, conservative: false, offset: offset)!.Value;
+                        length - Length, conservative: false, offset: offset, forwardOnly: forwardOnly)!.Value;
                     MediaTimeMapping.Interval before = InitialWindow(sampleMapping, conservative: false);
                     MediaTime minimum = before.Min < MediaTime.Zero ? before.Min : MediaTime.Zero;
                     MediaTime? maximum = clampEnd ? Total : null;

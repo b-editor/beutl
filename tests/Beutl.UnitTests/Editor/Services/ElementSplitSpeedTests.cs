@@ -2965,6 +2965,40 @@ public sealed class ElementSplitSpeedTests
         }
     }
 
+    // #6322: the right edge follows the pointer up to the end of the file, and a loop has none.
+    [TestCase("offset -1", 15, 60.5)]
+    [TestCase("own start", 0, 60.5)]
+    [TestCase("loop, frame rate 4", 31, null)]
+    [TestCase("loop, offset -1", 45, null)]
+    [TestCase("loop, keyed speed", 0, null)]
+    public void TheLongestLengthEndsWithTheFile(string kind, int cutFrame, double? expected)
+    {
+        bool loops = kind.StartsWith("loop", StringComparison.Ordinal);
+        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(loops ? 10 : 60) }, IsLoop = { Value = loops } };
+        if (kind == "loop, keyed speed") video.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(false));
+        EngineObject[] objects = [video];
+        if (kind.Contains("offset")) objects = [video, new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(-1) } }];
+        if (kind.Contains("frame rate")) objects = [video, new DrawableTimeController { FrameRate = { Value = 4 } }];
+        if (kind == "own start") objects = [new DrawableGroup { Children = { video } }];
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), objects);
+        if (kind == "own start")
+        {
+            video.IsTimeAnchor.Value = true;
+            video.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(4));
+            video.OffsetPosition.Value = MediaTime.FromSeconds(1);
+        }
+
+        if (cutFrame > 0)
+        {
+            _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, new Rational(30)));
+            element = Back();
+        }
+
+        Assert.That(SlippableMedia.CreateResizeConstraints(element, _decoders).GetMaximumDuration()?.ToSeconds(),
+            expected is { } seconds ? Is.EqualTo(seconds).Within(1e-6) : Is.Null);
+        if (loops) Assert.That(new ElementSlipService(_harness.History, _decoders).Slip(_harness.Scene, [element], MediaTime.FromSeconds(0.5)), Is.True);
+    }
+
     // The source position, in seconds, that the clip playing at each of the times shows.
     private double[] ComposedPositions(MediaTime[] times)
     {

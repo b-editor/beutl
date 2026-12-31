@@ -33,7 +33,7 @@ internal static partial class SlippableMedia
             // A loop period can depend on the new element length. Validate each
             // requested duration even if it is below a previously valid maximum.
             bool Fits(MediaTime length) => FitsProvider(length, allowRecovery: true)
-                && targets.All(t => t.Fits(length, startDelta, allowRecovery: true));
+                && targets.All(t => t.Fits(length, startDelta, allowRecovery: true, forwardOnly: startDelta == MediaTime.Zero));
             MediaTime result = initialLength + ClampDelta(requestedLength - initialLength, d => Fits(initialLength + d));
             return HasMonotonicDuration ? result : SearchDurationPhases(result, requestedLength, startDelta, Fits);
         }
@@ -45,7 +45,7 @@ internal static partial class SlippableMedia
             if (providerDuration == null && targets.All(t => t.Total == null)) return null;
             MediaTime startDelta = (start ?? elementStart) - elementStart;
             bool Fits(MediaTime length) => FitsProvider(length, allowRecovery: false)
-                && targets.All(t => t.Fits(length, startDelta));
+                && targets.All(t => t.Fits(length, startDelta, forwardOnly: startDelta == MediaTime.Zero));
             // Zero length skips the controllers; a reversed clip can also reject 1 flick before longer lengths fit.
             if (!Fits(MediaTime.Zero) && !Fits(new MediaTime(1))) return MediaTime.Zero;
 
