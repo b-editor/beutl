@@ -10,7 +10,7 @@ namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.Echo), Description = nameof(GraphicsStrings.Echo_Description),
     ResourceType = typeof(GraphicsStrings))]
-public sealed partial class Echo : FilterEffect, IContinuedInput
+public sealed partial class Echo : FilterEffect, IUncutEndInput
 {
     public Echo()
     {

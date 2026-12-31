@@ -240,7 +240,7 @@ internal static partial class FormatManifest
                 if (instance is IContinuedInput effect)
                 {
                     effect.NotifySplitted(true, new MediaTime(1), new MediaTime(-1));
-                    effect.KeepUncutEnd(new MediaTime(1));
+                    if (effect is IUncutEndInput uncut) uncut.KeepUncutEnd(new MediaTime(1));
                 }
                 // Picked subjects are saved only once they are picked.
                 if (instance is BackgroundRemoval removal)

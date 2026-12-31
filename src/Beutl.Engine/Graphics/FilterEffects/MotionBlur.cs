@@ -15,7 +15,7 @@ namespace Beutl.Graphics.Effects;
 /// </summary>
 [Display(Name = nameof(GraphicsStrings.MotionBlur), Description = nameof(GraphicsStrings.MotionBlur_Description),
     ResourceType = typeof(GraphicsStrings))]
-public sealed partial class MotionBlur : FilterEffect, IContinuedInput
+public sealed partial class MotionBlur : FilterEffect, IUncutEndInput
 {
     public MotionBlur()
     {
