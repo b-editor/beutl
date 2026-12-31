@@ -26,7 +26,7 @@ internal sealed partial class ExportPanelViewModel
     private readonly Dictionary<ExportPurpose, double> _customLoudness = [];
     private readonly ExportLoudnessViewModel _loudness = new();
     private CancellationTokenSource? _measuring;
-    private (int Scene, TimeRange Range, AudioChannelLayout Layout)? _measured;
+    private (int Scene, TimeRange Range, AudioChannelLayout Layout, int SampleRate)? _measured;
     private MixLoudness? _mix;
     private bool _lacksMedia;
 
@@ -93,15 +93,20 @@ internal sealed partial class ExportPanelViewModel
             return;
         }
 
-        var wanted = (SceneVersion.Value, ExportRange.From(Scene, ExportedRange), audio.GetChannelLayout());
-        if (_measured == wanted) return;
+        var wanted = (SceneVersion.Value, ExportRange.From(Scene, ExportedRange), audio.GetChannelLayout(), audio.SampleRate.Value);
+        if (_measured == wanted)
+        {
+            // It was hidden while a file was missing.
+            ShowLoudness();
+            return;
+        }
 
         StopMeasuring();
         // An edit rarely changes much of it, so what was measured before it stays until then.
-        if (_measured is not { } before || before.Range != wanted.Item2 || before.Layout != wanted.Item3) _mix = null;
+        if (_measured is not { } before || (before with { Scene = wanted.Item1 }) != wanted) _mix = null;
         _measured = wanted;
         _measuring = new CancellationTokenSource();
-        Measuring = MeasureLoudnessAsync(wanted.Item2, audio.SampleRate.Value, wanted.Item3, _measuring.Token);
+        Measuring = MeasureLoudnessAsync(wanted.Item2, wanted.Item4, wanted.Item3, _measuring.Token);
     }
 
     private async Task MeasureLoudnessAsync(TimeRange range, int sampleRate, AudioChannelLayout layout, CancellationToken cancellationToken)

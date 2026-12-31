@@ -228,7 +228,7 @@ internal sealed class HostedExport : IRunningOutput
 
         string list = Path.Combine(_folder, ResultsFile);
         await File.WriteAllBytesAsync(
-            list, JsonSerializer.SerializeToUtf8Bytes(new RemoteComputerExportResults(results), RemoteJson.Options), cancellationToken).ConfigureAwait(false);
+            list, JsonSerializer.SerializeToUtf8Bytes(new RemoteComputerExportResults(results, export.WrittenLoudness), RemoteJson.Options), cancellationToken).ConfigureAwait(false);
         return LocateResults(await ContentHashes.ComputeAsync(list, cancellationToken).ConfigureAwait(false), results);
     }
 

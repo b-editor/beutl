@@ -326,6 +326,7 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             try
             {
                 _written = await export.Completion;
+                _writtenLoudness = export.Loudness;
             }
             finally
             {

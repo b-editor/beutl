@@ -3698,6 +3698,14 @@
               "content"
             ]
           }
+        },
+        "loudness": {
+          "description": "How loud the sound came out in LUFS, when the job asked for a loudness.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [

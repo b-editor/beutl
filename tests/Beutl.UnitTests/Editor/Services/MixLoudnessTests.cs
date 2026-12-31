@@ -15,6 +15,7 @@ public sealed class MixLoudnessTests
     [TestCase(0.9, 1.8, -14, -1)]
     [TestCase(0.9, 1.8, -9, -1)]
     [TestCase(0.1, 0.1, -20, -1)]
+    [TestCase(5, 5, -14, -1)]
     public void The_target_is_reached_and_no_peak_is_above_the_limit(double voice, double claps, double lufs, double limit)
     {
         using AudioBuffer mix = Mix(voice, claps);

@@ -27,7 +27,7 @@ internal readonly record struct LoudnessTarget(double Lufs, double PeakLimitDb =
 internal readonly record struct LoudnessPlan(double GainDb, double PeakLimitDb, double Lufs, double LimitedDb);
 
 // How loud the mix of a scene is, as MixLoudnessMeter has measured it.
-internal sealed class MixLoudness(double? lufs, double peakDb, double leastDriveDb, double driveStepDb, IReadOnlyList<double?> driven)
+internal sealed class MixLoudness(double? lufs, double? unlimited, double peakDb, double leastDriveDb, double driveStepDb, IReadOnlyList<double?> driven)
 {
     // More would only bring up the noise of something that is hardly there.
     private const double MostGainDb = 30;
@@ -57,11 +57,11 @@ internal sealed class MixLoudness(double? lufs, double peakDb, double leastDrive
     }
 
     // The loudness of the mix with all of its peaks. It is taken from the highest drive that held nothing back, where a quiet mix is
-    // loud enough for the gate, or from the first one for a mix that is far above full scale.
+    // loud enough for the gate. A mix that is so far above full scale that all of them did is loud enough by itself.
     private double? GetPlain()
     {
-        int index = Math.Clamp((int)Math.Floor((-peakDb - leastDriveDb) / driveStepDb), 0, driven.Count - 1);
-        return driven[index] - DriveAt(index);
+        int index = Math.Min((int)Math.Floor((-peakDb - leastDriveDb) / driveStepDb), driven.Count - 1);
+        return index < 0 ? unlimited : driven[index] - DriveAt(index);
     }
 
     private double DriveAt(int index) => leastDriveDb + (index * driveStepDb);
@@ -100,6 +100,7 @@ internal sealed class MixLoudnessMeter
     private readonly AudioChannelLayout _layout;
     private readonly int _sampleRate;
     private readonly KWeightedEnergy _energy;
+    private readonly LoudnessBlocks _unlimited;
     private readonly KWeightedEnergy _exportedEnergy;
     private readonly LoudnessBlocks _exported;
     private readonly MixPeaks _peaks;
@@ -116,6 +117,7 @@ internal sealed class MixLoudnessMeter
     {
         (_sampleRate, _layout) = (sampleRate, layout);
         _energy = new KWeightedEnergy(sampleRate, layout);
+        _unlimited = new LoudnessBlocks(sampleRate);
         _exportedEnergy = new KWeightedEnergy(sampleRate, layout);
         _exported = new LoudnessBlocks(sampleRate);
         _peaks = new MixPeaks(layout.ChannelCount);
@@ -132,6 +134,7 @@ internal sealed class MixLoudnessMeter
     public void Append(AudioBuffer mix, int count)
     {
         ReadOnlySpan<double> energy = _energy.Measure(mix, count);
+        _unlimited.Append(energy);
         ReadOnlySpan<float> peaks = _peaks.Measure(mix, count);
         for (int i = 0; i < count; i++)
         {
@@ -156,7 +159,7 @@ internal sealed class MixLoudnessMeter
         // The limiters still hold the last blocks.
         for (int i = 0; i < _pending.Length; i++) FinishBlock();
         return new MixLoudness(
-            _exported.Integrate(), 20 * Math.Log10(Math.Max(_peak, 1e-6f)), LeastDriveDb, DriveStepDb,
+            _exported.Integrate(), _unlimited.Integrate(), 20 * Math.Log10(Math.Max(_peak, 1e-6f)), LeastDriveDb, DriveStepDb,
             [.. _drives.Select(drive => drive.Loudness.Integrate())]);
     }
 

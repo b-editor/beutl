@@ -94,6 +94,7 @@ internal sealed class SentExport : IRunningOutput
 
     private void Complete(OutputResult result)
     {
+        Loudness = result.Loudness;
         if (result.File is { } file) _completion.TrySetResult((file, result.Bytes));
         else _completion.TrySetException(new SentExportException(result.Error ?? ExportStrings.Failed, result.Detail));
     }
@@ -114,6 +115,9 @@ internal sealed class SentExport : IRunningOutput
 
     // The first file, and the size of all of them. Canceled when it is stopped, and when Beutl closes.
     public Task<(string File, long Bytes)> Completion => _completion.Task;
+
+    // How loud the sound came out, once it is completed, when a loudness was asked for.
+    public double? Loudness { get; private set; }
 
     // Nobody wants it any more.
     public bool WasStopped => _stop.IsCancellationRequested || Info.IsStopped;
@@ -165,7 +169,7 @@ internal sealed class SentExport : IRunningOutput
         {
             if (_request is not null) await SendAsync(_request).ConfigureAwait(false);
             (string file, long bytes) = await ReceiveAsync(await FollowAsync().ConfigureAwait(false)).ConfigureAwait(false);
-            End(new OutputResult(OutputEnd.Finished, DateTimeOffset.Now, GetTime(), file, bytes));
+            End(new OutputResult(OutputEnd.Finished, DateTimeOffset.Now, GetTime(), file, bytes) { Loudness = Loudness });
             _completion.TrySetResult((file, bytes));
         }
         // The next start goes on with it.
@@ -356,6 +360,8 @@ internal sealed class SentExport : IRunningOutput
         RemoteComputerExportResults? results = JsonSerializer.Deserialize<RemoteComputerExportResults>(File.ReadAllBytes(list), RemoteJson.Options);
         if (results is not { Files: { Count: > 0 } files } || files.Any(file => !file.Content.IsValid))
             throw new InvalidDataException("The other computer names no files.");
+
+        Loudness = results.Loudness;
 
         string[]? names = SequenceNames(files);
         using StagedOutputFile? staged = names is null ? null : Stage();

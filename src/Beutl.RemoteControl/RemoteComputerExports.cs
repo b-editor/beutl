@@ -221,4 +221,5 @@ public sealed record RemoteComputerExport(
 // Not a message either: an export can write thousands of pictures.
 [Description("What came of an export.")]
 public sealed record RemoteComputerExportResults(
-    [property: Description("The files that it wrote. The first one is the one that was asked for.")] IReadOnlyList<RemoteComputerExportFile> Files);
+    [property: Description("The files that it wrote. The first one is the one that was asked for.")] IReadOnlyList<RemoteComputerExportFile> Files,
+    [property: Description("How loud the sound came out in LUFS, when the job asked for a loudness.")] double? Loudness = null);
