@@ -303,7 +303,9 @@ internal sealed partial class ProjectSynchronizer : IAsyncDisposable
         Change(entry, project => project.Commit == commit ? project : project with { Commit = commit });
         Change(entry, project => project.Foreign.Count == reading.Foreign.Count ? project : project with { Foreign = reading.Foreign });
         IReadOnlyDictionary<Guid, SyncedThread> threads = await LookAtThreadsAsync(entry.Info, cancellationToken).ConfigureAwait(false);
+        bool isAnyThreadOther = !AreSameThreads(entry.Info.Threads, threads);
         Change(entry, project => AreSameThreads(project.Threads, threads) ? project : project with { Threads = threads });
+        if (isAnyThreadOther) WakeForMissed(entry);
         Change(entry, project => reading.Contents == project.Read
             ? HaveSameSources(project.Sources, reading.Sources) ? project : project with { Sources = reading.Sources }
             : project with

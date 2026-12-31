@@ -52,7 +52,8 @@ public sealed record RemoteComputerProjectState(
     [property: Description("How many bytes of its files the copy still lacks; absent when it has them all.")] long? Missing = null,
     [property: Description("Why the copy does not get what the other computer has; absent while nothing is in the way. The computer tries again by itself.")] RemoteComputerProjectProblem? Problem = null,
     [property: Description("The Git commit that the version history of the copy ends with; absent when it has no history.")] string? Commit = null,
-    [property: Description("Stands for all threads of the project and what is in them. Two copies with the same one have the same threads.")] string? Threads = null);
+    [property: Description("Stands for all threads of the project and what is in them. Two copies with the same one have the same threads.")] string? Threads = null,
+    [property: Description("A number that is higher each time the copy has got files that were sent with messages; absent before the first time. A computer that did not get such a file from here asks again once the number is another one.")] long? MessageFilesStamp = null);
 
 [Description("The parameters and the result of computers/projects/exchange.")]
 public sealed record RemoteComputerProjectNews(
@@ -144,7 +145,7 @@ public sealed record RemoteComputerProjectThread(
     [property: Description("The copy that has changed the thread last. Changes has what other copies know besides, so it does not tell.")] string Owner,
     [property: Description("What the list of threads shows and how the agent is set, as Beutl keeps it. Absent when the client has the same.")] JsonElement? Details = null,
     [property: Description("The transcript: a line of JSON for each event. A file that was sent with a message is named by \"beutl-sync:\", the SHA-256 of its contents and its extension, and one in the folder of the project by \"beutl-sync:project/\" and its path. Absent when the client has the same.")] string? Transcript = null,
-    [property: Description("The contents of the files that were sent with messages.")] IReadOnlyList<RemoteContent>? Files = null);
+    [property: Description("The contents of the files that were sent with messages, also of those that the host does not have yet and therefore does not offer.")] IReadOnlyList<RemoteContent>? Files = null);
 
 [Description("A font that is installed on a computer.")]
 public sealed record RemoteComputerProjectFont(

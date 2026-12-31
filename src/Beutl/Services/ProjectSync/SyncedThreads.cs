@@ -20,8 +20,8 @@ internal sealed record SyncedThread(string Origin, string Owner, IReadOnlyDictio
 internal sealed record SharedThread(SyncedThread State, AgentThreadMetadata? Details = null, string? Transcript = null);
 
 // What becomes of a thread here. Thread is what it is from now on, and IsOwn says that this computer has its conversation already, under the
-// ID Former. Otherwise it comes from the other computer.
-internal sealed record ThreadChange(Guid Id, SharedThread Thread, bool IsOwn = false, Guid? Former = null);
+// ID Former. Otherwise it comes from the other computer. From is the thread that a new one has been split from.
+internal sealed record ThreadChange(Guid Id, SharedThread Thread, bool IsOwn = false, Guid? Former = null, Guid? From = null);
 
 // Makes the threads of two copies of a project the same. Both computers do that at the same time, and have to come to the same threads.
 internal static class ThreadMerge
@@ -100,7 +100,7 @@ internal static class ThreadMerge
                 goes.Details with { Id = other, Title = title.Any(IsWide) ? $"{title}（{computer}）" : $"{title} ({computer})", HasAutomaticTitle = false, HasPlaceholderTitle = false },
                 AgentSharedTranscript.Reassign(goes.Transcript!, id, other));
             // What is still under the ID is read before it changes.
-            if (!here.ContainsKey(other) && !there.ContainsKey(other)) changes.Add(new ThreadChange(other, moved, IsOwn: !isMine, Former: isMine ? null : id));
+            if (!here.ContainsKey(other) && !there.ContainsKey(other)) changes.Add(new ThreadChange(other, moved, IsOwn: !isMine, Former: isMine ? null : id, From: id));
             changes.Add(isMine ? new ThreadChange(id, new SharedThread(mine.State with { Changes = merged }), IsOwn: true) : new ThreadChange(id, With(theirs, merged)));
         }
     }
