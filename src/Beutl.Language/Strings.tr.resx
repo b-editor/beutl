@@ -107,8 +107,8 @@
   <data name="CollectIntoScene_Locked" xml:space="preserve">
     <value>Kilitli {0} öğe olduğu gibi bırakıldı</value>
   </data>
-  <data name="CollectIntoScene_Backdrop" xml:space="preserve">
-    <value>Artık alttaki görüntüyle karışmıyor</value>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>Diğer öğelerle artık karışmadığı için görünümü değişti</value>
   </data>
   <data name="CollectIntoScene_Failed" xml:space="preserve">
     <value>Öğeler bir sahnede birleştirilemedi</value>

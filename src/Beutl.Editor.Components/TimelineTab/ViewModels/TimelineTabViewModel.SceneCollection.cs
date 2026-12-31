@@ -41,7 +41,7 @@ public sealed partial class TimelineTabViewModel
         SelectAndSettle([collected.Placed[0]]);
         string? caution = collected switch
         {
-            { HasLostBackdrop: true } => Strings.CollectIntoScene_Backdrop,
+            { LooksDifferent: true } => Strings.CollectIntoScene_LooksDifferent,
             { Crossed.Name.Value: var name and not null } => Format(
                 Strings.CollectIntoScene_OrderChanged, string.IsNullOrWhiteSpace(name) ? Strings.Element : name),
             { Locked: > 0 } => Format(Strings.CollectIntoScene_Locked, collected.Locked),

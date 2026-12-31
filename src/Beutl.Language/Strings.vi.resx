@@ -107,8 +107,8 @@
   <data name="CollectIntoScene_Locked" xml:space="preserve">
     <value>{0} phần tử bị khóa được giữ nguyên</value>
   </data>
-  <data name="CollectIntoScene_Backdrop" xml:space="preserve">
-    <value>Không còn hòa trộn với hình bên dưới</value>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>Hình ảnh đã thay đổi vì không còn hòa trộn với các phần tử khác</value>
   </data>
   <data name="CollectIntoScene_Failed" xml:space="preserve">
     <value>Không thể gộp các phần tử thành cảnh</value>

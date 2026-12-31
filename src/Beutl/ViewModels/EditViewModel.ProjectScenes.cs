@@ -1,5 +1,6 @@
 ﻿using Beutl.Editor;
 using Beutl.Editor.Services;
+using Beutl.Engine.Expressions;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -48,10 +49,17 @@ public partial class EditViewModel : IProjectScenes
     // Its files go too, as those of a deleted element do.
     void IProjectScenes.Remove(Scene scene)
     {
+        // It has been placed in another scene since.
+        if (Project.Items.OfType<Scene>().Any(other => other != scene && Shows(other, scene))) return;
+
         using IDisposable open = ReserveProjectFiles();
         ProjectPersistence.RemoveItemAndPersist(Project, scene);
         DeleteFiles(scene);
     }
+
+    private static bool Shows(Scene scene, Scene shown)
+        => ChildObjects.Walk(scene.Children, static obj => obj is Scene).OfType<CoreObject>().SelectMany(static obj => obj.Properties)
+            .OfType<IExpressionProperty<Scene?>>().Any(property => property.Expression is IReferenceExpression reference && reference.ObjectId == shown.Id.Value);
 
     private static void DeleteFiles(Scene scene)
     {

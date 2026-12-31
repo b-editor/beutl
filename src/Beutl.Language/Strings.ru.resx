@@ -107,8 +107,8 @@
   <data name="CollectIntoScene_Locked" xml:space="preserve">
     <value>Заблокированные оставлены как есть: {0}</value>
   </data>
-  <data name="CollectIntoScene_Backdrop" xml:space="preserve">
-    <value>Больше не смешивается с изображением ниже</value>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>Вид изменился: больше не смешивается с другими элементами</value>
   </data>
   <data name="CollectIntoScene_Failed" xml:space="preserve">
     <value>Не удалось объединить элементы в сцену</value>

@@ -283,11 +283,14 @@ internal static class SceneInputOperations
             if (property.GetPropertyAnimation() is not null)
                 property.SetPropertyAnimation(null);
 
-            s_setReference.MakeGenericMethod(property.ValueType)
-                .Invoke(null, BindingFlags.DoNotWrapExceptions, null,
-                    [property, holderId, valueProperties[i].Name], null);
+            Follow(property, holderId, valueProperties[i].Name);
         }
     }
+
+    // Lets property show that property of an object, in place of the link it has.
+    internal static void Follow(IProperty property, Guid objectId, string propertyName)
+        => s_setReference.MakeGenericMethod(property.ValueType)
+            .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [property, objectId, propertyName], null);
 
     // Gives the properties what they show, and their own keyframes again, in place of the link. A link that leads nowhere
     // leaves the values they had below it.
@@ -320,9 +323,15 @@ internal static class SceneInputOperations
             TakeValue(from, to, context, key => clock.FromScene(key) - start, usesOwnClock: true);
     }
 
-    // Gives property what value has at time, and its keyframes, in place of its link.
+    // Gives property what value has at time, and its keyframes, or its link, in place of its own link.
     internal static void Replace(IExpressionProperty property, IProperty value, MediaTime time)
     {
+        if (PropertyLinks.TryGetLink(value, out Guid id, out string? name))
+        {
+            Follow(property, id, name);
+            return;
+        }
+
         property.Expression = null;
         TakeValue(value, property, time);
     }

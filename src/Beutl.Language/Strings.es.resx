@@ -107,8 +107,8 @@
   <data name="CollectIntoScene_Locked" xml:space="preserve">
     <value>{0} bloqueados, sin cambios</value>
   </data>
-  <data name="CollectIntoScene_Backdrop" xml:space="preserve">
-    <value>Ya no se mezcla con la imagen de abajo</value>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>Se ve distinto, porque ya no se mezcla con los demás elementos</value>
   </data>
   <data name="CollectIntoScene_Failed" xml:space="preserve">
     <value>No se pudieron combinar los elementos en una escena</value>

@@ -107,8 +107,8 @@
   <data name="CollectIntoScene_Locked" xml:space="preserve">
     <value>잠긴 {0}개는 그대로 두었습니다</value>
   </data>
-  <data name="CollectIntoScene_Backdrop" xml:space="preserve">
-    <value>아래 영상과 합성되지 않아 모양이 바뀌었습니다</value>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>다른 요소와 합성되지 않아 모양이 바뀌었습니다</value>
   </data>
   <data name="CollectIntoScene_Failed" xml:space="preserve">
     <value>장면으로 묶지 못했습니다</value>

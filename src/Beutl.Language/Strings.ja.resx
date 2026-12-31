@@ -231,8 +231,8 @@
   <data name="CollectIntoScene_Locked" xml:space="preserve">
     <value>ロックした{0}個は、そのまま残しました</value>
   </data>
-  <data name="CollectIntoScene_Backdrop" xml:space="preserve">
-    <value>下の映像と合成されなくなり、見た目が変わりました</value>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>ほかの要素と合成されなくなり、見た目が変わりました</value>
   </data>
   <data name="CollectIntoScene_Failed" xml:space="preserve">
     <value>シーンにまとめられませんでした</value>

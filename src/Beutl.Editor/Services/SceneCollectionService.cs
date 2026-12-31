@@ -24,8 +24,8 @@ internal sealed record SceneCollection(Scene Scene, IReadOnlyList<Element> Place
 
     public int Locked { get; init; }
 
-    // Whether something of it was drawn together with the picture below, which it cannot reach any more.
-    public bool HasLostBackdrop { get; init; }
+    // Whether something of it was drawn together with an element that stayed outside, such as the picture below or a matte.
+    public bool LooksDifferent { get; init; }
 }
 
 // HasLostSettings says whether the scene was placed with settings that its elements did not take over, such as a position.
@@ -38,7 +38,7 @@ internal sealed class SceneCollectionService(
     private const int MaxNameLength = 40;
 
     public static bool CanCollect(Scene scene, IReadOnlyCollection<Element> elements)
-        => scene.Uri is not null && elements.Count(element => !scene.IsElementLocked(element)) > 1;
+        => scene.Uri is not null && elements.Count(element => !scene.IsElementLocked(element) && element.Objects.Count > 0) > 1;
 
     // The scene has the frame of this one, so that nothing in it moves, and lasts from the first of the elements to the last. It goes on the
     // first of their rows, or in front of what lies between them.
@@ -50,9 +50,11 @@ internal sealed class SceneCollectionService(
         Element[] pictures = [.. moving.Where(static element => element.Objects.Any(static obj => obj is not Sound))];
         Element[] sounds = [.. moving.Where(static element => element.Objects.Any(static obj => obj is Sound))];
         Element[] others = [.. scene.Children.Where(element => !moving.Contains(element) && element.Range.Intersects(range))];
-        bool hasLostBackdrop = pictures.Any(picture => UsesBackdrop(picture, others));
+        bool looksDifferent = pictures.Any(picture => UsesBackdrop(picture, others))
+                              || pictures.Any(picture => TakesMatteFrom(scene, picture, others)) || others.Any(other => TakesMatteFrom(scene, other, pictures));
 
         Scene made = CreateScene(scene, moving, range);
+        List<(SceneInput Input, SceneInput Own)> forwarded = ForwardInputs(scene, made, -range.Start);
         Element? crossed = null;
         var placed = new List<Element>();
         history.ExecuteInTransaction(() =>
@@ -67,6 +69,8 @@ internal sealed class SceneCollectionService(
                 placed.Add(PlacedScene.CreateSound(made, made.Name.Value, range, row));
             }
 
+            foreach (Element element in placed)
+                ((IScenePlacement)element.Objects[0]).InputValues.AddRange(forwarded.Select(static item => CreateLinkedValue(item.Own, item.Input)));
             GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, [.. moving, .. placed]);
             foreach (Element element in moving)
                 scene.RemoveChild(element);
@@ -83,7 +87,7 @@ internal sealed class SceneCollectionService(
         {
             Crossed = crossed,
             Locked = elements.Count - moving.Count,
-            HasLostBackdrop = hasLostBackdrop,
+            LooksDifferent = looksDifferent,
         };
     }
 
@@ -114,7 +118,16 @@ internal sealed class SceneCollectionService(
         history.ExecuteInTransaction(() =>
         {
             Create();
-            scenes.Save(scene);
+            try
+            {
+                scenes.Save(scene);
+            }
+            catch
+            {
+                Remove();
+                throw;
+            }
+
             history.Record(
                 () =>
                 {
@@ -128,16 +141,20 @@ internal sealed class SceneCollectionService(
                 },
                 () =>
                 {
-                    foreach ((SceneInput input, (TextBlock text, _)) in inputs.Zip(texts))
-                    {
-                        text.Text.Expression = null;
-                        scene.Inputs.Remove(input);
-                    }
-
+                    Remove();
                     scenes.Save(scene);
                 });
         }, CommandNames.MakeTextsInputs);
         return texts.Count;
+
+        void Remove()
+        {
+            foreach ((SceneInput input, (TextBlock text, _)) in inputs.Zip(texts))
+            {
+                text.Text.Expression = null;
+                scene.Inputs.Remove(input);
+            }
+        }
 
         void Create()
         {
@@ -313,6 +330,44 @@ internal sealed class SceneCollectionService(
         return made;
     }
 
+    // What follows an input of the scene gets one of the new scene to follow, as a placement can only give values to the inputs of the scene
+    // that it shows.
+    private static List<(SceneInput Input, SceneInput Own)> ForwardInputs(Scene scene, Scene made, MediaTime delta)
+    {
+        var forwarded = new List<(SceneInput Input, SceneInput Own)>();
+        ILookup<Guid, (IProperty Property, string Name)> links = ChildObjects.Walk(made.Children, static obj => obj is Scene)
+            .OfType<CoreObject>().SelectMany(static obj => obj.Properties)
+            .Select(static property => (Property: property, IsLink: PropertyLinks.TryGetLink(property, out Guid id, out string? name), Id: id, Name: name))
+            .Where(static link => link.IsLink).ToLookup(static link => link.Id, static link => (link.Property, link.Name!));
+        foreach (SceneInput input in scene.Inputs)
+        {
+            if (input.Holder.Value is not { } holder || !links.Contains(holder.Id.Value)) continue;
+
+            ObjectRegenerator.Regenerate(input, out SceneInput own);
+            ElementStructureService.MoveLocalKeyFrames(own, time => time + delta);
+            made.Inputs.Add(own);
+            foreach ((IProperty property, string name) in links[holder.Id.Value])
+                SceneInputOperations.Follow(property, own.Holder.Value!.Id.Value, name);
+            forwarded.Add((input, own));
+        }
+
+        return forwarded;
+    }
+
+    // The value of a placement for an input of its scene that shows an input of the scene around it.
+    private static SceneInputValue CreateLinkedValue(SceneInput own, SceneInput followed)
+    {
+        var value = new SceneInputValue
+        {
+            InputId = { Value = own.Id.Value },
+            Holder = { Value = (EngineObject)Activator.CreateInstance(own.Holder.Value!.GetType())! },
+        };
+        value.PropertyNames.AddRange(own.PropertyNames);
+        foreach (IProperty property in value.GetValueProperties())
+            SceneInputOperations.Follow(property, followed.Holder.Value!.Id.Value, property.Name);
+        return value;
+    }
+
     // The first text, without its tags and on one line.
     private static string? FindName(IEnumerable<Element> elements)
     {
@@ -413,6 +468,10 @@ internal sealed class SceneCollectionService(
                && other.Objects.Any(static obj => obj is not Sound))
            && element.Objects.OfType<Drawable>().Any(static drawable =>
                drawable is SourceBackdrop || drawable.BlendMode.Value != BlendMode.SrcOver || drawable.BlendMode.Expression is not null);
+
+    private static bool TakesMatteFrom(Scene scene, Element element, Element[] others)
+        => element.HasTrackMatte && element.GetMatteSourceZIndex(scene, element.Start.Value) is { } layer
+           && others.Any(other => other.ZIndex.Value == layer && other.Range.Intersects(element.Range));
 
     private static (Scene Scene, EngineObject Content)? FindPlacement(Element element)
         => element.Objects.FirstOrDefault(static obj => obj is IScenePlacement) is { } content && PlacedScene.Find(content) is { } scene

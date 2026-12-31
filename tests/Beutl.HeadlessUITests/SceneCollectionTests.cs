@@ -87,6 +87,15 @@ public sealed class SceneCollectionTests
         // How the editor was laid out is still there.
         Assert.That(Directory.Exists(folder) ? Directory.GetFiles(folder) : [], Is.Empty);
 
+        // Another scene shows it by now, so it stays.
+        shown.History.Redo();
+        var other = new Scene(960, 540, "別のシーン") { Uri = new Uri(Path.Combine(Path.GetDirectoryName(shown.Project.Uri.LocalPath)!, "other", "other.scene")) };
+        other.Children.Add(PlacedScene.CreatePicture(made, other.FrameSize.Value, "", new TimeRange(default, made.Duration.Value), 0));
+        using (editors.SuppressProjectItemActivation()) shown.Project.Items.Add(other);
+        shown.History.Undo();
+        Assert.That(shown.Project.Items, Does.Contain(made));
+        Assert.That(File.Exists(made.Uri.LocalPath), Is.True);
+
         shown.History.Redo();
         await shown.SettleAsync();
         shown.Timeline.ExpandScene(shown.Scene.Children.Single(element => element.Objects[0] is SceneDrawable));

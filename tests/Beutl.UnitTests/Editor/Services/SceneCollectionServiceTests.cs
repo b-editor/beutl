@@ -5,6 +5,7 @@ using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
@@ -78,7 +79,7 @@ public sealed class SceneCollectionServiceTests
             Assert.That(made.Groups.Single(), Is.EquivalentTo(new[] { _name.Id.Value, _job.Id.Value }));
             Assert.That(Scene.Groups, Is.Empty);
             Assert.That(((TextBlock)made.Children[1].Objects[0]).Opacity.GetKeyFrameAnimation()!.KeyFrames[0].KeyTime.Value, Is.EqualTo(Seconds(1)));
-            Assert.That((collected.Crossed, collected.Locked, collected.HasLostBackdrop), Is.EqualTo(((Element?)null, 0, false)));
+            Assert.That((collected.Crossed, collected.Locked, collected.LooksDifferent), Is.EqualTo(((Element?)null, 0, false)));
             Assert.That(_harness.History.UndoCount, Is.EqualTo(steps + 1));
         });
 
@@ -122,7 +123,12 @@ public sealed class SceneCollectionServiceTests
 
         _harness.History.Undo();
         ((Drawable)_line.Objects[0]).BlendMode.Value = BlendMode.Multiply;
-        Assert.That(_service.Collect(Scene, [_line, _name]).HasLostBackdrop, Is.True);
+        Assert.That(_service.Collect(Scene, [_line, _name]).LooksDifferent, Is.True);
+
+        _harness.History.Undo();
+        ((Drawable)_line.Objects[0]).BlendMode.Value = BlendMode.SrcOver;
+        _name.MatteMode.Value = MatteMode.Alpha;
+        Assert.That(_service.Collect(Scene, [_line, _name]).LooksDifferent, Is.True, "The logo above it is its matte.");
     }
 
     // Another title follows on the row of the line, so the scene has no room there.
@@ -180,6 +186,34 @@ public sealed class SceneCollectionServiceTests
         Assert.That(Scene.Children, Is.EquivalentTo(new[] { _video, placed }));
         ((Drawable)placed.Objects[0]).Opacity.Value = 50;
         Assert.That(_service.Expand(Scene, placed).HasLostSettings, Is.True);
+    }
+
+    // This scene is a template itself, placed in another one with a name of its own.
+    [Test]
+    public void What_follows_an_input_still_shows_the_value_of_the_placement_outside()
+    {
+        IProperty<string?> name = ((TextBlock)_name.Objects[0]).Text;
+        SceneInput input = SceneInputOperations.Create(Scene, [name], Seconds(2));
+        SceneInputOperations.Link(input, [name]);
+        var outer = new Scene(100, 100, "outer") { Uri = new Uri(Path.Combine(_harness.BasePath, "outer.scene")), Duration = { Value = Seconds(20) } };
+        _project.Items.Add(outer);
+        Element template = PlacedScene.CreatePicture(Scene, outer.FrameSize.Value, "", new TimeRange(Seconds(0), Seconds(20)), 0);
+        outer.Children.Add(template);
+        using (var other = new PlacedSceneInput((IScenePlacement)template.Objects[0], Scene, input, () => Seconds(3)))
+            ((IProperty<string?>)other.Value.GetValueProperties()[0]).Value = "佐藤 健";
+        _harness.History.Commit("Setup");
+
+        Element placed = _service.Collect(Scene, [_line, _name]).Placed.Single();
+
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(outer);
+        CompositionFrame inside = Inside(Inside(compositor.EvaluateGraphics(Seconds(3))));
+        Assert.That(inside.Objects.OfType<TextBlock.Resource>().Single().Text, Is.EqualTo("佐藤 健"));
+
+        // Back in this scene it follows the input again.
+        IExpressionProperty again = _service.Expand(Scene, placed).Elements.SelectMany(element => element.Objects).OfType<TextBlock>().Single().Text;
+        Assert.That(((IReferenceExpression)again.Expression!).ObjectId, Is.EqualTo(input.Holder.Value!.Id.Value));
+
+        static CompositionFrame Inside(CompositionFrame frame) => frame.Objects.OfType<SceneDrawable.Resource>().Single().Frame!.Value;
     }
 
     // An element of older projects has its picture and its sound together.

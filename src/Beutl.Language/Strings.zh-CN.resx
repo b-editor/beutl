@@ -107,8 +107,8 @@
   <data name="CollectIntoScene_Locked" xml:space="preserve">
     <value>{0} 个锁定的元素保持不变</value>
   </data>
-  <data name="CollectIntoScene_Backdrop" xml:space="preserve">
-    <value>不再与下方画面混合，外观已改变</value>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>不再与其他元素混合，外观已改变</value>
   </data>
   <data name="CollectIntoScene_Failed" xml:space="preserve">
     <value>无法将元素合并为场景</value>
