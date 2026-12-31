@@ -21,14 +21,20 @@ public sealed partial class MotionBlur : FilterEffect, IContinuedInput
     {
         ScanProperties<MotionBlur>();
         HideProperty(ContinuedDuration);
+        HideProperty(UncutDuration);
     }
 
     // Time already played on the drawable's clock before the start of this piece.
     [Browsable(false)]
     public IProperty<MediaTime> ContinuedDuration { get; } = Property.CreateValue<MediaTime>();
 
+    // Time from the start of this piece to the end of the element before it was split.
+    [Browsable(false)]
+    public IProperty<MediaTime> UncutDuration { get; } = Property.CreateValue<MediaTime>();
+
     internal override bool SavesProperty(IProperty property)
         => (!ReferenceEquals(property, ContinuedDuration) || ContinuedDuration.Value != MediaTime.Zero)
+            && (!ReferenceEquals(property, UncutDuration) || UncutDuration.Value != MediaTime.Zero)
             && base.SavesProperty(property);
 
     internal override bool EvaluatesInput => true;
@@ -90,7 +96,7 @@ public sealed partial class MotionBlur : FilterEffect, IContinuedInput
             for (int i = 0; i < count; i++)
             {
                 MediaTime time = context.Time + MediaTime.FromSeconds(((i + 0.5) / count - reference) * exposure);
-                samples[i] = input.Evaluate(time, ContinuedDuration);
+                samples[i] = input.Evaluate(time, ContinuedDuration, UncutDuration);
             }
             TimeSamples = samples;
             if (_sourceWeight > 0) _sourceSample = input.Evaluate(context.Time);

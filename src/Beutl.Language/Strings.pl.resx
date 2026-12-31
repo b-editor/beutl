@@ -1313,6 +1313,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Podziel w bieżącej klatce</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Stopklatka</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Wstaw tutaj</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Stąd do końca</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Długość stopklatki</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Zatrzymano do końca</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Nie można wstawić, ponieważ jeden z elementów jest zablokowany</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Grupuj zaznaczone elementy</value>
   </data>
@@ -1900,6 +1918,30 @@
   </data>
   <data name="Paste_Description" xml:space="preserve">
     <value>Wkleja skopiowane dane.</value>
+  </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Wklej ustawienia</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Nadaj zaznaczonym elementom ustawienia skopiowanego elementu, tych rodzajów, które wklejono ostatnio.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Wszystkie</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Wybierz ustawienia…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>Z: {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Znak</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Zablokowane elementy nie zostały zmienione.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Najpierw skopiuj element, którego ustawienia chcesz wkleić.</value>
   </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Zmienia nazwę zaznaczonego elementu.</value>
@@ -5255,6 +5297,21 @@ gdy zapisywanie historii jest włączone.</value>
   </data>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>Warstwy do transkrypcji</value>
+  </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>Do transkrypcji: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>Wszystkie warstwy</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>Brak</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} i jeszcze {2}</value>
   </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>

@@ -1313,6 +1313,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Geçerli karede böl</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Kareyi dondur</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Buraya ekle</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Buradan sona kadar</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Dondurma süresi</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Sona kadar donduruldu</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Kilitli bir öğe olduğu için eklenemiyor</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Seçili öğeleri grupla</value>
   </data>
@@ -1900,6 +1918,30 @@
   </data>
   <data name="Paste_Description" xml:space="preserve">
     <value>Kopyalanan veriyi yapıştırır.</value>
+  </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Ayarları Yapıştır</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Seçili öğelere kopyalanan öğenin, en son yapıştırılan türlerdeki ayarlarını verir.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Tümü</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Ayarları Seç…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>Kaynak: {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Karakter</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Kilitli öğeler değiştirilmedi.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Önce ayarlarını yapıştırmak istediğiniz öğeyi kopyalayın.</value>
   </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Seçili öğeyi yeniden adlandırır.</value>
@@ -5255,6 +5297,21 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>Yazıya dökülecek katmanlar</value>
+  </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>Yazıya dökülecek: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>Tüm katmanlar</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>Yok</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} ve {2} tane daha</value>
   </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} sn</value>

@@ -1169,6 +1169,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>현재 프레임으로 분할</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>정지 프레임</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>여기에 삽입</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>여기부터 끝까지</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>정지 길이</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>끝까지 정지했습니다</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>잠긴 요소가 있어 삽입할 수 없습니다</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>선택한 요소 그룹화</value>
   </data>
@@ -1750,6 +1768,30 @@
   </data>
   <data name="Paste_Description" xml:space="preserve">
     <value>복사한 데이터를 붙여넣습니다.</value>
+  </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>설정 붙여넣기</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>복사한 요소의 설정 중 지난번과 같은 항목을 선택한 요소에 붙여넣습니다.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>모두</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>선택하여 붙여넣기…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>복사 원본: {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>문자</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>잠긴 요소는 변경하지 않았습니다.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>먼저 설정을 가져올 요소를 복사하세요.</value>
   </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>선택한 항목의 이름을 바꿉니다.</value>
@@ -5256,6 +5298,21 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>받아쓸 레이어</value>
+  </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>대상: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>모든 레이어</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>없음</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} 외 {2}개</value>
   </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0}초</value>

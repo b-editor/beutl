@@ -1169,6 +1169,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>按当前帧分割</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>帧定格</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>在此处插入</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>从此处到结尾</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>定格时长</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>已定格到结尾</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>存在锁定的元素，无法插入</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>对所选元素分组</value>
   </data>
@@ -1750,6 +1768,30 @@
   </data>
   <data name="Paste_Description" xml:space="preserve">
     <value>粘贴复制的数据。</value>
+  </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>粘贴设置</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>将已复制元素的设置中与上次相同的项目粘贴到所选元素。</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>全部</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>选择设置…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>来源：{0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>字符</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>已锁定的元素未更改。</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>请先复制要粘贴其设置的元素。</value>
   </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>重命名所选项目。</value>
@@ -5256,6 +5298,21 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>要转录的图层</value>
+  </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>要转录: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>所有图层</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>无</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}、{1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}、{1} 等另外 {2} 个</value>
   </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} 秒</value>

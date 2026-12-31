@@ -352,6 +352,8 @@ internal sealed class SharedMediaReaders(Func<long> clock)
 
         public override bool HasAudio => group.First.HasAudio;
 
+        internal override bool HasAudioStream => group.First.HasAudioStream;
+
         public override ProxyResolution? ProxyResolution => group.First.ProxyResolution;
 
         public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)

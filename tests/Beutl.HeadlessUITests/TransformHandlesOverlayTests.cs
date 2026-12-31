@@ -7,7 +7,9 @@ using Avalonia.Input;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Controls;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
+using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -22,6 +24,7 @@ using Beutl.ViewModels;
 using Beutl.Views;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 using AvaPoint = Avalonia.Point;
 using BtlPoint = Beutl.Graphics.Point;
@@ -58,6 +61,190 @@ public partial class TransformHandlesOverlayTests
         ScaledAndTurned,
         // A transform effect applied to its target has no bounds of its own, so its boundary is the whole frame.
         FillsTheFrame,
+    }
+
+    [AvaloniaTest]
+    [TestCase("move", false)]
+    [TestCase("move", true)]
+    [TestCase("scale", false)]
+    [TestCase("scale", true)]
+    [TestCase("rotate", false)]
+    [TestCase("rotate", true)]
+    public async Task Transform_drag_limits_overshoot(string operation, bool pair)
+    {
+        var drawable = Create(Content.ScaledAndTurned);
+        var group = (TransformGroup)drawable.Transform.Value!;
+        var animation = new KeyFrameAnimation<float>();
+        var scale = group.Children.OfType<ScaleTransform>().Single();
+        var rotation = group.Children.OfType<RotationTransform>().Single();
+        rotation.Rotation.Value = 0;
+        scale.ScaleX.Value = scale.ScaleY.Value = 100;
+        float start = -300, end = 300;
+        switch (operation)
+        {
+            case "move":
+                group.Children.OfType<TranslateTransform>().Single().X.SetKeyFrameAnimation(animation);
+                break;
+            case "scale":
+                scale.ScaleX.SetKeyFrameAnimation(animation);
+                (start, end) = (50, 150);
+                break;
+            default:
+                rotation.Rotation.SetKeyFrameAnimation(animation);
+                (start, end) = (-90, 0);
+                break;
+        }
+
+        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = start } });
+        animation.KeyFrames.Add(new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(2) },
+            Value = { Value = end },
+            Easing = { Value = new SplineEasing(0.34f, 1.56f, 0.64f, 1) },
+        });
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(4) }, Value = { Value = end } });
+        using var host = await PreviewEditingHost.OpenAsync(() => drawable);
+        host.Selection.Select(host.Elements[0]);
+        MediaTime at = MediaTime.FromFrames(22, new Rational(30));
+        AnimationOperations.InsertKeyFrame(animation, null, at, NullLogger.Instance);
+        host.Editor.GetRequiredService<IEditorClock>().Seek(pair ? MediaTime.FromFrames(11, new Rational(30)) : at);
+        host.History.Commit("setup");
+        var setting = TestShell.Configuration.EditorConfig.ShowMotionPath;
+        bool shown = setting.Value;
+        try
+        {
+            setting.Value = false;
+            await host.RenderAsync();
+            var overlay = host.View.transformHandlesOverlay;
+            AvaPoint corner = Corners(overlay)[2];
+            Avalonia.Vector radial = corner - overlay.PivotImage;
+            AvaPoint from = operation switch
+            {
+                "move" => Midpoint(overlay.PivotImage, corner),
+                "scale" => corner,
+                _ => corner + radial / radial.Length * 12,
+            };
+            var by = operation == "rotate" ? new Avalonia.Vector(-30, 30) : new Avalonia.Vector(60 * overlay.FrameScale, 0);
+            int count = host.History.UndoCount;
+            var original = Keys();
+            float[] before = Sample();
+            Drag(by);
+            float[] after = Sample();
+            var moved = Keys();
+            float delta = moved[1].Value - original[1].Value;
+            TestContext.Out.WriteLine($"{operation}, pair={pair}: {after.Min()}..{after.Max()}, delta={delta}");
+            Assert.That(delta, Is.Positive);
+            Assert.That(moved[0].Value - original[0].Value, Is.EqualTo(pair ? delta : 0).Within(0.001));
+            Assert.That(moved[1].Easing, Is.SameAs(original[1].Easing));
+            Assert.That(moved[2].Easing, Is.Not.SameAs(original[2].Easing));
+            Assert.That(after.Min(), Is.GreaterThanOrEqualTo(before.Min() - delta));
+            Assert.That(after.Max(), Is.LessThanOrEqualTo(before.Max() + delta));
+            host.History.Undo();
+            Assert.That(Keys(), Is.EqualTo(original));
+            host.History.Redo();
+            Assert.That(Keys(), Is.EqualTo(moved));
+            host.History.Undo();
+            await host.RenderAsync();
+            Drag(by * 2, -by, by);
+            Assert.That(Sample(), Is.EqualTo(after));
+            host.History.Undo();
+            await host.RenderAsync();
+            Drag(by, default);
+            Assert.That(Keys(), Is.EqualTo(original));
+            Assert.That(host.History.UndoCount, Is.EqualTo(count));
+
+            (float Value, Easing Easing)[] Keys()
+                => [.. animation.KeyFrames.Select(key => ((float)key.Value!, key.Easing.Value))];
+
+            float[] Sample() => [.. Enumerable.Range(0, 601).Select(i => animation.Interpolate(MediaTime.FromSeconds(i / 300d)))];
+
+            void Drag(params Avalonia.Vector[] steps) => DragInSteps(host, from, steps);
+        }
+        finally { setting.Value = shown; }
+    }
+
+    [AvaloniaTest]
+    public async Task Linked_axes_drag_limits_overshoot_whichever_axis_wrote_before()
+    {
+        var drawable = Create(Content.ScaledAndTurned);
+        var translate = ((TransformGroup)drawable.Transform.Value!).Children.OfType<TranslateTransform>().Single();
+        var animation = new KeyFrameAnimation<float>
+        {
+            KeyFrames =
+            {
+                new KeyFrame<float> { Value = { Value = -100 } },
+                new KeyFrame<float>
+                {
+                    KeyTime = { Value = MediaTime.FromSeconds(2) },
+                    Value = { Value = 100 },
+                    Easing = { Value = new SplineEasing(0.34f, 1.56f, 0.64f, 1) },
+                },
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(4) }, Value = { Value = 100 } },
+            },
+        };
+        translate.X.SetKeyFrameAnimation(animation);
+        // Y follows X, so each step of a drag writes the keyframes of X with whichever of the two axes moves more.
+        translate.Y.Expression = new StringExpression<float>(PropertyPaths.GetPropertyCode(translate, translate.X));
+        using var host = await PreviewEditingHost.OpenAsync(() => drawable);
+        host.Selection.Select(host.Elements[0]);
+        MediaTime at = MediaTime.FromFrames(22, new Rational(30));
+        AnimationOperations.InsertKeyFrame(animation, null, at, NullLogger.Instance);
+        host.Editor.GetRequiredService<IEditorClock>().Seek(at);
+        host.History.Commit("setup");
+        var setting = TestShell.Configuration.EditorConfig.ShowMotionPath;
+        bool shown = setting.Value;
+        try
+        {
+            setting.Value = false;
+            await host.RenderAsync();
+            var overlay = host.View.transformHandlesOverlay;
+            AvaPoint from = Midpoint(overlay.PivotImage, Corners(overlay)[2]);
+            // The first step moves more along X and the second more along Y, so the two axes write the keyframes in turn.
+            var first = new Avalonia.Vector(60, 0) * overlay.FrameScale;
+            var second = new Avalonia.Vector(10, 90) * overlay.FrameScale;
+            int count = host.History.UndoCount;
+            var original = Keys();
+            float[] before = Sample();
+
+            DragInSteps(host, from, second);
+            float[] direct = Sample();
+            float delta = Keys()[1].Value - original[1].Value;
+            Assert.That(delta, Is.Positive);
+            host.History.Undo();
+            await host.RenderAsync();
+
+            DragInSteps(host, from, first, second);
+            float[] after = Sample();
+            TestContext.Out.WriteLine($"Direct {direct.Min()}..{direct.Max()}, in two steps {after.Min()}..{after.Max()}");
+            Assert.Multiple(() =>
+            {
+                Assert.That(after, Is.EqualTo(direct));
+                Assert.That(after.Min(), Is.GreaterThanOrEqualTo(before.Min() - delta));
+                Assert.That(after.Max(), Is.LessThanOrEqualTo(before.Max() + delta));
+            });
+            host.History.Undo();
+            await host.RenderAsync();
+
+            DragInSteps(host, from, first, second, default);
+            Assert.That(Keys(), Is.EqualTo(original));
+            Assert.That(host.History.UndoCount, Is.EqualTo(count));
+        }
+        finally { setting.Value = shown; }
+
+        (float Value, Easing Easing)[] Keys()
+            => [.. animation.KeyFrames.Select(key => ((float)key.Value!, key.Easing.Value))];
+
+        float[] Sample() => [.. Enumerable.Range(0, 601).Select(i => animation.Interpolate(MediaTime.FromSeconds(i / 300d)))];
+    }
+
+    // Presses at from, a point of the image, and moves by each step from there before releasing.
+    private static void DragInSteps(PreviewEditingHost host, AvaPoint from, params Avalonia.Vector[] steps)
+    {
+        AvaPoint press = ToWindow(host.View, host.Window, from);
+        host.Window.MouseMove(press);
+        host.Window.MouseDown(press, MouseButton.Left);
+        foreach (var step in steps) host.Window.MouseMove(press + step, RawInputModifiers.LeftMouseButton);
+        host.Window.MouseUp(press + steps[^1], MouseButton.Left);
     }
 
     [AvaloniaTest]
@@ -618,7 +805,7 @@ public partial class TransformHandlesOverlayTests
             ?? throw new AssertionException("The drawable is not in the rendered frame."));
 
     // The box's corners in the preview image's coordinates, in the order the overlay draws them.
-    private static AvaPoint[] Corners(TransformHandlesOverlay overlay)
+    internal static AvaPoint[] Corners(TransformHandlesOverlay overlay)
     {
         BtlRect bounds = overlay.LocalBounds;
         return [.. new[] { bounds.TopLeft, bounds.TopRight, bounds.BottomRight, bounds.BottomLeft }.Select(local =>
@@ -628,7 +815,7 @@ public partial class TransformHandlesOverlayTests
         })];
     }
 
-    private static AvaPoint Midpoint(AvaPoint a, AvaPoint b) => new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
+    internal static AvaPoint Midpoint(AvaPoint a, AvaPoint b) => new((a.X + b.X) / 2, (a.Y + b.Y) / 2);
 
     private static AvaPoint ToWindow(PlayerView view, Window window, AvaPoint imagePoint)
         => view.image.TranslatePoint(imagePoint, window)!.Value;

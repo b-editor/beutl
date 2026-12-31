@@ -233,7 +233,7 @@ internal sealed class SceneRangeCutService(HistoryManager history, EditorConfig 
     }
 
     // What is locked, and what is linked with it, which stays beside it.
-    private static HashSet<Element> FindFixed(Scene scene)
+    internal static HashSet<Element> FindFixed(Scene scene)
         => [.. scene.Children.Where(scene.IsElementLocked).ToArray().SelectMany(element => GetLinked(scene, element))];
 
     // Whether something would land on an element that stays where it is.
@@ -252,7 +252,7 @@ internal sealed class SceneRangeCutService(HistoryManager history, EditorConfig 
             throw new InvalidOperationException(Strings.Transcript_Locked);
     }
 
-    private static Element[] GetLinked(Scene scene, Element element)
+    internal static Element[] GetLinked(Scene scene, Element element)
         => scene.FindGroup(element.Id.Value) is { } group
             ? [.. scene.Children.Where(other => group.Contains(other.Id.Value))]
             : [element];

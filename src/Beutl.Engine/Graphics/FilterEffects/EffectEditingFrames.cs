@@ -87,12 +87,12 @@ internal sealed class EffectEditingFrames
     }
 
     // What a handle drag or a mesh reset writes on an animated property: the key on the frame, or one it adds there, which
-    // added then holds. The value is written once the key is in, which raises Edited, and the parts that adding it split
-    // are fitted to it.
+    // added then holds. Write after insertion to raise Edited, and fit the parts beside either kind of key.
     internal static void WriteKeyFrame<T>(
         KeyFrameAnimation<T> animation, KeyFrame<T>? key, MediaTime keyTime, T value, AddedKeyFrames added)
     {
-        key ??= added.Add(animation, keyTime);
+        if (key is null) key = added.Add(animation, keyTime);
+        else added.Hold(animation, key);
         key.Value.Value = value;
         added.FitEasings();
     }

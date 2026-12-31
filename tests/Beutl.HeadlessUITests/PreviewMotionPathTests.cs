@@ -559,6 +559,159 @@ public sealed class PreviewMotionPathTests
         });
     }
 
+    private static MotionPath PathOf(PreviewEditingHost host, Drawable drawable)
+    {
+        var drawn = RenderThread.Dispatcher.Invoke(() => host.Editor.Renderer.Value.GetDrawnTransforms(drawable));
+        return MotionPath.Create(drawable, host.Elements[0].Range, new Rational(30), drawn!, MediaTime.FromSeconds(1))!;
+    }
+
+    [AvaloniaTest]
+    [TestCase(false, null)]
+    [TestCase(false, 0)]
+    [TestCase(false, 4)]
+    [TestCase(true, null)]
+    [TestCase(true, 0)]
+    [TestCase(true, 4)]
+    public async Task Adding_an_axis_limits_overshoot_and_depends_only_on_the_last_step(bool swap, int? existingTime)
+    {
+        var box = Moving(Box(), null, null);
+        using var host = await OpenAsync(() => box);
+        var translate = TranslateOf(host);
+        var source = swap ? translate.Y : translate.X;
+        var added = swap ? translate.X : translate.Y;
+        var animation = Animate(source, (0, -300), (2, 300), (4, 300));
+        if (existingTime is { } time) Animate(added, (time, 0));
+        animation.KeyFrames[1].Easing.Value = new SplineEasing(0.34f, 1.56f, 0.64f, 1);
+        AnimationOperations.InsertKeyFrame(animation, null, MediaTime.FromSeconds(22 / 30d), NullLogger.Instance);
+        host.History.Commit("setup");
+        await host.RenderAsync();
+        MotionPath path = PathOf(host, box);
+        var original = (SplineEasing)animation.KeyFrames[2].Easing.Value;
+        using var scope = Assert.EnterMultipleScope();
+        var direct = Move();
+        foreach (var steps in new (float, float)[][] { [(30, 0)], [(30, 0), (35, 40), (50, 0)] })
+        {
+            var stepped = Move(steps);
+            Assert.That(stepped.Length, Is.EqualTo(direct.Length));
+            foreach (var (a, b) in stepped.Zip(direct))
+            {
+                Assert.That(a.Time, Is.EqualTo(b.Time));
+                Assert.That(a.Value, Is.EqualTo(b.Value));
+                Assert.That(a.Easing.ValuesEqual(b.Easing), Is.True);
+            }
+        }
+
+        (MediaTime Time, object? Value, Easing Easing)[] Move(params (float X, float Y)[] steps)
+        {
+            var edit = new MotionPathEdit(path, path.AllKeys[1], null, NullLogger.Instance);
+            foreach (var (x, y) in steps) edit.Move(swap ? new(y, x) : new(x, y), 12, false);
+            edit.Move(swap ? new(40, 60) : new(60, 40), 12, false);
+            var copied = (SplineEasing)added.GetKeyFrameAnimation()!.KeyFrames[2].Easing.Value;
+            Assert.That((copied.X1, copied.Y1, copied.X2, copied.Y2), Is.EqualTo((original.X1, 1f, original.X2, 1f)));
+            float[] values = Sample(added);
+            TestContext.Out.WriteLine($"{steps.Length} steps before the last: {values.Min()}..{values.Max()}");
+            Assert.That(Values(added), Is.EqualTo(new float[] { 0, 40, 0, 0 }));
+            Assert.That(values.Min(), Is.GreaterThanOrEqualTo(0));
+            Assert.That(values.Max(), Is.LessThanOrEqualTo(40));
+            var result = animation.KeyFrames.Concat(added.GetKeyFrameAnimation()!.KeyFrames)
+                .Select(k => (k.KeyTime.Value, k.Value, k.Easing.Value)).ToArray();
+            edit.Move(default, 12, false);
+            Assert.That(Values(added).Length, Is.EqualTo(existingTime.HasValue ? 1 : 0));
+            return result;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Separate_clocks_limit_overshoot_on_X_without_changing_Y()
+    {
+        var box = Moving(Box(), [(1, 0), (2, 1)], [(1, 0), (2, 1)]);
+        using var host = await OpenAsync(() => box);
+        host.Elements[0].Start.Value = MediaTime.FromSeconds(1);
+        var translate = TranslateOf(host);
+        var x = translate.X.GetKeyFrameAnimation()!;
+        var y = translate.Y.GetKeyFrameAnimation()!;
+        x.UseGlobalClock.Value = false;
+        y.UseGlobalClock.Value = true;
+        x.KeyFrames[1].Easing.Value = new SplineEasing(0.3f, 85, 0.6f, 1);
+        y.KeyFrames[1].Easing.Value = new SplineEasing(0.3f, 85, 0.6f, 1);
+        Easing[] original = [.. y.KeyFrames.Select(k => k.Easing.Value)];
+        host.History.Commit("setup");
+        await SeekAsync(host, 2);
+        MotionPath path = PathOf(host, box);
+        var point = path.AllKeys.Single(k => k.X != null && k.Y != null);
+        float[] before = Sample(translate.X);
+        new MotionPathEdit(path, point, null, NullLogger.Instance).Move(new(60, 0), 12, false);
+        float[] after = Sample(translate.X);
+        Assert.That(after.Min(), Is.GreaterThanOrEqualTo(before.Min() - 60));
+        Assert.That(after.Max(), Is.LessThanOrEqualTo(before.Max() + 60));
+        Assert.That(Values(translate.X), Is.EqualTo(new float[] { 60, 1 }));
+        Assert.That(Values(translate.Y), Is.EqualTo(new float[] { 0, 1 }));
+        foreach (var (key, easing) in y.KeyFrames.Zip(original))
+            Assert.That(key.Easing.Value, Is.SameAs(easing));
+    }
+
+    [AvaloniaTest]
+    public async Task A_drag_where_both_splines_pass_their_ends_limits_overshoot_on_each_axis()
+    {
+        using PreviewEditingHost host = await OpenAsync(
+            () => Moving(Box(), [(0, -300), (2, 300), (4, 300)], [(0, 150), (2, -150), (4, -150)]));
+        TranslateTransform translate = TranslateOf(host);
+        KeyFrameAnimation<float>[] axes =
+            [.. new[] { translate.X, translate.Y }.Select(property => (KeyFrameAnimation<float>)property.GetKeyFrameAnimation()!)];
+        foreach (KeyFrameAnimation<float> axis in axes)
+        {
+            axis.KeyFrames[1].Easing.Value = new SplineEasing(0.34f, 1.56f, 0.64f, 1f);
+            AnimationOperations.InsertKeyFrame(axis, null, MediaTime.FromSeconds(22 / 30.0), NullLogger.Instance);
+        }
+
+        host.History.Commit("test setup");
+        await host.RenderAsync();
+        float[] beforeX = Sample(translate.X), beforeY = Sample(translate.Y);
+        Easing[] easings = Easings();
+        int undoCount = host.History.UndoCount;
+
+        await DragAsync(host, At(host, 1), new Vector(60, 40), over: [new Vector(120, -80), new Vector(-90, 10)]);
+        float[] afterX = Sample(translate.X), afterY = Sample(translate.Y);
+        Assert.Multiple(() =>
+        {
+            Assert.That(afterX.Min(), Is.GreaterThanOrEqualTo(beforeX.Min() - 60));
+            Assert.That(afterX.Max(), Is.LessThanOrEqualTo(beforeX.Max() + 60));
+            Assert.That(afterY.Min(), Is.GreaterThanOrEqualTo(beforeY.Min() - 40));
+            Assert.That(afterY.Max(), Is.LessThanOrEqualTo(beforeY.Max() + 40));
+            Assert.That(axes[0].KeyFrames[2].Easing.Value.ValuesEqual(axes[1].KeyFrames[2].Easing.Value), Is.False);
+        });
+
+        host.History.Undo();
+        await host.RenderAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Easings(), Is.EqualTo(easings));
+            Assert.That(Sample(translate.X), Is.EqualTo(beforeX));
+            Assert.That(Sample(translate.Y), Is.EqualTo(beforeY));
+        });
+
+        // Other steps to the same place give the same, and a drag that comes back where it began leaves nothing.
+        await DragAsync(host, At(host, 1), new Vector(60, 40));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Sample(translate.X), Is.EqualTo(afterX));
+            Assert.That(Sample(translate.Y), Is.EqualTo(afterY));
+        });
+        host.History.Undo();
+        await host.RenderAsync();
+
+        await DragAsync(host, At(host, 1), default, over: new Vector(60, 40));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Easings(), Is.EqualTo(easings));
+            Assert.That(Sample(translate.X), Is.EqualTo(beforeX));
+            Assert.That(Sample(translate.Y), Is.EqualTo(beforeY));
+            Assert.That(host.History.UndoCount, Is.EqualTo(undoCount));
+        });
+
+        Easing[] Easings() => [.. axes.SelectMany(axis => axis.KeyFrames).Select(key => key.Easing.Value)];
+    }
+
     // Gives the last keyframe of X the spline.
     private static T Overshooting<T>(T drawable, SplineEasing easing) where T : Drawable
     {
@@ -609,6 +762,54 @@ public sealed class PreviewMotionPathTests
 
         await DragAsync(host, At(host, 1), new Vector(0, -90), RawInputModifiers.Alt);
         Assert.That(Values(translate.Y).Count(value => Math.Abs(value - 20) < 1), Is.EqualTo(1));
+    }
+
+    // X has keyframes at 0, 1, 3 and 4 s and Y at 0, 1, 2 and 4 s, and the object rests from 1 to 2 s. A drag of the point at
+    // 1 s takes the one at 2 s along and gives it a keyframe of X. Alt pressed on the way leaves the pressed point alone to
+    // move: the other one goes back, without that keyframe.
+    [AvaloniaTest]
+    public async Task Alt_pressed_in_a_drag_takes_back_what_it_did_to_the_other_point_resting_there()
+    {
+        using PreviewEditingHost host = await OpenAsync(
+            () => Moving(Box(), [(0, -400), (1, 0), (3, 0), (4, 400)], [(0, 100), (1, -40), (2, -40), (4, -200)]));
+        TranslateTransform translate = TranslateOf(host);
+        host.History.Commit("test setup");
+        int steps = host.History.UndoCount;
+        Point start = At(host, 1);
+        host.Window.MouseMove(host.ToWindow(start));
+        host.Window.MouseDown(host.ToWindow(start), MouseButton.Left);
+        host.Window.MouseMove(host.ToWindow(start + new Vector(50, 60)), RawInputModifiers.LeftMouseButton);
+        await host.RenderAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Times(translate.X), Is.EqualTo(new[] { 0.0, 1, 2, 3, 4 }));
+            Assert.That(Values(translate.X), Is.EqualTo(new[] { -400f, 50, 50, 0, 400 }).Within(1));
+            Assert.That(Values(translate.Y), Is.EqualTo(new[] { 100f, 20, 20, -200 }).Within(1));
+        });
+
+        Point to = start + new Vector(70, 60);
+        host.Window.MouseMove(host.ToWindow(to), RawInputModifiers.LeftMouseButton | RawInputModifiers.Alt);
+        await host.RenderAsync();
+        host.Window.MouseUp(host.ToWindow(to), MouseButton.Left, RawInputModifiers.Alt);
+        await host.RenderAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Times(translate.X), Is.EqualTo(new[] { 0.0, 1, 3, 4 }));
+            Assert.That(Values(translate.X), Is.EqualTo(new[] { -400f, 70, 0, 400 }).Within(1));
+            Assert.That(Values(translate.Y), Is.EqualTo(new[] { 100f, 20, -40, -200 }).Within(1));
+            Assert.That(translate.X.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.Easing.Value),
+                Is.All.InstanceOf<LinearEasing>());
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps + 1));
+        });
+
+        host.History.Undo();
+        await host.RenderAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Times(translate.X), Is.EqualTo(new[] { 0.0, 1, 3, 4 }));
+            Assert.That(Values(translate.X), Is.EqualTo(new[] { -400f, 0, 0, 400 }));
+            Assert.That(Values(translate.Y), Is.EqualTo(new[] { 100f, -40, -40, -200 }));
+        });
     }
 
     [AvaloniaTest]

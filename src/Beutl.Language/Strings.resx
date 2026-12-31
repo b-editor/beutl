@@ -1313,6 +1313,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Split by Current Frame</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Freeze Frame</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Insert Here</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>From Here to the End</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Length of the still</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Frozen to the end</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Cannot insert it because an element is locked</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Group Selected Elements</value>
   </data>
@@ -1900,6 +1918,30 @@
   </data>
   <data name="Paste_Description" xml:space="preserve">
     <value>Paste the copied data.</value>
+  </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Paste Settings</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Give the selected elements the settings of the copied element, of the kinds that were pasted last.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Choose Settings…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Character</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Locked elements were not changed.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Copy the element whose settings you want to paste first.</value>
   </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Rename the selected item.</value>
@@ -5256,6 +5298,21 @@ when history recording is enabled.</value>
   </data>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>Layers to Transcribe</value>
+  </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>To transcribe: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>All layers</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} and {2} more</value>
   </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>

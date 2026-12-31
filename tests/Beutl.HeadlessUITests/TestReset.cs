@@ -1,5 +1,8 @@
-﻿using Beutl.Services;
+﻿using Avalonia;
+using Beutl.Editor.Services;
+using Beutl.Services;
 using Beutl.Testing.Headless;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.HeadlessUITests;
 
@@ -18,6 +21,9 @@ internal static class TestReset
 
         // Every loaded session goes, the ones in the background too, so each test starts with none.
         await TestShell.Project.CloseAllProjectsAsync();
+
+        // What one test copied would be offered in the menus of the next.
+        ((TestApp)Application.Current!).Services.GetRequiredService<CopiedElement>().Clear();
         HeadlessTestHelpers.Settle();
     }
 

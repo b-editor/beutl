@@ -29,6 +29,9 @@
   <data name="PasteElement" xml:space="preserve">
     <value>Вставить элемент</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Вставить настройки</value>
+  </data>
   <data name="MoveElement" xml:space="preserve">
     <value>Переместить элемент</value>
   </data>
@@ -43,6 +46,12 @@
   </data>
   <data name="SplitElement" xml:space="preserve">
     <value>Разрезать элемент</value>
+  </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>Вставить стоп-кадр</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>Остановить до конца</value>
   </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>Дублировать элемент</value>

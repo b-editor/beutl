@@ -479,8 +479,8 @@ public sealed class MissingMediaService
         }, token);
 
     // Null for a file that cannot be opened, so that a decoder reports why. Opening it still notices a file that became
-    // unreadable, which its size and time do not show.
-    private static (long Length, long LastWriteTicks)? ReadFileStamp(string path)
+    // unreadable, which its size and time do not show. It follows a symbolic link to the file it leads to.
+    internal static (long Length, long LastWriteTicks)? ReadFileStamp(string path)
     {
         try
         {

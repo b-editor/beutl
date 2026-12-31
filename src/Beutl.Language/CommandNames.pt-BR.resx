@@ -29,6 +29,9 @@
   <data name="PasteElement" xml:space="preserve">
     <value>Colar elemento</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Colar configurações</value>
+  </data>
   <data name="MoveElement" xml:space="preserve">
     <value>Mover elemento</value>
   </data>
@@ -43,6 +46,12 @@
   </data>
   <data name="SplitElement" xml:space="preserve">
     <value>Dividir elemento</value>
+  </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>Inserir quadro congelado</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>Congelar até o final</value>
   </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>Duplicar elemento</value>

@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Extensibility;
@@ -65,6 +66,32 @@ public class EditingHandleTests
                 Assert.That(image, Is.Not.Null);
                 image!.Save(Path.Combine(directory, $"handles-{(light ? "light" : "dark")}-{width}-{(multiple ? "multiple" : "single")}.png"), PngBitmapEncoderOptions.Default);
             }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
+    public async Task Bound_handle_drag_limits_overshoot()
+    {
+        (EditViewModel editor, PlayerView view, Window window, EditingHandleTestEffect effect) =
+            await Open(900, false, bound: true);
+        try
+        {
+            var animation = (KeyFrameAnimation<Point>)effect.Position.GetKeyFrameAnimation()!;
+            var start = (KeyFrame<Point>)animation.KeyFrames[0];
+            Point home = start.Value.Value;
+            ((KeyFrame<Point>)animation.KeyFrames[1]).Value.Value = home;
+            animation.KeyFrames[1].Easing.Value = new SplineEasing(0.3f, 85, 0.6f, 1);
+            editor.HistoryManager.Commit("setup");
+            AvaPoint from = ToWindow(view, window, Position(view, home));
+            AvaPoint to = from + new Avalonia.Vector(32, 19);
+            window.MouseDown(from, MouseButton.Left);
+            window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(to, MouseButton.Left);
+            Assert.That(start.Value.Value.X, Is.GreaterThan(home.X));
+            float middle = animation.Interpolate(MediaTime.FromSeconds(2)).X;
+            TestContext.Out.WriteLine($"Middle: {middle}");
+            Assert.That(middle, Is.InRange(home.X, start.Value.Value.X));
         }
         finally { window.Close(); }
     }

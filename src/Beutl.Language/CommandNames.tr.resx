@@ -29,6 +29,9 @@
   <data name="PasteElement" xml:space="preserve">
     <value>Öğeyi yapıştır</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Ayarları Yapıştır</value>
+  </data>
   <data name="MoveElement" xml:space="preserve">
     <value>Öğeyi taşı</value>
   </data>
@@ -43,6 +46,12 @@
   </data>
   <data name="SplitElement" xml:space="preserve">
     <value>Öğeyi böl</value>
+  </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>Dondurulmuş kare ekle</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>Sona kadar dondur</value>
   </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>Öğeyi çoğalt</value>

@@ -239,6 +239,41 @@ public sealed class ExportOrchestrationTests
                 TestFonts.Manager));
     }
 
+    [Test]
+    public async Task Output_with_an_unopenable_source_names_it()
+    {
+        string directory = TestWorkspace.CreateDirectory();
+        string bad = Path.Combine(directory, "sound.wav");
+        File.WriteAllText(bad, "not a sound");
+        var encoder = new DelegateEncoder(".unopenable", (_, _, _, _) => Task.CompletedTask, videoEnabled: false);
+        var scene = new Scene(64, 64, "unopenable") { Duration = { Value = MediaTime.FromSeconds(0.1) } };
+        _ = new Project { Items = { scene } };
+        var source = new SoundSource();
+        source.ReadFrom(new Uri(bad));
+        var sound = new SourceSound { Source = { Value = source } };
+        var element = new Element
+        {
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(1) },
+            Uri = new Uri(Path.Combine(directory, $"{Guid.NewGuid():N}.layer")),
+        };
+        element.AddObject(sound);
+        scene.Children.Add(element);
+        var exporter = new VideoExporter(new EncoderRegistration(encoder), new DecoderRegistry(new()));
+
+        RenderingUnavailableException? failure = await Assert.ThrowsAsync<RenderingUnavailableException>(async () =>
+            await exporter.ExportAsync(
+                scene,
+                Path.Combine(directory, "movie.unopenable"),
+                new Rational(30, 1),
+                44100,
+                1,
+                CancellationToken.None,
+                TestFonts.Manager));
+
+        Assert.That(failure!.Message, Does.Contain(bad));
+    }
+
     // A scene that starts between two frames is exported from the frame the preview begins at (#6258), so the sound, its
     // progress and the reported length begin there too.
     [Test]

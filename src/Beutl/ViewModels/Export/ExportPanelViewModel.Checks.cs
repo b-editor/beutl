@@ -3,6 +3,7 @@ using Beutl.Editor;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensions.FFmpeg.Encoding;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.Media.Encoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
@@ -30,6 +31,7 @@ internal sealed partial class ExportPanelViewModel
 
     private int _checkVersion;
     private bool _isInstalling;
+    private CancellationTokenSource? _checkCancellation;
 
     // The check that was asked for last. It does not fail.
     internal Task Checking { get; private set; } = Task.CompletedTask;
@@ -175,20 +177,26 @@ internal sealed partial class ExportPanelViewModel
         int version = ++_checkVersion;
         // The settings keep the file of the last name that could be used, which nobody asked for.
         if (Purpose.Value != ExportPurpose.Extension && !(HasName && IsNameAllowed)) CanExport.Value = false;
-        if (IsOpen.Value) Checking = CheckAsync(version, atOnce);
+        CancellationTokenSource? next = IsOpen.Value ? new CancellationTokenSource() : null;
+        Interlocked.Exchange(ref _checkCancellation, next)?.Cancel();
+        if (next is not null) Checking = CheckAsync(version, atOnce, next);
     }
 
-    private async Task CheckAsync(int version, bool atOnce)
+    // Stops the files that a check has not opened yet. A newer check, or closing the panel, replaces it.
+    private void CancelCheck() => Volatile.Read(ref _checkCancellation)?.Cancel();
+
+    private async Task CheckAsync(int version, bool atOnce, CancellationTokenSource cancellation)
     {
+        CancellationToken token = cancellation.Token;
         try
         {
-            if (!atOnce) await Task.Delay(s_checkDelay);
+            if (!atOnce) await Task.Delay(s_checkDelay, token);
             if (IsOutdated() || !IsOpen.Value) return;
 
             var notices = new List<ExportNoticeViewModel>();
             bool canExport = Purpose.Value == ExportPurpose.Extension
                 ? Extension.Value is not null
-                : await FindNoticesAsync(notices, Draft.Value, version);
+                : await FindNoticesAsync(notices, Draft.Value, version, token);
             if (IsOutdated()) return;
 
             MeasureLoudness();
@@ -219,16 +227,26 @@ internal sealed partial class ExportPanelViewModel
                 TimeText.Value = said.Text;
             }
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // A newer check or the closed panel no longer needs this one.
+        }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "The checks before an export failed.");
         }
+        finally
+        {
+            Interlocked.CompareExchange(ref _checkCancellation, null, cancellation);
+            cancellation.Dispose();
+        }
 
-        bool IsOutdated() => version != _checkVersion || _isDisposed;
+        bool IsOutdated() => version != _checkVersion || _isDisposed || token.IsCancellationRequested;
     }
 
     // False when something stands in the way of the export.
-    private async Task<bool> FindNoticesAsync(List<ExportNoticeViewModel> notices, OutputViewModel draft, int version)
+    private async Task<bool> FindNoticesAsync(
+        List<ExportNoticeViewModel> notices, OutputViewModel draft, int version, CancellationToken cancellationToken)
     {
         bool canExport = true;
         if (!HasName || draft.DestinationFile.Value is not { } file)
@@ -253,6 +271,19 @@ internal sealed partial class ExportPanelViewModel
             return false;
         }
 
+        TimeRange range = ExportRange.From(Scene, ExportedRange);
+        IReadOnlyList<ExportSourceValidator.ExportSourceFile> sources = ExportSourceValidator.CollectFileSources(
+            Scene, range, controller.IsVideoEnabled, controller.IsAudioEnabled, controller.VideoSettings.FrameRate.Value);
+        double? bytes = EstimateBytes(controller);
+        DecoderRegistry? decoders = IsExportedHere ? _editor.GetRequiredService<DecoderRegistry>() : null;
+        // While a file that has not been found to open is checked, the export waits, as it does for the first check.
+        if (decoders is not null && await ExportSourceValidator.HasFilesToOpenAsync(sources, decoders, cancellationToken))
+        {
+            // A newer check, or closing the panel, has taken over.
+            cancellationToken.ThrowIfCancellationRequested();
+            CanExport.Value = false;
+        }
+
         // These are about the graphics card and the FFmpeg of this computer. Another one is asked for its own.
         if (IsExportedHere && draft.SupersampleWarning.Value is { } tooLarge) Refuse(tooLarge);
         if (IsExportedHere && draft.SelectedEncoder.Value is FFmpegControlledEncodingExtension && FFmpeg is { } installer
@@ -263,18 +294,25 @@ internal sealed partial class ExportPanelViewModel
             canExport = false;
         }
 
-        TimeRange range = ExportRange.From(Scene, ExportedRange);
-        IReadOnlySet<string> sources = ExportSourceValidator.CollectRenderableSources(
-            Scene, range, controller.IsVideoEnabled, controller.IsAudioEnabled, controller.VideoSettings.FrameRate.Value);
-        double? bytes = EstimateBytes(controller);
-        (IReadOnlyList<string> missing, bool exists, long? free) = await Task.Run(
-            () => (ExportSourceValidator.GetMissingPaths(sources), File.Exists(file), GetFreeSpace(Path.GetDirectoryName(file))));
-        _lacksMedia = missing.Count > 0;
-        if (_lacksMedia)
+        ExportSourceValidator.ExportSourceCheck check = await ExportSourceValidator.CheckSourcesAsync(sources, decoders, cancellationToken);
+        (bool exists, long? free) = await Task.Run(
+            () => (File.Exists(file), GetFreeSpace(Path.GetDirectoryName(file))), cancellationToken);
+        IReadOnlyList<string> missing = check.Missing;
+        // A loudness measured without a file of the sound would be of another mix.
+        _lacksMedia = missing.Count > 0 || check.Unopenable.Count > 0;
+        if (missing.Count > 0)
         {
             notices.Add(new ExportNoticeViewModel(
                 string.Format(ExportStrings.MissingMedia, missing.Count), ExportStrings.Relink, () => _ = (_editor as EditViewModel)?.ShowMissingMediaAsync()));
             canExport = false;
+        }
+        if (IsExportedHere && check.Unopenable.Count > 0)
+        {
+            canExport = false;
+            foreach (string path in check.Unopenable.Take(3))
+                notices.Add(new ExportNoticeViewModel(string.Format(ExportStrings.UnopenableMedia, Path.GetFileName(path))));
+            if (check.Unopenable.Count > 3)
+                notices.Add(new ExportNoticeViewModel(string.Format(ExportStrings.UnopenableMediaMore, check.Unopenable.Count - 3)));
         }
 
         AddLengthNotice(notices, controller);

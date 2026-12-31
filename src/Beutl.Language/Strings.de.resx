@@ -1313,6 +1313,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Am aktuellen Frame teilen</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Standbild</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Hier einfügen</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Ab hier bis zum Ende</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Länge des Standbilds</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Bis zum Ende angehalten</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Einfügen nicht möglich, da ein Element gesperrt ist</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Ausgewählte Elemente gruppieren</value>
   </data>
@@ -1900,6 +1918,30 @@
   </data>
   <data name="Paste_Description" xml:space="preserve">
     <value>Die kopierten Daten einfügen.</value>
+  </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Einstellungen einfügen</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Den ausgewählten Elementen die Einstellungen des kopierten Elements geben, und zwar der zuletzt eingefügten Arten.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Alle</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Einstellungen auswählen…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>Von {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Zeichen</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Gesperrte Elemente wurden nicht geändert.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Kopieren Sie zuerst das Element, dessen Einstellungen Sie einfügen möchten.</value>
   </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Das ausgewählte Element umbenennen.</value>
@@ -5255,6 +5297,21 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   </data>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>Zu transkribierende Ebenen</value>
+  </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>Zu transkribieren: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>Alle Ebenen</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} und {2} weitere</value>
   </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>

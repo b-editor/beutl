@@ -16,11 +16,14 @@ namespace Beutl.Services.PrimitiveImpls;
 public sealed partial class TimelineTabExtension : IContextCommandEditorStateNotifier
 {
     internal const string ToggleGroupCommandId = "timeline.toggleGroup";
+    internal const string PasteSettingsCommandId = "timeline.pasteSettings";
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
     [
         Command("timeline.paste", Strings.Paste, Strings.Paste_Description,
             [new("Ctrl+V"), new("Cmd+V", OSPlatform.OSX)], timeline => timeline.Paste.ExecuteAsync(), opensToolTab: true),
+        Command(PasteSettingsCommandId, Strings.PasteSettings, Strings.PasteSettings_Description,
+            [new("Ctrl+Alt+V"), new("Cmd+Alt+V", OSPlatform.OSX)], timeline => timeline.PasteSettingsAgainAsync(), HasSelection),
         // From their gestures, Rename and Split also run on the focused clip.
         new ContextCommandDefinition<ElementViewModel>("timeline.rename", Strings.Rename, Strings.Rename_Description,
             [new("F2"), new("Enter", OSPlatform.OSX)])
@@ -64,6 +67,10 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
                 return Task.CompletedTask;
             }
         },
+        Command("timeline.insertFreezeFrame", CommandNames.InsertFreezeFrame, "", [],
+            timeline => timeline.InsertFreezeFrame(FindFreezable(timeline)!), timeline => FindFreezable(timeline) is not null),
+        Command("timeline.freezeToEnd", CommandNames.FreezeToEnd, "", [],
+            timeline => timeline.FreezeToEnd(FindFreezable(timeline)!), timeline => FindFreezable(timeline) is not null),
         new ContextCommandDefinition("timeline.saveAsTemplate", Strings.SaveAsTemplate, "", [])
         {
             Scope = ContextCommandScope.Extension,
@@ -291,6 +298,9 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
         element.FollowMarker.Value = marker;
         element.FollowBeat.Value = beat;
     }
+
+    private static Element? FindFreezable(TimelineTabViewModel timeline)
+        => timeline.SelectedElements.Select(static element => element.Model).FirstOrDefault(timeline.CanFreezeFrame);
 
     private static Task OnSelectedElement(
         ContextCommandExecution execution, Func<IEditorContext, Scene, Element, Task> execute)

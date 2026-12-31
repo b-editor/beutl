@@ -1313,6 +1313,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Dividi al fotogramma corrente</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Fermo immagine</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Inserisci qui</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Da qui alla fine</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Durata del fermo immagine</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Fermato fino alla fine</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Impossibile inserirlo perché un elemento è bloccato</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Raggruppa elementi selezionati</value>
   </data>
@@ -1900,6 +1918,30 @@
   </data>
   <data name="Paste_Description" xml:space="preserve">
     <value>Incolla i dati copiati.</value>
+  </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Incolla impostazioni</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Assegna agli elementi selezionati le impostazioni dell’elemento copiato, dei tipi incollati per ultimi.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Tutte</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Scegli impostazioni…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>Da {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Carattere</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Gli elementi bloccati non sono stati modificati.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Copia prima l’elemento di cui vuoi incollare le impostazioni.</value>
   </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Rinomina l'elemento selezionato.</value>
@@ -5255,6 +5297,21 @@ quando la registrazione della cronologia è attiva.</value>
   </data>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>Livelli da trascrivere</value>
+  </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>Da trascrivere: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>Tutti i livelli</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>Nessuno</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} e altri {2}</value>
   </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>

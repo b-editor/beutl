@@ -1169,6 +1169,24 @@
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Dividir por el fotograma actual</value>
   </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Fotograma congelado</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Insertar aquí</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Desde aquí hasta el final</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Duración del fotograma congelado</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Congelado hasta el final</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>No se puede insertar porque hay un elemento bloqueado</value>
+  </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Agrupar elementos seleccionados</value>
   </data>
@@ -1750,6 +1768,30 @@
   </data>
   <data name="Paste_Description" xml:space="preserve">
     <value>Pegar los datos copiados.</value>
+  </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Pegar ajustes</value>
+  </data>
+  <data name="PasteSettings_Description" xml:space="preserve">
+    <value>Dar a los elementos seleccionados los ajustes del elemento copiado, de los tipos pegados la última vez.</value>
+  </data>
+  <data name="PasteSettings_All" xml:space="preserve">
+    <value>Todos</value>
+  </data>
+  <data name="PasteSettings_Choose" xml:space="preserve">
+    <value>Elegir ajustes…</value>
+  </data>
+  <data name="PasteSettings_Source" xml:space="preserve">
+    <value>De {0}</value>
+  </data>
+  <data name="PasteSettings_Text" xml:space="preserve">
+    <value>Carácter</value>
+  </data>
+  <data name="PasteSettings_LockedLeft" xml:space="preserve">
+    <value>Los elementos bloqueados no se modificaron.</value>
+  </data>
+  <data name="PasteSettings_NothingCopied" xml:space="preserve">
+    <value>Copie primero el elemento cuyos ajustes quiere pegar.</value>
   </data>
   <data name="Rename_Description" xml:space="preserve">
     <value>Renombrar el elemento seleccionado.</value>
@@ -5256,6 +5298,21 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="Transcript_Layers" xml:space="preserve">
     <value>Capas que se transcriben</value>
+  </data>
+  <data name="Transcript_Target" xml:space="preserve">
+    <value>Se transcribe: {0}</value>
+  </data>
+  <data name="Transcript_AllLayers" xml:space="preserve">
+    <value>Todas las capas</value>
+  </data>
+  <data name="Transcript_NoLayer" xml:space="preserve">
+    <value>Ninguna</value>
+  </data>
+  <data name="Transcript_TwoLayers" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Transcript_MoreLayers" xml:space="preserve">
+    <value>{0}, {1} y {2} más</value>
   </data>
   <data name="Transcript_Seconds" xml:space="preserve">
     <value>{0:0.0} s</value>

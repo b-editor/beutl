@@ -29,6 +29,9 @@
   <data name="PasteElement" xml:space="preserve">
     <value>粘贴元素</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>粘贴设置</value>
+  </data>
   <data name="MoveElement" xml:space="preserve">
     <value>移动元素</value>
   </data>
@@ -43,6 +46,12 @@
   </data>
   <data name="SplitElement" xml:space="preserve">
     <value>分割元素</value>
+  </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>插入帧定格</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>定格到结尾</value>
   </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>复制元素</value>

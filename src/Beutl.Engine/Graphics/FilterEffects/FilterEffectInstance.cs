@@ -22,4 +22,8 @@ public readonly record struct FilterEffectInstance
 
     /// <summary>The enclosing frame's clock before any individual time offsets.</summary>
     public MediaTime? OriginTime { get; }
+
+    // The same input read on a clock that is shift ahead of the one its times are on.
+    internal FilterEffectInstance MovedBy(MediaTime shift)
+        => shift == MediaTime.Zero ? this : new(Index, Count, Time + shift, OriginTime + shift);
 }

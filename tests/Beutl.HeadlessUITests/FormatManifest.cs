@@ -236,9 +236,12 @@ internal static partial class FormatManifest
             JsonObject json;
             try
             {
-                // These effects omit their history until split. Exercise the saved key without adding it to old projects.
+                // These effects omit their history until split. Exercise the saved keys without adding them to old projects.
                 if (instance is IContinuedInput effect)
+                {
                     effect.NotifySplitted(true, new MediaTime(1), new MediaTime(-1));
+                    effect.KeepUncutEnd(new MediaTime(1));
+                }
                 // Picked subjects are saved only once they are picked.
                 if (instance is BackgroundRemoval removal)
                 {

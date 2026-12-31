@@ -31,7 +31,7 @@ internal sealed record HostedExportFile(string Path, MediaMode? Streams);
 internal abstract class HostedExportSource(HostedExportSettings settings)
 {
     // Decoders can be short of memory, or of the graphics card.
-    protected const int MaxDecoders = 4;
+    protected const int MaxDecoders = MediaCheck.MaxDecoders;
 
     public HostedExportSettings Settings => settings;
 

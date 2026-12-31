@@ -29,6 +29,9 @@
   <data name="PasteElement" xml:space="preserve">
     <value>Incolla elemento</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Incolla impostazioni</value>
+  </data>
   <data name="MoveElement" xml:space="preserve">
     <value>Sposta elemento</value>
   </data>
@@ -43,6 +46,12 @@
   </data>
   <data name="SplitElement" xml:space="preserve">
     <value>Dividi elemento</value>
+  </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>Inserisci fermo immagine</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>Ferma fino alla fine</value>
   </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>Duplica elemento</value>

@@ -29,6 +29,9 @@
   <data name="PasteElement" xml:space="preserve">
     <value>Dán phần tử</value>
   </data>
+  <data name="PasteSettings" xml:space="preserve">
+    <value>Dán thiết lập</value>
+  </data>
   <data name="MoveElement" xml:space="preserve">
     <value>Di chuyển phần tử</value>
   </data>
@@ -43,6 +46,12 @@
   </data>
   <data name="SplitElement" xml:space="preserve">
     <value>Tách phần tử</value>
+  </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>Chèn khung hình đóng băng</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>Đóng băng đến cuối</value>
   </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>Nhân bản phần tử</value>
