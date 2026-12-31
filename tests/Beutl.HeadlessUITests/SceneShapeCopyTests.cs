@@ -229,12 +229,42 @@ public sealed class SceneShapeCopyTests
 
         public async Task<FitSubjectButton> WaitForButtonAsync()
         {
-            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            try
             {
-                HeadlessTestHelpers.Render();
-                return Window.GetVisualDescendants().OfType<FitSubjectButton>().Any(static button => button.IsVisible);
-            });
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return Window.GetVisualDescendants().OfType<FitSubjectButton>().Any(static button => button.IsVisible);
+                });
+            }
+            catch (TimeoutException ex)
+            {
+                throw new TimeoutException(Describe(), ex);
+            }
+
             return Find<FitSubjectButton>();
+        }
+
+        // What the button depends on.
+        private string Describe()
+        {
+            string size;
+            try
+            {
+                size = $"{FramedMedia.Find(Editor.Scene, Element)?.ReadSize(_app.Decoders)}";
+            }
+            catch (Exception ex)
+            {
+                size = ex.ToString();
+            }
+
+            FitSubjectButton[] buttons = [.. Window.GetVisualDescendants().OfType<FitSubjectButton>()];
+            return $"""
+                buttons: {string.Join(", ", buttons.Select(button => $"visible {button.IsVisible}, shown {(button.DataContext as FitSubjectViewModel)?.IsShown.Value}"))}
+                people: {_app.People?.IsAvailable}, fits: {Session.CanFit(Element)}, size: {size}
+                first picture: {ReferenceEquals(FramedMedia.Find(Editor.Scene, Element)?.Drawable, Video)}, frame: {Editor.Scene.FrameSize.Value}, fit: {Video.FrameFit.Value}
+                selected: {Editor.GetRequiredService<IEditorSelection>().SelectedElements.Count}, tabs: {string.Join(", ", Window.GetVisualDescendants().OfType<UserControl>().Select(static view => view.GetType().Name).Distinct())}
+                """;
         }
 
         public void Choose(FitSubjectButton button, object tag)
