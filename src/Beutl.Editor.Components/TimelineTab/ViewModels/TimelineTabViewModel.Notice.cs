@@ -34,7 +34,7 @@ public sealed partial class TimelineTabViewModel
         LastNotice.AddTo(_disposables);
         Notice.Skip(1).Subscribe(_ => InvalidateSelectionBar()).AddTo(_disposables);
         _selection.SelectedElements.CollectionChangedAsObservable().Subscribe(_ => EndNotice()).AddTo(_disposables);
-        History.StateChanged
+        EditorContext.GetService<HistoryManager>()?.StateChanged
             .Where(_ => CurrentTransaction != _noticedTransaction)
             .Subscribe(_ => EndNotice())
             .AddTo(_disposables);
