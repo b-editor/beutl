@@ -523,6 +523,12 @@ public sealed partial class FrameCacheManager : IDisposable
         }
     }
 
+    internal long GetByteCount(int frame)
+    {
+        lock (_lock)
+            return _entries.TryGetValue(frame, out CacheEntry? entry) ? entry.ByteCount : 0;
+    }
+
     public void DeleteAndUpdateBlocks(IEnumerable<(int Start, int End)> timeRanges)
         => DeleteAndUpdateBlocks(timeRanges, invalidateLocked: false);
 

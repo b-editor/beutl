@@ -167,7 +167,7 @@ public partial class PlayerViewModel
 
                 if (cache.Contains(frame))
                 {
-                    frameBytes = Math.Max(frameBytes, cache.CalculateByteCount(frame, frame + 1));
+                    frameBytes = Math.Max(frameBytes, cache.GetByteCount(frame));
                     continue;
                 }
 
@@ -187,7 +187,7 @@ public partial class PlayerViewModel
                 });
                 if (rendering.IsCanceled) return;
 
-                frameBytes = Math.Max(frameBytes, cache.CalculateByteCount(frame, frame + 1));
+                frameBytes = Math.Max(frameBytes, cache.GetByteCount(frame));
                 rendering.Drawn++;
                 pieceTime += made.Time;
                 if (++pieceDrawn == pieceEnd - pieceStart

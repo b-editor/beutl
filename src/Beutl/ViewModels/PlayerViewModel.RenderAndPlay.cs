@@ -183,7 +183,7 @@ public partial class PlayerViewModel
             if (cache.Contains(frame))
             {
                 // What the next one takes, which must not push out one of these.
-                frameBytes = Math.Max(frameBytes, cache.CalculateByteCount(frame, frame + 1));
+                frameBytes = Math.Max(frameBytes, cache.GetByteCount(frame));
                 continue;
             }
 
@@ -208,7 +208,7 @@ public partial class PlayerViewModel
             });
             if (rendering.State != RangeRenderingState.Running) return;
 
-            long bytes = cache.CalculateByteCount(frame, frame + 1);
+            long bytes = cache.GetByteCount(frame);
             if (bytes == 0 && cache.Invalidations == drawn.Invalidations)
             {
                 rendering.IsFull = true;
