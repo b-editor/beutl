@@ -229,6 +229,7 @@ internal sealed class OtherProjectPlayer : IAsyncDisposable
     private void OnReopened() => Post(() =>
     {
         Stay();
+        Stream.Forget();
         MediaTime position = Position.Value;
         _ = RequestAsync(async token =>
         {

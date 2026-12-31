@@ -34,6 +34,9 @@ internal sealed class PlayedProject
     // It answers an offer only then.
     public Task Ready { get; set; } = Task.CompletedTask;
 
+    // It tells how its playback is only then.
+    public Task StateReady { get; set; } = Task.CompletedTask;
+
     // The two do not reach each other, which it tells at once.
     public bool IsOutOfReach { get; set; }
 
@@ -80,10 +83,11 @@ internal sealed class PlayedProject
         (_methods, _getProject) = (methods, getProject);
         (IsPlaying, Position, Resolution) = (false, 0, RemotePlaybackResolution.Full);
         const string capability = RemotePlaybackMethods.Capability;
-        methods.Add<RemotePlaybackParams, RemotePlaybackState>(capability, RemotePlaybackMethods.State, (_, _, _) =>
+        methods.Add<RemotePlaybackParams, RemotePlaybackState>(capability, RemotePlaybackMethods.State, async (_, _, token) =>
         {
             Asked.Enqueue("state");
-            lock (_gate) return Task.FromResult(State);
+            await StateReady.WaitAsync(token);
+            lock (_gate) return State;
         });
         methods.Add<RemotePlaybackParams, RemotePlaybackState>(capability, RemotePlaybackMethods.Play, (_, _, _) => ChangeAsync("play", () =>
         {
@@ -175,6 +179,9 @@ internal sealed class PlayedProject
 
     // The connection is lost, as when a cable is pulled out.
     public void Disconnect() => _transport?.Remove(Viewer);
+
+    // Tells that whatever connection there is does not hold.
+    public void Lose() => Tell(new RemotePreviewSignal(_getProject(), RemotePreviewSignalType.State, State: "failed"));
 
     // Its encoder has stopped, for example. component is what it lacks for that.
     public void Fail(string message, string? component = null)
