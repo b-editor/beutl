@@ -24,6 +24,7 @@ using Beutl.NodeGraph;
 using Beutl.NodeGraph.Composition;
 using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Group;
+using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.PropertyAdapters;
 using Beutl.Serialization;
 using Beutl.Testing.Headless;
@@ -1016,6 +1017,35 @@ public class NestedNodePortTests
         Assert.That(graph.Nodes.Contains(layer), Is.False);
         Assert.That(graph.AllConnections, Is.Empty);
         Assert.That(brush.Color.Expression, Is.Null);
+    }
+
+    // #6767: the panel is open while the input is renamed in the node editor.
+    [AvaloniaTest]
+    public async Task RenamingAnInputOfTheGraphRenamesItsRowInThePropertyPanel()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("nested-ports");
+        var graph = new GraphModel();
+        var layer = new LayerInputNode();
+        var random = new RandomSingleNode();
+        graph.Nodes.Add(layer);
+        graph.Nodes.Add(random);
+        layer.AddNodePort(random.Maximum, out _);
+        layer.AddNodePort(random.Minimum, out _);
+        var drawable = new NodeGraphDrawable();
+        drawable.Model.Value = graph;
+        using var properties = new GraphModelEditorViewModel(new EnginePropertyAdapter<GraphModel?>(drawable.Model, drawable));
+        properties.Accept(new EditorVisitor(editor));
+        GraphModelNodeMemberViewModel member = properties.NodeMembers.Single();
+        string[] before = Headers();
+        IPropertyEditorContext? other = member.Properties[1];
+
+        layer.Items[0].Name.Value = "Speed";
+        Assert.That(Headers(), Is.EqualTo(new[] { "Speed", before[1] }));
+        Assert.That(member.Properties[1], Is.SameAs(other));
+        layer.Items[0].Name.Value = random.Maximum.Name.Value;
+        Assert.That(Headers(), Is.EqualTo(before));
+
+        string[] Headers() => [.. member.Properties.Select(row => ((PropertyEditorViewModel)row!).Header)];
     }
 
     private sealed record EditorVisitor(IEditorContext Context) : IPropertyEditorContextVisitor, IServiceProvider
