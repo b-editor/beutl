@@ -346,7 +346,13 @@ internal sealed class SceneCollectionService(
             if (input.Holder.Value is not { } holder || !links.Contains(holder.Id.Value)) continue;
 
             ObjectRegenerator.Regenerate(input, out SceneInput own);
-            ElementStructureService.MoveLocalKeyFrames(own, time => time + delta);
+            // All of them count from the beginning of the scene.
+            foreach (IKeyFrame keyFrame in ChildObjects.Walk(own, static obj => obj is ProjectItem).OfType<IKeyFrameAnimation>()
+                         .SelectMany(static animation => animation.KeyFrames).ToArray())
+            {
+                keyFrame.KeyTime.Value += delta;
+            }
+
             made.Inputs.Add(own);
             foreach ((IProperty property, string name) in links[holder.Id.Value])
                 SceneInputOperations.Follow(property, own.Holder.Value!.Id.Value, name);
