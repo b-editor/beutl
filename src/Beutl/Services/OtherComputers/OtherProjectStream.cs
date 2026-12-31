@@ -38,6 +38,7 @@ internal sealed class OtherProjectStream : IAsyncDisposable
     private readonly Func<CancellationToken, Task<PreviewIceServer[]>>? _getRelayServers;
     private volatile Attempt? _attempt;
     private Task _leaving = Task.CompletedTask;
+    private Task _offering = Task.CompletedTask;
     private bool _isPlaying;
 
     // getRelayServers gives the servers for two computers that do not reach each other.
@@ -206,9 +207,7 @@ internal sealed class OtherProjectStream : IAsyncDisposable
             switch (kind)
             {
                 case PreviewTransportEventKind.Answer:
-                    await AskAsync(RemotePlaybackMethods.Offer, new RemotePreviewOfferParams(
-                        _session.Project.Id, attempt.Id, value,
-                        [.. servers.Select(server => new RemoteIceServer(server.Urls, server.Username, server.Credential))], attempt.IsRelayed), attempt.Over.Token);
+                    await (_offering = OfferAsync(_offering));
                     List<(string Candidate, string Mid)> found = attempt.Found ?? [];
                     attempt.Found = null;
                     foreach ((string candidate, string at) in found) await TellCandidateAsync(candidate, at);
@@ -233,6 +232,15 @@ internal sealed class OtherProjectStream : IAsyncDisposable
         catch (Exception ex) when (ex is RemoteComputerException or RemoteRpcException or OperationCanceledException or ObjectDisposedException)
         {
             Fail(attempt, ex);
+        }
+
+        // The other computer keeps the connection that it was asked for last. An attempt that is over can still be about to ask, and has to do so first.
+        async Task OfferAsync(Task before)
+        {
+            await before.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            await AskAsync(RemotePlaybackMethods.Offer, new RemotePreviewOfferParams(
+                _session.Project.Id, attempt.Id, value,
+                [.. servers.Select(server => new RemoteIceServer(server.Urls, server.Username, server.Credential))], attempt.IsRelayed), attempt.Over.Token);
         }
 
         Task TellCandidateAsync(string candidate, string at)

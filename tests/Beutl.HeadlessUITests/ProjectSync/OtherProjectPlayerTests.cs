@@ -335,8 +335,8 @@ public sealed class OtherProjectPlayerTests
 
         await UntilAsync(() => Playback.Asked.LastOrDefault() == "offer" && Playback.Asked.Contains("Quarter") && State == OtherProjectStreamState.Connected,
             "The stream does not come back");
-        // The lost connection may have been asked for again before the project was open.
-        Assert.That(TakeAsked().SkipWhile(asked => asked == "offer"), Is.EqualTo(new[] { "state", "seek 0.5", "Quarter", "offer" }));
+        // The lost connection may have been asked for again meanwhile, but not after the new one (#6819).
+        Assert.That(TakeAsked().Where(asked => asked != "offer"), Is.EqualTo(new[] { "state", "seek 0.5", "Quarter" }));
         Assert.That(Player.Position.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)));
         await UntilShownAsync(5);
     }
@@ -362,6 +362,6 @@ public sealed class OtherProjectPlayerTests
         ready.SetResult();
 
         await UntilAsync(() => Playback.Asked.LastOrDefault() == "offer" && State == OtherProjectStreamState.Connected, "The stream does not come back");
-        Assert.That(TakeAsked().SkipWhile(asked => asked == "offer"), Is.EqualTo(new[] { "state", "offer" }));
+        Assert.That(TakeAsked().Where(asked => asked != "offer"), Is.EqualTo(new[] { "state" }));
     }
 }
