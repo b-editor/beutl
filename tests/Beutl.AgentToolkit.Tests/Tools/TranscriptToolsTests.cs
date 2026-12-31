@@ -209,17 +209,22 @@ public sealed class TranscriptToolsTests
         Success(await work.Call<TranscribeSceneResponse>(
             "transcribe_scene", ("language", "en"), ("again", true), ("downloadModels", true), ("waitSeconds", 0)));
         Assert.That(work.Subtitles, Is.EqualTo(new[] { "rain." }));
+        TranscriptionJobs jobs = work.Server.Services.GetRequiredService<TranscriptionJobs>();
+        TranscriptionJob job = jobs.Find(work.Place)!;
+        Assert.That(Success(await work.Call<TranscribeSceneResponse>("transcribe_scene", ("language", "en"))).State, Is.EqualTo("finished"));
+        Assert.That(job.Task.IsCompleted, Is.True, "nothing is left to hear, so nothing goes on");
 
         work.Session.History.Undo();
         Assert.That(work.Subtitles, Is.EqualTo(subtitles));
         Assert.That((await work.Read()).Recordings.Single().Id, Is.EqualTo(name));
 
         // The agent goes on to another scene meanwhile.
+        Success(await work.Call<TranscribeSceneResponse>(
+            "transcribe_scene", ("language", "en"), ("again", true), ("downloadModels", true), ("waitSeconds", 0)));
         ((string, Guid) place, Scene scene) = (work.Place, work.Session.Scene);
         Success(await work.Call<AddSceneResponse>("add_scene",
             ("session", work.Session.SessionId), ("width", 640), ("height", 360), ("start", "0"), ("duration", "10")));
         work.Hear([new SpeechWord("snow.", 1, 1.5)]);
-        TranscriptionJobs jobs = work.Server.Services.GetRequiredService<TranscriptionJobs>();
         await jobs.StopAsync(place, jobs.Find(place)!);
         Assert.That(Workspace.GetSubtitles(scene), Is.EqualTo(new[] { "snow." }));
         Assert.That((work.Subtitles, work.Session.History.CanUndo), Is.EqualTo((Array.Empty<string>(), false)));

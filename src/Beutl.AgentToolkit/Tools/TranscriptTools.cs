@@ -97,10 +97,9 @@ public sealed class TranscriptTools(
             TranscriptionJob? job = jobs.Find(place);
             if (job == null || job.Request != request || job.IsStopping)
             {
-                if (ReadParts().Count == 0)
-                    return Finished();
+                bool isEmpty = ReadParts().Count == 0;
                 SpeechModelStatus models = transcription.GetModelStatus(language);
-                if (models.State != SpeechModelState.Ready && !downloadModels)
+                if (!isEmpty && models.State != SpeechModelState.Ready && !downloadModels)
                 {
                     throw ReconcileException.Rejected(
                         $"The models for this language are not on this computer. The download has {Math.Round(models.BytesTotal / 1e6)} MB.", nameof(downloadModels),
@@ -109,8 +108,10 @@ public sealed class TranscriptTools(
 
                 if (job != null)
                     await jobs.StopAsync(place, job).ConfigureAwait(false);
+                if (isEmpty)
+                    return Finished();
                 IReadOnlyList<TranscriptionRequest> parts = ReadParts();
-                (string, Transcript?)[] before = again ? Read(session, editor => editor.Remember(project, parts)) : [];
+                (string, Transcript?)[] before = again ? ReadScene(editor => editor.Remember(project, parts)) : [];
                 job = jobs.Start(place, request, project, language, parts, () => RecordAgainAsync(session, scene, project, before));
             }
 
@@ -143,7 +144,10 @@ public sealed class TranscriptTools(
             jobs.Remove(place, job);
             return Finished();
 
-            IReadOnlyList<TranscriptionRequest> ReadParts() => Read(session, editor =>
+            // The session can go on to another scene meanwhile.
+            T ReadScene<T>(Func<TranscriptEditor, T> read) => session.ReadOnSession(() => read(CreateEditor(scene, session.History)));
+
+            IReadOnlyList<TranscriptionRequest> ReadParts() => ReadScene(editor =>
             {
                 SpeechTimeline timeline = editor.CreateTimeline(project, selected);
                 if (timeline.Clips.Count == 0)
@@ -153,7 +157,7 @@ public sealed class TranscriptTools(
 
             TranscribeSceneResponse Finished() => new("finished", language, GetMissingSeconds());
 
-            double GetMissingSeconds() => Math.Round(Read(session, editor => editor.CreateTimeline(project, selected).MissingSeconds), 1);
+            double GetMissingSeconds() => Math.Round(ReadScene(editor => editor.CreateTimeline(project, selected).MissingSeconds), 1);
         });
 
     [McpServerTool(Name = "read_transcript", ReadOnly = true)]
