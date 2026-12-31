@@ -83,6 +83,29 @@ public sealed class FreezeFrameTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task Another_length_leaves_a_nudge_alone_that_was_not_saved_yet()
+    {
+        using Shown shown = await Shown.OpenAsync();
+        TestShell.Configuration.EditorConfig.LastFreezeFrameSeconds.Value = 2;
+        // The still goes before the later video, with room on its left.
+        shown.Video.Length.Value = shown.Sound.Length.Value = MediaTime.FromSeconds(7);
+        shown.History.Commit("Setup");
+        shown.Timeline.Seek(MediaTime.FromSeconds(9));
+        shown.Timeline.InsertFreezeFrame(shown.Later);
+        await shown.SettleAsync();
+        int steps = shown.History.UndoCount;
+        Element still = shown.Stills.Single();
+
+        shown.Timeline.NudgeSelectedElements(-1, TimelineTabViewModel.NudgeUnit.Frame);
+        MediaTime nudged = still.Start.Value;
+        Assert.That((nudged.ToSeconds() < 9, shown.History.UndoCount), Is.EqualTo((true, steps)), "It waits.");
+        shown.Timeline.Notice.Value!.Choice!.Choose(3);
+
+        Assert.That((still.Start.Value, still.Length.Value.ToSeconds(), shown.History.UndoCount), Is.EqualTo((nudged, 2.0, steps + 1)));
+        Assert.That(shown.Timeline.Notice.Value, Is.Null);
+    }
+
     [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public async Task To_the_end_only_the_picture_stops_and_nothing_is_put_in_before_what_is_locked()
     {
