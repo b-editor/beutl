@@ -678,12 +678,8 @@ public sealed class MeshWarpEditingHandleTests
         // The alpha of the shown preview frame at each point in frame pixels, once the player shows its latest frame.
         public async Task<byte[]> ShownAlpha(params Point[] framePoints)
         {
-            var view = (Beutl.Controls.BitmapView)Player.image;
-            Ref<Beutl.Media.Bitmap>? frame = null;
-            await HeadlessTestHelpers.WaitUntilAsync(() => ReferenceEquals(view.Source, Editor.Player.EditorPreviewImage.Value)
-                && (frame = view.Source?.TryClone()) is not null, message: "The latest preview frame should be shown.");
-            using (frame)
-                return AlphaAt(frame!.Value, framePoints);
+            using var frame = await ShownPreviewFrame.WaitAsync(Player, Editor.Player);
+            return AlphaAt(frame.Value, framePoints);
         }
 
         public byte[] AlphaAt(Beutl.Media.Bitmap frame, params Point[] framePoints)
