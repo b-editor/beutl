@@ -537,7 +537,11 @@ public sealed partial class BrushEditor : UserControl
         (int OldIndex, int NewIndex, Avalonia.Media.GradientStop Object) e)
     {
         if (DataContext is BrushEditorViewModel { IsElementEditable: true, Value.Value: GradientBrush { GradientStops: { } list } } viewModel)
-            _drag.Write(viewModel, DragOwner, StopFlyoutDrag, () => GradientStopEdits.Drag(viewModel, list, e.OldIndex, e.NewIndex, e.Object));
+        {
+            _drag.Write(
+                viewModel, DragOwner, StopFlyoutDrag,
+                () => GradientStopEdits.Drag(viewModel, list, e.OldIndex, e.NewIndex, e.Object), viewModel.EndPreview);
+        }
     }
 
     private void Menu_Click(object? sender, RoutedEventArgs e)

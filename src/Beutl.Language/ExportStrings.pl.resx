@@ -275,6 +275,12 @@
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>Analiza usuwania tła dla „{0}” i innych nie została ukończona. Zostanie wykonana przed eksportem.</value>
   </data>
+  <data name="VoiceModelPending" xml:space="preserve">
+    <value>Brakuje jeszcze modelu do redukcji szumów w „{0}”. Zostanie pobrany przed eksportem.</value>
+  </data>
+  <data name="VoiceModelPendingMany" xml:space="preserve">
+    <value>Brakuje jeszcze modelu do redukcji szumów w „{0}” i innych. Zostanie pobrany przed eksportem.</value>
+  </data>
   <data name="TimeWithAnalysis" xml:space="preserve">
     <value>{0} (analiza {1})</value>
   </data>

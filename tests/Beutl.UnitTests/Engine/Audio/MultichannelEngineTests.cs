@@ -101,7 +101,7 @@ public class MultichannelEngineTests
             var sound = Sound(source);
             if (processing == "speed") sound.Speed.Value = 150;
             if (processing == "stretch") sound.Effect.Value = new TimeStretchEffect { Speed = { Value = 150 } };
-            if (processing == "noise") sound.Effect.Value = new NoiseReductionEffect();
+            if (processing == "noise") sound.Effect.Value = new NoiseReductionEffect { Keep = { Value = NoiseReductionKeep.OtherSounds } };
             using var composer = new Composer { SampleRate = Rate, ChannelLayout = AudioChannelLayout.Surround51 };
             using var audio = Compose(sound, composer);
             Assert.That(audio.ChannelCount, Is.EqualTo(6));

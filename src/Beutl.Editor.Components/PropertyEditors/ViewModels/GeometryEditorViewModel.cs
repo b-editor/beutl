@@ -3,6 +3,7 @@
 using Avalonia.Input;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.PropertyAdapters;
@@ -141,6 +142,7 @@ public sealed class GeometryEditorViewModel : ValueEditorViewModel<Geometry?>, I
         if (!IsElementEditable) return;
         if (Value.Value is PathGeometry group)
         {
+            PlacedSceneInputEdits.Prepare(this);
             group.Figures.Add(new PathFigure());
             Commit();
         }

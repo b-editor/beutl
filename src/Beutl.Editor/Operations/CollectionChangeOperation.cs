@@ -193,9 +193,8 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
                 : null;
         }
 
-        // A value-only property that holds its object's list, like GraphModel.Nodes, changes that list.
-        if (engineProperty is not IListProperty<T>
-            && (engineProperty is IExpressionProperty || engineProperty.Value is not IList<T>))
+        // A property whose value is a list, like GraphModel.Nodes or Pen.DashArray, changes that list.
+        if (engineProperty is not IListProperty<T> && engineProperty.Value is not IList<T>)
         {
             throw new InvalidOperationException(
                 $"Engine property {PropertyPath} is not a list on type {owner.GetType().FullName}.");

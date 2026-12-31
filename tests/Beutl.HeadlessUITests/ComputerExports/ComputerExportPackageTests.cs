@@ -73,17 +73,19 @@ public sealed class ComputerExportPackageTests
     [AvaloniaTest]
     public async Task A_page_comes_with_its_folder()
     {
-        string page = Write("page/index.html", "<p>Hello</p>");
+        string page = Write("page/index.html", "<p>Hello</p><script src=\"node_modules/gsap/gsap.min.js\"></script>");
         Write("page/style.css");
         string logo = Write("page/img/logo 100%.png");
         Write("page/.git/config");
         Write("page/node_modules/react/index.js");
+        Write("page/node_modules/gsap/gsap.min.js");
         Write("secret.txt");
 
         ComputerExportPackage package = await CreateAsync(TestShell.FontManager, new HtmlClip { Source = { Value = HtmlSource.Open(page) } });
 
         Assert.That(package.Files.Select(file => file.Path),
-            Is.EquivalentTo(new[] { "pages/0/index.html", "pages/0/style.css", "pages/0/img/logo 100%.png" }));
+            Is.EquivalentTo(new[] { "pages/0/index.html", "pages/0/style.css", "pages/0/img/logo 100%.png", "pages/0/node_modules/gsap/gsap.min.js" }),
+            "Of the packages only what the page names comes.");
         Assert.That(package.Files.Single(file => file.Path.EndsWith("100%.png", StringComparison.Ordinal)).Source, Is.EqualTo(logo));
         Assert.That(GetProject(package), Does.Contain("\"beutl-media:export/pages/0/index.html\""));
     }

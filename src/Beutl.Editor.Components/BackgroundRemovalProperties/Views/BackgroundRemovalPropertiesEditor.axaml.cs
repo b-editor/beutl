@@ -1,10 +1,6 @@
-﻿using Avalonia.Automation;
-using Avalonia.Controls;
-using Avalonia.Controls.Documents;
+﻿using Avalonia.Controls;
 using Avalonia.Controls.Templates;
-using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
-using Avalonia.Media;
 using Beutl.Controls.Converters;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.BackgroundRemovalProperties.ViewModels;
@@ -16,9 +12,6 @@ namespace Beutl.Editor.Components.BackgroundRemovalProperties.Views;
 
 public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
 {
-    // Where the row starts, past the start of the fields below it.
-    private const double RowStart = 3;
-
     private readonly CompositeDisposable _subscriptions = [];
     private readonly PropertyEditorSurface _surface;
 
@@ -31,15 +24,13 @@ public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
     {
         _surface = surface;
         InitializeComponent();
-        status.Margin = new Avalonia.Thickness(RowStart, 0, 0, 0);
         if (surface.ShowsFields())
         {
             rows.Spacing = PropertyFieldsPanel.Gap;
             properties.ItemsPanel = PropertyFieldsPanel.Template;
         }
 
-        stopButton.Click += OnActionClick;
-        linkButton.Click += OnActionClick;
+        status.ActionClick += () => (DataContext as BackgroundRemovalPropertiesViewModel)?.Act();
         pickButton.Click += (_, _) => (DataContext as BackgroundRemovalPropertiesViewModel)?.TogglePicking();
         brushButton.Click += (_, _) => (DataContext as BackgroundRemovalPropertiesViewModel)?.ToggleBrush();
         clearBrushButton.Click += (_, _) => (DataContext as BackgroundRemovalPropertiesViewModel)?.ClearBrushFixes();
@@ -114,50 +105,31 @@ public sealed partial class BackgroundRemovalPropertiesEditor : UserControl
     }
 
     private void Show(BackgroundRemovalRow? row)
-    {
-        status.IsVisible = row is not null;
-        if (row is null) return;
-
-        bool hasMark = row.Mark != BackgroundRemovalMark.None;
-        mark.IsVisible = hasMark;
-        waitingMark.IsVisible = row.Mark == BackgroundRemovalMark.Waiting;
-        stoppedMark.IsVisible = row.Mark == BackgroundRemovalMark.Stopped;
-        failedMark.IsVisible = row.Mark == BackgroundRemovalMark.Failed;
-        warningMark.IsVisible = row.Mark == BackgroundRemovalMark.Warning;
-
-        var inlines = new InlineCollection { new Run(row.Text) };
-        if (row.Detail is { } detail)
-        {
-            var rest = new Run($" {detail}");
-            rest.Bind(TextElement.ForegroundProperty, this.GetResourceObservable("TextSecondaryBrush"));
-            inlines.Add(rest);
-        }
-
-        text.Inlines = inlines;
-        text.FontFeatures = [FontFeature.Parse("tnum")];
-        ToolTip.SetTip(status, row.ToolTip);
-
-        stopButton.IsVisible = row.Action is BackgroundRemovalAction.Stop or BackgroundRemovalAction.CancelPickerDownload;
-        string cancel = row.Action == BackgroundRemovalAction.CancelPickerDownload
-            ? Strings.Cancel
-            : GraphicsStrings.BackgroundRemoval_StopAnalysis;
-        ToolTip.SetTip(stopButton, cancel);
-        AutomationProperties.SetName(stopButton, cancel);
-        string? link = row.Action switch
-        {
-            BackgroundRemovalAction.Resume => GraphicsStrings.BackgroundRemoval_Resume,
-            BackgroundRemovalAction.Retry or BackgroundRemovalAction.PickAgain => ComponentStrings.Retry,
-            BackgroundRemovalAction.GoToHidden => GraphicsStrings.BackgroundRemoval_GoTo,
-            _ => null,
-        };
-        linkButton.IsVisible = link is not null;
-        linkButton.Content = link;
-
-        progress.IsVisible = row.Progress is not null || row.IsIndeterminate;
-        progress.IsIndeterminate = row.IsIndeterminate;
-        progress.Value = row.Progress ?? 0;
-    }
-
-    private void OnActionClick(object? sender, RoutedEventArgs e)
-        => (DataContext as BackgroundRemovalPropertiesViewModel)?.Act();
+        => status.Show(row is null ? null : new EffectStatus(
+            row.Text,
+            row.Detail,
+            row.Mark switch
+            {
+                BackgroundRemovalMark.Waiting => EffectStatusMark.Waiting,
+                BackgroundRemovalMark.Stopped => EffectStatusMark.Stopped,
+                BackgroundRemovalMark.Failed => EffectStatusMark.Failed,
+                BackgroundRemovalMark.Warning => EffectStatusMark.Warning,
+                _ => EffectStatusMark.None,
+            },
+            row.Action switch
+            {
+                BackgroundRemovalAction.Stop => GraphicsStrings.BackgroundRemoval_StopAnalysis,
+                BackgroundRemovalAction.CancelPickerDownload => Strings.Cancel,
+                _ => null,
+            },
+            row.Action switch
+            {
+                BackgroundRemovalAction.Resume => GraphicsStrings.BackgroundRemoval_Resume,
+                BackgroundRemovalAction.Retry or BackgroundRemovalAction.PickAgain => ComponentStrings.Retry,
+                BackgroundRemovalAction.GoToHidden => GraphicsStrings.BackgroundRemoval_GoTo,
+                _ => null,
+            },
+            row.Progress,
+            row.IsIndeterminate,
+            row.ToolTip));
 }

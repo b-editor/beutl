@@ -275,6 +275,12 @@
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>Phần phân tích xóa nền của “{0}” và các mục khác chưa xong. Sẽ phân tích trước khi xuất.</value>
   </data>
+  <data name="VoiceModelPending" xml:space="preserve">
+    <value>Chưa có mô hình giảm nhiễu cho “{0}”. Mô hình sẽ được tải trước khi xuất.</value>
+  </data>
+  <data name="VoiceModelPendingMany" xml:space="preserve">
+    <value>Chưa có mô hình giảm nhiễu cho “{0}” và các mục khác. Mô hình sẽ được tải trước khi xuất.</value>
+  </data>
   <data name="TimeWithAnalysis" xml:space="preserve">
     <value>{0} (phân tích {1})</value>
   </data>

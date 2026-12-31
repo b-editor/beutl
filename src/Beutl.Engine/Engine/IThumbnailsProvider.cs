@@ -33,7 +33,13 @@ public interface IThumbnailsProvider
         CancellationToken cancellationToken = default);
 }
 
-public readonly record struct WaveformChunk(int Index, float MinValue, float MaxValue);
+public readonly record struct WaveformChunk(int Index, float MinValue, float MaxValue)
+{
+    /// <summary>
+    /// Whether it only stands in for the chunk of the same index that follows later, while that takes long to make.
+    /// </summary>
+    public bool IsProvisional { get; init; }
+}
 
 public enum ThumbnailsKind
 {

@@ -204,8 +204,7 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         GraphModel? graph = owner.FindHierarchicalParent<GraphModel>();
         if (graph is null) return false;
 
-        graph.DisconnectPort(port);
-        owner.Items.Remove(dynamicPort);
+        graph.RemovePort(owner, dynamicPort);
         _historyManager.Commit(CommandNames.RemovePort);
         return true;
     }

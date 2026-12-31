@@ -139,6 +139,23 @@ public sealed class ExportPanelLoudnessTests
         harness.Panel.Close();
     }
 
+    [AvaloniaTest]
+    public async Task The_loudness_is_measured_again_once_the_model_that_isolates_voices_has_come()
+    {
+        using var host = new ElementPanelTests.VoiceModelHost();
+        using ExportPanelHarness harness = await OpenAsync("loudness-voices");
+        await UntilMeasuredAsync(harness);
+        Task before = harness.Panel.Measuring;
+
+        host.Service.Start();
+        await HeadlessTestHelpers.WaitUntilAsync(() => host.Service.GetModelStatus().BytesDone > 0, TestLimits.Hang, "The download did not start.");
+        Assert.That(harness.Panel.Measuring, Is.SameAs(before));
+        host.Arrive();
+        await HeadlessTestHelpers.WaitUntilAsync(() => harness.Panel.Measuring != before, TestLimits.Hang, "The scene was not measured again.");
+        await UntilMeasuredAsync(harness);
+        harness.Panel.Close();
+    }
+
     [AvaloniaTest, SetCulture("ja-JP"), SetUICulture("ja-JP")]
     public void Measuring_is_a_stage_of_its_own_in_the_queue()
         => Assert.That(ExportFormat.Progress(new OutputProgress(OutputStage.Measuring, 0.43)), Is.EqualTo("音声を測定中 43%"));

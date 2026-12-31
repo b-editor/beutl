@@ -49,11 +49,15 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
     public Func<EncodingController, CancellationToken, ValueTask>? PrepareAsync { get; init; }
 
     /// <summary>
-    /// How long measuring the mix and the mattes of removed backgrounds took, also where the export fails after them.
+    /// How long measuring the mix, the mattes of removed backgrounds and waiting for the model that isolates voices took, also where the
+    /// export fails after them.
     /// </summary>
     public TimeSpan PreparationTime { get; private set; }
 
-    /// <summary>Told how far the subjects of the pictures whose backgrounds are removed are, before anything renders.</summary>
+    /// <summary>
+    /// Told how far the subjects of the pictures whose backgrounds are removed are, and the download of the model that isolates voices,
+    /// before anything renders.
+    /// </summary>
     public IProgress<BackgroundMattePreparationProgress>? PreparationProgress { get; init; }
 
     /// <summary>Starts watching progress while the encoder runs; the result is disposed once encoding ends.</summary>
@@ -80,6 +84,18 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
         // Write only what the format holds: an audio-only file (.mp3, .wav) renders no frames.
         bool videoEnabled = controller.IsVideoEnabled;
         bool audioEnabled = controller.IsAudioEnabled;
+        if (audioEnabled)
+        {
+            // The noise around voices is not left in for want of the model that isolates them.
+            long start = Stopwatch.GetTimestamp();
+            if (await VoiceIsolationPreparation.PrepareAsync(Scene, ExportRange.From(Scene), decoders, PreparationProgress, cancellationToken)
+                .ConfigureAwait(false))
+            {
+                MixLoudness = null;
+                PreparationTime += Stopwatch.GetElapsedTime(start);
+            }
+        }
+
         LoudnessPlan? loudness = null;
         if (audioEnabled && Loudness is { } target)
         {

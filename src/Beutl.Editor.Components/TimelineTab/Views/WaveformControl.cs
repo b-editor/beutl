@@ -8,7 +8,7 @@ namespace Beutl.Editor.Components.TimelineTab.Views;
 public sealed partial class WaveformControl : TimelineMediaControl
 {
     private static readonly IImmutableBrush s_highlightBrush = new ImmutableSolidColorBrush(Color.FromArgb(90, 245, 150, 45));
-    private readonly TimelineMediaSlots<WaveformChunk> _chunks = new();
+    private readonly TimelineMediaSlots<WaveformChunk> _chunks = new(standsIn: static chunk => chunk.IsProvisional);
     private IReadOnlyList<(double Start, double End)> _highlights = [];
     private (int Start, int End, double SlotWidth, double Offset, double Center) _geometryLayout;
     private StreamGeometry? _geometry;

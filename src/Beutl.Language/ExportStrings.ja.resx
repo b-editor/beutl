@@ -275,6 +275,12 @@
   <data name="BackgroundRemovalPendingMany" xml:space="preserve">
     <value>「{0}」などの背景除去の解析が残っています。書き出しの前に解析します。</value>
   </data>
+  <data name="VoiceModelPending" xml:space="preserve">
+    <value>「{0}」のノイズ除去のモデルがまだありません。書き出しの前にダウンロードします。</value>
+  </data>
+  <data name="VoiceModelPendingMany" xml:space="preserve">
+    <value>「{0}」などのノイズ除去のモデルがまだありません。書き出しの前にダウンロードします。</value>
+  </data>
   <data name="TimeWithAnalysis" xml:space="preserve">
     <value>{0}（解析 {1}）</value>
   </data>

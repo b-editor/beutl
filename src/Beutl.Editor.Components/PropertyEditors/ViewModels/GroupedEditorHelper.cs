@@ -1,4 +1,5 @@
 ﻿using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.PropertyAdapters;
@@ -25,10 +26,12 @@ internal static class GroupedEditorHelper
         isExpanded.Value = true;
         if (groupChildren != null)
         {
+            PlacedSceneInputEdits.Prepare(vm);
             groupChildren.Add(pasted);
         }
         else if (vm.EditingKeyFrame.Value is null && vm.PropertyAdapter is ListItemAccessorImpl<TItem> listItemAccessor)
         {
+            PlacedSceneInputEdits.Prepare(vm);
             listItemAccessor.List.Insert(listItemAccessor.Index, pasted);
         }
         else

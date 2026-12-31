@@ -382,7 +382,7 @@ Beutl.Utilities
   keys: Animations, Expressions, Id, IsEnabled, Lookahead, MakeupGain, Name, Release, Threshold
 [Beutl.Engine]Beutl.Audio.Effects:NoiseReductionEffect
   sealed
-  keys: Adaptation, Animations, Expressions, Id, IsEnabled, Name, Reduction, Sensitivity, Smoothing
+  keys: Adaptation, Animations, Expressions, Id, IsEnabled, Keep, Name, Reduction, Sensitivity, Smoothing, VoiceReduction
 [Beutl.Engine]Beutl.Audio.Effects:PitchShiftEffect
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Semitones
@@ -1939,6 +1939,10 @@ Beutl.Utilities
   Exponential = 1
   Logarithmic = 2
   SCurve = 3
+[Beutl.Engine]Beutl.Audio.Effects:NoiseReductionKeep
+  numbers
+  VoiceOnly = 0
+  OtherSounds = 1
 [Beutl.Engine]Beutl.Audio.Effects:ResamplingMethod
   numbers
   Hold = 0
