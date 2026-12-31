@@ -22,6 +22,11 @@ public sealed partial class SkslSource
     private static partial Regex MultiDeclaratorUniformRegex();
 
     [GeneratedRegex(
+        @"\buniform\s+(?:(?:lowp|mediump|highp)\s+)?(?<type>[A-Za-z_][A-Za-z0-9_]*)\s+(?<names>[^;]+);",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex UniformsRegex();
+
+    [GeneratedRegex(
         @"\bhalf4\s+apply\s*\(\s*half4\s+(?<parameter>[A-Za-z_][A-Za-z0-9_]*)\s*\)",
         RegexOptions.CultureInvariant)]
     private static partial Regex CurrentPixelEntryRegex();
@@ -125,6 +130,13 @@ public sealed partial class SkslSource
 
         return false;
     }
+
+    // The uniforms of a script that need not hold as a source here, without the arrays. A declaration can have several there.
+    internal static IEnumerable<(string Name, SkslUniformDeclaration Declaration)> FindUniforms(string source)
+        => UniformsRegex().Matches(SkslLexer.StripComments(source))
+            .SelectMany(match => match.Groups["names"].Value.Split(',', StringSplitOptions.TrimEntries)
+                .Where(name => !name.Contains('['))
+                .Select(name => (name, new SkslUniformDeclaration(match.Groups["type"].Value, null))));
 
     private static string Normalize(string source)
     {

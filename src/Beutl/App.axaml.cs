@@ -82,6 +82,7 @@ public sealed class App : Application
     private ProxyMediaServices? _proxyMediaServices;
     private Startup? _startUp;
     private LoadSideloadExtensionTask? _sideloadExtensionTask;
+    private readonly Speech.TranscriptionService _transcription;
     private readonly SemaphoreSlim _beutlLinkGate = new(1, 1);
     private readonly CancellationTokenSource _activationCts = new();
 
@@ -106,6 +107,8 @@ public sealed class App : Application
             // As with the browser, the models are downloaded when an effect first needs them, and the preview goes on meanwhile.
             BackgroundMattes = MattingHost.Create(_components, () => _decoders!),
         };
+        // Its models are listed with the others, and downloaded when someone asks for a transcript.
+        _transcription = Speech.TranscriptionService.Create(_components, () => _decoders);
         _components.Installed += installer =>
         {
             if (installer.Component.Refresh == RuntimeComponentRefresh.Media)
@@ -124,6 +127,7 @@ public sealed class App : Application
             .Add(() => _fonts)
             .Add(() => _decoders)
             .Add(() => _components)
+            .Add(() => _transcription)
             .Add(() => _componentNotifier)
             .Add(() => _notifications)
             .Add(() => _sharedMediaFolderService)

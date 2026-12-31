@@ -344,6 +344,57 @@
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>Impossible de choisir les sujets</value>
   </data>
+  <data name="BackgroundRemoval_Brush" xml:space="preserve">
+    <value>Corriger au pinceau</value>
+  </data>
+  <data name="BackgroundRemoval_BrushFixes" xml:space="preserve">
+    <value>Corrections au pinceau</value>
+  </data>
+  <data name="BackgroundRemoval_BrushPlace" xml:space="preserve">
+    <value>1 endroit</value>
+  </data>
+  <data name="BackgroundRemoval_BrushPlaces" xml:space="preserve">
+    <value>{0} endroits</value>
+  </data>
+  <data name="BackgroundRemoval_ClearBrushFixes" xml:space="preserve">
+    <value>Supprimer toutes les corrections au pinceau</value>
+  </data>
+  <data name="BackgroundRemoval_BrushKeeps" xml:space="preserve">
+    <value>Garder</value>
+  </data>
+  <data name="BackgroundRemoval_BrushKeeps_Tip" xml:space="preserve">
+    <value>Peignez ce qui manque</value>
+  </data>
+  <data name="BackgroundRemoval_BrushRemoves" xml:space="preserve">
+    <value>Enlever</value>
+  </data>
+  <data name="BackgroundRemoval_BrushRemoves_Tip" xml:space="preserve">
+    <value>Peignez ce qui doit disparaître. Aussi en maintenant Alt.</value>
+  </data>
+  <data name="BackgroundRemoval_BrushSize" xml:space="preserve">
+    <value>Taille</value>
+  </data>
+  <data name="BackgroundRemoval_BrushReach" xml:space="preserve">
+    <value>S’applique à</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrame" xml:space="preserve">
+    <value>Cette image seulement</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrame_Tip" xml:space="preserve">
+    <value>S’applique exactement comme peint</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrames" xml:space="preserve">
+    <value>{0} images avant et après</value>
+  </data>
+  <data name="BackgroundRemoval_ReachVideo" xml:space="preserve">
+    <value>Toute la vidéo</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrames_Tip" xml:space="preserve">
+    <value>Trouve le contour de ce qui est peint et le suit sur les autres images</value>
+  </data>
+  <data name="BackgroundRemoval_BrushFollowing" xml:space="preserve">
+    <value>Application {0} %</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>Incrustation luma</value>
   </data>
@@ -772,6 +823,9 @@
   </data>
   <data name="ScriptParameters" xml:space="preserve">
     <value>Paramètres</value>
+  </data>
+  <data name="AddScriptParameter" xml:space="preserve">
+    <value>Ajouter un paramètre</value>
   </data>
   <data name="ScriptParameterValue" xml:space="preserve">
     <value>Valeur</value>

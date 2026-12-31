@@ -98,8 +98,9 @@ internal sealed class ExportTextFieldViewModel : ExportFieldViewModel
         base.Refresh();
         string text = _get();
         _isRefreshing = true;
+        // The box takes no notice of the text that it had before the user typed another one, so it gets an empty one first.
+        Text.Value = null;
         Text.Value = text;
-        Text.ForceNotify();
         _isRefreshing = false;
         ShowsUnit.Value = Unit is not null && text.Length > 0;
     }

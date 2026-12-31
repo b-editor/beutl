@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Raggruppa</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Picco {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} distorce già da solo</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Picco del mix {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Distorce in 1 punto</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Distorce in {0} punti</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Abbassa a {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Abbassa</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} e altri {1}</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Comprimi</value>
   </data>
@@ -4293,6 +4317,24 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>Rapporti d'aspetto</value>
   </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>Scurisce ciò che coprono i pulsanti e i testi di {0}, secondo le indicazioni per gli annunci.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>Per le scene in 9:16</value>
+  </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>Colore guide</value>
   </data>
@@ -5051,5 +5093,95 @@ quando la registrazione della cronologia è attiva.</value>
   </data>
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>Cancella la ricerca</value>
+  </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>Trascrizione</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>Trascrivi</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>Trascrivi di nuovo</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>Intercalari</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>Li seleziona tutti, come «ehm». Fai clic su una parola per escluderla.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>Silenzi</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>Seleziona tutti i silenzi lunghi. Eliminandone uno restano 0,3 secondi.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>Mostra parole eliminate</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>Copia testo</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>Correggi</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>Modifica il testo dove è stato capito male. Immagine e suono non cambiano.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>Elimina le parole con immagine e suono e anticipa ciò che segue.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>Ripristina</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Queste parole non possono essere ripristinate qui. Usa invece Annulla.</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0} s</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0} punti</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>L’elemento è bloccato</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>Trascrizione in corso: {0}%</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>Non ancora trascritto: {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>Nessuna trascrizione</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>Trascrive il parlato in giapponese, su questo computer.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>Prima vengono scaricati i modelli (circa {0} MB).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>Download dei modelli</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>Impossibile scaricare i modelli</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>Controlla la connessione di rete e riprova.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>Nessun suono</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>Aggiungi alla timeline un video con audio o un file audio.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>Non disponibile</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>Su questo tipo di computer non è possibile creare trascrizioni.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>La trascrizione non è riuscita. Per i dettagli consulta il registro.</value>
   </data>
 </root>

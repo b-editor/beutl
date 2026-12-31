@@ -351,6 +351,12 @@
     <value>防止时间轴元素被调整到超出原始媒体时长</value>
     <comment />
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>削波标记阈值（dB）</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>时间轴会用红色标出声音超过 0 dB 且超出量大于此值的位置。</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>默认显示时间轴缩略图</value>
     <comment />

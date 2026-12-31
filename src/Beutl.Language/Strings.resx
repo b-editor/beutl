@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Group</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Peak {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} clips on its own</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Mix peak {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Clips in 1 place</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Clips in {0} places</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Lower to {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Lower</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Collapse</value>
   </data>
@@ -4294,6 +4318,24 @@ when history recording is enabled.</value>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>Aspect ratios</value>
   </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>Darkens what the buttons and texts of {0} cover, as its guidelines for ads give it.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>For scenes in 9:16</value>
+  </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>Guide color</value>
   </data>
@@ -5052,5 +5094,95 @@ when history recording is enabled.</value>
   </data>
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>Clear the search</value>
+  </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>Transcript</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>Transcribe</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>Transcribe Again</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>Filler words</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>Selects all of them, such as "um". Press one to leave it out.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>Silences</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>Selects all long silences. Deleting one leaves 0.3 seconds.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>Show Deleted Words</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>Copy Text</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>Correct</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>Changes the letters where they were heard wrong. Picture and sound stay as they are.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>Deletes the words with their picture and sound, and moves up what follows.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>These words cannot be put back here. Use Undo instead.</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0} s</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0} places</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>The element is locked</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>Transcribing {0}%</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>Not transcribed yet: {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>No Transcript</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>Writes down speech in Japanese, on this computer.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>The models are downloaded first (about {0} MB).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>Downloading the Models</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>The Models Could Not Be Downloaded</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>Check the network connection and try again.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>No Sound</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>Add a video with sound or an audio file to the timeline.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>Not Available</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>Transcripts cannot be made on this kind of computer.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>The transcription failed. See the log for details.</value>
   </data>
 </root>

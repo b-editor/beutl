@@ -1184,6 +1184,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Agrupar</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Pico {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} satura por sí solo</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Pico de la mezcla {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Satura en 1 punto</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Satura en {0} puntos</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Bajar a {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Bajar</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} y {1} más</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Contraer</value>
   </data>
@@ -4291,6 +4315,24 @@ cuando el registro del historial está activado.</value>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>Relaciones de aspecto</value>
   </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>Oscurece lo que tapan los botones y textos de {0}, según sus especificaciones para anuncios.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>Para escenas en 9:16</value>
+  </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>Color de las guías</value>
   </data>
@@ -5052,5 +5094,95 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>Borrar la búsqueda</value>
+  </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>Transcripción</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>Transcribir</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>Volver a transcribir</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>Muletillas</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>Selecciona todas, como «eh». Pulse una para excluirla.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>Silencios</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>Selecciona todos los silencios largos. Al eliminar uno quedan 0,3 segundos.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>Mostrar palabras eliminadas</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>Copiar texto</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>Corregir</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>Cambia el texto donde se entendió mal. La imagen y el sonido no cambian.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>Elimina las palabras con su imagen y sonido, y adelanta lo que sigue.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>Restaurar</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Estas palabras no se pueden restaurar aquí. Use Deshacer en su lugar.</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0} s</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0} lugares</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>El elemento está bloqueado</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>Transcribiendo {0} %</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>Aún sin transcribir: {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>Sin transcripción</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>Transcribe el habla en japonés en este equipo.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>Primero se descargan los modelos (unos {0} MB).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>Descargando los modelos</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>No se pudieron descargar los modelos</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>Compruebe la conexión de red e inténtelo de nuevo.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>Sin sonido</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>Añada a la línea de tiempo un vídeo con sonido o un archivo de audio.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>No disponible</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>En este tipo de equipo no se pueden hacer transcripciones.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>La transcripción ha fallado. Consulte el registro para más detalles.</value>
   </data>
 </root>

@@ -107,7 +107,7 @@ public sealed class ExportPanelViewTests
         await setup.OpenAsync();
         TextBox name = setup.View.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "fileName");
         setup.Type(name, "Trailer");
-        setup.Click(setup.FindButton(ExportStrings.Custom));
+        setup.Click(CustomOf(ExportStrings.FrameSize));
         // The ending comes with leaving the field.
         Assert.That((name.Text, Path.GetFileName(setup.Panel.Draft.Value.DestinationFile.Value)), Is.EqualTo(("Trailer.mp4", "Trailer.mp4")));
 
@@ -118,6 +118,17 @@ public sealed class ExportPanelViewTests
             Assert.That(setup.Harness.Video.DestinationSize.Value, Is.EqualTo(new Media.PixelSize(1440, 1080)));
             Assert.That(size.Text, Is.EqualTo("1440 × 1080"));
         }
+
+        // The sign can be left out, and what is no loudness goes away again.
+        setup.Click(CustomOf(ExportStrings.Loudness));
+        TextBox loudness = setup.View.GetVisualDescendants().OfType<TextBox>().Last(box => box.IsEffectivelyVisible);
+        setup.Type(loudness, "18");
+        Assert.That((loudness.Text, setup.Panel.Draft.Value.Loudness.Value), Is.EqualTo(("-18", -18)));
+        setup.Type(loudness, "loud");
+        Assert.That((loudness.Text, setup.Panel.Draft.Value.Loudness.Value), Is.EqualTo(("-18", -18)));
+
+        Button CustomOf(string row) => setup.View.GetVisualDescendants().OfType<Button>().Single(button => button.IsEffectivelyVisible
+            && button.DataContext is ExportOptionViewModel option && option == setup.Panel.Choices.Single(choice => choice.Name == row).Options[^1]);
     }
 
     // The rest of the page scrolls, and exporting is always in sight.

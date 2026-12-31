@@ -1184,6 +1184,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>编组</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>峰值 {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>{0} 单独已削波</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>混合峰值 {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>1 处削波</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>{0} 处削波</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>降低到 {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>降低</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} 等另外 {1} 个</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>折叠</value>
   </data>
@@ -4291,6 +4315,24 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>宽高比</value>
   </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>将被 {0} 的按钮和文字遮挡的区域变暗，范围依据其官方广告指南。</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>适用于 9:16 场景</value>
+  </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>参考线颜色</value>
   </data>
@@ -5052,5 +5094,95 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>清除搜索</value>
+  </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>转录文本</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>转录</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>重新转录</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>语气词</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>选择所有“嗯”“那个”之类的词。点按某个词可将其排除。</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>静音</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>选择所有较长的静音。删除后仍保留 0.3 秒。</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>显示已删除的词</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>复制文本</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>修改</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>修改听错的文字。画面和声音保持不变。</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>连同画面和声音一起删除这些词，并将后面的内容前移。</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>恢复</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>无法在此处恢复这些词。请改用“撤销”。</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0} 秒</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0} 处</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>元素已锁定</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>正在转录 {0}%</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>尚未转录：{0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>没有转录文本</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>在这台电脑上将日语语音转成文字。</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>首先会下载模型（约 {0} MB）。</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>正在下载模型</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>无法下载模型</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>请检查网络连接后重试。</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>没有声音</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>请将有声音的视频或音频文件添加到时间线。</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>不可用</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>这类电脑无法进行转录。</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>转录失败。详情请查看日志。</value>
   </data>
 </root>

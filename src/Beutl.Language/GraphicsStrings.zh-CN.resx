@@ -344,6 +344,57 @@
   <data name="BackgroundRemoval_PickFailed" xml:space="preserve">
     <value>无法选择主体</value>
   </data>
+  <data name="BackgroundRemoval_Brush" xml:space="preserve">
+    <value>用画笔修正</value>
+  </data>
+  <data name="BackgroundRemoval_BrushFixes" xml:space="preserve">
+    <value>画笔修正</value>
+  </data>
+  <data name="BackgroundRemoval_BrushPlace" xml:space="preserve">
+    <value>1 处</value>
+  </data>
+  <data name="BackgroundRemoval_BrushPlaces" xml:space="preserve">
+    <value>{0} 处</value>
+  </data>
+  <data name="BackgroundRemoval_ClearBrushFixes" xml:space="preserve">
+    <value>清除所有画笔修正</value>
+  </data>
+  <data name="BackgroundRemoval_BrushKeeps" xml:space="preserve">
+    <value>保留</value>
+  </data>
+  <data name="BackgroundRemoval_BrushKeeps_Tip" xml:space="preserve">
+    <value>涂抹缺失的部分</value>
+  </data>
+  <data name="BackgroundRemoval_BrushRemoves" xml:space="preserve">
+    <value>去除</value>
+  </data>
+  <data name="BackgroundRemoval_BrushRemoves_Tip" xml:space="preserve">
+    <value>涂抹多余的部分。按住 Alt 时也可去除</value>
+  </data>
+  <data name="BackgroundRemoval_BrushSize" xml:space="preserve">
+    <value>大小</value>
+  </data>
+  <data name="BackgroundRemoval_BrushReach" xml:space="preserve">
+    <value>应用范围</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrame" xml:space="preserve">
+    <value>仅此帧</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrame_Tip" xml:space="preserve">
+    <value>完全按涂抹的范围修正</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrames" xml:space="preserve">
+    <value>前后 {0} 帧</value>
+  </data>
+  <data name="BackgroundRemoval_ReachVideo" xml:space="preserve">
+    <value>整个视频</value>
+  </data>
+  <data name="BackgroundRemoval_ReachFrames_Tip" xml:space="preserve">
+    <value>贴合所涂物体的边缘，并在其他帧中跟踪</value>
+  </data>
+  <data name="BackgroundRemoval_BrushFollowing" xml:space="preserve">
+    <value>正在应用 {0}%</value>
+  </data>
   <data name="LumaKey" xml:space="preserve">
     <value>亮度键</value>
   </data>
@@ -772,6 +823,9 @@
   </data>
   <data name="ScriptParameters" xml:space="preserve">
     <value>参数</value>
+  </data>
+  <data name="AddScriptParameter" xml:space="preserve">
+    <value>添加参数</value>
   </data>
   <data name="ScriptParameterValue" xml:space="preserve">
     <value>值</value>

@@ -33,7 +33,7 @@ internal static class SceneInputOperations
             if (property is not IExpressionProperty { IsReference: false } || HoldsObject(property.ValueType)) return false;
 
             // The copy that a placement shows of its scene's value goes to the placement with the link.
-            if ((SceneInputValue.FindDraftPlacement(property) ?? property.GetOwnerObject()) is not IHierarchical owner
+            if ((SceneInputValue.FindDraftPlacement(property) ?? (object?)property.GetOwnerObject()) is not IHierarchical owner
                 || !ReferenceEquals(owner.FindHierarchicalParent<Scene>(includeSelf: true), scene))
             {
                 return false;
@@ -305,7 +305,7 @@ internal static class SceneInputOperations
     }
 
     // Gives value what input shows in the placement at time, and the input's keyframes at the times at which they show there.
-    public static void TakeSceneValue(SceneDrawable placement, Scene scene, SceneInput input, SceneInputValue value, MediaTime time)
+    public static void TakeSceneValue(IScenePlacement placement, Scene scene, SceneInput input, SceneInputValue value, MediaTime time)
     {
         ArgumentNullException.ThrowIfNull(placement);
         ArgumentNullException.ThrowIfNull(scene);
@@ -314,17 +314,21 @@ internal static class SceneInputOperations
 
         EvaluationContext context = placement.CreateInputContext(scene, time);
         // The keyframes of the scene count from its beginning, those of the placement from the start of its element.
-        MediaTime delta = time - placement.Start - context.Time;
+        using SceneClock clock = placement.CreateClock(scene, time);
+        MediaTime start = placement.TimeRange.Value.Start;
         foreach ((IProperty from, IProperty to) in input.GetValueProperties().Zip(value.GetValueProperties()))
-            TakeValue(from, to, context, delta, usesOwnClock: true);
+            TakeValue(from, to, context, key => clock.FromScene(key) - start, usesOwnClock: true);
     }
 
     private static void TakeValue(IProperty from, IProperty to, MediaTime time)
-        => TakeValue(from, to, new EvaluationContext(time), StartOf(from) - StartOf(to));
+    {
+        MediaTime delta = StartOf(from) - StartOf(to);
+        TakeValue(from, to, new EvaluationContext(time), key => key + delta);
+    }
 
     // usesOwnClock moves keyframes that count from the beginning of the scene they are in, whose time is another one for to.
     private static void TakeValue(
-        IProperty from, IProperty to, EvaluationContext context, MediaTime delta, bool usesOwnClock = false)
+        IProperty from, IProperty to, EvaluationContext context, Func<MediaTime, MediaTime> moveKey, bool usesOwnClock = false)
     {
         if (from is IExpressionProperty { HasExpression: true })
         {
@@ -346,7 +350,7 @@ internal static class SceneInputOperations
                     keyFrames.UseGlobalClock.Value = false;
             }
 
-            ElementStructureService.ShiftLocalKeyFrames(copy, delta);
+            ElementStructureService.MoveLocalKeyFrames(copy, moveKey);
         }
 
         to.SetPropertyAnimation(animationCopy);

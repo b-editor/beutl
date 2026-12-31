@@ -213,7 +213,7 @@ public sealed class BackgroundRemovalTimelineTests
     }
 
     private static IReadOnlyList<double>? PickedAt(Window window, Element element)
-        => (View(window, element)?.DataContext as ElementViewModel)?.PickedAt.Value;
+        => (View(window, element)?.DataContext as ElementViewModel)?.MatteMarks.Value?.Frames;
 
     private static async Task<Element> AddVideoAsync(
         EditViewModel editor, Scene scene, BackgroundRemovalTestHost host, string name, int layer, double seconds)

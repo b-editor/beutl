@@ -19,7 +19,7 @@ internal sealed class PlacedSceneInputViewModel : IServiceProvider, IPlacedScene
     private bool _isPreviewing;
     private bool _keptByPreview;
 
-    public PlacedSceneInputViewModel(SceneDrawable placement, Scene scene, SceneInput input, IServiceProvider services)
+    public PlacedSceneInputViewModel(IScenePlacement placement, Scene scene, SceneInput input, IServiceProvider services)
     {
         _services = services;
         _input = new PlacedSceneInput(

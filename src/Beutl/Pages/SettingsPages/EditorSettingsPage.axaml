@@ -126,6 +126,17 @@
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ClippingMarkThreshold_Description}" Header="{x:Static lang:SettingsStrings.ClippingMarkThreshold}" local:SettingsSyncRow.Keys="Editor.ClippingMarkThreshold">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <NumericUpDown MinWidth="250"
+                                               FormatString="F1"
+                                               Increment="0.5"
+                                               Maximum="12"
+                                               Minimum="0"
+                                               Value="{Binding ClippingMarkThreshold.Value, Mode=TwoWay}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.TimelineLayerSize}" local:SettingsSyncRow.Keys="Editor.TimelineLayerSize">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding TimelineLayerSize.Value}">

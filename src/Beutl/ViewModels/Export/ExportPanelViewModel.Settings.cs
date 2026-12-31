@@ -224,6 +224,7 @@ internal sealed partial class ExportPanelViewModel
                     : Changes(controller.VideoSettings).Merge(Changes(controller.AudioSettings)))
                 .Switch()
                 .Merge(draft.SupersampleFactor.Skip(1).Select(_ => Unit.Default))
+                .Merge(draft.PeakLimit.Skip(1).Select(_ => Unit.Default))
                 .Subscribe(_ => ApplyChoices()),
             // Another encoder starts with settings of its own.
             draft.SelectedEncoder.Skip(1).Subscribe(_ =>
@@ -372,18 +373,19 @@ internal sealed partial class ExportPanelViewModel
         _standards.Clear();
         return Purpose.Value switch
         {
-            ExportPurpose.Mp4 or ExportPurpose.X => [Size(s_heights), Quality()],
-            ExportPurpose.YouTube => [Size(s_youTubeHeights, custom: false), Rate()],
-            ExportPurpose.Vertical => [Aspect(), Fit(), Quality()],
-            ExportPurpose.Discord => [Limit()],
-            ExportPurpose.Audio => [Type(), AudioQuality()],
+            ExportPurpose.Mp4 or ExportPurpose.X => [Size(s_heights), Quality(), Loudness()],
+            ExportPurpose.YouTube => [Size(s_youTubeHeights, custom: false), Rate(), Loudness()],
+            ExportPurpose.Vertical => [Aspect(), Fit(), Quality(), Loudness()],
+            ExportPurpose.Discord => [Limit(), Loudness()],
+            ExportPurpose.Audio => [Type(), AudioQuality(), Loudness()],
             ExportPurpose.Gif => [GifSize(), GifRate()],
             ExportPurpose.Editing => [Size(s_heights), Background()],
-            ExportPurpose.Preset when ShowsPicture.Value => [Size(s_heights)],
+            ExportPurpose.Preset when ShowsPicture.Value => [Size(s_heights), Loudness()],
+            ExportPurpose.Preset => [Loudness()],
             _ => [],
         };
 
-        ExportChoiceViewModel Choice(string id, string name, IReadOnlyList<(string, string?)> options, int standard, ExportFieldViewModel? custom = null)
+        ExportChoiceViewModel Choice(string id, string name, IReadOnlyList<(string, string?)> options, int standard, ExportFieldViewModel? custom = null, ExportLoudnessViewModel? loudness = null)
         {
             _standards[id] = standard;
             // An entry of another version can have an option that is not there.
@@ -393,8 +395,9 @@ internal sealed partial class ExportPanelViewModel
                 _options[(Purpose.Value, id)] = i;
                 Release(id);
                 if (id == TypeChoice) SetName();
+                if (id == LoudnessChoice) RememberLoudness();
                 ApplyChoices();
-            }, custom);
+            }, custom, loudness);
         }
 
         ExportChoiceViewModel Size(int[] heights, bool custom = true)
@@ -449,6 +452,13 @@ internal sealed partial class ExportPanelViewModel
             .. new[] { ExportStrings.Low, ExportStrings.Standard, ExportStrings.High }
                 .Zip(s_audioRates, (name, rate) => (name, (string?)ExportFormat.BitRate(ForChannels(rate, CountChannels())))),
         ], 1);
+
+        ExportChoiceViewModel Loudness() => Choice(LoudnessChoice, ExportStrings.Loudness,
+        [
+            (ExportStrings.Loudness_Unchanged, null),
+            .. s_loudness.Zip([ExportStrings.Loudness_Video_Tip, ExportStrings.Loudness_Podcast_Tip], (lufs, tip) => (ExportFormat.Number(lufs), (string?)tip)),
+            (ExportStrings.Custom, null),
+        ], FindLoudnessOption(), CustomLoudnessField, _loudness);
 
         ExportChoiceViewModel GifSize() => Choice(SizeChoice, ExportStrings.FrameSize,
         [

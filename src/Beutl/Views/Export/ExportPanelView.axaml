@@ -146,6 +146,24 @@
                 </TextBox.InnerRightContent>
             </TextBox>
         </DataTemplate>
+        <DataTemplate x:DataType="vm:ExportLoudnessViewModel">
+            <StackPanel Margin="11,-3,12,1" Spacing="3">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Classes="small" Text="{Binding Current.Value}" />
+                    <TextBlock Grid.Column="1" FontSize="12" Text="{Binding Change.Value}" />
+                </Grid>
+                <StackPanel IsVisible="{Binding Limiting.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            Orientation="Horizontal"
+                            Spacing="6">
+                    <icons:FluentIcon FontSize="14"
+                                      Foreground="{DynamicResource WarningBrush}"
+                                      Icon="Warning"
+                                      IconVariant="Filled"
+                                      IsVisible="{Binding IsCaution.Value}" />
+                    <TextBlock Classes="small" Classes.caution="{Binding IsCaution.Value}" Text="{Binding Limiting.Value}" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate x:DataType="vm:ExportEditorFieldViewModel">
             <local:ExportEditorHost Editor="{Binding Editor}" />
         </DataTemplate>
@@ -498,6 +516,9 @@
                                                 <ContentControl HorizontalContentAlignment="Stretch"
                                                                 Content="{Binding Custom}"
                                                                 IsVisible="{Binding IsCustom.Value}" />
+                                                <ContentControl HorizontalContentAlignment="Stretch"
+                                                                Content="{Binding Loudness}"
+                                                                IsVisible="{Binding Loudness.IsVisible.Value, FallbackValue=False}" />
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>

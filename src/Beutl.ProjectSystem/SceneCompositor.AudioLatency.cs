@@ -418,7 +418,8 @@ public sealed partial class SceneCompositor
         Composer composer,
         TimeRange scanRange,
         TimeRange? immediateRange,
-        bool forEmbeddedScene)
+        bool forEmbeddedScene,
+        ObjectSubstitution? substitution = null)
     {
         AudioEligibilitySnapshot eligibility = GetAudioEligibility();
         if (!eligibility.HasPotentialFixedLatency)
@@ -457,7 +458,10 @@ public sealed partial class SceneCompositor
         bool deferredPortalsForEmbedded = isPortalInvolved is not null && !evaluatePortals && forEmbeddedScene;
 
         CompositorContext GetSingleContext()
-            => singleContext ??= new CompositorContext(scanRange.Start, this, flow, [], CompositionTarget.Audio);
+            => singleContext ??= new CompositorContext(scanRange.Start, this, flow, [], CompositionTarget.Audio)
+            {
+                Substitution = substitution
+            };
 
         // False for a latency that is not fixed in an embedded scene, which then cannot be aligned.
         bool RecordLatency(int? latency)
@@ -528,7 +532,10 @@ public sealed partial class SceneCompositor
 
             using var portalFlow = new PooledList<EngineObject.Resource>();
             var portalCtx = new CompositorContext(
-                scanRange.Start, this, portalFlow, portalElements, CompositionTarget.Audio);
+                scanRange.Start, this, portalFlow, portalElements, CompositionTarget.Audio)
+            {
+                Substitution = substitution
+            };
             for (int i = 0; i < portalElements.Count; i++)
             {
                 if (!RecordElementLatencies(portalElements[i], portalCtx, portalFlow))

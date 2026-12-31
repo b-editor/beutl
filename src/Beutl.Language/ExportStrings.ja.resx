@@ -39,6 +39,17 @@
   <data name="CustomSizeLimit" xml:space="preserve"><value>カスタムの上限</value></data>
   <data name="Format" xml:space="preserve"><value>形式</value></data>
   <data name="AudioQuality" xml:space="preserve"><value>音質</value></data>
+  <data name="Loudness" xml:space="preserve"><value>ラウドネス</value></data>
+  <data name="Loudness_Unchanged" xml:space="preserve"><value>変更なし</value></data>
+  <data name="Loudness_Video_Tip" xml:space="preserve"><value>動画配信サイト</value></data>
+  <data name="Loudness_Podcast_Tip" xml:space="preserve"><value>ポッドキャスト</value></data>
+  <data name="CustomLoudness" xml:space="preserve"><value>目標ラウドネス</value></data>
+  <data name="Loudness_Current" xml:space="preserve"><value>現在 {0}</value></data>
+  <data name="Loudness_Measuring" xml:space="preserve"><value>測定中… {0}</value></data>
+  <data name="Loudness_NoSound" xml:space="preserve"><value>音声がありません</value></data>
+  <data name="Loudness_Limiting" xml:space="preserve"><value>ピークを最大{0}抑えます</value></data>
+  <data name="PeakLimit" xml:space="preserve"><value>ピークの上限</value></data>
+  <data name="PeakLimit_Tip" xml:space="preserve"><value>ラウドネスを変更するとき、ピークをこの値以下に抑えます。</value></data>
   <data name="FrameRate" xml:space="preserve"><value>フレームレート</value></data>
   <data name="Custom" xml:space="preserve"><value>カスタム</value></data>
   <data name="Low" xml:space="preserve"><value>低</value></data>
@@ -250,6 +261,9 @@
   <data name="AnalyzingBackgrounds" xml:space="preserve">
     <value>背景を解析中 {0}</value>
   </data>
+  <data name="MeasuringSound" xml:space="preserve">
+    <value>音声を測定中 {0}</value>
+  </data>
   <data name="BackgroundRemovalPending" xml:space="preserve">
     <value>「{0}」の背景除去の解析が残っています。書き出しの前に解析します。</value>
   </data>
@@ -357,6 +371,9 @@
   </data>
   <data name="Computer_NoFormat" xml:space="preserve">
     <value>{0} では、この形式で書き出せません。</value>
+  </data>
+  <data name="Computer_NoLoudness" xml:space="preserve">
+    <value>{0} の Beutl が古いため、ラウドネスを変更できません。</value>
   </data>
   <data name="Computer_NoMedia" xml:space="preserve">
     <value>{0} で「{1}」を開けません。</value>

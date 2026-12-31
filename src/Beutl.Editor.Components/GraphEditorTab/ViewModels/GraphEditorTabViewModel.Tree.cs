@@ -185,7 +185,7 @@ public sealed partial class GraphEditorTabViewModel
             string path = $"{parent.Key}/property:{property.Name}";
             AppendPropertyRow(property, PropertyPair.Find(property), parent, path, children, used, ancestors);
         }
-        if (obj is SceneDrawable placement)
+        if (obj is IScenePlacement placement)
         {
             foreach ((SceneInputValue value, string name) in placement.GetNamedInputValues())
                 AppendInputValue(value, name, parent, parent.Key, children, used, ancestors);

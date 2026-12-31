@@ -845,11 +845,14 @@ A linked computer has the host export a scene for it. It sends the project and e
   changes, and about twice a second with the progress.
 - **The encoder:** the host uses the one of the client with all its settings. Without it, as on another system, it takes one of
   its own that writes the same format, size, rates and codecs.
+- **The loudness:** with `loudness` in the job, the host measures the mix first and gives it that loudness, with no peak above
+  `peakLimit`. Hosts before 2.0.0-preview.26 take no notice of it and do not say `setsLoudness` in their answer to
+  `computers/exports/check`, so the client does not have them make such an export.
 - **Nothing goes missing unnoticed:** the export fails when the host cannot read an object of the project or open a media file,
   unless the client cannot either and says so in the job.
-- **Receiving:** a `completed` export names the contents of a `RemoteComputerExportResults`, which lists its files. The client
-  gets them on the direct connection, and those of the files. The host keeps them for 24 hours, also when it is started again,
-  or until `computers/exports/remove`.
+- **Receiving:** a `completed` export names the contents of a `RemoteComputerExportResults`, which lists its files, and says how loud
+  the sound came out when the job has a `loudness`. The client gets them on the direct connection, and those of the files. The
+  host keeps them for 24 hours, also when it is started again, or until `computers/exports/remove`.
 - **The end of the link** stops the exports of that client and deletes them. No `computers/exports/changed` tells it so. While
   its session is still open, `computers/exports/start` and `computers/exports/status` answer requests that come after the end
   of the link with `-32004`.

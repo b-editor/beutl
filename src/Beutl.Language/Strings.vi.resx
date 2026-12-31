@@ -1328,6 +1328,30 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Nhóm lại</value>
   </data>
+  <data name="Clipping_Peak" xml:space="preserve">
+    <value>Đỉnh {0}</value>
+  </data>
+  <data name="Clipping_Alone" xml:space="preserve">
+    <value>Riêng {0} đã bị vỡ tiếng</value>
+  </data>
+  <data name="Clipping_MixPeak" xml:space="preserve">
+    <value>Đỉnh khi trộn {0}</value>
+  </data>
+  <data name="Clipping_CountOne" xml:space="preserve">
+    <value>Vỡ tiếng ở 1 chỗ</value>
+  </data>
+  <data name="Clipping_Count" xml:space="preserve">
+    <value>Vỡ tiếng ở {0} chỗ</value>
+  </data>
+  <data name="Clipping_LowerTo" xml:space="preserve">
+    <value>Giảm xuống {0}</value>
+  </data>
+  <data name="Clipping_Lower" xml:space="preserve">
+    <value>Giảm</value>
+  </data>
+  <data name="Clipping_AndMore" xml:space="preserve">
+    <value>{0} và {1} mục khác</value>
+  </data>
   <data name="Group_Fold" xml:space="preserve">
     <value>Thu gọn</value>
   </data>
@@ -4293,6 +4317,24 @@ khi bật ghi lịch sử.</value>
   <data name="PreviewGuide_AspectRatio" xml:space="preserve">
     <value>Tỷ lệ khung hình</value>
   </data>
+  <data name="PreviewGuide_InstagramReels" xml:space="preserve">
+    <value>Instagram Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts" xml:space="preserve">
+    <value>YouTube Shorts</value>
+  </data>
+  <data name="PreviewGuide_InstagramReels_Short" xml:space="preserve">
+    <value>Reels</value>
+  </data>
+  <data name="PreviewGuide_YouTubeShorts_Short" xml:space="preserve">
+    <value>Shorts</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Tip" xml:space="preserve">
+    <value>Làm tối phần bị các nút và văn bản của {0} che, theo hướng dẫn dành cho quảng cáo.</value>
+  </data>
+  <data name="PreviewGuide_AppSafeArea_Unavailable" xml:space="preserve">
+    <value>Dành cho cảnh 9:16</value>
+  </data>
   <data name="PreviewGuide_Color" xml:space="preserve">
     <value>Màu đường dẫn hướng</value>
   </data>
@@ -5051,5 +5093,95 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="Library_ClearSearch" xml:space="preserve">
     <value>Xóa tìm kiếm</value>
+  </data>
+  <data name="Transcript" xml:space="preserve">
+    <value>Bản chép lời</value>
+  </data>
+  <data name="Transcript_Transcribe" xml:space="preserve">
+    <value>Chép lời</value>
+  </data>
+  <data name="Transcript_Again" xml:space="preserve">
+    <value>Chép lời lại</value>
+  </data>
+  <data name="Transcript_Fillers" xml:space="preserve">
+    <value>Từ đệm</value>
+  </data>
+  <data name="Transcript_Fillers_Tip" xml:space="preserve">
+    <value>Chọn tất cả, chẳng hạn như “ờ”. Nhấn vào một từ để bỏ từ đó ra.</value>
+  </data>
+  <data name="Transcript_Silences" xml:space="preserve">
+    <value>Khoảng lặng</value>
+  </data>
+  <data name="Transcript_Silences_Tip" xml:space="preserve">
+    <value>Chọn tất cả khoảng lặng dài. Khi xóa vẫn giữ lại 0,3 giây.</value>
+  </data>
+  <data name="Transcript_ShowCutWords" xml:space="preserve">
+    <value>Hiện các từ đã xóa</value>
+  </data>
+  <data name="Transcript_CopyText" xml:space="preserve">
+    <value>Sao chép văn bản</value>
+  </data>
+  <data name="Transcript_Correct" xml:space="preserve">
+    <value>Sửa</value>
+  </data>
+  <data name="Transcript_Correct_Tip" xml:space="preserve">
+    <value>Sửa chữ ở chỗ nghe nhầm. Hình và tiếng giữ nguyên.</value>
+  </data>
+  <data name="Transcript_Cut_Tip" xml:space="preserve">
+    <value>Xóa các từ cùng hình và tiếng, rồi dồn phần sau lên.</value>
+  </data>
+  <data name="Transcript_Restore" xml:space="preserve">
+    <value>Khôi phục</value>
+  </data>
+  <data name="Transcript_CannotRestore" xml:space="preserve">
+    <value>Không thể khôi phục các từ này tại đây. Hãy dùng Hoàn tác.</value>
+  </data>
+  <data name="Transcript_Seconds" xml:space="preserve">
+    <value>{0:0.0} giây</value>
+  </data>
+  <data name="Transcript_Places" xml:space="preserve">
+    <value>{0} chỗ</value>
+  </data>
+  <data name="Transcript_Locked" xml:space="preserve">
+    <value>Phần tử đang bị khóa</value>
+  </data>
+  <data name="Transcript_Listening" xml:space="preserve">
+    <value>Đang chép lời {0}%</value>
+  </data>
+  <data name="Transcript_NotHeard" xml:space="preserve">
+    <value>Chưa chép lời: {0}</value>
+  </data>
+  <data name="Transcript_Empty" xml:space="preserve">
+    <value>Chưa có bản chép lời</value>
+  </data>
+  <data name="Transcript_Empty_Description" xml:space="preserve">
+    <value>Chuyển lời nói tiếng Nhật thành chữ ngay trên máy tính này.</value>
+  </data>
+  <data name="Transcript_ModelSize" xml:space="preserve">
+    <value>Trước tiên sẽ tải các mô hình (khoảng {0} MB).</value>
+  </data>
+  <data name="Transcript_Downloading" xml:space="preserve">
+    <value>Đang tải các mô hình</value>
+  </data>
+  <data name="Transcript_DownloadFailed" xml:space="preserve">
+    <value>Không tải được các mô hình</value>
+  </data>
+  <data name="Transcript_DownloadFailed_Description" xml:space="preserve">
+    <value>Hãy kiểm tra kết nối mạng rồi thử lại.</value>
+  </data>
+  <data name="Transcript_NoSound" xml:space="preserve">
+    <value>Không có âm thanh</value>
+  </data>
+  <data name="Transcript_NoSound_Description" xml:space="preserve">
+    <value>Thêm video có tiếng hoặc tệp âm thanh vào dòng thời gian.</value>
+  </data>
+  <data name="Transcript_Unavailable" xml:space="preserve">
+    <value>Không khả dụng</value>
+  </data>
+  <data name="Transcript_Unavailable_Description" xml:space="preserve">
+    <value>Không thể chép lời trên loại máy tính này.</value>
+  </data>
+  <data name="Transcript_Error" xml:space="preserve">
+    <value>Chép lời không thành công. Xem nhật ký để biết chi tiết.</value>
   </data>
 </root>

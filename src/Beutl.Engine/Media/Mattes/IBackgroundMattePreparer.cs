@@ -11,13 +11,15 @@ namespace Beutl.Media.Mattes;
 /// <param name="Picks">
 /// The clicks that pick the subjects to keep, or <see langword="null"/> to keep every one that the model finds.
 /// </param>
+/// <param name="Strokes">The strokes of the brush that correct the mattes, or <see langword="null"/> without any.</param>
 public readonly record struct BackgroundMatteSubject(
     string Path,
     VideoDeinterlaceOptions Deinterlace,
     bool IsStill,
     string? Folder,
     BackgroundRemovalAccuracy Accuracy,
-    BackgroundRemovalPicks? Picks = null);
+    BackgroundRemovalPicks? Picks = null,
+    BackgroundRemovalStrokes? Strokes = null);
 
 /// <summary>The frames of a video or an image whose mattes are wanted.</summary>
 public readonly record struct BackgroundMatteWanted(BackgroundMatteSubject Subject, MatteFrameSet Frames);

@@ -15,6 +15,7 @@ using Beutl.Editor.Components.CutDetectionTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.SilenceSplitTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.TranscriptTab.ViewModels;
 using Beutl.Editor.Components.Views;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -157,6 +158,7 @@ public sealed partial class ElementView : UserControl
         // Recovery protection makes an element read-only but still lets it be removed.
         delete.IsVisible = !viewModel.IsLockedByUser.Value;
 
+        transcribe.IsVisible = TranscriptTabViewModel.CanOpen(timeline.EditorContext, model);
         autoSplitBySilence.IsVisible = editable && SilenceSplitViewModel.CanAnalyze(viewModel.Scene, model);
         estimateBpm.IsVisible = editable && BpmEstimateService.CanAnalyze(model);
         detectCuts.IsVisible = editable && CutDetectionViewModel.CanAnalyze(viewModel.Scene, model);
@@ -243,6 +245,12 @@ public sealed partial class ElementView : UserControl
             ? [.. editor.GetRequiredService<IEditorSelection>().SelectedElements]
             : [viewModel.Model];
         await AgentComposerLauncher.SendElementsAsync(editor, elements);
+    }
+
+    private void Transcribe_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is ElementViewModel viewModel)
+            TranscriptTabViewModel.Open(viewModel.Timeline.EditorContext);
     }
 
     private void AutoSplitBySilence_Click(object? sender, RoutedEventArgs e)
@@ -470,6 +478,10 @@ public sealed partial class ElementView : UserControl
                 ZIndex = v ? 5 : 0;
                 if (!v) _timeline?.InvalidateElementViewport();
             })
+            .DisposeWith(_disposables);
+
+        obj.Clippings.CombineLatest(obj.Model.Length.GetObservable(), obj.Model.Name.GetObservable())
+            .Subscribe(clipped => clippingMarks.Show(clipped.First, clipped.Second, clipped.Third))
             .DisposeWith(_disposables);
 
         obj.ThumbnailBatchReady += thumbnailStrip.SetThumbnails;

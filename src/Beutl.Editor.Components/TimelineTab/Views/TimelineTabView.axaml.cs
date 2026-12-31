@@ -221,6 +221,7 @@ public sealed partial class TimelineTabView : UserControl
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
         SubscribeNoteRanges(vm);
         SubscribeTurnPlayback(vm);
+        SubscribeClipping(vm);
         // The saved width can arrive after the view attaches, when the tab's state is read.
         vm.HeaderWidth
             .Subscribe(_ => ApplyHeaderWidth())

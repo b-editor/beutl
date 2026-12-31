@@ -145,16 +145,12 @@ public static partial class ProxySourceEnumerator
             // Fall through so the brush's own remaining properties (Transform, …) are still walked.
         }
 
-        // A SceneSound held as a property value (an audio visualizer's Source) contributes only its
-        // referenced scene's audio; the structural `obj is SceneSound` walk never fires for a value.
-        if (walkContext is { } soundContext && value is SceneSound sceneSound
-            && ResolveExpressionValue<Scene>(sceneSound, sceneSound.ReferencedScene, walkContext: walkContext) is { } referencedScene)
+        // A SceneSound held as a property value (an audio visualizer's Source) contributes only its referenced scene's
+        // audio and its input values; the structural `obj is SceneSound` walk never fires for a value.
+        if (walkContext is not null && value is SceneSound sceneSound)
         {
-            // Shifted into referenced-scene time, like the embed composes it.
-            TimeRange? soundWindow = IsIdentityAudioMap(sceneSound) ? localRange?.AddStart(referencedScene.Start.Value) : null;
-            foreach (FileSourceUse source in EnumerateReferencedSceneSources(
-                referencedScene, soundContext.VisitedScenes, skipDisabledElements, CompositionTarget.Audio, soundWindow, soundWindow,
-                soundContext.FrameRate, soundContext.FrameGrid?.Shifted(referencedScene.Start.Value - sceneSound.Start)))
+            foreach (FileSourceUse source in EnumerateInputValueSources(sceneSound, localRange, walkContext, skipDisabledElements)
+                         .Concat(EnumeratePlayedSceneSources(sceneSound, localRange, walkContext, skipDisabledElements)))
                 yield return source;
 
             yield break;

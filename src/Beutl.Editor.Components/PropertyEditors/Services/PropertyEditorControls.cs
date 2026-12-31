@@ -56,6 +56,12 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
             return control != null;
         }
 
+        if (context is IPropertyRowContext row)
+        {
+            control = row.CreateRow();
+            return true;
+        }
+
         control = null;
         // The element panel says what a setting is for, not how it is stored.
         if (surface == PropertyEditorSurface.Field && context is PropertyEditorViewModel field) field.TellsType = false;

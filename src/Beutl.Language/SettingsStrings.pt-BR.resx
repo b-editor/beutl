@@ -278,6 +278,12 @@
   <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
     <value>Impede que os elementos da linha do tempo sejam redimensionados além da duração original da mídia</value>
   </data>
+  <data name="ClippingMarkThreshold" xml:space="preserve">
+    <value>Limite das marcas de saturação (dB)</value>
+  </data>
+  <data name="ClippingMarkThreshold_Description" xml:space="preserve">
+    <value>A linha do tempo marca em vermelho onde o som passa de 0 dB em mais do que este valor.</value>
+  </data>
   <data name="ShowTimelineThumbnailsByDefault" xml:space="preserve">
     <value>Mostrar miniaturas da linha do tempo por padrão</value>
   </data>

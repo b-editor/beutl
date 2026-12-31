@@ -1,8 +1,5 @@
 ﻿using System.ComponentModel;
 using Avalonia.Controls;
-using Avalonia.Input;
-using Avalonia.VisualTree;
-using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -18,7 +15,7 @@ internal sealed partial class HtmlVariableItemView : UserControl
     public HtmlVariableItemView()
     {
         InitializeComponent();
-        AddHandler(DoubleTappedEvent, OnDoubleTapped);
+        AddHandler(DoubleTappedEvent, NamedValueRename.OnDoubleTapped);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -67,20 +64,5 @@ internal sealed partial class HtmlVariableItemView : UserControl
 
         editorHost.Children.Add(control);
         PropertyFieldsPanel.SetSharedRow(this, PropertyFieldsPanel.GetSharedRow(control));
-    }
-
-    private void OnDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if (_viewModel is not { CanRename: true } viewModel) return;
-        if (e.Source is not Control source) return;
-
-        // Only open rename when double-clicking the property header label itself, not the value editor.
-        TextBlock? header = source as TextBlock ?? source.FindAncestorOfType<TextBlock>();
-        if (header?.Name != "PART_HeaderTextBlock") return;
-
-        var flyout = new RenameFlyout { Text = viewModel.Name };
-        flyout.Confirmed += (_, text) => viewModel.Rename(text);
-        flyout.ShowAt(header);
-        e.Handled = true;
     }
 }

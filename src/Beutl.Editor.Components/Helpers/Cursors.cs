@@ -10,6 +10,8 @@ public static class Cursors
     public static readonly Cursor SizeWestEast = new(StandardCursorType.SizeWestEast);
     public static readonly Cursor SizeNorthSouth = new(StandardCursorType.SizeNorthSouth);
     public static readonly Cursor Cross = new(StandardCursorType.Cross);
+    // For a tool whose own mark is drawn at the pointer.
+    public static readonly Cursor None = new(StandardCursorType.None);
     public static readonly Cursor Hand;
     public static readonly Cursor HandGrab;
 
