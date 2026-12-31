@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Beutl.Configuration;
@@ -228,6 +229,10 @@ public sealed class ControlFillTests
                 Application.Current!.TryGetResource(brush, ThemeVariant.Dark, out object? expected);
                 Assert.That(actual, Is.SameAs(expected), key);
             }
+
+            // What makes the rows of a list and a progress ring readable in high contrast.
+            Assert.That(tools.TryGetResource("FilledRowHighlight", FluentAvaloniaTheme.HighContrastTheme, out _), Is.True);
+            Assert.That(tools.Styles.OfType<StyleInclude>().Select(style => style.Source?.AbsolutePath), Does.Contain("/Styling/HighContrast.axaml"));
         });
     }
 }

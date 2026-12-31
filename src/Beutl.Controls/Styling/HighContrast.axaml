@@ -1,0 +1,12 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:styling="using:Beutl.Controls.Styling"
+        xmlns:ui="using:FluentAvalonia.UI.Controls">
+    <!--  The two brushes are in ControlFills.axaml, for high contrast alone.  -->
+    <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="styling:HighContrast.RowHighlight" Value="{DynamicResource FilledRowHighlight}" />
+    </Style>
+    <Style Selector="ui|FAProgressRing">
+        <Setter Property="styling:HighContrast.Foreground" Value="{DynamicResource ProgressRingForeground}" />
+    </Style>
+</Styles>
