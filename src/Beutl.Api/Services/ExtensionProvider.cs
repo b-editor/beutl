@@ -2,6 +2,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using Beutl.Collections;
 using Beutl.Configuration;
 using Beutl.Extensibility;
@@ -12,6 +13,8 @@ namespace Beutl.Api.Services;
 
 public sealed class ExtensionProvider : IExtensionRegistry
 {
+    // For those that have an extension and not the provider it is from. The entry of an extension that was removed stays, and gives no lease.
+    private static readonly ConditionalWeakTable<Extension, ExtensionEntry> s_entries = [];
     private readonly Dictionary<int, ExtensionEntry[]> _entriesByPackage = [];
     private readonly Dictionary<ExtensionId, ExtensionEntry> _entriesById = [];
     private readonly ExtensionConfig _config;
@@ -74,6 +77,20 @@ public sealed class ExtensionProvider : IExtensionRegistry
             lease = null;
             return false;
         }
+    }
+
+    /// <summary>
+    /// Keeps an extension from being unloaded until <paramref name="lease"/> is disposed. It is null for one that no provider has, which nobody
+    /// unloads. False when the extension is being removed.
+    /// </summary>
+    internal static bool TryHold(Extension extension, out IDisposable? lease)
+    {
+        lease = null;
+        if (!s_entries.TryGetValue(extension, out ExtensionEntry? entry)) return true;
+        if (!entry.TryAcquire(out IExtensionLease<Extension>? held)) return false;
+
+        lease = held;
+        return true;
     }
 
     internal ICoreReadOnlyList<Extension> AllExtensions => _extensions;
@@ -201,6 +218,11 @@ public sealed class ExtensionProvider : IExtensionRegistry
                 throw new ExtensionRegistrationNotificationException(
                     new ExtensionRemoval(ownedExtensions, providerLeaseDrains),
                     registrationFailure);
+            }
+
+            foreach (ExtensionEntry entry in ownedEntries)
+            {
+                s_entries.AddOrUpdate(entry.Extension, entry);
             }
 
             lock (_lock)

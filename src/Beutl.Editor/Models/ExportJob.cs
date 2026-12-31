@@ -1,8 +1,11 @@
 ﻿using System.Diagnostics;
+using System.Globalization;
+using Beutl.Api.Services;
 using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.IO;
+using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Mattes;
@@ -76,7 +79,11 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
     {
         ArgumentNullException.ThrowIfNull(encoder);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
+        // An update, a reload or the removal of its package waits until the export has ended.
+        if (!ExtensionProvider.TryHold(encoder, out IDisposable? hold))
+            throw new InvalidOperationException(string.Format(CultureInfo.CurrentCulture, Strings.Output_EncoderMissing, Path.GetFileName(destinationPath)));
 
+        using IDisposable? held = hold;
         using var output = new StagedOutputFile(destinationPath) { KeepsUnpublishedOutput = true, KeepsExistingFiles = KeepsExistingFiles };
         EncodingController controller = encoder.CreateController(output.TemporaryPath);
         if (PrepareAsync is not null)
