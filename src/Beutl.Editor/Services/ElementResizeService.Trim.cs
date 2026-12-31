@@ -138,8 +138,8 @@ internal sealed partial class ElementResizeService
         public bool TryGetOffsetChanges(MediaTime delta, out Dictionary<IProperty<MediaTime>, MediaTime> changes)
         {
             if (!TryGetTargetChanges(delta, out changes)) return false;
-            foreach (BackMedia media in MediaByBack.Values)
-                SlippableMedia.AddFollowerChanges(media.Followers, delta, trim: true, changes);
+            SlippableMedia.AddFollowerChanges(
+                MediaByBack.Values.SelectMany(media => media.Followers).Where(follower => !fixedOffsets.Contains(follower.Offset)), delta, trim: true, changes);
             return true;
         }
 
