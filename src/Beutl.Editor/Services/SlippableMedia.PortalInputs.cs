@@ -55,7 +55,8 @@ internal static partial class SlippableMedia
                 && spans.Any(span => other.ZIndex.Value >= span.First && other.ZIndex.Value <= span.Last)
                 && other.Range.Intersect(range) is { IsEmpty: false } shown
                 && (other.ZIndex.Value < played.ZIndex.Value || shown.Start < played.Range.Start || shown.End > played.Range.End)
-                && other.Objects.Any(static obj => obj is Drawable { IsEnabled.Value: true }));
+                && other.Objects.Any(obj => obj is Drawable { IsEnabled.Value: true }
+                    && !_layers.ShouldSkip(other.ZIndex.Value, obj.GetCompositionTarget())));
         }
 
         private List<Node> Evaluate(Element element, IList<Element> elements)
