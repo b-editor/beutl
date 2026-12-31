@@ -90,6 +90,23 @@ public sealed record Transcript(ImmutableArray<SpeechRange> Ranges, ImmutableArr
             : this;
     }
 
+    /// <summary>The same with a part of the sound in one subtitle, the first one that has some of it, before its words become a single one.</summary>
+    public Transcript WithOneSubtitle(SpeechRange part)
+    {
+        return this with
+        {
+            Subtitles =
+            [
+                .. Subtitles.Select(subtitle => !HasSome(subtitle) ? subtitle
+                    : Subtitles.Any(other => other.Scene == subtitle.Scene && HasSome(other) && other.Start < subtitle.Start)
+                        ? subtitle with { Start = part.End, End = Math.Max(subtitle.End, part.End) }
+                        : subtitle with { Start = Math.Min(subtitle.Start, part.Start), End = Math.Max(subtitle.End, part.End) }),
+            ],
+        };
+
+        bool HasSome(SpeechSubtitle subtitle) => subtitle.Start < part.End && subtitle.End > part.Start;
+    }
+
     /// <summary>The same with another part that was cut out of the scene.</summary>
     public Transcript WithCut(SpeechRange cut)
     {

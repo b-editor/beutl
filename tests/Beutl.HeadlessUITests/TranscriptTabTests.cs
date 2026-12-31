@@ -344,6 +344,105 @@ public class TranscriptTabTests
     }
 
     [AvaloniaTest]
+    public async Task RestoringASilence_InASubtitle_ShowsItUntilItsLastWord()
+    {
+        await using Host host = await Host.OpenAsync([new("一つ、", 0, 1), new("二つ。", 3, 4)]);
+        host.Model.ToggleGroup(TranscriptGroup.Silences);
+        host.Model.CutSelection();
+        host.AddSubtitles();
+        Assert.That(host.Subtitles, Is.EqualTo(new[] { ("一つ、二つ", 0, 2.5) }));
+
+        host.Model.Select([host.Model.Timeline.Items.First(static item => item.IsCut)]);
+        host.Model.RestoreSelection();
+
+        Assert.That(host.Subtitles, Is.EqualTo(new[] { ("一つ、二つ", 0, 4.2) }));
+    }
+
+    [AvaloniaTest]
+    public async Task CorrectingTheWordsOfTwoSubtitles_LeavesThemInTheFirstOne()
+    {
+        await using Host host = await Host.OpenAsync([new("一。", 0, 1), new("二。", 1.4, 2.4), new("三。", 2.4, 3)]);
+        host.AddSubtitles();
+        (string, double, double)[] before = host.Subtitles;
+        Assert.That(before, Has.Length.EqualTo(3));
+
+        host.Model.Select(host.Model.Timeline.Items.Where(static item => item.Text is "一。" or "二。"));
+        host.Model.CorrectSelection("一と二。");
+
+        Assert.That(host.Subtitles, Is.EqualTo(new[] { ("一と二", 0, 2.4), ("三", 2.4, 3.2) }));
+        host.Editor.HistoryManager.Undo();
+        Assert.That(host.Subtitles, Is.EqualTo(before));
+    }
+
+    [AvaloniaTest]
+    public async Task CuttingAllThatIsSaid_LeavesNoSubtitle()
+    {
+        await using Host host = await Host.OpenAsync([new("全部", 0, 10)]);
+        host.AddSubtitles();
+        Assert.That(host.Subtitles, Has.Length.EqualTo(1));
+
+        host.Model.Select(host.Model.Timeline.Items);
+        host.Model.CutSelection();
+
+        Assert.That(host.Sounds, Is.Empty);
+        Assert.That(host.Subtitles, Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public async Task Undo_LeavesTheSubtitlesOfAnotherScene()
+    {
+        await using Host host = await Host.OpenAsync();
+        host.AddSubtitles();
+        var other = new SpeechSubtitle(Guid.NewGuid(), [Guid.NewGuid()], 0.5, 3, "ほかのシーン", 2, 0, "");
+        host.Change(transcript => transcript with { Subtitles = [.. transcript.Subtitles, other] });
+
+        host.Editor.HistoryManager.Undo();
+
+        Assert.That(host.Known.Subtitles, Is.EqualTo(new[] { other }));
+    }
+
+    [AvaloniaTest]
+    public async Task LockedSubtitle_StaysAsItIs()
+    {
+        await using Host host = await Host.OpenAsync();
+        host.AddSubtitles();
+        Element locked = host.SubtitleElements[0];
+        locked.IsLocked.Value = true;
+        host.Editor.HistoryManager.Commit("Lock");
+        HeadlessTestHelpers.Render(3);
+
+        host.Model.ToggleGroup(TranscriptGroup.Fillers);
+        host.Model.CutSelection();
+        host.Model.SetSubtitles(host.Model.GetTemplates()[0]);
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(host.SubtitleElements[0], Is.SameAs(locked));
+        Assert.That(host.Subtitles.Select(static line => line.Text), Is.EqualTo(new[] { "えーと、今日は晴れです", "明日も晴れです" }));
+    }
+
+    [AvaloniaTest]
+    public async Task VoicesAtTheSameTime_HaveTheirOwnSubtitles()
+    {
+        await using Host host = await Host.OpenAsync([new("一つ", 0, 1), new("二つ", 3, 4), new("三つ", 5, 6), new("四つ", 9, 10)]);
+        host.Sounds[0].Length.Value = MediaTime.FromSeconds(5);
+        Element other = host.AddSound(host.Sounds[0].Objects.OfType<SourceSound>().Single().Source.Value!, 5);
+        other.Start.Value = MediaTime.FromSeconds(2);
+        other.Length.Value = MediaTime.FromSeconds(5);
+        other.ZIndex.Value = 2;
+        host.Editor.HistoryManager.Commit("Beside it");
+        HeadlessTestHelpers.Render(3);
+
+        host.AddSubtitles();
+
+        Assert.That(host.Subtitles.Select(static line => (line.Text, line.Start)), Is.EqualTo(new[] { ("一つ", 0.0), ("三つ", 2), ("二つ", 3), ("四つ", 6) }));
+
+        // The other voice goes on over the cut and stays where it is, and so do its subtitles.
+        host.Model.Select(host.Model.Timeline.Items.Where(static item => item.Text == "二つ"));
+        host.Model.CutSelection();
+        Assert.That(host.Subtitles.Select(static line => (line.Text, line.Start)), Is.EqualTo(new[] { ("一つ", 0.0), ("三つ", 2), ("四つ", 6) }));
+    }
+
+    [AvaloniaTest]
     public async Task AnotherTemplate_ReplacesAllButTheEditedOnes_AndItsPartsFollowTogether()
     {
         await using Host host = await Host.OpenAsync();
@@ -538,7 +637,14 @@ public class TranscriptTabTests
         private readonly List<RuntimeComponentManager> _components = [];
         private readonly TranscriptionService _service;
 
+        private string _folder = "";
+        private string _media = "";
+
         private Host() => _service = CreateService();
+
+        public Transcript Known => _service.TryFind(_folder, _media, out Transcript? known) ? known! : throw new InvalidOperationException("It is still being read.");
+
+        public void Change(Func<Transcript, Transcript> change) => _service.Update(_folder, _media, change);
 
         public EditViewModel Editor { get; private set; } = null!;
 
@@ -594,6 +700,7 @@ public class TranscriptTabTests
             editor.HistoryManager.Commit("Setup");
 
             (host.Editor, host.Title) = (editor, title);
+            (host._folder, host._media) = (folder, media);
             host._service.Update(folder, media, known => known.With(new SpeechRange(0, 10), words ?? s_words));
             host.Model = new TranscriptTabViewModel(editor);
             host.View = new TranscriptTabView { DataContext = host.Model };

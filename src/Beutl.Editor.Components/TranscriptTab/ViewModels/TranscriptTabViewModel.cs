@@ -451,7 +451,8 @@ public sealed class TranscriptTabViewModel : IToolContext
                 .Select(group => (group.Key, group.Select(GetRange).OrderBy(static range => range.Start).ToArray())),
         ];
         List<SubtitleLine> lines = ReadSubtitles(project);
-        CutPlace[] shown = [.. Timeline.Items.Select(static item => item.Cut).OfType<CutPlace>().Distinct()];
+        // In all layers, also those that are not shown.
+        CutPlace[] known = [.. SpeechTimeline.Create(_scene, media => Find(project, media)).Items.Select(static item => item.Cut).OfType<CutPlace>().Distinct()];
         Apply(() =>
         {
             foreach ((CutPlace place, SpeechRange[] ranges) in cuts)
@@ -470,10 +471,10 @@ public sealed class TranscriptTabViewModel : IToolContext
                     : _cuts.Restore(_scene, place.Clip.Element, ToTime(place.End), stillOut, CommandNames.RestoreWords))
                 {
                     // The same words can be cut in another place that plays the recording, and stay in its text.
-                    CutPlace[] others = [.. shown.Where(other => other != place && other.Clip.Media == place.Clip.Media)];
+                    CutPlace[] others = [.. known.Where(other => other != place && other.Clip.Media == place.Clip.Media)];
                     Change(project, place.Clip.Media, transcript => ranges
                         .Where(range => !others.Any(other => other.Start < range.End && range.Start < other.End))
-                        .Aggregate(transcript, static (known, range) => known.WithoutCut(range)));
+                        .Aggregate(transcript, static (rest, range) => rest.WithoutCut(range)));
                 }
 
                 MediaTime ToTime(double media) => MediaTime.FromSeconds((media - place.Start) / place.Clip.Speed);
@@ -491,15 +492,24 @@ public sealed class TranscriptTabViewModel : IToolContext
         Transcript after = Find(project, media) ?? Transcript.Empty;
         _history.Record(() => PutBack(after), () => PutBack(before));
 
+        // Another scene has a history of its own.
         void PutBack(Transcript known)
-            => _service.Update(project, media, transcript => transcript with { Cuts = known.Cuts, Subtitles = known.Subtitles });
+            => _service.Update(project, media, transcript => transcript with
+            {
+                Cuts = known.Cuts,
+                Subtitles =
+                [
+                    .. transcript.Subtitles.Where(subtitle => subtitle.Scene != _scene.Id.Value),
+                    .. known.Subtitles.Where(subtitle => subtitle.Scene == _scene.Id.Value),
+                ],
+            });
     }
 
     // Those of all layers, as a cut in one moves the others too. They do not hold up what follows them.
     private List<SubtitleLine> ReadSubtitles(string project)
     {
         List<SubtitleLine> lines = _subtitles.Read(SpeechTimeline.Create(_scene, media => Find(project, media)), media => Find(project, media));
-        _cuts.Yielding = lines.SelectMany(static line => line.Elements).ToHashSet();
+        _cuts.Yielding = lines.SelectMany(static line => line.Elements).Where(element => !_scene.IsElementLocked(element)).ToHashSet();
         return lines;
     }
 
@@ -547,9 +557,11 @@ public sealed class TranscriptTabViewModel : IToolContext
         // Only these words, as more of the file may be written down before this is undone.
         SpeechWord[] heard = [.. run.Select(static item => item.Word!)];
         SpeechWord[] corrected = [new SpeechWord(text, heard[0].Start, heard[^1].End)];
-        List<SubtitleLine> lines = ReadSubtitles(project);
         Apply(() =>
         {
+            // They may have been said in two subtitles.
+            Change(project, media, transcript => transcript.WithOneSubtitle(new SpeechRange(corrected[0].Start, corrected[0].End)));
+            List<SubtitleLine> lines = ReadSubtitles(project);
             _service.Update(project, media, transcript => transcript.Replace(heard, corrected));
             _history.Record(
                 () => _service.Update(project, media, transcript => transcript.Replace(heard, corrected)),

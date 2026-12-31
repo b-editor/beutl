@@ -11,8 +11,9 @@ using Beutl.Speech;
 
 namespace Beutl.Editor.Components.TranscriptTab;
 
-// A subtitle with what it has in the scene now: its elements, and its words that are not cut.
-internal sealed record SubtitleLine(string Media, SpeechSubtitle Subtitle, Element[] Elements, TranscriptItem[] Words, bool IsEdited);
+// A subtitle with what it has in the scene now: its elements, and its words that are not cut. One that is kept was edited by hand or is locked,
+// and does not follow the words. `At` is where its elements were when it was read.
+internal sealed record SubtitleLine(string Media, SpeechSubtitle Subtitle, Element[] Elements, TranscriptItem[] Words, MediaTime At, bool IsKept);
 
 // Makes subtitles from the words, and changes them with the words. The caller owns the transaction of the history.
 internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuration)
@@ -40,8 +41,9 @@ internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuratio
                 Element[] own = [.. subtitle.Elements.Select(id => elements.GetValueOrDefault(id)).OfType<Element>()];
                 if (own.Length == 0 && subtitle.Elements.Length > 0)
                     continue;
+                MediaTime at = own.Length > 0 ? GetRange(own).Start : MediaTime.FromSeconds(subtitle.At);
                 lines.Add(new SubtitleLine(
-                    media, subtitle, own, FindWords(uses, subtitle, own.Length > 0 ? GetRange(own).Start.ToSeconds() : subtitle.At), IsEdited(subtitle, own)));
+                    media, subtitle, own, FindWords(uses, subtitle, at.ToSeconds()), at, IsEdited(subtitle, own) || own.Any(scene.IsElementLocked)));
             }
         }
 
@@ -95,9 +97,19 @@ internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuratio
         var changed = new Dictionary<SpeechSubtitle, SpeechSubtitle>(ReferenceEqualityComparer.Instance);
         foreach (SubtitleLine before in lines)
         {
-            if (before.IsEdited || !now.TryGetValue(before.Subtitle, out SubtitleLine? line)
-                || (!all && before.Words.Select(GetKey).SequenceEqual(line.Words.Select(GetKey))))
+            if (before.IsKept)
+                continue;
+            if (!now.TryGetValue(before.Subtitle, out SubtitleLine? line))
             {
+                // Nothing in the scene plays the recording any more.
+                if (timeline.Clips.Any(clip => clip.Media == before.Media))
+                    continue;
+                line = before with { Words = [] };
+            }
+
+            if (!all && before.Subtitle.Text == GetText(line.Words) && AreSaidAlike(before.Words, line.Words))
+            {
+                Follow(before, line);
                 continue;
             }
 
@@ -133,11 +145,25 @@ internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuratio
         Save(lines, changed, change);
     }
 
-    // Another look for all that were not edited by hand.
+    // A cut in what another voice says moves everything that comes later, but not words that were being said meanwhile.
+    private void Follow(SubtitleLine before, SubtitleLine line)
+    {
+        if (line.Words.Length == 0 || line.Elements.Length == 0)
+            return;
+        MediaTime way = MediaTime.FromSeconds(line.Words[0].SceneStart - before.Words[0].SceneStart)
+            .RoundToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero);
+        MediaTime rest = before.At + way - GetRange(line.Elements).Start;
+        if (Math.Abs(rest.ToSeconds()) < SceneTimeRangeService.GetFrameDuration(scene).ToSeconds() * 1.5)
+            return;
+        foreach (Element element in line.Elements)
+            element.Start.Value += rest;
+    }
+
+    // Another look for all that follow the words.
     public void ChangeTemplate(List<SubtitleLine> lines, CaptionTemplate template, Action<string, Func<Transcript, Transcript>> change)
     {
         var changed = new Dictionary<SpeechSubtitle, SpeechSubtitle>(ReferenceEqualityComparer.Instance);
-        SubtitleLine[] own = [.. lines.Where(static line => !line.IsEdited)];
+        SubtitleLine[] own = [.. lines.Where(static line => !line.IsKept)];
         Element? beside = lines.SelectMany(static line => line.Elements).MinBy(static element => element.ZIndex.Value);
         int? layer = beside?.ZIndex.Value;
         (SubtitleLine Line, TimeRange Range)[] places = [.. own.Where(static line => line.Elements.Length > 0).Select(static line => (line, GetRange(line.Elements)))];
@@ -173,7 +199,7 @@ internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuratio
     private void Trim(List<SubtitleLine> lines, Dictionary<SpeechSubtitle, SpeechSubtitle> changed)
     {
         Dictionary<Guid, Element> byId = scene.Children.ToDictionary(static element => element.Id.Value);
-        var shown = lines.Select(line => (line.Subtitle, line.IsEdited, Elements: changed.GetValueOrDefault(line.Subtitle, line.Subtitle).Elements
+        var shown = lines.Select(line => (line.Subtitle, line.IsKept, Elements: changed.GetValueOrDefault(line.Subtitle, line.Subtitle).Elements
                 .Select(id => byId.GetValueOrDefault(id)).OfType<Element>().ToArray()))
             .Where(static line => line.Elements.Length > 0).OrderBy(static line => GetRange(line.Elements).Start).ToArray();
         for (int i = 1; i < shown.Length; i++)
@@ -182,8 +208,10 @@ internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuratio
             MediaTime next = GetRange(shown[i].Elements).Start;
             if (range.End <= next || range.Start >= next || !shown[i - 1].Elements.Any(a => shown[i].Elements.Any(b => a.ZIndex.Value == b.ZIndex.Value)))
                 continue;
+            if (shown[i - 1].Elements.Any(scene.IsElementLocked))
+                continue;
             Move(shown[i - 1].Elements, TimeRange.FromRange(range.Start, next));
-            if (!shown[i - 1].IsEdited)
+            if (!shown[i - 1].IsKept)
             {
                 SpeechSubtitle subtitle = shown[i - 1].Subtitle;
                 changed[subtitle] = changed.GetValueOrDefault(subtitle, subtitle) with { Length = (next - range.Start).ToSeconds() };
@@ -195,10 +223,12 @@ internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuratio
     {
         layer ??= beside?.ZIndex.Value;
         Element[] elements = Make(layer ?? scene.GetFirstFreeLayer(), out ImmutableHashSet<Guid>[] groups);
-        if (layer != null && elements.Any(element => scene.IsLayerLocked(element.ZIndex.Value) || scene.Children.Any(
-                other => other.ZIndex.Value == element.ZIndex.Value && other.Start.Value < range.End && other.Range.End > range.Start)))
+        // Beside the others, or on the next layer that has room for it, which the ones after it then find too.
+        while (elements.Any(element => scene.IsLayerLocked(element.ZIndex.Value) || scene.Children.Any(
+                   other => other.ZIndex.Value == element.ZIndex.Value && other.Start.Value < range.End && other.Range.End > range.Start)))
         {
-            elements = Make(scene.GetFirstFreeLayer(), out groups);
+            foreach (Element element in elements)
+                element.ZIndex.Value++;
         }
 
         foreach (Element element in elements)
@@ -307,7 +337,10 @@ internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuratio
 
     private static bool IsIn(TranscriptItem item, IReadOnlySet<int>? layers) => layers?.Contains(item.Clip.Element.ZIndex.Value) != false;
 
-    private static (double, string) GetKey(TranscriptItem item) => (item.Word!.Start, item.Text);
+    // Whether they are the same words with the same pauses between them. Where they are in the scene does not matter, as they move with it.
+    private static bool AreSaidAlike(TranscriptItem[] words, TranscriptItem[] others)
+        => words.Length == others.Length && words.Zip(others).All(pair => pair.First.Word!.Start == pair.Second.Word!.Start && pair.First.Text == pair.Second.Text
+            && Math.Abs(pair.First.SceneStart - words[0].SceneStart - (pair.Second.SceneStart - others[0].SceneStart)) < 0.001);
 
     // Without the punctuation at its end, as subtitles are written.
     private static string GetText(IEnumerable<TranscriptItem> words)
@@ -372,7 +405,9 @@ internal sealed class TranscriptSubtitles(Scene scene, EditorConfig configuratio
                 continue;
             }
 
+            // The words of one element come before those of the next one, also where both speak at the same time.
             if (sentence != null && (sentence[^1].Clip.Media != item.Clip.Media || item.Word!.Start <= sentence[^1].Word!.Start
+                || item.SceneStart < sentence[^1].SceneStart
                 || item.SceneStart - sentence[^1].SceneEnd > SpeechTimeline.ShownSilence))
             {
                 sentence = null;
