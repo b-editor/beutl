@@ -52,8 +52,9 @@ internal sealed class FreezeFrameService(HistoryManager history, EditorConfig co
         Element[] stills = [];
         history.ExecuteInTransaction(() =>
         {
+            MediaTime?[][] positions = [.. stopping.Select(item => GetPositions(item, at))];
             Element[] after = SplitAt(scene, stopping, at);
-            (Element Still, MediaTime?[] Positions)[] copies = [.. after.Select(item => (CopyForStill(scene, item), GetPositions(item)))];
+            stills = [.. after.Select(item => CopyForStill(scene, item))];
             foreach (Element item in after)
                 item.EnterTransition.Value = null;
             foreach (Element item in scene.Children.ToArray())
@@ -66,17 +67,16 @@ internal sealed class FreezeFrameService(HistoryManager history, EditorConfig co
                     Extend(item, at, length);
             }
 
-            foreach ((Element still, MediaTime?[] positions) in copies)
+            foreach ((Element still, MediaTime?[] shown) in stills.Zip(positions))
             {
                 still.ExitTransition.Value = null;
                 scene.AddChild(still, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+                Stop(still, still.Objects, shown);
                 still.Length.Value = length;
-                Stop(scene, still, still.Objects, positions);
                 foreach (Sound sound in still.Objects.OfType<Sound>())
                     SetConstant(sound.Gain, 0);
             }
 
-            stills = [.. copies.Select(static copy => copy.Still)];
             if (stills.Length > 1)
                 scene.Groups.Add([.. stills.Select(static still => still.Id.Value)]);
             scene.ExtendDurationToCover(scene.Children.Max(static item => item.Range.End), configuration.AutoAdjustSceneDuration.Value);
@@ -95,9 +95,10 @@ internal sealed class FreezeFrameService(HistoryManager history, EditorConfig co
         Element[] stills = [];
         history.ExecuteInTransaction(() =>
         {
+            MediaTime?[][] positions = [.. stopping.Select(item => GetPositions(item, at))];
             stills = SplitAt(scene, stopping, at);
-            foreach (Element still in stills)
-                Stop(scene, still, still.Objects.Where(static obj => obj is not Sound), GetPositions(still));
+            foreach ((Element still, MediaTime?[] shown) in stills.Zip(positions))
+                Stop(still, still.Objects.Where(static obj => obj is not Sound), shown);
 
             // They stay with the sound that ends with them.
             Guid[] added = [.. stills.Select(static still => still.Id.Value).Where(id => group?.Contains(id) == false)];
@@ -126,32 +127,53 @@ internal sealed class FreezeFrameService(HistoryManager history, EditorConfig co
         return still;
     }
 
-    // How far each source has got in its media as the element begins, from its offset, or null for one whose place cannot be told.
-    private MediaTime?[] GetPositions(Element element)
+    // Where in its media each source is at that time, or null for one whose place cannot be told.
+    private MediaTime?[] GetPositions(Element element, MediaTime at)
     {
-        List<ISplittable> sources = ElementStructureService.OwnedSplittables(element);
-        Dictionary<ISplittable, SlippableMedia.Target> targets = ElementStructureService.CollectSplitTargets(element, sources, null, decoders);
+        MediaTime time = at > element.Start.Value ? at - element.Start.Value : MediaTime.Zero;
         return
         [
-            .. sources.Select(source => targets.TryGetValue(source, out SlippableMedia.Target? target) && target.IsMappingSupported
-                ? target.AtMoment(MediaTime.Zero)?.SourcePosition(MediaTime.Zero)
-                : null),
+            .. GetMoments(element, ElementStructureService.OwnedSplittables(element), time).Select(MediaTime? (item) =>
+                item is { Moment: { } moment, Source: ITimeMappedSource source }
+                    ? (MediaTime)SceneInputOperations.Evaluate(source.OffsetPosition, element.Start.Value + moment.ContextTime(time))!
+                      + moment.SourcePosition(time)
+                    : null),
         ];
     }
 
+    private IEnumerable<(ISplittable Source, SlippableMedia.Target? Moment)> GetMoments(
+        Element element, List<ISplittable> sources, MediaTime time)
+    {
+        Dictionary<ISplittable, SlippableMedia.Target> targets = ElementStructureService.CollectSplitTargets(element, sources, null, decoders);
+        return sources.Select(source => (source, targets.GetValueOrDefault(source)?.AtMoment(time)));
+    }
+
     // The keyframes give way to the values that they have as the element begins.
-    private static void Stop(Scene scene, Element still, IEnumerable<EngineObject> objects, MediaTime?[] positions)
+    private void Stop(Element still, IEnumerable<EngineObject> objects, MediaTime?[] positions)
     {
         List<ISplittable> sources = ElementStructureService.OwnedSplittables(still);
-        foreach (object root in objects.ToArray())
+        // A time controller shows a source, with its effects and the group it is in, at another time than that of the element.
+        Dictionary<ISplittable, MediaTime> times = GetMoments(still, sources, MediaTime.Zero)
+            .ToDictionary(static item => item.Source, static item => item.Moment?.ContextTime(MediaTime.Zero) ?? MediaTime.Zero);
+        foreach (EngineObject root in objects.ToArray())
         {
-            EngineObject[] all = [.. ChildObjects.Walk(root, static obj => obj is ProjectItem).OfType<EngineObject>()];
+            EngineObject[] all = GetAll(root);
+            MediaTime own = root is INestedInputs && sources.Find(source => all.Contains((EngineObject)source)) is { } first
+                ? times[first] : MediaTime.Zero;
+            var owners = new Dictionary<EngineObject, MediaTime>(ReferenceEqualityComparer.Instance);
+            foreach (ISplittable source in sources.Where(source => all.Contains((EngineObject)source)))
+            {
+                foreach (EngineObject obj in GetAll((EngineObject)source))
+                    owners[obj] = times[source];
+            }
+
             foreach (EngineObject obj in all)
             {
                 foreach (IProperty property in obj.Properties)
                 {
-                    if (property.GetPropertyAnimation() is not { } animation) continue;
-                    object? value = AnimationOperations.GetEditingValue(animation, still.Start.Value, scene, obj);
+                    // Below an expression they show nothing.
+                    if (property is IExpressionProperty { HasExpression: true } || property.GetPropertyAnimation() is null) continue;
+                    object? value = SceneInputOperations.Evaluate(property, still.Start.Value + owners.GetValueOrDefault(obj, own));
                     property.SetPropertyAnimation(null);
                     property.Value = ObjectRegeneration.CopyOwnedValue(value);
                 }
@@ -161,9 +183,13 @@ internal sealed class FreezeFrameService(HistoryManager history, EditorConfig co
             {
                 if (sources[i] is not ITimeMappedSource { Speed: { } speed } source || !all.Contains((EngineObject)sources[i])) continue;
                 SetConstant(speed, 0);
-                if (positions[i] is { } position) source.OffsetPosition.Value += position;
+                if (positions[i] is not { } position) continue;
+                source.OffsetPosition.Expression = null;
+                source.OffsetPosition.Value = position;
             }
         }
+
+        static EngineObject[] GetAll(EngineObject root) => [.. ChildObjects.Walk(root, static obj => obj is ProjectItem).OfType<EngineObject>()];
     }
 
     private static void SetConstant(IExpressionProperty<float> property, float value)

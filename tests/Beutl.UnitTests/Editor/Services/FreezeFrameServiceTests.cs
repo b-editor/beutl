@@ -4,6 +4,7 @@ using Beutl.Composition;
 using Beutl.Configuration;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
@@ -123,6 +124,36 @@ public sealed class FreezeFrameServiceTests
             Assert.That(ShownAt(9), Is.EqualTo(shown).Within(0.02));
             Assert.That(title.Opacity.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value), Is.EqualTo(new[] { Seconds(1), Seconds(6) }));
         });
+    }
+
+    [Test]
+    public void A_time_controller_decides_which_moment_is_held()
+    {
+        SourceVideo video = _picture.Objects.OfType<SourceVideo>().Single();
+        video.Opacity.SetKeyFrameAnimation(Animate((0, 0), (20, 100)));
+        // It is at 4 s of its element, which the controller makes 10 s.
+        _picture.Objects.Add(new DrawableTimeController { Speed = { Value = 200 }, OffsetPosition = { Value = Seconds(1) } });
+        _harness.History.Commit("Setup");
+
+        SourceVideo stopped = _service.Insert(_harness.Scene, _picture, Seconds(6), Seconds(3))![0].Objects.OfType<SourceVideo>().Single();
+
+        Assert.That(stopped.OffsetPosition.Value.ToSeconds(), Is.EqualTo(11).Within(0.001));
+        Assert.That(stopped.Opacity.Value, Is.EqualTo(50).Within(0.01));
+    }
+
+    [Test]
+    public void An_expression_of_the_offset_does_not_move_the_still()
+    {
+        SourceVideo video = _picture.Objects.OfType<SourceVideo>().Single();
+        video.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(Time / 2)");
+        _harness.History.Commit("Setup");
+        double shown = ShownAt(6);
+        Assert.That(shown - ShownAt(5), Is.EqualTo(1.5).Within(0.001), "It moves before.");
+
+        _service.Insert(_harness.Scene, _picture, Seconds(6), Seconds(3));
+
+        Assert.That(ShownAt(6), Is.EqualTo(shown).Within(0.001));
+        Assert.That(ShownAt(8.9), Is.EqualTo(shown).Within(0.001));
     }
 
     [Test]
