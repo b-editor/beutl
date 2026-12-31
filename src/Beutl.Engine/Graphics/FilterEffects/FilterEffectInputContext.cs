@@ -9,20 +9,46 @@ internal interface IContinuedInput : ISplittable
 {
     IProperty<MediaTime> ContinuedDuration { get; }
 
+    // From the start of this piece to the end of the element it was split from. Zero in one never split, and in the
+    // last piece, which reaches that end.
+    IProperty<MediaTime> UncutDuration { get; }
+
     void ISplittable.NotifySplitted(bool backward, MediaTime startDelta, MediaTime durationDelta)
     {
         if (backward) MoveCut(startDelta);
     }
 
-    // Zero is reserved for unsplit inputs. Store a cut at or before the original start
-    // one flick below its signed displacement so another edit can recover the origin.
-    internal void MoveCut(MediaTime delta)
+    internal void MoveCut(MediaTime delta) => Move(ContinuedDuration, delta);
+
+    // The front piece of a split keeps the end of the uncut element.
+    internal void KeepUncutEnd(MediaTime lengthBeforeCut)
     {
-        MediaTime stored = ContinuedDuration.Value;
+        if (UncutDuration.Value < lengthBeforeCut) UncutDuration.Value = lengthBeforeCut;
+    }
+
+    // The back piece starts that much later, and stores the end only while it is past its own.
+    internal void CarryUncutEnd(MediaTime cut, MediaTime length)
+    {
+        if (UncutDuration.Value == MediaTime.Zero) return;
+        MediaTime rest = UncutDuration.Value - cut;
+        UncutDuration.Value = rest > length ? rest : MediaTime.Zero;
+    }
+
+    // A roll or slide moves the start while the content, and so the uncut end, stays in place.
+    internal void MoveStartKeepingUncutEnd(MediaTime delta)
+    {
+        if (UncutDuration.Value != MediaTime.Zero) Move(UncutDuration, -delta);
+    }
+
+    // Zero is reserved for unsplit inputs. Store a distance of zero or less one flick below it
+    // so another edit can recover the origin.
+    private static void Move(IProperty<MediaTime> property, MediaTime delta)
+    {
+        MediaTime stored = property.Value;
         if (delta == MediaTime.Zero) return;
         MediaTime distance = stored < MediaTime.Zero ? new MediaTime(stored.Flicks + 1) : stored;
         distance += delta;
-        ContinuedDuration.Value = distance > MediaTime.Zero ? distance : new MediaTime(distance.Flicks - 1);
+        property.Value = distance > MediaTime.Zero ? distance : new MediaTime(distance.Flicks - 1);
     }
 }
 
@@ -41,7 +67,7 @@ public sealed class FilterEffectInputContext
     private readonly FlowNode _flow;
     private readonly FilterEffectInputBoundary _boundary;
     private readonly FilterEffectInputChain _suffix;
-    private readonly Dictionary<(MediaTime Time, bool? Continue, bool ContinuedInput), FilterEffectInputSample> _samples = [];
+    private readonly Dictionary<(MediaTime Time, bool? Continue, bool ContinuedInput, bool? OutsideRange), FilterEffectInputSample> _samples = [];
     // The previous reconciliation's sessions and sources. Reusing them keeps each sample's media readers
     // and caches open across frames instead of reopening them for every sample of every frame.
     private readonly List<FilterEffectInputSlot>? _recycled;
@@ -77,9 +103,18 @@ public sealed class FilterEffectInputContext
     /// </remarks>
     public FilterEffectInputSample Evaluate(MediaTime time) => Evaluate(time, continuesBeforeStart: false);
 
-    internal FilterEffectInputSample Evaluate(MediaTime time, MediaTime continuedDuration)
+    // A sample of a piece of a split element shows the drawable exactly when the same sample of the uncut element does.
+    internal FilterEffectInputSample Evaluate(MediaTime time, MediaTime continuedDuration, MediaTime uncutDuration)
     {
-        if (continuedDuration <= MediaTime.Zero || time >= InputStart) return Evaluate(time);
+        // At or after the piece's end, the uncut element showed the drawable until its own end. From that end on, and in
+        // a piece never split, only a time controller does, whatever an enclosing sample set.
+        if (time >= _flow.Object.TimeRange.Value.End)
+            return EvaluateCore(time, null, showsOutsideRange: time < InputStart + uncutDuration);
+        if (time >= InputStart) return Evaluate(time);
+        // With nothing before the start, an enclosing sample past the end must not show it; one that continues before
+        // the start still does.
+        if (continuedDuration <= MediaTime.Zero)
+            return EvaluateCore(time, null, showsOutsideRange: EvaluationContext.ContinuesBeforeStart ? null : false);
         // Each cut rounds the duration, so after a few cuts it can be a flick or two short of the controller's clock.
         MediaTime first = InputStart - continuedDuration;
         if (EvaluationContext.ContinuesBeforeStart && time == EvaluationContext.Time) first -= new MediaTime(2);
@@ -90,12 +125,14 @@ public sealed class FilterEffectInputContext
     internal FilterEffectInputSample Evaluate(MediaTime time, bool continuesBeforeStart)
         => EvaluateCore(time, continuesBeforeStart ? true : null);
 
-    // null inherits the enclosing controller's answer. An earlier sample can need to clear it.
-    private FilterEffectInputSample EvaluateCore(MediaTime time, bool? continuesBeforeStart, bool continuedInput = false)
+    // null inherits the enclosing sample's or controller's answer. An earlier or later sample can need to change it.
+    private FilterEffectInputSample EvaluateCore(MediaTime time, bool? continuesBeforeStart, bool continuedInput = false,
+        bool? showsOutsideRange = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EvaluationContext.CancellationToken.ThrowIfCancellationRequested();
-        if (_samples.TryGetValue((time, continuesBeforeStart, continuedInput), out var ready) && !ready.IsDisposed) return ready;
+        var key = (time, continuesBeforeStart, continuedInput, showsOutsideRange);
+        if (_samples.TryGetValue(key, out var ready) && !ready.IsDisposed) return ready;
 
         MediaTime offset = time - EvaluationContext.Time;
         FilterEffectInputSlot slot = ClaimSlot(offset)
@@ -111,6 +148,8 @@ public sealed class FilterEffectInputContext
             // before the uncut clip's start does not continue it.
             context.IsContinuedInputSample = continuesBeforeStart != false
                 && (continuedInput || EvaluationContext.IsContinuedInputSample);
+            if (showsOutsideRange is { } shows)
+                context.TimeRemappedTarget = shows ? context.SampledDrawable : context.ControllerTarget;
             if (continuesBeforeStart is { } continues)
             {
                 context.ContinuesBeforeStart = continues;
@@ -133,7 +172,7 @@ public sealed class FilterEffectInputContext
             }
             slot.Session.CompleteEvaluation();
             context.CancellationToken.ThrowIfCancellationRequested();
-            _samples[(time, continuesBeforeStart, continuedInput)] = sample;
+            _samples[key] = sample;
             EvaluationContext.ContainsScene3D |= context.ContainsScene3D;
             return sample;
         }
