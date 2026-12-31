@@ -50,6 +50,9 @@
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Insert Freeze Frame</value>
   </data>
+  <data name="RecordNarration" xml:space="preserve">
+    <value>Record narration</value>
+  </data>
   <data name="FreezeToEnd" xml:space="preserve">
     <value>Freeze to the End</value>
   </data>

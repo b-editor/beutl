@@ -76,6 +76,7 @@ public sealed class App : Application
     private readonly ExtensionComponentRecorder _componentRecorder;
     // Those of the application, which show in the window used last. Each main window has its own.
     private readonly INotificationService _notifications;
+    private readonly Beutl.Editor.Services.Narration.OpenALMicrophones _microphones = new();
     private readonly AppUpdateController _appUpdateController;
     private readonly ColorPaletteService _colorPalettes = new(Preferences.Default, Preferences.DefaultStore.CanSave);
     private readonly EditorServiceRegistry _appServices;
@@ -151,6 +152,7 @@ public sealed class App : Application
             .Add(() => _sharedMediaRepositoryService)
             .AddOwned<IAgentNotificationSoundPlayer>(() => new AgentNotificationSoundPlayer())
             .AddOwned<ISoundFilePlayer>(() => new SoundFilePlayer(_decoders, () => _runtime?.PauseScenes()))
+            .Add<Beutl.Editor.Services.Narration.IMicrophones>(() => _microphones)
             .Add(() => _appUpdateController)
             .Add(() => _libraryService)
             .Add(() => _objectTemplateService)

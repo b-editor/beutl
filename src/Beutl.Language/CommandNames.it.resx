@@ -50,6 +50,9 @@
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Inserisci fermo immagine</value>
   </data>
+  <data name="RecordNarration" xml:space="preserve">
+    <value>Registra narrazione</value>
+  </data>
   <data name="FreezeToEnd" xml:space="preserve">
     <value>Ferma fino alla fine</value>
   </data>

@@ -222,6 +222,7 @@ public sealed partial class TimelineTabView : UserControl
         SubscribeNoteRanges(vm);
         SubscribeTurnPlayback(vm);
         SubscribeClipping(vm);
+        SubscribeNarration(vm);
         // The saved width can arrive after the view attaches, when the tab's state is read.
         vm.HeaderWidth
             .Subscribe(_ => ApplyHeaderWidth())
@@ -460,11 +461,12 @@ public sealed partial class TimelineTabView : UserControl
             (_, _) => ToolTip.SetTip(control, CreateToolTip(name, description, commandId)));
     }
 
-    private static StackPanel CreateToolTip(string name, string description, string? commandId)
+    // extensionType has the command, which is that of the timeline when it is null.
+    private static StackPanel CreateToolTip(string name, string description, string? commandId, Type? extensionType = null)
     {
         KeyGesture? gesture = commandId is null
             ? null
-            : GetCommandGestureExtension.GetKeyGesture(typeof(TimelineTabExtension), commandId);
+            : GetCommandGestureExtension.GetKeyGesture(extensionType ?? typeof(TimelineTabExtension), commandId);
         var descriptionBlock = new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap };
         descriptionBlock.Bind(TextBlock.ForegroundProperty,
             descriptionBlock.GetResourceObservable("TextSecondaryBrush"));

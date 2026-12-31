@@ -1172,6 +1172,60 @@
   <data name="FreezeFrame" xml:space="preserve">
     <value>帧定格</value>
   </data>
+  <data name="Narration_Record" xml:space="preserve">
+    <value>录制旁白</value>
+  </data>
+  <data name="Narration_Record_Description" xml:space="preserve">
+    <value>播放视频的同时录制你的声音，并添加到播放头位置。</value>
+  </data>
+  <data name="Narration_Name" xml:space="preserve">
+    <value>旁白 {0}</value>
+  </data>
+  <data name="Narration_Start" xml:space="preserve">
+    <value>录音</value>
+  </data>
+  <data name="Narration_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="Narration_Microphone" xml:space="preserve">
+    <value>麦克风</value>
+  </data>
+  <data name="Narration_Level" xml:space="preserve">
+    <value>输入电平</value>
+  </data>
+  <data name="Narration_CountDown" xml:space="preserve">
+    <value>3 秒倒计时</value>
+  </data>
+  <data name="Narration_MuteOthers" xml:space="preserve">
+    <value>将其他声音静音</value>
+  </data>
+  <data name="Narration_Recorded" xml:space="preserve">
+    <value>已录音</value>
+  </data>
+  <data name="Narration_Clipped" xml:space="preserve">
+    <value>已录音，但声音过大，出现了破音</value>
+  </data>
+  <data name="Narration_Again" xml:space="preserve">
+    <value>重新录制</value>
+  </data>
+  <data name="Narration_AccessDenied" xml:space="preserve">
+    <value>未允许 Beutl 使用麦克风</value>
+  </data>
+  <data name="Narration_OpenSettings" xml:space="preserve">
+    <value>打开系统设置</value>
+  </data>
+  <data name="Narration_NoMicrophone" xml:space="preserve">
+    <value>未找到麦克风</value>
+  </data>
+  <data name="Narration_Silent" xml:space="preserve">
+    <value>没有声音输入</value>
+  </data>
+  <data name="Narration_Disconnected" xml:space="preserve">
+    <value>麦克风已断开，录音已停止</value>
+  </data>
+  <data name="Narration_WriteFailed" xml:space="preserve">
+    <value>无法继续保存录音，已停止</value>
+  </data>
   <data name="FreezeFrame_Insert" xml:space="preserve">
     <value>在此处插入</value>
   </data>

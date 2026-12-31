@@ -81,6 +81,10 @@ public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
         .AddOwned<Beutl.Editor.Components.Clipping.ClippingMonitor>(CreateClippingMonitor)
         .AddOwned<Beutl.Editor.Components.SubjectFraming.SubjectFramingSession>(() => new Beutl.Editor.Components.SubjectFraming.SubjectFramingSession(
             this, EditorService.AppServices.GetService<Beutl.Matting.PeopleFinder>()))
+        .AddOwned<Beutl.Editor.Components.Narration.NarrationSession>(() =>
+            EditorService.AppServices.GetService<Beutl.Editor.Services.Narration.IMicrophones>() is { } microphones
+                ? new Beutl.Editor.Components.Narration.NarrationSession(this, Scene, microphones)
+                : null!)
         .Add<Beutl.Editor.Components.SubjectFraming.ISceneShapeCopier>(() => EditorService.SceneShapeCopier)
         .Add<HistoryManager>(() => HistoryManager)
         .Add<AutoSaveService>(() => _autoSaveService)

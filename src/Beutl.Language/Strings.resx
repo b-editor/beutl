@@ -1316,6 +1316,60 @@
   <data name="FreezeFrame" xml:space="preserve">
     <value>Freeze Frame</value>
   </data>
+  <data name="Narration_Record" xml:space="preserve">
+    <value>Record Narration</value>
+  </data>
+  <data name="Narration_Record_Description" xml:space="preserve">
+    <value>Records your voice while the video plays, and adds it at the playhead.</value>
+  </data>
+  <data name="Narration_Name" xml:space="preserve">
+    <value>Narration {0}</value>
+  </data>
+  <data name="Narration_Start" xml:space="preserve">
+    <value>Record</value>
+  </data>
+  <data name="Narration_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Narration_Microphone" xml:space="preserve">
+    <value>Microphone</value>
+  </data>
+  <data name="Narration_Level" xml:space="preserve">
+    <value>Input level</value>
+  </data>
+  <data name="Narration_CountDown" xml:space="preserve">
+    <value>3-second countdown</value>
+  </data>
+  <data name="Narration_MuteOthers" xml:space="preserve">
+    <value>Mute other sounds</value>
+  </data>
+  <data name="Narration_Recorded" xml:space="preserve">
+    <value>Recorded</value>
+  </data>
+  <data name="Narration_Clipped" xml:space="preserve">
+    <value>Recorded, but the voice is too loud and distorted</value>
+  </data>
+  <data name="Narration_Again" xml:space="preserve">
+    <value>Record again</value>
+  </data>
+  <data name="Narration_AccessDenied" xml:space="preserve">
+    <value>Beutl is not allowed to use the microphone</value>
+  </data>
+  <data name="Narration_OpenSettings" xml:space="preserve">
+    <value>Open system settings</value>
+  </data>
+  <data name="Narration_NoMicrophone" xml:space="preserve">
+    <value>No microphone was found</value>
+  </data>
+  <data name="Narration_Silent" xml:space="preserve">
+    <value>No sound is coming in</value>
+  </data>
+  <data name="Narration_Disconnected" xml:space="preserve">
+    <value>Stopped because the microphone was disconnected</value>
+  </data>
+  <data name="Narration_WriteFailed" xml:space="preserve">
+    <value>Stopped because the recording could not be saved any further</value>
+  </data>
   <data name="FreezeFrame_Insert" xml:space="preserve">
     <value>Insert Here</value>
   </data>

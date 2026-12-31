@@ -7,6 +7,7 @@
              xmlns:h="using:Beutl.Editor.Components.Helpers"
              xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
+             xmlns:narration="using:Beutl.Editor.Components.Narration"
              xmlns:local="using:Beutl.Editor.Components.TimelineTab.Views"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:p="using:Beutl.Services.PrimitiveImpls"
@@ -263,6 +264,14 @@
                                 <icons:FluentIconSource Icon="Color" />
                             </ui:FAMenuFlyoutItem.IconSource>
                         </ui:FAMenuFlyoutItem>
+                        <ui:FAMenuFlyoutItem x:Name="NarrationMenuItem"
+                                             usage:UsageTracking.Feature="Timeline.RecordNarration"
+                                             Click="NarrationMenuClick"
+                                             Text="{x:Static lang:Strings.Narration_Record}">
+                            <ui:FAMenuFlyoutItem.IconSource>
+                                <icons:FluentIconSource Icon="Mic" />
+                            </ui:FAMenuFlyoutItem.IconSource>
+                        </ui:FAMenuFlyoutItem>
                         <ui:FAMenuFlyoutSeparator />
                         <ui:FAMenuFlyoutSubItem x:Name="EditingModeMenu" Text="{x:Static lang:Strings.EditingMode}">
                             <ui:FAMenuFlyoutSubItem.IconSource>
@@ -394,6 +403,8 @@
                                     ZIndex="1"
                                     Offset="{Binding #ContentScroll.Offset, Mode=OneWay}" />
 
+                <narration:NarrationTrackView x:Name="narrationTrack" />
+
                 <ecv:TimelineOverlay x:Name="overlay"
                                      VerticalAlignment="Stretch"
                                      IsHitTestVisible="False"
@@ -437,5 +448,10 @@
                                   Grid.Column="2"
                                   Margin="12,0,12,20"
                                   VerticalAlignment="Bottom" />
+        <narration:NarrationBar x:Name="narrationBar"
+                                Grid.Row="1"
+                                Grid.Column="2"
+                                Margin="12,0,12,20"
+                                VerticalAlignment="Bottom" />
     </Grid>
 </UserControl>

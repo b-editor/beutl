@@ -50,6 +50,9 @@
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>정지 프레임 삽입</value>
   </data>
+  <data name="RecordNarration" xml:space="preserve">
+    <value>내레이션 녹음</value>
+  </data>
   <data name="FreezeToEnd" xml:space="preserve">
     <value>끝까지 정지</value>
   </data>
