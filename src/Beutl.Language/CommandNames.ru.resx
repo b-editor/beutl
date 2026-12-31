@@ -86,6 +86,15 @@
   <data name="AlignElements" xml:space="preserve">
     <value>Выровнять элементы</value>
   </data>
+  <data name="SyncSound" xml:space="preserve">
+    <value>Синхронизация по звуку</value>
+  </data>
+  <data name="CorrectSpeed" xml:space="preserve">
+    <value>Исправить скорость</value>
+  </data>
+  <data name="MuteCameraSound" xml:space="preserve">
+    <value>Отключить звук камеры</value>
+  </data>
   <data name="LinkElements" xml:space="preserve">
     <value>Связать элементы</value>
   </data>

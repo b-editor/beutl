@@ -86,6 +86,15 @@
   <data name="AlignElements" xml:space="preserve">
     <value>Căn chỉnh phần tử</value>
   </data>
+  <data name="SyncSound" xml:space="preserve">
+    <value>Đồng bộ theo âm thanh</value>
+  </data>
+  <data name="CorrectSpeed" xml:space="preserve">
+    <value>Chỉnh tốc độ</value>
+  </data>
+  <data name="MuteCameraSound" xml:space="preserve">
+    <value>Tắt tiếng máy quay</value>
+  </data>
   <data name="LinkElements" xml:space="preserve">
     <value>Liên kết các phần tử</value>
   </data>

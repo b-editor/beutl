@@ -86,6 +86,15 @@
   <data name="AlignElements" xml:space="preserve">
     <value>Alinear elementos</value>
   </data>
+  <data name="SyncSound" xml:space="preserve">
+    <value>Sincronizar por sonido</value>
+  </data>
+  <data name="CorrectSpeed" xml:space="preserve">
+    <value>Corregir la velocidad</value>
+  </data>
+  <data name="MuteCameraSound" xml:space="preserve">
+    <value>Silenciar el sonido de la cámara</value>
+  </data>
   <data name="LinkElements" xml:space="preserve">
     <value>Vincular elementos</value>
   </data>

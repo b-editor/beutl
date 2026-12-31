@@ -484,8 +484,9 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         }
         // 以降の OnNext を抑止してから内部 Subject を Dispose する。
         _isDisposed = true;
-        // Without the timeline, nothing would tell of it or stop it.
+        // Without the timeline, nothing would tell of them or stop them.
         _leveling?.Cancel();
+        _syncing?.Cancel();
         _disposables.Dispose();
         _flowInputWarnings.Clear();
         ElementViewModel[] elements = RealizedElementsSnapshot();

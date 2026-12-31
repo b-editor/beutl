@@ -86,6 +86,15 @@
   <data name="AlignElements" xml:space="preserve">
     <value>Öğeleri hizala</value>
   </data>
+  <data name="SyncSound" xml:space="preserve">
+    <value>Sese göre eşitle</value>
+  </data>
+  <data name="CorrectSpeed" xml:space="preserve">
+    <value>Hızı düzelt</value>
+  </data>
+  <data name="MuteCameraSound" xml:space="preserve">
+    <value>Kamera sesini kapat</value>
+  </data>
   <data name="LinkElements" xml:space="preserve">
     <value>Öğeleri bağla</value>
   </data>
