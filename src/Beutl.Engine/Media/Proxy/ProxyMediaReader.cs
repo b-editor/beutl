@@ -24,6 +24,8 @@ internal sealed class ProxyMediaReader(
 
     public override bool HasAudio => inner.HasAudio;
 
+    internal override bool HasAudioStream => inner.HasAudioStream;
+
     public override ProxyResolution? ProxyResolution => resolution;
 
     public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)

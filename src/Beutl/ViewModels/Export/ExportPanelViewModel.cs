@@ -145,6 +145,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
     {
         if (!IsOpen.Value) return;
 
+        CancelCheck();
         _edits.Disposable = null;
         _analysisTimer?.Stop();
         CloseComputers();
@@ -208,6 +209,7 @@ internal sealed partial class ExportPanelViewModel : IDisposable
         if (_isDisposed) return;
 
         _isDisposed = true;
+        CancelCheck();
         _analysisTimer?.Stop();
         _queue.StopWaiting();
         _queue.Leave();

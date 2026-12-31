@@ -243,15 +243,16 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             scene.Duration.Value = range.Duration;
         }
 
-        // Collect sources on the UI thread and check File.Exists off-thread; scan the range export renders.
-        IReadOnlySet<string> referencedSources =
-            ExportSourceValidator.CollectRenderableSources(scene, ExportRange.From(scene),
+        // Collect sources on the UI thread and check File.Exists and that decoders open them off-thread; scan the range export renders.
+        IReadOnlyList<ExportSourceValidator.ExportSourceFile> referencedSources =
+            ExportSourceValidator.CollectFileSources(scene, ExportRange.From(scene),
                 videoEnabled, settingsController.IsAudioEnabled, settingsController.VideoSettings.FrameRate.Value);
-        IReadOnlyList<string> missingSources = await Task.Run(
-            () => ExportSourceValidator.GetMissingPaths(referencedSources),
-            cancellationToken);
+        DecoderRegistry decoders = _editor.GetRequiredService<DecoderRegistry>();
+        ExportSourceValidator.ExportSourceCheck sourceCheck = await ExportSourceValidator.CheckSourcesAsync(
+            referencedSources, decoders, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        EnsureNoSourceIsMissing(missingSources);
+        EnsureNoSourceIsMissing(sourceCheck.Missing);
+        EnsureNoSourceIsUnopenable(sourceCheck.Unopenable);
 
         var export = new SceneExport(scene, selectedEncoder, destinationFile)
         {
@@ -413,6 +414,23 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
                 "Encoding blocked because {MissingSourceCount} referenced source file(s) are missing. First missing source: {MissingSource}",
                 missingSources.Count,
                 missingSources[0]);
+            throw CreateReportedFailure(message);
+        }
+    }
+
+    private void EnsureNoSourceIsUnopenable(IReadOnlyList<string> unopenableSources)
+    {
+        if (unopenableSources.Count > 0)
+        {
+            string message = string.Format(
+                System.Globalization.CultureInfo.CurrentCulture,
+                ExportStrings.UnopenableMedia,
+                Path.GetFileName(unopenableSources[0]));
+            Notifications.ShowError(ExportStrings.FailedTitle, message);
+            _logger.LogWarning(
+                "Encoding blocked because {UnopenableSourceCount} referenced source file(s) cannot be opened. First unopenable source: {UnopenableSource}",
+                unopenableSources.Count,
+                unopenableSources[0]);
             throw CreateReportedFailure(message);
         }
     }

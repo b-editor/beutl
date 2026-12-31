@@ -187,6 +187,9 @@ public sealed partial class FFmpegReader : MediaReader
 
     public override bool HasAudio => _hasAudio;
 
+    // Set when the audio stream was asked for and found, even if its decoder could not be created.
+    internal override bool HasAudioStream => _audioStream != null;
+
     public bool IsHdr => _isHdr;
 
     internal bool IsThumbnailReader => _thumbnailHeight > 0;

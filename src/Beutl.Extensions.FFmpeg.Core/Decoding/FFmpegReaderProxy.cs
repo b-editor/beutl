@@ -94,6 +94,8 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
 
     public override bool HasAudio => _openResponse.HasAudio;
 
+    internal override bool HasAudioStream => _openResponse.HasAudio || _openResponse.HasAudioStream;
+
     internal bool IsSuspended => _suspended;
 
     internal int ReaderId => _readerId;

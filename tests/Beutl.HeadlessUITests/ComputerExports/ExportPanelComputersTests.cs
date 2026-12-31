@@ -132,6 +132,22 @@ public sealed class ExportPanelComputersTests
         Assert.That(stage.Panel.ComputerName.Value, Is.EqualTo(ExportStrings.ThisComputer));
     }
 
+    [AvaloniaTest]
+    public async Task A_file_that_cannot_be_opened_here_is_not_told_for_an_export_of_another_computer()
+    {
+        await using var stage = await Stage.StartAsync("computers-unopenable-local");
+        System.IO.File.WriteAllText(stage.Media, "this is not a sound");
+        stage.Panel.RangeEnd.Value = 0.5;
+        await stage.Harness.SettleAsync();
+        string local = string.Format(ExportStrings.UnopenableMedia, "sound.wav");
+        await stage.UntilAsync(() => stage.Harness.Notices.Contains(local));
+        Assert.That(stage.Panel.CanExport.Value, Is.False);
+
+        await stage.SelectAsync(StudioName);
+        await stage.UntilAsync(() => !stage.Harness.Notices.Contains(local));
+        Assert.That((stage.Panel.ComputerName.Value, stage.Harness.Notices.Contains(local)), Is.EqualTo((StudioName, false)));
+    }
+
     // The text would look different without it.
     [AvaloniaTest]
     public async Task The_fonts_of_the_project_are_sent_too()
