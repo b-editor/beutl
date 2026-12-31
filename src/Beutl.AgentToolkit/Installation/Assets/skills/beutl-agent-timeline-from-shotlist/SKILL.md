@@ -51,7 +51,7 @@ Parts that share one design and differ in a few values, such as name cards, chap
 2. Make what differs into inputs of that scene that its properties link to: `get_examples(name: "insert-scene-inputs")`.
 3. On the video's scene, add an Element with a `SceneDrawable` for each card, with its own values under `InputValues`: `get_examples(name: "place-scene-with-input-values")`. List only the inputs that differ from the scene's value. A card with sound also needs a `SceneSound`, which has `InputValues` of its own.
 
-In a running editor, choose the scene of each call with `sceneId`. On project files, `add_scene` makes the new scene the one that later calls edit, and `save_project` followed by `open_project` goes back to the project's first scene, so keep the video there. `check_scene` does not look at the text inside a placed scene, so render a frame of every card and look for long names that no longer fit.
+In a running editor, choose the scene of each call with `sceneId`. On project files, a session edits one scene at a time: `add_scene` makes the new one that scene, and `save_project` followed by `open_project` with a `sceneId` goes to any other, such as back to the video, or to the card when its design changes later. `check_scene` does not look at the text inside a placed scene, so render a frame of every card and look for long names that no longer fit.
 
 ## Sound
 
