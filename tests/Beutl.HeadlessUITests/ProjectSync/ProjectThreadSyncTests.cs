@@ -294,6 +294,35 @@ public sealed class ProjectThreadSyncTests
         AfterTheTabletHasMissedIt,
     }
 
+    // #6752: the project changes after the studio was told of the picture and before it asks for it, as while large media come first.
+    [Test]
+    public async Task A_picture_comes_though_the_project_changes_while_it_is_on_its_way()
+    {
+        (string here, string there) = await ShareAsync(await _all.Laptop.CreateProjectAsync("trip", SyncedFolder.CreateText("One")));
+        TaskCompletionSource reached = new(TaskCreationOptions.RunContinuationsAsynchronously), goesOn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int looked = 0;
+        // It looks up the free space before it asks for an offer, and again before it asks for the contents.
+        _all.Studio.Drive.Services.CheckingSpace = () =>
+        {
+            if (!_all.Studio.Sync.Find(there)!.Partners.Values.Any(partner => partner.Media.Count > 0) || Interlocked.Increment(ref looked) != 2) return;
+
+            reached.TrySetResult();
+            goesOn.Task.Wait(TestLimits.Hang);
+        };
+        AgentThreadMetadata thread = await Threads(_all.Laptop).CreateAsync(here, "claude-code", "Pictures", AgentPermissionMode.Auto);
+        string picture = _all.Laptop.Drive.WriteImage("desktop/sea.png", SKColors.Blue);
+        await SayAsync(_all.Laptop, here, thread.Id, "Look", Attach(picture));
+        await CloseAsync(_all.Laptop, here);
+        await reached.Task.WaitAsync(TestLimits.Hang);
+
+        await ChangeAsync(here, _all.Studio, there, "Two");
+        goesOn.SetResult();
+
+        string named = (await AttachmentsAsync(_all.Studio, there, thread.Id)).Single().Path;
+        await UntilHasAsync(_all.Studio, there, named);
+        Assert.That(File.ReadAllBytes(named), Is.EqualTo(File.ReadAllBytes(picture)));
+    }
+
     // The tablet gets the conversation from the studio while the studio has it without the picture.
     [Test]
     public async Task A_picture_on_its_way_reaches_a_third_computer([Values] StudioGetsIt when, [Values] bool hadTheProject)
