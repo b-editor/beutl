@@ -518,10 +518,7 @@ public sealed class PlacedSceneInputTests
             Assert.Multiple(() =>
             {
                 Assert.That(now, Is.Not.EqualTo(previous), "The shown placement's color follows the drag.");
-                // Only where the other one has a value: a drag of a brush's color skips a placement that has none yet, unless it
-                // is the one shown.
-                if (!shownHasColor)
-                    Assert.That(ColorsOf(FillOf(other)), Is.EqualTo(now), "Both take the drag.");
+                Assert.That(ColorsOf(FillOf(other)), Is.EqualTo(now), "Both take the drag, also the one without a value of its own.");
                 Assert.That(ColorsOf(scene.Fill.Value), Is.EqualTo(sceneColors), "The scene keeps its color.");
                 Assert.That(host.IsChanged("Fill"), Is.True);
             });
@@ -529,6 +526,16 @@ public sealed class PlacedSceneInputTests
         }
 
         host.Release(host.InPlane(0.6, 0.5));
+        host.History.Undo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(ColorsOf(FillOf(shownHasColor ? host.Placement : other)), Is.EqualTo(ColorsOf(new SolidColorBrush(Colors.Lime))));
+            Assert.That((shownHasColor ? other : host.Placement).InputValues, Is.Empty, "One step takes the drag back in both.");
+        });
+        host.History.Redo();
+        host.Render();
+        Assert.That(ColorsOf(FillOf(other)), Is.EqualTo(ColorsOf(FillOf(host.Placement))).And.EqualTo(previous));
 
         // Both go back, which makes the value the scene's in both.
         host.CommandsOf("Fill").Revert();
