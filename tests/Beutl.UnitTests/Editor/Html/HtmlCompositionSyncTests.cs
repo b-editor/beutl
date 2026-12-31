@@ -4822,7 +4822,10 @@ public sealed class HtmlCompositionSyncTests
         _sync.ReadAdded();
         if (isOpenedAgain)
         {
-            OpenAgain();
+            pasted.Uri = _host.GetElementUri(pasted);
+            SaveAndReload();
+            Follow();
+            pasted = _scene.Children.Single();
         }
 
         _sync.Flush();
