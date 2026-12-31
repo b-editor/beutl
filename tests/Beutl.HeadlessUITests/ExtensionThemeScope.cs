@@ -21,10 +21,11 @@ internal sealed class ExtensionThemeScope : IDisposable
         _requested = ThemeVariantScope.Use(variant);
     }
 
-    // Applies `theme` as ThemeService does, until the result is disposed.
-    public IDisposable Apply(IResourceProvider theme)
+    // Applies `theme` as ThemeService does, until the result is disposed. `based` is the base variant of the theme where that is not
+    // the one shown, as for a theme that follows the system.
+    public IDisposable Apply(IResourceProvider theme, ThemeVariant? based = null)
     {
-        IResourceProvider completed = ThemeColorTokens.Complete(theme, _variant);
+        IResourceProvider completed = ThemeColorTokens.Complete(theme, based ?? _variant);
         IList<IResourceProvider> merged = Application.Current!.Resources.MergedDictionaries;
         merged.Add(completed);
         return Disposable.Create(() => merged.Remove(completed));

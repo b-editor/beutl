@@ -172,52 +172,80 @@ public sealed partial class ColorTokenTests
                 ? value : null;
     }
 
-    // A color key reads the token that it stands for, so as that token a brush that reads the key would read its own color.
-    [AvaloniaTest]
-    public void A_brush_of_a_theme_that_reads_a_color_key_of_its_token_keeps_the_color_of_the_base_theme([Values] bool light)
+    // Where a theme sets the color of a color key.
+    public enum ColorPlace
     {
-        ThemeVariant variant = light ? ThemeVariant.Light : ThemeVariant.Dark;
-        using var app = new ExtensionThemeScope(variant);
-        var pairs = ColorKeyPairs().ToArray();
+        Nowhere,
+        Root,
+        Light,
+        LightAndDark,
+        DefaultAndDark,
+        Dark,
+    }
+
+    // A color key reads the token that it stands for, so as that token a brush that reads the key would read its own color. For the
+    // variant shown, the key, the brush and the token have the color that the theme sets, or else that of the key in the base theme.
+    // A theme with the base variant Default follows the system, which can show it in every variant.
+    [AvaloniaTest]
+    public void A_brush_of_a_theme_that_reads_a_color_key_takes_the_color_that_the_theme_sets_or_else_the_base_themes(
+        [Values] ColorPlace place)
+    {
+        (string ColorKey, string Token, string BrushKey)[] pairs = [.. ColorKeyPairs()];
         Assert.That(pairs, Is.Not.Empty);
 
         Assert.Multiple(() =>
         {
-            foreach ((string colorKey, string token, string brushKey) in pairs)
+            foreach ((ThemeVariant based, ThemeVariant shown) in ((ThemeVariant, ThemeVariant)[])
+                     [
+                         (ThemeVariant.Light, ThemeVariant.Light),
+                         (ThemeVariant.Dark, ThemeVariant.Dark),
+                         (ThemeVariant.Default, ThemeVariant.Light),
+                         (ThemeVariant.Default, ThemeVariant.Dark),
+                         (ThemeVariant.Default, FluentAvaloniaTheme.HighContrastTheme),
+                     ])
             {
-                // Dark (Classic) has color keys of its own, which do not read the tokens.
-                Color expected = light ? Solid(token, variant).Color : (Color)Find(colorKey, variant)!;
-                using (app.Apply(Reading(brushKey, colorKey)))
+                using var app = new ExtensionThemeScope(shown);
+                // High contrast inherits from the light variant.
+                Color? set = shown == ThemeVariant.Dark ? ColorsOf(place).Dark : ColorsOf(place).Light;
+
+                foreach ((string colorKey, string token, string brushKey) in pairs)
                 {
-                    string pair = $"{brushKey} reading {colorKey}, as {token}";
-                    Assert.That(Find(colorKey, variant), Is.EqualTo(expected), pair);
-                    Assert.That(Solid(brushKey, variant).Color, Is.EqualTo(expected), pair);
-                    Assert.That(Solid(token, variant).Color, Is.EqualTo(expected), pair);
+                    Color expected = set ?? (Color)Find(colorKey, shown)!;
+                    ResourceDictionary theme = Reading(brushKey, colorKey);
+                    SetColor(theme, colorKey, place);
+                    using (app.Apply(theme, based))
+                    {
+                        string combination = $"{brushKey} reading {colorKey}, as {token}, in a {based} theme shown {shown}, color set {place}";
+                        Assert.That(Find(colorKey, shown), Is.EqualTo(expected), combination);
+                        Assert.That(Solid(brushKey, shown).Color, Is.EqualTo(expected), combination);
+                        Assert.That(Solid(token, shown).Color, Is.EqualTo(expected), combination);
+                    }
                 }
             }
         });
     }
 
+    // A dictionary for a variant reads the color keys in that variant alone, so in dark the token is the brush that the theme has for
+    // dark, not the one for Default. A token that the theme has for dark stays as well.
     [AvaloniaTest]
-    public void A_color_key_that_the_theme_defines_is_the_color_of_the_brush_that_reads_it([Values] bool light)
+    public void A_theme_that_follows_the_system_keeps_what_it_has_for_dark()
     {
-        ThemeVariant variant = light ? ThemeVariant.Light : ThemeVariant.Dark;
-        using var app = new ExtensionThemeScope(variant);
+        using var app = new ExtensionThemeScope(ThemeVariant.Dark);
+        Color fallback = (Color)Find("TextFillColorPrimary", ThemeVariant.Dark)!;
+        var own = new SolidColorBrush(Colors.Magenta);
+        ResourceDictionary withToken = Reading("TextFillColorPrimaryBrush", "TextFillColorPrimary");
+        withToken.ThemeDictionaries[ThemeVariant.Dark] = new ResourceDictionary { ["TextPrimaryBrush"] = own };
 
         Assert.Multiple(() =>
         {
-            foreach ((string colorKey, string token, string brushKey) in ColorKeyPairs())
+            using (app.Apply(LoadAsset("ColorKeyThemeDictionaries"), ThemeVariant.Default))
             {
-                ResourceDictionary theme = Reading(brushKey, colorKey);
-                theme[colorKey] = Colors.Magenta;
-                using (app.Apply(theme))
-                {
-                    string pair = $"{brushKey} reading {colorKey}, as {token}";
-                    Assert.That(Find(colorKey, variant), Is.EqualTo(Colors.Magenta), pair);
-                    Assert.That(Solid(brushKey, variant).Color, Is.EqualTo(Colors.Magenta), pair);
-                    Assert.That(Solid(token, variant).Color, Is.EqualTo(Colors.Magenta), pair);
-                }
+                Assert.That(Solid("TextFillColorPrimaryBrush", ThemeVariant.Dark).Color, Is.EqualTo(fallback));
+                Assert.That(Solid("TextPrimaryBrush", ThemeVariant.Dark).Color, Is.EqualTo(fallback));
             }
+
+            using (app.Apply(withToken, ThemeVariant.Default))
+                Assert.That(Find("TextPrimaryBrush", ThemeVariant.Dark), Is.SameAs(own));
         });
     }
 
@@ -255,10 +283,47 @@ public sealed partial class ColorTokenTests
     // A theme that sets `brushKey` to a brush that reads `colorKey`, as a theme file does.
     private static ResourceDictionary Reading(string brushKey, string colorKey)
     {
-        var theme = (ResourceDictionary)AvaloniaXamlLoader.Load(new Uri("avares://Beutl.HeadlessUITests/Assets/ColorKeyBrushes.axaml"), null)!;
+        ResourceDictionary theme = LoadAsset("ColorKeyBrushes");
         Assert.That(theme.TryGetResource($"Reads.{colorKey}", null, out object? brush), Is.True, $"ColorKeyBrushes.axaml lacks {colorKey}.");
         theme[brushKey] = brush;
         return theme;
+    }
+
+    private static ResourceDictionary LoadAsset(string name)
+        => (ResourceDictionary)AvaloniaXamlLoader.Load(new Uri($"avares://Beutl.HeadlessUITests/Assets/{name}.axaml"), null)!;
+
+    // The colors that SetColor puts into a theme for light and for dark, or null where it puts none.
+    private static (Color? Light, Color? Dark) ColorsOf(ColorPlace place)
+    {
+        Color light = Color.FromRgb(0xAA, 0x11, 0x11);
+        Color dark = Color.FromRgb(0x11, 0xAA, 0x11);
+        return place switch
+        {
+            ColorPlace.Root => (Colors.Magenta, Colors.Magenta),
+            ColorPlace.Light => (light, null),
+            ColorPlace.LightAndDark or ColorPlace.DefaultAndDark => (light, dark),
+            ColorPlace.Dark => (null, dark),
+            _ => (null, null),
+        };
+    }
+
+    private static void SetColor(ResourceDictionary theme, string colorKey, ColorPlace place)
+    {
+        (Color? light, Color? dark) = ColorsOf(place);
+        if (place == ColorPlace.Root)
+        {
+            theme[colorKey] = light!.Value;
+            return;
+        }
+
+        if (light is { } inLight)
+        {
+            ThemeVariant variant = place == ColorPlace.DefaultAndDark ? ThemeVariant.Default : ThemeVariant.Light;
+            theme.ThemeDictionaries[variant] = new ResourceDictionary { [colorKey] = inLight };
+        }
+
+        if (dark is { } inDark)
+            theme.ThemeDictionaries[ThemeVariant.Dark] = new ResourceDictionary { [colorKey] = inDark };
     }
 
     // 4.5 to 1 is what WCAG asks of a text, and 3 to 1 of a mark. Disabled texts have no limit.
