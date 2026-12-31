@@ -58,6 +58,8 @@ public sealed class SharedMediaFolderNoticeTests
         TopLevel? previousTopLevel = AppHelper.OverrideTopLevel;
         try
         {
+            // Registering starts git in the folder; wait for it, or Windows may refuse to move the folder.
+            await Service.RefreshRemotesAsync(CancellationToken.None);
             var (project, first, firstEditor) = await TestShell.OpenNewSceneAsync("SharedNotice", reset: false);
             Assert.That((await TestShell.AddElementAsync(firstEditor,
                 () => new SourceImage { Source = { Value = ImageSource.Open(media) } },
@@ -275,6 +277,10 @@ public sealed class SharedMediaFolderNoticeTests
         TopLevel? previousTopLevel = AppHelper.OverrideTopLevel;
         try
         {
+            // Registering starts git in the folder; wait for it, or Windows may refuse to move the folder. Do not move
+            // this wait down to the move: the added time lets the editor's background scan validate the file before it
+            // moves, and that scan then does not report it missing.
+            await Service.RefreshRemotesAsync(CancellationToken.None);
             var (project, _, firstEditor) = await TestShell.OpenNewSceneAsync("SharedNoticeClosed", reset: false);
             Assert.That((await TestShell.AddElementAsync(firstEditor,
                 () => new SourceImage { Source = { Value = ImageSource.Open(media) } },
@@ -360,6 +366,8 @@ public sealed class SharedMediaFolderNoticeTests
         string folderMessage = string.Format(MissingMediaStrings.SharedMediaFolderMissing, "footage");
         try
         {
+            // Registering starts git in the folder; wait for it, or Windows may refuse to move the folder.
+            await Service.RefreshRemotesAsync(CancellationToken.None);
             var (project, scene, editor) = await TestShell.OpenNewSceneAsync("SharedDismiss", reset: false);
             Assert.That((await TestShell.AddElementAsync(editor,
                 () => new SourceImage { Source = { Value = ImageSource.Open(media) } },
