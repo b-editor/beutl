@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Öğeyi böl</value>
   </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>Dondurulmuş kare ekle</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>Sona kadar dondur</value>
+  </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>Öğeyi çoğalt</value>
   </data>
@@ -61,6 +67,15 @@
   </data>
   <data name="GroupElements" xml:space="preserve">
     <value>Öğeleri grupla</value>
+  </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Sahnede birleştir</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Sahneyi genişlet</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Metinleri girdi yap</value>
   </data>
   <data name="UngroupElements" xml:space="preserve">
     <value>Öğelerin grubunu çöz</value>

@@ -93,7 +93,7 @@ public sealed class TimelineContextMenuTests
         {
             Strings.Split, null,
             Strings.Cut, Strings.Copy, Strings.Duplicate, Strings.Delete, null,
-            Strings.Group_Make, Strings.Element_Link, Strings.AlignTime, Strings.TrackMatte, Strings.Follow, null,
+            Strings.Group_Make, Strings.Element_Link, Strings.CollectIntoScene, Strings.AlignTime, Strings.TrackMatte, Strings.Follow, null,
             Strings.ChangeColor, Strings.Element_Enabled, Strings.Lock, null,
             Strings.BulkSelection, Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent,
         }));

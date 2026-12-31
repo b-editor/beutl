@@ -213,6 +213,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - Ports without a field stand in two columns, the inputs at the left and the outputs at the right (`NodeRowsPanel`), so that the wires from one effect to the next are straight. A wire drops anywhere on such a row, and takes the port that it can end at.
 - An input that does nothing as things are, such as the width of a text that does not wrap, has no row unless it is connected.
 - A choice is always a list there, as a node has no room for its words beside each other. Properties that share a row in the panel, such as a width and a height, have a row each, with a port of its own.
+- What comes from outside the graph has a node of its own with its ports at the right, such as the inputs of the scene (`SceneInputsNode`), so that the graph shows where a value comes from. A menu that connects a field to one adds that node and the wire, not a mark in the field.
 
 ## The preview
 
@@ -256,6 +257,8 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - Where the sound is over 0 dB by more than the settings say, 1 dB at first, is red (`ClippingMonitor`): over the waveform of an element that is too loud on its own, and on the lower edge of the ruler where the scene as a whole is, which several quiet elements can be together. A mark is at least one pixel wide, and its tooltip has the peak. While nothing is too loud, nothing is there. The panel of the element has a row below the volume then, with a link that lowers it.
 - The horizontal scroll bar is a line that grows into a picture of the whole timeline while the pointer is on it (`TimelineOverview`). It lies over the lowest layer then and moves none. A drag of its frame scrolls, a drag of the frame's edges zooms, and a double click shows everything and then what was there before. It moves the view and never the playhead. It stays shut while an element is dragged over it, while one scrolls, and in a scene without elements.
 - What the timeline does with several elements over a while, such as measuring how loud they are, is told by a card in the place of the bar for the selection (`TimelineNotice`): how far it is, with the button that stops it, then what came of it, with the way back. What has changed on an element is a label on it. Both go with the next edit or selection.
+- A command with one value that has a usual size, such as how long a still is, does it at once with the last one and lets the card change it: a switch between a few words (`TimelineNoticeChoice`), each of which does the step over. So there is no question before, and still one step to undo.
+- What stands still, as at a speed of 0%, has the mark of a pause before its name.
 
 ## The library
 

@@ -11,7 +11,7 @@ using Beutl.Serialization;
 namespace Beutl.Editor.Services;
 
 // Operations on the model for scene inputs: what the property menu runs, without UI or committing to the history.
-internal static class SceneInputOperations
+internal static partial class SceneInputOperations
 {
     private static readonly MethodInfo s_evaluate = typeof(SceneInputOperations)
         .GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
@@ -134,7 +134,8 @@ internal static class SceneInputOperations
         var result = new List<IReadOnlyList<IProperty>>();
         foreach (object item in ChildObjects.Walk(new object[] { scene.Children, scene.Inputs }, static obj => obj is ProjectItem))
         {
-            if (item is not CoreObject obj) continue;
+            // The port of a node gives the value on to the fields that its wires lead to (FindWires).
+            if (item is not CoreObject obj || item is ISceneInputPort) continue;
 
             var followers = new List<IProperty>();
             foreach (IProperty property in obj.Properties)
@@ -178,33 +179,27 @@ internal static class SceneInputOperations
         }
     }
 
-    // Removes input after giving every property that follows it what it shows. The properties of locked elements cannot
-    // take it: with any of these it changes nothing and gives their elements.
+    // Removes input after giving every property that follows it, and every field a wire leads to, what it shows. Those of locked
+    // elements cannot take it: with any of these it changes nothing and gives their elements.
     public static IReadOnlyList<Element> Delete(Scene scene, SceneInput input, MediaTime time)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(input);
 
         IReadOnlyList<IReadOnlyList<IProperty>> followers = FindFollowers(scene, input);
-        var locked = new List<Element>();
-        foreach (IReadOnlyList<IProperty> row in followers)
-        {
-            foreach (IProperty property in row)
-            {
-                if ((property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true)
-                    is { } element
-                    && !ElementEditability.IsEditable(element, scene)
-                    && !locked.Contains(element))
-                {
-                    locked.Add(element);
-                }
-            }
-        }
-
-        if (locked.Count > 0) return locked;
+        IReadOnlyList<Connection> wires = FindWires(scene, input);
+        Element[] locked =
+        [
+            .. followers.SelectMany(row => row).Select(property => property.GetOwnerObject()).Concat(wires).OfType<IHierarchical>()
+                .Select(follower => follower.FindHierarchicalParent<Element>(includeSelf: true)).OfType<Element>().Distinct()
+                .Where(element => !ElementEditability.IsEditable(element, scene)),
+        ];
+        if (locked.Length > 0) return locked;
 
         foreach (IReadOnlyList<IProperty> row in followers)
             Unlink(row, time);
+        foreach (Connection wire in wires)
+            Disconnect(wire, time);
         scene.Inputs.Remove(input);
         return [];
     }
@@ -217,7 +212,7 @@ internal static class SceneInputOperations
         ArgumentNullException.ThrowIfNull(input);
 
         Unlink(properties, time);
-        return FindFollowers(scene, input).Count == 0 && scene.Inputs.Remove(input);
+        return FindFollowers(scene, input).Count == 0 && FindWires(scene, input).Count == 0 && scene.Inputs.Remove(input);
     }
 
     // How many inputs of scene the properties of element follow, those of the objects nested in it as well.
@@ -243,8 +238,9 @@ internal static class SceneInputOperations
     public static object? Evaluate(IProperty property, MediaTime time) => EvaluateProperty(property, new EvaluationContext(time));
 
     // Adds an input that holds what properties show at time, and their keyframes. It does not link them. rowName is what
-    // the row that shows them is called, if not by the properties.
-    public static SceneInput Create(Scene scene, IReadOnlyList<IProperty> properties, MediaTime time, string? rowName = null)
+    // the row that shows them is called, if not by the properties, and element what it is in, if not the properties are.
+    public static SceneInput Create(
+        Scene scene, IReadOnlyList<IProperty> properties, MediaTime time, string? rowName = null, Element? element = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(properties);
@@ -258,9 +254,14 @@ internal static class SceneInputOperations
             TakeValue(shown, target, time);
         }
 
-        var input = new SceneInput { Name = { Value = CreateName(scene, properties, rowName) } };
-        foreach (IProperty property in properties)
-            input.PropertyNames.Add(property.Name);
+        element ??= (owner as IHierarchical).FindHierarchicalParent<Element>(includeSelf: true);
+        return Add(scene, holder, properties.Select(property => property.Name), CreateName(scene, element, rowName ?? GetRowName(properties)));
+    }
+
+    private static SceneInput Add(Scene scene, EngineObject holder, IEnumerable<string> propertyNames, string name)
+    {
+        var input = new SceneInput { Name = { Value = name } };
+        input.PropertyNames.AddRange(propertyNames);
         input.Holder.Value = holder;
         scene.Inputs.Add(input);
         return input;
@@ -283,11 +284,14 @@ internal static class SceneInputOperations
             if (property.GetPropertyAnimation() is not null)
                 property.SetPropertyAnimation(null);
 
-            s_setReference.MakeGenericMethod(property.ValueType)
-                .Invoke(null, BindingFlags.DoNotWrapExceptions, null,
-                    [property, holderId, valueProperties[i].Name], null);
+            Follow(property, holderId, valueProperties[i].Name);
         }
     }
+
+    // Lets property show that property of an object, in place of the link it has.
+    internal static void Follow(IProperty property, Guid objectId, string propertyName)
+        => s_setReference.MakeGenericMethod(property.ValueType)
+            .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [property, objectId, propertyName], null);
 
     // Gives the properties what they show, and their own keyframes again, in place of the link. A link that leads nowhere
     // leaves the values they had below it.
@@ -318,6 +322,19 @@ internal static class SceneInputOperations
         MediaTime start = placement.TimeRange.Value.Start;
         foreach ((IProperty from, IProperty to) in input.GetValueProperties().Zip(value.GetValueProperties()))
             TakeValue(from, to, context, key => clock.FromScene(key) - start, usesOwnClock: true);
+    }
+
+    // Gives property what value has at time, and its keyframes, or its link, in place of its own link.
+    internal static void Replace(IExpressionProperty property, IProperty value, MediaTime time)
+    {
+        if (PropertyLinks.TryGetLink(value, out Guid id, out string? name))
+        {
+            Follow(property, id, name);
+            return;
+        }
+
+        property.Expression = null;
+        TakeValue(value, property, time);
     }
 
     private static void TakeValue(IProperty from, IProperty to, MediaTime time)
@@ -379,12 +396,10 @@ internal static class SceneInputOperations
         return string.IsNullOrEmpty(combinedName) ? Property.GetLocalizedName(properties[0]) : combinedName;
     }
 
-    private static string CreateName(Scene scene, IReadOnlyList<IProperty> properties, string? rowName)
+    private static string CreateName(Scene scene, Element? element, string propertyName)
     {
-        string propertyName = rowName ?? GetRowName(properties);
         string name = propertyName;
-        if ((properties[0].GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true)
-            is { } element
+        if (element is not null
             && !string.IsNullOrWhiteSpace(element.Name.Value)
             && element.Name.Value != propertyName)
         {

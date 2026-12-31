@@ -16,6 +16,9 @@
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Theme" Value="{StaticResource TransparentButton}" />
         </Style>
+        <Style Selector="TabStrip, TabStripItem">
+            <Setter Property="Focusable" Value="False" />
+        </Style>
     </UserControl.Styles>
     <Border x:Name="card"
             Height="44"
@@ -26,7 +29,7 @@
             controls:RevealMotion.Mode="Slide"
             Classes="OverlayCard"
             IsVisible="False">
-        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
             <Panel VerticalAlignment="Center">
                 <icons:FluentIcon Margin="0,0,8,0"
                                   FontSize="16"
@@ -49,8 +52,19 @@
                                               Text="{Binding LastNotice.Value.Text}"
                                               TextTrimming="CharacterEllipsis"
                                               ToolTip.Tip="{Binding LastNotice.Value.Text}" />
+            <TabStrip x:Name="choice"
+                      Grid.Column="2"
+                      Height="32"
+                      Margin="0,0,4,0"
+                      AutomationProperties.Name="{Binding LastNotice.Value.Choice.Name}"
+                      IsVisible="{Binding LastNotice.Value.Choice, Converter={x:Static ObjectConverters.IsNotNull}}"
+                      ItemsSource="{Binding LastNotice.Value.Choice.Words}"
+                      SelectedIndex="{Binding LastNotice.Value.Choice.Selected, Mode=OneWay}"
+                      SelectionChanged="ChoiceChanged"
+                      Theme="{StaticResource SegmentedTabStrip}"
+                      ToolTip.Tip="{Binding LastNotice.Value.Choice.Name}" />
             <ItemsControl x:Name="actions"
-                          Grid.Column="2"
+                          Grid.Column="3"
                           ItemsSource="{Binding LastNotice.Value.Actions}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -66,7 +80,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Button x:Name="closeButton"
-                    Grid.Column="3"
+                    Grid.Column="4"
                     AutomationProperties.Name="{x:Static lang:Strings.Close}"
                     Click="CloseClick"
                     IsVisible="{Binding LastNotice.Value.CanClose, FallbackValue=False}"

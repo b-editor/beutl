@@ -95,6 +95,36 @@
   <data name="OpenScene" xml:space="preserve">
     <value>Abrir escena</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Combinar en una escena</value>
+  </data>
+  <data name="CollectIntoScene_Done" xml:space="preserve">
+    <value>Combinado en «{0}»</value>
+  </data>
+  <data name="CollectIntoScene_OrderChanged" xml:space="preserve">
+    <value>Ahora está delante de «{0}»</value>
+  </data>
+  <data name="CollectIntoScene_Locked" xml:space="preserve">
+    <value>{0} bloqueados, sin cambios</value>
+  </data>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>Se ve distinto, porque ya no se mezcla con los demás elementos</value>
+  </data>
+  <data name="CollectIntoScene_Failed" xml:space="preserve">
+    <value>No se pudieron combinar los elementos en una escena</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Expandir escena</value>
+  </data>
+  <data name="ExpandScene_SettingsLost" xml:space="preserve">
+    <value>No se conservaron la posición ni los efectos de la escena</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Convertir textos en entradas</value>
+  </data>
+  <data name="MakeTextsInputs_Done" xml:space="preserve">
+    <value>{0} textos convertidos en entradas</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Cerrar</value>
   </data>
@@ -1138,6 +1168,24 @@
   </data>
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Dividir por el fotograma actual</value>
+  </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Fotograma congelado</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Insertar aquí</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Desde aquí hasta el final</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Duración del fotograma congelado</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Congelado hasta el final</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>No se puede insertar porque hay un elemento bloqueado</value>
   </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Agrupar elementos seleccionados</value>

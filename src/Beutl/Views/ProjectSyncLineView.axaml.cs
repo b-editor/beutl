@@ -1,7 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Beutl.Editor.Components.Helpers;
 using Beutl.ViewModels;
-using FluentAvalonia.Styling;
 
 namespace Beutl.Views;
 
@@ -11,12 +11,8 @@ internal sealed partial class ProjectSyncLineView : UserControl
     public ProjectSyncLineView()
     {
         InitializeComponent();
-        OnActualThemeVariantChanged(null, EventArgs.Empty);
-        ActualThemeVariantChanged += OnActualThemeVariantChanged;
+        HighContrastClass.Follow(this);
     }
-
-    private void OnActualThemeVariantChanged(object? sender, EventArgs e) =>
-        Classes.Set("highContrast", ActualThemeVariant == FluentAvaloniaTheme.HighContrastTheme);
 
     protected override void OnDataContextChanged(EventArgs e)
     {

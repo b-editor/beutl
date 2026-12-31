@@ -67,6 +67,10 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
                 return Task.CompletedTask;
             }
         },
+        Command("timeline.insertFreezeFrame", CommandNames.InsertFreezeFrame, "", [],
+            timeline => timeline.InsertFreezeFrame(FindFreezable(timeline)!), timeline => FindFreezable(timeline) is not null),
+        Command("timeline.freezeToEnd", CommandNames.FreezeToEnd, "", [],
+            timeline => timeline.FreezeToEnd(FindFreezable(timeline)!), timeline => FindFreezable(timeline) is not null),
         new ContextCommandDefinition("timeline.saveAsTemplate", Strings.SaveAsTemplate, "", [])
         {
             Scope = ContextCommandScope.Extension,
@@ -130,6 +134,11 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
         Command("timeline.ungroup", Strings.UngroupSelectedElements, "",
             [new("Ctrl+Shift+G"), new("Cmd+Shift+G", OSPlatform.OSX)],
             timeline => timeline.UngroupSelection(), timeline => timeline.CanUngroupSelection()),
+        Command("timeline.collectIntoScene", Strings.CollectIntoScene, "", [],
+            timeline => timeline.CollectSelection(), timeline => timeline.CanCollectSelection()),
+        Command("timeline.expandScene", Strings.ExpandScene, "", [],
+            timeline => timeline.ExpandScene(timeline.SelectedElements.First().Model),
+            timeline => timeline.SelectedElements.Count == 1 && timeline.CanExpandScene(timeline.SelectedElements.First().Model)),
         // Links elements, or takes them apart. It had the name and the keys of a group before there were groups to make.
         Command(ToggleGroupCommandId, Strings.LinkSelectedElements, "",
             [new("Ctrl+L"), new("Cmd+L", OSPlatform.OSX)],
@@ -289,6 +298,9 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
         element.FollowMarker.Value = marker;
         element.FollowBeat.Value = beat;
     }
+
+    private static Element? FindFreezable(TimelineTabViewModel timeline)
+        => timeline.SelectedElements.Select(static element => element.Model).FirstOrDefault(timeline.CanFreezeFrame);
 
     private static Task OnSelectedElement(
         ContextCommandExecution execution, Func<IEditorContext, Scene, Element, Task> execute)

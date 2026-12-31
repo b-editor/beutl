@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Element teilen</value>
   </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>Standbild einfügen</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>Bis zum Ende anhalten</value>
+  </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>Element duplizieren</value>
   </data>
@@ -61,6 +67,15 @@
   </data>
   <data name="GroupElements" xml:space="preserve">
     <value>Elemente gruppieren</value>
+  </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Zu Szene zusammenfassen</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Szene auflösen</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Texte zu Eingaben machen</value>
   </data>
   <data name="UngroupElements" xml:space="preserve">
     <value>Gruppierung der Elemente aufheben</value>

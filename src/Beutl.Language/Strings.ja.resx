@@ -219,6 +219,36 @@
   <data name="OpenScene" xml:space="preserve">
     <value>シーンを開く</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>シーンにまとめる</value>
+  </data>
+  <data name="CollectIntoScene_Done" xml:space="preserve">
+    <value>「{0}」にまとめました</value>
+  </data>
+  <data name="CollectIntoScene_OrderChanged" xml:space="preserve">
+    <value>「{0}」との重なり順が変わりました</value>
+  </data>
+  <data name="CollectIntoScene_Locked" xml:space="preserve">
+    <value>ロックした{0}個は、そのまま残しました</value>
+  </data>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>ほかの要素と合成されなくなり、見た目が変わりました</value>
+  </data>
+  <data name="CollectIntoScene_Failed" xml:space="preserve">
+    <value>シーンにまとめられませんでした</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>シーンを展開</value>
+  </data>
+  <data name="ExpandScene_SettingsLost" xml:space="preserve">
+    <value>シーンに付けた位置やエフェクトは、引き継いでいません</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>文字を入力にする</value>
+  </data>
+  <data name="MakeTextsInputs_Done" xml:space="preserve">
+    <value>{0}個の文字を入力にしました</value>
+  </data>
   <data name="Scene" xml:space="preserve">
     <value>シーン</value>
   </data>
@@ -1277,6 +1307,24 @@
   </data>
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>現在のフレームで分割</value>
+  </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>フリーズフレーム</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>ここに挿入</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>ここから最後まで</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>静止の長さ</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>最後まで止めました</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>ロックした要素があるため、挿入できません</value>
   </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>選択した要素をグループ化</value>

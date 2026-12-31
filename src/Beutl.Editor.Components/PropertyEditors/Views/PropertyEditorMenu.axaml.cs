@@ -948,6 +948,12 @@ public sealed partial class PropertyEditorMenu : UserControl
         linkToSceneInputMenu.Items.Clear();
         if (DataContext is not PropertyEditorViewModel model) return;
         PropertyEditorViewModel own = RowEditor(model);
+        if (own.FindFreePort() is { } port)
+        {
+            FillWithPortChoices(linkToSceneInputMenu, own, port);
+            return;
+        }
+
         if (!own.CanLinkToSceneInput() || own.GetService<Scene>() is not { } scene) return;
 
         IReadOnlyList<IProperty> properties = own.EngineProperties;
@@ -968,18 +974,40 @@ public sealed partial class PropertyEditorMenu : UserControl
             count++;
         }
 
-        if (count > 0)
-            linkToSceneInputMenu.Items.Add(new FAMenuFlyoutSeparator());
+        AddNewSceneInputItem(
+            linkToSceneInputMenu, count > 0, own.CanEditProperty.Value && SceneInputOperations.CanCreate(properties), NewSceneInput_Click);
+    }
 
-        var newItem = new FAMenuFlyoutItem
+    // For a field of a node, which a wire connects to one property of an input.
+    private void FillWithPortChoices(FAMenuFlyoutSubItem menu, PropertyEditorViewModel own, IInputPort port)
+    {
+        if (port.FindHierarchicalParent<Scene>() is not { } scene) return;
+
+        IReadOnlyList<(SceneInput Input, IProperty Property)> choices = SceneInputOperations.FindConnectable(scene, port);
+        foreach ((SceneInput input, IProperty property) in choices)
+        {
+            var item = new FAMenuFlyoutItem { Text = SceneInputPorts.GetLabel(input, property), IsEnabled = own.CanEditProperty.Value };
+            item.Click += (_, _) => own.ConnectToSceneInput(property);
+            menu.Items.Add(item);
+        }
+
+        AddNewSceneInputItem(
+            menu, choices.Count > 0, own.CanEditProperty.Value && SceneInputOperations.CanCreateFrom(port), (_, _) => own.ConnectToNewSceneInput());
+    }
+
+    private static void AddNewSceneInputItem(FAMenuFlyoutSubItem menu, bool hasChoices, bool isEnabled, EventHandler<RoutedEventArgs> click)
+    {
+        if (hasChoices) menu.Items.Add(new FAMenuFlyoutSeparator());
+
+        var item = new FAMenuFlyoutItem
         {
             Name = "newSceneInputItem",
             Text = Strings.NewSceneInput,
             IconSource = new FluentIconSource { Icon = Icon.Add },
-            IsEnabled = own.CanEditProperty.Value && SceneInputOperations.CanCreate(properties)
+            IsEnabled = isEnabled
         };
-        newItem.Click += NewSceneInput_Click;
-        linkToSceneInputMenu.Items.Add(newItem);
+        item.Click += click;
+        menu.Items.Add(item);
     }
 
     private async Task AddLutFolderAsync(LutLibraryStore store)
@@ -1066,7 +1094,8 @@ public sealed partial class PropertyEditorMenu : UserControl
             && !holdsInputValue;
         linkToAnotherPropertyItem.DataContext = own;
 
-        bool canLinkToSceneInput = own is not null && own.CanLinkToSceneInput();
+        bool canLinkToSceneInput = own is not null
+            && (own.CanLinkToSceneInput() || own.FindFreePort()?.FindHierarchicalParent<Scene>() is not null);
         linkToSceneInputMenu!.IsVisible = canLinkToSceneInput;
         linkToSceneInputMenu.DataContext = own;
         unlinkSceneInputItem!.IsVisible = supportsExpression && followsInput && own is { EditsSeveralElements: false };

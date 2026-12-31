@@ -39,6 +39,9 @@ public class NodePortViewModel : NodeMemberViewModel
 
     public new INodePort? Model => base.Model as INodePort;
 
+    // What a wire from the free port of the node does, while the node says it.
+    public IReadOnlyReactiveProperty<string?>? Hint { get; init; }
+
     public ReactivePropertySlim<bool> IsConnected { get; } = new();
 
     public IBrush Color { get; }

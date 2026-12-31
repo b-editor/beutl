@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Xaml.Interactivity;
+using Beutl.Editor.Components.Helpers;
 
 namespace Beutl.Pages.SettingsPages;
 
@@ -11,6 +12,7 @@ public sealed partial class DecoderPriorityPage : UserControl
 
         listBox.ContainerPrepared += OnListBoxContainerPrepared;
         listBox.ContainerClearing += OnListBoxContainerClearing;
+        HighContrastClass.Follow(this);
     }
 
     private void OnListBoxContainerClearing(object? sender, ContainerClearingEventArgs e)

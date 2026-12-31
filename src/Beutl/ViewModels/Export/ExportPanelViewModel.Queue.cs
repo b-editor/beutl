@@ -122,7 +122,8 @@ internal sealed partial class ExportPanelViewModel
     // From the page of a result, to export the same in another way.
     public void ExportOtherFormat() => Page.Value = ExportPage.Export;
 
-    internal void Export(OutputProfileItem item)
+    // Not an overload of Export: a command binding would take this one, and pass null.
+    internal void ExportEntry(OutputProfileItem item)
     {
         _queue.Add([item]);
         if (Page.Value == ExportPage.Result) Close();
@@ -142,7 +143,7 @@ internal sealed partial class ExportPanelViewModel
 
         output.DestinationFile.Value = Path.Combine(folder, Path.GetFileName(file));
         SetFolder(folder);
-        Export(item);
+        ExportEntry(item);
     }
 
     // Stops an entry that is exported. One that waits leaves the queue, and goes back to the history when it has one.

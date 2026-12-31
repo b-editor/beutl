@@ -6,6 +6,7 @@
              xmlns:lang="using:Beutl.Language"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:viewModels="using:Beutl.ViewModels"
+             xmlns:views="using:Beutl.Views"
              d:DesignHeight="480"
              d:DesignWidth="800"
              x:CompileBindings="True"
@@ -14,6 +15,21 @@
              controls:OverlayMotion.IsOpen="{Binding IsOpen.Value}"
              controls:OverlayMotion.Surface="{Binding #PaletteContainer}"
              mc:Ignorable="d">
+    <UserControl.Styles>
+        <!-- The texts of a command or a choice below its name. -->
+        <Style Selector=":is(Control).secondary">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        </Style>
+        <Style Selector=":is(Control).secondary.faint">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFaintBrush}" />
+        </Style>
+        <!-- High contrast fills a row that is selected or pointed at with a color that only the text color of the
+             selection can be read on, which the name inherits from the row. -->
+        <Style Selector="views|CommandPaletteView.highContrast ListBoxItem:selected :is(Control).secondary, views|CommandPaletteView.highContrast ListBoxItem:pointerover :is(Control).secondary, views|CommandPaletteView.highContrast ListBoxItem:pressed :is(Control).secondary">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
+        </Style>
+    </UserControl.Styles>
+
     <Panel>
         <!-- Light-dismiss backdrop -->
         <Border Background="Transparent"
@@ -87,13 +103,13 @@
                                                    TextTrimming="CharacterEllipsis" />
                                         <TextBlock MaxWidth="120"
                                                    HorizontalAlignment="Left"
+                                                   Classes="secondary faint"
                                                    FontSize="11"
-                                                   Foreground="{DynamicResource TextFaintBrush}"
                                                    IsVisible="{Binding CategoryName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                    Text="{Binding CategoryName}"
                                                    TextTrimming="CharacterEllipsis" />
-                                        <TextBlock FontSize="11"
-                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                        <TextBlock Classes="secondary"
+                                                   FontSize="11"
                                                    IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                    Text="{Binding Description}"
                                                    TextTrimming="CharacterEllipsis" />
@@ -143,8 +159,8 @@
                                     <TextBlock FontWeight="SemiBold"
                                                Text="{Binding Label}"
                                                TextTrimming="CharacterEllipsis" />
-                                    <TextBlock FontSize="11"
-                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                    <TextBlock Classes="secondary"
+                                               FontSize="11"
                                                IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                Text="{Binding Description}"
                                                TextTrimming="CharacterEllipsis" />

@@ -113,6 +113,7 @@ public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
         .Add<Beutl.Editor.Components.UndisplayableDataTab.IUndisplayableDataNavigator>(() => this)
         .Add<Beutl.Editor.Components.Scene3DTab.IScene3DTabHost>(() => this)
         .Add<Beutl.Editor.Services.ISceneLocator>(() => this)
+        .Add<IProjectScenes>(() => this)
         .Add<PathEditorViewModel>(() => Player?.PathEditor)
         .Add<FrameCacheManager>(() => FrameCacheManager.Value)
         .Add<IBufferStatus>(() => BufferStatus)
@@ -156,7 +157,8 @@ public partial class EditViewModel : IToolActivityHost, IEditorWindowHost
         .AddOwned<ILayerAttributeService>(() => new LayerAttributeService(HistoryManager))
         .AddOwned<ISceneSettingsService>(() => new SceneSettingsService(HistoryManager))
         .AddOwned<IKeyFrameClipboardService>(() => new KeyFrameClipboardService(HistoryManager))
-        .AddOwned<INodeGraphMutationService>(() => new NodeGraphMutationService(HistoryManager))
+        .AddOwned<INodeGraphMutationService>(() => new NodeGraphMutationService(
+            HistoryManager, () => this.GetRequiredService<IEditorClock>().CurrentTime.Value))
         .AddOwned<IElementObjectService>(() => new ElementObjectService(HistoryManager))
         .AddOwned<IPropertyEditorFactory>(() => new Beutl.Editor.Components.PropertyEditors.Services.PropertyEditorFactoryAdapter(ExtensionProvider))
         .AddOwned<IPropertiesEditorFactory>(() => new Beutl.Editor.Components.PropertyEditors.Services.PropertiesEditorFactoryImpl(ExtensionProvider));

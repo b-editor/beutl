@@ -149,7 +149,7 @@ public partial class GraphNodeView : UserControl
 
             if (canBeAdded.PossibleLocation.HasFlag(NodePortLocation.Right))
             {
-                _undecidedRightNodePortContext = new OutputPortViewModel(null, null, obj);
+                _undecidedRightNodePortContext = new OutputPortViewModel(null, null, obj) { Hint = obj.NewPortHint };
                 _undecidedRightNodePort = new NodePortView
                 {
                     DataContext = _undecidedRightNodePortContext

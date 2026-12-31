@@ -9,6 +9,21 @@
              xmlns:vm="using:Beutl.Editor.Components.AgentTab.ViewModels"
              x:Name="Root"
              x:DataType="vm:IAgentModelPicker">
+    <UserControl.Styles>
+        <!-- The names of the rows and what stands beside them. -->
+        <Style Selector=":is(Control).primary">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector=":is(Control).secondary">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        </Style>
+        <!-- High contrast fills a row that is selected or pointed at with a color that only the text color of the
+             selection can be read on. -->
+        <Style Selector="views|AgentModelPickerView.highContrast ListBoxItem:selected :is(Control).primary, views|AgentModelPickerView.highContrast ListBoxItem:pointerover :is(Control).primary, views|AgentModelPickerView.highContrast ListBoxItem:pressed :is(Control).primary, views|AgentModelPickerView.highContrast ListBoxItem:selected :is(Control).secondary, views|AgentModelPickerView.highContrast ListBoxItem:pointerover :is(Control).secondary, views|AgentModelPickerView.highContrast ListBoxItem:pressed :is(Control).secondary">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
+        </Style>
+    </UserControl.Styles>
+
     <Grid RowDefinitions="Auto,Auto">
         <Grid x:Name="PickerBody" ColumnDefinitions="44,*,156" RowDefinitions="*,0" Height="306">
             <Border x:Name="ProviderRail" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource LineDividerBrush}">
@@ -103,10 +118,10 @@
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalAlignment="Center">
                                 <views:AgentProviderIcon Brand="{Binding Brand}" Width="15" Height="15" VerticalAlignment="Center"
                                                          IsVisible="{Binding !IsAutomatic}" />
-                                <icons:FluentIcon Icon="Sparkle" FontSize="15" VerticalAlignment="Center" IsVisible="{Binding IsAutomatic}"
-                                                  Foreground="{DynamicResource TextSecondaryBrush}" />
-                                <TextBlock Grid.Column="1" Text="{Binding Model.DisplayName}" FontSize="12.5" TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                <icons:FluentIcon Classes="secondary" Icon="Sparkle" FontSize="15" VerticalAlignment="Center"
+                                                  IsVisible="{Binding IsAutomatic}" />
+                                <TextBlock Grid.Column="1" Classes="primary" Text="{Binding Model.DisplayName}" FontSize="12.5"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -138,9 +153,9 @@
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AgentEffortRow">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                        <TextBlock Classes="primary" Text="{Binding Label}"
                                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="{x:Static lang:AgentStrings.EffortDefault}" Classes="agent-caption"
+                                        <TextBlock Grid.Column="1" Text="{x:Static lang:AgentStrings.EffortDefault}" Classes="agent-caption secondary"
                                                    IsVisible="{Binding ShowDefaultBadge}" VerticalAlignment="Center" />
                                     </Grid>
                                 </DataTemplate>

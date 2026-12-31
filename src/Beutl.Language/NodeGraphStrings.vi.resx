@@ -609,6 +609,9 @@
   <data name="PixelRectangle" xml:space="preserve">
     <value>Hình chữ nhật pixel</value>
   </data>
+  <data name="NewSceneInputHint" xml:space="preserve">
+    <value>Kéo một dây nối để tạo đầu vào</value>
+  </data>
   <data name="Port_CenterX" xml:space="preserve">
     <value>Tâm X</value>
   </data>

@@ -42,6 +42,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>要素を分割</value>
   </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>フリーズフレームを挿入</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>最後まで止める</value>
+  </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>要素を複製</value>
   </data>
@@ -56,6 +62,15 @@
   </data>
   <data name="GroupElements" xml:space="preserve">
     <value>要素をグループ化</value>
+  </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>シーンにまとめる</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>シーンを展開</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>文字を入力にする</value>
   </data>
   <data name="UngroupElements" xml:space="preserve">
     <value>グループを解除</value>

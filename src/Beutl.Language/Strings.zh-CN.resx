@@ -95,6 +95,36 @@
   <data name="OpenScene" xml:space="preserve">
     <value>打开场景</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>合并为场景</value>
+  </data>
+  <data name="CollectIntoScene_Done" xml:space="preserve">
+    <value>已合并为“{0}”</value>
+  </data>
+  <data name="CollectIntoScene_OrderChanged" xml:space="preserve">
+    <value>与“{0}”的叠放顺序已改变</value>
+  </data>
+  <data name="CollectIntoScene_Locked" xml:space="preserve">
+    <value>{0} 个锁定的元素保持不变</value>
+  </data>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>不再与其他元素混合，外观已改变</value>
+  </data>
+  <data name="CollectIntoScene_Failed" xml:space="preserve">
+    <value>无法将元素合并为场景</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>展开场景</value>
+  </data>
+  <data name="ExpandScene_SettingsLost" xml:space="preserve">
+    <value>未保留场景的位置和效果</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>将文本设为输入</value>
+  </data>
+  <data name="MakeTextsInputs_Done" xml:space="preserve">
+    <value>已将 {0} 个文本设为输入</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>关闭</value>
   </data>
@@ -1138,6 +1168,24 @@
   </data>
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>按当前帧分割</value>
+  </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>帧定格</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>在此处插入</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>从此处到结尾</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>定格时长</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>已定格到结尾</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>存在锁定的元素，无法插入</value>
   </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>对所选元素分组</value>

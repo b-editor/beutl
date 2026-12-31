@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>요소 분할</value>
   </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>정지 프레임 삽입</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>끝까지 정지</value>
+  </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>요소 복제</value>
   </data>
@@ -61,6 +67,15 @@
   </data>
   <data name="GroupElements" xml:space="preserve">
     <value>요소 그룹화</value>
+  </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>장면으로 묶기</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>장면 펼치기</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>텍스트를 입력으로 만들기</value>
   </data>
   <data name="UngroupElements" xml:space="preserve">
     <value>요소 그룹 해제</value>

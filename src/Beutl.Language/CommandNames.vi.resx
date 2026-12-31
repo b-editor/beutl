@@ -47,6 +47,12 @@
   <data name="SplitElement" xml:space="preserve">
     <value>Tách phần tử</value>
   </data>
+  <data name="InsertFreezeFrame" xml:space="preserve">
+    <value>Chèn khung hình đóng băng</value>
+  </data>
+  <data name="FreezeToEnd" xml:space="preserve">
+    <value>Đóng băng đến cuối</value>
+  </data>
   <data name="DuplicateElement" xml:space="preserve">
     <value>Nhân bản phần tử</value>
   </data>
@@ -61,6 +67,15 @@
   </data>
   <data name="GroupElements" xml:space="preserve">
     <value>Nhóm các phần tử</value>
+  </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Gộp thành cảnh</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Mở rộng cảnh</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Biến văn bản thành đầu vào</value>
   </data>
   <data name="UngroupElements" xml:space="preserve">
     <value>Bỏ nhóm các phần tử</value>

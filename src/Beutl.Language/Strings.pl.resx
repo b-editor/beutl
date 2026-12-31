@@ -95,6 +95,36 @@
   <data name="OpenScene" xml:space="preserve">
     <value>Otwórz scenę</value>
   </data>
+  <data name="CollectIntoScene" xml:space="preserve">
+    <value>Połącz w scenę</value>
+  </data>
+  <data name="CollectIntoScene_Done" xml:space="preserve">
+    <value>Połączono w „{0}”</value>
+  </data>
+  <data name="CollectIntoScene_OrderChanged" xml:space="preserve">
+    <value>Znajduje się teraz przed „{0}”</value>
+  </data>
+  <data name="CollectIntoScene_Locked" xml:space="preserve">
+    <value>Zablokowane pozostawiono bez zmian: {0}</value>
+  </data>
+  <data name="CollectIntoScene_LooksDifferent" xml:space="preserve">
+    <value>Wygląd się zmienił, bo nie miesza się już z innymi elementami</value>
+  </data>
+  <data name="CollectIntoScene_Failed" xml:space="preserve">
+    <value>Nie udało się połączyć elementów w scenę</value>
+  </data>
+  <data name="ExpandScene" xml:space="preserve">
+    <value>Rozwiń scenę</value>
+  </data>
+  <data name="ExpandScene_SettingsLost" xml:space="preserve">
+    <value>Pominięto położenie i efekty sceny</value>
+  </data>
+  <data name="MakeTextsInputs" xml:space="preserve">
+    <value>Zamień teksty na wejścia</value>
+  </data>
+  <data name="MakeTextsInputs_Done" xml:space="preserve">
+    <value>Teksty zamienione na wejścia: {0}</value>
+  </data>
   <data name="Close" xml:space="preserve">
     <value>Zamknij</value>
   </data>
@@ -1282,6 +1312,24 @@
   </data>
   <data name="SplitByCurrentFrame" xml:space="preserve">
     <value>Podziel w bieżącej klatce</value>
+  </data>
+  <data name="FreezeFrame" xml:space="preserve">
+    <value>Stopklatka</value>
+  </data>
+  <data name="FreezeFrame_Insert" xml:space="preserve">
+    <value>Wstaw tutaj</value>
+  </data>
+  <data name="FreezeFrame_ToEnd" xml:space="preserve">
+    <value>Stąd do końca</value>
+  </data>
+  <data name="FreezeFrame_Length" xml:space="preserve">
+    <value>Długość stopklatki</value>
+  </data>
+  <data name="FreezeFrame_Stopped" xml:space="preserve">
+    <value>Zatrzymano do końca</value>
+  </data>
+  <data name="FreezeFrame_Locked" xml:space="preserve">
+    <value>Nie można wstawić, ponieważ jeden z elementów jest zablokowany</value>
   </data>
   <data name="GroupSelectedElements" xml:space="preserve">
     <value>Grupuj zaznaczone elementy</value>
