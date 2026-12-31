@@ -412,7 +412,7 @@ public class GraphEditorEditingTests
         IClipboard clipboard = graph.Window.Clipboard!;
         await clipboard.ClearAsync();
         graph.View.Focus();
-        RawInputModifiers modifier = GraphScope.CommandModifier;
+        RawInputModifiers modifier = GraphScope.ShortcutModifier;
         graph.Window.KeyPress(Key.C, modifier, PhysicalKey.C, null);
         graph.Window.KeyRelease(Key.C, modifier, PhysicalKey.C, null);
         Assert.That(await clipboard.TryGetValueAsync(BeutlDataFormats.KeyFrameSelection), Is.Not.Null);
@@ -1012,8 +1012,8 @@ public class GraphEditorEditingTests
         if (source == "Keyboard")
         {
             graph.View.Focus();
-            graph.Window.KeyPress(Key.K, GraphScope.CommandModifier | RawInputModifiers.Shift, PhysicalKey.None, "k");
-            graph.Window.KeyRelease(Key.K, GraphScope.CommandModifier | RawInputModifiers.Shift, PhysicalKey.None, "k");
+            graph.Window.KeyPress(Key.K, GraphScope.ShortcutModifier | RawInputModifiers.Shift, PhysicalKey.None, "k");
+            graph.Window.KeyRelease(Key.K, GraphScope.ShortcutModifier | RawInputModifiers.Shift, PhysicalKey.None, "k");
         }
         else if (source == "ContextMenu")
         {

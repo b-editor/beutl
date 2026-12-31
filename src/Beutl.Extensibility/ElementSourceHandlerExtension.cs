@@ -128,6 +128,10 @@ public sealed class ElementMaterialization
     /// </summary>
     public bool KeepsArrangement { get; init; }
 
+    // For a file's picture and sound, with KeepsArrangement. They stay at their time and the host searches only the layers
+    // from theirs on for a free place.
+    internal bool KeepsStart { get; init; }
+
     /// <summary>
     /// Resource leases acquired during materialization. The host releases every lease after the
     /// materialization pipeline finishes. A handler that needs a resource to outlive materialization

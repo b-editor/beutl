@@ -181,6 +181,42 @@ public class TimelineEditPointTests
     }
 
     [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_drag_keeps_linked_ends_together_where_only_one_of_them_can_go_no_further(bool isMediaEnd)
+    {
+        using Interview interview = await Interview.OpenAsync($"edit-point-drag-linked-{isMediaEnd}");
+        interview.Scene.RemoveChild(interview.SoundB);
+        if (isMediaEnd)
+        {
+            interview.Scene.RemoveChild(interview.PictureB);
+            ((SourceSound)interview.SoundA.Objects.Single()).OffsetPosition.Value = Seconds(20) - Interview.Cut - Frames(5);
+        }
+        else
+        {
+            interview.PictureB.Start.Value += Frames(5);
+        }
+
+        HeadlessTestHelpers.Render(5);
+        Point press = interview.PointOn(interview.PictureA, fromEnd: 7);
+        interview.Window.MouseMove(press);
+        interview.Window.MouseDown(press, MouseButton.Left);
+        Point release = press + new Vector(Frames(20).TimeToPixel(interview.Scale), 0);
+        interview.Window.MouseMove(release, RawInputModifiers.LeftMouseButton);
+        HeadlessTestHelpers.Render(4);
+        double[] shown = [.. new[] { interview.PictureA, interview.SoundA }.Select(element => interview.Timeline.GetViewModelFor(element)!.Width.Value)];
+        interview.Window.MouseUp(release, MouseButton.Left);
+        HeadlessTestHelpers.Settle();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown, Has.All.EqualTo((Interview.Cut + Frames(5)).TimeToPixel(interview.Scale)).Within(0.01), "During the drag.");
+            Assert.That(interview.PictureA.Range.End, Is.EqualTo(Interview.Cut + Frames(5)));
+            Assert.That(interview.SoundA.Range.End, Is.EqualTo(Interview.Cut + Frames(5)));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task With_ripple_a_locked_element_behind_stops_the_end_and_the_readout_says_so()
     {
         using Interview interview = await Interview.OpenAsync("edit-point-ripple-locked");

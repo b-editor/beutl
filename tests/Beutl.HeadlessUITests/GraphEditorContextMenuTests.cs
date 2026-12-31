@@ -266,6 +266,11 @@ public class GraphEditorContextMenuTests
         public static RawInputModifiers CommandModifier => KeyGestureHelper.GetCommandModifier() == KeyModifiers.Meta
             ? RawInputModifiers.Meta : RawInputModifiers.Control;
 
+        // For the graph's key commands, which take Cmd on a Mac. CommandModifier follows the platform settings, as the
+        // mouse gestures do, and those of the headless app say Ctrl on every system.
+        public static RawInputModifiers ShortcutModifier => OperatingSystem.IsMacOS()
+            ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
         // The value as JSON, to compare it before and after an edit.
         public static string Snapshot(ICoreSerializable value) => CoreSerializer.SerializeToJsonObject(value).ToJsonString();
 

@@ -5,6 +5,7 @@ using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
+using Beutl.Language;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,6 +34,41 @@ public class EditSessionWriterTests
         ElementAddResult result = await adding.AsTask().WaitAsync(TimeSpan.FromMinutes(1));
         Assert.That(result.IsSuccess, Is.True);
         Assert.That(editor.Scene.Children, Has.Count.EqualTo(1));
+    }
+
+    // A tool's batch waits for the user's drag and is still the agent's: the drag's end does not record it (#6670).
+    [AvaloniaTest]
+    public async Task An_element_batch_of_an_agent_that_waits_for_a_drag_is_recorded_as_the_agents()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("session-adder-origin");
+        var agent = HistoryOrigin.ForAgentTurn(Guid.NewGuid(), Guid.NewGuid());
+        EditSession session = editor.HistoryManager.BeginEdit("Drag");
+        using (session.Enter())
+            editor.Scene.Name.Value = "Renamed while dragging";
+
+        ValueTask<ElementAddResult> adding;
+        using (HistoryOriginScope.Enter(agent))
+        {
+            adding = editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
+                MediaTime.Zero, MediaTime.FromSeconds(1), 0, new ElementSource.EngineObject(() => new RectShape()))],
+                CancellationToken.None);
+        }
+
+        await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.QueuedEditCount == 1, TimeSpan.FromSeconds(60));
+
+        session.Complete();
+        ElementAddResult result = await adding.AsTask().WaitAsync(TimeSpan.FromMinutes(1));
+        Assert.That(result.IsSuccess, Is.True);
+
+        HistoryTransaction[] transactions = editor.HistoryManager.GetUndoTransactionsSnapshot();
+        Assert.Multiple(() =>
+        {
+            Assert.That(transactions[^2].DisplayName, Is.EqualTo("Drag"));
+            Assert.That(transactions[^2].Origin, Is.EqualTo(HistoryOrigin.User));
+            Assert.That(transactions[^1].DisplayName, Is.EqualTo(CommandNames.AddElement));
+            Assert.That(transactions[^1].Origin, Is.EqualTo(agent));
+        });
     }
 
     [AvaloniaTest]

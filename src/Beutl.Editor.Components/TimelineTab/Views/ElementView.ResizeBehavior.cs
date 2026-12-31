@@ -295,7 +295,7 @@ public sealed partial class ElementView
                         PreviewLeftEdge(ctx, point.X, scale, minWidth, ripple);
                     }
                 }
-                AlignSharedResizeEdges(scale);
+                AlignSharedResizeEdges(viewModel.Scene, scale);
                 PreviewResizeMedia(_resizeContexts, ripple, leftEdge, scale, rate);
 
                 double edge = viewModel.BorderMargin.Value.Left
@@ -624,18 +624,28 @@ public sealed partial class ElementView
                 : null;
         }
 
-        private void AlignSharedResizeEdges(float scale)
+        private void AlignSharedResizeEdges(Scene scene, float scale)
         {
-            var limits = _resizeContexts.Select(ctx => ctx.MediaConstraints)
-                .OfType<SlippableMedia.ResizeConstraints>().ToArray();
-            if (!limits.Any(limit => limit.HasSharedClock)) return;
+            if (_resizeContexts.Length < 2) return;
+
+            bool sharesClock = _resizeContexts.Any(ctx => ctx.MediaConstraints?.HasSharedClock == true);
+            foreach (HashSet<Element> joined in TrimGroupCollector.CollectJoined(
+                         scene, [.. _resizeContexts.Select(ctx => ctx.ViewModel.Model)], sharesClock))
+            {
+                AlignResizeEdges([.. _resizeContexts.Where(ctx => joined.Contains(ctx.ViewModel.Model))], scale);
+            }
+        }
+
+        private void AlignResizeEdges(ElementResizeContext[] contexts, float scale)
+        {
+            SlippableMedia.ResizeConstraints[] limits = [.. contexts.Select(ctx => ctx.MediaConstraints).OfType<SlippableMedia.ResizeConstraints>()];
             bool leftEdge = _resizeType == AlignmentX.Left;
-            MediaTime delta = _resizeContexts.Select(ctx => leftEdge
+            MediaTime delta = contexts.Select(ctx => leftEdge
                     ? ctx.ViewModel.BorderMargin.Value.Left.PixelToTime(scale) - ctx.RecordedStartTime
                     : ctx.ViewModel.Width.Value.PixelToTime(scale) - (ctx.RecordedEndTime - ctx.RecordedStartTime))
                 .MinBy(value => Math.Abs(value.Flicks));
             delta = SlippableMedia.ClampSharedResizeDelta(limits, delta, leftEdge);
-            foreach (ElementResizeContext ctx in _resizeContexts)
+            foreach (ElementResizeContext ctx in contexts)
             {
                 MediaTime start = ctx.RecordedStartTime + (leftEdge ? delta : MediaTime.Zero);
                 MediaTime end = ctx.RecordedEndTime + (leftEdge ? MediaTime.Zero : delta);

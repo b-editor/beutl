@@ -27,6 +27,9 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     private string? _sceneName;
     private AgentProviderChoice[] _detectedProviders = [];
     private AgentThreadMetadata? _selectedThread;
+    // The thread that is being loaded, which the next tab shows when this one is taken over meanwhile.
+    private bool _threadLoading;
+    private Guid? _threadLoadingId;
     private AgentPermissionChoiceItem _permissionMode;
     private Guid? _restoredThreadId;
     private bool _restoreNewThread;
@@ -196,7 +199,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         var thread = _restoreNewThread ? null
             : threads.FirstOrDefault(thread => thread.Id == _restoredThreadId) ?? threads.FirstOrDefault(thread => !thread.IsArchived);
         ReplaceThreads(threads);
-        await LoadThreadAsync(thread, ct);
+        await LoadThreadAsync(thread, ct, firstRestore: true);
     });
 
     private void ReplaceThreads(IReadOnlyList<AgentThreadMetadata> threads)
@@ -245,7 +248,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     internal Task SelectThreadAsync(AgentThreadMetadata thread)
         => ManageAsync(ct => LoadThreadAsync(_threads.FirstOrDefault(item => item.Id == thread.Id) ?? thread, ct, markRead: true));
 
-    private async Task LoadThreadAsync(AgentThreadMetadata? thread, CancellationToken ct, bool sendingDraft = false, bool markRead = false)
+    private async Task LoadThreadAsync(AgentThreadMetadata? thread, CancellationToken ct, bool sendingDraft = false, bool markRead = false,
+        bool firstRestore = false)
     {
         if (_draftLoaded && thread?.Id == _selectedThread?.Id)
         {
@@ -255,22 +259,35 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             return;
         }
 
-        if (thread is null)
-        {
-            await ShowThreadAsync(null, ct, sendingDraft, markRead);
-            return;
-        }
-
         // An idle controller that no tab shows is released, and this tab shows it only once it is loaded. A turn that was started
         // elsewhere can end meanwhile.
-        _sessions.ShowController(thread.Id);
+        bool loading = _threadLoading;
+        Guid? loadingId = _threadLoadingId;
+        _threadLoading = true;
+        // Only the first restore still stands for the thread the tab was opened on. Later, no thread means a new one.
+        _threadLoadingId = thread?.Id ?? (firstRestore ? _restoredThreadId : null);
         try
         {
-            await ShowThreadAsync(thread, ct, sendingDraft, markRead);
+            if (thread is null)
+            {
+                await ShowThreadAsync(null, ct, sendingDraft, markRead);
+                return;
+            }
+
+            _sessions.ShowController(thread.Id);
+            try
+            {
+                await ShowThreadAsync(thread, ct, sendingDraft, markRead);
+            }
+            finally
+            {
+                _sessions.HideController(thread.Id);
+            }
         }
         finally
         {
-            _sessions.HideController(thread.Id);
+            _threadLoading = loading;
+            _threadLoadingId = loadingId;
         }
     }
 
@@ -475,7 +492,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 
     public void WriteToJson(JsonObject json)
     {
-        var id = _draftLoaded ? _selectedThread?.Id : _restoredThreadId;
+        var id = _threadLoading ? _threadLoadingId : _draftLoaded ? _selectedThread?.Id : _restoredThreadId;
         string? draftKey = _newThreadDraftKey ?? _restoredNewThreadDraftKey;
         if (id.HasValue)
             json["AgentThreadId"] = id.Value.ToString("D");
