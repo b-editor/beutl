@@ -130,12 +130,16 @@ public sealed partial class BackgroundMatteService : IBackgroundMatteProvider, I
     {
         SubjectAnchors? anchors = GetAnchors(subject);
         (bool isHeldBack, bool foundNoSubject) = LookUp(subject, source);
-        // Where no subject is found anywhere, the picture stays as it is rather than leave nothing of it. Once something is painted to be
-        // kept, that is the subject.
+        // Where no subject is found anywhere, the picture stays as it is rather than leave nothing of it. On the frames on which something
+        // is painted to be kept, that is the subject.
         if (foundNoSubject)
         {
-            return StrokeCorrections.Of(request.Strokes, subject.IsStill) is not { } strokes ? null
-                : strokes.KeepsAnything ? s_nothing : s_everything;
+            return StrokeCorrections.Of(request.Strokes, subject.IsStill)?.KeepsOn(index) switch
+            {
+                true => s_nothing,
+                false => s_everything,
+                null => null,
+            };
         }
 
         bool usesNeighbors = request.ReducesFlicker && frame.Index != null;

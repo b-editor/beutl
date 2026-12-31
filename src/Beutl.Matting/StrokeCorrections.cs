@@ -226,7 +226,6 @@ internal sealed class StrokeCorrections
             .Where(item => !isStill || item.Stroke.Frame == 0)
             .GroupBy(static item => item.Stroke.Frame)
             .ToDictionary(static frame => frame.Key, static frame => new PaintedFrame([.. frame]));
-        KeepsAnything = _frames.Values.Any(static frame => frame.Strokes.Any(static item => item.Stroke.Keeps));
         var patches = new List<(int Order, PaintedPatch Patch)>();
         foreach ((int number, PaintedFrame frame) in _frames)
             AddPatches(patches, number, frame);
@@ -242,7 +241,18 @@ internal sealed class StrokeCorrections
     // What is looked for and followed, in the order it was painted.
     public ImmutableArray<PaintedPatch> Patches { get; }
 
-    public bool KeepsAnything { get; }
+    // Whether the strokes that hold on a frame keep something, or only remove, and null where none does.
+    public bool? KeepsOn(int frame)
+    {
+        bool? keeps = null;
+        foreach ((int _, BackgroundRemovalStroke stroke) in _frames.Values.SelectMany(static painted => painted.Strokes))
+        {
+            if (stroke.Covers(frame))
+                keeps = stroke.Keeps || keeps == true;
+        }
+
+        return keeps;
+    }
 
     public IEnumerable<PaintedPatch> On(int frame) => Patches.Where(patch => patch.Covers(frame));
 

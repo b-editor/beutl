@@ -172,8 +172,14 @@ public sealed partial class BackgroundMatteSubjectTests
         WaitFor(service, () => analysis.Status.State == BackgroundMatteAnalysisState.Done);
         BackgroundMatte matte = service.FindForFile(new MediaFrame(VideoPath, 1), Asked(strokes))!;
 
-        // Without a stroke that keeps something, the picture stays but for what is removed.
-        Assert.That((At(matte, 0.5f, 0.5f), At(matte, 0.1f, 0.1f)), Is.EqualTo(keeps ? (255, 0) : (0, 255)));
+        Assert.Multiple(() =>
+        {
+            // Without a stroke that keeps something, the picture stays but for what is removed.
+            Assert.That((At(matte, 0.5f, 0.5f), At(matte, 0.1f, 0.1f)), Is.EqualTo(keeps ? (255, 0) : (0, 255)));
+            Assert.That(
+                service.FindForFile(new MediaFrame(VideoPath, 2), Asked(strokes)) == null, Is.EqualTo(reach == 0),
+                "a frame that no stroke reaches stays as it is");
+        });
     }
 
     // Tells the number of a frame, and is something that is kept.
