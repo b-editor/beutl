@@ -180,7 +180,7 @@ internal sealed class SceneExport(Scene scene, ControllableEncodingExtension enc
         const string Key = nameof(VideoEncoderSettings.Bitrate);
         if (Video?.TryGetPropertyValueAsJsonValue(Key, out int current) != true || current <= LeastBitRate) return false;
 
-        double seconds = Math.Max(0.1, scene.Duration.Value.ToSeconds());
+        double seconds = Math.Max(0.1, ExportRange.PartOf(scene).Duration.ToSeconds());
         double lower = Math.Min(current * 0.9, current - ((bytes - (limit * 0.97)) * 8 / seconds));
         Video[Key] = (int)Math.Max(LeastBitRate, lower);
         return true;

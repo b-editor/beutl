@@ -86,6 +86,7 @@ internal sealed class ComputerExportPackage
         Scene scene = SceneSnapshot.Materialize(capture);
         if (range is { } part)
         {
+            // The other computer exports all of what it gets.
             scene.Start.Value = part.Start;
             scene.Duration.Value = part.Duration;
         }
