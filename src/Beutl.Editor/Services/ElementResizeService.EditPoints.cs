@@ -66,7 +66,9 @@ internal sealed partial class ElementResizeService
         element.Start.Value += clamped;
         element.Length.Value -= clamped;
         SlippableMedia.ApplyOffsetChanges(changes);
-        AdjustHistoryAtCut(element, clamped, constraints.MediaByBack[element]);
+        BackMedia media = constraints.MediaByBack[element];
+        SlippableMedia.KeepPlayingOn(media.Targets.Concat(media.Followers), clamped);
+        AdjustHistoryAtCut(element, clamped, media);
         return clamped;
     }
 

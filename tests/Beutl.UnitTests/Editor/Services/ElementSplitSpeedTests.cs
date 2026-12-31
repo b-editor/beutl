@@ -291,33 +291,6 @@ public sealed class ElementSplitSpeedTests
         Assert.That(offset.ToSeconds(), Is.EqualTo(expected).Within(0.005));
     }
 
-    [TestCase(100f, 0.0)]
-    [TestCase(0f, 1.0)]
-    public void Split_ReverseController_CompensatesForTheBackDuration(float speed, double expectedOffset)
-    {
-        var video = new SourceVideo();
-        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
-        element.Objects.Add(new DrawableTimeController
-        {
-            Speed = { Value = speed },
-            Reverse = { Value = true },
-        });
-
-        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
-
-        Element back = _harness.Scene.Children.Single(child => child != element);
-        SourceVideo backVideo = BackObject<SourceVideo>(back);
-        using var resource = (SourceVideo.Resource)backVideo.ToResource(
-            new CompositionContext(back.Range.Start + MediaTime.FromSeconds(3)) { Decoders = _decoders, Fonts = TestFonts.Manager });
-        Assert.Multiple(() =>
-        {
-            Assert.That(backVideo.OffsetPosition.Value.ToSeconds(),
-                Is.EqualTo(expectedOffset).Within(0.005));
-            Assert.That((resource.RequestedPosition + resource.OffsetPosition).ToSeconds(),
-                Is.EqualTo(3 + expectedOffset).Within(0.005));
-        });
-    }
-
     [TestCase(false, false)]
     [TestCase(true, false)]
     [TestCase(false, true)]
@@ -1571,6 +1544,73 @@ public sealed class ElementSplitSpeedTests
             [new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(1))], SilenceSplitMode.DeleteSilence, false);
 
         Assert.That(ComposedPosition(later).ToSeconds(), Is.EqualTo(uncut.ToSeconds()).Within(0.01));
+    }
+
+    // What a cut leaves for the frame rate is no part of a loop or a hold that the piece gets afterwards.
+    [Test]
+    public void Split_PieceThatWasGivenALoopOrAHold_PlaysOnAsItWas([Values("loop", "hold", "hold, first cut between frames")] string kind)
+    {
+        bool loops = kind == "loop";
+        bool betweenFrames = kind.Contains("between");
+        var controller = new DrawableTimeController { FrameRate = { Value = 4 } };
+        Element element = AddVideoUnder(controller);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 0, 120, new Rational(30));
+        _service.Split(_harness.Scene, [element], times[betweenFrames ? 33 : 45]);
+        DrawableTimeController back = BackObject<DrawableTimeController>(Back());
+        back.OffsetPosition.Value = MediaTime.FromSeconds(loops ? 0 : -1);
+        back.Speed.Value = loops ? 200 : 100;
+        back.Loop.Value = loops;
+        back.HoldFirstFrame.Value = !loops;
+        double[] before = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [Back()], times[90]);
+
+        // The controller's frames of the last piece can start anew then, but nothing before the cut changes.
+        int end = betweenFrames ? 90 : 120;
+        Assert.That(VideoPositions(times[..end]), Is.EqualTo(before[..end]).Within(1e-6));
+    }
+
+    // A portal can bring in one clip after the other. Those that were not cut play as before (#6601). One that is hidden or muted
+    // is not played.
+    [Test]
+    public void Split_ControllerOfClipsInARow_LeavesTheOthersAsTheyAre([Values("reverse", "last", "speed 50")] string kind,
+        [Values("shown", "hidden", "muted")] string first)
+    {
+        PutSceneInAProject();
+        Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(8));
+        element.AddObject(new DrawableTimeController
+        {
+            AdjustTimeRange = { Value = true },
+            Speed = { Value = kind == "speed 50" ? 50 : kind == "last" ? 200 : 100 },
+            Reverse = { Value = kind == "reverse" },
+            HoldLastFrame = { Value = kind == "last" },
+        });
+        element.Objects.OfType<PortalObject>().Single().Count.Value = 5;
+        Element[] clips = [.. new[] { (1, 1), (2, 4), (6, 3) }.Select(clip =>
+            _harness.AddElement(MediaTime.FromSeconds(clip.Item1), MediaTime.FromSeconds(clip.Item2), 1))];
+        foreach (Element clip in clips) clip.AddObject(CreateGroupedVideo(offset: 5));
+        Element cut = clips[1];
+        MediaTime[] times = [.. FramesFrom(MediaTime.FromSeconds(1), 0, 30, new Rational(30)), .. FramesFrom(MediaTime.FromSeconds(6), 0, 90, new Rational(30))];
+        if (first != "shown")
+        {
+            foreach (Element clip in clips[1..]) _harness.Scene.Children.Remove(clip);
+            clips[0].Length.Value = MediaTime.FromSeconds(6);
+            clips[0].ZIndex.Value = 2;
+            cut = _harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(4), 1);
+            cut.AddObject(CreateGroupedVideo());
+            cut.IsVisibleInOutput.Value = first != "hidden";
+            times = FramesFrom(MediaTime.FromSeconds(1), 0, 90, new Rational(30));
+            if (first == "muted")
+            {
+                _harness.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsVideoMuted = { Value = true } });
+                cut = clips[0];
+            }
+        }
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [element, cut], MediaTime.FromSeconds(4));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
     }
 
     private Element AddVideoUnder(params DrawableTimeController[] controllers)
@@ -4028,29 +4068,152 @@ public sealed class ElementSplitSpeedTests
         Assert.That(ShapeWidths(times), Is.EqualTo(uncut).Within(1e-4));
     }
 
-    [Test]
-    public void Split_LoopControllerWithNegativeOffset_GivesTodaysPositions()
+    // Reverse, Loop and the holds depend on the length that a cut changes, a keyed speed on the time before it (#6320, #6352, #6562).
+    // The pieces play what the uncut clip played there, also the content of the video beside it in a group, and at a second cut.
+    [TestCase("offset -1, first")]
+    [TestCase("offset -1, loop")]
+    [TestCase("offset -1, keyed speed")]
+    [TestCase("speed 200, loop")]
+    [TestCase("speed 200, last")]
+    [TestCase("speed 0, reverse")]
+    [TestCase("reverse")]
+    [TestCase("reverse, loop")]
+    [TestCase("speed 200, reverse, loop, frame rate")]
+    [TestCase("keyed speed, reverse, last")]
+    [TestCase("keyed speed inside reverse")]
+    [TestCase("global keys, speed 200, loop")]
+    [TestCase("source expression, speed 200")]
+    [TestCase("offset -1, video speed on the scene clock, from 0 s")]
+    [TestCase("offset -1, controller keys, loop, from 0 s")]
+    public void Split_TimeControllerThatDependsOnTheClip_PlaysOnAsTheUncutClip(string kind)
     {
-        var video = new SourceVideo { Source = { Value = TrimTestMedia.CreateVideoSource(60) } };
-        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), video);
+        PutSceneInAProject();
+        SourceVideo video = CreateGroupedVideo(offset: 5);
+        var shape = new RectShape();
+        KeyFrameAnimation<float> width = TrimTestMedia.CreateSpeedRamp(useGlobalClock: kind.Contains("global keys"));
+        shape.Width.SetKeyFrameAnimation(width);
+        if (kind.Contains("scene clock")) video.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: true));
+        if (kind.Contains("source expression")) video.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(3)");
+        var controller = new DrawableTimeController
+        {
+            OffsetPosition = { Value = MediaTime.FromSeconds(kind.Contains("offset -1") ? -1 : 0) },
+            Speed = { Value = kind.Contains("speed 200") ? 200 : kind.Contains("speed 0") ? 0 : 100 },
+            FrameRate = { Value = kind.Contains("frame rate") ? 7 : 0 },
+            Loop = { Value = kind.Contains("loop") },
+            Reverse = { Value = kind.Contains("reverse") && !kind.Contains("inside") },
+            HoldFirstFrame = { Value = kind.Contains("first") },
+            HoldLastFrame = { Value = kind.Contains("last") },
+        };
+        if (kind.Contains("keyed speed")) controller.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: false));
+        if (kind.Contains("controller keys")) controller.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: true));
+        Element element = AddElement(MediaTime.FromSeconds(kind.Contains("from 0 s") ? 0 : 1), MediaTime.FromSeconds(4),
+            new DrawableGroup { Children = { video, shape } });
+        element.Objects.Add(controller);
+        if (kind.Contains("inside")) element.Objects.Add(new DrawableTimeController { Reverse = { Value = true } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(element.Start.Value, 0, 120, rate);
+        double[] positions = VideoPositions(times);
+        float[] widths = ShapeWidths(times);
+        _harness.History.Commit("Setup");
+
+        // One cut in the wait of an offset, one after it.
+        _service.Split(_harness.Scene, [element], times[15]);
+        AssertSame();
+        _service.Split(_harness.Scene, [Back()], times[46]);
+        AssertSame();
+        foreach (Element piece in _harness.Scene.Children.ToArray())
+        {
+            _harness.Scene.Children.Remove(piece);
+            _harness.Scene.Children.Add((Element)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(piece), typeof(Element)));
+        }
+        AssertSame();
+
+        void AssertSame() => Assert.Multiple(() =>
+        {
+            Assert.That(VideoPositions(times), Is.EqualTo(positions).Within(1e-6));
+            Assert.That(ShapeWidths(times), Is.EqualTo(widths).Within(1e-3));
+        });
+    }
+
+    // Nothing in these elements plays a file, so only the controller tells how far the cut moves them (#6320).
+    [Test]
+    public void Split_ControllerWithoutMedia_ShowsWhatTheUncutClipShowed([Values("emitter", "shape")] string kind)
+    {
+        PutSceneInAProject();
+        var shape = new RectShape();
+        shape.Width.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: false));
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4),
+            kind == "shape" ? shape : CreateEmitter(MediaTime.FromSeconds(3)));
         element.Objects.Add(new DrawableTimeController
         {
-            OffsetPosition = { Value = MediaTime.FromSeconds(-1) },
-            Loop = { Value = true },
+            OffsetPosition = { Value = MediaTime.FromSeconds(kind == "shape" ? 0 : -1) },
+            Speed = { Value = kind == "shape" ? 200 : 100 },
         });
-        var rate = new Rational(30);
-        int[] frames = [45, 60, 72, 75, 78, 90, 117];
-        MediaTime[] times = [.. frames.Select(frame => MediaTime.FromFrames(frame, rate))];
-        double[] expected = [0.5, 1.0, 1.4, -1.0, -0.9, -0.5, 0.4];
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 45, 120, new Rational(30));
+        float[] uncut = Read();
 
-        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1.5));
+        _service.Split(_harness.Scene, [element], times[0]);
 
-        Element back = _harness.Scene.Children.Single(child => child != element);
-        Assert.Multiple(() =>
+        Assert.That(Read(), Is.EqualTo(uncut).Within(1e-3));
+
+        float[] Read() => kind == "shape" ? ShapeWidths(times) : [.. ParticleCounts(times).Select(count => (float)count)];
+    }
+
+    // A roll and a trim of the start in place leave the pictures where they are, also of a piece whose controller plays on.
+    [Test]
+    public void Trim_CutUnderAControllerThatPlaysOn_KeepsThePictures([Values("loop", "reverse", "keyed speed, last")] string kind, [Values(-10, 10)] int frames,
+        [Values] bool rolls)
+    {
+        var controller = new DrawableTimeController
         {
-            Assert.That(BackObject<DrawableTimeController>(back).GridOffset.Value, Is.EqualTo(MediaTime.Zero));
-            Assert.That(VideoPositions(times), Is.EqualTo(expected).Within(1e-6));
+            Speed = { Value = kind == "loop" ? 200 : 100 },
+            Loop = { Value = kind == "loop" },
+            Reverse = { Value = kind == "reverse" },
+            HoldLastFrame = { Value = kind.Contains("last") },
+        };
+        if (kind.Contains("keyed")) controller.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: false));
+        Element element = AddVideoUnder(controller);
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 0, 120, rate);
+        double[] uncut = VideoPositions(times);
+        _service.Split(_harness.Scene, [element], times[46]);
+
+        var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
+        Element back = Back();
+        if (!rolls) _harness.Scene.Children.Remove(element);
+        bool moved = rolls ? resize.Roll(_harness.Scene, [new ElementTrimPair(element, back)], MediaTime.FromFrames(frames, rate))
+            : resize.TrimStart(_harness.Scene, back, MediaTime.FromFrames(frames, rate));
+
+        int first = rolls ? 0 : 46 + frames;
+        Assert.That(moved, Is.True);
+        Assert.That(VideoPositions(times[first..]), Is.EqualTo(uncut[first..]).Within(1e-6));
+    }
+
+    // The layer that a controller plays through a portal is another element, which a cut of the controller alone leaves as it is (#6601).
+    // Cut together, both go on together.
+    [Test]
+    public void Split_ControllerOfAnotherLayer_PlaysTheLayerOn(
+        [Values("controller", "both", "both, then controller")] string cuts, [Values("speed 200", "loop", "reverse", "frame rate")] string kind)
+    {
+        PutSceneInAProject();
+        Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(4));
+        element.AddObject(new DrawableTimeController
+        {
+            Speed = { Value = kind is "speed 200" or "loop" ? 200 : 100 },
+            Loop = { Value = kind == "loop" },
+            Reverse = { Value = kind == "reverse" },
+            FrameRate = { Value = kind == "frame rate" ? 7 : 0 },
         });
+        element.Objects.OfType<PortalObject>().Single().Count.Value = 5;
+        Element layer = _harness.AddElement(MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(4), 1);
+        layer.AddObject(CreateGroupedVideo(offset: 5));
+        MediaTime[] times = FramesFrom(MediaTime.FromSeconds(1), 15, 120, new Rational(30));
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, cuts == "controller" ? [element] : [element, layer], times[31]);
+        if (cuts == "both, then controller") _service.Split(_harness.Scene, [_harness.Scene.Children.Last(e => e.ZIndex.Value == 0)], times[76]);
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
     }
 
     [Test]

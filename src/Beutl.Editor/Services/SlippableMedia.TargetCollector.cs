@@ -1,4 +1,5 @@
-﻿using Beutl.Audio;
+﻿using Beutl.Animation;
+using Beutl.Audio;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -27,6 +28,9 @@ internal static partial class SlippableMedia
         private readonly List<Target> _targets = new();
         private readonly List<Target> _paintTargets = new();
         private readonly List<Target>? _followers;
+        private readonly PortalInputs? _portals;
+        private readonly List<Content>? _contents;
+        private readonly MediaTime _contentTime;
         private readonly List<DrawableTimeController> _disabledFlowControllers = new();
         private readonly HashSet<object> _path = new();
         private readonly List<MediaTimeMapping.ControllerLink> _controllers = new();
@@ -40,8 +44,12 @@ internal static partial class SlippableMedia
         public TargetCollector(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers, bool ignoreLoops,
             IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles,
             IReadOnlySet<DrawableTimeController>? reenabledControllers = null, Dictionary<ITimeMappedSource, MediaTime?>? sourceDurations = null,
-            bool forResize = false, SplitBatch? batch = null, bool forSplit = false, List<Target>? followers = null)
+            bool forResize = false, SplitBatch? batch = null, bool forSplit = false, List<Target>? followers = null,
+            PortalInputs? portals = null, List<Content>? contents = null, MediaTime contentTime = default)
         {
+            _portals = portals;
+            _contents = contents;
+            _contentTime = contentTime;
             _element = element;
             _decoders = decoders;
             _scene = element.HierarchicalParent as Scene ?? batch?.Scene;
@@ -133,7 +141,9 @@ internal static partial class SlippableMedia
                     // Imported media belongs to another element. For resize, keep
                     // only its place in Flow; neither its length nor its offsets
                     // belong to the consumer's editable media window.
-                    List<Node>? imported = _forResize
+                    IReadOnlyList<Node>? imported = _portals?.Get(portal) is { } atCut
+                        ? atCut
+                        : _forResize
                         ? portal.Count.HasExpression || portal.Count.Value > 0 ? null : []
                         : portal.Clear.HasExpression ? null : ResolvePortal(portal);
                     if (imported == null)
@@ -242,6 +252,8 @@ internal static partial class SlippableMedia
 
         private void CollectNode(Node node, bool referenced = false)
         {
+            // A cut moves nothing that another element holds.
+            if (_contents != null && node.PortalInput) return;
             if (node.Opaque)
             {
                 if (_forResize) return;
@@ -296,6 +308,11 @@ internal static partial class SlippableMedia
                     if (input == null && flowResolved) break;
                     if (input == null && controller.Target.HasExpression)
                     {
+                        if (_contents != null && controller.Target.Evaluate(new EvaluationContext(_contentTime)) is { } shown)
+                        {
+                            AddContent(controller, shown, null);
+                            _controllers.RemoveAt(_controllers.Count - 1);
+                        }
                         // Represent an unknown target as an unsupported mapping, even
                         // when its stored target is null, so linked edits remain atomic.
                         // A consumed Flow input overrides Target and needs no such guard.
@@ -307,7 +324,7 @@ internal static partial class SlippableMedia
                     if ((input?.Object ?? controller.Target.Value) is Drawable target)
                     {
                         bool applyMapping = IsEnabled(controller) || referenced || input == null;
-                        if (applyMapping) _controllers.Add(new MediaTimeMapping.ControllerLink(controller, target));
+                        if (applyMapping) AddContent(controller, target, input);
                         if (input != null) CollectNode(input, referenced: true);
                         else CollectFrom(target, referenced: true);
                         if (applyMapping) _controllers.RemoveAt(_controllers.Count - 1);
@@ -342,6 +359,48 @@ internal static partial class SlippableMedia
                 }
             }
             _path.Remove(obj);
+        }
+
+        // Puts the controller on the path to what it plays.
+        private void AddContent(DrawableTimeController controller, Drawable target, Node? input)
+        {
+            if (_contents == null)
+            {
+                _controllers.Add(new MediaTimeMapping.ControllerLink(controller, target));
+                return;
+            }
+
+            var own = new List<EngineObject>();
+            var others = new List<Drawable>();
+            bool keepsSceneTime = false;
+            bool isFixed = false;
+            foreach (EngineObject root in input == null ? [target] : Objects(input))
+            {
+                if (IsOwn(root))
+                {
+                    own.Add(root);
+                }
+                else
+                {
+                    keepsSceneTime = true;
+                    if (root is Drawable other && !ReferenceEquals(root, target)) others.Add(other);
+                }
+
+                foreach (object obj in ChildObjects.Walk(root, static obj => obj is ProjectItem))
+                {
+                    keepsSceneTime |= obj is IKeyFrameAnimation { UseGlobalClock.Value: true, KeyFrames.Count: > 0 }
+                        || (obj is EngineObject { IsTimeAnchor.Value: true } anchored && anchored.FindHierarchicalParent<EngineObject>() != null);
+                    isFixed |= obj is ITimeMappedSource { OffsetPosition.HasExpression: true };
+                }
+            }
+
+            _controllers.Add(new MediaTimeMapping.ControllerLink(controller, target, !IsOwn(target), others, keepsSceneTime, isFixed));
+            _contents.Add(new Content(_element, [.. _controllers], own));
+            return;
+
+            bool IsOwn(EngineObject obj) => ReferenceEquals(FlowNode.GetClipOwner(obj), _element);
+
+            static IEnumerable<EngineObject> Objects(Node node) => [node.Object, .. node.Inputs.SelectMany(Objects)];
         }
 
         // The sound of a visualizer and what a placement gives the inputs of its scene. A split continues them as any media. A slip or

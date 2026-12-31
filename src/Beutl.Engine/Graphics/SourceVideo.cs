@@ -397,9 +397,13 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
             bool normalizeReverse = !continuesBeforeStart || time >= start;
             // Before the uncut element began, a keyed speed stays where it started, which the cut moved before this start.
             if (context.UncutStartAhead(obj) is { } uncutStart
-                && obj.Speed.GetKeyFrameAnimation() is KeyFrameAnimation<float> { UseGlobalClock.Value: false, KeyFrames.Count: > 0 })
+                && obj.Speed.GetKeyFrameAnimation() is KeyFrameAnimation<float> { KeyFrames.Count: > 0 } keys)
             {
-                (time, integrateBeforeStart, normalizeReverse) = (uncutStart, true, false);
+                if (!keys.UseGlobalClock.Value)
+                    (time, integrateBeforeStart, normalizeReverse) = (uncutStart, true, false);
+                // On the scene's clock it plays nothing before the scene starts, so an uncut element there was not read back from the end.
+                else if (uncutStart <= MediaTime.Zero)
+                    normalizeReverse = false;
             }
 
             RequestedPosition = NormalizeRequestedPosition(this, obj.CalculateRequestedPosition(time, this, start, integrateBeforeStart),
