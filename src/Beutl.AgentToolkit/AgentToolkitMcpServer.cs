@@ -17,6 +17,7 @@ using Beutl.Extensibility;
 using Beutl.Media.Decoding;
 using Beutl.RuntimeComponents;
 using Beutl.Services;
+using Beutl.Speech;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Extensions.Skills;
@@ -57,6 +58,7 @@ public static class AgentToolkitMcpServer
             .AddSingleton(decoders)
             // Made here, so that the end of the server stops a download that is under way.
             .AddSingleton(_ => components)
+            .AddSingleton(_ => TranscriptionService.Create(components, () => decoders))
             .AddSingleton(_ => new ObjectTemplateService(
                 new SceneRenderServices(fonts, decoders, configuration.EditorConfig, configuration.ProxyStoreConfig),
                 Path.Combine(profileDirectory, "templates")))
@@ -149,7 +151,8 @@ public static class AgentToolkitMcpServer
             .AddSingleton<FrameDifferenceAnalyzer>()
             .AddSingleton<EncoderRegistration>()
             .AddSingleton<VideoExporter>()
-            .AddSingleton<RenderJobManager>();
+            .AddSingleton<RenderJobManager>()
+            .AddSingleton<TranscriptionJobs>();
     }
 
     // serializerOptions are those of the host's other tools, when it has its own (CreateToolSerializerOptions).
@@ -174,6 +177,7 @@ public static class AgentToolkitMcpServer
             .WithTools<ProjectAssetTools>(serializerOptions)
             .WithTools<MediaProbeTools>(serializerOptions)
             .WithTools<SubtitleTools>(serializerOptions)
+            .WithTools<TranscriptTools>(serializerOptions)
             .WithTools<FeedbackTools>(serializerOptions)
             .WithTools<RenderTools>(serializerOptions);
     }

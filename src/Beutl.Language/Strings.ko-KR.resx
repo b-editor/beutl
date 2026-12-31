@@ -1286,6 +1286,45 @@
   <data name="AlignTime_Sequence" xml:space="preserve">
     <value>연속 배치</value>
   </data>
+  <data name="AlignTime_Sound" xml:space="preserve">
+    <value>소리로 동기화</value>
+  </data>
+  <data name="SyncSound_Analyzing" xml:space="preserve">
+    <value>소리 분석 중 {0}</value>
+  </data>
+  <data name="SyncSound_Done" xml:space="preserve">
+    <value>동기화했습니다</value>
+  </data>
+  <data name="SyncSound_Already" xml:space="preserve">
+    <value>이미 동기화되어 있습니다</value>
+  </data>
+  <data name="SyncSound_NoMatch" xml:space="preserve">
+    <value>“{0}”과(와) 일치하는 소리가 없습니다</value>
+  </data>
+  <data name="SyncSound_NoMatches" xml:space="preserve">
+    <value>요소 {0}개와 일치하는 소리가 없습니다</value>
+  </data>
+  <data name="SyncSound_NoRoom" xml:space="preserve">
+    <value>“{0}”이(가) 타임라인 시작보다 앞이 되어 옮기지 않았습니다</value>
+  </data>
+  <data name="SyncSound_Drift" xml:space="preserve">
+    <value>{0}분 뒤에 {1}초 어긋납니다</value>
+  </data>
+  <data name="SyncSound_CorrectSpeed" xml:space="preserve">
+    <value>속도로 보정</value>
+  </data>
+  <data name="SyncSound_SpeedCorrected" xml:space="preserve">
+    <value>속도를 보정했습니다</value>
+  </data>
+  <data name="SyncSound_MuteCamera" xml:space="preserve">
+    <value>카메라 소리 음소거</value>
+  </data>
+  <data name="SyncSound_CameraMuted" xml:space="preserve">
+    <value>카메라 소리를 음소거했습니다</value>
+  </data>
+  <data name="SyncSound_Failed" xml:space="preserve">
+    <value>소리를 분석할 수 없습니다</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>동의</value>
   </data>

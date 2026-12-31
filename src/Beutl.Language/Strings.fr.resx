@@ -1430,6 +1430,45 @@
   <data name="AlignTime_Sequence" xml:space="preserve">
     <value>Placer à la suite</value>
   </data>
+  <data name="AlignTime_Sound" xml:space="preserve">
+    <value>Synchroniser par le son</value>
+  </data>
+  <data name="SyncSound_Analyzing" xml:space="preserve">
+    <value>Analyse du son {0}</value>
+  </data>
+  <data name="SyncSound_Done" xml:space="preserve">
+    <value>Synchronisé</value>
+  </data>
+  <data name="SyncSound_Already" xml:space="preserve">
+    <value>Déjà synchronisé</value>
+  </data>
+  <data name="SyncSound_NoMatch" xml:space="preserve">
+    <value>Aucun son correspondant pour « {0} »</value>
+  </data>
+  <data name="SyncSound_NoMatches" xml:space="preserve">
+    <value>Aucun son correspondant pour {0} éléments</value>
+  </data>
+  <data name="SyncSound_NoRoom" xml:space="preserve">
+    <value>« {0} » serait avant le début de la timeline</value>
+  </data>
+  <data name="SyncSound_Drift" xml:space="preserve">
+    <value>{1} s de décalage après {0} min</value>
+  </data>
+  <data name="SyncSound_CorrectSpeed" xml:space="preserve">
+    <value>Corriger la vitesse</value>
+  </data>
+  <data name="SyncSound_SpeedCorrected" xml:space="preserve">
+    <value>Vitesse corrigée</value>
+  </data>
+  <data name="SyncSound_MuteCamera" xml:space="preserve">
+    <value>Couper le son de la caméra</value>
+  </data>
+  <data name="SyncSound_CameraMuted" xml:space="preserve">
+    <value>Son de la caméra coupé</value>
+  </data>
+  <data name="SyncSound_Failed" xml:space="preserve">
+    <value>Le son n’a pas pu être analysé</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Accepter</value>
   </data>

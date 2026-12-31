@@ -105,6 +105,7 @@ internal sealed class ModelInstallation
         }
         finally
         {
+            var stopped = new List<RuntimeComponentInstaller>();
             lock (_lock)
             {
                 // Only the waiting has ended. This is not registered with the token: the waits are registered later and so end first, which
@@ -112,11 +113,16 @@ internal sealed class ModelInstallation
                 if (--_waiting == 0 && cancellationToken.IsCancellationRequested)
                 {
                     if (_hasStartedModel)
-                        _modelInstaller.Cancel();
+                        stopped.Add(_modelInstaller);
                     if (_hasStartedRuntime)
-                        _runtimeInstaller.Cancel();
+                        stopped.Add(_runtimeInstaller);
+                    stopped.ForEach(static installer => installer.Cancel());
                 }
             }
+
+            // Until then, who starts anew would join what is about to end, and be told that it failed. After Cancel, this starts nothing.
+            foreach (RuntimeComponentInstaller installer in stopped)
+                await installer.EnsureInstalledAsync(CancellationToken.None).ConfigureAwait(false);
         }
 
         cancellationToken.ThrowIfCancellationRequested();

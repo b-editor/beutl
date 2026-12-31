@@ -1,11 +1,11 @@
 ﻿using Beutl.Animation;
 using Beutl.Audio;
 using Beutl.Engine;
+using Beutl.Language;
 using Beutl.Media;
 using Beutl.ProjectSystem;
-using Beutl.Speech;
 
-namespace Beutl.Editor.Components.TranscriptTab;
+namespace Beutl.Speech.Editing;
 
 // An element with sound from a file. Media times and scene times are in seconds.
 internal sealed record SpeechClip(
@@ -85,7 +85,31 @@ internal sealed record SpeechTimeline(
 
     public static SpeechTimeline Empty { get; } = new([], [], []);
 
+    // The next item of the same element or cut, and the items that have one before them.
+    private readonly Lazy<(Dictionary<TranscriptItem, TranscriptItem> Next, HashSet<TranscriptItem> Preceded)> _neighbors = new(() =>
+    {
+        var next = new Dictionary<TranscriptItem, TranscriptItem>(ReferenceEqualityComparer.Instance);
+        var preceded = new HashSet<TranscriptItem>(ReferenceEqualityComparer.Instance);
+        TranscriptItem? previous = null;
+        foreach (TranscriptItem item in Paragraphs.SelectMany(static paragraph => paragraph.Items))
+        {
+            if (previous != null && previous.Clip == item.Clip && previous.Cut == item.Cut)
+            {
+                next[previous] = item;
+                preceded.Add(item);
+            }
+
+            previous = item;
+        }
+
+        return (next, preceded);
+    });
+
     public IEnumerable<TranscriptItem> Items => Paragraphs.SelectMany(static paragraph => paragraph.Items);
+
+    public TranscriptItem? FindNext(TranscriptItem item) => _neighbors.Value.Next.GetValueOrDefault(item);
+
+    public bool IsPreceded(TranscriptItem item) => _neighbors.Value.Preceded.Contains(item);
 
     // Where the last element with speech ends in the scene.
     public double End => Clips.Count == 0 ? 0 : Clips.Max(static clip => clip.SceneEnd);

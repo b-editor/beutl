@@ -1286,6 +1286,45 @@
   <data name="AlignTime_Sequence" xml:space="preserve">
     <value>依次排列</value>
   </data>
+  <data name="AlignTime_Sound" xml:space="preserve">
+    <value>按声音波形同步</value>
+  </data>
+  <data name="SyncSound_Analyzing" xml:space="preserve">
+    <value>正在分析声音 {0}</value>
+  </data>
+  <data name="SyncSound_Done" xml:space="preserve">
+    <value>已同步</value>
+  </data>
+  <data name="SyncSound_Already" xml:space="preserve">
+    <value>已经同步</value>
+  </data>
+  <data name="SyncSound_NoMatch" xml:space="preserve">
+    <value>没有与“{0}”匹配的声音</value>
+  </data>
+  <data name="SyncSound_NoMatches" xml:space="preserve">
+    <value>有 {0} 个元素没有匹配的声音</value>
+  </data>
+  <data name="SyncSound_NoRoom" xml:space="preserve">
+    <value>“{0}”会位于时间线开头之前，因此未移动</value>
+  </data>
+  <data name="SyncSound_Drift" xml:space="preserve">
+    <value>{0} 分钟后相差 {1} 秒</value>
+  </data>
+  <data name="SyncSound_CorrectSpeed" xml:space="preserve">
+    <value>用速度校正</value>
+  </data>
+  <data name="SyncSound_SpeedCorrected" xml:space="preserve">
+    <value>已校正速度</value>
+  </data>
+  <data name="SyncSound_MuteCamera" xml:space="preserve">
+    <value>将相机声音静音</value>
+  </data>
+  <data name="SyncSound_CameraMuted" xml:space="preserve">
+    <value>已将相机声音静音</value>
+  </data>
+  <data name="SyncSound_Failed" xml:space="preserve">
+    <value>无法分析声音</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>同意</value>
   </data>

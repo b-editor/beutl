@@ -1425,6 +1425,45 @@
   <data name="AlignTime_Sequence" xml:space="preserve">
     <value>連続して配置</value>
   </data>
+  <data name="AlignTime_Sound" xml:space="preserve">
+    <value>音声の波形で同期</value>
+  </data>
+  <data name="SyncSound_Analyzing" xml:space="preserve">
+    <value>音声を解析中 {0}</value>
+  </data>
+  <data name="SyncSound_Done" xml:space="preserve">
+    <value>同期しました</value>
+  </data>
+  <data name="SyncSound_Already" xml:space="preserve">
+    <value>すでに同期しています</value>
+  </data>
+  <data name="SyncSound_NoMatch" xml:space="preserve">
+    <value>「{0}」に一致する音がありません</value>
+  </data>
+  <data name="SyncSound_NoMatches" xml:space="preserve">
+    <value>{0}個の要素に一致する音がありません</value>
+  </data>
+  <data name="SyncSound_NoRoom" xml:space="preserve">
+    <value>「{0}」はタイムラインの先頭より前になるため、動かしていません</value>
+  </data>
+  <data name="SyncSound_Drift" xml:space="preserve">
+    <value>{0}分後に{1}秒ずれます</value>
+  </data>
+  <data name="SyncSound_CorrectSpeed" xml:space="preserve">
+    <value>速さで補正</value>
+  </data>
+  <data name="SyncSound_SpeedCorrected" xml:space="preserve">
+    <value>速さを補正しました</value>
+  </data>
+  <data name="SyncSound_MuteCamera" xml:space="preserve">
+    <value>カメラの音をミュート</value>
+  </data>
+  <data name="SyncSound_CameraMuted" xml:space="preserve">
+    <value>カメラの音をミュートしました</value>
+  </data>
+  <data name="SyncSound_Failed" xml:space="preserve">
+    <value>音声を解析できませんでした</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>同意</value>
   </data>

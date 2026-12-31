@@ -98,7 +98,7 @@ public sealed class TimelineContextMenuTests
             Strings.BulkSelection, Strings.SaveAsTemplateMenu, AgentStrings.SendToAgent,
         }));
         FAMenuFlyoutSubItem align = menu.Items.OfType<FAMenuFlyoutSubItem>().Single(item => item.Text == Strings.AlignTime);
-        FAMenuFlyoutItem[] choices = [.. align.Items.OfType<FAMenuFlyoutItem>()];
+        FAMenuFlyoutItem[] choices = [.. align.Items.OfType<FAMenuFlyoutItem>().Where(static item => item.IsVisible)];
         Assert.That(choices.Select(item => item.Text), Is.EqualTo(new[]
         {
             Strings.AlignTime_Start, Strings.AlignTime_End, Strings.AlignTime_Playhead, Strings.AlignTime_Sequence,

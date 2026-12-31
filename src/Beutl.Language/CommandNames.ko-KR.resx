@@ -86,6 +86,15 @@
   <data name="AlignElements" xml:space="preserve">
     <value>요소 정렬</value>
   </data>
+  <data name="SyncSound" xml:space="preserve">
+    <value>소리로 동기화</value>
+  </data>
+  <data name="CorrectSpeed" xml:space="preserve">
+    <value>속도로 보정</value>
+  </data>
+  <data name="MuteCameraSound" xml:space="preserve">
+    <value>카메라 소리 음소거</value>
+  </data>
   <data name="LinkElements" xml:space="preserve">
     <value>요소 연결</value>
   </data>

@@ -245,6 +245,11 @@
                     <ui:FAMenuFlyoutItem Click="Align_Click"
                                          Tag="{x:Static services:ElementAlignment.Sequence}"
                                          Text="{x:Static lang:Strings.AlignTime_Sequence}" />
+                    <ui:FAMenuFlyoutSeparator x:Name="syncSoundSeparator" />
+                    <ui:FAMenuFlyoutItem x:Name="syncSound"
+                                         usage:UsageTracking.Feature="Timeline.SyncSound"
+                                         Click="SyncSound_Click"
+                                         Text="{x:Static lang:Strings.AlignTime_Sound}" />
                 </ui:FAMenuFlyoutSubItem>
                 <!--  Each opens its transition in the property tab, adding the default one first when there is none.  -->
                 <ui:FAMenuFlyoutSubItem x:Name="transitionMenu" Text="{x:Static lang:GraphicsStrings.ClipTransition}">

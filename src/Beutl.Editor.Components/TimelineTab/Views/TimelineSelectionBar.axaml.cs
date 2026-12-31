@@ -64,6 +64,11 @@ internal sealed partial class TimelineSelectionBar : UserControl
 
     private void DeleteClick(object? sender, RoutedEventArgs e) => ViewModel?.SelectedElements.FirstOrDefault()?.Delete.Execute();
 
+    private void AlignMenuOpening(object? sender, EventArgs e)
+        => syncSound.IsVisible = syncSoundSeparator.IsVisible = ViewModel?.CanSyncSound() == true;
+
+    private void SyncSoundClick(object? sender, RoutedEventArgs e) => ViewModel?.SyncSound();
+
     private void AlignClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Control { Tag: ElementAlignment alignment }) ViewModel?.AlignSelection(alignment);

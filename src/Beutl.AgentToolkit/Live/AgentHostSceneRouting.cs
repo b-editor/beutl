@@ -28,6 +28,8 @@ public static class AgentHostSceneRouting
         "read_node_graph", "edit_node_graph", "read_scene3d",
         "generate_proxies", "read_proxy_status", "remove_proxies", "scan_missing_media", "relink_missing_media",
         "import_subtitles", "list_subtitles", "export_subtitles",
+        "transcribe_scene", "read_transcript", "cut_transcript_words", "restore_transcript_words", "correct_transcript_words",
+        "add_transcript_subtitles",
         "plan_composition", "apply_composition", "measure_object_bounds",
         "undo", "redo", "read_history", "reload_from_disk", "render_still", "render_storyboard",
         "measure_frame_differences", "compare_scene_with_media", "check_scene", "export_video", "add_scene", "save_project"

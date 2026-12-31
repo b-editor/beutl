@@ -4,6 +4,7 @@ using Beutl.Editor.Components.TranscriptTab.ViewModels;
 using Beutl.Editor.Components.TranscriptTab.Views;
 using Beutl.ProjectSystem;
 using Beutl.Speech;
+using Beutl.Speech.Editing;
 using FluentAvalonia.UI.Controls;
 using FluentIconSource = FluentIcons.Avalonia.Fluent.FluentIconSource;
 using Icon = FluentIcons.Common.Icon;

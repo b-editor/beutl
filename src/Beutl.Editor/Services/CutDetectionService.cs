@@ -41,7 +41,7 @@ internal sealed class CutDetectionService(
     }
 
     // Any enabled controller in the element can retime the video, including one nested in a group.
-    private static bool HasEnabledTimeController(Element element)
+    internal static bool HasEnabledTimeController(Element element)
         => element.Objects.Any(ContainsEnabledTimeController);
 
     private static bool ContainsEnabledTimeController(EngineObject obj)
@@ -55,7 +55,7 @@ internal sealed class CutDetectionService(
         };
     }
 
-    private static bool IsConstant(IProperty property)
+    internal static bool IsConstant(IProperty property)
         => property is not IExpressionProperty { HasExpression: true }
            && property.GetKeyFrameAnimation() is not { KeyFrames.Count: > 0 };
 

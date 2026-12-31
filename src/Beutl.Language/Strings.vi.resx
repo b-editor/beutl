@@ -1430,6 +1430,45 @@
   <data name="AlignTime_Sequence" xml:space="preserve">
     <value>Đặt nối tiếp</value>
   </data>
+  <data name="AlignTime_Sound" xml:space="preserve">
+    <value>Đồng bộ theo âm thanh</value>
+  </data>
+  <data name="SyncSound_Analyzing" xml:space="preserve">
+    <value>Đang phân tích âm thanh {0}</value>
+  </data>
+  <data name="SyncSound_Done" xml:space="preserve">
+    <value>Đã đồng bộ</value>
+  </data>
+  <data name="SyncSound_Already" xml:space="preserve">
+    <value>Đã đồng bộ sẵn</value>
+  </data>
+  <data name="SyncSound_NoMatch" xml:space="preserve">
+    <value>Không có âm thanh khớp với “{0}”</value>
+  </data>
+  <data name="SyncSound_NoMatches" xml:space="preserve">
+    <value>Không có âm thanh khớp với {0} phần tử</value>
+  </data>
+  <data name="SyncSound_NoRoom" xml:space="preserve">
+    <value>“{0}” sẽ nằm trước điểm đầu dòng thời gian</value>
+  </data>
+  <data name="SyncSound_Drift" xml:space="preserve">
+    <value>Lệch {1} giây sau {0} phút</value>
+  </data>
+  <data name="SyncSound_CorrectSpeed" xml:space="preserve">
+    <value>Chỉnh tốc độ</value>
+  </data>
+  <data name="SyncSound_SpeedCorrected" xml:space="preserve">
+    <value>Đã chỉnh tốc độ</value>
+  </data>
+  <data name="SyncSound_MuteCamera" xml:space="preserve">
+    <value>Tắt tiếng máy quay</value>
+  </data>
+  <data name="SyncSound_CameraMuted" xml:space="preserve">
+    <value>Đã tắt tiếng máy quay</value>
+  </data>
+  <data name="SyncSound_Failed" xml:space="preserve">
+    <value>Không thể phân tích âm thanh</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Đồng ý</value>
   </data>
