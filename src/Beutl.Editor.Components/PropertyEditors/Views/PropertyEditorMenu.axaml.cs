@@ -234,12 +234,12 @@ public sealed partial class PropertyEditorMenu : UserControl
                 model.Own(_linkFailureSubscription);
             }
 
-            SubscribeMarkers(model);
+            FollowMarkers(model);
             FollowFieldState(model);
         }
         else
         {
-            SubscribeMarkers(null);
+            FollowMarkers(null);
             FollowFieldState(null);
         }
     }

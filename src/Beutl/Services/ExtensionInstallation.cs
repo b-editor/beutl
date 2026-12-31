@@ -34,7 +34,8 @@ internal sealed class ExtensionObstacleException(ExtensionObstacle obstacle, str
 
 // Installs extensions in the running Beutl and its profile for those who are not at its windows: agents and linked computers.
 // Nobody is asked to close a project, so an extension never takes the place of another version of it, which throws a
-// PackageVersionConflictException. No other package changes until this is disposed.
+// PackageVersionConflictException. An update and a removal wait for the next start instead, as those of the Extensions window do
+// where they cannot be done at once. No other package changes until this is disposed.
 internal sealed class ExtensionInstallation : IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger<ExtensionInstallation>();
@@ -117,6 +118,58 @@ internal sealed class ExtensionInstallation : IDisposable
                 $"There is already a pending change for '{packageId}'. Manage it from Beutl's Extensions window.");
 
         bool IsIt(PackageIdentity package) => StringComparer.OrdinalIgnoreCase.Equals(package.Id, packageId);
+    }
+
+    // The version of the extension in the profile, the newest of several. Null when none is installed.
+    public PackageIdentity? FindInstalled(string packageId)
+    {
+        if (_manager.FindLoadedPackage(packageId).Any(static package => package.SideLoad)
+            || _manager.GetSideLoadPackages().Any(package => StringComparer.OrdinalIgnoreCase.Equals(package.Name, packageId)))
+        {
+            throw new ExtensionObstacleException(ExtensionObstacle.Sideload, packageId,
+                $"'{packageId}' is in the sideload directory, whose files Beutl does not change.");
+        }
+
+        PackageIdentity? installed = _repository.GetProfilePackages()
+            .Where(package => StringComparer.OrdinalIgnoreCase.Equals(package.Id, packageId))
+            .MaxBy(static package => package.Version);
+        if (installed is not null && PackageManager.ReadInstalledPackage(installed) is { } package
+            && package.Tags.GetPackageKind() != PackageKind.Extension)
+        {
+            throw new ExtensionObstacleException(ExtensionObstacle.OtherPackage, packageId, $"'{packageId}' is not an extension package.");
+        }
+
+        return installed;
+    }
+
+    // Puts the version in the place of the installed one at the next start.
+    public void ScheduleUpdate(PackageIdentity package)
+    {
+        // One that waits already gives way to it.
+        _queue.Cancel(package.Id);
+        _queue.InstallQueue(package);
+    }
+
+    // Removes every version of the extension at the next start.
+    public void ScheduleRemoval(string packageId)
+    {
+        _queue.Cancel(packageId);
+        foreach (PackageIdentity package in _repository.GetProfilePackages()
+                     .Where(package => StringComparer.OrdinalIgnoreCase.Equals(package.Id, packageId)))
+        {
+            _queue.UninstallQueue(package);
+        }
+    }
+
+    // Leaves the extension as it is at the next start. False when nothing was waiting for it.
+    public bool CancelScheduledChange(string packageId)
+    {
+        var (installs, uninstalls) = _queue.GetProfileChanges();
+        if (!installs.Concat(uninstalls).Any(package => StringComparer.OrdinalIgnoreCase.Equals(package.Id, packageId)))
+            return false;
+
+        _queue.Cancel(packageId);
+        return true;
     }
 
     // Installs the archive of a release of the Store, of a file or of a URL.

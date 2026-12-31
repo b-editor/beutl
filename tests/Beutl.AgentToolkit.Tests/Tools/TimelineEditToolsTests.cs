@@ -34,6 +34,11 @@ public sealed partial class TimelineEditToolsTests
             ["close_gap"] = (["elementId"], []),
             ["find_gaps"] = ([], ["layers"]),
             ["close_all_gaps"] = ([], ["layers"]),
+            ["freeze_frame"] = (["elementId", "timeSeconds"], ["durationSeconds"]),
+            ["copy_element_settings"] = (["sourceElementId", "targetElementIds"], ["kinds", "sourceSceneId"]),
+            ["level_element_volumes"] = (["elementIds"], ["loudnessLufs", "referenceElementId"]),
+            ["combine_into_scene"] = (["elementIds"], []),
+            ["expand_scene"] = (["elementId"], []),
             ["split_on_silence"] = ([], ["elementIds", "layers", "thresholdDb", "minimumMilliseconds", "paddingMilliseconds", "mode", "includeLinked"]),
             ["split_on_cuts"] = ([], ["elementIds", "layers", "threshold", "minIntervalSeconds", "includeLinked"]),
             ["detect_cuts"] = ([], ["path", "elementId", "threshold", "minIntervalSeconds", "startSeconds", "durationSeconds"])
@@ -424,7 +429,11 @@ public sealed partial class TimelineEditToolsTests
 
     private static async Task<ToolResult<TimelineEditResponse>> CallAsync(
         McpClient client, string tool, params (string Key, object Value)[] arguments)
-        => ToolResultReader.Read<TimelineEditResponse>(await client.CallToolAsync(tool,
+        => await CallAsync<TimelineEditResponse>(client, tool, arguments);
+
+    private static async Task<ToolResult<T>> CallAsync<T>(
+        McpClient client, string tool, params (string Key, object Value)[] arguments)
+        => ToolResultReader.Read<T>(await client.CallToolAsync(tool,
             arguments.ToDictionary(argument => argument.Key, argument => (object?)argument.Value)));
 
     private static async Task UndoOnlyEditAsync(McpClient client)

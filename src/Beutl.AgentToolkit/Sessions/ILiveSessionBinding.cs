@@ -53,6 +53,12 @@ internal interface ILiveMediaRepairBinding
         Scene scene, IReadOnlyList<MediaRepairSelection> selections, TimeSpan editWait, CancellationToken cancellationToken);
 }
 
+// An editor that adds scenes to its project, and takes them out again when that is undone.
+internal interface ILiveProjectScenesBinding
+{
+    IProjectScenes ProjectScenes { get; }
+}
+
 // An editor that tells the changes other writers make to its scene's files from its own reads of them.
 internal interface ILiveDiskReadBinding
 {

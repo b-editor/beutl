@@ -16,6 +16,7 @@ using Beutl.FFmpegIpc;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
 using Beutl.Media.Decoding;
+using Beutl.Models;
 using Beutl.ProjectSystem;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -258,7 +259,7 @@ public sealed partial class RenderTools(
     }
 
     [McpServerTool(Name = "export_video")]
-    [Description("Exports the current scene through a registered headless encoder to an absolute output path. Omitted frame and audio sample rates use the scene settings (30 fps / 44100 Hz without a scene rate). Control size/quality with crf or bitrate. FFmpeg encoder settings can also be passed as videoCodec, pixelFormat, colorPrimaries, colorTransfer, colorMatrix, colorRange, encoderOptions, audioCodec, audioBitrate and containerOptions; unknown names are errors and these settings never fall back to a non-FFmpeg encoder. The result's encoderSettings reports the encoder settings the file was written with. If AVFoundation is selected, a requested crf is ignored and reported in the successful result warnings. The warnings also name each node graph node that failed while frames drew, and say once when the render left out objects Beutl could not load, naming the installed package and why when one holds them. The result reports the integrated loudness (audioIntegratedLufs) and true peak (audioTruePeakDbtp) of the written file's audio, which lossy encoding can raise above the mix's; measure_audio_loudness gives the mix's before the export and more readings of the file. Pass background:true to run as a job and poll read_render_job(jobId).")]
+    [Description("Exports the current scene through a registered headless encoder to an absolute output path. Omitted frame and audio sample rates use the scene settings (30 fps / 44100 Hz without a scene rate). Control size/quality with crf or bitrate. FFmpeg encoder settings can also be passed as videoCodec, pixelFormat, colorPrimaries, colorTransfer, colorMatrix, colorRange, encoderOptions, audioCodec, audioBitrate and containerOptions; unknown names are errors and these settings never fall back to a non-FFmpeg encoder. Pass width and height with frameFit to write another shape than the scene's, startSeconds and durationSeconds to export a part of it, and loudnessLufs to bring the sound to a delivery loudness; none of them changes the scene. The result's encoderSettings reports the encoder settings the file was written with. If AVFoundation is selected, a requested crf is ignored and reported in the successful result warnings. The warnings also name each node graph node that failed while frames drew, and say once when the render left out objects Beutl could not load, naming the installed package and why when one holds them. The result reports the integrated loudness (audioIntegratedLufs) and true peak (audioTruePeakDbtp) of the written file's audio, which lossy encoding can raise above the mix's; measure_audio_loudness gives the mix's before the export and more readings of the file. Pass background:true to run as a job and poll read_render_job(jobId).")]
     public ValueTask<ToolResult<ExportVideoResult>> ExportVideo(
         [Description("Absolute output path. Render outputs use outputPath/outputDirectory; project file tools use path. Existing files require confirmOverwrite.")]
         string outputPath,
@@ -294,6 +295,20 @@ public sealed partial class RenderTools(
         int? audioBitrate = null,
         [Description("FFmpeg muxer (container) options as a name-to-value object, such as {\"movflags\":\"+faststart\"}. Unknown options are errors.")]
         Dictionary<string, string>? containerOptions = null,
+        [Description("Width of the written picture in pixels, an even number given together with height. Omit both for the scene's frame size. The scene keeps its size, so one landscape scene can be written as 1080x1920 or 1080x1080 too.")]
+        int? width = null,
+        [Description("Height of the written picture in pixels, an even number given together with width.")]
+        int? height = null,
+        [Description("How the frame fills a width x height of another shape: 'letterbox' (default) shows all of it between black bars, 'crop' fills the picture with the middle of the frame, 'blurred_background' shows all of it over a blurred copy of itself.")]
+        string? frameFit = null,
+        [Description("Start of the part to export, in seconds from the start of the scene. Omit to begin with the scene. The scene is not changed.")]
+        double? startSeconds = null,
+        [Description("Length of the part to export in seconds. Omit to export up to the end of the scene.")]
+        double? durationSeconds = null,
+        [Description("Integrated loudness that the sound is brought to, in LUFS from -40 to -5, such as -14 for online video or -16 for a podcast. The mix is measured first, then gets one gain, and a limiter holds its peaks at peakLimitDbtp. Omit to export the sound as it is mixed.")]
+        double? loudnessLufs = null,
+        [Description("True peak that the sound stays below while loudnessLufs is set, in dBTP from -9 to 0. Defaults to -1.")]
+        double? peakLimitDbtp = null,
         [Description(ConfirmOverwriteDescription)]
         bool confirmOverwrite = false,
         [Description("When true, run the export as a background job and return {status:running, jobId} immediately; poll read_render_job(jobId) for completion. Do not issue apply_edit while a background export is running.")]
@@ -309,6 +324,8 @@ public sealed partial class RenderTools(
             ExportEncoderSettings? encoderSettings = CreateExportEncoderSettings(
                 videoCodec, pixelFormat, colorPrimaries, colorTransfer, colorMatrix, colorRange,
                 encoderOptions, audioCodec, audioBitrate, containerOptions, crf);
+            ExportOutputOptions outputOptions = CreateExportOutputOptions(width, height, frameFit, loudnessLufs, peakLimitDbtp);
+            LimitToExportedPart(scene, startSeconds, durationSeconds);
 
             // Only preflight-reject when FFmpeg is the sole encoder for this container; a non-FFmpeg
             // encoder (e.g. AVFoundation for macOS .mp4/.mov) can export without the worker. Explicit
@@ -330,7 +347,7 @@ public sealed partial class RenderTools(
             ValidateExportOptions(frameRate, crf, bitrate);
 
             destructiveGuard.EnsureOverwriteAllowed(resolvedPath, confirmOverwrite);
-            IReadOnlyList<string> unloadedWarnings = unloadedObjects.ForWindow(InstalledPackages());
+            IReadOnlyList<string> unloadedWarnings = unloadedObjects.ForWindow(ExportRange.From(scene), InstalledPackages());
 
             // Shown from here on, when nothing about the request can be rejected any more, until its output operation ends.
             // A job cancelled while it is queued never runs, so the work itself could not end it.
@@ -362,7 +379,8 @@ public sealed partial class RenderTools(
                             (int)Math.Min(done, int.MaxValue), (int)Math.Min(total, int.MaxValue),
                             done < total ? "encoding" : "finishing");
                         shown.Report(done, total);
-                    }).ConfigureAwait(false);
+                    },
+                    outputOptions).ConfigureAwait(false);
                 if (unloadedWarnings.Count > 0)
                 {
                     exported = exported with { Warnings = [.. exported.Warnings, .. unloadedWarnings] };

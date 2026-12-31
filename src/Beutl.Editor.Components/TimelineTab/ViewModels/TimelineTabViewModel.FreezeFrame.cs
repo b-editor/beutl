@@ -68,7 +68,7 @@ public sealed partial class TimelineTabViewModel
     {
         if (!CanFreezeFrame(element)) return;
 
-        SelectAndSettle([FreezeFrames.FreezeToEnd(Scene, element, PlayheadFrame)]);
+        SelectAndSettle([FreezeFrames.FreezeToEnd(Scene, element, PlayheadFrame)[0]]);
         ShowNotice(new TimelineNotice(TimelineNoticeKind.Done, Strings.FreezeFrame_Stopped)
         {
             Actions = [new TimelineNoticeAction(Strings.Undo, () => History.Undo())],

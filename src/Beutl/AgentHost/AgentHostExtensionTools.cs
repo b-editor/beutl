@@ -9,6 +9,7 @@ using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Logging;
 using Beutl.Services;
+using Beutl.ViewModels.ExtensionsPages;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 using NuGet.Packaging;
@@ -32,6 +33,9 @@ internal sealed class AgentHostExtensionTools(EditorService editor) : ToolBase
     // BeutlVersion is the version of this Beutl, which an extension built for it references Beutl.Extensibility.Sdk at.
     public sealed record ListResponse(string BeutlVersion, IReadOnlyList<InstalledItem> Extensions);
     public sealed record InstallResponse(string PackageId, string Version, string Status, bool Loaded, bool RestartRequired);
+    // InstalledVersion serves until Beutl is started again.
+    public sealed record UpdateResponse(string PackageId, string InstalledVersion, string Version, string Status, bool RestartRequired);
+    public sealed record ChangeResponse(string PackageId, string? InstalledVersion, string Status, bool RestartRequired);
     public sealed record ReloadResponse(
         string Name, string BeutlVersion, string Status, bool OldBuildCollected, int ObjectsTakenOut,
         IReadOnlyList<string> ObjectsNotTakenOut, int ObjectsPutBack, IReadOnlyList<string> ObjectsNotPutBack,
@@ -317,15 +321,14 @@ internal sealed class AgentHostExtensionTools(EditorService editor) : ToolBase
     }
 
     [McpServerTool(Name = "install_extension", Destructive = false, Idempotent = true, OpenWorld = true)]
-    [Description("Installs a Beutl extension in the running editor and its profile. Supply one of packageId, path, or url. Returns installed, already_installed, or restart_required. A conflicting installed version is reported as an error.")]
+    [Description("Installs a Beutl extension in the running editor and its profile. Supply one of packageId, path, or url. Returns installed, already_installed, or restart_required. A conflicting installed version is reported as an error; use update_extension to replace it.")]
     public async Task<ToolResult<InstallResponse>> InstallExtension(
         [Description("Beutl Store package ID, as returned by search_extensions or list_store_extensions.")] string? packageId = null,
         [Description("Exact Store release version. Omit to select the latest compatible release.")] string? version = null,
         [Description("Absolute path to a .nupkg file readable by this editor.")] string? path = null,
         [Description("HTTPS URL serving a .nupkg archive.")] string? url = null,
         CancellationToken cancellationToken = default)
-    {
-        try
+        => await ChangePackageAsync(packageId, "extension_install_failed", "The extension could not be installed", async () =>
         {
             ValidateSource(packageId, version, path, url, out NuGetVersion? requestedVersion, out Uri? uri);
             var app = RequireApplication();
@@ -337,22 +340,113 @@ internal sealed class AgentHostExtensionTools(EditorService editor) : ToolBase
             if (packageId is not null)
             {
                 if (requestedVersion is not null && installation.Find(new PackageIdentity(packageId, requestedVersion)) is { } existing)
-                    return ToolResult<InstallResponse>.Success(DescribeInstall(existing));
+                    return DescribeInstall(existing);
 
                 release = await ResolveStoreReleaseAsync(app, packageId, version, token).ConfigureAwait(false);
                 var identity = new PackageIdentity(release.Package.Name, NuGetVersion.Parse(release.Version.Value));
                 if (installation.Find(identity) is { } installed)
-                    return ToolResult<InstallResponse>.Success(DescribeInstall(installed));
+                    return DescribeInstall(installed);
                 installation.RequireNoPendingChange(identity.Id);
-                if (app.AuthenticatedUser.Value is { } user)
-                {
-                    await user.RefreshAsync(token).ConfigureAwait(false);
-                    await app.GetResource<Beutl.Api.Services.LibraryService>().Acquire(release.Package, token).ConfigureAwait(false);
-                }
+                await AcquireAsync(app, release, token).ConfigureAwait(false);
             }
 
-            return ToolResult<InstallResponse>.Success(DescribeInstall(
-                await installation.InstallAsync(release, path, uri, token).ConfigureAwait(false)));
+            return DescribeInstall(await installation.InstallAsync(release, path, uri, token).ConfigureAwait(false));
+        }, cancellationToken).ConfigureAwait(false);
+
+    [McpServerTool(Name = "update_extension", Destructive = false, Idempotent = true, OpenWorld = true)]
+    [Description("Has an installed extension replaced by another release from the Beutl Store when Beutl is started again, as the Extensions window does where it cannot update at once. No project is closed, and the installed version serves until then. Returns scheduled, up_to_date when that release is installed already, or extension_change_pending when it is but another change waits. Tell the user to restart Beutl; cancel_extension_change takes it back. To replace a build you are developing, use reload_extension.")]
+    public async Task<ToolResult<UpdateResponse>> UpdateExtension(
+        [Description("Package ID from list_installed_extensions.")] string packageId,
+        [Description("Exact Store release version, which can also be an older one. Omit to select the latest compatible release.")] string? version = null,
+        CancellationToken cancellationToken = default)
+        => await ChangePackageAsync(packageId, "extension_update_failed", "The update could not be scheduled", async () =>
+        {
+            ValidateSource(packageId, version, path: null, url: null, out _, out _);
+            var app = RequireApplication();
+            using var lifetime = app.CreateLifetimeLinkedTokenSource(cancellationToken);
+            CancellationToken token = lifetime.Token;
+            using ExtensionInstallation installation = await ExtensionInstallation
+                .BeginAsync(app, editor.ExtensionStartupRestrictedMode, token).ConfigureAwait(false);
+            PackageIdentity installed = RequireInstalled(installation, packageId);
+            Release release = await ResolveStoreReleaseAsync(app, installed.Id, version, token).ConfigureAwait(false);
+            var identity = new PackageIdentity(installed.Id, NuGetVersion.Parse(release.Version.Value));
+            // Without a version only a newer release is an update.
+            if (identity.Version == installed.Version || (version is null && identity.Version < installed.Version))
+            {
+                // It does not stay so while another version or its removal waits, which cancel_extension_change takes back.
+                installation.RequireNoPendingChange(installed.Id);
+                return new UpdateResponse(installed.Id, installed.Version.ToString(), installed.Version.ToString(), "up_to_date", RestartRequired: false);
+            }
+
+            await AcquireAsync(app, release, token).ConfigureAwait(false);
+            installation.ScheduleUpdate(identity);
+            Notify(PackageNotifications.ScheduledUpdate, installed.Id);
+            return new UpdateResponse(installed.Id, installed.Version.ToString(), identity.Version.ToString(), "scheduled", RestartRequired: true);
+        }, cancellationToken).ConfigureAwait(false);
+
+    [McpServerTool(Name = "uninstall_extension", Destructive = true, Idempotent = true, OpenWorld = false)]
+    [Description("Has an extension removed from the Beutl profile when Beutl is started again. No project is closed, and the extension works until then; afterwards, objects of it in projects stay as placeholders that keep their data until it is installed again. Returns scheduled. Tell the user to restart Beutl; cancel_extension_change takes it back.")]
+    public async Task<ToolResult<ChangeResponse>> UninstallExtension(
+        [Description("Package ID from list_installed_extensions.")] string packageId,
+        CancellationToken cancellationToken = default)
+        => await ChangePackageAsync(packageId, "extension_uninstall_failed", "The removal could not be scheduled", async () =>
+        {
+            using ExtensionInstallation installation = await BeginChangeAsync(packageId, cancellationToken).ConfigureAwait(false);
+            PackageIdentity installed = RequireInstalled(installation, packageId);
+            installation.ScheduleRemoval(installed.Id);
+            Notify(PackageNotifications.ScheduledUninstallation, installed.Id);
+            return new ChangeResponse(installed.Id, installed.Version.ToString(), "scheduled", RestartRequired: true);
+        }, cancellationToken).ConfigureAwait(false);
+
+    [McpServerTool(Name = "cancel_extension_change", Destructive = false, Idempotent = true, OpenWorld = false)]
+    [Description("Takes back an install, update, or removal of an extension that waits for the next start of Beutl, whoever asked for it; list_installed_extensions shows them as pendingInstallVersion and pendingUninstall. Returns cancelled, or no_pending_change.")]
+    public async Task<ToolResult<ChangeResponse>> CancelExtensionChange(
+        [Description("Package ID from list_installed_extensions.")] string packageId,
+        CancellationToken cancellationToken = default)
+        => await ChangePackageAsync(packageId, "extension_change_failed", "The pending change could not be cancelled", async () =>
+        {
+            using ExtensionInstallation installation = await BeginChangeAsync(packageId, cancellationToken).ConfigureAwait(false);
+            string? installed = installation.FindInstalled(packageId)?.Version.ToString();
+            return new ChangeResponse(packageId, installed,
+                installation.CancelScheduledChange(packageId) ? "cancelled" : "no_pending_change", RestartRequired: false);
+        }, cancellationToken).ConfigureAwait(false);
+
+    private async Task<ExtensionInstallation> BeginChangeAsync(string packageId, CancellationToken cancellationToken)
+    {
+        ValidateSource(packageId, version: null, path: null, url: null, out _, out _);
+        return await ExtensionInstallation.BeginAsync(RequireApplication(), editor.ExtensionStartupRestrictedMode, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private static PackageIdentity RequireInstalled(ExtensionInstallation installation, string packageId)
+        => installation.FindInstalled(packageId)
+            ?? throw new ReconcileException(new ToolError("extension_not_installed", $"'{packageId}' is not installed.", packageId,
+                "Call list_installed_extensions for the installed ones, or install_extension to install it."));
+
+    // Adds the package to the library of the signed-in user, as the Extensions window does before it downloads one.
+    private static async Task AcquireAsync(BeutlApiApplication app, Release release, CancellationToken cancellationToken)
+    {
+        if (app.AuthenticatedUser.Value is not { } user) return;
+
+        await user.RefreshAsync(cancellationToken).ConfigureAwait(false);
+        await app.GetResource<Beutl.Api.Services.LibraryService>().Acquire(release.Package, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The user sees what waits for the next start, as when they ask for it in the Extensions window.
+    private void Notify(Action<INotificationService, string> show, string packageId)
+    {
+        if (editor.AppServices.GetService(typeof(INotificationService)) is INotificationService notifications)
+            show(notifications, PackageDisplayNames.Default.GetName(packageId));
+    }
+
+    // Runs a change of a package and says why one failed.
+    private static async Task<ToolResult<T>> ChangePackageAsync<T>(
+        string? packageId, string code, string message, Func<Task<T>> change, CancellationToken cancellationToken)
+        where T : class
+    {
+        try
+        {
+            return ToolResult<T>.Success(await change().ConfigureAwait(false));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -360,11 +454,11 @@ internal sealed class AgentHostExtensionTools(EditorService editor) : ToolBase
         }
         catch (ReconcileException ex)
         {
-            return new ToolResult<InstallResponse>(null, ex.Error);
+            return new ToolResult<T>(null, ex.Error);
         }
         catch (ExtensionObstacleException ex)
         {
-            return new ToolResult<InstallResponse>(null, ex.Obstacle switch
+            return new ToolResult<T>(null, ex.Obstacle switch
             {
                 ExtensionObstacle.Sideload => new ToolError("extension_version_conflict", ex.Message, ex.PackageId),
                 ExtensionObstacle.PendingInstallation or ExtensionObstacle.PendingRemoval => new ToolError("extension_change_pending", ex.Message, ex.PackageId),
@@ -373,34 +467,33 @@ internal sealed class AgentHostExtensionTools(EditorService editor) : ToolBase
         }
         catch (PackageVersionConflictException ex)
         {
-            return ToolResult<InstallResponse>.Failure("extension_version_conflict", ex.Message, ex.Installed.Id);
+            return ToolResult<T>.Failure("extension_version_conflict", ex.Message, ex.Installed.Id);
         }
         catch (PackageArchiveConflictException ex)
         {
-            return ToolResult<InstallResponse>.Failure("extension_archive_conflict", ex.Message);
+            return ToolResult<T>.Failure("extension_archive_conflict", ex.Message);
         }
         catch (PackageLicenseRequiredException ex)
         {
-            return ToolResult<InstallResponse>.Failure("extension_license_required", ex.Message, ex.Package.Id);
+            return ToolResult<T>.Failure("extension_license_required", ex.Message, ex.Package.Id);
         }
         catch (Exception ex) when (ex is PackageTargetMismatchException or PackageApiMismatchException)
         {
-            return ToolResult<InstallResponse>.Failure("extension_incompatible", ex.Message, packageId);
+            return ToolResult<T>.Failure("extension_incompatible", ex.Message, packageId);
         }
         catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
-            return ToolResult<InstallResponse>.Failure("extension_not_found", "The Store package or release was not found.", packageId);
+            return ToolResult<T>.Failure("extension_not_found", "The Store package or release was not found.", packageId);
         }
         // Only a package ID goes through the Store; a url or a path that fails is not the Store's doing.
         catch (Exception ex) when (packageId is not null && StoreRequestFailure.IsStoreRequestFailure(ex, cancellationToken))
         {
-            return new ToolResult<InstallResponse>(null, StoreRequestFailure.ToToolError(ex, packageId, StoreRetryHint));
+            return new ToolResult<T>(null, StoreRequestFailure.ToToolError(ex, packageId, StoreRetryHint));
         }
         catch (Exception ex)
         {
-            s_logger.LogWarning(ex, "Extension installation failed.");
-            return ToolResult<InstallResponse>.Failure("extension_install_failed",
-                $"The extension could not be installed ({ex.GetType().Name}).", packageId,
+            s_logger.LogWarning(ex, "{Message}.", message);
+            return ToolResult<T>.Failure(code, $"{message} ({ex.GetType().Name}).", packageId,
                 "See the Beutl log for details.");
         }
     }

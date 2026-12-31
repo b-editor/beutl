@@ -19,7 +19,7 @@ using Microsoft.Extensions.Logging;
 namespace Beutl.AgentHost;
 
 public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentEditFollower? follower = null)
-    : ILiveSessionBinding, ILiveElementBinding, ILiveMediaRepairBinding, ILiveDiskReadBinding
+    : ILiveSessionBinding, ILiveElementBinding, ILiveMediaRepairBinding, ILiveDiskReadBinding, ILiveProjectScenesBinding
 {
     private static readonly ILogger s_logger = Log.CreateLogger<EditViewModelLiveBinding>();
 
@@ -55,6 +55,8 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
 
     IReadOnlyList<Element> ILiveElementBinding.GetSelectedElements()
         => editViewModel.GetRequiredService<IEditorSelection>().GetTargetElements(editViewModel.Scene);
+
+    IProjectScenes ILiveProjectScenesBinding.ProjectScenes => editViewModel;
 
     async ValueTask<ElementAddResult> ILiveElementBinding.AddElementsAsync(
         Scene scene, IReadOnlyList<ElementDescription> descriptions,

@@ -28,8 +28,11 @@ internal sealed record VolumeChange(VolumeGroup Group, double? Lufs, double Gain
     public bool IsNeeded => Math.Abs(GainDb) >= 0.05;
 }
 
-// What was done: by how much the volume of each element changed, how many of them got a limiter, and how many could not be changed.
-internal sealed record VolumeResult(IReadOnlyDictionary<Element, double> Changes, int Limited, int Skipped);
+// By how much the volume of each element changes, which of them get a limiter, and how many cannot be changed.
+internal sealed record VolumeResult(IReadOnlyDictionary<Element, double> Changes, IReadOnlyCollection<Element> Loud, int Skipped)
+{
+    public int Limited => Loud.Count;
+}
 
 // Brings elements to one loudness by their volumes. It keeps what was measured until an edit changes the sound of an element. It is used
 // on the thread that edits the scene, and measures on others.
@@ -138,9 +141,31 @@ internal sealed class VolumeLevels : IDisposable
     private static double PeakOf(ElementLoudness? loudness) => loudness?.PeakDb ?? double.NegativeInfinity;
 
     // Changes the volumes in one step of the history. Null where the target cannot be told.
-    public async Task<VolumeResult?> LevelAsync(
+    public Task<VolumeResult?> LevelAsync(
         IReadOnlyCollection<VolumeGroup> groups, VolumeTarget target, HistoryManager history, IProgress<double>? progress,
         CancellationToken cancellationToken)
+        => FindAsync(groups, target, progress, cancellationToken, result =>
+        {
+            if (result.Changes.Count > 0)
+                history.ExecuteInTransaction(() => Apply(result), CommandNames.LevelVolume, cancellationToken: cancellationToken);
+        });
+
+    // What LevelAsync would change, without changing it.
+    public Task<VolumeResult?> FindAsync(
+        IReadOnlyCollection<VolumeGroup> groups, VolumeTarget target, IProgress<double>? progress, CancellationToken cancellationToken)
+        => FindAsync(groups, target, progress, cancellationToken, found: null);
+
+    // The caller makes what this changes a step of the history.
+    public static void Apply(VolumeResult result)
+    {
+        foreach ((Element element, double gain) in result.Changes) SoundVolume.Scale(element, ToRatio(gain));
+        foreach (Sound sound in result.Loud.SelectMany(SoundVolume.SoundsOf).ToArray()) SoundVolume.AddLimiter(sound, LimitDb);
+    }
+
+    // Found is called before anything can edit the elements that were measured.
+    private async Task<VolumeResult?> FindAsync(
+        IReadOnlyCollection<VolumeGroup> groups, VolumeTarget target, IProgress<double>? progress, CancellationToken cancellationToken,
+        Action<VolumeResult>? found)
     {
         while (true)
         {
@@ -175,7 +200,12 @@ internal sealed class VolumeLevels : IDisposable
                 }
             }
 
-            if (IsCurrent()) return Commit(final, peaks, history, cancellationToken);
+            if (IsCurrent())
+            {
+                VolumeResult result = Decide(final, peaks);
+                found?.Invoke(result);
+                return result;
+            }
 
             // An element can be deleted while the effects of another one are tried.
             bool IsCurrent() => version == _version && present.SetEquals(Elements);
@@ -187,8 +217,7 @@ internal sealed class VolumeLevels : IDisposable
         for (int i = 0; i < _elements.Length; i++) _elements[i].Edited -= _handlers[i];
     }
 
-    private VolumeResult Commit(
-        IReadOnlyList<VolumeChange> changes, Dictionary<Element, double> peaks, HistoryManager history, CancellationToken cancellationToken)
+    private VolumeResult Decide(IReadOnlyList<VolumeChange> changes, Dictionary<Element, double> peaks)
     {
         var changed = new Dictionary<Element, double>(ReferenceEqualityComparer.Instance);
         int skipped = changes.Where(change => change.Lufs is null).Sum(change => change.Group.Elements.Count);
@@ -201,17 +230,7 @@ internal sealed class VolumeLevels : IDisposable
             }
         }
 
-        Element[] loud = [.. changed.Keys.Where(element => peaks[element] > 0)];
-        if (changed.Count > 0)
-        {
-            history.ExecuteInTransaction(() =>
-            {
-                foreach ((Element element, double gain) in changed) SoundVolume.Scale(element, ToRatio(gain));
-                foreach (Sound sound in loud.SelectMany(SoundVolume.SoundsOf).ToArray()) SoundVolume.AddLimiter(sound, LimitDb);
-            }, CommandNames.LevelVolume, cancellationToken: cancellationToken);
-        }
-
-        return new VolumeResult(changed, loud.Length, skipped);
+        return new VolumeResult(changed, [.. changed.Keys.Where(element => peaks[element] > 0)], skipped);
     }
 
     // An effect such as a compressor gives out less than what it gets more, so the gain is tried on a copy until the result is right.

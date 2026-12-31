@@ -50,7 +50,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         ExportEncoderSettings? settings = null,
         // Called with (done, total) in frames or, for a format without video, in milliseconds of audio. Done reaches total
         // once the file is in place.
-        Action<long, long>? onProgress = null)
+        Action<long, long>? onProgress = null,
+        ExportOutputOptions? output = null)
     {
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
@@ -105,10 +106,12 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 FrameRate = frameRate,
                 SampleRate = normalizedSampleRate,
                 RenderScale = normalizedScale,
+                FrameFit = output?.Fit ?? FrameFitMode.Letterbox,
+                Loudness = output?.Loudness,
                 PrepareAsync = async (controller, token) =>
                 {
                     warnings = ConfigureController(
-                        controller, scene, frameRate, normalizedSampleRate, crf, bitrate, settings);
+                        controller, scene, frameRate, normalizedSampleRate, crf, bitrate, settings, output?.Size);
                     requestedAudioBitrate = controller.AudioSettings.Bitrate.Value;
                     // The first frame is rendered after this returns, and only a clip that it draws may report why it failed.
                     HtmlClipDiagnostics.ForgetRenderReports(scene);
@@ -184,6 +187,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             }
 
             onProgress?.Invoke(totalProgress, totalProgress);
+            AddIgnoredOptionWarnings(warnings, output, result);
+            PixelSize? written = result.VideoEnabled ? result.Controller.VideoSettings.DestinationSize.Value : null;
             AudioLoudnessReadings? audio = result.AudioEnabled && result.SampleCount > 0
                 ? MeasureExportedAudio(outputPath, warnings, cancellationToken)
                 : null;
@@ -195,6 +200,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 GetEncoderName(encoder),
                 warnings)
             {
+                Width = written?.Width,
+                Height = written?.Height,
                 AudioChannels = result.Controller.AudioSettings.Channels.Value,
                 AudioIntegratedLufs = audio?.IntegratedLufs,
                 AudioTruePeakDbtp = audio?.TruePeakDbtp,
@@ -235,6 +242,34 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         throw ffmpegFailure ?? new CodecUnavailableException("FFmpeg libraries are not available.");
     }
 
+    // What was asked for and did not come out as asked.
+    private static void AddIgnoredOptionWarnings(List<string> warnings, ExportOutputOptions? output, ExportJobResult result)
+    {
+        if (output is null)
+            return;
+
+        if (output.Size is not null && !result.VideoEnabled)
+            warnings.Add("width, height and frameFit were ignored: this format holds no video.");
+
+        if (output.Loudness is not { } target)
+            return;
+
+        if (!result.AudioEnabled)
+        {
+            warnings.Add("loudnessLufs was ignored: this format holds no audio.");
+        }
+        else if (result.Loudness is not { } reached)
+        {
+            warnings.Add("loudnessLufs was ignored: the mix is silent, or heard for less than 0.4 seconds.");
+        }
+        else if (Math.Abs(reached - target.Lufs) >= 0.5)
+        {
+            warnings.Add(string.Create(
+                CultureInfo.InvariantCulture,
+                $"The mix cannot be brought to {target.Lufs:0.#} LUFS with peaks held at {target.PeakLimitDb:0.#} dBTP; it was brought to about {reached:0.#} LUFS."));
+        }
+    }
+
     private static long ToMilliseconds(MediaTime time) => (long)time.ToTimeSpan().TotalMilliseconds;
 
     internal static List<string> ConfigureController(
@@ -244,10 +279,11 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         int sampleRate,
         int? crf,
         int? bitrate,
-        ExportEncoderSettings? settings = null)
+        ExportEncoderSettings? settings = null,
+        PixelSize? outputSize = null)
     {
         controller.VideoSettings.SourceSize.Value = scene.FrameSize.Value;
-        controller.VideoSettings.DestinationSize.Value = scene.FrameSize.Value;
+        controller.VideoSettings.DestinationSize.Value = outputSize ?? scene.FrameSize.Value;
         controller.VideoSettings.FrameRate.Value = frameRate;
         controller.AudioSettings.SampleRate.Value = sampleRate;
         controller.AudioSettings.SetChannels(scene.GetChannelLayout().ChannelCount);

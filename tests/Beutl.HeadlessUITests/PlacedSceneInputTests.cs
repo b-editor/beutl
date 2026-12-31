@@ -1,11 +1,17 @@
-﻿using System.Globalization;
+﻿using System.ComponentModel;
+using System.Globalization;
+using System.Reactive.Disposables;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
@@ -15,22 +21,27 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
+using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.PropertyAdapters;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
+using Reactive.Bindings;
 using SkiaSharp;
+using AvaPoint = Avalonia.Point;
 using Ellipse = Avalonia.Controls.Shapes.Ellipse;
 using TextBlock = Beutl.Graphics.Shapes.TextBlock;
 
@@ -310,6 +321,422 @@ public sealed class PlacedSceneInputTests
             .Any(badge => badge is { Name: "markerBadge", IsVisible: true }), Is.True);
     }
 
+    // Every button for markers follows whether the value is the placement's. The brush window, a field that shows the parts of
+    // its value and a value that follows another property have more than one, and their edits never ended. The rule for all of
+    // them: an edit ends, the value follows it, and the markers shown are those on the value that the field then edits.
+    [AvaloniaTest]
+    public async Task A_drag_in_the_brush_window_gives_the_placement_its_color_as_one_step(
+        [Values] bool isGradient, [Values] bool hasOwnColor)
+    {
+        using Host host = await Host.OpenAsync();
+        if (isGradient)
+        {
+            host.Bar.Fill.Value = new LinearGradientBrush
+            {
+                GradientStops = { new GradientStop(Colors.White, 0), new GradientStop(Colors.Black, 1) },
+            };
+        }
+
+        SceneInput input = host.AddInput("Fill", host.Bar.Fill);
+        if (hasOwnColor)
+        {
+            Give(input, host.Placement, isGradient
+                ? new LinearGradientBrush { GradientStops = { new GradientStop(Colors.Lime, 0), new GradientStop(Colors.Red, 1) } }
+                : new SolidColorBrush(Colors.Lime));
+            host.History.Commit("test setup");
+            host.Render();
+        }
+
+        host.GuardChanges("Fill");
+        var scene = (RectShape)input.Holder.Value!;
+        Color[] sceneColors = ColorsOf(scene.Fill.Value);
+        Color[] before = ColorsOf(host.BrushShown("Fill"));
+        int steps = host.History.UndoCount;
+        await host.OpenBrushWindowAsync("Fill");
+
+        Color[] previous = before;
+        host.Press(host.InPlane(0.2, 0.2));
+        foreach ((double x, double y) in new[] { (0.4, 0.4), (0.6, 0.5), (0.8, 0.3) })
+        {
+            host.DragTo(host.InPlane(x, y));
+            Color[] now = ColorsOf(FillOf(host.Placement));
+            Assert.Multiple(() =>
+            {
+                Assert.That(now, Is.Not.EqualTo(previous), "The placement's color follows the drag.");
+                Assert.That(ColorsOf(scene.Fill.Value), Is.EqualTo(sceneColors), "The scene keeps its color.");
+                Assert.That(host.IsChanged("Fill"), Is.True);
+            });
+            previous = now;
+        }
+
+        host.Release(host.InPlane(0.8, 0.3));
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps + 1), "The drag is one step.");
+            Assert.That(host.History.HasPendingOperations, Is.False);
+        });
+
+        host.History.Undo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Placement.InputValues, Has.Count.EqualTo(hasOwnColor ? 1 : 0));
+            Assert.That(host.IsChanged("Fill"), Is.EqualTo(hasOwnColor));
+            Assert.That(ColorsOf(host.BrushShown("Fill")), Is.EqualTo(before), "The field shows the value again.");
+        });
+
+        host.History.Redo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(ColorsOf(FillOf(host.Placement)), Is.EqualTo(previous));
+            Assert.That(host.IsChanged("Fill"), Is.True);
+            Assert.That(ColorsOf(host.BrushShown("Fill")), Is.EqualTo(previous));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Going_back_to_the_scenes_color_and_dragging_again_both_end()
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Fill", host.Bar.Fill);
+        host.GuardChanges("Fill");
+        Color[] scene = ColorsOf(((RectShape)input.Holder.Value!).Fill.Value);
+        await host.OpenBrushWindowAsync("Fill");
+        host.Drag(host.InPlane(0.2, 0.2), host.InPlane(0.6, 0.6));
+        Color[] first = ColorsOf(FillOf(host.Placement));
+
+        // The brush field has no menu item for this, so this runs the command of the item that other fields have.
+        host.CommandsOf("Fill").Revert();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Fill"), Is.False);
+            Assert.That(host.Placement.InputValues, Is.Empty);
+            Assert.That(ColorsOf(host.BrushShown("Fill")), Is.EqualTo(scene));
+        });
+
+        await host.OpenBrushWindowAsync("Fill");
+        host.Drag(host.InPlane(0.2, 0.2), host.InPlane(0.3, 0.7));
+        Color[] second = ColorsOf(FillOf(host.Placement));
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Fill"), Is.True);
+            Assert.That(second, Is.Not.EqualTo(scene));
+        });
+
+        host.History.Undo();
+        host.Render();
+        Assert.That(host.IsChanged("Fill"), Is.False, "The second drag is taken back.");
+        host.History.Undo();
+        host.Render();
+        Assert.That(ColorsOf(FillOf(host.Placement)), Is.EqualTo(first), "Going back is taken back.");
+        host.History.Redo();
+        host.Render();
+        Assert.That(host.IsChanged("Fill"), Is.False);
+        host.History.Redo();
+        host.Render();
+        Assert.That(ColorsOf(FillOf(host.Placement)), Is.EqualTo(second));
+    }
+
+    [AvaloniaTest]
+    public async Task The_markers_of_a_color_are_those_on_the_value_that_its_field_edits()
+    {
+        using Host host = await Host.OpenAsync();
+        // White is in the top left corner of the picker, so that a drag to there ends at the scene's color.
+        host.Bar.Fill.Value = new SolidColorBrush(Colors.White);
+        host.AddInput("Fill", host.Bar.Fill);
+        host.GuardChanges("Fill");
+        await host.OpenBrushWindowAsync("Fill");
+        PropertyEditorMenu menu = host.ColorMenu;
+        ElementMarker onTheColor = host.MarkColor("Fill", "On the color");
+        Assert.That(HasBadge(menu), Is.False, "The value is the scene's, which no marker is on.");
+        int steps = host.History.UndoCount;
+
+        // The button stays while the value becomes the placement's and goes back.
+        host.Press(host.InPlane(0.5, 0.5));
+        Assert.That(HasBadge(menu), Is.True, "The marker is on the value that the drag made the placement's.");
+        host.DragTo(host.InPlane(-0.1, -0.1));
+        host.Release(host.InPlane(-0.1, -0.1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Fill"), Is.False, "A drag that ends where it began leaves the value to the scene.");
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps));
+            Assert.That(HasBadge(menu), Is.False, "The value is the scene's again.");
+        });
+
+        host.Drag(host.InPlane(0.5, 0.5), host.InPlane(0.6, 0.4));
+        Assert.Multiple(() =>
+        {
+            Assert.That(HasBadge(menu), Is.True);
+            Assert.That(TipOf(menu), Does.Contain("On the color"));
+        });
+
+        ElementMarker later = host.MarkColor("Fill", "Added later");
+        Assert.That(TipOf(menu), Does.Contain("On the color").And.Contain("Added later"));
+        later.Name.Value = "Renamed";
+        host.History.Commit("test setup");
+        host.Render();
+        Assert.That(TipOf(menu), Does.Contain("Renamed").And.Not.Contain("Added later"));
+
+        host.CommandsOf("Fill").Revert();
+        host.Render();
+        await host.OpenBrushWindowAsync("Fill");
+        Assert.That(HasBadge(host.ColorMenu), Is.False, "The value is the scene's again.");
+
+        host.History.Undo();
+        host.Render();
+        await host.OpenBrushWindowAsync("Fill");
+        menu = host.ColorMenu;
+        Assert.That(TipOf(menu), Does.Contain("On the color").And.Contain("Renamed"));
+
+        host.Element.Markers.Remove(onTheColor);
+        host.Element.Markers.Remove(later);
+        host.Render();
+        Assert.That(HasBadge(menu), Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task Two_placements_take_a_drag_in_the_brush_window_together([Values] bool shownHasColor)
+    {
+        using Host host = await Host.OpenAsync();
+        SceneInput input = host.AddInput("Fill", host.Bar.Fill);
+        SceneDrawable other = await host.PlaceAgainAsync();
+        Give(input, shownHasColor ? host.Placement : other, new SolidColorBrush(Colors.Lime));
+        await host.SelectTogetherAsync(other);
+        host.GuardChanges("Fill");
+        var scene = (RectShape)input.Holder.Value!;
+        Color[] sceneColors = ColorsOf(scene.Fill.Value);
+        Color[] previous = ColorsOf(host.BrushShown("Fill"));
+        await host.OpenBrushWindowAsync("Fill");
+
+        host.Press(host.InPlane(0.2, 0.2));
+        foreach ((double x, double y) in new[] { (0.4, 0.4), (0.6, 0.5) })
+        {
+            host.DragTo(host.InPlane(x, y));
+            Color[] now = ColorsOf(FillOf(host.Placement));
+            Assert.Multiple(() =>
+            {
+                Assert.That(now, Is.Not.EqualTo(previous), "The shown placement's color follows the drag.");
+                // Only where the other one has a value: a drag of a brush's color skips a placement that has none yet, unless it
+                // is the one shown.
+                if (!shownHasColor)
+                    Assert.That(ColorsOf(FillOf(other)), Is.EqualTo(now), "Both take the drag.");
+                Assert.That(ColorsOf(scene.Fill.Value), Is.EqualTo(sceneColors), "The scene keeps its color.");
+                Assert.That(host.IsChanged("Fill"), Is.True);
+            });
+            previous = now;
+        }
+
+        host.Release(host.InPlane(0.6, 0.5));
+
+        // Both go back, which makes the value the scene's in both.
+        host.CommandsOf("Fill").Revert();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Fill"), Is.False);
+            Assert.That(host.Placement.InputValues, Is.Empty);
+            Assert.That(other.InputValues, Is.Empty);
+        });
+
+        await host.OpenBrushWindowAsync("Fill");
+        host.Drag(host.InPlane(0.2, 0.2), host.InPlane(0.7, 0.4));
+        Color[] dragged = ColorsOf(FillOf(host.Placement));
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Fill"), Is.True);
+            Assert.That(dragged, Is.Not.EqualTo(sceneColors));
+        });
+
+        host.History.Undo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Fill"), Is.False);
+            Assert.That(host.Placement.InputValues, Is.Empty);
+        });
+
+        // The panel of several elements has new fields now.
+        host.GuardChanges("Fill");
+        host.History.Redo();
+        host.Render();
+        Assert.That(ColorsOf(FillOf(host.Placement)), Is.EqualTo(dragged));
+    }
+
+    [AvaloniaTest]
+    public async Task A_field_that_shows_its_parts_takes_a_drag_by_the_name_of_one([Values] bool isColor)
+    {
+        using PointerLockScope pointer = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
+        using Host host = await Host.OpenAsync();
+        ControlConfiguration.SetConfiguration(host.Window, TestShell.Configuration);
+        IProperty[] properties;
+        if (isColor)
+        {
+            // The parts of the color have keyframes of their own.
+            IProperty<Color> color = ((SolidColorBrush)host.Bar.Fill.Value!).Color;
+            var movement = new KeyFrameAnimation<Color>();
+            movement.KeyFrames.Add(new KeyFrame<Color> { Value = { Value = Color.FromArgb(255, 40, 100, 200) } });
+            color.SetKeyFrameAnimation(movement);
+            ComponentAnimations.Separate(color);
+            properties = [color];
+        }
+        else
+        {
+            // Only the width moves, so that the two do not stand as one.
+            host.Bar.Width.SetKeyFrameAnimation(Movement((0, 100), (2, 300)));
+            properties = [host.Bar.Width, host.Bar.Height];
+        }
+
+        SceneInput input = host.AddInput("Parts", properties);
+        host.GuardChanges("Parts");
+        object sceneValue = ValueOf(input.Holder.Value);
+        int steps = host.History.UndoCount;
+
+        await host.DragByNameAsync(host.FirstPart, 30);
+        object dragged = ValueOf(host.Placement.InputValues.Single().Holder.Value);
+        Assert.Multiple(() =>
+        {
+            Assert.That(dragged, Is.Not.EqualTo(sceneValue), "The placement's value follows the drag.");
+            Assert.That(ValueOf(input.Holder.Value), Is.EqualTo(sceneValue), "The scene keeps its value.");
+            Assert.That(host.IsChanged("Parts"), Is.True);
+            Assert.That(host.History.UndoCount, Is.EqualTo(steps + 1), "The drag is one step.");
+        });
+
+        host.History.Undo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Parts"), Is.False);
+            Assert.That(host.Placement.InputValues, Is.Empty);
+        });
+
+        host.History.Redo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Parts"), Is.True);
+            Assert.That(ValueOf(host.Placement.InputValues.Single().Holder.Value), Is.EqualTo(dragged));
+        });
+
+        host.Element.Markers.Add(new ElementMarker
+        {
+            ObjectId = { Value = host.Placement.InputValues.Single().Holder.Value!.Id.Value },
+            PropertyName = { Value = isColor ? nameof(SolidColorBrush.Color) : nameof(RectShape.Width) },
+        });
+        host.History.Commit("test setup");
+        host.Render();
+        Assert.That(HasBadge(host.HeaderMenu("Parts")), Is.True);
+
+        // Such a field has no menu item for this.
+        host.CommandsOf("Parts").Revert();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Parts"), Is.False);
+            Assert.That(HasBadge(host.HeaderMenu("Parts")), Is.False, "The marker is on the placement's value.");
+        });
+
+        host.History.Undo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Parts"), Is.True);
+            Assert.That(HasBadge(host.HeaderMenu("Parts")), Is.True);
+        });
+
+        host.History.Redo();
+        host.Render();
+        Assert.That(host.IsChanged("Parts"), Is.False);
+        await host.DragByNameAsync(host.FirstPart, 30);
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Parts"), Is.True);
+            Assert.That(ValueOf(host.Placement.InputValues.Single().Holder.Value), Is.Not.EqualTo(sceneValue));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_value_that_follows_another_property_goes_back_to_the_scenes_from_its_menu()
+    {
+        using Host host = await Host.OpenAsync();
+        host.AddInput("Bar width", host.Bar.Width);
+        await host.TypeAsync("Bar width", "250");
+        // A second button comes to the row, on the editor of the property that is followed.
+        var width = (IExpressionProperty<float>)host.Field("Bar width").EngineProperties.Single();
+        width.Expression = Expression.CreateReference<float>(host.Placement.Id.Value, nameof(SceneDrawable.Opacity));
+        host.History.Commit("test setup");
+        host.Render();
+        host.GuardChanges("Bar width");
+
+        FAMenuFlyoutItem revert = host.LinkedMenuItem("Bar width", "revertToSceneValueItem");
+        Assert.That(revert.IsVisible, Is.True);
+        revert.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Bar width"), Is.False);
+            Assert.That(host.Placement.InputValues, Is.Empty);
+            Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(100));
+        });
+
+        host.History.Undo();
+        host.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.IsChanged("Bar width"), Is.True);
+            Assert.That(host.NumberOf("Bar width").Value.Value, Is.EqualTo(host.Placement.Opacity.Value));
+        });
+
+        host.History.Redo();
+        host.Render();
+        Assert.That(host.IsChanged("Bar width"), Is.False);
+    }
+
+    // A menu subscribes to whether the value is the placement's once for the editor it has, not again when that changes, which
+    // would go on without end where a second menu did the same.
+    [AvaloniaTest]
+    public void A_menu_follows_the_placement_of_the_editor_it_has_once()
+    {
+        var shape = new RectShape();
+        using var first = new FollowedInput();
+        using var second = new FollowedInput();
+        using PropertyEditorViewModel one = EditorOf(shape, first);
+        using PropertyEditorViewModel other = EditorOf(shape, second);
+        var menu = new PropertyEditorMenu { DataContext = one };
+        int kept = KeptBy(one);
+        foreach (bool isChanged in new[] { true, false, true })
+            first.Set(isChanged);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Followers, Is.EqualTo(1));
+            Assert.That(first.Subscriptions, Is.EqualTo(1), "Nothing subscribes while the change is told.");
+            Assert.That(KeptBy(one), Is.EqualTo(kept), "The editor keeps no more with each change.");
+        });
+
+        menu.DataContext = other;
+        Assert.That((first.Followers, second.Followers), Is.EqualTo((0, 1)));
+        menu.DataContext = null;
+        Assert.That((first.Followers, second.Followers), Is.EqualTo((0, 0)));
+        menu.DataContext = one;
+        Assert.That((first.Followers, second.Followers), Is.EqualTo((1, 0)));
+
+        // An editor that takes the place of another in its row follows the placement of the row's own.
+        using (PropertyEditorViewModel linked = EditorOf(shape, second))
+        {
+            linked.LinkedFrom = one;
+            menu.DataContext = linked;
+            Assert.That((first.Followers, second.Followers), Is.EqualTo((1, 0)));
+        }
+
+        Assert.That(first.Followers, Is.Zero, "It goes with the editor that the menu had.");
+        menu.DataContext = one;
+        Assert.That(first.Followers, Is.EqualTo(1));
+        one.Dispose();
+        Assert.That(first.Followers, Is.Zero);
+    }
+
     [AvaloniaTest]
     public async Task The_fields_follow_the_list_of_the_scene_and_the_choice_of_the_scene()
     {
@@ -491,10 +918,151 @@ public sealed class PlacedSceneInputTests
         return animation;
     }
 
+    // As if the placement had been given this brush for the input before.
+    private static void Give(SceneInput input, SceneDrawable placement, Brush brush)
+    {
+        var value = new SceneInputValue { InputId = { Value = input.Id.Value } };
+        value.PropertyNames.AddRange(input.PropertyNames);
+        value.Holder.Value = new RectShape { Fill = { Value = brush } };
+        placement.InputValues.Add(value);
+    }
+
+    // The brush that the placement has of its own.
+    private static Brush? FillOf(SceneDrawable placement)
+        => ((RectShape)placement.InputValues.Single().Holder.Value!).Fill.Value;
+
+    private static Color[] ColorsOf(Brush? brush) => brush switch
+    {
+        SolidColorBrush solid => [solid.Color.Value],
+        GradientBrush gradient => [.. gradient.GradientStops.Select(stop => stop.Color.Value)],
+        _ => [],
+    };
+
+    // The color or the width that an input's holder has at the start.
+    private static object ValueOf(EngineObject? holder) => holder switch
+    {
+        SolidColorBrush brush => brush.Color.Evaluate(new EvaluationContext(MediaTime.Zero)),
+        RectShape shape => shape.Width.Evaluate(new EvaluationContext(MediaTime.Zero)),
+        _ => throw new ArgumentException("The holder has neither.", nameof(holder)),
+    };
+
+    private static bool HasBadge(PropertyEditorMenu menu)
+        => menu.FindControl<Avalonia.Controls.Shapes.Path>("markerBadge")!.IsVisible;
+
+    private static string? TipOf(Control control) => ToolTip.GetTip(control) as string;
+
+    // An editor of the width of shape in the row of an input whose commands are input.
+    private static PropertyEditorViewModel EditorOf(RectShape shape, IPlacedSceneInputCommands input)
+    {
+        IPropertyEditorContext context = PropertyEditorResolver.CreateContext(
+            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape),
+            [PropertyEditorExtension.Instance], PropertyEditorSurface.Field)!;
+        context.Accept(new PropertyEditorTestHost.ServiceVisitor((typeof(IPlacedSceneInputCommands), input)));
+        return (PropertyEditorViewModel)context;
+    }
+
+    // How many subscriptions an editor holds on to until it is disposed.
+    private static int KeptBy(PropertyEditorViewModel editor)
+        => ((CompositeDisposable)typeof(PropertyEditorViewModel)
+            .GetField("Disposables", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(editor)!).Count;
+
+    // The commands of an input that count who follows whether the placement has a value of its own.
+    private sealed class FollowedInput : IPlacedSceneInputCommands, IReadOnlyReactiveProperty<bool>
+    {
+        private readonly ReactivePropertySlim<bool> _isChanged = new();
+
+        public event PropertyChangedEventHandler? PropertyChanged
+        {
+            add => _isChanged.PropertyChanged += value;
+            remove => _isChanged.PropertyChanged -= value;
+        }
+
+        public int Subscriptions { get; private set; }
+
+        public int Followers { get; private set; }
+
+        public IReadOnlyList<IProperty> Properties => [];
+
+        public IReadOnlyReactiveProperty<bool> IsChanged => this;
+
+        public bool Value => _isChanged.Value;
+
+        object? IReadOnlyReactiveProperty.Value => _isChanged.Value;
+
+        public void Set(bool isChanged) => _isChanged.Value = isChanged;
+
+        public IDisposable Subscribe(IObserver<bool> observer)
+        {
+            Subscriptions++;
+            Followers++;
+            IDisposable subscription = _isChanged.Subscribe(observer);
+            return Disposable.Create(() =>
+            {
+                Followers--;
+                subscription.Dispose();
+            });
+        }
+
+        public void Keep() => throw new NotSupportedException();
+
+        public void Revert() => throw new NotSupportedException();
+
+        public void Dispose() => _isChanged.Dispose();
+    }
+
+    // A menu that subscribed again while it was told of a change was told of it again, and again, without end. This observer
+    // does that too, so the change comes back to it while it goes on, and after a few turns it throws: the test then fails
+    // rather than hangs.
+    private sealed class EndlessChangeGuard : IObserver<bool>, IDisposable
+    {
+        private const int Turns = 100;
+        private readonly IObservable<bool> _changes;
+        private IDisposable? _subscription;
+        private bool _isSubscribing;
+        private int _turns;
+
+        public EndlessChangeGuard(IObservable<bool> changes)
+        {
+            _changes = changes;
+            Follow();
+        }
+
+        public bool Tripped => _turns > Turns;
+
+        // Subscribed as it is, without an operator of Rx, which drops a subscription that throws.
+        public void OnNext(bool value)
+        {
+            // A new subscription is given the value there is.
+            if (_isSubscribing) return;
+            if (++_turns > Turns) throw new InvalidOperationException("A change of IsChanged is told without end.");
+            Follow();
+        }
+
+        public void OnCompleted()
+        {
+        }
+
+        public void OnError(Exception error)
+        {
+        }
+
+        public void Dispose() => _subscription?.Dispose();
+
+        private void Follow()
+        {
+            // The one before goes first, as a new one next to it would be told of the change as well.
+            _subscription?.Dispose();
+            _isSubscribing = true;
+            _subscription = _changes.Subscribe(this);
+            _isSubscribing = false;
+        }
+    }
+
     // The property tab with an element that shows another scene of the project, whose bar and text the inputs are made of.
     private sealed class Host : IDisposable
     {
         private readonly string _name;
+        private readonly List<EndlessChangeGuard> _guards = [];
 
         private Host(string name, EditViewModel editor, Scene scene, Element element, SceneDrawable placement, RectShape bar, TextBlock text, double width)
         {
@@ -630,9 +1198,14 @@ public sealed class PlacedSceneInputTests
 
         public void CloseMenus()
         {
+            ClosePopups();
+            Render();
+        }
+
+        private void ClosePopups()
+        {
             foreach (Popup popup in Window.OpenedPopups.ToArray())
                 popup.Close();
-            Render();
         }
 
         public void Seek(double seconds)
@@ -651,7 +1224,11 @@ public sealed class PlacedSceneInputTests
             return shown.Frame!.Value.Objects.OfType<RectShape.Resource>().Single(resource => ReferenceEquals(resource.GetOriginal(), Bar)).Width;
         }
 
-        public void Render() => HeadlessTestHelpers.Render(3);
+        public void Render()
+        {
+            HeadlessTestHelpers.Render(3);
+            Assert.That(_guards.Any(guard => guard.Tripped), Is.False, "A change of IsChanged is told without end.");
+        }
 
         public async Task CaptureAsync(string state)
         {
@@ -668,11 +1245,181 @@ public sealed class PlacedSceneInputTests
             HeadlessCapture.SaveIfRequested(Window, nameof(PlacedSceneInputTests), state);
         }
 
+        // Looked up each time, as a panel of several elements makes its fields anew after a change of the history.
+        public IPlacedSceneInputCommands CommandsOf(string name) => Field(name).GetService<IPlacedSceneInputCommands>()!;
+
+        public bool IsChanged(string name) => CommandsOf(name).IsChanged.Value;
+
+        // Makes a change of the input's IsChanged that is told without end fail the test rather than hang it.
+        public void GuardChanges(string name) => _guards.Add(new EndlessChangeGuard(CommandsOf(name).IsChanged));
+
+        // The brush that the field of an input shows.
+        public Brush? BrushShown(string name) => ((BrushEditorViewModel)Field(name)).Value.Value;
+
+        // Opens the brush window of the field as a click on it does. The panel is at the right end of a wide window, for the
+        // window of the brush to show beside it.
+        public async Task OpenBrushWindowAsync(string name)
+        {
+            Window.Width = 1200;
+            var view = (Control)Window.Content!;
+            view.Width = 400;
+            view.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right;
+            Render();
+            BrushEditor editor = Window.GetVisualDescendants().OfType<BrushEditor>()
+                .First(item => ReferenceEquals(item.DataContext, Field(name)) && item.IsEffectivelyVisible);
+            editor.FindControl<Button>("fieldButton")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    Render();
+                    return Window.GetVisualDescendants().OfType<ColorPlane>().FirstOrDefault(item => item.IsEffectivelyVisible) is { } plane
+                           && Reaches(plane, HeadlessTestHelpers.Center(plane, Window));
+                },
+                message: "The brush window did not open.");
+        }
+
+        // Whether a press at point reaches control. Hit tests follow what was last drawn, which can lag behind the layout.
+        private bool Reaches(Control control, AvaPoint point)
+            => Window.InputHitTest(point) is Avalonia.Visual hit && hit.GetSelfAndVisualAncestors().Contains(control);
+
+        // A point of the plane of the brush window's picker, from (0, 0) at its top left to (1, 1), which can lie outside it.
+        public AvaPoint InPlane(double x, double y)
+        {
+            ColorPlane plane = Window.GetVisualDescendants().OfType<ColorPlane>().Single(item => item.IsEffectivelyVisible);
+            var fromCenter = new AvaPoint((x - 0.5) * plane.Bounds.Width, (y - 0.5) * plane.Bounds.Height);
+            return HeadlessTestHelpers.Center(plane, Window) + fromCenter;
+        }
+
+        public void Press(AvaPoint point)
+        {
+            // A press at the same place soon after another would be a double click, which a slider takes as a reset.
+            HeadlessTestHelpers.EndClickCount(Window, point);
+            Window.MouseMove(point);
+            Window.MouseDown(point, MouseButton.Left);
+            Render();
+        }
+
+        public void DragTo(AvaPoint point)
+        {
+            Window.MouseMove(point, RawInputModifiers.LeftMouseButton);
+            Render();
+        }
+
+        public void Release(AvaPoint point)
+        {
+            Window.MouseUp(point, MouseButton.Left);
+            Render();
+        }
+
+        public void Drag(AvaPoint from, AvaPoint to)
+        {
+            Press(from);
+            DragTo(to);
+            Release(to);
+        }
+
+        // The row of the first part of a field that shows its parts one by one.
+        public PropertyEditor FirstPart()
+            => Window.GetVisualDescendants().OfType<ComponentEditors>().Single(parts => parts.IsEffectivelyVisible)
+                .GetVisualDescendants().OfType<PropertyEditor>().First(row => row.IsEffectivelyVisible);
+
+        // Drags the number of a row by its name, once a press there reaches it.
+        public async Task DragByNameAsync(Func<Control> find, double by)
+        {
+            AvaPoint name = default;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    Render();
+                    Control row = find();
+                    Border border = row.GetVisualDescendants().OfType<Border>().First(item => item.Name == "FieldBorder");
+                    name = HeadlessTestHelpers.Center(border, Window) + new AvaPoint(20 - border.Bounds.Width / 2, 0);
+                    return Reaches(row, name);
+                },
+                message: "The name of the row is not where a press reaches it.");
+            Press(name);
+            for (int i = 1; i <= 3; i++)
+                DragTo(name + new AvaPoint(by * i / 3, 0));
+            Release(name + new AvaPoint(by, 0));
+        }
+
+        // The button over the parts of a field that shows them one by one, or that of a field.
+        public PropertyEditorMenu HeaderMenu(string name)
+            => Window.GetVisualDescendants().OfType<PropertyEditorMenu>()
+                .Single(menu => menu.IsEffectivelyVisible && ReferenceEquals(menu.DataContext, Field(name)));
+
+        // The button of the color in the brush window, which has the markers on the color.
+        public PropertyEditorMenu ColorMenu
+            => Window.GetVisualDescendants().OfType<BrushEditorFlyoutPresenter>().Single()
+                .GetVisualDescendants().OfType<PropertyEditorMenu>().Single(menu => menu.DataContext is ColorEditorViewModel);
+
+        // Adds a marker on the color of the brush that the field of an input shows.
+        public ElementMarker MarkColor(string field, string name)
+        {
+            var marker = new ElementMarker
+            {
+                ObjectId = { Value = ((SolidColorBrush)BrushShown(field)!).Id.Value },
+                PropertyName = { Value = nameof(SolidColorBrush.Color) },
+                Name = { Value = name },
+            };
+            Element.Markers.Add(marker);
+            History.Commit("test setup");
+            Render();
+            return marker;
+        }
+
+        // An item of the menu of the row that shows the editor of the property that the field's value follows.
+        public FAMenuFlyoutItem LinkedMenuItem(string name, string item)
+        {
+            PropertyEditor row = Window.GetVisualDescendants().OfType<PropertyEditor>().Single(editor => editor.IsEffectivelyVisible
+                && editor.DataContext is PropertyEditorViewModel { LinkedFrom: { } own } && ReferenceEquals(own, Field(name)));
+            var menu = (FAMenuFlyout)row.ContextFlyout!;
+            menu.ShowAt(row);
+            Render();
+            FAMenuFlyoutItem found = menu.Items.OfType<FAMenuFlyoutItem>().Single(entry => entry.Name == item);
+            menu.Hide();
+            return found;
+        }
+
+        // Selects the placement of the panel and another one, which the panel then edits together.
+        public async Task SelectTogetherAsync(SceneDrawable other)
+        {
+            History.Commit("test setup");
+            var selection = Editor.GetRequiredService<IEditorSelection>();
+            selection.Select(Element);
+            selection.SelectedElements.Add(other.FindHierarchicalParent<Element>()!);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Tab.MultipleElements.Value?.Elements.Count == 2);
+            Render();
+        }
+
         public void Dispose()
         {
-            CloseMenus();
-            Window.Close();
-            Tab.Dispose();
+            // Every step runs whatever those before it threw, so that a failed test leaves no window or subscription.
+            Exception? firstFailure = null;
+            // A test that fails within a drag leaves its edit open, which the next test cannot reset.
+            Try(() => History.TryCancelGesture());
+            Try(ClosePopups);
+            // Without the check of Render, which fails again once a guard has tripped.
+            Try(() => HeadlessTestHelpers.Render(3));
+            Try(Window.Close);
+            Try(Tab.Dispose);
+            // Last, as what comes before can still change IsChanged.
+            foreach (EndlessChangeGuard guard in _guards)
+                Try(guard.Dispose);
+            if (firstFailure is not null)
+                ExceptionDispatchInfo.Capture(firstFailure).Throw();
+
+            void Try(Action step)
+            {
+                try
+                {
+                    step();
+                }
+                catch (Exception ex)
+                {
+                    firstFailure ??= ex;
+                }
+            }
         }
     }
 }
