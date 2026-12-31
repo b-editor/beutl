@@ -270,6 +270,9 @@ class Build : NukeBuild
                 // Asked for when Beutl connects to another computer that it is linked with.
                 new XElement("key", "NSLocalNetworkUsageDescription"),
                 new XElement("string", "Beutl needs access to your local network to send files directly to your other computers."),
+                // Asked for when the user first records narration. Without a description macOS ends an app that asks.
+                new XElement("key", "NSMicrophoneUsageDescription"),
+                new XElement("string", "Beutl uses the microphone to record narration for your videos."),
                 new XElement("key", "NSDockTilePlugIn"),
                 new XElement("string", DockTilePlugInName));
             // XDocument emits an empty [] internal subset when re-serializing

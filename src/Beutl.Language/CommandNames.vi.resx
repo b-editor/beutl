@@ -50,6 +50,9 @@
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Chèn khung hình đóng băng</value>
   </data>
+  <data name="RecordNarration" xml:space="preserve">
+    <value>Ghi lời thuyết minh</value>
+  </data>
   <data name="FreezeToEnd" xml:space="preserve">
     <value>Đóng băng đến cuối</value>
   </data>

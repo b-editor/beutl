@@ -11,6 +11,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Animation;
@@ -18,6 +19,8 @@ using Beutl.Configuration;
 using Beutl.Controls.Styling;
 using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Editor.Components.GraphEditorTab.Views;
+using Beutl.Editor.Components.HistoryTab.ViewModels;
+using Beutl.Editor.Components.HistoryTab.Views;
 using Beutl.Editor.Components.LibraryTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.TimelineTab.Views;
@@ -112,6 +115,78 @@ public class HighContrastTextTests
                         $"{AutomationProperties.GetName(tab)} in {name}");
                 }
             });
+        }
+    }
+
+    // #6745: the view does nothing for this itself, as no list has to.
+    [AvaloniaTest]
+    public async Task Every_text_of_a_filled_row_has_the_color_of_the_selection()
+    {
+        await TestReset.ResetShellAsync();
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("high-contrast-history");
+        for (int i = 0; i < 3; i++)
+            await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.FromSeconds(i), MediaTime.FromSeconds(1));
+        using ThemeVariantScope scope = ThemeVariantScope.Use(FluentAvaloniaTheme.HighContrastTheme);
+        using var history = new HistoryViewModel(editor);
+        var view = new HistoryView { DataContext = history };
+        var window = new Window { Content = view, Width = 320, Height = 300 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(4);
+            ListBox list = view.FindControl<ListBox>("HistoryList")!;
+            ListBoxItem[] rows = RowTextColors.Rows(list);
+            RowTextColors.Capture(list, rows[^1], rows[0], nameof(HighContrastTextTests), "history");
+
+            // The number, the name and the time.
+            RowTextColors.AssertColors(list, rows, (_, mark) => Grid.GetColumn(mark) switch
+            {
+                0 => "TextSecondaryBrush",
+                4 => "TextFaintBrush",
+                _ => null,
+            });
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // #6746: black on black.
+    [AvaloniaTest]
+    public async Task The_logos_of_the_start_screen_stand_out_from_it()
+    {
+        await TestReset.ResetShellAsync();
+        var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
+        var window = new Window { Content = view, Width = 1000, Height = 700 };
+        using ThemeVariantScope scope = ThemeVariantScope.Use(ThemeVariant.Light);
+        try
+        {
+            window.Show();
+            foreach (ThemeVariant theme in ThemePixels.Themes)
+            {
+                Application.Current!.RequestedThemeVariant = theme;
+                HeadlessTestHelpers.Render(4);
+                using WriteableBitmap frame = window.CaptureRenderedFrame()!;
+                foreach (string name in (string[])["githubLogo", "xLogo"])
+                {
+                    var logo = view.FindControl<Avalonia.Controls.Image>(name)!;
+                    Avalonia.Point corner = logo.TranslatePoint(default, window)!.Value;
+                    int[] greens =
+                    [
+                        .. from x in Enumerable.Range((int)corner.X, (int)logo.Bounds.Width)
+                           from y in Enumerable.Range((int)corner.Y, (int)logo.Bounds.Height)
+                           select HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x, y)).Item2,
+                    ];
+                    Assert.That(greens.Max() - greens.Min(), Is.GreaterThan(150), $"{name} in {theme.Key}");
+                }
+            }
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
         }
     }
 

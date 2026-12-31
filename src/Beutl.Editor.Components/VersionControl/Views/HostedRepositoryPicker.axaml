@@ -14,11 +14,6 @@
         <Style Selector=":is(Control).secondary">
             <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
-        <!-- High contrast fills a row that is selected or pointed at with a color that only the text color of the
-             selection can be read on, which the name inherits from the row. -->
-        <Style Selector="views|HostedRepositoryPicker.highContrast ListBoxItem:selected :is(Control).secondary, views|HostedRepositoryPicker.highContrast ListBoxItem:pointerover :is(Control).secondary, views|HostedRepositoryPicker.highContrast ListBoxItem:pressed :is(Control).secondary">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
-        </Style>
     </UserControl.Styles>
 
     <StackPanel Spacing="6">

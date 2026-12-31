@@ -1172,6 +1172,60 @@
   <data name="FreezeFrame" xml:space="preserve">
     <value>정지 프레임</value>
   </data>
+  <data name="Narration_Record" xml:space="preserve">
+    <value>내레이션 녹음</value>
+  </data>
+  <data name="Narration_Record_Description" xml:space="preserve">
+    <value>영상을 재생하면서 목소리를 녹음해 재생 헤드 위치에 추가합니다.</value>
+  </data>
+  <data name="Narration_Name" xml:space="preserve">
+    <value>내레이션 {0}</value>
+  </data>
+  <data name="Narration_Start" xml:space="preserve">
+    <value>녹음</value>
+  </data>
+  <data name="Narration_Stop" xml:space="preserve">
+    <value>중지</value>
+  </data>
+  <data name="Narration_Microphone" xml:space="preserve">
+    <value>마이크</value>
+  </data>
+  <data name="Narration_Level" xml:space="preserve">
+    <value>입력 레벨</value>
+  </data>
+  <data name="Narration_CountDown" xml:space="preserve">
+    <value>3초 카운트다운</value>
+  </data>
+  <data name="Narration_MuteOthers" xml:space="preserve">
+    <value>다른 소리 음소거</value>
+  </data>
+  <data name="Narration_Recorded" xml:space="preserve">
+    <value>녹음했습니다</value>
+  </data>
+  <data name="Narration_Clipped" xml:space="preserve">
+    <value>녹음했지만 목소리가 너무 커서 소리가 깨집니다</value>
+  </data>
+  <data name="Narration_Again" xml:space="preserve">
+    <value>다시 녹음</value>
+  </data>
+  <data name="Narration_AccessDenied" xml:space="preserve">
+    <value>마이크 사용이 허용되지 않았습니다</value>
+  </data>
+  <data name="Narration_OpenSettings" xml:space="preserve">
+    <value>시스템 설정 열기</value>
+  </data>
+  <data name="Narration_NoMicrophone" xml:space="preserve">
+    <value>마이크를 찾을 수 없습니다</value>
+  </data>
+  <data name="Narration_Silent" xml:space="preserve">
+    <value>소리가 들어오지 않습니다</value>
+  </data>
+  <data name="Narration_Disconnected" xml:space="preserve">
+    <value>마이크가 분리되어 중지했습니다</value>
+  </data>
+  <data name="Narration_WriteFailed" xml:space="preserve">
+    <value>녹음을 더 저장할 수 없어 중지했습니다</value>
+  </data>
   <data name="FreezeFrame_Insert" xml:space="preserve">
     <value>여기에 삽입</value>
   </data>

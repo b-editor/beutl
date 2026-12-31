@@ -25,8 +25,8 @@ public sealed partial class PropertyFieldPanel : Panel
     private const double NameMarginSlack = 4;
 
     // The dot behind a name, which begins in the room that the name leaves, and what it moves the rest by.
-    private const double MarkSize = 6;
-    private const double MarkOverlap = 2;
+    internal const double MarkSize = 6;
+    internal const double MarkOverlap = 2;
     private const double MarkWidth = 12;
 
     private TextBlock? _mixedText;

@@ -155,6 +155,12 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider, I
         if (editors.Length == 0)
             return true;
 
+        // What has been said until now belongs into the scene.
+        foreach (EditViewModel editor in editors)
+        {
+            if (editor.GetService<Beutl.Editor.Components.Narration.NarrationSession>() is { } narration) await narration.StopAsync();
+        }
+
         using IDisposable suspension = SuspendEditors();
         try
         {

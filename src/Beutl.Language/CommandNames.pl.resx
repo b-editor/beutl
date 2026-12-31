@@ -50,6 +50,9 @@
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Wstaw stopklatkę</value>
   </data>
+  <data name="RecordNarration" xml:space="preserve">
+    <value>Nagraj narrację</value>
+  </data>
   <data name="FreezeToEnd" xml:space="preserve">
     <value>Zatrzymaj do końca</value>
   </data>

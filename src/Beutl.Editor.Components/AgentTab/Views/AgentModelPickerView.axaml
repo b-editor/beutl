@@ -17,11 +17,6 @@
         <Style Selector=":is(Control).secondary">
             <Setter Property="TextElement.Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
-        <!-- High contrast fills a row that is selected or pointed at with a color that only the text color of the
-             selection can be read on. -->
-        <Style Selector="views|AgentModelPickerView.highContrast ListBoxItem:selected :is(Control).primary, views|AgentModelPickerView.highContrast ListBoxItem:pointerover :is(Control).primary, views|AgentModelPickerView.highContrast ListBoxItem:pressed :is(Control).primary, views|AgentModelPickerView.highContrast ListBoxItem:selected :is(Control).secondary, views|AgentModelPickerView.highContrast ListBoxItem:pointerover :is(Control).secondary, views|AgentModelPickerView.highContrast ListBoxItem:pressed :is(Control).secondary">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource OnAccentBrush}" />
-        </Style>
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,Auto">

@@ -1316,6 +1316,60 @@
   <data name="FreezeFrame" xml:space="preserve">
     <value>Стоп-кадр</value>
   </data>
+  <data name="Narration_Record" xml:space="preserve">
+    <value>Записать закадровый голос</value>
+  </data>
+  <data name="Narration_Record_Description" xml:space="preserve">
+    <value>Записывает голос во время воспроизведения видео и добавляет его у указателя воспроизведения.</value>
+  </data>
+  <data name="Narration_Name" xml:space="preserve">
+    <value>Закадровый голос {0}</value>
+  </data>
+  <data name="Narration_Start" xml:space="preserve">
+    <value>Запись</value>
+  </data>
+  <data name="Narration_Stop" xml:space="preserve">
+    <value>Остановить</value>
+  </data>
+  <data name="Narration_Microphone" xml:space="preserve">
+    <value>Микрофон</value>
+  </data>
+  <data name="Narration_Level" xml:space="preserve">
+    <value>Уровень входа</value>
+  </data>
+  <data name="Narration_CountDown" xml:space="preserve">
+    <value>Отсчёт 3 секунды</value>
+  </data>
+  <data name="Narration_MuteOthers" xml:space="preserve">
+    <value>Отключить остальные звуки</value>
+  </data>
+  <data name="Narration_Recorded" xml:space="preserve">
+    <value>Записано</value>
+  </data>
+  <data name="Narration_Clipped" xml:space="preserve">
+    <value>Записано, но голос слишком громкий и искажён</value>
+  </data>
+  <data name="Narration_Again" xml:space="preserve">
+    <value>Записать заново</value>
+  </data>
+  <data name="Narration_AccessDenied" xml:space="preserve">
+    <value>Beutl не разрешено использовать микрофон</value>
+  </data>
+  <data name="Narration_OpenSettings" xml:space="preserve">
+    <value>Открыть настройки системы</value>
+  </data>
+  <data name="Narration_NoMicrophone" xml:space="preserve">
+    <value>Микрофон не найден</value>
+  </data>
+  <data name="Narration_Silent" xml:space="preserve">
+    <value>Звук не поступает</value>
+  </data>
+  <data name="Narration_Disconnected" xml:space="preserve">
+    <value>Остановлено: микрофон отключён</value>
+  </data>
+  <data name="Narration_WriteFailed" xml:space="preserve">
+    <value>Остановлено: запись больше не удалось сохранять</value>
+  </data>
   <data name="FreezeFrame_Insert" xml:space="preserve">
     <value>Вставить здесь</value>
   </data>

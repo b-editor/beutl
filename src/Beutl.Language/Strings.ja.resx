@@ -1311,6 +1311,60 @@
   <data name="FreezeFrame" xml:space="preserve">
     <value>フリーズフレーム</value>
   </data>
+  <data name="Narration_Record" xml:space="preserve">
+    <value>ナレーションを録音</value>
+  </data>
+  <data name="Narration_Record_Description" xml:space="preserve">
+    <value>映像を再生しながら声を録音し、再生ヘッドの位置に追加します。</value>
+  </data>
+  <data name="Narration_Name" xml:space="preserve">
+    <value>ナレーション {0}</value>
+  </data>
+  <data name="Narration_Start" xml:space="preserve">
+    <value>録音</value>
+  </data>
+  <data name="Narration_Stop" xml:space="preserve">
+    <value>停止</value>
+  </data>
+  <data name="Narration_Microphone" xml:space="preserve">
+    <value>マイク</value>
+  </data>
+  <data name="Narration_Level" xml:space="preserve">
+    <value>入力レベル</value>
+  </data>
+  <data name="Narration_CountDown" xml:space="preserve">
+    <value>3秒のカウント</value>
+  </data>
+  <data name="Narration_MuteOthers" xml:space="preserve">
+    <value>ほかの音をミュート</value>
+  </data>
+  <data name="Narration_Recorded" xml:space="preserve">
+    <value>録音しました</value>
+  </data>
+  <data name="Narration_Clipped" xml:space="preserve">
+    <value>録音しましたが、声が大きすぎて音割れしています</value>
+  </data>
+  <data name="Narration_Again" xml:space="preserve">
+    <value>録り直す</value>
+  </data>
+  <data name="Narration_AccessDenied" xml:space="preserve">
+    <value>マイクの使用が許可されていません</value>
+  </data>
+  <data name="Narration_OpenSettings" xml:space="preserve">
+    <value>システム設定を開く</value>
+  </data>
+  <data name="Narration_NoMicrophone" xml:space="preserve">
+    <value>マイクが見つかりません</value>
+  </data>
+  <data name="Narration_Silent" xml:space="preserve">
+    <value>音が入っていません</value>
+  </data>
+  <data name="Narration_Disconnected" xml:space="preserve">
+    <value>マイクが外れたため、停止しました</value>
+  </data>
+  <data name="Narration_WriteFailed" xml:space="preserve">
+    <value>録音を保存できなくなったため、停止しました</value>
+  </data>
   <data name="FreezeFrame_Insert" xml:space="preserve">
     <value>ここに挿入</value>
   </data>

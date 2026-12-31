@@ -1,6 +1,5 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
-using Beutl.Editor.Components.Helpers;
 using Beutl.ViewModels;
 
 namespace Beutl.Views;
@@ -11,7 +10,6 @@ internal sealed partial class ProjectSyncLineView : UserControl
     public ProjectSyncLineView()
     {
         InitializeComponent();
-        HighContrastClass.Follow(this);
     }
 
     protected override void OnDataContextChanged(EventArgs e)

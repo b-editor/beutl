@@ -2793,6 +2793,7 @@ editor.previewZoomOut
 editor.previous
 editor.previousKeyFrame
 editor.previousMarker
+editor.recordNarration
 editor.renameMarker
 editor.seekEnd
 editor.seekStart

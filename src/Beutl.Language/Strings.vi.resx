@@ -1316,6 +1316,60 @@
   <data name="FreezeFrame" xml:space="preserve">
     <value>Đóng băng khung hình</value>
   </data>
+  <data name="Narration_Record" xml:space="preserve">
+    <value>Ghi lời thuyết minh</value>
+  </data>
+  <data name="Narration_Record_Description" xml:space="preserve">
+    <value>Ghi giọng nói trong khi phát video và thêm vào vị trí đầu phát.</value>
+  </data>
+  <data name="Narration_Name" xml:space="preserve">
+    <value>Thuyết minh {0}</value>
+  </data>
+  <data name="Narration_Start" xml:space="preserve">
+    <value>Ghi âm</value>
+  </data>
+  <data name="Narration_Stop" xml:space="preserve">
+    <value>Dừng</value>
+  </data>
+  <data name="Narration_Microphone" xml:space="preserve">
+    <value>Micrô</value>
+  </data>
+  <data name="Narration_Level" xml:space="preserve">
+    <value>Mức đầu vào</value>
+  </data>
+  <data name="Narration_CountDown" xml:space="preserve">
+    <value>Đếm ngược 3 giây</value>
+  </data>
+  <data name="Narration_MuteOthers" xml:space="preserve">
+    <value>Tắt các âm thanh khác</value>
+  </data>
+  <data name="Narration_Recorded" xml:space="preserve">
+    <value>Đã ghi âm</value>
+  </data>
+  <data name="Narration_Clipped" xml:space="preserve">
+    <value>Đã ghi âm, nhưng giọng quá to và bị vỡ tiếng</value>
+  </data>
+  <data name="Narration_Again" xml:space="preserve">
+    <value>Ghi lại</value>
+  </data>
+  <data name="Narration_AccessDenied" xml:space="preserve">
+    <value>Beutl không được phép dùng micrô</value>
+  </data>
+  <data name="Narration_OpenSettings" xml:space="preserve">
+    <value>Mở cài đặt hệ thống</value>
+  </data>
+  <data name="Narration_NoMicrophone" xml:space="preserve">
+    <value>Không tìm thấy micrô</value>
+  </data>
+  <data name="Narration_Silent" xml:space="preserve">
+    <value>Không có âm thanh vào</value>
+  </data>
+  <data name="Narration_Disconnected" xml:space="preserve">
+    <value>Đã dừng vì micrô bị ngắt kết nối</value>
+  </data>
+  <data name="Narration_WriteFailed" xml:space="preserve">
+    <value>Đã dừng vì không thể lưu tiếp bản ghi</value>
+  </data>
   <data name="FreezeFrame_Insert" xml:space="preserve">
     <value>Chèn tại đây</value>
   </data>

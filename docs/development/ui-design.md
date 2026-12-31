@@ -125,7 +125,8 @@ Each theme has a value for every token: `ColorTokens.axaml` holds those of the l
 - A new color is a new token in all four themes. Add one only for a meaning that none of these has.
 - The controls of FluentAvalonia and Dock follow the tokens. `FluentColorResources` has a table of their keys and the token that each takes, and `ControlFillResources` one for boxes, buttons, and switches, so a plain `TextBox`, `ComboBox`, or `Button` has the right colors already. Do not use the keys of FluentAvalonia, such as `TextFillColorSecondaryBrush`, in a view. `ColorTokenTests` finds them. Only a part that needs a `Color`, such as a stop of a gradient, takes the key without `Brush` at its end, which has the color of its token.
 - Colors that an agent draws over pictures and elements of any color are in `AgentEditMarks.Colors`, one for each agent that works at the same time.
-- High contrast has the colors of the system, and no fills: every box has a border there. The tokens take care of that, a literal color does not.
+- High contrast has the colors of the system, and no fills: every box has a border there. The tokens take care of that, a literal color does not. Only a row of a list has a fill there while it is selected or pointed at, and every token of a text or a mark in it is then the color of the selection's text (`HighContrast` in `Beutl.Controls`), so a list needs no style for that.
+- High contrast inherits the light theme, although the system's colors are dark by default. Choose between two pictures or two sets of colors with `HighContrast.HasDarkWindow`, not by `ThemeVariant.Light`.
 
 ## Shared parts
 

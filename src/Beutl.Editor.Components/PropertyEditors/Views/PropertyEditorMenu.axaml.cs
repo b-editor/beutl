@@ -301,6 +301,15 @@ public sealed partial class PropertyEditorMenu : UserControl
             }
         };
 
+        revertToSceneValueItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(revertToSceneValueItem),
+            IsVisible = false,
+            Text = Strings.RevertToSceneValue,
+            IconSource = new FluentIconSource { Icon = Icon.ArrowReset }
+        };
+        revertToSceneValueItem.Click += (_, _) => (EditableRow is { } row ? PlacedSceneInputCommandsOf(row) : null)?.Revert();
+
         matchOtherElementsItem = new FAMenuFlyoutItem
         {
             Name = nameof(matchOtherElementsItem),
@@ -551,6 +560,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         };
 
         MenuFlyout.Items.Add(resetItem);
+        MenuFlyout.Items.Add(revertToSceneValueItem);
         MenuFlyout.Items.Add(matchOtherElementsItem);
         MenuFlyout.Items.Add(separateComponentsItem);
         MenuFlyout.Items.Add(unseparateComponentsItem);
@@ -610,13 +620,6 @@ public sealed partial class PropertyEditorMenu : UserControl
         hostCommandItem.Click += (_, _) => (DataContext as PropertyEditorViewModel)?.HostCommand?.Run();
         resetItem!.IconSource = new FluentIconSource { Icon = Icon.ArrowReset };
         fieldResetSeparator = new FAMenuFlyoutSeparator();
-        revertToSceneValueItem = new FAMenuFlyoutItem
-        {
-            Name = nameof(revertToSceneValueItem),
-            Text = Strings.RevertToSceneValue,
-            IconSource = new FluentIconSource { Icon = Icon.ArrowReset }
-        };
-        revertToSceneValueItem.Click += (_, _) => (EditableRow is { } row ? PlacedSceneInputCommandsOf(row) : null)?.Revert();
         allPropertiesSeparator = new FAMenuFlyoutSeparator();
         allPropertiesItem = new FAMenuFlyoutItem
         {
@@ -630,12 +633,13 @@ public sealed partial class PropertyEditorMenu : UserControl
         };
 
         MenuFlyout.Items.Remove(resetItem);
+        MenuFlyout.Items.Remove(revertToSceneValueItem!);
         MenuFlyout.Items.Remove(matchOtherElementsItem!);
         MenuFlyout.Items.Insert(0, startMovementItem);
         MenuFlyout.Items.Insert(1, hostCommandItem);
         MenuFlyout.Items.Add(fieldResetSeparator);
         MenuFlyout.Items.Add(resetItem);
-        MenuFlyout.Items.Add(revertToSceneValueItem);
+        MenuFlyout.Items.Add(revertToSceneValueItem!);
         MenuFlyout.Items.Add(matchOtherElementsItem!);
         MenuFlyout.Items.Add(allPropertiesSeparator);
         MenuFlyout.Items.Add(allPropertiesItem);
@@ -656,13 +660,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         hostCommandItem!.IsVisible = command is not null;
         hostCommandItem.Text = command?.Text ?? "";
         hostCommandItem.IsEnabled = model?.CanEditProperty.Value == true;
-        // What a placement shows for an input goes back to the scene's value, not to the default of the property.
-        PropertyEditorViewModel? own = model is null ? null : RowEditor(model);
-        IPlacedSceneInputCommands? placed = PlacedSceneInputCommandsOf(own);
-        resetItem!.IsVisible = placed is null;
-        revertToSceneValueItem!.IsVisible = placed is { IsChanged.Value: true };
-        revertToSceneValueItem.IsEnabled = own?.CanEditProperty.Value == true;
-        fieldResetSeparator!.IsVisible = resetItem.IsVisible || revertToSceneValueItem.IsVisible || matchOtherElementsItem!.IsVisible;
+        fieldResetSeparator!.IsVisible = resetItem!.IsVisible || revertToSceneValueItem!.IsVisible || matchOtherElementsItem!.IsVisible;
         bool hasList = model?.GetService<ElementPropertyTabViewModel>() is not null;
         allPropertiesSeparator!.IsVisible = hasList;
         allPropertiesItem!.IsVisible = hasList;
@@ -670,6 +668,18 @@ public sealed partial class PropertyEditorMenu : UserControl
         // A property without keyframes has nothing above the first line.
         if (MenuFlyout.Items.OfType<Control>().FirstOrDefault(item => item.IsVisible) is FAMenuFlyoutSeparator first)
             first.IsVisible = false;
+    }
+
+    // What a placement shows for an input goes back to the scene's value, not to the default of the property. It does so as a
+    // whole, so while its parts have rows of their own the menu of the name above them offers it, and those of the parts neither.
+    private void RefreshResetItems()
+    {
+        PropertyEditorViewModel? own = DataContext is PropertyEditorViewModel model ? RowEditor(model) : null;
+        IPlacedSceneInputCommands? placed = PlacedSceneInputCommandsOf(own);
+        bool isPart = own?.PartOf is { } whole && PlacedSceneInputCommandsOf(RowEditor(whole)) is not null;
+        resetItem!.IsVisible = placed is null && !isPart;
+        revertToSceneValueItem!.IsVisible = placed is { IsChanged.Value: true };
+        revertToSceneValueItem.IsEnabled = own?.CanEditProperty.Value == true;
     }
 
     internal FAMenuFlyoutItem? FindMenuItem(string name)
@@ -812,6 +822,7 @@ public sealed partial class PropertyEditorMenu : UserControl
     private void Menu_Opening(object? sender, EventArgs e)
     {
         EnsureMenuInitialized();
+        RefreshResetItems();
         if (IsField)
         {
             UpdateActionVisibility(

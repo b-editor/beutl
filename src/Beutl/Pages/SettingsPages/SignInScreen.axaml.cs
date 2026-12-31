@@ -1,7 +1,7 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Styling;
 
-using FluentAvalonia.Styling;
+using Beutl.Controls.Styling;
 
 namespace Beutl.Pages.SettingsPages;
 
@@ -16,16 +16,8 @@ public partial class SignInScreen : UserControl
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e)
     {
-        ThemeVariant theme = ActualThemeVariant;
-        if (theme == ThemeVariant.Light || theme == FluentAvaloniaTheme.HighContrastTheme)
-        {
-            githubLightLogo.IsVisible = true;
-            githubDarkLogo.IsVisible = false;
-        }
-        else
-        {
-            githubLightLogo.IsVisible = false;
-            githubDarkLogo.IsVisible = true;
-        }
+        bool isDark = HighContrast.HasDarkWindow(ActualThemeVariant);
+        githubLightLogo.IsVisible = !isDark;
+        githubDarkLogo.IsVisible = isDark;
     }
 }

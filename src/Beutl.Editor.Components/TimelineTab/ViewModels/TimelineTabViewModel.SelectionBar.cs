@@ -1,4 +1,5 @@
 ﻿using Avalonia.Threading;
+using Beutl.Editor.Components.Narration;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
@@ -69,7 +70,8 @@ public sealed partial class TimelineTabViewModel
 
     private void UpdateSelectionBar()
     {
-        bool shows = _selection.SelectedElements.Count > 1 && !IsPointerDragging.Value && Notice.Value is null;
+        bool shows = _selection.SelectedElements.Count > 1 && !IsPointerDragging.Value && Notice.Value is null
+                     && Narration?.State.Value is null or NarrationState.Off;
         if (shows)
         {
             CanGroupSelected.Value = CanGroupSelection();

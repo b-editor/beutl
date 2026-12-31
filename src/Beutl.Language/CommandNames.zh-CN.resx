@@ -50,6 +50,9 @@
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>插入帧定格</value>
   </data>
+  <data name="RecordNarration" xml:space="preserve">
+    <value>录制旁白</value>
+  </data>
   <data name="FreezeToEnd" xml:space="preserve">
     <value>定格到结尾</value>
   </data>

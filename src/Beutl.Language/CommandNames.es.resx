@@ -50,6 +50,9 @@
   <data name="InsertFreezeFrame" xml:space="preserve">
     <value>Insertar fotograma congelado</value>
   </data>
+  <data name="RecordNarration" xml:space="preserve">
+    <value>Grabar narración</value>
+  </data>
   <data name="FreezeToEnd" xml:space="preserve">
     <value>Congelar hasta el final</value>
   </data>
