@@ -21,6 +21,10 @@ public sealed class AgentToolkitInstallationManagerTests
     private string _home = null!;
     private string _manifest = null!;
 
+    // The registrations of the CLI are read under the user profile of a test, not from this computer's.
+    [OneTimeSetUp]
+    public void OneTimeSetUp() => Environment.SetEnvironmentVariable("CLAUDE_CONFIG_DIR", null);
+
     [SetUp]
     public void SetUp()
     {
@@ -749,6 +753,103 @@ public sealed class AgentToolkitInstallationManagerTests
             Assert.That(File.Exists(skill), Is.False);
             Assert.That(File.Exists(_manifest), Is.False);
         });
+    }
+
+    // A manager of a profile of its own, with a CLI that keeps its registrations where `claude mcp add` does.
+    private AgentToolkitInstallationManager Profile(string name) => new()
+    {
+        ManifestPath = Path.Combine(_root, name + ".json"),
+        UserProfile = _home,
+        BeutlHome = Directory.CreateDirectory(Path.Combine(_root, name)).FullName,
+        Assets = s_assets,
+        RunMcpCli = command =>
+        {
+            string path = Path.Combine(_home, ".claude.json");
+            var servers = new JsonObject();
+            if (command.Arguments.Contains("add"))
+            {
+                string home = command.Arguments.Single(argument => argument.StartsWith("BEUTL_HOME=", StringComparison.Ordinal));
+                servers["beutl-agent"] = new JsonObject { ["env"] = new JsonObject { ["BEUTL_HOME"] = home["BEUTL_HOME=".Length..] } };
+            }
+
+            File.WriteAllText(path, new JsonObject { ["mcpServers"] = servers }.ToJsonString());
+            return Task.FromResult(new McpCliResult(true, 0, ""));
+        },
+    };
+
+    private static readonly TestCaseData[] s_registrations =
+    [
+        new("claude-code", true, ".mcp.json"),
+        new("codex", true, Path.Combine(".codex", "config.toml")),
+        new("claude-code", false, ".claude.json"),
+    ];
+
+    private static Task<AgentToolkitDestinations?> All(AgentToolkitDestinations destinations)
+        => Task.FromResult<AgentToolkitDestinations?>(destinations);
+
+    [TestCaseSource(nameof(s_registrations))]
+    public async Task A_registration_that_another_profile_replaced_is_left_to_it(string agentId, bool isProject, string file)
+    {
+        IReadOnlySet<string> groups = AgentToolkitOptionalGroups.None;
+        string root = isProject ? Project() : _home;
+        AgentToolkitInstallRequest request = Request(agentId, isProject ? root : null);
+        AgentToolkitInstallationManager first = Profile("first"), second = Profile("second");
+        await first.InstallAsync(request);
+        await second.InstallAsync(request with { InstallSkills = false, InstallSubagents = false });
+
+        AgentToolkitInstallationStatus status = first.List(groups).Single();
+        Assert.That((status.HasSkills, status.HasMcp), Is.EqualTo((true, false)));
+        await first.UpdateAsync(status, s_server, groups);
+        Assert.That(Registered(), Is.EqualTo("second"));
+        AgentToolkitUninstallReport? report = await first.UninstallAsync(first.List(groups).Single().Installation, destinations =>
+        {
+            Assert.That(destinations.Mcp, Is.Null);
+            return All(destinations);
+        });
+        Assert.That((report!.RemovedMcp, Registered()), Is.EqualTo((false, "second")));
+
+        // The profile that has it removes it, and one that installs again takes it.
+        await first.InstallAsync(request);
+        Assert.That((Registered(), second.List(groups).Count), Is.EqualTo(("first", 0)));
+        report = await first.UninstallAsync(first.List(groups).Single().Installation, All);
+        Assert.That((report!.RemovedMcp, Registered()), Is.EqualTo((true, "")));
+
+        string Registered()
+        {
+            string text = File.ReadAllText(Path.Combine(root, file));
+            return string.Concat(new[] { "first", "second" }.Where(text.Contains));
+        }
+    }
+
+    [Test]
+    public async Task A_profile_that_installs_while_another_asks_what_to_remove_keeps_its_registration()
+    {
+        AgentToolkitInstallationManager first = Profile("first"), second = Profile("second");
+        AgentToolkitInstallRequest request = Request("claude-code", Project(), skills: false, subagents: false);
+        await first.InstallAsync(request);
+        await first.UninstallAsync(first.List(AgentToolkitOptionalGroups.None).Single().Installation, async destinations =>
+        {
+            Assert.That(destinations.Mcp, Is.Not.Null);
+            await second.InstallAsync(request);
+            return destinations;
+        });
+
+        Assert.That(File.ReadAllText(Path.Combine(Project(), ".mcp.json")), Does.Contain("second"));
+    }
+
+    [Test]
+    public async Task A_registration_stays_with_a_profile_whose_folder_was_moved()
+    {
+        await Profile("old").InstallAsync(Request("claude-code", Project()));
+        Directory.Delete(Path.Combine(_root, "old"));
+        File.Move(Path.Combine(_root, "old.json"), Path.Combine(_root, "new.json"));
+        AgentToolkitInstallationManager moved = Profile("new");
+        AgentToolkitInstallationStatus status = moved.List(AgentToolkitOptionalGroups.None).Single();
+        Assert.That(status.HasMcp, Is.True);
+
+        AgentToolkitUninstallReport? report = await moved.UninstallAsync(status.Installation, All);
+        Assert.That(report!.RemovedMcp, Is.True);
+        Assert.That(File.ReadAllText(Path.Combine(Project(), ".mcp.json")), Does.Not.Contain("beutl-agent"));
     }
 
     // As people do who keep their skills in one place: ~/.claude/skills is a link to ~/.agents/skills.

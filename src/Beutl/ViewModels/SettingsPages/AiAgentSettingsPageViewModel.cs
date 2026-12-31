@@ -252,7 +252,7 @@ public sealed partial class AiAgentSettingsPageViewModel : IDisposable
                 : target.UseCliForMcp ? "—" : SettingsStrings.AiAgents_NotSupported;
         McpDestination.Value = ResolvedMcpConfigPath.Value;
         if (InstallMcp.Value && target.UseCliForMcp && McpServer is { } server
-            && AgentToolkitInstallationManager.BuildRegistration(target, server, OptionalSkillGroups()) is { } registration)
+            && _installations.BuildRegistration(target, server, OptionalSkillGroups()) is { } registration)
         {
             ResolvedMcpConfigPath.Value = "$ " + registration.ToDisplayString();
             // As in "claude mcp add", without what is added.

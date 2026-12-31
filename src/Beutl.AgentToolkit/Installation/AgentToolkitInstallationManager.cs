@@ -79,6 +79,9 @@ internal sealed class AgentToolkitInstallationManager
     // The folder of the global scope.
     public string UserProfile { get; init; } = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
+    // The profile whose editors the registered server finds.
+    public string BeutlHome { get; init; } = GetBeutlHome();
+
     // Decides which agent an unrecorded installation in a folder of several agents is shown as.
     public string? PreferredAgentId { get; init; }
 
@@ -91,23 +94,22 @@ internal sealed class AgentToolkitInstallationManager
     // them itself, so the agent config never holds a process-specific URL or the bearer token.
     // Absolute, because the agent host starts the server from a working directory of its own.
     // The server reads no settings, so the entry also names the optional skills it is to serve.
-    public static IReadOnlyDictionary<string, string> GetMcpServerEnvironment(IReadOnlySet<string> optionalGroups)
+    private static Dictionary<string, string> GetMcpServerEnvironment(string beutlHome, IReadOnlySet<string> optionalGroups)
     {
-        var environment = new Dictionary<string, string>
-        {
-            [BeutlEnvironment.HomeVariable] = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath())
-        };
+        var environment = new Dictionary<string, string> { [BeutlEnvironment.HomeVariable] = beutlHome };
         if (optionalGroups.Count > 0)
             environment[AgentToolkitOptionalGroups.EnvironmentVariable] = AgentToolkitOptionalGroups.Format(optionalGroups);
         return environment;
     }
 
+    private static string GetBeutlHome() => Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
+
     // The command that registers the server with an agent whose registrations only its CLI changes.
-    public static McpCliCommand? BuildRegistration(
+    public McpCliCommand? BuildRegistration(
         AgentToolkitTarget target, AgentToolkitMcpServerCommand server, IReadOnlySet<string> optionalGroups)
         => AgentMcpCliCommands.BuildStdio(
             target.AgentId, target.Scope, AgentToolkitInstallOptions.DefaultServerName,
-            server.Command, server.Arguments, GetMcpServerEnvironment(optionalGroups));
+            server.Command, server.Arguments, GetMcpServerEnvironment(BeutlHome, optionalGroups));
 
     // Where an install for the agent goes, in the global scope under UserProfile.
     public AgentToolkitTarget Resolve(
@@ -155,8 +157,37 @@ internal sealed class AgentToolkitInstallationManager
                 : item)];
         }
 
-        return manifest with { Installations = installations };
+        return WithoutReplacedMcp(manifest with { Installations = installations });
     }
+
+    // Another profile that installs for the same agent writes over the entry of this one, whose manifest does not hear
+    // of it. The entry is not this profile's any more then, to update or to remove, until it is installed again.
+    private AgentToolkitInstallManifest WithoutReplacedMcp(AgentToolkitInstallManifest manifest)
+    {
+        foreach (AgentToolkitInstallation installation in manifest.Installations!)
+        {
+            if (FindMcpTarget(manifest, installation) is { } mcp && IsReplaced(mcp, GetTarget(installation)))
+            {
+                manifest = manifest with
+                {
+                    McpTargets = [.. manifest.McpTargets!.Where(target => target != mcp)],
+                    Installations =
+                    [
+                        .. manifest.Installations!.Select(other =>
+                            AgentToolkitInstallManifestStore.PathComparer.Equals(other.McpLocation, mcp.Location)
+                                ? other with { McpLocation = null } : other)
+                    ],
+                };
+            }
+        }
+
+        return manifest;
+    }
+
+    // The entry names the profile it is for. One whose folder is gone is of a profile that was moved, such as this one.
+    private bool IsReplaced(InstalledMcpTarget mcp, AgentToolkitTarget target)
+        => McpEntryReader.ReadBeutlHome(mcp, target, UserProfile) is { } home
+           && Directory.Exists(home) && !AgentToolkitInstallationFinder.IsSamePath(home, BeutlHome);
 
     private static bool SupportsMcp(AgentToolkitTarget target) => target.CanRegisterMcp || target.HasRelativeCodexHome;
 
@@ -361,7 +392,7 @@ internal sealed class AgentToolkitInstallationManager
                 McpTypeValue = target.McpTypeValue,
                 McpCommand = server?.Command,
                 McpArguments = server?.Arguments ?? [],
-                McpEnvironment = GetMcpServerEnvironment(request.OptionalGroups),
+                McpEnvironment = GetMcpServerEnvironment(BeutlHome, request.OptionalGroups),
                 // The recorded hashes tell an untouched earlier install from a file the user edited.
                 PreviousFiles = previous?.Files ?? [],
                 OptionalGroups = request.OptionalGroups,
@@ -509,7 +540,13 @@ internal sealed class AgentToolkitInstallationManager
         AgentToolkitInstallManifest manifest, AgentToolkitInstallation installation,
         AgentToolkitDestinations selected, string? fallbackProperty)
     {
+        AgentToolkitTarget target = GetTarget(installation);
+        if (!string.IsNullOrWhiteSpace(fallbackProperty))
+            target = target with { McpServersPropertyName = fallbackProperty };
         InstalledMcpTarget? mcp = selected.Mcp is null ? null : FindMcpTarget(manifest, installation);
+        // Another profile can have installed while the dialog was open.
+        if (mcp is not null && IsReplaced(mcp, target))
+            mcp = null;
         var cliErrors = new List<string>();
         string? manualRemoval = null;
         if (mcp is { IsConfigFile: false })
@@ -518,11 +555,8 @@ internal sealed class AgentToolkitInstallationManager
         }
         else if (mcp is not null)
         {
-            AgentToolkitTarget target = GetTarget(installation);
             bool isRemoved = await AgentToolkitInstaller.RemoveMcpAsync(
-                mcp, target.McpConfigFormat,
-                string.IsNullOrWhiteSpace(fallbackProperty) ? target.McpServersPropertyName : fallbackProperty)
-                .ConfigureAwait(false);
+                mcp, target.McpConfigFormat, target.McpServersPropertyName).ConfigureAwait(false);
             manualRemoval = isRemoved ? null : mcp.Location;
         }
 
