@@ -12,6 +12,7 @@ internal sealed class VideoStreamInfoReader(MediaReader reader, VideoStreamInfo 
     public override AudioStreamInfo AudioInfo => reader.AudioInfo;
     public override bool HasVideo => reader.HasVideo;
     public override bool HasAudio => reader.HasAudio;
+    internal override bool HasAudioStream => reader.HasAudioStream;
     public override ProxyResolution? ProxyResolution => reader.ProxyResolution;
 
     public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)

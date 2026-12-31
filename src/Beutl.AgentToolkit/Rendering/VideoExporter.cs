@@ -386,21 +386,27 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
         return result;
     }
 
-    // Final export forces original media, so fail fast on missing sources (as StillRenderer does).
-    // CollectRenderableSources walks the mutable scene graph, so run it on the render thread.
-    private static async ValueTask ThrowIfExportSourcesMissingAsync(
+    // Final export forces original media, so fail fast on missing or unopenable sources (as StillRenderer does).
+    // CollectFileSources walks the mutable scene graph, so run it on the render thread; opening files happens on a worker.
+    private async ValueTask ThrowIfExportSourcesMissingAsync(
         Scene scene, TimeRange range, Rational frameRate, bool includeVideo, bool includeAudio,
         CancellationToken cancellationToken)
     {
-        IReadOnlySet<string> renderableSources = await RenderThread.Dispatcher.InvokeAsync(
-            () => Beutl.Editor.ExportSourceValidator.CollectRenderableSources(
+        IReadOnlyList<Beutl.Editor.ExportSourceValidator.ExportSourceFile> renderableSources = await RenderThread.Dispatcher.InvokeAsync(
+            () => Beutl.Editor.ExportSourceValidator.CollectFileSources(
                 scene, range, includeVideo, includeAudio, frameRate),
             ct: cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<string> missingSources = Beutl.Editor.ExportSourceValidator.GetMissingPaths(renderableSources);
-        if (missingSources.Count > 0)
+        Beutl.Editor.ExportSourceValidator.ExportSourceCheck sourceCheck =
+            await Beutl.Editor.ExportSourceValidator.CheckSourcesAsync(renderableSources, decoders, cancellationToken).ConfigureAwait(false);
+        if (sourceCheck.Missing.Count > 0)
         {
             throw new RenderingUnavailableException(
-                $"Missing source files required to export: {string.Join(", ", missingSources)}");
+                $"Missing source files required to export: {string.Join(", ", sourceCheck.Missing)}");
+        }
+        if (sourceCheck.Unopenable.Count > 0)
+        {
+            throw new RenderingUnavailableException(
+                $"Source files required to export cannot be opened: {string.Join(", ", sourceCheck.Unopenable)}");
         }
     }
 

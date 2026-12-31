@@ -19,6 +19,10 @@ public sealed class OpenFileResponse
     public bool HasVideo { get; set; }
     public bool HasAudio { get; set; }
 
+    // Whether the file has an audio stream, even when HasAudio is false because its decoder could not be created.
+    // False from an older worker.
+    public bool HasAudioStream { get; set; }
+
     // 共有メモリ名 (Worker側で作成済み)
     public string? VideoSharedMemoryName { get; set; }
     public string? AudioSharedMemoryName { get; set; }

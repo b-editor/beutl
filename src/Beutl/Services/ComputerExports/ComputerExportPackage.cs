@@ -143,12 +143,7 @@ internal sealed class ComputerExportPackage
         foreach (IFileSource source in sources)
         {
             string file = source.Uri.LocalPath;
-            MediaMode? streams = source switch
-            {
-                VideoSource => MediaMode.Video,
-                SoundSource => MediaMode.Audio,
-                _ => null,
-            };
+            MediaMode? streams = MediaCheck.StreamsOf(source);
             if (_places.TryGetValue(file, out int place))
             {
                 if (streams is not null) _files[place] = _files[place] with { Streams = (_files[place].Streams ?? 0) | streams };
