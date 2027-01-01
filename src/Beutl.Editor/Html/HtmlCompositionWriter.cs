@@ -326,9 +326,11 @@ internal static class HtmlCompositionWriter
         string indent = html[line..video.Start];
         var inserted = new StringBuilder(string.IsNullOrWhiteSpace(indent) && line > 0 ? (line > 1 && html[line - 2] == '\r' ? "\r\n" : "\n") + indent : string.Empty)
             .Append($"<audio id=\"{EncodeForAttribute(soundId, '"')}\" src=\"{EncodeForAttribute(source, '"')}\"");
-        foreach (string name in s_soundAttributes)
+        // A variable that picks the file of the video goes on picking that of its sound.
+        HtmlElement? file = video.Has("src") || video.Has("data-var-src") ? video : video.Children.FirstOrDefault(child => child.Name == "source");
+        foreach (HtmlAttribute? found in s_soundAttributes.Select(video.Find).Prepend(file?.Find("data-var-src")))
         {
-            if (video.Find(name) is { } attribute)
+            if (found is { } attribute)
             {
                 inserted.Append(' ').Append(html, attribute.NameStart, attribute.End - attribute.NameStart);
             }

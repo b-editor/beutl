@@ -5182,7 +5182,14 @@ public sealed class HtmlCompositionSyncTests
             }
 
             string State() => string.Join("\n", _scene.Children.Where(element => element.Name.Value != "media")
-                .Select(element => $"{element.Id.Value} {element.Name.Value} {TimeOf(element)} {element.ZIndex.Value}").Order());
+                .Select(element => $"{element.Id.Value} {element.Name.Value} {TimeOf(element)} {element.ZIndex.Value} {string.Join(" ", element.Objects.Select(Media))}").Order());
+
+            static string Media(EngineObject content) => content switch
+            {
+                SourceVideo video => $"{video.Source.Value?.Uri} {video.OffsetPosition.Value} {video.Speed.Value}",
+                SourceSound sound => $"{sound.Source.Value?.Uri} {sound.OffsetPosition.Value} {sound.Speed.Value} {sound.Gain.Value}",
+                _ => string.Empty,
+            };
         }
 
         Assert.That(failures, Is.Empty);
