@@ -903,7 +903,7 @@ public sealed class CombinedEditorTests
 
     // The keyframes that take its place have the same times and easings in both, so the row goes on standing for them.
     [AvaloniaTest]
-    public void An_expression_for_both_becomes_keyframes_that_keep_the_row()
+    public async Task An_expression_for_both_becomes_keyframes_that_keep_the_row()
     {
         var transform = new TranslateTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
@@ -912,7 +912,7 @@ public sealed class CombinedEditorTests
         combined.Accept(new PropertyEditorTestHost.ServiceVisitor((typeof(HistoryManager), history.History), (typeof(Scene), scene)));
         Assert.That(combined.SetExpression("new Point(Time * 100, Sin(Time * 4) * 50)", out string? error), Is.True, error);
 
-        Assert.That(combined.ConvertExpressionToKeyFrames(out error), Is.True, error);
+        Assert.That(await combined.ConvertExpressionToKeyFramesAsync(), Is.Empty);
 
         Assert.Multiple(() =>
         {

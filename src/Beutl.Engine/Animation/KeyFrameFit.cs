@@ -23,9 +23,11 @@ internal static class KeyFrameFit
     private const int FittedSamples = 40;
 
     // The numbers share the keyframes and their easings. keptFrames have a keyframe whether they need one or not, and
-    // easings are tried first between two of them, as a loop repeats those of its keyframes.
+    // easings are tried first between two of them, as a loop repeats those of its keyframes. The last frame is not shown unless
+    // another movement follows.
     public static List<Key> Fit(
-        IReadOnlyList<Curve> curves, IReadOnlyCollection<int>? keptFrames = null, IReadOnlyList<Easing>? easings = null)
+        IReadOnlyList<Curve> curves, IReadOnlyCollection<int>? keptFrames = null, IReadOnlyList<Easing>? easings = null,
+        bool isLastShown = false)
     {
         int last = curves[0].Samples.Length / 2;
         var joints = new SortedSet<int>(keptFrames?.Where(frame => frame > 0 && frame < last) ?? []);
@@ -70,7 +72,7 @@ internal static class KeyFrameFit
         Merge(segments, keys, kept);
         if (joints.Count == 0) ComeToRest(segments, keys, FindRest(curves, last));
         // Nothing is shown after the end of the movement, so a jump there needs no keyframe.
-        if (keys is [_, .., { Easing: HoldEasing } jump] && jump.Frame == last) keys.RemoveAt(keys.Count - 1);
+        if (!isLastShown && keys is [_, .., { Easing: HoldEasing } jump] && jump.Frame == last) keys.RemoveAt(keys.Count - 1);
         return keys;
     }
 

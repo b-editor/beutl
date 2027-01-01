@@ -8,6 +8,7 @@ using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
+using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
 
@@ -127,13 +128,56 @@ public sealed partial class ElementPanelTests
         width.Expression = new StringExpression<float>("(float)Time");
         PropertyEditorViewModel editor = panel.Editor(width);
 
-        Task<string?> conversion = editor.ConvertExpressionToKeyFramesAsync();
+        Task conversion = editor.ConvertExpressionToKeyFramesAsync();
         width.Expression = new StringExpression<float>("(float)Time * 2");
         await conversion;
 
         Assert.That(width.Expression?.ExpressionString, Is.EqualTo("(float)Time * 2"));
         await editor.ConvertExpressionToKeyFramesAsync();
         Assert.That(((KeyFrame<float>)width.GetKeyFrameAnimation()!.KeyFrames[^1]).Value.Value, Is.EqualTo(400));
+    }
+
+    [AvaloniaTest]
+    public async Task Keyframes_that_were_edited_or_locked_while_their_loop_is_converted_are_not_overwritten()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        IExpressionProperty<float> width = ((RectShape)panel.Object).Width;
+        panel.Element.Length.Value = MediaTime.FromSeconds(200);
+        Animate(width, (0, 10), (50, 60), (100, 10));
+        width.Expression = new StringExpression<float>("LoopOut(LoopMode.Cycle)");
+        panel.History.Commit("test setup");
+        PropertyEditorViewModel editor = panel.Editor(width);
+
+        Task conversion = editor.ConvertExpressionToKeyFramesAsync();
+        panel.Element.IsLocked.Value = true;
+        await conversion;
+        Assert.That(width.HasExpression, Is.True, "It is locked.");
+
+        panel.Element.IsLocked.Value = false;
+        conversion = editor.ConvertExpressionToKeyFramesAsync();
+        ((KeyFrame<float>)width.GetKeyFrameAnimation()!.KeyFrames[1]).Value.Value = 80;
+        await conversion;
+        Assert.That(width.GetKeyFrameAnimation()!.KeyFrames.Cast<KeyFrame<float>>().Select(key => key.Value.Value),
+            Is.EqualTo(new[] { 10f, 80, 10, 80, 10 }));
+    }
+
+    // The long ones are made apart from the window too. One that fails says which it is, and the others go on.
+    [AvaloniaTest]
+    public async Task Of_several_elements_those_without_a_value_stay_and_are_named()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(
+            () => new RectShape { Width = { Expression = new StringExpression<float>("(float)Time") } },
+            () => new RectShape { Width = { Expression = new StringExpression<float>("1 / (100 - (int)Time)") } });
+        foreach (Element element in panel.Elements) element.Length.Value = MediaTime.FromSeconds(200);
+        panel.Elements[1].Name.Value = "Second";
+        panel.History.Commit("test setup");
+
+        Task<IReadOnlyList<(string? Element, string Error)>> conversion =
+            panel.Editor(((RectShape)panel.Object).Width).ConvertExpressionToKeyFramesAsync();
+        Assert.That(conversion.IsCompleted, Is.False);
+
+        Assert.That((await conversion).Select(item => item.Element), Is.EqualTo(new[] { "Second" }));
+        Assert.That(panel.Elements.Select(element => ((RectShape)element.Objects[0]).Width.HasExpression), Is.EqualTo(new[] { false, true }));
     }
 
     [AvaloniaTest]

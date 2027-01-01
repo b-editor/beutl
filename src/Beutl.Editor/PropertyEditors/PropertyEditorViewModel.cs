@@ -886,45 +886,77 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     internal bool CanConvertExpression
         => SupportsTextExpression && EngineProperties is { Count: > 0 } properties && properties.All(ExpressionKeyFrames.CanMake);
 
-    // Puts keyframes that move the value as the expression does in its place, over the time that the element lasts. False, with
-    // everything as it was, when the expression makes no value at some time of it. Several elements make their own each.
-    internal bool ConvertExpressionToKeyFrames([NotNullWhen(false)] out string? error)
+    // Puts keyframes that move the value as the expression does in its place, over the time that the element lasts. Several
+    // elements make their own each, in one step. What takes long is made apart from the window's thread, and again when
+    // something was edited meanwhile. Gives the elements whose expression makes no value at some time of them and therefore
+    // stays, with why: the one shown without a name.
+    internal async Task<IReadOnlyList<(string? Element, string Error)>> ConvertExpressionToKeyFramesAsync()
     {
-        (bool Converted, string? Error) shown = (false, null);
-        if (!Mirrors((editor, _) =>
-            {
-                bool converted = editor.ConvertExpressionToKeyFrames(out string? failure);
-                if (ReferenceEquals(editor, this)) shown = (converted, failure);
-            }))
+        int edits = 0;
+        EventHandler count = (_, _) => edits++;
+        Scene? scene = EditingScene;
+        scene?.Edited += count;
+        try
         {
-            shown.Converted = PrepareConversion() is { } conversion && Convert(conversion, out shown.Error);
+            for (ExpressionConversion[]? asked = null; ;)
+            {
+                List<(string? Element, ExpressionConversion Conversion)> all = PrepareConversions(asked);
+                string?[] MakeAll() => [.. all.Select(static item => item.Conversion.Make(out string? error) ? null : error ?? MessageStrings.OperationFailed)];
+
+                int before = edits;
+                string?[] errors = [];
+                try
+                {
+                    errors = all.Sum(static item => item.Conversion.Frames) > ExpressionConversion.ShortFrames
+                        ? await Task.Run(MakeAll)
+                        : MakeAll();
+                }
+                catch (Exception) when (edits != before)
+                {
+                    // What it read was edited under it.
+                }
+
+                if (IsDisposed) return [];
+                if (edits != before)
+                {
+                    asked = [.. all.Select(static item => item.Conversion)];
+                    continue;
+                }
+
+                ApplyConversions([.. all.Where((_, i) => errors[i] is null).Select(static item => item.Conversion)]);
+                return [.. all.Zip(errors).Where(static item => item.Second is not null).Select(static item => (item.First.Element, item.Second!))];
+            }
         }
-
-        error = shown.Converted ? null : shown.Error ?? MessageStrings.OperationFailed;
-        return shown.Converted;
+        finally
+        {
+            scene?.Edited -= count;
+        }
     }
 
-    // As ConvertExpressionToKeyFrames, apart from the window's thread where it takes long. Gives why it failed, or null.
-    internal async Task<string?> ConvertExpressionToKeyFramesAsync()
+    // For the expressions of asked only, once it is known which ones are meant. The shown element has no name.
+    private List<(string? Element, ExpressionConversion Conversion)> PrepareConversions(ExpressionConversion[]? asked)
     {
-        if (EditsSeveralElements || PrepareConversion() is not { IsLong: true } conversion)
-            return ConvertExpressionToKeyFrames(out string? failure) ? null : failure;
+        var all = new List<(string?, ExpressionConversion)>();
+        if (!Mirrors((editor, _) => Prepare(editor), commit: false)) Prepare(this);
+        return all;
 
-        string? error = null;
-        bool made = await Task.Run(() => conversion.Make(out error));
-        if (IsDisposed) return null;
-        if (!made) return error ?? MessageStrings.OperationFailed;
-
-        conversion.Apply();
-        return null;
+        void Prepare(PropertyEditorViewModel editor)
+        {
+            if (editor.PrepareConversion() is { } conversion && (asked is null || asked.Any(conversion.IsOfSameExpression)))
+                all.Add((editor == this ? null : editor._element?.Name.Value ?? "", conversion));
+        }
     }
 
-    private static bool Convert(ExpressionConversion conversion, out string? error)
+    // The editors of the other elements may be others than the ones that prepared them, as these go when the playhead moves.
+    private void ApplyConversions(ExpressionConversion[] made)
     {
-        if (!conversion.Make(out error)) return false;
+        if (made.Length > 0 && !Mirrors((editor, _) => Apply(editor))) Apply(this);
 
-        conversion.Apply();
-        return true;
+        void Apply(PropertyEditorViewModel editor)
+        {
+            if (editor.PrepareConversion() is { } conversion && Array.Find(made, conversion.IsOfSameExpression) is { } own)
+                conversion.ApplyAs(own);
+        }
     }
 
     // Null while the row has no expression that keyframes can take the place of, or cannot be edited.

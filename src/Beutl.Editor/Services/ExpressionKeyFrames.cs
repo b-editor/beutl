@@ -2,6 +2,7 @@
 using System.Numerics;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Audio.Effects;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
@@ -22,8 +23,19 @@ internal static class ExpressionKeyFrames
     public static bool CanMake(IProperty property)
         => property is IExpressionProperty { IsAnimatable: true, IsReference: false, HasExpression: true }
            && !property.ValueType.IsAssignableTo(typeof(ICoreObject))
+           && !IsPlaybackSpeed(property)
            && !PropertyLinks.IsLinked(property)
            && SceneInputOperations.FindFollowed([property]) is null;
+
+    // Keyframes of these are added up from the start on, while an expression gives the speed of all the time before it. Neither
+    // plays what the other does.
+    private static bool IsPlaybackSpeed(IProperty property) => property.GetOwnerObject() switch
+    {
+        ITimeMappedSource source => ReferenceEquals(source.Speed, property),
+        DrawableTimeController controller => ReferenceEquals(controller.Speed, property),
+        TimeStretchEffect effect => ReferenceEquals(effect.Speed, property),
+        _ => false
+    };
 
     // The keyframes of each of properties over range, a time on the scene's clock. They have the same times and easings, so
     // that a row can stand for the properties. Null when the expression makes no value at some time of it, which error then
@@ -115,7 +127,7 @@ internal static class ExpressionKeyFrames
             }
 
             foreach (KeyFrameFit.Key key in KeyFrameFit.Fit(
-                         CreateCurves(properties[0], numbers), [.. kept.Select(frame => frame - from)], easings))
+                         CreateCurves(properties[0], numbers), [.. kept.Select(frame => frame - from)], easings, isLastShown: to < last))
             {
                 bool startsStretch = key.Frame == 0 && from > 0;
                 keys.Add(new KeyFrameFit.Key(from + key.Frame, startsStretch ? new HoldEasing() : key.Easing));
@@ -313,7 +325,8 @@ internal static class ExpressionKeyFrames
         long frames = range.Duration.ToFrame(frameRate, MidpointRounding.ToEven);
         for (long frame = 0; frame <= frames; frame++)
         {
-            MediaTime time = mapping.MapControllerTime(MediaTime.FromFrames(frame, frameRate))
+            MediaTime local = MediaTime.FromFrames(frame, frameRate);
+            MediaTime time = (mapping.AtMoment(local) ?? mapping).MapControllerTime(local)
                 .RoundToFrame(frameRate, MidpointRounding.AwayFromZero);
             if (time < first) first = time;
             if (time > end) end = time;

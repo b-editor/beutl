@@ -26,6 +26,7 @@ using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
@@ -1281,8 +1282,16 @@ public sealed partial class PropertyEditorMenu : UserControl
 
     private async void ConvertExpression_Click(object? sender, RoutedEventArgs e)
     {
+        if (EditableRow is not { } row) return;
+
+        IServiceProvider services = row;
+        INotificationService? notifications = services.GetService<INotificationService>();
+        IReadOnlyList<(string? Element, string Error)> failures = await row.ConvertExpressionToKeyFramesAsync();
+        // Of several elements, the others have no editor here that could tell.
+        string others = string.Join(Environment.NewLine, failures.Where(item => item.Element is not null).Select(item => $"{item.Element}: {item.Error}"));
+        if (others.Length > 0) notifications?.ShowError(Strings.ConvertExpressionToKeyFrames, others);
         // An expression that makes no value is what there is to correct.
-        if (EditableRow is { } row && await row.ConvertExpressionToKeyFramesAsync() is { } error && !row.IsDisposed)
+        if (failures.FirstOrDefault(item => item.Element is null).Error is { } error && !row.IsDisposed)
             ShowExpressionEditor(row, error);
     }
 

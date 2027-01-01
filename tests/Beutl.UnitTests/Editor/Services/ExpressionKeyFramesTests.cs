@@ -93,6 +93,10 @@ public sealed class ExpressionKeyFramesTests
             AssertSame(target.Anchor,
                 "Time < 1 ? new RelativePoint((float)Time, 0, RelativeUnit.Relative) : new RelativePoint((float)Time * 100, 0, RelativeUnit.Absolute)",
                 value => value.Point.X + (value.Unit == RelativeUnit.Absolute ? 1000 : 0), 1.01);
+            // What jumps on the last frame before another unit is still seen.
+            AssertSame(target.Anchor,
+                "Time < 0.95 ? new RelativePoint(0, 0, RelativeUnit.Relative) : Time < 1 ? new RelativePoint(9, 0, RelativeUnit.Relative) : new RelativePoint(0, 0, RelativeUnit.Absolute)",
+                value => value.Point.X + (value.Unit == RelativeUnit.Absolute ? 1000 : 0), 0);
         });
 
         static void AssertSame<T>(IExpressionProperty<T> property, string expression, Func<T, double> read, double tolerance)
@@ -169,6 +173,10 @@ public sealed class ExpressionKeyFramesTests
         TimeRange played = ExpressionKeyFrames.FindPlayedRange(shape.Width, element, element.Range, s_rate);
 
         Assert.That(played, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(10))));
+        (controller.Speed.Value, controller.Speed.Expression) = (100, new StringExpression<float>("200f"));
+        Assert.That(ExpressionKeyFrames.FindPlayedRange(shape.Width, element, element.Range, s_rate), Is.EqualTo(played));
+        // Keyframes of the speed itself would be added up, which is not what its expression plays.
+        Assert.That(ExpressionKeyFrames.CanMake(controller.Speed), Is.False);
         element.Objects.Remove(controller);
         Assert.That(ExpressionKeyFrames.FindPlayedRange(shape.Width, element, element.Range, s_rate), Is.EqualTo(element.Range));
     }
