@@ -265,7 +265,8 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
 
         if (_text is not null)
         {
-            _stream = new MemoryStream(Encoding.UTF8.GetBytes(_text));
+            // With a byte order mark the browser reads it as UTF-8, whatever the page says or leaves out.
+            _stream = new MemoryStream([.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(_text)]);
             _length = _stream.Length;
             return;
         }

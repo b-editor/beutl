@@ -64,12 +64,14 @@ public class HtmlRenderingTests
         Assert.That(atHalf.Pixels.Span.SequenceEqual(atOne.Pixels.Span), Is.False);
     }
 
-    // An earlier text of a file is drawn in its place, with the pictures beside the file (#6846). The file is not read, and need not be there.
+    // An earlier text of a file is drawn in its place, with the pictures beside the file (#6846). The file is not read, and need not be there, and
+    // the page need not say how its text is encoded.
     [Test]
     public async Task A_text_is_drawn_in_place_of_the_html_file()
     {
         string folder = CefTestEnvironment.PageFolder("image-seek");
-        string text = File.ReadAllText(Path.Combine(folder, "index.html")).Replace("top: 20px", "top: 200px");
+        string text = File.ReadAllText(Path.Combine(folder, "index.html")).Replace("top: 20px", "top: 200px")
+            .Replace("<meta charset=\"utf-8\">", "").Replace("window.__hf = {", "document.getElementById('pic').style.left = '\u3042'.length === 1 ? '220px' : '20px';\n  window.__hf = {");
         await using HtmlPage page = await _client.OpenPageAsync(new HtmlPageOptions
         {
             RootDirectory = folder,
@@ -83,7 +85,7 @@ public class HtmlRenderingTests
 
         using HtmlPageFrame frame = await page.RenderAsync(1);
 
-        FrameAssert.AssertPixel(frame, 60, 240, 255, 0, 0, 255);
+        FrameAssert.AssertPixel(frame, 260, 240, 255, 0, 0, 255);
         FrameAssert.AssertPixel(frame, 60, 60, 0, 0, 0, 0);
     }
 
