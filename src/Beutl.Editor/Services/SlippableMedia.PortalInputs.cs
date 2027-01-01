@@ -10,17 +10,30 @@ namespace Beutl.Editor.Services;
 
 internal static partial class SlippableMedia
 {
+    // Whether a time controller of an element beside this one can play it through a portal.
+    public static bool IsPlayedByOther(Scene scene, Element element)
+    {
+        using var beside = new PooledList<Element>();
+        scene.ElementIndex.Query(element.Start.Value, element.Range.End, beside);
+        return beside.Any(other => other != element && other.Objects.OfType<DrawableTimeController>().Any()
+            && other.Objects.OfType<PortalObject>().Any(BringsIn));
+
+        bool BringsIn(PortalObject portal)
+        {
+            (int first, int last) = portal.GetInputLayerSpan(portal.Count.Evaluate(new EvaluationContext(element.Start.Value)));
+            return element.ZIndex.Value >= first && element.ZIndex.Value <= last;
+        }
+    }
+
     /// <summary>What the portals of a scene bring in at one time, in the order that playback takes the layers.</summary>
     internal sealed class PortalInputs
     {
         private readonly Dictionary<PortalObject, IReadOnlyList<Node>> _inputs = new(ReferenceEqualityComparer.Instance);
         private readonly SceneLayerSnapshot _layers;
         private readonly EvaluationContext _context;
-        private readonly Scene _scene;
 
         public PortalInputs(Scene scene, MediaTime time)
         {
-            _scene = scene;
             _layers = SceneLayerSnapshot.Build(scene);
             _context = new EvaluationContext(time);
             using var elements = new PooledList<Element>();
@@ -35,7 +48,7 @@ internal static partial class SlippableMedia
 
         private PortalInputs(PortalInputs inputs, Element from, Element to)
         {
-            (_scene, _layers, _context) = (inputs._scene, inputs._layers, inputs._context);
+            (_layers, _context) = (inputs._layers, inputs._context);
             foreach ((PortalObject source, PortalObject copy) in from.Objects.OfType<PortalObject>().Zip(to.Objects.OfType<PortalObject>()))
                 if (inputs._inputs.TryGetValue(source, out IReadOnlyList<Node>? nodes)) _inputs[copy] = nodes;
         }
@@ -45,19 +58,6 @@ internal static partial class SlippableMedia
 
         // Null for one that is not shown at that time.
         public IReadOnlyList<Node>? Get(PortalObject portal) => _inputs.GetValueOrDefault(portal);
-
-        // Whether the portals of element bring in another drawable in the range where played is not shown, or from a layer before it.
-        public bool BringsOthers(Element element, Element played, TimeRange range)
-        {
-            (int First, int Last)[] spans = [.. element.Objects.OfType<PortalObject>().Where(static portal => portal.IsEnabled.Value)
-                .Select(portal => portal.GetInputLayerSpan(portal.Count.Evaluate(_context)))];
-            return _scene.Children.Any(other => other != played && other != element && other.IsEnabled.Value && other.IsVisibleInOutput.Value
-                && spans.Any(span => other.ZIndex.Value >= span.First && other.ZIndex.Value <= span.Last)
-                && other.Range.Intersect(range) is { IsEmpty: false } shown
-                && (other.ZIndex.Value < played.ZIndex.Value || shown.Start < played.Range.Start || shown.End > played.Range.End)
-                && other.Objects.Any(obj => obj is Drawable { IsEnabled.Value: true }
-                    && !_layers.ShouldSkip(other.ZIndex.Value, obj.GetCompositionTarget())));
-        }
 
         private List<Node> Evaluate(Element element, IList<Element> elements)
         {

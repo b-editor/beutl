@@ -371,20 +371,12 @@ internal static partial class SlippableMedia
             }
 
             var own = new List<EngineObject>();
-            var others = new List<Drawable>();
             bool keepsSceneTime = false;
             bool isFixed = false;
             foreach (EngineObject root in input == null ? [target] : Objects(input))
             {
-                if (IsOwn(root))
-                {
-                    own.Add(root);
-                }
-                else
-                {
-                    keepsSceneTime = true;
-                    if (root is Drawable other && !ReferenceEquals(root, target)) others.Add(other);
-                }
+                if (IsOwn(root)) own.Add(root);
+                else keepsSceneTime = true;
 
                 foreach (object obj in ChildObjects.Walk(root, static obj => obj is ProjectItem))
                 {
@@ -394,7 +386,7 @@ internal static partial class SlippableMedia
                 }
             }
 
-            _controllers.Add(new MediaTimeMapping.ControllerLink(controller, target, !IsOwn(target), others, keepsSceneTime, isFixed));
+            _controllers.Add(new MediaTimeMapping.ControllerLink(controller, target, keepsSceneTime, isFixed));
             _contents.Add(new Content(_element, [.. _controllers], own));
             return;
 

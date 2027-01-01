@@ -87,7 +87,14 @@ internal sealed class ElementStructureService : IElementStructureService
         SlippableMedia.PortalInputs? portals = targets.Any(static target => target.Objects.OfType<DrawableTimeController>().Any()
             && target.Objects.OfType<PortalObject>().Any()) ? new(scene, at) : null;
         Dictionary<Element, SplitMedia> media = targets.ToDictionary(static target => target,
-            target => CaptureSplitMedia(target, at, targets, batch, decoders, portals));
+            target => CaptureSplitMedia(target, at, batch, decoders, portals));
+        // Their time controllers go on playing both pieces of such an element as the uncut one.
+        foreach (Element target in targets)
+        {
+            if (target.UncutLength.Value <= MediaTime.Zero && SlippableMedia.IsPlayedByOther(scene, target))
+                target.UncutLength.Value = target.Length.Value;
+        }
+
         foreach (Element target in targets)
         {
             Element backward = SplitElement(scene, target, at, decoders, batch, autoAdjustDuration, media[target], portals);
@@ -122,6 +129,7 @@ internal sealed class ElementStructureService : IElementStructureService
 
         backward.Start.Value = at;
         backward.Length.Value = backwardDuration;
+        if (target.UncutLength.Value > MediaTime.Zero) backward.UncutOffset.Value += forwardDuration;
         backward.EnterTransition.Value = null;
         // Detached copies do not subscribe to inherited timing until publication.
         // Anchored children keep their own range and layer.
@@ -423,8 +431,8 @@ internal sealed class ElementStructureService : IElementStructureService
     private sealed record SplitMedia(List<SplitSource> Sources, List<MediaTimeMapping?> Contents,
         List<MediaTimeMapping.ControllerCut> Controllers, Dictionary<ITimeMappedSource, MediaTime?> Durations);
 
-    private static SplitMedia CaptureSplitMedia(Element element, MediaTime at, IReadOnlyList<Element> cutElements, SplitBatch? batch,
-        DecoderRegistry decoders, SlippableMedia.PortalInputs? portals)
+    private static SplitMedia CaptureSplitMedia(
+        Element element, MediaTime at, SplitBatch? batch, DecoderRegistry decoders, SlippableMedia.PortalInputs? portals)
     {
         MediaTime forwardDuration = at - element.Start.Value;
         List<ISplittable> splittables = OwnedSplittables(element, withSceneInputs: true);
@@ -437,8 +445,7 @@ internal sealed class ElementStructureService : IElementStructureService
             element, splittables, batch, decoders, durations, portals, at, out List<SlippableMedia.Content> contents);
         List<MediaTimeMapping?> contentsAtCut = [.. contents.Select(content => content.CreateMapping().AtMoment(forwardDuration))];
         MediaTimeMapping.ControllerCut[] controllers = [.. contentsAtCut.OfType<MediaTimeMapping>()
-            .SelectMany(mapping => mapping.CutControllers(forwardDuration, MoveOf,
-                (drawable, range) => FlowNode.GetClipOwner(drawable) is Element owner && portals?.BringsOthers(element, owner, range) == true))
+            .SelectMany(mapping => mapping.CutControllers(forwardDuration))
             .DistinctBy(static cut => (cut.Controller, cut.IsFront))];
         foreach (ISplittable splittable in splittables)
         {
@@ -457,10 +464,6 @@ internal sealed class ElementStructureService : IElementStructureService
         }
 
         return new(sources, contentsAtCut, [.. controllers], durations);
-
-        // How far the cut moves the start of what another element holds.
-        MediaTime MoveOf(Drawable drawable)
-            => FlowNode.GetClipOwner(drawable) is Element owner && cutElements.Contains(owner) ? at - owner.Start.Value : MediaTime.Zero;
     }
 
     // The time of the source's own clock, which its time controllers tell even where the source plays by an expression.
@@ -506,11 +509,9 @@ internal sealed class ElementStructureService : IElementStructureService
             controller.PlayedDuration.Value = cut.Played;
             controller.UncutDuration.Value = cut.UncutDuration;
             controller.GridOffset.Value = cut.GridOffset;
-            if (cut.Wait is not { } wait) continue;
-
             // Its speed starts to change where the wait ends, as in the uncut clip.
-            controller.OffsetPosition.Value += wait;
-            if (controller.Speed.GetKeyFrameAnimation() is { } speed) ShiftLocalKeyFrames(speed, wait);
+            if (cut.Wait is { } wait) controller.OffsetPosition.Value += wait;
+            if (controller.Speed.GetKeyFrameAnimation() is { } speed) ShiftLocalKeyFrames(speed, (cut.Wait ?? MediaTime.Zero) + cut.Keys);
         }
     }
 

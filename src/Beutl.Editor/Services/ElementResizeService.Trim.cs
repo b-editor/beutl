@@ -43,11 +43,7 @@ internal sealed partial class ElementResizeService
             back.Length.Value -= clamped;
         }
         SlippableMedia.ApplyOffsetChanges(changes);
-        foreach (var (back, media) in constraints.MediaByBack)
-        {
-            SlippableMedia.KeepPlayingOn(media.Targets.Concat(media.Followers), clamped);
-            AdjustHistoryAtCut(back, clamped, media);
-        }
+        foreach (var (back, media) in constraints.MediaByBack) KeepPictures(back, clamped, media);
 
         return clamped;
     }
@@ -86,11 +82,7 @@ internal sealed partial class ElementResizeService
 
         foreach (Element element in moving) element.Start.Value += clamped;
         SlippableMedia.ApplyOffsetChanges(changes);
-        foreach (var (back, media) in constraints.MediaByBack)
-        {
-            SlippableMedia.KeepPlayingOn(media.Targets.Concat(media.Followers), clamped);
-            AdjustHistoryAtCut(back, clamped, media);
-        }
+        foreach (var (back, media) in constraints.MediaByBack) KeepPictures(back, clamped, media);
 
         _historyManager.CommitUnlessJoined(CommandNames.SlideElements);
         return true;

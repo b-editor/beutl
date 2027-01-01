@@ -16,6 +16,7 @@ using Beutl.Graphics.Effects;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Mattes;
+using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.ViewModels.Dock;
 
@@ -252,6 +253,8 @@ internal static partial class FormatManifest
                 }
                 // What a slow video shows between its frames is saved only once it is chosen.
                 if (instance is SourceVideo video) video.FrameInterpolation.Value = FrameInterpolation.Blend;
+                // What an element was cut from is saved only after a cut under a time controller of another one.
+                if (instance is Element element) element.UncutLength.Value = new MediaTime(1);
                 json = CoreSerializer.SerializeToJsonObject((ICoreSerializable)instance);
             }
             catch (Exception ex)

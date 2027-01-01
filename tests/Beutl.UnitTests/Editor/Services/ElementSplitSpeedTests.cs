@@ -1570,10 +1570,9 @@ public sealed class ElementSplitSpeedTests
         Assert.That(VideoPositions(times[..end]), Is.EqualTo(before[..end]).Within(1e-6));
     }
 
-    // A portal can bring in one clip after the other. Those that were not cut play as before (#6601). One that is hidden or muted
-    // is not played.
+    // A portal can bring in one clip after the other, and a cut is in one of them (#6601). One that is hidden or muted is not played.
     [Test]
-    public void Split_ControllerOfClipsInARow_LeavesTheOthersAsTheyAre([Values("reverse", "last", "speed 50")] string kind,
+    public void Split_ControllerOfClipsInARow_PlaysThemOn([Values("reverse", "last", "speed 50")] string kind,
         [Values("shown", "hidden", "muted")] string first)
     {
         PutSceneInAProject();
@@ -1590,7 +1589,7 @@ public sealed class ElementSplitSpeedTests
             _harness.AddElement(MediaTime.FromSeconds(clip.Item1), MediaTime.FromSeconds(clip.Item2), 1))];
         foreach (Element clip in clips) clip.AddObject(CreateGroupedVideo(offset: 5));
         Element cut = clips[1];
-        MediaTime[] times = [.. FramesFrom(MediaTime.FromSeconds(1), 0, 30, new Rational(30)), .. FramesFrom(MediaTime.FromSeconds(6), 0, 90, new Rational(30))];
+        MediaTime[] times = FramesFrom(MediaTime.FromSeconds(1), 0, 240, new Rational(30));
         if (first != "shown")
         {
             foreach (Element clip in clips[1..]) _harness.Scene.Children.Remove(clip);
@@ -1599,7 +1598,7 @@ public sealed class ElementSplitSpeedTests
             cut = _harness.AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(4), 1);
             cut.AddObject(CreateGroupedVideo());
             cut.IsVisibleInOutput.Value = first != "hidden";
-            times = FramesFrom(MediaTime.FromSeconds(1), 0, 90, new Rational(30));
+            times = times[..180];
             if (first == "muted")
             {
                 _harness.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsVideoMuted = { Value = true } });
@@ -4189,31 +4188,104 @@ public sealed class ElementSplitSpeedTests
         Assert.That(VideoPositions(times[first..]), Is.EqualTo(uncut[first..]).Within(1e-6));
     }
 
-    // The layer that a controller plays through a portal is another element, which a cut of the controller alone leaves as it is (#6601).
-    // Cut together, both go on together.
+    // The layer that a controller plays through a portal is another element, which can be cut with it, without it or not at all (#6601).
+    // Each piece of it goes on as the uncut layer, also in a group.
     [Test]
     public void Split_ControllerOfAnotherLayer_PlaysTheLayerOn(
-        [Values("controller", "both", "both, then controller")] string cuts, [Values("speed 200", "loop", "reverse", "frame rate")] string kind)
+        [Values("controller", "layer", "both", "controller, then both")] string cuts,
+        [Values("speed 200", "loop", "reverse", "reverse in a group", "frame rate", "keyed speed, from the target")] string kind)
     {
         PutSceneInAProject();
-        Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(4));
-        element.AddObject(new DrawableTimeController
+        (Element element, Element layer) = AddLayerUnderAController(new DrawableTimeController
         {
             Speed = { Value = kind is "speed 200" or "loop" ? 200 : 100 },
             Loop = { Value = kind == "loop" },
-            Reverse = { Value = kind == "reverse" },
+            Reverse = { Value = kind.Contains("reverse") },
             FrameRate = { Value = kind == "frame rate" ? 7 : 0 },
+            AdjustTimeRange = { Value = kind.Contains("target") },
         });
+        if (kind.Contains("group")) element.Objects.Insert(1, new DrawableGroup());
+        if (kind.Contains("keyed"))
+            BackObject<DrawableTimeController>(element).Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: false));
+        // A group shows nothing of the layer before its start.
+        MediaTime[] times = FramesFrom(MediaTime.FromSeconds(1), kind.Contains("group") ? 45 : 15, kind.Contains("group") ? 75 : 120, new Rational(30));
+        double[] uncut = VideoPositions(times);
+
+        if (cuts.StartsWith("controller")) _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(2.1));
+        if (cuts == "layer") _service.Split(_harness.Scene, [layer], MediaTime.FromSeconds(2.1));
+        if (cuts.Contains("both")) _service.Split(_harness.Scene, [_harness.Scene.Children.Last(e => e.ZIndex.Value == 0), layer], MediaTime.FromSeconds(2.6));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+        foreach (Element piece in _harness.Scene.Children.ToArray())
+        {
+            _harness.Scene.Children.Remove(piece);
+            _harness.Scene.Children.Add((Element)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(piece), typeof(Element)));
+        }
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [Test]
+    public void Split_EmitterThatAControllerOfAnotherLayerPlays_EmitsOn([Values] bool inGroup, [Values] bool cutsBoth)
+    {
+        PutSceneInAProject();
+        (Element element, Element layer) = AddLayerUnderAController(new DrawableTimeController { Speed = { Value = 200 } });
+        if (inGroup) element.Objects.Insert(1, new DrawableGroup());
+        layer.Objects.Replace([CreateEmitter(MediaTime.Zero)]);
+        // A group shows the layer up to its end.
+        MediaTime[] times = FramesFrom(MediaTime.FromSeconds(1), inGroup ? 35 : 15, inGroup ? 65 : 120, new Rational(30));
+        int[] uncut = ParticleCounts(times);
+
+        _service.Split(_harness.Scene, cutsBoth ? [element, layer] : [layer], MediaTime.FromSeconds(2.6));
+
+        Assert.That(ParticleCounts(times), Is.EqualTo(uncut));
+    }
+
+    [Test]
+    public void Trim_CutOfALayerUnderAController_KeepsThePictures([Values] bool cutsBoth, [Values] bool rolls, [Values] bool fromTarget)
+    {
+        PutSceneInAProject();
+        (Element element, Element layer) = AddLayerUnderAController(new DrawableTimeController
+        {
+            Speed = { Value = 50 },
+            Reverse = { Value = true },
+            AdjustTimeRange = { Value = fromTarget },
+        });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.FromSeconds(1), 15, 120, rate);
+        double[] uncut = VideoPositions(times);
+        _service.Split(_harness.Scene, cutsBoth ? [element, layer] : [layer], times[31]);
+        var resize = new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders);
+        Element Piece(int zIndex) => _harness.Scene.Children.Single(e => e.ZIndex.Value == zIndex && e.Start.Value == times[31]);
+
+        ElementTrimPair[] pairs = cutsBoth ? [new(element, Piece(0)), new(layer, Piece(1))] : [new(layer, Piece(1))];
+        bool moved = rolls ? resize.Roll(_harness.Scene, pairs, MediaTime.FromFrames(10, rate))
+            : resize.TrimStart(_harness.Scene, Piece(1), MediaTime.FromFrames(10, rate));
+
+        Assert.That(moved, Is.True);
+        int[] shown = [.. Enumerable.Range(0, times.Length).Where(i => rolls || i < 31 || i >= 41)];
+        Assert.That(VideoPositions([.. shown.Select(i => times[i])]), Is.EqualTo(shown.Select(i => uncut[i])).Within(1e-6));
+    }
+
+    // Only a cut under a controller of another element saves what the element was.
+    [Test]
+    public void Split_ElementWithoutAControllerBesideIt_SavesNoUncutLength()
+    {
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), CreateGroupedVideo());
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+
+        Assert.That(_harness.Scene.Children.Select(piece => CoreSerializer.SerializeToJsonObject(piece).ContainsKey(nameof(Element.UncutLength))),
+            Is.EqualTo(new[] { false, false }));
+    }
+
+    private (Element Element, Element Layer) AddLayerUnderAController(DrawableTimeController controller)
+    {
+        Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(4));
+        element.AddObject(controller);
         element.Objects.OfType<PortalObject>().Single().Count.Value = 5;
         Element layer = _harness.AddElement(MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(4), 1);
         layer.AddObject(CreateGroupedVideo(offset: 5));
-        MediaTime[] times = FramesFrom(MediaTime.FromSeconds(1), 15, 120, new Rational(30));
-        double[] uncut = VideoPositions(times);
-
-        _service.Split(_harness.Scene, cuts == "controller" ? [element] : [element, layer], times[31]);
-        if (cuts == "both, then controller") _service.Split(_harness.Scene, [_harness.Scene.Children.Last(e => e.ZIndex.Value == 0)], times[76]);
-
-        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+        return (element, layer);
     }
 
     [Test]

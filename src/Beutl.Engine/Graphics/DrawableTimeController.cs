@@ -68,11 +68,13 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
     [Display(Name = nameof(GraphicsStrings.DrawableTimeController_HoldLastFrame), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> HoldLastFrame { get; } = Property.CreateExpression<bool>();
 
+    // uncutOffset is how far cuts moved the target's start, so the uncut target began by so much before it.
     private MediaTime CalculateTargetTime(MediaTime currentTime, Resource resource, Drawable? targetDrawable,
-        out bool continuesBeforeStart, out bool beforeTargetStart)
+        out bool continuesBeforeStart, out bool beforeTargetStart, out MediaTime uncutOffset)
     {
         continuesBeforeStart = false;
         beforeTargetStart = false;
+        uncutOffset = MediaTime.Zero;
         if (targetDrawable == null)
             return currentTime;
 
@@ -82,16 +84,28 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
         if (targetDuration <= MediaTime.Zero)
             return currentTime;
 
+        uncutOffset = resource.GridOffset;
         bool playsOn = resource.PlayedDuration != MediaTime.Zero || resource.UncutDuration > MediaTime.Zero;
-        if (resource.UncutDuration > MediaTime.Zero)
+        // How far the target begins after the uncut one that is played. Another clip tells it itself, as not every one played was cut.
+        MediaTime cutOffset = MediaTime.Zero;
+        if (ICutClip.Find(this, targetDrawable) is { } clip)
+        {
+            (cutOffset, targetDuration) = (clip.UncutOffset, clip.UncutLength);
+        }
+        else if (resource.UncutDuration > MediaTime.Zero
+                 && ReferenceEquals(FlowNode.GetClipOwner(this), FlowNode.GetClipOwner(targetDrawable)))
+        {
             targetDuration = resource.UncutDuration;
+        }
+
+        uncutOffset += cutOffset;
 
         MediaTime baseTime = currentTime - TimeRange.Value.Start;
 
         // 1. AdjustTimeRange: baseTime = currentTime - Target's Start, on the target's clock.
         if (resource.AdjustTimeRange)
         {
-            baseTime = currentTime - targetStart;
+            baseTime = currentTime - targetStart + cutOffset;
         }
 
         // 2. OffsetPosition
@@ -145,18 +159,19 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
 
         if (playsOn)
             baseTime -= resource.GridOffset;
+        baseTime -= cutOffset;
 
         beforeTargetStart = baseTime < MediaTime.Zero;
-        continuesBeforeStart = ContinuesTargetBeforeStart(baseTime, resource.GridOffset);
+        continuesBeforeStart = ContinuesTargetBeforeStart(baseTime, uncutOffset);
 
         // Convert to absolute time by adding Target's Start
         return targetStart + baseTime;
     }
 
-    // A time before the target's start continues the uncut clip when its uncut time, result + GridOffset, had reached
+    // A time before the target's start continues the uncut clip when its uncut time, result + uncutOffset, had reached
     // the target's start. Truncating speed in playback can leave that a flick or two below zero at the frame it begins.
-    private static bool ContinuesTargetBeforeStart(MediaTime result, MediaTime gridOffset)
-        => gridOffset > MediaTime.Zero && result < MediaTime.Zero && result + gridOffset >= new MediaTime(-2);
+    private static bool ContinuesTargetBeforeStart(MediaTime result, MediaTime uncutOffset)
+        => uncutOffset > MediaTime.Zero && result < MediaTime.Zero && result + uncutOffset >= new MediaTime(-2);
 
     public partial class Resource
     {
@@ -247,7 +262,7 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                     ? targetClock!.Value.Time
                     : context.Time;
                 context.Time = obj.CalculateTargetTime(calculationTime, this, targetDrawable,
-                    out bool continuesBeforeStart, out bool beforeTargetStart);
+                    out bool continuesBeforeStart, out bool beforeTargetStart, out MediaTime uncutOffset);
                 context.ControllerTarget = context.TimeRemappedTarget = targetDrawable;
                 // Counted from the target's own start, what another element holds runs on that element's clock, which
                 // the cut did not move, so what an outer controller or effect continues stops at this one.
@@ -257,14 +272,14 @@ public sealed partial class DrawableTimeController : Drawable, IPresenter<Drawab
                     context.ContinuesBeforeStart = false;
                 }
 
-                // A GridOffset places the uncut time before this target, so its answer replaces the outer one.
-                if (GridOffset > MediaTime.Zero && beforeTargetStart)
+                // It places the uncut time before this target, so its answer replaces the outer one.
+                if (uncutOffset > MediaTime.Zero && beforeTargetStart)
                     context.ContinuesBeforeStart = continuesBeforeStart;
                 else
                     context.ContinuesBeforeStart |= continuesBeforeStart;
                 // Before it, the uncut clip was still waiting for its start.
-                if (GridOffset > MediaTime.Zero && targetDrawable != null)
-                    context.UncutStart = (targetDrawable, targetDrawable.TimeRange.Value.Start - GridOffset);
+                if (uncutOffset > MediaTime.Zero && targetDrawable != null)
+                    context.UncutStart = (targetDrawable, targetDrawable.TimeRange.Value.Start - uncutOffset);
                 bool changed = false;
                 if (_flowTarget != null)
                     _flowTarget.Reconcile(context, ref _target, ref changed);

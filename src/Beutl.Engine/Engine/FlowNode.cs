@@ -13,10 +13,12 @@ internal sealed record FlowNode(EngineObject Object, IReadOnlyList<FlowNode> Inp
         if (range.Duration <= MediaTime.Zero || range.Contains(context.Time)) return true;
 
         // A controller retimes its target's own clip content together. Portal inputs belong to another
-        // clip even when their authored ranges happen to match, so they still follow the mapped clock.
+        // clip even when their authored ranges happen to match, so they still follow the mapped clock. There, a piece of a clip that
+        // was cut shows what the uncut clip did.
         return context.TimeRemappedTarget is { } target
             && (ReferenceEquals(target, Object)
-                || range == target.TimeRange.Value && ReferenceEquals(GetClipOwner(Object), GetClipOwner(target)));
+                || range == target.TimeRange.Value && ReferenceEquals(GetClipOwner(Object), GetClipOwner(target))
+                || ICutClip.WasThere(Object, context.Time));
     }
 
     internal static IHierarchical GetClipOwner(EngineObject obj)

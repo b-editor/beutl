@@ -90,11 +90,20 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
     // and what another element holds, such as what a presenter shows, did not move with it.
     internal bool ContinuesBefore(EngineObject obj, MediaTime? start = null)
     {
-        return ContinuesBeforeStart
-            && Time < (start ?? obj.Start)
+        return Time < (start ?? obj.Start)
             && TimeRemappedTarget is { } target
-            && target.Start == obj.Start
-            && SharesTargetClock(obj, target);
+            && ((ContinuesBeforeStart && target.Start == obj.Start && SharesTargetClock(obj, target))
+                // A group takes in a piece of another clip that was cut.
+                || (!ReferenceEquals(FlowNode.GetClipOwner(obj), FlowNode.GetClipOwner(target)) && ICutClip.WasThere(obj, Time)));
+    }
+
+    // How much of the uncut clip is before obj, which is in a piece of it that a time controller of another clip plays on.
+    internal MediaTime UncutOffset(EngineObject obj)
+    {
+        if (TimeRemappedTarget is not { } target || ICutClip.Find(obj) is not { } clip) return MediaTime.Zero;
+        if (!ReferenceEquals(clip, FlowNode.GetClipOwner(target))) return clip.UncutOffset;
+        return UncutStart is { } uncut && uncut.Owner.Start == obj.Start && SharesTargetClock(obj, uncut.Owner)
+            ? obj.Start - uncut.Time : MediaTime.Zero;
     }
 
     internal static bool SharesTargetClock(EngineObject obj, EngineObject target)
