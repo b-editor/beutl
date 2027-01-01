@@ -64,14 +64,16 @@ public sealed partial class ColorGradingTabViewModel
             while (await eyedropper.PickPointAsync(static _ => { }, pick.Token, Strings.ColorGrading_PickWhiteHint) is { } point
                    && !pick.IsCancellationRequested)
             {
+                MediaTime time = CurrentTime;
                 if (await eyedropper.DrawFrameReceivedBy(effect, pick.Token) is not var (frame, scale)) break;
 
                 using (frame)
                 {
                     if (pick.IsCancellationRequested) break;
-                    if (ReadColor(frame, scale, point) is not { } color) continue;
+                    // Another frame is shown by now, whose values and keyframe are not those of the click.
+                    if (CurrentTime != time || ReadColor(frame, scale, point) is not { } color) continue;
 
-                    Balance(effect, color);
+                    Balance(effect, color, time);
                     break;
                 }
             }
@@ -94,15 +96,16 @@ public sealed partial class ColorGradingTabViewModel
         }
     }
 
+    private MediaTime CurrentTime => EditorContext.GetService<IEditorClock>()?.CurrentTime.Value ?? default;
+
     private static Vector3? ReadColor(Bitmap frame, float scale, BtlPoint point)
         => PictureColors.ReadAt(frame, new Vector2(point.X * scale / frame.Width, point.Y * scale / frame.Height));
 
     // As the wheel writes it: to the value, or to the keyframe that is edited.
-    private void Balance(ColorGrading effect, Vector3 color)
+    private void Balance(ColorGrading effect, Vector3 color, MediaTime time)
     {
         if (GainEditor.Value is not GradingColorEditorViewModel { CanEdit.Value: true } editor) return;
 
-        MediaTime time = EditorContext.GetService<IEditorClock>()?.CurrentTime.Value ?? default;
         using ColorGrading.Resource values = effect.ToResource(new CompositionContext(time));
         Vector3 gain = ColorMatching.Neutralize(ColorMatching.BeforeGain(
             color, values.Exposure, values.Lift.ToVector3(), values.Gamma.ToVector3()));

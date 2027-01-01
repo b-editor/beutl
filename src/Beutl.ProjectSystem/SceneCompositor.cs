@@ -284,16 +284,22 @@ public sealed partial class SceneCompositor : ICompositor
         var context = new CompositorContext(time, this, flow, elements, CompositionTarget.Graphics);
         context.Conditions = context.Conditions with { DisabledObjects = disabled, LeadingEffect = leading };
         element.CollectObjects(CompositionTarget.Graphics, objects);
-        // Those before it may be its inputs, as those of a 3D scene are.
+        Drawable.Resource? found = null;
+        int controllers = objects.Count(static obj => obj is DrawableTimeController);
+        // Those before it may be its inputs, as those of a 3D scene are. A time controller after it takes it from the flow and
+        // plays it at another time, which is how the element shows it.
         foreach (EngineObject obj in objects.Span)
         {
             EngineObject.Resource resource = GetOrCreateResource(obj, context);
-            if (ReferenceEquals(obj, drawable)) return resource as Drawable.Resource;
+            if (obj is DrawableTimeController) controllers--;
+            if (ReferenceEquals(obj, drawable) || (obj is DrawableTimeController && found is not null && !flow.Contains(found)))
+                found = resource as Drawable.Resource;
+            if (found is not null && controllers == 0) break;
 
             flow.Add(resource);
         }
 
-        return null;
+        return found;
     }
 
     // Inherited conditions bring their own cancellation and frame rate; cancellationToken and frameRate apply

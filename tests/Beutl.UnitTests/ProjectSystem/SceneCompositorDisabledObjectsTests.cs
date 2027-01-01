@@ -89,6 +89,24 @@ public sealed class SceneCompositorDisabledObjectsTests
         });
     }
 
+    // What a time controller plays is matched as it is played, and not as the clip has it at that time.
+    [Test]
+    public void An_element_that_is_evaluated_alone_is_played_by_its_time_controller()
+    {
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            var shape = new RectShape { Opacity = { Expression = Expression.Create<float>("Time * 100") } };
+            var controller = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(0.5) } };
+            var element = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Objects = { shape, controller, new TextBlock() } };
+            var scene = new Scene(16, 16, string.Empty) { Children = { element } };
+            _ = new Project { Items = { scene } };
+            using var compositor = new SceneCompositor(scene, TestFonts.RenderServices);
+
+            Drawable.Resource played = compositor.EvaluateDrawable(element, shape, MediaTime.FromSeconds(0.25), null, null)!;
+            Assert.That(((DrawableTimeController.Resource)played).Target!.Opacity, Is.EqualTo(75).Within(0.1));
+        });
+    }
+
     // The curves tab reads the colors a Curves effect receives from a frame rendered without it. Only that frame's
     // compositor leaves the effect out: the preview's evaluates it as before, and the effect itself stays on.
     [Test]

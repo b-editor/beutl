@@ -82,9 +82,13 @@ public partial class PlayerViewModel : IPreviewColorMatcher
     }
 
     // Gives the elements the colors, and shows the first of them with its effects.
-    internal void FinishColorMatch()
+    internal async void FinishColorMatch()
     {
-        if (ColorMatch.Value is not { CanApply: true } session) return;
+        if (ColorMatch.Value is not { } session) return;
+
+        // What was clicked last counts too.
+        while (!session.Updating.IsCompleted) await session.Updating;
+        if (ColorMatch.Value != session || !session.CanApply) return;
 
         EndColorMatchSubscriptions();
         session.Apply(EditViewModel.HistoryManager);

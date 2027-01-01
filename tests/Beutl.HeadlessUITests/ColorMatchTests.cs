@@ -75,8 +75,9 @@ public sealed class ColorMatchTests
         Assert.That(await shown.Editor.UndoAsync(), Is.True);
         Assert.That((shown.Session is not null, shown.Session!.CanUndo, shown.History.UndoCount), Is.EqualTo((true, false, steps)));
 
+        // Done waits for what the last click changes.
         await shown.ClickAsync(0, s_wall);
-        await shown.ClickAsync(1, s_wall);
+        await shown.ClickAsync(1, s_wall, settle: false);
         HeadlessTestHelpers.Click(shown.Find<Button>("subjectPickDoneButton"), move: true);
         await shown.SettleAsync();
         shown.Capture("done");
@@ -90,8 +91,19 @@ public sealed class ColorMatchTests
             Assert.That(match.Gain.Value.R / match.Gain.Value.B, Is.EqualTo(1.75f / 0.62f).Within(8).Percent);
             Assert.That(shown.History.UndoCount, Is.EqualTo(steps + 1));
         });
-        shown.History.Undo();
-        Assert.That(shown.Effects.Children, Is.Empty);
+
+        // A match that is changed while another one goes on is the user's, so it stays and counts as a part of the picture.
+        await shown.StartFromMenuAsync();
+        match.Saturation.Value = 10;
+        shown.History.Commit("Saturation");
+        await shown.SettleAsync();
+        HeadlessTestHelpers.Click(shown.Find<Button>("subjectPickDoneButton"), move: true);
+        await shown.SettleAsync();
+        Assert.That(shown.Effects.Children, Has.Count.EqualTo(2).And.ItemAt(1).SameAs(match));
+        GradingColor rest = ((ColorGrading)shown.Effects.Children[0]).Gain.Value;
+        Assert.That(rest.R / rest.B, Is.EqualTo(1).Within(0.3), "The cast is gone already.");
+        while (shown.Effects.Children.Count > 0) shown.History.Undo();
+        Assert.That(shown.History.UndoCount, Is.EqualTo(steps));
     }
 
     [AvaloniaTest]
@@ -243,11 +255,11 @@ public sealed class ColorMatchTests
             Assert.That(Find<Border>("subjectPickBar").IsEffectivelyVisible, Is.True);
         }
 
-        public async Task ClickAsync(int side, Point place)
+        public async Task ClickAsync(int side, Point place, bool settle = true)
         {
             BitmapView picture = Picture(side);
             Press(picture.TranslatePoint(new Point(picture.Bounds.Width * place.X, picture.Bounds.Height * place.Y), Window)!.Value);
-            await SettleAsync();
+            if (settle) await SettleAsync();
         }
 
         public void Press(Point at)

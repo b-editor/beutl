@@ -52,8 +52,8 @@ internal sealed class ColorMatchSession : IDisposable
     private const double MinProgress = 0.01;
 
     private readonly ILogger _logger;
-    private readonly FilterEffectGroup _effects;
-    private readonly ColorGrading? _earlier;
+    private FilterEffectGroup _effects;
+    private ColorGrading? _earlier;
     private readonly SceneCompositor _compositor;
     private readonly List<(ColorMatchPoint Reference, ColorMatchPoint Target)> _pairs = [];
     private (bool IsReference, ColorMatchPoint Point)? _half;
@@ -206,7 +206,10 @@ internal sealed class ColorMatchSession : IDisposable
     {
         Reference.Time = ClampToElement(Reference.Element, Reference.Time);
         Target.Time = ClampToElement(Target.Element, Target.Time);
-        Update(Work.Reference | Work.Target | (_pairs.Count == 0 ? Work.Cast : Work.None));
+        // An earlier match that was changed is no longer one that this match replaces.
+        _effects = ColorMatchEdits.FindEffects(Target.Element) ?? _effects;
+        _earlier = ColorMatchEdits.FindEarlierMatch(_effects);
+        Update(Work.Reference | (_pairs.Count == 0 ? Work.Cast : Work.Points));
     }
 
     public void Apply(HistoryManager history) => ColorMatchEdits.Apply(Targets, Correction, history);
@@ -389,12 +392,13 @@ internal sealed class ColorMatchSession : IDisposable
     private Task<Ref<Bitmap>?> DrawAsync(ColorMatchSide side, MediaTime time, ColorGrading? correction)
     {
         PixelSize frameSize = Scene.FrameSize.Value;
+        (FilterEffectGroup effects, ColorGrading? earlier) = (_effects, _earlier);
         return RenderThread.Dispatcher.InvokeAsync(() =>
         {
             Drawable.Resource? resource = _compositor.EvaluateDrawable(
                 side.Element, side.Drawable, time,
-                correction is not null && _earlier is not null ? new HashSet<EngineObject> { _earlier } : null,
-                correction is null ? null : new LeadingFilterEffect(_effects, correction));
+                correction is not null && earlier is not null ? new HashSet<EngineObject> { earlier } : null,
+                correction is null ? null : new LeadingFilterEffect(effects, correction));
             return resource is null ? null : Draw(resource, frameSize);
         });
     }
