@@ -117,11 +117,13 @@ internal static class EasingItems
         }
     }
 
-    // A name registered through the library API wins, as in the list.
+    // A name registered through the library API wins, and that of a preset with the same values, as in the list.
     public static string GetName(Easing easing, LibraryService library)
     {
         Type type = EasingFamilies.IsLinear(easing) ? typeof(LinearEasing) : easing.GetType();
-        return FindTypeBasedItem(type, library)?.DisplayName ?? TypeDisplayHelpers.GetLocalizedName(type);
+        return EasingItem.Find(CreateEditorItems(type, library), easing)?.DisplayName
+            ?? FindTypeBasedItem(type, library)?.DisplayName
+            ?? TypeDisplayHelpers.GetLocalizedName(type);
     }
 
     // The item that offers a type as its constructor makes it.

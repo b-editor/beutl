@@ -167,9 +167,9 @@ internal sealed class KeyFrameEasings
             _picker = picker;
             picker.ValueChanged += OnPreviewed;
             picker.ValueConfirmed += OnConfirmed;
-            // An undo and an edit from somewhere else show, too.
+            // An undo and an edit from somewhere else show, too, also where they change the values of an easing that stays.
             foreach (IKeyFrame keyFrame in easings._keyFrames)
-                _subscriptions.Add(keyFrame.Easing.GetObservable().Skip(1).Subscribe(_ => Show()));
+                _subscriptions.Add(keyFrame.Easing.GetObservable().Select(ObserveValues).Switch().Skip(1).Subscribe(_ => Show()));
             Show();
         }
 
@@ -184,6 +184,10 @@ internal sealed class KeyFrameEasings
             _picker.StopDrag();
             EndPreview(keeps: true);
         }
+
+        private static IObservable<Easing> ObserveValues(Easing easing)
+            => Observable.FromEventPattern(handler => easing.Changed += handler, handler => easing.Changed -= handler)
+                .Select(_ => easing).StartWith(easing);
 
         private void Show()
         {

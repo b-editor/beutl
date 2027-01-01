@@ -9,8 +9,10 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Language;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
 using static Beutl.HeadlessUITests.EasingListHelper;
@@ -87,6 +89,75 @@ public class GraphEditorEasingTests
         HeadlessTestHelpers.Render(2);
         Assert.That(third.Easing.Value, Is.InstanceOf<BounceEaseOut>());
         Assert.That(ChosenKind(picker), Is.Null);
+    }
+
+    // An undo puts the handles of a spline back and leaves the spline in its place.
+    [AvaloniaTest]
+    public async Task The_list_follows_the_handles_that_an_undo_puts_back()
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        var third = new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(1.8) },
+            Value = { Value = 200 },
+            Easing = { Value = new SplineEasing(0.2f, 0.3f, 0.7f, 0.9f) },
+        };
+        graph.Animation.KeyFrames.Add(third);
+        var second = (SplineEasing)graph.Second.Easing.Value;
+        HistoryManager history = graph.Model.HistoryManager;
+        history.Commit("test setup");
+
+        // Alone, it goes straight again, which reads as linear.
+        second.X1 = 0.4f;
+        history.Commit("move a handle");
+        Select(graph, graph.Second);
+        EasingPicker picker = Open(graph, fromMenu: false);
+        Assert.That(ChosenKind(picker), Is.EqualTo(GraphicsStrings.SplineEasing));
+        history.Undo();
+        HeadlessTestHelpers.Render(2);
+        Assert.That(ChosenKind(picker), Is.EqualTo(GraphicsStrings.LinearEasing));
+        history.Redo();
+        HeadlessTestHelpers.Render(2);
+        Assert.That(ChosenKind(picker), Is.EqualTo(GraphicsStrings.SplineEasing));
+        graph.View.EasingList!.Hide();
+
+        // Two are alike again.
+        graph.Second.Easing.Value = third.Easing.Value.Copy();
+        history.Commit("test setup");
+        ((SplineEasing)third.Easing.Value).X1 = 0.4f;
+        history.Commit("move a handle");
+        Select(graph, graph.Second, third);
+        picker = Open(graph, fromMenu: false);
+        Assert.That(ChosenKind(picker), Is.Null);
+        history.Undo();
+        HeadlessTestHelpers.Render(2);
+        Assert.That(ChosenKind(picker), Is.EqualTo(GraphicsStrings.SplineEasing));
+        history.Redo();
+        HeadlessTestHelpers.Render(2);
+        Assert.That(ChosenKind(picker), Is.Null);
+    }
+
+    [AvaloniaTest]
+    public async Task A_preset_of_an_extension_is_marked_and_named_on_a_keyframe()
+    {
+        using var registration = TestShell.Library.RegisterItems(
+        [
+            new SingleTypeLibraryItem(
+                KnownLibraryItemFormats.Easing, typeof(SplineEasing), "Soft", null, "Beutl.Tests.Graph.Soft",
+                () => new SplineEasing(0.1f, 0f, 0.2f, 1f)),
+            new SingleTypeLibraryItem(
+                KnownLibraryItemFormats.Easing, typeof(SplineEasing), "Hard", null, "Beutl.Tests.Graph.Hard",
+                () => new SplineEasing(0.8f, 0f, 0.9f, 1f)),
+        ]);
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        Select(graph, graph.Second);
+        EasingPicker picker = Open(graph, fromMenu: false);
+        Click(Kinds(picker).Single(kind => ((EasingItem)kind.Tag!).DisplayName == "Hard"));
+        graph.View.EasingList!.Hide();
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(ListButton(graph).GetVisualDescendants().OfType<TextBlock>().Single().Text, Is.EqualTo("Hard"));
+        Assert.That(ChosenKind(Open(graph, fromMenu: false)), Is.EqualTo("Hard"));
     }
 
     [AvaloniaTest]

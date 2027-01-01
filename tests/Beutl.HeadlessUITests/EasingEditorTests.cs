@@ -207,6 +207,83 @@ public sealed class EasingEditorTests
         }
     }
 
+    // Only the values of an easing are stored, and not which preset it was chosen as.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_preset_is_marked_when_the_list_opens_again_also_after_the_project_does(bool opensProjectAgain)
+    {
+        using var registration = TestShell.Library.RegisterItems(
+        [
+            Preset("Soft", () => new SplineEasing(0.1f, 0f, 0.2f, 1f)),
+            Preset("Hard", () => new SplineEasing(0.8f, 0f, 0.9f, 1f)),
+            // This type cannot be made without values, so the list has nothing but its presets.
+            Preset("Half", () => new ScaledEasing(0.5f)),
+            Preset("Double", () => new ScaledEasing(2f)),
+            // Without values, this one equals what its type offers, which is not the preset.
+            Preset("My cubic", () => new CubicEaseOut()),
+        ]);
+        var holder = new EasingHolder();
+        var scope = new CurveEditorScope(holder, holder.Curve, height: 320);
+        try
+        {
+            EasingPicker picker = Show();
+            foreach (string name in new[] { "Hard", "Double", "Half", "Soft" })
+            {
+                ChooseKind(picker, name);
+                picker = OpenAgain();
+                Assert.That((ChosenKind(picker), scope.Editor.ShownItem!.DisplayName), Is.EqualTo((name, name)));
+            }
+
+            // The handles stay where the preset had them.
+            ChooseKind(picker, GraphicsStrings.SplineEasing);
+            picker = OpenAgain();
+            Assert.That(ChosenKind(picker), Is.EqualTo(opensProjectAgain ? "Soft" : GraphicsStrings.SplineEasing));
+
+            holder.Curve.Value = new CubicEaseOut();
+            picker = OpenAgain();
+            Assert.That(ChosenKind(picker), Is.EqualTo(GraphicsStrings.CubicEaseOut));
+
+            // One that no preset has made, as an edit by another program.
+            holder.Curve.Value = new ScaledEasing(3f);
+            picker = OpenAgain();
+            Assert.That(ChosenKind(picker), Is.Null);
+        }
+        finally
+        {
+            scope.Window.Close();
+            scope.Dispose();
+        }
+
+        EasingPicker Show()
+        {
+            scope.Window.Show();
+            HeadlessTestHelpers.Render(3);
+            return Open(scope.Editor);
+        }
+
+        EasingPicker OpenAgain()
+        {
+            EasingListHelper.Close(scope.Editor);
+            if (!opensProjectAgain) return Open(scope.Editor);
+
+            scope.Window.Close();
+            scope.Dispose();
+            holder = new EasingHolder { Curve = { Value = holder.Curve.Value.Copy() } };
+            scope = new CurveEditorScope(holder, holder.Curve, height: 320);
+            return Show();
+        }
+
+        static void ChooseKind(EasingPicker picker, string name)
+        {
+            Click(Kinds(picker).Single(kind => ((EasingItem)kind.Tag!).DisplayName == name));
+            HeadlessTestHelpers.Render();
+        }
+
+        static SingleTypeLibraryItem Preset<T>(string name, Func<T> create) where T : Easing
+            => new(KnownLibraryItemFormats.Easing, typeof(T), name, null, $"Beutl.Tests.Again.{name}", () => create());
+    }
+
     [AvaloniaTest]
     public void The_preset_list_shows_the_readable_localized_name()
     {
@@ -1634,6 +1711,17 @@ public sealed class EasingEditorTests
     public sealed class ParameterizedEasing(float scale) : Easing
     {
         public override float Ease(float progress) => progress * scale;
+    }
+
+    public sealed class ScaledEasing(float scale) : Easing
+    {
+        public override float Ease(float progress) => progress * scale;
+
+        public override Easing Copy() => new ScaledEasing(scale);
+
+        public override bool ValuesEqual(Easing? other) => other is ScaledEasing scaled && scaled.Scale == scale;
+
+        private float Scale => scale;
     }
 
     public sealed class DerivedSpline() : SplineEasing(0.25f, 0.1f, 0.25f, 1f);
