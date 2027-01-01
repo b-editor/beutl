@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.PropertyEditors;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -19,6 +20,7 @@ internal sealed class SecondsEditorViewModel(IPropertyAdapter<MediaTime> propert
         base.Accept(visitor);
         if (visitor is not NumberEditor<double> editor || IsDisposed) return;
 
+        DragSession.Connect(editor, this, EndPreview, CompleteElementRepair);
         editor.LargeChange = 0.1;
         editor.SmallChange = 0.01;
         editor.NumberFormat = "0.00##";
