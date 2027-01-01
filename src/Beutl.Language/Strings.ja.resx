@@ -1222,7 +1222,10 @@
     <value>スナップを切り替えます。ドラッグ中に Alt／Option を押している間はスナップしません。</value>
   </data>
   <data name="UseGlobalClock" xml:space="preserve">
-    <value>グローバル時計を使う</value>
+    <value>キーフレームをシーンの時刻に固定</value>
+  </data>
+  <data name="UseGlobalClock_Description" xml:space="preserve">
+    <value>キーフレームの時刻を、要素の先頭ではなくシーンの先頭から数えます。要素を移動しても、キーフレームの時刻は変わりません。</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Jsonを編集</value>
@@ -5287,6 +5290,15 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="Automatic" xml:space="preserve">
     <value>自動</value>
+  </data>
+  <data name="ThreadCount" xml:space="preserve">
+    <value>スレッド数</value>
+  </data>
+  <data name="ThreadCount_Description" xml:space="preserve">
+    <value>使用するCPUスレッド数の上限です。-1にすると自動で決まります。</value>
+  </data>
+  <data name="HardwareAcceleration" xml:space="preserve">
+    <value>ハードウェアアクセラレーション</value>
   </data>
   <data name="EncoderQuality" xml:space="preserve">
     <value>エンコード品質</value>

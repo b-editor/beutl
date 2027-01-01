@@ -183,7 +183,7 @@
     <value>为前景保留背景外部的区域。</value>
   </data>
   <data name="BlendMode_SrcOver" xml:space="preserve">
-    <value>前景覆盖</value>
+    <value>正常</value>
   </data>
   <data name="BlendMode_SrcOver_Description" xml:space="preserve">
     <value>将前景置于背景之上。</value>
@@ -900,7 +900,7 @@
     <value>数据</value>
   </data>
   <data name="HighContrast" xml:space="preserve">
-    <value>高对比度</value>
+    <value>对比度</value>
   </data>
   <data name="HighContrast_Contrast" xml:space="preserve">
     <value>对比度</value>
@@ -930,10 +930,10 @@
     <value>排除 Alpha 通道</value>
   </data>
   <data name="LayerEffect" xml:space="preserve">
-    <value>图层</value>
+    <value>合并图层</value>
   </data>
   <data name="Lighting" xml:space="preserve">
-    <value>光照</value>
+    <value>颜色相乘与相加</value>
   </data>
   <data name="Lighting_Add" xml:space="preserve">
     <value>相加</value>
@@ -942,7 +942,7 @@
     <value>相乘</value>
   </data>
   <data name="LumaColor" xml:space="preserve">
-    <value>亮度颜色</value>
+    <value>亮度转透明度</value>
   </data>
   <data name="LutEffect" xml:space="preserve">
     <value>LUT（立方体文件）</value>
@@ -1164,7 +1164,7 @@
     <value>倾斜 Y</value>
   </data>
   <data name="SourceBackdrop" xml:space="preserve">
-    <value>背景</value>
+    <value>调整图层</value>
   </data>
   <data name="SourceBackdrop_Clear" xml:space="preserve">
     <value>清除缓冲区</value>
@@ -1692,7 +1692,7 @@
     <value>阈值</value>
   </data>
   <data name="TransformEffect_BitmapInterpolationMode" xml:space="preserve">
-    <value>位图插值模式</value>
+    <value>质量</value>
   </data>
   <data name="TranslateTransform" xml:space="preserve">
     <value>平移</value>
@@ -2355,7 +2355,7 @@
     <value>对齐 Y</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>位图插值</value>
+    <value>质量</value>
   </data>
   <data name="BitmapInterpolationMode_Default" xml:space="preserve">
     <value>默认</value>
@@ -2521,9 +2521,6 @@
   </data>
   <data name="Position" xml:space="preserve">
     <value>位置</value>
-  </data>
-  <data name="Presenter" xml:space="preserve">
-    <value>呈现器</value>
   </data>
   <data name="Radius" xml:space="preserve">
     <value>半径</value>

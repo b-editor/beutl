@@ -45,7 +45,7 @@ public sealed class TransformEditorViewModel : GroupableEditorViewModel<Transfor
         new(KnownTransformType.Group, typeof(TransformGroup), () => new TransformGroup(),
             () => GraphicsStrings.Group, null),
         new(KnownTransformType.Presenter, typeof(TransformPresenter), () => new TransformPresenter(),
-            () => GraphicsStrings.Presenter, null),
+            () => Strings.Brush_Reference, null),
     ];
 
     internal static KnownTransform? Find(KnownTransformType type)

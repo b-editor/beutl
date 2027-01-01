@@ -284,7 +284,7 @@ public class PaletteCommandTests
         int templates = TestShell.Templates.FindByBaseType(typeof(Element)).Count();
         await RunAsync(timeline, Execution("timeline.saveAsTemplate", editor, new ScriptedInteraction().Input(options =>
         {
-            Assert.That(options.Validate!("a/b"), Is.EqualTo(MessageStrings.InvalidString));
+            Assert.That(options.Validate!("a/b"), Is.EqualTo(MessageStrings.UnusableName));
             return null;
         })));
         Assert.That(TestShell.Templates.FindByBaseType(typeof(Element)).Count(), Is.EqualTo(templates));

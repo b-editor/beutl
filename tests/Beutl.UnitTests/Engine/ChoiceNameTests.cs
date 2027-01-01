@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using Beutl.Engine;
 using Beutl.Graphics.Effects;
@@ -34,6 +35,19 @@ public sealed class ChoiceNameTests
             .Except([.. s_shownOtherwise, .. s_properNames])
             .Append(typeof(Beutl.Graphics.RelativeUnit))
             .OrderBy(type => type.Name);
+
+    // A page of the settings shows each of these properties, except those it is told to leave out.
+    [TestCase(typeof(Beutl.Extensions.FFmpeg.Decoding.FFmpegDecodingSettings))]
+    [TestCase(typeof(Beutl.Extensions.FFmpeg.Encoding.FFmpegEncodingSettings))]
+    public void Every_setting_of_a_built_in_extension_has_a_name_from_the_language_files(Type type)
+    {
+        PropertyInfo[] shown = [.. type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(property => property.PropertyType.IsAssignableTo(typeof(IProperty)))
+            .Where(property => property.GetCustomAttribute<BrowsableAttribute>()?.Browsable != false)];
+        Assert.That(shown, Is.Not.Empty);
+        Assert.That(shown.Where(property => property.GetCustomAttribute<DisplayAttribute>() is not { Name: not null, ResourceType: not null })
+            .Select(property => property.Name), Is.Empty);
+    }
 
     [TestCaseSource(nameof(Choices))]
     public void Every_value_has_a_name_from_the_language_files(Type type)

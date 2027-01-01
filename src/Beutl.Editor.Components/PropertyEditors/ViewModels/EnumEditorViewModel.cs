@@ -1,5 +1,7 @@
 ﻿using System.Collections.Concurrent;
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
+using System.Reflection;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.PropertyEditors;
 
@@ -8,7 +10,15 @@ namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 public class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
     where T : struct, Enum
 {
-    private static readonly T[] s_enumValues = Enum.GetValues<T>();
+    // The order of [Display], and that of the values where it gives none.
+    private static readonly FieldInfo[] s_fields =
+    [
+        .. Enum.GetNames<T>()
+            .Select(name => typeof(T).GetField(name)!)
+            .OrderBy(field => field.GetCustomAttribute<DisplayAttribute>()?.GetOrder() ?? int.MaxValue),
+    ];
+
+    private static readonly T[] s_enumValues = [.. s_fields.Select(field => (T)field.GetValue(null)!)];
     private static readonly ConcurrentDictionary<CultureInfo, EnumItem[]> s_enumItemsByCulture = [];
 
     protected override bool CanEditUnderExpression => true;
@@ -23,8 +33,7 @@ public class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
     // The values with their names in the language of the user.
     internal static EnumItem[] GetItems()
         => s_enumItemsByCulture.GetOrAdd(CultureInfo.CurrentUICulture, static _ =>
-            Enum.GetNames<T>()
-                .Select(name => typeof(T).GetField(name)!)
+            s_fields
                 .Zip(s_enumValues)
                 .Select(t => new EnumItem(
                     TypeDisplayHelpers.GetLocalizedName(t.First),

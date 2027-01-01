@@ -76,7 +76,7 @@ internal static class DocumentRenameHelpers
             return (null, false);
 
         if (!IsValidFileSystemName(name))
-            return (MessageStrings.InvalidString, false);
+            return (MessageStrings.UnusableName, false);
 
         if (string.Equals(name, currentName, StringComparison.Ordinal))
             return (null, false);
@@ -88,7 +88,7 @@ internal static class DocumentRenameHelpers
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
-            return (MessageStrings.InvalidString, false);
+            return (MessageStrings.UnusableName, false);
         }
 
         if (HasPathConflict(sourcePath, destination))

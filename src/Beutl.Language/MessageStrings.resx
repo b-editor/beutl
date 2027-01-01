@@ -55,16 +55,16 @@
 '{1}'</value>
   </data>
   <data name="CannotDisplayContext" xml:space="preserve">
-    <value>Cannot display this context.</value>
+    <value>This tab cannot be shown.</value>
   </data>
   <data name="ContextNotCreated" xml:space="preserve">
-    <value>Context not created.</value>
-  </data>
-  <data name="EditorContextAlreadyCreated" xml:space="preserve">
-    <value>The editor context has already been created.</value>
+    <value>The file could not be opened</value>
   </data>
   <data name="InvalidString" xml:space="preserve">
-    <value>Invalid string.</value>
+    <value>The value is not valid.</value>
+  </data>
+  <data name="UnusableName" xml:space="preserve">
+    <value>This name cannot be used.</value>
   </data>
   <data name="AnimationIsEnabled" xml:space="preserve">
     <value>Animation is enabled</value>
@@ -113,10 +113,10 @@ because the new name conflicts with an existing folder.</value>
     <value>Failed to load {0} packages.</value>
   </data>
   <data name="AudioPlaybackException" xml:space="preserve">
-    <value>An exception occurred during audio playback.</value>
+    <value>The sound could not be played.</value>
   </data>
   <data name="FrameDrawingException" xml:space="preserve">
-    <value>An exception occurred while drawing the frame.</value>
+    <value>The frame could not be drawn.</value>
   </data>
   <data name="PreviewWorkingScaleClamped" xml:space="preserve">
     <value>This frame is rendered at a lower working density in the preview than in export. It may look different when exported.</value>
@@ -237,7 +237,7 @@ This can take a while for a large project.</value>
 You can keep editing when this finishes.</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
-    <value>An exception occurred while saving the file.</value>
+    <value>The file could not be saved.</value>
   </data>
   <data name="CloseWithoutSaving_Title" xml:space="preserve">
     <value>Close without saving</value>
@@ -255,7 +255,7 @@ You can keep editing when this finishes.</value>
     <value>The default editor layout could not be opened. Some tool tabs may be missing — see the log for details.</value>
   </data>
   <data name="SvgPathParsingException" xml:space="preserve">
-    <value>An exception occurred while parsing the SVG path.</value>
+    <value>The SVG path could not be read.</value>
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Sign-in has become invalid. Please sign in again.</value>
@@ -488,28 +488,13 @@ Do you want to restart the application?</value>
     <value>Failed to copy animation</value>
   </data>
   <data name="InvalidKeyframeDataFormat" xml:space="preserve">
-    <value>Invalid keyframe data format.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
-    <value>Invalid keyframe data format. missing $type.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Invalid keyframe data format. $type is not KeyFrame.</value>
+    <value>The clipboard has no keyframes that can be pasted here.</value>
   </data>
   <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
-    <value>The property type of the pasted keyframe does not match. Only the easing is applied.</value>
-  </data>
-  <data name="InvalidJSON_MissingType" xml:space="preserve">
-    <value>Invalid JSON: missing $type</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
-    <value>Invalid JSON: $type is not a KeyFrameAnimation</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Invalid JSON: $type is not a KeyFrame</value>
+    <value>The copied keyframe has another kind of value, so only its easing was pasted.</value>
   </data>
   <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
-    <value>The property type of the pasted animation does not match. (Expected: {0}, Actual: {1})</value>
+    <value>The animation cannot be pasted here, because this property takes another kind of value.</value>
   </data>
   <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
     <value>A keyframe already exists at the paste position. The easing and value have been updated.</value>

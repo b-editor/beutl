@@ -79,14 +79,5 @@ public sealed class ToolTabContent : ContentControl
         return control;
     }
 
-    private static TextBlock CreateErrorContent()
-    {
-        return new TextBlock
-        {
-            Text = $"""
-                    Error:
-                        {MessageStrings.CannotDisplayContext}
-                    """
-        };
-    }
+    private static TextBlock CreateErrorContent() => new() { Text = MessageStrings.CannotDisplayContext };
 }

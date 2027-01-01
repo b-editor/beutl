@@ -33,7 +33,7 @@
     <value>Entrar pelo navegador</value>
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>Prioridade das extensões de editor</value>
+    <value>Editores que abrem os arquivos</value>
   </data>
   <data name="Higher" xml:space="preserve">
     <value>Maior</value>
@@ -81,7 +81,7 @@
     <value>Usar cor de destaque personalizada</value>
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>Usar menus de contexto nativos</value>
+    <value>Usar os menus do botão direito padrão do macOS</value>
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
     <value>Mostra os menus do botão direito como menus padrão do macOS.</value>
@@ -144,19 +144,19 @@
     <value>Pasta não encontrada.</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>Descarregar projetos inativos</value>
+    <value>Liberar da memória os projetos não usados</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>Descarrega um projeto aberto em segundo plano depois que nada é executado nele por um tempo, após salvar as edições dele. Selecioná-lo novamente o lê do arquivo.</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>Minutos até um projeto inativo ser descarregado</value>
+    <value>Minutos até um projeto não usado ser liberado</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>Por quanto tempo um projeto em segundo plano permanece carregado depois que sua última atividade termina.</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>Ativar bloqueio do ponteiro</value>
+    <value>Ocultar o cursor ao arrastar</value>
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Oculta o cursor durante operações de arrastar no editor de propriedades. (Somente Windows e macOS)</value>
@@ -177,10 +177,10 @@
     <value>Os arquivos de proxy são armazenados nesta pasta. As alterações entram em vigor após reiniciar.</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>Tamanho máximo do armazenamento</value>
+    <value>Limite do tamanho total</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>Os proxies usados há mais tempo são removidos quando o armazenamento excede este tamanho. As alterações entram em vigor após reiniciar.</value>
+    <value>Os proxies usados há mais tempo são removidos quando o total deles excede este tamanho. As alterações entram em vigor após reiniciar.</value>
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
     <value>Predefinição padrão</value>
@@ -1160,7 +1160,7 @@
     <value>Padrão ({0})</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>Tamanho da fonte (DIP)</value>
+    <value>Tamanho da fonte</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>Linhas de histórico de rolagem</value>

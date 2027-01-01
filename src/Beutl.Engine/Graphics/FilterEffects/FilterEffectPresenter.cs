@@ -5,7 +5,7 @@ using Beutl.Language;
 
 namespace Beutl.Graphics.Effects;
 
-[Display(Name = nameof(GraphicsStrings.Presenter), ResourceType = typeof(GraphicsStrings))]
+[Display(Name = nameof(Strings.Brush_Reference), ResourceType = typeof(Strings))]
 public sealed partial class FilterEffectPresenter : FilterEffect, IPresenter<FilterEffect>
 {
     public FilterEffectPresenter()
@@ -13,7 +13,7 @@ public sealed partial class FilterEffectPresenter : FilterEffect, IPresenter<Fil
         ScanProperties<FilterEffectPresenter>();
     }
 
-    [Display(Name = nameof(GraphicsStrings.Target), ResourceType = typeof(GraphicsStrings))]
+    [Display(Name = nameof(Strings.Brush_Reference), ResourceType = typeof(Strings))]
     public IExpressionProperty<FilterEffect?> Target { get; } = Property.CreateReference<FilterEffect?>();
 
     public partial class Resource

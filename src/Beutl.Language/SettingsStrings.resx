@@ -38,7 +38,7 @@
     <comment/>
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>Editor Extension Priority</value>
+    <value>Editors That Open Files</value>
     <comment/>
   </data>
   <data name="Higher" xml:space="preserve">
@@ -101,7 +101,7 @@
     <comment/>
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>Use native context menus</value>
+    <value>Use standard macOS right-click menus</value>
     <comment/>
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
@@ -178,19 +178,19 @@
     <value>Folder not found.</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>Unload idle projects</value>
+    <value>Release unused projects from memory</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>Unloads a project that is open in the background once nothing has run for it for a while, after saving its edits. Selecting it again reads it from its file.</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>Minutes before an idle project is unloaded</value>
+    <value>Minutes before an unused project is released</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>How long a project in the background stays loaded after its last activity ends.</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>Enable pointer lock</value>
+    <value>Hide the cursor while dragging</value>
     <comment/>
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
@@ -218,11 +218,11 @@
     <comment/>
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>Maximum store size</value>
+    <value>Total size limit</value>
     <comment/>
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>Least-recently-used proxies are removed when the store exceeds this size. Changes take effect after restart.</value>
+    <value>Least-recently-used proxies are removed when all of them together exceed this size. Changes take effect after restart.</value>
     <comment/>
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
@@ -1303,7 +1303,7 @@
     <value>Default ({0})</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>Font size (DIP)</value>
+    <value>Font size</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>Scrollback lines</value>

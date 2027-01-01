@@ -55,16 +55,16 @@
 «{1}»</value>
   </data>
   <data name="CannotDisplayContext" xml:space="preserve">
-    <value>Невозможно отобразить этот контекст.</value>
+    <value>Не удаётся показать эту вкладку.</value>
   </data>
   <data name="ContextNotCreated" xml:space="preserve">
-    <value>Контекст не создан.</value>
-  </data>
-  <data name="EditorContextAlreadyCreated" xml:space="preserve">
-    <value>Контекст редактора уже создан.</value>
+    <value>Не удалось открыть файл</value>
   </data>
   <data name="InvalidString" xml:space="preserve">
-    <value>Недопустимая строка.</value>
+    <value>Недопустимое значение.</value>
+  </data>
+  <data name="UnusableName" xml:space="preserve">
+    <value>Это имя нельзя использовать.</value>
   </data>
   <data name="AnimationIsEnabled" xml:space="preserve">
     <value>Анимация включена</value>
@@ -113,10 +113,10 @@
     <value>Не удалось загрузить пакеты: {0}.</value>
   </data>
   <data name="AudioPlaybackException" xml:space="preserve">
-    <value>Во время воспроизведения звука произошло исключение.</value>
+    <value>Не удалось воспроизвести звук.</value>
   </data>
   <data name="FrameDrawingException" xml:space="preserve">
-    <value>При отрисовке кадра произошло исключение.</value>
+    <value>Не удалось отрисовать кадр.</value>
   </data>
   <data name="PreviewWorkingScaleClamped" xml:space="preserve">
     <value>В предпросмотре этот кадр рендерится с меньшей рабочей плотностью, чем при экспорте. После экспорта он может выглядеть иначе.</value>
@@ -237,7 +237,7 @@
 По завершении можно продолжить редактирование.</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
-    <value>При сохранении файла произошло исключение.</value>
+    <value>Не удалось сохранить файл.</value>
   </data>
   <data name="CloseWithoutSaving_Title" xml:space="preserve">
     <value>Закрыть без сохранения</value>
@@ -255,7 +255,7 @@
     <value>Не удалось открыть раскладку редактора по умолчанию. Некоторых вкладок инструментов может не хватать — подробности в журнале.</value>
   </data>
   <data name="SvgPathParsingException" xml:space="preserve">
-    <value>При разборе контура SVG произошло исключение.</value>
+    <value>Не удалось прочитать контур SVG.</value>
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Вход стал недействительным. Войдите снова.</value>
@@ -488,28 +488,13 @@
     <value>Не удалось скопировать анимацию</value>
   </data>
   <data name="InvalidKeyframeDataFormat" xml:space="preserve">
-    <value>Недопустимый формат данных ключевого кадра.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
-    <value>Недопустимый формат данных ключевого кадра: отсутствует $type.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Недопустимый формат данных ключевого кадра: $type не является KeyFrame.</value>
+    <value>В буфере обмена нет ключевых кадров, которые можно сюда вставить.</value>
   </data>
   <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
-    <value>Тип свойства вставленного ключевого кадра не совпадает. Применена только плавность.</value>
-  </data>
-  <data name="InvalidJSON_MissingType" xml:space="preserve">
-    <value>Недопустимый JSON: отсутствует $type</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
-    <value>Недопустимый JSON: $type не является KeyFrameAnimation</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Недопустимый JSON: $type не является KeyFrame</value>
+    <value>У скопированного ключевого кадра значение другого вида, поэтому вставлена только его плавность.</value>
   </data>
   <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
-    <value>Тип свойства вставленной анимации не совпадает. (Ожидался: {0}, фактический: {1})</value>
+    <value>Анимацию нельзя вставить сюда, так как у этого свойства значения другого вида.</value>
   </data>
   <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
     <value>В позиции вставки уже есть ключевой кадр. Плавность и значение обновлены.</value>

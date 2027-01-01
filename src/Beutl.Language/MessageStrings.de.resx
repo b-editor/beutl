@@ -55,16 +55,16 @@
 „{1}“</value>
   </data>
   <data name="CannotDisplayContext" xml:space="preserve">
-    <value>Dieser Kontext kann nicht angezeigt werden.</value>
+    <value>Dieser Tab kann nicht angezeigt werden.</value>
   </data>
   <data name="ContextNotCreated" xml:space="preserve">
-    <value>Kontext nicht erstellt.</value>
-  </data>
-  <data name="EditorContextAlreadyCreated" xml:space="preserve">
-    <value>Der Editorkontext wurde bereits erstellt.</value>
+    <value>Die Datei konnte nicht geöffnet werden</value>
   </data>
   <data name="InvalidString" xml:space="preserve">
-    <value>Ungültige Zeichenfolge.</value>
+    <value>Der Wert ist ungültig.</value>
+  </data>
+  <data name="UnusableName" xml:space="preserve">
+    <value>Dieser Name kann nicht verwendet werden.</value>
   </data>
   <data name="AnimationIsEnabled" xml:space="preserve">
     <value>Animation ist aktiviert</value>
@@ -113,10 +113,10 @@ weil der neue Name mit einem vorhandenen Ordner kollidiert.</value>
     <value>{0} Pakete konnten nicht geladen werden.</value>
   </data>
   <data name="AudioPlaybackException" xml:space="preserve">
-    <value>Bei der Audiowiedergabe ist eine Ausnahme aufgetreten.</value>
+    <value>Der Ton konnte nicht wiedergegeben werden.</value>
   </data>
   <data name="FrameDrawingException" xml:space="preserve">
-    <value>Beim Zeichnen des Frames ist eine Ausnahme aufgetreten.</value>
+    <value>Der Frame konnte nicht gezeichnet werden.</value>
   </data>
   <data name="PreviewWorkingScaleClamped" xml:space="preserve">
     <value>Dieser Frame wird in der Vorschau mit einer niedrigeren Arbeitsdichte gerendert als beim Export. Beim Export kann er anders aussehen.</value>
@@ -237,7 +237,7 @@ Bei einem großen Projekt kann das eine Weile dauern.</value>
 Sie können weiterbearbeiten, sobald dies abgeschlossen ist.</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
-    <value>Beim Speichern der Datei ist eine Ausnahme aufgetreten.</value>
+    <value>Die Datei konnte nicht gespeichert werden.</value>
   </data>
   <data name="CloseWithoutSaving_Title" xml:space="preserve">
     <value>Ohne Speichern schließen</value>
@@ -255,7 +255,7 @@ Sie können weiterbearbeiten, sobald dies abgeschlossen ist.</value>
     <value>Das Standard-Editorlayout konnte nicht geöffnet werden. Möglicherweise fehlen einige Werkzeug-Tabs – Details finden Sie im Log.</value>
   </data>
   <data name="SvgPathParsingException" xml:space="preserve">
-    <value>Beim Parsen des SVG-Pfads ist eine Ausnahme aufgetreten.</value>
+    <value>Der SVG-Pfad konnte nicht gelesen werden.</value>
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Die Anmeldung ist ungültig geworden. Bitte melden Sie sich erneut an.</value>
@@ -488,28 +488,13 @@ Möchten Sie die Anwendung neu starten?</value>
     <value>Die Animation konnte nicht kopiert werden</value>
   </data>
   <data name="InvalidKeyframeDataFormat" xml:space="preserve">
-    <value>Ungültiges Keyframe-Datenformat.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
-    <value>Ungültiges Keyframe-Datenformat. $type fehlt.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Ungültiges Keyframe-Datenformat. $type ist nicht KeyFrame.</value>
+    <value>Die Zwischenablage enthält keine Keyframes, die hier eingefügt werden können.</value>
   </data>
   <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
-    <value>Der Eigenschaftstyp des eingefügten Keyframes stimmt nicht überein. Es wird nur das Easing angewendet.</value>
-  </data>
-  <data name="InvalidJSON_MissingType" xml:space="preserve">
-    <value>Ungültiges JSON: $type fehlt</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
-    <value>Ungültiges JSON: $type ist keine KeyFrameAnimation</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Ungültiges JSON: $type ist kein KeyFrame</value>
+    <value>Der kopierte Keyframe hat eine andere Art von Wert, daher wurde nur sein Easing eingefügt.</value>
   </data>
   <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
-    <value>Der Eigenschaftstyp der eingefügten Animation stimmt nicht überein. (Erwartet: {0}, Tatsächlich: {1})</value>
+    <value>Die Animation kann hier nicht eingefügt werden, weil diese Eigenschaft eine andere Art von Wert hat.</value>
   </data>
   <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
     <value>An der Einfügeposition existiert bereits ein Keyframe. Easing und Wert wurden aktualisiert.</value>

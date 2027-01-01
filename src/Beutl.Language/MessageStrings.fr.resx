@@ -55,16 +55,16 @@
 '{1}'</value>
   </data>
   <data name="CannotDisplayContext" xml:space="preserve">
-    <value>Impossible d'afficher ce contexte.</value>
+    <value>Cet onglet ne peut pas être affiché.</value>
   </data>
   <data name="ContextNotCreated" xml:space="preserve">
-    <value>Contexte non créé.</value>
-  </data>
-  <data name="EditorContextAlreadyCreated" xml:space="preserve">
-    <value>Le contexte de l'éditeur a déjà été créé.</value>
+    <value>Le fichier n'a pas pu être ouvert</value>
   </data>
   <data name="InvalidString" xml:space="preserve">
-    <value>Chaîne non valide.</value>
+    <value>La valeur n'est pas valide.</value>
+  </data>
+  <data name="UnusableName" xml:space="preserve">
+    <value>Ce nom ne peut pas être utilisé.</value>
   </data>
   <data name="AnimationIsEnabled" xml:space="preserve">
     <value>L'animation est activée</value>
@@ -113,10 +113,10 @@ car le nouveau nom entre en conflit avec un dossier existant.</value>
     <value>Échec du chargement de {0} paquets.</value>
   </data>
   <data name="AudioPlaybackException" xml:space="preserve">
-    <value>Une exception s'est produite pendant la lecture audio.</value>
+    <value>Le son n'a pas pu être lu.</value>
   </data>
   <data name="FrameDrawingException" xml:space="preserve">
-    <value>Une exception s'est produite pendant le dessin de l'image.</value>
+    <value>L'image n'a pas pu être dessinée.</value>
   </data>
   <data name="PreviewWorkingScaleClamped" xml:space="preserve">
     <value>Cette image est rendue dans l'aperçu avec une densité de travail inférieure à celle de l'exportation. Elle peut avoir un aspect différent une fois exportée.</value>
@@ -237,7 +237,7 @@ Cela peut prendre du temps pour un gros projet.</value>
 Vous pourrez continuer à modifier à la fin.</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
-    <value>Une exception s'est produite pendant l'enregistrement du fichier.</value>
+    <value>Le fichier n'a pas pu être enregistré.</value>
   </data>
   <data name="CloseWithoutSaving_Title" xml:space="preserve">
     <value>Fermer sans enregistrer</value>
@@ -255,7 +255,7 @@ Vous pourrez continuer à modifier à la fin.</value>
     <value>La disposition par défaut de l'éditeur n'a pas pu être ouverte. Certains onglets d'outils peuvent être absents — consultez le journal pour plus de détails.</value>
   </data>
   <data name="SvgPathParsingException" xml:space="preserve">
-    <value>Une exception s'est produite pendant l'analyse du tracé SVG.</value>
+    <value>Le tracé SVG n'a pas pu être lu.</value>
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>La connexion n'est plus valide. Veuillez vous reconnecter.</value>
@@ -488,28 +488,13 @@ Voulez-vous redémarrer l'application ?</value>
     <value>Échec de la copie de l'animation</value>
   </data>
   <data name="InvalidKeyframeDataFormat" xml:space="preserve">
-    <value>Format de données d'image clé non valide.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
-    <value>Format de données d'image clé non valide. $type est manquant.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Format de données d'image clé non valide. $type n'est pas KeyFrame.</value>
+    <value>Le presse-papiers ne contient pas d'images clés qui peuvent être collées ici.</value>
   </data>
   <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
-    <value>Le type de propriété de l'image clé collée ne correspond pas. Seule l'accélération est appliquée.</value>
-  </data>
-  <data name="InvalidJSON_MissingType" xml:space="preserve">
-    <value>JSON non valide : $type est manquant</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
-    <value>JSON non valide : $type n'est pas un KeyFrameAnimation</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>JSON non valide : $type n'est pas un KeyFrame</value>
+    <value>L'image clé copiée a un autre type de valeur ; seule son accélération a été collée.</value>
   </data>
   <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
-    <value>Le type de propriété de l'animation collée ne correspond pas. (Attendu : {0}, Réel : {1})</value>
+    <value>L'animation ne peut pas être collée ici, car cette propriété utilise un autre type de valeur.</value>
   </data>
   <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
     <value>Une image clé existe déjà à la position de collage. L'accélération et la valeur ont été mises à jour.</value>

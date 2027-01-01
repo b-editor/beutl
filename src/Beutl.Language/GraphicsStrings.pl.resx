@@ -183,7 +183,7 @@
     <value>Zachowuje dla pierwszego planu obszar poza tłem.</value>
   </data>
   <data name="BlendMode_SrcOver" xml:space="preserve">
-    <value>Pierwszy plan nad</value>
+    <value>Normalny</value>
   </data>
   <data name="BlendMode_SrcOver_Description" xml:space="preserve">
     <value>Umieszcza pierwszy plan nad tłem.</value>
@@ -900,7 +900,7 @@
     <value>Dane</value>
   </data>
   <data name="HighContrast" xml:space="preserve">
-    <value>Wysoki kontrast</value>
+    <value>Kontrast</value>
   </data>
   <data name="HighContrast_Contrast" xml:space="preserve">
     <value>Kontrast</value>
@@ -930,10 +930,10 @@
     <value>Wyklucz kanał alfa</value>
   </data>
   <data name="LayerEffect" xml:space="preserve">
-    <value>Warstwa</value>
+    <value>Scal warstwy</value>
   </data>
   <data name="Lighting" xml:space="preserve">
-    <value>Oświetlenie</value>
+    <value>Mnożenie i dodawanie koloru</value>
   </data>
   <data name="Lighting_Add" xml:space="preserve">
     <value>Dodawanie</value>
@@ -942,7 +942,7 @@
     <value>Mnożenie</value>
   </data>
   <data name="LumaColor" xml:space="preserve">
-    <value>Kolor luma</value>
+    <value>Luma na alfę</value>
   </data>
   <data name="LutEffect" xml:space="preserve">
     <value>LUT (plik Cube)</value>
@@ -1164,7 +1164,7 @@
     <value>Pochylenie Y</value>
   </data>
   <data name="SourceBackdrop" xml:space="preserve">
-    <value>Tło źródłowe</value>
+    <value>Warstwa dopasowania</value>
   </data>
   <data name="SourceBackdrop_Clear" xml:space="preserve">
     <value>Wyczyść bufor</value>
@@ -1692,7 +1692,7 @@
     <value>Próg</value>
   </data>
   <data name="TransformEffect_BitmapInterpolationMode" xml:space="preserve">
-    <value>Tryb interpolacji bitmapy</value>
+    <value>Jakość</value>
   </data>
   <data name="TranslateTransform" xml:space="preserve">
     <value>Przesunięcie</value>
@@ -2355,7 +2355,7 @@
     <value>Wyrównanie Y</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>Interpolacja bitmapy</value>
+    <value>Jakość</value>
   </data>
   <data name="BitmapInterpolationMode_Default" xml:space="preserve">
     <value>Domyślny</value>
@@ -2521,9 +2521,6 @@
   </data>
   <data name="Position" xml:space="preserve">
     <value>Położenie</value>
-  </data>
-  <data name="Presenter" xml:space="preserve">
-    <value>Prezenter</value>
   </data>
   <data name="Radius" xml:space="preserve">
     <value>Promień</value>

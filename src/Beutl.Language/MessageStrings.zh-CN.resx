@@ -55,16 +55,16 @@
 “{1}”</value>
   </data>
   <data name="CannotDisplayContext" xml:space="preserve">
-    <value>无法显示此上下文。</value>
+    <value>无法显示此标签页。</value>
   </data>
   <data name="ContextNotCreated" xml:space="preserve">
-    <value>上下文未创建。</value>
-  </data>
-  <data name="EditorContextAlreadyCreated" xml:space="preserve">
-    <value>编辑器上下文已创建。</value>
+    <value>无法打开文件</value>
   </data>
   <data name="InvalidString" xml:space="preserve">
-    <value>无效的字符串。</value>
+    <value>输入的值无效。</value>
+  </data>
+  <data name="UnusableName" xml:space="preserve">
+    <value>无法使用此名称。</value>
   </data>
   <data name="AnimationIsEnabled" xml:space="preserve">
     <value>动画已启用</value>
@@ -113,10 +113,10 @@
     <value>加载 {0} 个包失败。</value>
   </data>
   <data name="AudioPlaybackException" xml:space="preserve">
-    <value>音频播放期间发生异常。</value>
+    <value>无法播放声音。</value>
   </data>
   <data name="FrameDrawingException" xml:space="preserve">
-    <value>绘制帧时发生异常。</value>
+    <value>无法绘制帧。</value>
   </data>
   <data name="PreviewWorkingScaleClamped" xml:space="preserve">
     <value>此帧的预览以低于导出时的工作分辨率渲染。导出后的画面可能有所不同。</value>
@@ -237,7 +237,7 @@
 完成后即可继续编辑。</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
-    <value>保存文件时发生异常。</value>
+    <value>无法保存文件。</value>
   </data>
   <data name="CloseWithoutSaving_Title" xml:space="preserve">
     <value>不保存并关闭</value>
@@ -255,7 +255,7 @@
     <value>无法打开默认编辑器布局。某些工具选项卡可能缺失——有关详细信息，请参阅日志。</value>
   </data>
   <data name="SvgPathParsingException" xml:space="preserve">
-    <value>解析 SVG 路径时发生异常。</value>
+    <value>无法读取 SVG 路径。</value>
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>登录已失效。请重新登录。</value>
@@ -488,28 +488,13 @@
     <value>复制动画失败</value>
   </data>
   <data name="InvalidKeyframeDataFormat" xml:space="preserve">
-    <value>无效的关键帧数据格式。</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
-    <value>无效的关键帧数据格式。缺少 $type。</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>无效的关键帧数据格式。$type 不是 KeyFrame。</value>
+    <value>剪贴板中没有可粘贴到此处的关键帧。</value>
   </data>
   <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
-    <value>粘贴的关键帧的属性类型不匹配。仅应用了缓动。</value>
-  </data>
-  <data name="InvalidJSON_MissingType" xml:space="preserve">
-    <value>无效的 JSON：缺少 $type</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
-    <value>无效的 JSON：$type 不是 KeyFrameAnimation</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>无效的 JSON：$type 不是 KeyFrame</value>
+    <value>复制的关键帧的值种类不同，因此仅粘贴了其缓动。</value>
   </data>
   <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
-    <value>粘贴的动画的属性类型不匹配。（预期：{0}，实际：{1}）</value>
+    <value>此属性使用另一种值，因此无法将动画粘贴到此处。</value>
   </data>
   <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
     <value>粘贴位置已存在关键帧。缓动和值已更新。</value>

@@ -126,6 +126,35 @@ public sealed class MainMenuBuilderTests
     }
 
     [AvaloniaTest]
+    public async Task The_editors_are_in_View_only_while_there_is_a_choice()
+    {
+        await TestReset.ResetShellAsync();
+        MainViewModel viewModel = TestShell.MainViewModel;
+        var view = new MainView { DataContext = viewModel };
+        const int packageId = -4634;
+        try
+        {
+            HeadlessTestHelpers.Settle();
+            MenuItem editors = view.FindControl<Menu>("MenuBar")!.Items.OfType<MenuItem>()
+                .Single(item => Equals(item.Header, Strings.View)).Items.OfType<MenuItem>().Single(item => Equals(item.Header, Strings.Editors));
+            Assert.That(editors.IsVisible, Is.False);
+
+            viewModel.ExtensionProvider.AddExtensions(packageId, [new SampleEditorExtension()]);
+            HeadlessTestHelpers.Settle();
+            Assert.That(editors.IsVisible, Is.True);
+
+            viewModel.ExtensionProvider.RemoveExtensions(packageId);
+            HeadlessTestHelpers.Settle();
+            Assert.That(editors.IsVisible, Is.False);
+        }
+        finally
+        {
+            viewModel.ExtensionProvider.RemoveExtensions(packageId);
+            view.DataContext = null;
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Tool_windows_appear_directly_in_View_and_follow_registration_and_removal()
     {
         await TestReset.ResetShellAsync();
@@ -845,6 +874,30 @@ public sealed class MainMenuBuilderTests
         MainMenuBuilder.DialogGuardedCommand guarded => guarded.InnerCommand,
         _ => command
     };
+
+    private sealed class SampleEditorExtension : EditorExtension
+    {
+        public override string DisplayName => "Sample editor";
+
+        public override Avalonia.Platform.Storage.FilePickerFileType GetFilePickerFileType() => new(DisplayName);
+
+        public override FluentAvalonia.UI.Controls.FAIconSource? GetIcon() => null;
+
+        public override bool MatchFileExtension(string ext) => false;
+
+        public override bool TryCreateEditor(CoreObject obj, [NotNullWhen(true)] out Control? editor)
+        {
+            editor = null;
+            return false;
+        }
+
+        public override bool TryCreateContext(
+            CoreObject obj, IEditorContextServices services, [NotNullWhen(true)] out IEditorContext? context)
+        {
+            context = null;
+            return false;
+        }
+    }
 
     private sealed class SampleToolWindowExtension : ToolWindowExtension
     {

@@ -55,16 +55,16 @@
 '{1}'</value>
   </data>
   <data name="CannotDisplayContext" xml:space="preserve">
-    <value>이 컨텍스트를 표시할 수 없습니다.</value>
+    <value>이 탭을 표시할 수 없습니다.</value>
   </data>
   <data name="ContextNotCreated" xml:space="preserve">
-    <value>컨텍스트가 생성되지 않았습니다.</value>
-  </data>
-  <data name="EditorContextAlreadyCreated" xml:space="preserve">
-    <value>편집기 컨텍스트가 이미 생성되었습니다.</value>
+    <value>파일을 열지 못했습니다</value>
   </data>
   <data name="InvalidString" xml:space="preserve">
-    <value>잘못된 문자열입니다.</value>
+    <value>입력한 값이 올바르지 않습니다.</value>
+  </data>
+  <data name="UnusableName" xml:space="preserve">
+    <value>이 이름은 사용할 수 없습니다.</value>
   </data>
   <data name="AnimationIsEnabled" xml:space="preserve">
     <value>애니메이션이 활성화되었습니다</value>
@@ -113,10 +113,10 @@
     <value>{0}개 패키지를 로드하지 못했습니다.</value>
   </data>
   <data name="AudioPlaybackException" xml:space="preserve">
-    <value>오디오 재생 중 예외가 발생했습니다.</value>
+    <value>소리를 재생하지 못했습니다.</value>
   </data>
   <data name="FrameDrawingException" xml:space="preserve">
-    <value>프레임을 그리는 동안 예외가 발생했습니다.</value>
+    <value>프레임을 그리지 못했습니다.</value>
   </data>
   <data name="PreviewWorkingScaleClamped" xml:space="preserve">
     <value>이 프레임은 내보낼 때보다 낮은 작업 해상도로 미리 보기에 렌더링됩니다. 내보낸 결과의 모양이 다를 수 있습니다.</value>
@@ -237,7 +237,7 @@
 완료되면 계속 편집할 수 있습니다.</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
-    <value>파일을 저장하는 동안 예외가 발생했습니다.</value>
+    <value>파일을 저장하지 못했습니다.</value>
   </data>
   <data name="CloseWithoutSaving_Title" xml:space="preserve">
     <value>저장하지 않고 닫기</value>
@@ -255,7 +255,7 @@
     <value>기본 편집기 레이아웃을 열 수 없습니다. 일부 도구 탭이 없을 수 있습니다. 자세한 내용은 로그를 참조하세요.</value>
   </data>
   <data name="SvgPathParsingException" xml:space="preserve">
-    <value>SVG 경로를 구문 분석하는 동안 예외가 발생했습니다.</value>
+    <value>SVG 경로를 읽지 못했습니다.</value>
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>로그인이 유효하지 않게 되었습니다. 다시 로그인하세요.</value>
@@ -488,28 +488,13 @@
     <value>애니메이션을 복사하지 못했습니다</value>
   </data>
   <data name="InvalidKeyframeDataFormat" xml:space="preserve">
-    <value>잘못된 키프레임 데이터 형식입니다.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
-    <value>잘못된 키프레임 데이터 형식입니다. $type이(가) 없습니다.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>잘못된 키프레임 데이터 형식입니다. $type이(가) KeyFrame이 아닙니다.</value>
+    <value>클립보드에 여기에 붙여넣을 수 있는 키프레임이 없습니다.</value>
   </data>
   <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
-    <value>붙여넣은 키프레임의 속성 유형이 일치하지 않습니다. 이징만 적용되었습니다.</value>
-  </data>
-  <data name="InvalidJSON_MissingType" xml:space="preserve">
-    <value>잘못된 JSON: $type이(가) 없습니다</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
-    <value>잘못된 JSON: $type이(가) KeyFrameAnimation이 아닙니다</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>잘못된 JSON: $type이(가) KeyFrame이 아닙니다</value>
+    <value>값의 종류가 달라 이징만 붙여넣었습니다.</value>
   </data>
   <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
-    <value>붙여넣은 애니메이션의 속성 유형이 일치하지 않습니다. (예상: {0}, 실제: {1})</value>
+    <value>값의 종류가 달라 애니메이션을 여기에 붙여넣을 수 없습니다.</value>
   </data>
   <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
     <value>붙여넣기 위치에 키프레임이 이미 있습니다. 이징과 값이 업데이트되었습니다.</value>

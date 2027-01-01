@@ -183,7 +183,7 @@
     <value>Giữ lại phần lớp trên nằm ngoài nền.</value>
   </data>
   <data name="BlendMode_SrcOver" xml:space="preserve">
-    <value>Lớp trên phủ lên</value>
+    <value>Bình thường</value>
   </data>
   <data name="BlendMode_SrcOver_Description" xml:space="preserve">
     <value>Đặt lớp trên phủ lên nền.</value>
@@ -900,7 +900,7 @@
     <value>Dữ liệu</value>
   </data>
   <data name="HighContrast" xml:space="preserve">
-    <value>Tương phản cao</value>
+    <value>Độ tương phản</value>
   </data>
   <data name="HighContrast_Contrast" xml:space="preserve">
     <value>Độ tương phản</value>
@@ -930,10 +930,10 @@
     <value>Loại trừ kênh alpha</value>
   </data>
   <data name="LayerEffect" xml:space="preserve">
-    <value>Lớp</value>
+    <value>Gộp lớp</value>
   </data>
   <data name="Lighting" xml:space="preserve">
-    <value>Chiếu sáng</value>
+    <value>Nhân và cộng màu</value>
   </data>
   <data name="Lighting_Add" xml:space="preserve">
     <value>Cộng</value>
@@ -942,7 +942,7 @@
     <value>Nhân</value>
   </data>
   <data name="LumaColor" xml:space="preserve">
-    <value>Màu theo luma</value>
+    <value>Luma thành alpha</value>
   </data>
   <data name="LutEffect" xml:space="preserve">
     <value>LUT (tệp Cube)</value>
@@ -1164,7 +1164,7 @@
     <value>Nghiêng Y</value>
   </data>
   <data name="SourceBackdrop" xml:space="preserve">
-    <value>Backdrop</value>
+    <value>Lớp điều chỉnh</value>
   </data>
   <data name="SourceBackdrop_Clear" xml:space="preserve">
     <value>Xóa bộ đệm</value>
@@ -1692,7 +1692,7 @@
     <value>Ngưỡng</value>
   </data>
   <data name="TransformEffect_BitmapInterpolationMode" xml:space="preserve">
-    <value>Chế độ nội suy bitmap</value>
+    <value>Chất lượng</value>
   </data>
   <data name="TranslateTransform" xml:space="preserve">
     <value>Dịch chuyển</value>
@@ -2355,7 +2355,7 @@
     <value>Căn chỉnh Y</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>Nội suy bitmap</value>
+    <value>Chất lượng</value>
   </data>
   <data name="BitmapInterpolationMode_Default" xml:space="preserve">
     <value>Mặc định</value>
@@ -2521,9 +2521,6 @@
   </data>
   <data name="Position" xml:space="preserve">
     <value>Vị trí</value>
-  </data>
-  <data name="Presenter" xml:space="preserve">
-    <value>Presenter</value>
   </data>
   <data name="Radius" xml:space="preserve">
     <value>Bán kính</value>

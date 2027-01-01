@@ -31,13 +31,8 @@ public sealed class EditorHostView : ContentControl
 
         control ??= new TextBlock()
         {
-            Text = $"""
-                       Error:
-                           {string.Format(MessageStrings.FailedToOpenFileWithExtension, ExtensionGuard.DisplayName(viewModel.Extension), viewModel.Object.Uri)}
-
-                       Message:
-                           {MessageStrings.EditorContextAlreadyCreated}
-                    """
+            Text = string.Format(MessageStrings.FailedToOpenFileWithExtension, ExtensionGuard.DisplayName(viewModel.Extension), viewModel.Object.Uri),
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap
         };
 
         Content = control;

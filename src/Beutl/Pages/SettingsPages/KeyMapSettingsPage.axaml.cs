@@ -115,7 +115,7 @@ public sealed partial class KeyMapFlyout : FAPickerFlyoutBase
         };
         var textBox = new TextBox();
         textBox.Bind(TextBox.TextProperty, this.GetObservable(GestureProperty)
-            .Select(i => i?.ToString() ?? SettingsStrings.Keymap_Unassigned));
+            .Select(i => i?.ToString("p", null) ?? SettingsStrings.Keymap_Unassigned));
         textBox.IsReadOnly = true;
         var deleteButton = new Button
         {

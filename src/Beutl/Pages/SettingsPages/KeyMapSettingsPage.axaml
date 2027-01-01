@@ -79,7 +79,7 @@
                                                                     KeyDown="OnButtonKeyDown"
                                                                     Theme="{StaticResource TransparentButton}">
                                                                 <TextBlock Classes="shortcut"
-                                                                           Text="{Binding KeyGesture.Value, TargetNullValue={x:Static lang:SettingsStrings.Keymap_Unassigned}}" />
+                                                                           Text="{Binding KeyGesture.Value, StringFormat='{}{0:p}', TargetNullValue={x:Static lang:SettingsStrings.Keymap_Unassigned}}" />
                                                             </Button>
                                                             <Button x:Name="ResetShortcutButton"
                                                                     AutomationProperties.Name="{x:Static lang:SettingsStrings.Keymap_Reset}"

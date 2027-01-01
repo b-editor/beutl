@@ -70,7 +70,7 @@ public sealed partial class LibraryTabExtension
     private static IEnumerable<ContextCommandPickItem<LibraryElementItem>> EnumerateEngineObjects(
         IEnumerable<LibraryItem> items, string? group)
     {
-        foreach (LibraryItem item in items)
+        foreach (LibraryItem item in items.Where(LibraryElementCategories.IsOffered))
         {
             switch (item)
             {

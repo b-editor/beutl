@@ -33,7 +33,7 @@
     <value>Zaloguj się przez przeglądarkę</value>
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>Priorytet rozszerzeń edytora</value>
+    <value>Edytory otwierające pliki</value>
   </data>
   <data name="Higher" xml:space="preserve">
     <value>Wyższy</value>
@@ -81,7 +81,7 @@
     <value>Użyj niestandardowego koloru akcentu</value>
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>Używaj natywnych menu kontekstowych</value>
+    <value>Używaj standardowych menu prawego przycisku macOS</value>
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
     <value>Wyświetla menu prawego przycisku myszy jako standardowe menu macOS.</value>
@@ -144,19 +144,19 @@
     <value>Nie znaleziono folderu.</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>Wyładowuj bezczynne projekty</value>
+    <value>Zwalniaj nieużywane projekty z pamięci</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>Wyładowuje projekt otwarty w tle, gdy przez pewien czas nic się dla niego nie działo, po zapisaniu jego edycji. Ponowne zaznaczenie wczytuje go z pliku.</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>Minuty do wyładowania bezczynnego projektu</value>
+    <value>Minuty do zwolnienia nieużywanego projektu</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>Jak długo projekt w tle pozostaje wczytany po zakończeniu jego ostatniej aktywności.</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>Włącz blokadę wskaźnika</value>
+    <value>Ukrywaj kursor podczas przeciągania</value>
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Ukrywa kursor podczas przeciągania w edytorze właściwości. (Tylko Windows i macOS)</value>
@@ -177,10 +177,10 @@
     <value>Pliki proxy są przechowywane w tym folderze. Zmiany zaczynają działać po ponownym uruchomieniu.</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>Maksymalny rozmiar magazynu</value>
+    <value>Limit łącznego rozmiaru</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>Najdawniej używane proxy są usuwane, gdy magazyn przekroczy ten rozmiar. Zmiany zaczynają działać po ponownym uruchomieniu.</value>
+    <value>Najdawniej używane proxy są usuwane, gdy wszystkie razem przekroczą ten rozmiar. Zmiany zaczynają działać po ponownym uruchomieniu.</value>
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
     <value>Ustawienie domyślne</value>
@@ -1160,7 +1160,7 @@
     <value>Domyślna ({0})</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>Rozmiar czcionki (DIP)</value>
+    <value>Rozmiar czcionki</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>Wiersze historii przewijania</value>

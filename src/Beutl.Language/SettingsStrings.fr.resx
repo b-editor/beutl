@@ -33,7 +33,7 @@
     <value>Se connecter via le navigateur</value>
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>Priorité des extensions d'éditeur</value>
+    <value>Éditeurs qui ouvrent les fichiers</value>
   </data>
   <data name="Higher" xml:space="preserve">
     <value>Plus haute</value>
@@ -81,7 +81,7 @@
     <value>Utiliser une couleur d'accentuation personnalisée</value>
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>Utiliser les menus contextuels natifs</value>
+    <value>Utiliser les menus du clic droit standard de macOS</value>
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
     <value>Affiche les menus du clic droit comme des menus macOS standard.</value>
@@ -144,19 +144,19 @@
     <value>Dossier introuvable.</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>Décharger les projets inactifs</value>
+    <value>Libérer de la mémoire les projets inutilisés</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>Décharge un projet ouvert en arrière-plan lorsque plus rien ne s'exécute pour lui depuis un moment, après avoir enregistré ses modifications. Le sélectionner à nouveau le relit depuis son fichier.</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>Minutes avant le déchargement d'un projet inactif</value>
+    <value>Minutes avant la libération d'un projet inutilisé</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>Combien de temps un projet en arrière-plan reste chargé après la fin de sa dernière activité.</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>Activer le verrouillage du pointeur</value>
+    <value>Masquer le curseur pendant le glissement</value>
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Masque le curseur pendant les glissements dans l'éditeur de propriétés. (Windows et macOS uniquement)</value>
@@ -177,10 +177,10 @@
     <value>Les fichiers proxy sont stockés dans ce dossier. Les modifications prennent effet après le redémarrage.</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>Taille maximale du stockage</value>
+    <value>Limite de la taille totale</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>Les proxys les moins récemment utilisés sont supprimés lorsque le stockage dépasse cette taille. Les modifications prennent effet après le redémarrage.</value>
+    <value>Les proxys les moins récemment utilisés sont supprimés lorsque leur total dépasse cette taille. Les modifications prennent effet après le redémarrage.</value>
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
     <value>Préréglage par défaut</value>
@@ -1160,7 +1160,7 @@
     <value>Par défaut ({0})</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>Taille de police (DIP)</value>
+    <value>Taille de police</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>Lignes d'historique de défilement</value>

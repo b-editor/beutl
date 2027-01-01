@@ -141,21 +141,19 @@ internal static class KeyFrameClipboardCommands
                 break;
             case KeyFrameAnimationPasteOutcome.InvalidJson:
                 logger.LogError("Invalid JSON");
-                notifications.ShowError(Strings.GraphEditor, MessageStrings.InvalidJson);
+                notifications.ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
                 break;
             case KeyFrameAnimationPasteOutcome.MissingType:
                 logger.LogError("Invalid JSON: missing $type");
-                notifications.ShowError(Strings.GraphEditor, MessageStrings.InvalidJSON_MissingType);
+                notifications.ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
                 break;
             case KeyFrameAnimationPasteOutcome.TypeIsNotKeyFrameAnimation:
                 logger.LogError("Invalid JSON: $type is not a KeyFrameAnimation");
-                notifications.ShowError(Strings.GraphEditor, MessageStrings.InvalidJSON_TypeIsNotKeyFrameAnimation);
+                notifications.ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
                 break;
             case KeyFrameAnimationPasteOutcome.GenericTypeMismatch:
                 logger.LogError("The property type of the pasted animation does not match.");
-                notifications.ShowError(
-                    Strings.GraphEditor,
-                    string.Format(MessageStrings.AnimationPropertyTypeMismatch, animation.ValueType.Name, "?"));
+                notifications.ShowWarning(Strings.Paste, MessageStrings.AnimationPropertyTypeMismatch);
                 break;
             case KeyFrameAnimationPasteOutcome.UnexpectedError:
                 notifications.ShowError(Strings.GraphEditor, MessageStrings.FailedToPasteKeyframe);
@@ -180,15 +178,15 @@ internal static class KeyFrameClipboardCommands
                 break;
             case KeyFramePasteOutcome.InvalidJson:
                 logger.LogError("Invalid JSON");
-                notifications.ShowError(Strings.GraphEditor, MessageStrings.InvalidJson);
+                notifications.ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
                 break;
             case KeyFramePasteOutcome.MissingType:
                 logger.LogError("Invalid JSON: missing $type");
-                notifications.ShowError(Strings.GraphEditor, MessageStrings.InvalidJSON_MissingType);
+                notifications.ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
                 break;
             case KeyFramePasteOutcome.TypeIsNotKeyFrame:
                 logger.LogError("Invalid JSON: $type is not a KeyFrame");
-                notifications.ShowError(Strings.GraphEditor, MessageStrings.InvalidJSON_TypeIsNotKeyFrame);
+                notifications.ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
                 break;
             case KeyFramePasteOutcome.UnexpectedError:
                 notifications.ShowError(Strings.GraphEditor, MessageStrings.FailedToPasteKeyframe);

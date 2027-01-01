@@ -22,7 +22,7 @@ public class LibraryElementCategoriesTests
     public void TearDown() => _library.Dispose();
 
     [Test]
-    public void Every_built_in_object_has_a_category_and_nothing_is_left_over()
+    public void Every_built_in_object_but_the_portal_has_a_category_and_nothing_is_left_over()
     {
         LibraryRegistrar.RegisterAll(_library);
 
@@ -36,7 +36,7 @@ public class LibraryElementCategoriesTests
                 GraphicsStrings.LibraryGroup3D, Strings.Library_GroupsAndReferences,
             }));
             Assert.That(categories.SelectMany(category => category.Items).Select(LibraryElementCategories.FindType),
-                Is.EquivalentTo(_library.GetTypesFromFormat(KnownLibraryItemFormats.EngineObject)));
+                Is.EquivalentTo(_library.GetTypesFromFormat(KnownLibraryItemFormats.EngineObject).Except([typeof(Beutl.ProjectSystem.PortalObject)])));
         });
     }
 

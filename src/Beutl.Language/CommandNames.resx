@@ -189,7 +189,7 @@
     <value>Paste Animation</value>
   </data>
   <data name="ChangeUseGlobalClock" xml:space="preserve">
-    <value>Change Use Global Clock</value>
+    <value>Change Time Base of Keyframes</value>
   </data>
   <data name="DeleteAnimation" xml:space="preserve">
     <value>Delete Animation</value>

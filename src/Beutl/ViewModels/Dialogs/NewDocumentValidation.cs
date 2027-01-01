@@ -13,7 +13,7 @@ internal static class NewDocumentValidation
     // What is wrong with the name itself. Whether a folder has it already is asked of the disk apart.
     public static string? ValidateName(string? name)
         => string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) > -1
-            ? MessageStrings.InvalidString
+            ? MessageStrings.UnusableName
             : null;
 
     public static string? ValidateSize(PixelSize size)

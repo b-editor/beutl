@@ -55,16 +55,16 @@
 '{1}'</value>
   </data>
   <data name="CannotDisplayContext" xml:space="preserve">
-    <value>Không thể hiển thị ngữ cảnh này.</value>
+    <value>Không thể hiển thị tab này.</value>
   </data>
   <data name="ContextNotCreated" xml:space="preserve">
-    <value>Ngữ cảnh chưa được tạo.</value>
-  </data>
-  <data name="EditorContextAlreadyCreated" xml:space="preserve">
-    <value>Ngữ cảnh trình chỉnh sửa đã được tạo.</value>
+    <value>Không mở được tệp</value>
   </data>
   <data name="InvalidString" xml:space="preserve">
-    <value>Chuỗi không hợp lệ.</value>
+    <value>Giá trị không hợp lệ.</value>
+  </data>
+  <data name="UnusableName" xml:space="preserve">
+    <value>Không thể dùng tên này.</value>
   </data>
   <data name="AnimationIsEnabled" xml:space="preserve">
     <value>Hoạt ảnh đang bật</value>
@@ -113,10 +113,10 @@ vì tên mới trùng với một thư mục có sẵn.</value>
     <value>Không thể tải {0} gói.</value>
   </data>
   <data name="AudioPlaybackException" xml:space="preserve">
-    <value>Đã xảy ra ngoại lệ khi phát âm thanh.</value>
+    <value>Không phát được âm thanh.</value>
   </data>
   <data name="FrameDrawingException" xml:space="preserve">
-    <value>Đã xảy ra ngoại lệ khi vẽ khung hình.</value>
+    <value>Không vẽ được khung hình.</value>
   </data>
   <data name="PreviewWorkingScaleClamped" xml:space="preserve">
     <value>Khung hình này được kết xuất ở mật độ làm việc thấp hơn trong bản xem trước so với khi xuất. Khi xuất, nó có thể trông khác.</value>
@@ -237,7 +237,7 @@ Việc này có thể mất một lúc với dự án lớn.</value>
 Bạn có thể tiếp tục chỉnh sửa khi việc này hoàn tất.</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
-    <value>Đã xảy ra ngoại lệ khi lưu tệp.</value>
+    <value>Không lưu được tệp.</value>
   </data>
   <data name="CloseWithoutSaving_Title" xml:space="preserve">
     <value>Đóng mà không lưu</value>
@@ -255,7 +255,7 @@ Bạn có thể tiếp tục chỉnh sửa khi việc này hoàn tất.</value>
     <value>Không thể mở bố cục trình chỉnh sửa mặc định. Một số tab công cụ có thể bị thiếu — xem nhật ký để biết chi tiết.</value>
   </data>
   <data name="SvgPathParsingException" xml:space="preserve">
-    <value>Đã xảy ra ngoại lệ khi phân tích đường dẫn SVG.</value>
+    <value>Không đọc được đường dẫn SVG.</value>
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.</value>
@@ -488,28 +488,13 @@ Bạn có muốn khởi động lại ứng dụng không?</value>
     <value>Không thể sao chép hoạt ảnh</value>
   </data>
   <data name="InvalidKeyframeDataFormat" xml:space="preserve">
-    <value>Định dạng dữ liệu khung hình chính không hợp lệ.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
-    <value>Định dạng dữ liệu khung hình chính không hợp lệ. Thiếu $type.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Định dạng dữ liệu khung hình chính không hợp lệ. $type không phải KeyFrame.</value>
+    <value>Bảng tạm không có khung hình chính nào có thể dán vào đây.</value>
   </data>
   <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
-    <value>Kiểu thuộc tính của khung hình chính đã dán không khớp. Chỉ áp dụng easing.</value>
-  </data>
-  <data name="InvalidJSON_MissingType" xml:space="preserve">
-    <value>JSON không hợp lệ: thiếu $type</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
-    <value>JSON không hợp lệ: $type không phải KeyFrameAnimation</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>JSON không hợp lệ: $type không phải KeyFrame</value>
+    <value>Khung hình chính đã sao chép có loại giá trị khác nên chỉ dán easing của nó.</value>
   </data>
   <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
-    <value>Kiểu thuộc tính của hoạt ảnh đã dán không khớp. (Mong đợi: {0}, Thực tế: {1})</value>
+    <value>Không thể dán hoạt ảnh vào đây vì thuộc tính này dùng loại giá trị khác.</value>
   </data>
   <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
     <value>Đã có khung hình chính tại vị trí dán. Easing và giá trị đã được cập nhật.</value>

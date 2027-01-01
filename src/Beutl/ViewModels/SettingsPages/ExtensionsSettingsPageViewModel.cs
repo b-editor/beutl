@@ -2,6 +2,7 @@
 using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Controls.Navigation;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Media.Decoding;
 using Beutl.Services;
 using DynamicData;
@@ -73,7 +74,7 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
         ICoreReadOnlyList<Extension> allExtension = extensionProvider.AllExtensions;
         var comparer = SortExpressionComparer<Extension>.Ascending(i => i.Name);
         allExtension.ToObservableChangeSet<ICoreReadOnlyList<Extension>, Extension>()
-            .Filter(v => v.Settings != null)
+            .Filter(v => v.Settings is { } settings && CoreObjectPropertyEditorBuilder.CreateSettingsAdapters(settings).Count > 0)
             .Sort(comparer)
             .Bind(out ReadOnlyObservableCollection<Extension>? extensions)
             .Subscribe()

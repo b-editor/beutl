@@ -33,7 +33,7 @@
     <value>Tarayıcı üzerinden oturum aç</value>
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>Düzenleyici eklentisi önceliği</value>
+    <value>Dosyaları açan düzenleyiciler</value>
   </data>
   <data name="Higher" xml:space="preserve">
     <value>Daha yüksek</value>
@@ -81,7 +81,7 @@
     <value>Özel vurgu rengi kullan</value>
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>Yerel bağlam menülerini kullan</value>
+    <value>Standart macOS sağ tık menülerini kullan</value>
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
     <value>Sağ tık menülerini standart macOS menüleri olarak gösterir.</value>
@@ -144,19 +144,19 @@
     <value>Klasör bulunamadı.</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>Boştaki projeleri boşalt</value>
+    <value>Kullanılmayan projeleri bellekten çıkar</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>Arka planda açık olan bir projeyi, bir süre boyunca onun için hiçbir şey çalışmadığında, düzenlemelerini kaydettikten sonra boşaltır. Yeniden seçildiğinde dosyasından okunur.</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>Boştaki bir projenin boşaltılmasına kadar geçen dakika</value>
+    <value>Kullanılmayan bir projenin bellekten çıkarılmasına kadar geçen dakika</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>Arka plandaki bir projenin son etkinliği bittikten sonra ne kadar süre yüklü kalacağı.</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>İşaretçi kilidini etkinleştir</value>
+    <value>Sürüklerken imleci gizle</value>
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Özellik düzenleyicideki sürükleme işlemleri sırasında imleci gizler. (Yalnızca Windows ve macOS)</value>
@@ -177,10 +177,10 @@
     <value>Proxy dosyaları bu klasörde saklanır. Değişiklikler yeniden başlatmadan sonra geçerli olur.</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>En büyük depo boyutu</value>
+    <value>Toplam boyut sınırı</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>Depo bu boyutu aştığında en az kullanılan proxy'ler kaldırılır. Değişiklikler yeniden başlatmadan sonra geçerli olur.</value>
+    <value>Proxy'lerin toplamı bu boyutu aştığında en az kullanılanlar kaldırılır. Değişiklikler yeniden başlatmadan sonra geçerli olur.</value>
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
     <value>Varsayılan ön ayar</value>
@@ -1160,7 +1160,7 @@
     <value>Varsayılan ({0})</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>Yazı tipi boyutu (DIP)</value>
+    <value>Yazı tipi boyutu</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>Geri kaydırma satırları</value>

@@ -219,6 +219,7 @@
                                                    Command="{Binding ToggleUseGlobalClock}"
                                                    IsEnabled="{Binding CanEdit.Value}"
                                                    Text="{x:Static lang:Strings.UseGlobalClock}"
+                                                   ToolTip.Tip="{x:Static lang:Strings.UseGlobalClock_Description}"
                                                    IsChecked="{Binding UseGlobalClock.Value, Mode=OneWay}" />
                     </ui:FAMenuFlyout>
                 </Panel.ContextFlyout>

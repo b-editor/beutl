@@ -38,7 +38,7 @@
     <comment />
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>편집기 확장 우선 순위</value>
+    <value>파일을 여는 편집기의 우선 순위</value>
     <comment />
   </data>
   <data name="Higher" xml:space="preserve">
@@ -101,7 +101,7 @@
     <comment />
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>네이티브 컨텍스트 메뉴 사용</value>
+    <value>macOS 기본 오른쪽 클릭 메뉴 사용</value>
     <comment />
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
@@ -178,19 +178,19 @@
     <value>폴더를 찾을 수 없습니다.</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>유휴 프로젝트 언로드</value>
+    <value>사용하지 않는 프로젝트를 메모리에서 해제</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>백그라운드에서 열려 있는 프로젝트에서 한동안 아무 작업도 실행되지 않으면 편집 내용을 저장한 뒤 메모리에서 해제합니다. 다시 선택하면 파일에서 읽어 옵니다.</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>유휴 프로젝트를 언로드하기까지의 시간(분)</value>
+    <value>사용하지 않는 프로젝트를 해제하기까지의 시간(분)</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>백그라운드 프로젝트가 마지막 작업이 끝난 뒤 로드된 상태로 유지되는 시간입니다.</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>포인터 잠금 사용</value>
+    <value>끄는 동안 커서 숨기기</value>
     <comment />
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
@@ -218,11 +218,11 @@
     <comment />
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>최대 저장 크기</value>
+    <value>전체 크기 한도</value>
     <comment />
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>저장소가 이 크기를 초과하면 가장 오래 사용하지 않은 프록시가 제거됩니다. 변경 사항은 다시 시작 후 적용됩니다.</value>
+    <value>프록시의 합계가 이 크기를 초과하면 가장 오래 사용하지 않은 것부터 제거됩니다. 변경 사항은 다시 시작 후 적용됩니다.</value>
     <comment />
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
@@ -1299,7 +1299,7 @@
     <value>기본값 ({0})</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>글꼴 크기(DIP)</value>
+    <value>글꼴 크기</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>스크롤 기록 줄 수</value>

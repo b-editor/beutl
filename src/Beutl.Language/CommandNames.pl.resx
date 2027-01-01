@@ -189,7 +189,7 @@
     <value>Wklej animację</value>
   </data>
   <data name="ChangeUseGlobalClock" xml:space="preserve">
-    <value>Zmień użycie zegara globalnego</value>
+    <value>Zmień podstawę czasu klatek kluczowych</value>
   </data>
   <data name="DeleteAnimation" xml:space="preserve">
     <value>Usuń animację</value>

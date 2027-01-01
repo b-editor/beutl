@@ -55,16 +55,16 @@
 '{1}'</value>
   </data>
   <data name="CannotDisplayContext" xml:space="preserve">
-    <value>Não é possível exibir este contexto.</value>
+    <value>Esta aba não pode ser exibida.</value>
   </data>
   <data name="ContextNotCreated" xml:space="preserve">
-    <value>Contexto não criado.</value>
-  </data>
-  <data name="EditorContextAlreadyCreated" xml:space="preserve">
-    <value>O contexto do editor já foi criado.</value>
+    <value>Não foi possível abrir o arquivo</value>
   </data>
   <data name="InvalidString" xml:space="preserve">
-    <value>Texto inválido.</value>
+    <value>O valor não é válido.</value>
+  </data>
+  <data name="UnusableName" xml:space="preserve">
+    <value>Este nome não pode ser usado.</value>
   </data>
   <data name="AnimationIsEnabled" xml:space="preserve">
     <value>A animação está ativada</value>
@@ -113,10 +113,10 @@ porque o novo nome entra em conflito com uma pasta existente.</value>
     <value>Falha ao carregar {0} pacotes.</value>
   </data>
   <data name="AudioPlaybackException" xml:space="preserve">
-    <value>Ocorreu uma exceção durante a reprodução de áudio.</value>
+    <value>Não foi possível reproduzir o som.</value>
   </data>
   <data name="FrameDrawingException" xml:space="preserve">
-    <value>Ocorreu uma exceção ao desenhar o quadro.</value>
+    <value>Não foi possível desenhar o quadro.</value>
   </data>
   <data name="PreviewWorkingScaleClamped" xml:space="preserve">
     <value>Este quadro é renderizado na pré-visualização com uma densidade de trabalho menor que na exportação. Ele pode ficar diferente quando exportado.</value>
@@ -237,7 +237,7 @@ Isso pode demorar em um projeto grande.</value>
 Você pode continuar editando quando isso terminar.</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
-    <value>Ocorreu uma exceção ao salvar o arquivo.</value>
+    <value>Não foi possível salvar o arquivo.</value>
   </data>
   <data name="CloseWithoutSaving_Title" xml:space="preserve">
     <value>Fechar sem salvar</value>
@@ -255,7 +255,7 @@ Você pode continuar editando quando isso terminar.</value>
     <value>Não foi possível abrir o layout padrão do editor. Algumas abas de ferramentas podem estar ausentes; consulte o log para mais detalhes.</value>
   </data>
   <data name="SvgPathParsingException" xml:space="preserve">
-    <value>Ocorreu uma exceção ao analisar o caminho SVG.</value>
+    <value>Não foi possível ler o caminho SVG.</value>
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>O login se tornou inválido. Entre novamente.</value>
@@ -488,28 +488,13 @@ Deseja reiniciar o aplicativo?</value>
     <value>Falha ao copiar a animação</value>
   </data>
   <data name="InvalidKeyframeDataFormat" xml:space="preserve">
-    <value>Formato de dados de quadro-chave inválido.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
-    <value>Formato de dados de quadro-chave inválido. $type ausente.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Formato de dados de quadro-chave inválido. $type não é KeyFrame.</value>
+    <value>A área de transferência não tem quadros-chave que possam ser colados aqui.</value>
   </data>
   <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
-    <value>O tipo de propriedade do quadro-chave colado não corresponde. Apenas a suavização foi aplicada.</value>
-  </data>
-  <data name="InvalidJSON_MissingType" xml:space="preserve">
-    <value>JSON inválido: $type ausente</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
-    <value>JSON inválido: $type não é um KeyFrameAnimation</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>JSON inválido: $type não é um KeyFrame</value>
+    <value>O quadro-chave copiado tem outro tipo de valor, então só a suavização dele foi colada.</value>
   </data>
   <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
-    <value>O tipo de propriedade da animação colada não corresponde. (Esperado: {0}, Real: {1})</value>
+    <value>A animação não pode ser colada aqui, porque esta propriedade usa outro tipo de valor.</value>
   </data>
   <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
     <value>Já existe um quadro-chave na posição de colagem. A suavização e o valor foram atualizados.</value>

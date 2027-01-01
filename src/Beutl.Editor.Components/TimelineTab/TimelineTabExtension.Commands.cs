@@ -429,7 +429,7 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
     {
         if (CommandPaletteInput.Required(value) is { } error) return error;
 
-        return ObjectTemplateService.IsValidTemplateName(value.Trim()) ? null : MessageStrings.InvalidString;
+        return ObjectTemplateService.IsValidTemplateName(value.Trim()) ? null : MessageStrings.UnusableName;
     }
 
     private static bool TryGetSelectedElement(

@@ -43,6 +43,21 @@ public sealed class KeyMapSettingsTests
     }
 
     [AvaloniaTest]
+    public void Keys_are_written_as_the_menus_write_them()
+    {
+        var manager = TestShell.MainViewModel.ContextCommandManager;
+        using var model = CreateModel(manager);
+        var page = new KeyMapSettingsPage { DataContext = model };
+        using var host = Show(page);
+        page.FindControl<TextBox>("ShortcutSearchBox")!.Text = "timeline.nudgeLeftFrame";
+        HeadlessTestHelpers.Render();
+
+        Button button = page.GetVisualDescendants().OfType<Button>().Single(item => item is { IsEffectivelyVisible: true, Name: "AssignShortcutButton" });
+        Assert.That(((KeyMapSettingsItem)button.DataContext!).KeyGesture.Value, Is.EqualTo(new KeyGesture(Key.OemComma)));
+        Assert.That(button.GetVisualDescendants().OfType<TextBlock>().Single().Text, Is.EqualTo(","));
+    }
+
+    [AvaloniaTest]
     public void Searching_by_command_or_gesture_shows_matching_rows()
     {
         var manager = CreateKeymap();
