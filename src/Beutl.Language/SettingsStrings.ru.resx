@@ -380,6 +380,12 @@
   <data name="SelectedGpu_Description" xml:space="preserve">
     <value>Выберите GPU для рендеринга. Изменения вступят в силу после перезапуска.</value>
   </data>
+  <data name="VideoDecoding" xml:space="preserve">
+    <value>Декодирование видео</value>
+  </data>
+  <data name="VideoEncoding" xml:space="preserve">
+    <value>Кодирование видео</value>
+  </data>
   <data name="SelectedGpu_Auto" xml:space="preserve">
     <value>Авто</value>
   </data>

@@ -5303,7 +5303,7 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>스레드 수</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>동영상이나 소리 하나마다 사용할 CPU 스레드 수의 상한입니다. -1로 하면 자동으로 정해집니다.</value>
+    <value>동영상이나 소리 하나마다 사용할 CPU 스레드 수의 상한입니다.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>하드웨어 가속</value>

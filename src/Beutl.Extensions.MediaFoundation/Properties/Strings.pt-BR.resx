@@ -43,18 +43,6 @@
   <data name="DecodingName" xml:space="preserve">
     <value>Decodificação do Media Foundation</value>
   </data>
-  <data name="SeekThresholdInVideoStream" xml:space="preserve">
-    <value>Limite de busca no fluxo de vídeo</value>
-  </data>
-  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
-    <value>Se forem lidos quadros mais distantes que esse número de quadros, é feita uma busca.</value>
-  </data>
-  <data name="MaxVideoBufferSize" xml:space="preserve">
-    <value>Número de quadros em cache</value>
-  </data>
-  <data name="Cache" xml:space="preserve">
-    <value>Cache</value>
-  </data>
   <data name="EncodingName" xml:space="preserve">
     <value>Codificação do Media Foundation</value>
   </data>

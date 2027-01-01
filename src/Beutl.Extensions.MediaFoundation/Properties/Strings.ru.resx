@@ -43,18 +43,6 @@
   <data name="DecodingName" xml:space="preserve">
     <value>Декодирование Media Foundation</value>
   </data>
-  <data name="SeekThresholdInVideoStream" xml:space="preserve">
-    <value>Порог перемотки в видеопотоке</value>
-  </data>
-  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
-    <value>Если читаются кадры дальше этого числа кадров, выполняется перемотка.</value>
-  </data>
-  <data name="MaxVideoBufferSize" xml:space="preserve">
-    <value>Число кадров в кэше</value>
-  </data>
-  <data name="Cache" xml:space="preserve">
-    <value>Кэш</value>
-  </data>
   <data name="EncodingName" xml:space="preserve">
     <value>Кодирование Media Foundation</value>
   </data>

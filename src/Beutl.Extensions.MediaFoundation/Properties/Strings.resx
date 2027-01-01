@@ -100,18 +100,6 @@
   <data name="DecodingName" xml:space="preserve">
     <value>Media Foundation Decoding</value>
   </data>
-  <data name="SeekThresholdInVideoStream" xml:space="preserve">
-    <value>Seek threshold in video stream</value>
-  </data>
-  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
-    <value>If frames farther than this number of frames are read, seek is performed.</value>
-  </data>
-  <data name="MaxVideoBufferSize" xml:space="preserve">
-    <value>Number of frames to cache</value>
-  </data>
-  <data name="Cache" xml:space="preserve">
-    <value>Cache</value>
-  </data>
   <data name="EncodingName" xml:space="preserve">
     <value>Media Foundation Encoding</value>
   </data>

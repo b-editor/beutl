@@ -100,18 +100,6 @@
   <data name="DecodingName" xml:space="preserve">
     <value>Media Foundation デコーディング</value>
   </data>
-  <data name="SeekThresholdInVideoStream" xml:space="preserve">
-    <value>動画ストリームでのシーク閾値</value>
-  </data>
-  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
-    <value>このフレーム数より遠いフレームが読み込まれる場合、シークします。</value>
-  </data>
-  <data name="MaxVideoBufferSize" xml:space="preserve">
-    <value>キャッシュするフレーム数</value>
-  </data>
-  <data name="Cache" xml:space="preserve">
-    <value>キャッシュ</value>
-  </data>
   <data name="EncodingName" xml:space="preserve">
     <value>Media Foundation エンコーディング</value>
   </data>

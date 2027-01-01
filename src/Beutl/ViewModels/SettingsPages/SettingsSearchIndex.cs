@@ -171,6 +171,33 @@ internal static class SettingsSearchIndex
         [
             .. Section(SettingsStrings.Graphics,
                 new SettingsSearchRow(SettingsStrings.SelectedGpu, SettingsStrings.SelectedGpu_Description)),
+            .. Section(SettingsStrings.VideoDecoding,
+                new(Strings.HardwareAcceleration)
+                {
+                    ThisEnvironmentOnly = true,
+                    IsShown = settings => settings.Performance.Video?.ShowsDecoding.Value == true,
+                },
+                new(Strings.ThreadCount, Strings.ThreadCount_Description)
+                {
+                    ThisEnvironmentOnly = true,
+                    IsShown = settings => settings.Performance.Video?.ShowsDecoding.Value == true,
+                },
+                new(SettingsStrings.DecoderPriority)
+                {
+                    ThisEnvironmentOnly = true,
+                    Opens = settings => settings.Performance.DecoderPriority,
+                }),
+            .. Section(SettingsStrings.VideoEncoding,
+                new(Strings.HardwareAcceleration)
+                {
+                    ThisEnvironmentOnly = true,
+                    IsShown = settings => settings.Performance.Video?.ShowsEncoding.Value == true,
+                },
+                new(Strings.ThreadCount, Strings.ThreadCount_Description)
+                {
+                    ThisEnvironmentOnly = true,
+                    IsShown = settings => settings.Performance.Video?.ShowsEncoding.Value == true,
+                }),
             .. Section(Strings.FrameCache,
                 new(Strings.RenderSkippedParts, Strings.RenderSkippedParts_Description),
                 new(SettingsStrings.EnableFrameCache),
@@ -231,12 +258,11 @@ internal static class SettingsSearchIndex
                 ThisEnvironmentOnly = true,
                 Opens = settings => settings.ExtensionsPage.EditorPriority,
             },
-            new(SettingsStrings.DecoderPriority)
+            new(SettingsStrings.ExtensionsSettings)
             {
                 ThisEnvironmentOnly = true,
-                Opens = settings => settings.ExtensionsPage.DecoderPriority,
+                IsShown = settings => settings.ExtensionsPage.Extensions.Count > 0,
             },
-            new(SettingsStrings.ExtensionsSettings) { ThisEnvironmentOnly = true },
         ]),
         new(typeof(AiAgentSettingsPageViewModel),
         [

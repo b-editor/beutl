@@ -239,7 +239,7 @@ public sealed partial class SettingsDialog : FAAppWindow
             () => Strings.Extensions, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.PuzzlePiece },
             settings => settings.ExtensionsPage),
         new(typeof(EditorExtensionPriorityPage), typeof(EditorExtensionPriorityPageViewModel), 8),
-        new(typeof(DecoderPriorityPage), typeof(DecoderPriorityPageViewModel), 8),
+        new(typeof(DecoderPriorityPage), typeof(DecoderPriorityPageViewModel), 4),
         new(typeof(AnExtensionSettingsPage), typeof(AnExtensionSettingsPageViewModel), 8),
         new SettingsPaneEntry(typeof(ComponentsSettingsPage), typeof(ComponentsSettingsPageViewModel), 9,
             () => ComponentStrings.Title, () => new FluentIconSource { Icon = FluentIcons.Common.Icon.AppsAddIn },

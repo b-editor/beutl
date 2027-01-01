@@ -380,6 +380,12 @@
   <data name="SelectedGpu_Description" xml:space="preserve">
     <value>Selecione a GPU usada na renderização. As alterações entram em vigor após reiniciar.</value>
   </data>
+  <data name="VideoDecoding" xml:space="preserve">
+    <value>Decodificação de vídeo</value>
+  </data>
+  <data name="VideoEncoding" xml:space="preserve">
+    <value>Codificação de vídeo</value>
+  </data>
   <data name="SelectedGpu_Auto" xml:space="preserve">
     <value>Auto</value>
   </data>

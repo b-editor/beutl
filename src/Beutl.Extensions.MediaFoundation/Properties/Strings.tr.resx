@@ -43,18 +43,6 @@
   <data name="DecodingName" xml:space="preserve">
     <value>Media Foundation kod çözme</value>
   </data>
-  <data name="SeekThresholdInVideoStream" xml:space="preserve">
-    <value>Video akışında arama eşiği</value>
-  </data>
-  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
-    <value>Bu kare sayısından daha uzaktaki kareler okunursa arama yapılır.</value>
-  </data>
-  <data name="MaxVideoBufferSize" xml:space="preserve">
-    <value>Önbelleğe alınacak kare sayısı</value>
-  </data>
-  <data name="Cache" xml:space="preserve">
-    <value>Önbellek</value>
-  </data>
   <data name="EncodingName" xml:space="preserve">
     <value>Media Foundation kodlama</value>
   </data>

@@ -452,6 +452,12 @@
     <value>Select the GPU to use for rendering. Changes will take effect after restart.</value>
     <comment/>
   </data>
+  <data name="VideoDecoding" xml:space="preserve">
+    <value>Video decoding</value>
+  </data>
+  <data name="VideoEncoding" xml:space="preserve">
+    <value>Video encoding</value>
+  </data>
   <data name="SelectedGpu_Auto" xml:space="preserve">
     <value>Auto</value>
     <comment/>

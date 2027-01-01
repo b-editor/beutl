@@ -5303,7 +5303,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>线程数</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>每个视频或音频使用的 CPU 线程数上限。设为 -1 时自动选择。</value>
+    <value>每个视频或音频使用的 CPU 线程数上限。</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>硬件加速</value>

@@ -3,7 +3,6 @@ using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Controls.Navigation;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
-using Beutl.Media.Decoding;
 using Beutl.Services;
 using DynamicData;
 using DynamicData.Binding;
@@ -17,10 +16,8 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
     private readonly CompositeDisposable _disposables = [];
     private readonly ExtensionProvider _extensionProvider;
     private EditorExtensionPriorityPageViewModel? _editorPriority;
-    private DecoderPriorityPageViewModel? _decoderPriority;
 
     private readonly GlobalConfiguration _configuration;
-    private readonly DecoderRegistry _decoders;
     // Removes the development builds of this PC. Null for another environment's settings, which shows none.
     private readonly DevelopmentExtensionReloader? _developmentBuilds;
     private readonly INotificationService? _notifications;
@@ -35,7 +32,6 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
         ExtensionProvider extensionProvider, IServiceProvider services, GlobalConfiguration configuration,
         DevelopmentExtensionReloader? developmentBuilds = null)
     {
-        _decoders = services.GetRequiredService<DecoderRegistry>();
         _configuration = configuration;
         _extensionProvider = extensionProvider;
         _developmentBuilds = developmentBuilds;
@@ -48,16 +44,6 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
                 await nav.NavigateAsync(
                     x => x is not null,
                     () => EditorPriority);
-            })
-            .DisposeWith(_disposables);
-
-        NavigateToDecoderPriority = new AsyncReactiveCommand()
-            .WithSubscribe(async () =>
-            {
-                INavigationProvider nav = await GetNavigation();
-                await nav.NavigateAsync(
-                    x => x is not null,
-                    () => DecoderPriority);
             })
             .DisposeWith(_disposables);
 
@@ -74,7 +60,7 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
         ICoreReadOnlyList<Extension> allExtension = extensionProvider.AllExtensions;
         var comparer = SortExpressionComparer<Extension>.Ascending(i => i.Name);
         allExtension.ToObservableChangeSet<ICoreReadOnlyList<Extension>, Extension>()
-            .Filter(v => v.Settings is { } settings && CoreObjectPropertyEditorBuilder.CreateSettingsAdapters(settings).Count > 0)
+            .Filter(v => !VideoSettingsViewModel.HasSettingsOf(v) && v.Settings is { } settings && CoreObjectPropertyEditorBuilder.CreateSettingsAdapters(settings).Count > 0)
             .Sort(comparer)
             .Bind(out ReadOnlyObservableCollection<Extension>? extensions)
             .Subscribe()
@@ -89,13 +75,9 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
 
     public EditorExtensionPriorityPageViewModel EditorPriority => _editorPriority ??= new(_extensionProvider, _configuration.ExtensionConfig);
 
-    public DecoderPriorityPageViewModel DecoderPriority => _decoderPriority ??= new(_configuration.ExtensionConfig, _decoders);
-
     public IProperty<ExtensionUpdateMode> ExtensionUpdates => _configuration.UpdateConfig.ExtensionUpdates;
 
     public AsyncReactiveCommand NavigateToEditorPriority { get; }
-
-    public AsyncReactiveCommand NavigateToDecoderPriority { get; }
 
     public AsyncReactiveCommand<Extension> NavigateToExtensionSettings { get; }
 
@@ -138,7 +120,6 @@ public sealed class ExtensionsSettingsPageViewModel : PageContext, IDisposable
     public void Dispose()
     {
         _editorPriority?.Dispose();
-        _decoderPriority?.Dispose();
         _disposables.Dispose();
         DevelopmentExtensionReloader.BuildsChanged -= RefreshDevelopmentBuilds;
         HasDevelopmentBuilds.Dispose();

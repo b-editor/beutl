@@ -43,6 +43,12 @@ public sealed partial class PerformanceSettingsPage : UserControl
             await files.DeleteAsync();
     }
 
+    private void OnThreadCountLostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ComboBox { Tag: CodecSettingsViewModel codec })
+            codec.ShowThreadCount();
+    }
+
     private void OnProxyStoreMaxTotalGiBKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter)

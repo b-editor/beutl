@@ -5302,7 +5302,7 @@ indirilen medya burada görünür.</value>
     <value>İş parçacıkları</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>Her video veya ses için kullanılan en fazla CPU iş parçacığı. -1 olduğunda sayı otomatik seçilir.</value>
+    <value>Her video veya ses için kullanılan en fazla CPU iş parçacığı.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Donanım hızlandırma</value>

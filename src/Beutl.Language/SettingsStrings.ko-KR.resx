@@ -452,6 +452,12 @@
     <value>렌더링에 사용할 GPU를 선택하세요. 변경 사항은 다시 시작 후 적용됩니다.</value>
     <comment />
   </data>
+  <data name="VideoDecoding" xml:space="preserve">
+    <value>동영상 불러오기</value>
+  </data>
+  <data name="VideoEncoding" xml:space="preserve">
+    <value>동영상 내보내기</value>
+  </data>
   <data name="SelectedGpu_Auto" xml:space="preserve">
     <value>자동</value>
     <comment />
