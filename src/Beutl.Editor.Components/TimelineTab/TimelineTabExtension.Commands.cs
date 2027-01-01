@@ -18,6 +18,7 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
 {
     internal const string ToggleGroupCommandId = "timeline.toggleGroup";
     internal const string PasteSettingsCommandId = "timeline.pasteSettings";
+    internal const string RenameCommandId = "timeline.rename";
 
     public override IEnumerable<ContextCommandDefinition> ContextCommands =>
     [
@@ -26,8 +27,8 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
         Command(PasteSettingsCommandId, Strings.PasteSettings, Strings.PasteSettings_Description,
             [new("Ctrl+Alt+V"), new("Cmd+Alt+V", OSPlatform.OSX)], timeline => timeline.PasteSettingsAgainAsync(), HasSelection),
         // From their gestures, Rename and Split also run on the focused clip.
-        new ContextCommandDefinition<ElementViewModel>("timeline.rename", Strings.Rename, Strings.Rename_Description,
-            [new("F2"), new("Enter", OSPlatform.OSX)])
+        new ContextCommandDefinition<ElementViewModel>(RenameCommandId, Strings.Rename, Strings.Rename_Description,
+            [new("F2"), new("Enter", OSPlatform.OSX), new("F2", OSPlatform.OSX)])
         {
             Scope = ContextCommandScope.Extension,
             CanExecute = execution => TryGetSelectedElement(execution.EditorContext, out Scene? scene, out Element? element)

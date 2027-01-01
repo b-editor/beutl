@@ -1025,6 +1025,46 @@ public class EditorHostFallbackTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task F2_renames_the_selected_entry()
+    {
+        await TestReset.ResetShellAsync();
+        string file = CreateProjectFiles("rename", 1)[0];
+        var asked = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ProjectDiskRename rename = TestShell.MainViewModel.ProjectDiskRename;
+        rename.PromptNewNameAsync = target =>
+        {
+            asked.TrySetResult(target.ProjectFile);
+            return Task.FromResult<string?>(null);
+        };
+
+        using var recent = new RecentProjectsScope(RecentProjectsLayout.List, file);
+        var view = new EditorHostFallback { DataContext = TestShell.MainViewModel };
+        var host = new MainView { DataContext = TestShell.MainViewModel, Content = view };
+        var window = new Window { Width = 1200, Height = 720 };
+        try
+        {
+            window.Show();
+            window.Content = host;
+            HeadlessTestHelpers.Render();
+            ListBox list = RecentList(view);
+            list.SelectedIndex = 0;
+            HeadlessTestHelpers.Render();
+
+            list.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F2 });
+
+            Assert.That(await asked.Task.WaitAsync(TestLimits.Hang), Is.EqualTo(file));
+        }
+        finally
+        {
+            rename.PromptNewNameAsync = null;
+            window.Close();
+            host.DataContext = null;
+            HeadlessTestHelpers.Settle();
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     private static async Task WaitForOpeningToEndAsync(EditorHostFallback view)
     {
         await TestLimits.UntilAsync(() => view.OpeningFile == null);
