@@ -18,6 +18,8 @@ internal sealed class FrameStore : IDisposable
 {
     internal const string StateFileName = "state.json";
     private const string Extension = ".frame";
+    // Of a file that is not complete.
+    private const string TemporaryExtension = ".tmp";
     // "BTLF"
     private const uint Magic = 0x464C5442;
     private const byte FormatVersion = 1;
@@ -40,6 +42,8 @@ internal sealed class FrameStore : IDisposable
     private long _total;
     private long _pendingBytes;
     private bool _hasReportedFailure;
+    // Told by the worker, as a disk can take long to answer.
+    private volatile bool _hasFreeSpace;
     private volatile bool _isDisposed;
 
     // getFreeBytes tells how much room the disk of a folder has.
@@ -98,14 +102,16 @@ internal sealed class FrameStore : IDisposable
     // Whether frames of so many bytes fit once those that were used less recently have gone.
     public bool HasRoomFor(long bytes)
     {
-        string root;
         lock (_lock)
         {
             if (_isDisposed || bytes > _limit) return false;
-            root = _root;
         }
 
-        return HasFreeSpace(root);
+        if (_hasFreeSpace) return true;
+
+        // For the next time.
+        Post(() => HasFreeSpace(CurrentRoot()));
+        return false;
     }
 
     // Takes a reference of its own. Returns before the frame is written, and from then on it can be read.
@@ -125,8 +131,11 @@ internal sealed class FrameStore : IDisposable
 
         Interlocked.Add(ref _pendingBytes, payload.DataLength);
         StoredFrameName written = name;
-        if (!Post(() => WriteFile(folder, written, entry))) Forget(folder, written, entry);
-        return true;
+        if (Post(() => WriteFile(folder, written, entry))) return true;
+
+        Forget(folder, written, entry);
+        payload.Release();
+        return false;
     }
 
     // The caller releases the payload.
@@ -165,6 +174,7 @@ internal sealed class FrameStore : IDisposable
             // Another Beutl may have made room meanwhile.
             _logger.LogDebug(ex, "Could not read a stored frame.");
             Forget(folder, name, entry);
+            Post(() => DeleteFile(path));
             return false;
         }
     }
@@ -209,7 +219,7 @@ internal sealed class FrameStore : IDisposable
         try
         {
             string directory = CreateFolder(root, folder);
-            string path = Path.Combine(directory, StateFileName), temporary = path + ".tmp";
+            string path = Path.Combine(directory, StateFileName), temporary = path + TemporaryExtension;
             File.WriteAllText(temporary, state);
             File.Move(temporary, path, overwrite: true);
         }
@@ -288,10 +298,12 @@ internal sealed class FrameStore : IDisposable
             foreach (string directory in EnumerateFolders(root))
             {
                 string folder = Path.GetFileName(directory);
-                foreach (FileInfo file in new DirectoryInfo(directory).EnumerateFiles("*" + Extension))
+                foreach (FileInfo file in new DirectoryInfo(directory).EnumerateFiles())
                 {
                     if (TryParseName(file.Name, out StoredFrameName name))
                         found.Add((folder, name, file.Length, file.LastWriteTimeUtc));
+                    else if (file.Name.EndsWith(TemporaryExtension, StringComparison.Ordinal) && DateTime.UtcNow - file.LastWriteTimeUtc > s_usePrecision)
+                        DeleteFile(file.FullName);
                 }
             }
         }
@@ -300,6 +312,7 @@ internal sealed class FrameStore : IDisposable
             _logger.LogWarning(ex, "Could not list the stored frames.");
         }
 
+        HasFreeSpace(root);
         lock (_lock)
         {
             if (!string.Equals(_root, root, StringComparison.Ordinal)) return;
@@ -319,6 +332,8 @@ internal sealed class FrameStore : IDisposable
     {
         foreach (Action action in _work.GetConsumingEnumerable())
         {
+            if (_isDisposed) return;
+
             try
             {
                 action();
@@ -358,7 +373,7 @@ internal sealed class FrameStore : IDisposable
         bool isWritten = false;
         if (isWanted && HasFreeSpace(root))
         {
-            string path = GetPath(root, folder, name), temporary = path + ".tmp";
+            string path = GetPath(root, folder, name), temporary = path + TemporaryExtension;
             try
             {
                 CreateFolder(root, folder);
@@ -496,16 +511,28 @@ internal sealed class FrameStore : IDisposable
     {
         try
         {
-            return _getFreeBytes(root) >= MinFreeBytes;
+            return _hasFreeSpace = _getFreeBytes(root) >= MinFreeBytes;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
             ReportFailure(ex);
-            return false;
+            return _hasFreeSpace = false;
         }
     }
 
-    private static long GetFreeBytes(string root) => new DriveInfo(Path.GetFullPath(root)).AvailableFreeSpace;
+    private static long GetFreeBytes(string root)
+    {
+        // The folder is made with the first frame, and only one that is there tells its disk.
+        string? directory = root;
+        while (directory is not null && !Directory.Exists(directory))
+            directory = Path.GetDirectoryName(directory);
+        if (directory is null) throw new DirectoryNotFoundException(root);
+        if (!OperatingSystem.IsWindows()) return new DriveInfo(directory).AvailableFreeSpace;
+
+        // Windows does not tell it for a folder on the network. There, a frame that has no room fails by itself.
+        string drive = Path.GetPathRoot(directory)!;
+        return drive.StartsWith(@"\\", StringComparison.Ordinal) ? long.MaxValue : new DriveInfo(drive).AvailableFreeSpace;
+    }
 
     private string CreateFolder(string root, string folder)
     {
@@ -528,7 +555,7 @@ internal sealed class FrameStore : IDisposable
                 foreach (string file in Directory.EnumerateFiles(directory))
                 {
                     string name = Path.GetFileName(file);
-                    if (name.EndsWith(".tmp", StringComparison.Ordinal)) name = name[..^4];
+                    if (name.EndsWith(TemporaryExtension, StringComparison.Ordinal)) name = name[..^TemporaryExtension.Length];
                     if (name == StateFileName || TryParseName(name, out _)) DeleteFile(file);
                 }
 

@@ -16,7 +16,7 @@ public partial class PropertyConversionGoldenTests
     [Test]
     public void TheSettingsSections()
     {
-        const string proxyStorePath = "/golden/proxies";
+        const string proxyStorePath = "/golden/proxies", frameStoragePath = "/golden/frames";
         // In the order GlobalConfiguration writes them, each with values that do not depend on the machine.
         var json = new JsonObject
         {
@@ -56,6 +56,8 @@ public partial class PropertyConversionGoldenTests
                 AutoAdjustSceneDuration = { Value = false },
                 SeekOnTimelineClick = { Value = false },
                 FrameCacheMaxSize = { Value = 512 },
+                FrameStorageMaxSize = { Value = 30 },
+                FrameStoragePath = { Value = frameStoragePath },
                 FrameCacheScale = { Value = FrameCacheConfigScale.Original },
                 TimelineLayerSize = { Value = TimelineLayerSize.Large },
                 TimelineAutoScrollMode = { Value = TimelineAutoScrollMode.AlwaysFollow },
@@ -66,6 +68,7 @@ public partial class PropertyConversionGoldenTests
                 OnionSkinPrevCount = { Value = 2 },
                 OnionSkinPrevOpacity = { Value = 0.25f },
                 PreviewSourceMode = { Value = PreviewSourceMode.ForceOriginal },
+                RenderSkippedParts = { Value = false },
                 ShowPreviewBar = { Value = false },
                 ShowMotionPath = { Value = false },
                 SharedMediaFolders = { ["footage"] = "/golden/footage" },
@@ -101,10 +104,13 @@ public partial class PropertyConversionGoldenTests
             ["Update"] = CoreSerializer.SerializeToJsonObject(new UpdateConfig { AutoDownload = { Value = false } }),
         };
 
-        // Verify the normalized path, then use the same fixture value on every OS.
+        // Verify the normalized paths, then use the same fixture values on every OS.
         var proxyStore = (JsonObject)json["ProxyStore"]!;
         Assert.That((string?)proxyStore["StoreRootPath"], Is.EqualTo(Path.GetFullPath(proxyStorePath)));
         proxyStore["StoreRootPath"] = proxyStorePath;
+        var editor = (JsonObject)json["Editor"]!;
+        Assert.That((string?)editor["FrameStoragePath"], Is.EqualTo(Path.GetFullPath(frameStoragePath)));
+        editor["FrameStoragePath"] = frameStoragePath;
         AssertGolden(json, "settings");
     }
 
@@ -205,6 +211,8 @@ public partial class PropertyConversionGoldenTests
 
         if (settings is ProxyStoreConfig)
             expected["StoreRootPath"] = Path.GetFullPath((string)expected["StoreRootPath"]!);
+        if (settings is EditorConfig)
+            expected["FrameStoragePath"] = Path.GetFullPath((string)expected["FrameStoragePath"]!);
 
         Assert.That(CoreSerializer.SerializeToJsonObject(settings).ToJsonString(), Is.EqualTo(expected.ToJsonString()));
     }

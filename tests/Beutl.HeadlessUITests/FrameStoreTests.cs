@@ -96,6 +96,19 @@ public sealed class FrameStoreTests
     }
 
     [Test]
+    public async Task The_room_on_the_disk_is_known_before_the_folder_is_there()
+    {
+        using var store = new FrameStore(new BehaviorSubject<string>(Path.Combine(_root, "not", "there")), new BehaviorSubject<long>(long.MaxValue)) { MinFreeBytes = 1 };
+        await store.FlushAsync();
+        Assert.That(store.HasRoomFor(1), Is.True);
+
+        await WriteAsync(store, Name(1, 0));
+
+        AssertSame(store, Name(1, 0));
+        Assert.That(Files(), Has.Length.EqualTo(1));
+    }
+
+    [Test]
     public async Task Another_folder_takes_only_the_own_files_of_the_former_one_away()
     {
         string first = Path.Combine(_root, "first"), second = Path.Combine(_root, "second");

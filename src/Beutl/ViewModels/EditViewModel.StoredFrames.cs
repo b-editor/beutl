@@ -97,6 +97,9 @@ public partial class EditViewModel
         _storeTimer.Stop();
         if (_disposed || FrameCacheManager.Value.IsDisposed) return;
 
+        // Playback needs the disk and the processor. It starts the timer again when it ends.
+        if (Player.IsPlaybackActive) return;
+
         FrameCacheManager.Value.StoreKept();
         _ = SaveFrameStateAsync();
     }
@@ -110,9 +113,15 @@ public partial class EditViewModel
             // The store lists what it has first.
             await frames.Store.FlushAsync();
             string stamp = await Task.Run(source.Compute);
-            if (_disposed || !frames.Store.IsEnabled || frames.Load(stamp, Scene.GetFrameRate()) is not { } skipped) return;
+            if (_disposed || !frames.Store.IsEnabled) return;
 
-            Player.SkippedFrames.Restore(Scene.GetFrameRate(), skipped);
+            // The files of a scene that is open can hold something else than the editor shows.
+            if (SceneDiskChanges.HasChanged(Scene)) return;
+
+            Rational rate = Scene.GetFrameRate();
+            if (await Task.Run(() => frames.Load(stamp, rate)) is not { } skipped || _disposed || Scene.GetFrameRate() != rate) return;
+
+            Player.SkippedFrames.Restore(rate, skipped);
             FrameCacheManager.Value.UpdateBlocks();
             Player.Rest();
         }
@@ -130,7 +139,7 @@ public partial class EditViewModel
     // last time still belongs to the files then.
     private async Task SaveFrameStateAsync()
     {
-        if (_frames is not { Store.IsEnabled: true } frames || !_areStoredFramesLoaded || HasUnsavedSceneChanges
+        if (_frames is not { Store.IsEnabled: true } frames || !_areStoredFramesLoaded || HasUnsavedSceneChanges || Workspace.HasUnsavedChanges
             || Workspace.Activity.CountOf(SessionActivityKind.AutoSave) > 0 || !_frameStateTask.IsCompleted)
         {
             return;
@@ -152,8 +161,8 @@ public partial class EditViewModel
             try
             {
                 string stamp = await Task.Run(source.Compute);
-                // An edit that was saved meanwhile can be in the files.
-                if (revision != _sceneChangeRevision) return;
+                // An edit that was saved meanwhile can be in the files, or what something else wrote there.
+                if (revision != _sceneChangeRevision || !ReferenceEquals(versions, frames.Versions) || SceneDiskChanges.HasChanged(Scene)) return;
                 frames.Save(stamp, versions, rate, skipped);
                 _savedFrameState = state;
             }

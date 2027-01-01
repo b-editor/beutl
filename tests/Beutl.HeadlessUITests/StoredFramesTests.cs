@@ -56,12 +56,17 @@ public sealed class StoredFramesTests
 
         editor = await Reopen(project);
 
-        await Until(() => GetReady(editor).SequenceEqual([(4, 8)]));
-        Assert.That(editor.Player.SkippedFrames.GetRanges(), Is.EqualTo(new[] { (5, 10) }));
+        await Until(() => !editor.Player.SkippedFrames.IsEmpty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(GetReady(editor), Is.EqualTo(new[] { (4, 8) }));
+            Assert.That(editor.Player.SkippedFrames.GetRanges(), Is.EqualTo(new[] { (5, 10) }));
+        });
         int rendered = 0;
+        // The paused preview draws the first one and the last one itself.
         using (RenderedFrameProbe.OnFrame(frame =>
         {
-            if (frame is >= 4 and < 12) Interlocked.Increment(ref rendered);
+            if (frame is > 4 and < 11) Interlocked.Increment(ref rendered);
         }))
         {
             await Render(editor, 4, 12);

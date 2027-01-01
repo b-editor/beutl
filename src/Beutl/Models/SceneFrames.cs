@@ -83,11 +83,13 @@ internal sealed class SceneFrames(FrameStore store, string folder)
         lock (_lock)
         {
             FrameVersions versions = _versions ?? _first;
-            var frames = new SortedSet<int>();
+            var frames = new List<int>();
             foreach (StoredFrameName name in _replaced.Keys)
                 AddIfCurrent(name);
             Store.ForEach(folder, (name, _) => AddIfCurrent(name));
-            return [.. frames];
+            // One that was replaced can be on its way to the disk too.
+            frames.Sort();
+            return [.. frames.Distinct()];
 
             void AddIfCurrent(StoredFrameName name)
             {
