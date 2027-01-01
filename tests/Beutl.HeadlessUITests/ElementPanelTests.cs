@@ -838,7 +838,7 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Click(panel.Field(color).GetVisualDescendants().OfType<MovementButton>().Single());
         HeadlessTestHelpers.Render(4);
         MovementView window = panel.Window.GetVisualDescendants().OfType<MovementView>().Single();
-        Assert.That(panel.Window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>(), Is.Empty);
+        Assert.That(panel.Window.GetVisualDescendants().OfType<DraggablePickerFlyoutPresenter>().Single().Content, Is.SameAs(window));
 
         PropertyFieldsPanel values = window.GetVisualDescendants().OfType<PropertyFieldsPanel>().First();
         Assert.That(values.IsEffectivelyEnabled, Is.True);

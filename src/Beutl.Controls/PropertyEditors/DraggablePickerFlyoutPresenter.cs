@@ -40,6 +40,10 @@ public partial class DraggablePickerFlyoutPresenter : ContentControl
     [GeneratedStyledProperty]
     public partial string? Title { get; set; }
 
+    // What is in the head beside the title, such as buttons.
+    [GeneratedStyledProperty]
+    public partial object? HeadContent { get; set; }
+
     [GeneratedStyledProperty]
     public partial bool ShowHideButtons { get; set; }
 
