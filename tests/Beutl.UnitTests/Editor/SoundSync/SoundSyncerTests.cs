@@ -1,9 +1,11 @@
 ﻿using System.Collections.Immutable;
 using Beutl.Audio;
+using Beutl.Audio.Effects;
 using Beutl.Configuration;
 using Beutl.Editor.Services;
 using Beutl.Editor.Services.SoundSync;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -93,6 +95,38 @@ public sealed class SoundSyncerTests
             Assert.That(second.ZIndex.Value, Is.EqualTo(2), "The title and the recording are in the way.");
             Assert.That(result.Unmatched, Is.Empty);
         });
+    }
+
+    // A Time Stretch effect plays a recording faster or slower than its own speed says (#6851).
+    [Test]
+    public async Task Recordings_that_an_effect_plays_faster_fit_where_they_are_heard()
+    {
+        Element camera = AddSound(Record("camera", from: 4, seconds: 12), 0, 3, 8), voice = AddSound(Record("recorder", from: 2.7183, seconds: 16), 1, 0, 10);
+        foreach (Element element in new[] { camera, voice }) Stretch(element).Speed.Value = 150;
+        Commit();
+
+        await SyncAsync(camera, voice);
+
+        Assert.That(HeardAt(voice, 5), Is.EqualTo(HeardAt(camera, 5)).Within(0.001));
+
+        SyncSource source = SyncSource.Of(voice).Single();
+        source.SetSpeed(1.2);
+        Assert.That(((double)source.Media.Speed!.Value, source.Speed), Is.EqualTo((80d, 1.2)).Within(1e-5));
+        Stretch(voice).Speed.Expression = new StringExpression<float>("150f");
+        Assert.That(SyncSource.Of(voice), Is.Empty, "Nobody can tell what is heard when.");
+
+        static TimeStretchEffect Stretch(Element element)
+        {
+            var sound = element.Objects.OfType<SourceSound>().Single();
+            if (sound.Effect.Value is not TimeStretchEffect) sound.Effect.Value = new TimeStretchEffect();
+            return (TimeStretchEffect)sound.Effect.Value!;
+        }
+
+        double HeardAt(Element element, double time)
+        {
+            var sound = element.Objects.OfType<SourceSound>().Single();
+            return _heardFrom[sound.Source.Value!.Uri] + sound.OffsetPosition.Value.ToSeconds() + ((time - element.Start.Value.ToSeconds()) * 1.5);
+        }
     }
 
     [Test]
