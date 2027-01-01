@@ -29,6 +29,15 @@ public sealed class GivenCloudFilesTests
         string[] given = [Give("clip.mp4", 3 * 1024 * 1024), Give(Path.Combine("folder", ".hidden.png"), 512 * 1024)];
         string dragged = GivenCloudFiles.BeginDrag();
         Write(Path.Combine(dragged, "still going.mp4"), 1024);
+        // Nothing behind a link that another application made there is counted or deleted. Windows lets only some users make one.
+        string outside = Directory.CreateTempSubdirectory("beutl-outside").FullName;
+        Write(Path.Combine(outside, "own.mp4"), 1024 * 1024);
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(Path.Combine(given[0], "link"), outside);
+            Directory.CreateSymbolicLink(Path.Combine(GivenCloudFiles.Folder, "link"), outside);
+        }
+
         try
         {
             await ShowPageAsync(async (dialog, page) =>
@@ -51,11 +60,13 @@ public sealed class GivenCloudFilesTests
                 await HeadlessTestHelpers.WaitUntilAsync(() => !row.IsEffectivelyVisible);
                 Assert.That(given.Select(Directory.Exists), Is.All.False);
                 Assert.That(Directory.GetFiles(dragged), Has.Length.EqualTo(1), "A drag that is still going on keeps its files.");
+                Assert.That(Directory.GetFiles(outside), Has.Length.EqualTo(1), "What is behind a link stays.");
             });
         }
         finally
         {
             GivenCloudFiles.EndDrag(dragged);
+            Directory.Delete(outside, recursive: true);
         }
     }
 

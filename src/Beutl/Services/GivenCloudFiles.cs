@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.IO.Enumeration;
 
 namespace Beutl.Services;
 
@@ -10,8 +11,6 @@ internal static class GivenCloudFiles
 {
     // The folders of drags that are still going on, in any window.
     private static readonly ConcurrentDictionary<string, byte> s_dragged = new();
-
-    private static readonly EnumerationOptions s_everything = new() { RecurseSubdirectories = true, AttributesToSkip = 0 };
 
     public static string Folder => Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "storage", "downloads");
 
@@ -33,11 +32,11 @@ internal static class GivenCloudFiles
         long bytes = 0;
         if (!Directory.Exists(Folder)) return default;
 
-        foreach (FileInfo file in Drags().SelectMany(static drag => drag.EnumerateFiles("*", s_everything)))
+        foreach (long length in Drags().SelectMany(static drag => FileLengths(drag.FullName)))
         {
             cancellation.ThrowIfCancellationRequested();
             count++;
-            bytes += file.Length;
+            bytes += length;
         }
 
         return (count, bytes);
@@ -50,22 +49,24 @@ internal static class GivenCloudFiles
 
         foreach (DirectoryInfo drag in Drags().ToArray())
         {
-            foreach (FileInfo file in drag.EnumerateFiles("*", s_everything).ToArray())
-                Try(file.Delete);
-            // Only what is left in it keeps a folder.
-            foreach (DirectoryInfo folder in drag.EnumerateDirectories("*", s_everything)
-                         .OrderByDescending(static folder => folder.FullName.Length).Append(drag).ToArray())
-                Try(folder.Delete);
-        }
-
-        static void Try(Action delete)
-        {
-            try { delete(); }
+            // It goes on past a file that it cannot delete, and deletes a link itself rather than what is behind it.
+            try { drag.Delete(recursive: true); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
 
+    // Hidden files too, but nothing behind a link, which is not in the folder.
+    private static IEnumerable<long> FileLengths(string folder)
+        => new FileSystemEnumerable<long>(
+            folder,
+            static (ref FileSystemEntry entry) => entry.Length,
+            new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 })
+        {
+            ShouldIncludePredicate = static (ref FileSystemEntry entry) => !entry.IsDirectory,
+            ShouldRecursePredicate = static (ref FileSystemEntry entry) => (entry.Attributes & FileAttributes.ReparsePoint) == 0,
+        };
+
     private static IEnumerable<DirectoryInfo> Drags()
-        => new DirectoryInfo(Folder).EnumerateDirectories("*", new EnumerationOptions { AttributesToSkip = 0 })
+        => new DirectoryInfo(Folder).EnumerateDirectories("*", new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint })
             .Where(static folder => !s_dragged.ContainsKey(folder.FullName));
 }
