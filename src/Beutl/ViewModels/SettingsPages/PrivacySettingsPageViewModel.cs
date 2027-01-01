@@ -14,6 +14,7 @@ public enum TelemetryLevel
 
 public sealed class PrivacySettingsPageViewModel : IDisposable
 {
+    private const int NoLevel = -1;
     private readonly CompositeDisposable _disposables = [];
     private readonly TelemetryConfig _config;
     private readonly Subject<Unit> _written = new();
@@ -32,36 +33,39 @@ public sealed class PrivacySettingsPageViewModel : IDisposable
             .Select(_ => Unit.Default)
             .Merge(_written);
 
-        Level = changed.Select(_ => (int)ReadLevel()).ToReactiveProperty((int)ReadLevel()).DisposeWith(_disposables);
+        Level = changed.Select(_ => ReadLevel()).ToReactiveProperty(ReadLevel()).DisposeWith(_disposables);
         Description = changed.Select(_ => Describe())
             .ToReadOnlyReactivePropertySlim(Describe())
             .DisposeWith(_disposables);
+        Placeholder = changed.Select(_ => NameOfNoLevel())
+            .ToReadOnlyReactivePropertySlim(NameOfNoLevel())
+            .DisposeWith(_disposables);
 
-        // The list has no selection while it is built.
-        Level.Where(level => level >= 0).Subscribe(level => WriteLevel((TelemetryLevel)level)).DisposeWith(_disposables);
+        Level.Where(level => level != NoLevel).Subscribe(level => WriteLevel((TelemetryLevel)level)).DisposeWith(_disposables);
     }
 
-    // The index of the TelemetryLevel in the list.
+    // The index of the TelemetryLevel in the list, or NoLevel for settings that are none of them: the user has not
+    // answered yet, or an earlier version switched on only some of the parts. They stay until the user chooses a level.
     public ReactiveProperty<int> Level { get; }
+
+    // What the list shows for NoLevel.
+    public IReadOnlyReactiveProperty<string?> Placeholder { get; }
 
     // What is sent now.
     public IReadOnlyReactiveProperty<string?> Description { get; }
 
-    private TelemetryLevel ReadLevel()
-    {
-        if (_config.Beutl_Logging.Value == true) return TelemetryLevel.UsageAndLogs;
+    private int ReadLevel()
+        => (_config.Beutl_Application.Value, _config.Beutl_PackageManagement.Value, _config.Beutl_Api_Client.Value, _config.Beutl_Logging.Value) switch
+        {
+            (false, false, false, false) => (int)TelemetryLevel.None,
+            (true, true, true, false) => (int)TelemetryLevel.Usage,
+            (true, true, true, true) => (int)TelemetryLevel.UsageAndLogs,
+            _ => NoLevel,
+        };
 
-        return _config.Beutl_Application.Value == true
-            || _config.Beutl_PackageManagement.Value == true
-            || _config.Beutl_Api_Client.Value == true
-                ? TelemetryLevel.Usage
-                : TelemetryLevel.None;
-    }
-
-    // Settings of an earlier version can have only some of the parts of a level. They stay until the user chooses one.
     private void WriteLevel(TelemetryLevel level)
     {
-        if (level == ReadLevel()) return;
+        if ((int)level == ReadLevel()) return;
 
         bool usage = level >= TelemetryLevel.Usage;
         _isWriting = true;
@@ -80,7 +84,10 @@ public sealed class PrivacySettingsPageViewModel : IDisposable
         _written.OnNext(Unit.Default);
     }
 
-    private string? Describe() => ReadLevel() switch
+    private string? NameOfNoLevel()
+        => Services.Telemetry.IsConsentConfigured(_config) ? ExportStrings.Custom : SettingsStrings.SettingsScope_NotSet;
+
+    private string? Describe() => (TelemetryLevel)ReadLevel() switch
     {
         TelemetryLevel.Usage => SettingsStrings.Telemetry_Level_Usage_Description,
         TelemetryLevel.UsageAndLogs => SettingsStrings.Telemetry_Level_UsageAndLogs_Description,

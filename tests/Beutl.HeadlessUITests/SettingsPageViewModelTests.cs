@@ -766,10 +766,12 @@ public sealed class SettingsPageViewModelTests
         var level = Input<ComboBox>(page, SettingsStrings.Telemetry_Level);
         Assert.Multiple(() =>
         {
-            Assert.That(level.SelectedIndex, Is.EqualTo((int)TelemetryLevel.None));
+            Assert.That(level.SelectedIndex, Is.EqualTo(-1));
+            Assert.That(level.PlaceholderText, Is.EqualTo(SettingsStrings.SettingsScope_NotSet));
             Assert.That(Beutl.Services.Telemetry.IsConsentConfigured(config), Is.False, "To look at the page is no answer to the question at the start.");
         });
 
+        Choose(TelemetryLevel.None, usage: false, logs: false);
         Choose(TelemetryLevel.UsageAndLogs, usage: true, logs: true);
         Assert.That(viewModel.Description.Value, Is.EqualTo(SettingsStrings.Telemetry_Level_UsageAndLogs_Description));
         Choose(TelemetryLevel.Usage, usage: true, logs: false);
@@ -803,13 +805,24 @@ public sealed class SettingsPageViewModelTests
             Beutl_Logging = { Value = false },
         };
         using var viewModel = new PrivacySettingsPageViewModel(config);
-        using var host = new ControlHost(new PrivacySettingsPage { DataContext = viewModel });
+        var page = new PrivacySettingsPage { DataContext = viewModel };
+        using var host = new ControlHost(page);
+        var level = Input<ComboBox>(page, SettingsStrings.Telemetry_Level);
         Assert.Multiple(() =>
         {
-            Assert.That(viewModel.Level.Value, Is.EqualTo((int)TelemetryLevel.Usage));
-            Assert.That(viewModel.Description.Value, Is.EqualTo(SettingsStrings.Telemetry_Level_Usage_Description));
+            Assert.That(level.SelectedIndex, Is.EqualTo(-1));
+            Assert.That(level.PlaceholderText, Is.EqualTo(ExportStrings.Custom));
+            Assert.That(config.Beutl_Application.Value, Is.True);
             Assert.That(config.Beutl_PackageManagement.Value, Is.False);
             Assert.That(config.Beutl_Api_Client.Value, Is.False);
+        });
+
+        level.SelectedIndex = (int)TelemetryLevel.Usage;
+        Assert.Multiple(() =>
+        {
+            Assert.That(config.Beutl_PackageManagement.Value, Is.True);
+            Assert.That(config.Beutl_Api_Client.Value, Is.True);
+            Assert.That(config.Beutl_Logging.Value, Is.False);
         });
     }
 

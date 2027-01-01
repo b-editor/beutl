@@ -32,6 +32,7 @@
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250"
                                           AutomationProperties.Name="{x:Static lang:SettingsStrings.Telemetry_Level}"
+                                          PlaceholderText="{Binding Placeholder.Value}"
                                           SelectedIndex="{Binding Level.Value}">
                                     <ComboBoxItem Content="{x:Static lang:SettingsStrings.Telemetry_Level_None}" />
                                     <ComboBoxItem Content="{x:Static lang:SettingsStrings.Telemetry_Level_Usage}" ToolTip.Tip="{x:Static lang:SettingsStrings.Telemetry_Level_Usage_Description}" />
