@@ -12,7 +12,8 @@ internal static class GivenCloudFiles
     // The folders of drags that are still going on, in any window.
     private static readonly ConcurrentDictionary<string, byte> s_dragged = new();
 
-    public static string Folder => Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "storage", "downloads");
+    // BEUTL_HOME can be relative, and the folders are compared by their full paths.
+    public static string Folder => Path.GetFullPath(Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "storage", "downloads"));
 
     /// <summary>The folder for the files of one drag, which <see cref="EndDrag"/> gives back.</summary>
     public static string BeginDrag()
