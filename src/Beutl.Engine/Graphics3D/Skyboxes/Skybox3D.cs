@@ -51,6 +51,7 @@ public abstract partial class Skybox3D : EngineObject
     /// <summary>Gets the multiplier applied to the light contributed by the skybox.</summary>
     [Display(Name = nameof(GraphicsStrings.Skybox3D_LightingIntensity), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, float.MaxValue), NumberStep(0.1, 0.01)]
+    [UsedWhen(nameof(LightsScene), true)]
     public IExpressionProperty<float> LightingIntensity { get; } = Property.CreateAnimatable(1f);
 
     public abstract partial class Resource

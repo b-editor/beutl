@@ -36,17 +36,21 @@ public partial class DisplacementMapEffect : FilterEffect
     public IExpressionProperty<DisplacementMapSource> MapSource { get; } = Property.CreateExpression(DisplacementMapSource.Brush);
 
     [Display(Name = nameof(GraphicsStrings.DisplacementMapEffect_DisplacementMap), ResourceType = typeof(GraphicsStrings))]
+    [UsedWhen(nameof(MapSource), DisplacementMapSource.Brush)]
     public IExpressionProperty<Brush?> DisplacementMap { get; } = Property.CreateExpression<Brush?>();
 
     [Display(Name = nameof(GraphicsStrings.DisplacementMapEffect_DepthNear), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, float.MaxValue), NumberStep(10, 1)]
+    [UsedWhen(nameof(MapSource), DisplacementMapSource.SceneDepth)]
     public IExpressionProperty<float> DepthNear { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.DisplacementMapEffect_DepthFar), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, float.MaxValue), NumberStep(10, 1)]
+    [UsedWhen(nameof(MapSource), DisplacementMapSource.SceneDepth)]
     public IExpressionProperty<float> DepthFar { get; } = Property.CreateAnimatable(2000f);
 
     [Display(Name = nameof(GraphicsStrings.DisplacementMapEffect_InvertDepth), ResourceType = typeof(GraphicsStrings))]
+    [UsedWhen(nameof(MapSource), DisplacementMapSource.SceneDepth)]
     public IExpressionProperty<bool> InvertDepth { get; } = Property.CreateAnimatable(false);
 
     [Display(Name = nameof(GraphicsStrings.Transform), ResourceType = typeof(GraphicsStrings))]
@@ -56,6 +60,7 @@ public partial class DisplacementMapEffect : FilterEffect
     public IExpressionProperty<GradientSpreadMethod> SpreadMethod { get; } = Property.CreateAnimatable(GradientSpreadMethod.Pad);
 
     [Display(Name = nameof(GraphicsStrings.DisplacementMapEffect_Channel), ResourceType = typeof(GraphicsStrings))]
+    [UsedWhen(nameof(MapSource), DisplacementMapSource.Brush)]
     public IExpressionProperty<DisplacementMapChannel> Channel { get; } = Property.CreateExpression(DisplacementMapChannel.Alpha);
 
     [Display(Name = nameof(GraphicsStrings.DisplacementMapEffect_Signed), ResourceType = typeof(GraphicsStrings))]

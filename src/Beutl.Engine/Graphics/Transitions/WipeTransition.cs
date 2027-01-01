@@ -21,9 +21,11 @@ public sealed partial class WipeTransition : ClipTransition
     public IExpressionProperty<WipeTransitionShape> Shape { get; } = Property.CreateExpression(WipeTransitionShape.Linear);
 
     [Display(Name = nameof(GraphicsStrings.WipeTransition_LinearDirection), ResourceType = typeof(GraphicsStrings))]
+    [UsedWhen(nameof(Shape), WipeTransitionShape.Linear)]
     public IExpressionProperty<ClipTransitionDirection> Direction { get; } = Property.CreateExpression(ClipTransitionDirection.LeftToRight);
 
     [Display(Name = nameof(GraphicsStrings.WipeTransition_Clockwise), ResourceType = typeof(GraphicsStrings))]
+    [UsedWhen(nameof(Shape), WipeTransitionShape.Clock)]
     public IExpressionProperty<bool> Clockwise { get; } = Property.CreateExpression(true);
 
     public new partial class Resource

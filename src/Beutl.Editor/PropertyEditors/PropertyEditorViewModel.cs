@@ -27,7 +27,7 @@ namespace Beutl.Editor.PropertyEditors;
 internal sealed record PropertyEditorHostCommand(string Text, Action Run, Func<bool> IsAvailable);
 
 // The view model of a property editor, without Avalonia: the host binds its control and adds the menu.
-public abstract class PropertyEditorViewModel : IPropertyEditorContext, IServiceProvider
+public abstract class PropertyEditorViewModel : IPropertyEditorContext, IServiceProvider, IOptionalEditor
 {
     protected readonly ILogger Logger;
     private readonly BehaviorSubject<MediaTime> _currentTime;
@@ -56,6 +56,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     private readonly ReactivePropertySlim<PropertyEditorViewModel?> _linkedFrom = new();
     private readonly ReactivePropertySlim<bool> _isPreviewing = new();
     private readonly ReactivePropertySlim<bool> _tellsType = new(true);
+    // Only for a property that other settings of its object can leave without an effect.
+    private readonly ReactivePropertySlim<bool>? _isUsed;
+    private IDisposable? _useSubscription;
     private readonly string _header;
     private readonly string _displayName;
 
@@ -66,6 +69,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
         Attribute[] attributes = property.GetAttributes();
         _unitSymbol = FindUnitSymbol(attributes);
+        if (attributes.Any(attribute => attribute is UsedWhenAttribute)) _isUsed = new(true);
         _displayName = property.DisplayName;
         _header = FormatHeader(_displayName);
         Description = new ReactivePropertySlim<string?>(property.Description).AddTo(Disposables);
@@ -188,6 +192,8 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     }
 
     public bool IsDisposed { get; private set; }
+
+    IReadOnlyReactiveProperty<bool>? IOptionalEditor.HasContent => _isUsed;
 
     public IPropertyAdapter PropertyAdapter { get; private set; }
 
@@ -699,6 +705,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
                     _valueDifference.Value = difference?.Text;
                 });
             _extensionProvider.Value = serviceProvider.GetService<ExtensionProvider>();
+            if (_isUsed is not null) ObserveUse(_isUsed);
 
             if (_clock != null)
             {
@@ -739,6 +746,16 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
                 }
             }
         }
+    }
+
+    // A row that shows the property its links end at shows that one, whatever its own object does with it.
+    private void ObserveUse(ReactivePropertySlim<bool> isUsed)
+    {
+        Func<CoreObject, IReadOnlyList<CoreObject?>>? others = _mirror is { } mirror ? mirror.FindOthers : null;
+        _useSubscription?.Dispose();
+        _useSubscription = (PropertyUse.Observe(EngineProperties, others) ?? Observable.ReturnThenNever(true))
+            .CombineLatest(_linkedFrom, (used, linkedFrom) => used || linkedFrom is not null)
+            .Subscribe(used => isUsed.Value = used);
     }
 
     // Set while another editor runs this one's edit as part of its own, which it commits as one history entry.
@@ -818,6 +835,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         _currentTime.OnCompleted();
         _differenceSubscription?.Dispose();
         _differenceSubscription = null;
+        _useSubscription?.Dispose();
+        _useSubscription = null;
+        _isUsed?.Dispose();
         _valueDifference.Dispose();
         _differingComponents.Dispose();
         _mirror = null;

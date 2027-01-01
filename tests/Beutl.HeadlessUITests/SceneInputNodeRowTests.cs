@@ -10,6 +10,7 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
@@ -140,6 +141,24 @@ public sealed class SceneInputNodeRowTests
     {
         item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         HeadlessTestHelpers.Render(3);
+    }
+
+    [AvaloniaTest]
+    public async Task An_input_shows_whatever_its_value_is_used_with()
+    {
+        using Host host = await Host.OpenAsync();
+        var card = new Scene(1280, 720, "card")
+        {
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(host.Project.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.scene"))
+        };
+        // The scene has a bokeh with corners. What holds the input's value is one of its own, a round one.
+        AddInput(card, "Sides", new Bokeh(), nameof(Bokeh.Sides));
+        host.Project.Items.Add(card);
+
+        var node = new SceneNode();
+        node.Object.Value.ReferencedScene.Expression = Expression.CreateReference<Scene?>(card.Id.Value);
+        host.Add(node);
+        Assert.That(host.VisibleRows().Select(row => row.Name.Value), Is.EqualTo(new[] { "Sides" }));
     }
 
     private static SceneInput AddInput(Scene scene, string name, float width)

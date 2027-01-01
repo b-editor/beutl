@@ -27,6 +27,7 @@ public sealed partial class Pen : EngineObject
     public IExpressionProperty<float> Thickness { get; } = Property.CreateAnimatable<float>(1);
 
     [Display(Name = nameof(GraphicsStrings.Pen_MiterLimit), ResourceType = typeof(GraphicsStrings))]
+    [UsedWhen(nameof(StrokeJoin), Media.StrokeJoin.Miter)]
     public IExpressionProperty<float> MiterLimit { get; } = Property.CreateAnimatable<float>(10);
 
     [Display(Name = nameof(GraphicsStrings.Pen_StrokeCap), ResourceType = typeof(GraphicsStrings))]

@@ -34,6 +34,7 @@ public partial class DirectionalLight3D : Light3D
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.DirectionalLight3D_ShadowDistance), ResourceType = typeof(GraphicsStrings))]
     [Range(1f, 100000f), NumberStep(10, 1)]
+    [UsedWhen(nameof(CastsShadow), true)]
     public IExpressionProperty<float> ShadowDistance { get; } = Property.CreateAnimatable(5000f);
 
     /// <summary>
@@ -42,5 +43,6 @@ public partial class DirectionalLight3D : Light3D
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.DirectionalLight3D_ShadowMapSize), ResourceType = typeof(GraphicsStrings))]
     [Range(1f, 50000f), NumberStep(10, 1)]
+    [UsedWhen(nameof(CastsShadow), true)]
     public IExpressionProperty<float> ShadowMapSize { get; } = Property.CreateAnimatable(2000f);
 }

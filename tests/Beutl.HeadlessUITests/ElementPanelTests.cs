@@ -1017,7 +1017,7 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task A_name_too_long_for_half_a_row_gets_a_whole_one_and_a_pair_stays_together()
     {
-        using Panel_ panel = await Panel_.OpenAsync(() => new ParticleEmitter());
+        using Panel_ panel = await Panel_.OpenAsync(() => new ParticleEmitter { EmitterShape = { Value = EmitterShape.Box } });
         var emitter = (ParticleEmitter)panel.Object;
         IProperty[] order = [.. emitter.GetDisplayProperties()];
         Assert.Multiple(() =>
