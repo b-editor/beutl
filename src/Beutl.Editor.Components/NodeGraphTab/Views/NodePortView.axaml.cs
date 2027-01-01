@@ -490,7 +490,8 @@ public partial class NodePortView : UserControl
             InitNodePortPoint(portObj);
 
             // The element panel hides these as well, but a wire always has a port to end at.
-            if (((ProvidedEditor?.DataContext ?? portObj.PropertyEditorContext) as IOptionalEditor ?? portObj as IOptionalEditor)?.HasContent is { } hasContentNow)
+            if ((((ProvidedEditor?.DataContext ?? portObj.PropertyEditorContext) as IOptionalEditor)?.HasContent
+                    ?? (portObj as IOptionalEditor)?.HasContent) is { } hasContentNow)
             {
                 hasContentNow.CombineLatest(portObj.IsConnected, (hasContent, isConnected) => hasContent || isConnected)
                     .ObserveOnUIDispatcher()
