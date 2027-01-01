@@ -5,7 +5,6 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
-using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
@@ -49,13 +48,11 @@ internal sealed class TextureField : Decorator, IFieldView
             Content = new PropertyFieldPanel { Margin = new Thickness(0, 0, 11, 0), Children = { name, value } },
         };
         button.Click += (_, _) => slot.Open();
-        var reset = new FAMenuFlyoutItem { Text = Strings.Reset };
-        reset.Click += (_, _) => viewModel.Reset();
         Child = new Border
         {
             [!ThemeProperty] = new DynamicResourceExtension("PropertyFieldBorder"),
             Child = button,
-            ContextFlyout = new FAMenuFlyout { Placement = PlacementMode.Pointer, Items = { reset } },
+            ContextFlyout = slot.CreateContextMenu(),
         };
     }
 }

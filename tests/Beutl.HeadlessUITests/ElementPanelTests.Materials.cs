@@ -7,12 +7,14 @@ using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics3D.Materials;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Graphics3D.Textures;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Testing.Headless;
+using FluentAvalonia.UI.Controls;
 using SkiaSharp;
 
 namespace Beutl.HeadlessUITests;
@@ -44,10 +46,15 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Render(3);
         Assert.That((material.Metallic.Value, material.Emissive.Value, tiles[3].IsChecked), Is.EqualTo((1f, Colors.Black, (bool?)true)), "A look is one step.");
 
+        material.Roughness.Expression = new StringExpression<float>("0.2");
+        HeadlessTestHelpers.Render(3);
+        HeadlessTestHelpers.Click(tiles[1], ticks: 3);
+        Assert.That((material.Metallic.Value, material.Roughness.Value), Is.EqualTo((0f, 0.04f)), "What follows an expression stays, the rest changes.");
+
         panel.Element.IsLocked.Value = true;
         HeadlessTestHelpers.Render(3);
-        HeadlessTestHelpers.Click(tiles[0], ticks: 3);
-        Assert.That((material.Metallic.Value, tiles[0].IsEffectivelyEnabled), Is.EqualTo((1f, false)), "Not while the element is locked.");
+        HeadlessTestHelpers.Click(tiles[2], ticks: 3);
+        Assert.That((material.Metallic.Value, tiles[2].IsEffectivelyEnabled), Is.EqualTo((0f, false)), "Not while the element is locked.");
     }
 
     [AvaloniaTest]
@@ -86,6 +93,15 @@ public sealed partial class ElementPanelTests
             Assert.That(normal.ContentName.Value, Is.EqualTo("wood.png"));
             Assert.That(ShownFields(panel), Has.Member(GraphicsStrings.PBRMaterial_NormalMapStrength));
         });
+
+        // The settings of the picture itself, such as an input that it follows.
+        var slot = FindField(panel, material.NormalMap).GetVisualDescendants().OfType<TextureSlot>().Single();
+        var menu = (FAMenuFlyout)slot.ContextFlyout!;
+        menu.ShowAt(slot);
+        HeadlessTestHelpers.Render(3);
+        HeadlessTestHelpers.Click((FAMenuFlyoutItem)menu.Items[0]!);
+        HeadlessTestHelpers.Render(4);
+        Assert.That(Shown<ImageSourceEditor>(panel), Is.Not.Null);
 
         normal.Reset();
         HeadlessTestHelpers.Render(3);

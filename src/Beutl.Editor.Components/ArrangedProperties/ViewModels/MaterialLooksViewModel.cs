@@ -28,7 +28,7 @@ internal sealed class MaterialLooksViewModel : IPropertyRowContext
     {
         _material = material;
         _editors = editors;
-        CanEdit = editors.Select(editor => editor.CanEdit).CombineLatest(all => all.All(canEdit => canEdit)).ToReadOnlyReactivePropertySlim();
+        CanEdit = editors.Select(editor => editor.CanEdit).CombineLatest(all => all.Any(canEdit => canEdit)).ToReadOnlyReactivePropertySlim();
         IObservable<bool> areSame = editors.Select(editor => editor.ValueDifference).CombineLatest(all => all.All(difference => difference is null));
         Observable.Merge(
                 AnimationOperations.ObserveShownChanges(material.Metallic), AnimationOperations.ObserveShownChanges(material.Roughness),
@@ -51,7 +51,7 @@ internal sealed class MaterialLooksViewModel : IPropertyRowContext
     public static bool Sets(IProperty property)
         => property.Name is nameof(PBRMaterial.Metallic) or nameof(PBRMaterial.Roughness) or nameof(PBRMaterial.Emissive) or nameof(PBRMaterial.EmissiveIntensity);
 
-    // False while the element is locked.
+    // False while the element is locked. A number that follows something cannot be edited either, which leaves the others.
     public ReadOnlyReactivePropertySlim<bool> CanEdit { get; }
 
     // The look whose numbers the material has, or -1 for one of its own, and for several elements that differ.

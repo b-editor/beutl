@@ -52,6 +52,7 @@ internal sealed class TextureSlot : Button
         this[!ThemeProperty] = new DynamicResourceExtension("TransparentButton");
         this[!IsEnabledProperty] = viewModel.CanEdit.ToBinding();
         AutomationProperties.SetName(this, viewModel.Header);
+        ContextFlyout = CreateContextMenu();
     }
 
     protected override Type StyleKeyOverride => typeof(Button);
@@ -105,6 +106,21 @@ internal sealed class TextureSlot : Button
         }
     }
 
+    // What the picture itself can do, such as to follow an input of the scene, is in its settings.
+    public FAMenuFlyout CreateContextMenu()
+    {
+        var settings = new FAMenuFlyoutItem { Text = Strings.Settings };
+        settings.Click += (_, _) => OpenSettings();
+        var reset = new FAMenuFlyoutItem { Text = Strings.Reset };
+        reset.Click += (_, _) =>
+        {
+            if (!_viewModel.IsDisposed) _viewModel.Reset();
+        };
+        var menu = new FAMenuFlyout { Placement = PlacementMode.Pointer, Items = { settings, reset } };
+        menu.Opening += (_, _) => settings.IsVisible = !_viewModel.IsDisposed && _viewModel.Value.Value is not null;
+        return menu;
+    }
+
     private async void ChooseFile()
     {
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
@@ -114,10 +130,17 @@ internal sealed class TextureSlot : Button
         if (files is [var file] && file.TryGetLocalPath() is { } path && !_viewModel.IsDisposed) _viewModel.ChooseImage(path);
     }
 
-    // What is drawn has settings of its own, in a window beside the field.
     private void OpenDrawable()
     {
         if (!_viewModel.IsDrawableTextureSource.Value) _viewModel.ChangeToDrawableTextureSource();
+        OpenSettings();
+    }
+
+    // In a window beside the field.
+    private void OpenSettings()
+    {
+        if (_viewModel.IsDisposed) return;
+
         _viewModel.IsExpanded.Value = true;
         _settings = new Flyout
         {
