@@ -7,6 +7,7 @@ namespace Beutl;
 public sealed class SceneRenderer : Renderer
 {
     private readonly SceneCompositor _compositor;
+    private readonly bool _sharesCompositor;
 
     /// <inheritdoc cref="Renderer(int, int, RenderIntent, float, float, RenderCacheOptions)" path="/param[@name='intent']"/>
     public SceneRenderer(
@@ -30,12 +31,21 @@ public sealed class SceneRenderer : Renderer
         };
     }
 
+    // Draws the frames of source's compositor at a scale of its own, so that no media is opened twice and what an effect or a
+    // web page keeps from frame to frame goes on. source keeps the compositor and has to live as long as this renderer.
+    internal SceneRenderer(SceneRenderer source, float renderScale, float maxWorkingScale)
+        : base(source.FrameSize.Width, source.FrameSize.Height, source.Intent, renderScale, maxWorkingScale, source.CacheOptions)
+    {
+        _compositor = source._compositor;
+        _sharesCompositor = true;
+    }
+
     public SceneCompositor Compositor => _compositor;
 
     protected override void OnDispose(bool disposing)
     {
         base.OnDispose(disposing);
-        if (disposing)
+        if (disposing && !_sharesCompositor)
             _compositor.Dispose();
     }
 }

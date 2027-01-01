@@ -12,12 +12,16 @@ public sealed class RenderScaleNameConverter : IValueConverter
 {
     public static readonly RenderScaleNameConverter Instance = new();
 
+    // What a choice does that its name does not tell, or null.
+    public static readonly FuncValueConverter<RenderScale, string?> Tip = new(
+        static scale => scale == RenderScale.FitToPreviewer ? Strings.RenderScale_Auto_Tip : null);
+
     public static string GetName(RenderScale scale) => scale switch
     {
         RenderScale.Full => Strings.RenderScale_Full,
         RenderScale.Half => Strings.RenderScale_Half,
         RenderScale.Quarter => Strings.RenderScale_Quarter,
-        RenderScale.FitToPreviewer => Strings.RenderScale_FitToPreviewer,
+        RenderScale.FitToPreviewer => Strings.RenderScale_Auto,
         _ => scale.ToString(),
     };
 

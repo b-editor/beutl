@@ -2711,11 +2711,14 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="RenderScale_Quarter" xml:space="preserve">
     <value>1/4</value>
   </data>
-  <data name="RenderScale_FitToPreviewer" xml:space="preserve">
-    <value>プレビューに合わせる</value>
-  </data>
-  <data name="RenderScale_FitToPreviewer_Short" xml:space="preserve">
+  <data name="RenderScale_Auto" xml:space="preserve">
     <value>自動</value>
+  </data>
+  <data name="RenderScale_Auto_Tip" xml:space="preserve">
+    <value>プレビューの大きさに合わせます。再生中に描画が間に合わないときは、解像度をさらに下げます。</value>
+  </data>
+  <data name="RenderScale_Lowered_Tip" xml:space="preserve">
+    <value>描画が間に合わないため、解像度を下げています。</value>
   </data>
   <data name="Terminal" xml:space="preserve">
     <value>ターミナル</value>

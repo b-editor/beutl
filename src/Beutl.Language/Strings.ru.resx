@@ -2716,11 +2716,14 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="RenderScale_Quarter" xml:space="preserve">
     <value>Четверть (1/4)</value>
   </data>
-  <data name="RenderScale_FitToPreviewer" xml:space="preserve">
-    <value>По размеру окна</value>
-  </data>
-  <data name="RenderScale_FitToPreviewer_Short" xml:space="preserve">
+  <data name="RenderScale_Auto" xml:space="preserve">
     <value>Авто</value>
+  </data>
+  <data name="RenderScale_Auto_Tip" xml:space="preserve">
+    <value>Соответствует размеру предпросмотра. Если при воспроизведении отрисовка не успевает, разрешение снижается ещё больше.</value>
+  </data>
+  <data name="RenderScale_Lowered_Tip" xml:space="preserve">
+    <value>Разрешение снижено, потому что отрисовка не успевает.</value>
   </data>
   <data name="Terminal" xml:space="preserve">
     <value>Терминал</value>

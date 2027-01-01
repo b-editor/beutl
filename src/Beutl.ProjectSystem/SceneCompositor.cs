@@ -98,6 +98,10 @@ public sealed partial class SceneCompositor : ICompositor
     /// <remarks>Set it before the first frame. Nested scenes inherit it with the rest of the conditions.</remarks>
     internal IReadOnlySet<EngineObject>? ColorStagesSkipped { get; set; }
 
+    /// <summary>The limit of this compositor's next frames; see <see cref="CompositionConditions.MaxTimeSamples"/>.</summary>
+    /// <remarks>Nested scenes inherit it with the rest of the conditions.</remarks>
+    internal int? MaxTimeSamples { get; set; }
+
     // Tells a test each element a frame evaluates and what it drew, to hold the walks that mirror this one to it.
     internal Action<Element, IReadOnlyList<EngineObject.Resource>>? ElementEvaluated { get; init; }
 
@@ -175,6 +179,7 @@ public sealed partial class SceneCompositor : ICompositor
                 EvaluationServices = services?.Fork(compositor, this) ?? new EvaluationServices(compositor, this),
                 DisabledObjects = compositor.DisabledObjects,
                 ColorStagesSkipped = compositor.ColorStagesSkipped,
+                MaxTimeSamples = compositor.MaxTimeSamples,
             };
         }
 

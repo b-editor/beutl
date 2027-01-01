@@ -41,6 +41,13 @@ public sealed record CompositionConditions
     /// </remarks>
     public Rect? TargetDomain { get; init; }
 
+    /// <summary>The most samples an effect that averages its input over time should take, or null for as many as it is set to.</summary>
+    /// <remarks>
+    /// A preview that cannot keep up while it plays sets it, as each sample draws the input once more. An export never does.
+    /// <see cref="MotionBlur"/> follows it; an effect that shows each of its samples, such as <see cref="Echo"/>, does not.
+    /// </remarks>
+    public int? MaxTimeSamples { get; init; }
+
     /// <summary>Optional scene queries. Detached evaluations need not provide these services.</summary>
     public ICompositionEvaluationServices? EvaluationServices { get; init; }
 

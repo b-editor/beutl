@@ -55,6 +55,24 @@ public class MotionBlurTests
         });
     }
 
+    // The fewer samples are spread over the whole exposure, and an effect set to fewer than the limit keeps its own number.
+    [TestCase(2, new[] { 0.5, 1.5 })]
+    [TestCase(9, new[] { 0.25, 0.75, 1.25, 1.75 })]
+    public void TakesNoMoreSamplesThanTheConditionsAllow(int limit, double[] expected)
+    {
+        var shape = Rectangle();
+        var blur = Blur();
+        blur.ShutterPosition.Value = ShutterPosition.Start;
+        blur.ShutterAngle.Value = 720;
+        shape.FilterEffect.Value = blur;
+        var context = new CompositionContext(MediaTime.Zero) { Decoders = _decoders, Fonts = TestFonts.Manager, FrameRate = new(1, 1) };
+        context.Conditions = context.Conditions with { MaxTimeSamples = limit };
+        using var resource = shape.ToResource(context);
+
+        Assert.That(((MotionBlur.Resource)resource.FilterEffect!).TimeSamples.Select(s => s.Time.ToSeconds()),
+            Is.EqualTo(expected).Within(0.000001));
+    }
+
     [TestCase(0, 8, true, 35)]
     [TestCase(360, 1, true, 35)]
     [TestCase(360, 4, false, 35)]

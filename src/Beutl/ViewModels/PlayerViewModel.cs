@@ -620,8 +620,11 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             IsPlaying.Value = true;
         });
 
+        PlaybackResolution? resolution = CreatePlaybackResolution();
         _playbackTask = Task.Run(async () =>
         {
+            // After the last job of the producer, which runs on the render thread too.
+            using IDisposable releaseResolution = Disposable.Create(() => ReleasePlaybackResolution(resolution));
             // ループ再生時は一度の Play() タスク内で再開する。
             // Post で Play() を再帰呼び出しすると _playbackTask が新しいタスクで上書きされ、
             // Pause() の `await _playbackTask;` が想定外のタスクを待ってしまうため避ける。
@@ -633,7 +636,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                     .Where(static value => !value)
                     .Take(1)
                     .Subscribe(value => _ = CancelPlaybackAsync(playbackCts));
-                restart = await PlayInternal(generation, playbackCts.Token, restart);
+                restart = await PlayInternal(generation, playbackCts.Token, restart, resolution);
                 // Stop restarting on a boundary-window pause (_stopRequested set without flipping
                 // IsPlaying), or when a Pause() timeout disowned this task and a newer session took
                 // over — a stale task must not re-arm and stomp the session that replaced it.
@@ -700,7 +703,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         return first < end ? new PlaybackRange(first, end) : null;
     }
 
-    private async Task<bool> PlayInternal(int generation, CancellationToken playbackToken, bool restarting)
+    private async Task<bool> PlayInternal(int generation, CancellationToken playbackToken, bool restarting, PlaybackResolution? resolution)
     {
         // Pause closes admission before its UI drain runs. A queued playback worker must be
         // able to stop at that point without waiting for the UI to capture the selection.
@@ -786,7 +789,8 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                     playerImpl = new BufferedPlayer(
                         EditViewModel, IsPlaying, rate, playbackToken, loop,
                         // A part behind the end of the scene has no frame to wait for.
-                        signalsFirstFrame: _part != null && range.StartFrame < range.EndFrame, playing: _playing)))
+                        signalsFirstFrame: _part != null && range.StartFrame < range.EndFrame, playing: _playing,
+                        resolution: resolution)))
                 return false;
             using var playerLifetime = playerImpl;
             if (!_sessionGuard.TryApply(generation, () => playerImpl.Start(range)))
@@ -895,6 +899,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     private void PresentPlaybackFrame(BufferedPlayer.Frame frame, MediaTime outputTime, Rational rate, int generation)
     {
         UpdateImage(frame.Bitmap, frame.CleanBitmap, outputTime, _previewPlaybackId, comparison: frame.Comparison);
+        LoweredPlaybackStep.Value = frame.LoweredTo;
         UpdatePreviewRenderStatus(error: null, frame.Diagnostics, () => _sessionGuard.Owns(generation));
 
         if (Scene != null)
@@ -986,6 +991,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
             finally
             {
                 // Runs even when an IsPlaying subscriber throws, so the preview follows the playhead and edits again.
+                LoweredPlaybackStep.Value = null;
                 BufferStatusViewModel bufferStatus = EditViewModel.BufferStatus;
                 bufferStatus.StartTime.Value = MediaTime.Zero;
                 bufferStatus.EndTime.Value = MediaTime.Zero;

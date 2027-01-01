@@ -2510,11 +2510,14 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="RenderScale_Quarter" xml:space="preserve">
     <value>1/4</value>
   </data>
-  <data name="RenderScale_FitToPreviewer" xml:space="preserve">
-    <value>미리 보기에 맞춤</value>
-  </data>
-  <data name="RenderScale_FitToPreviewer_Short" xml:space="preserve">
+  <data name="RenderScale_Auto" xml:space="preserve">
     <value>자동</value>
+  </data>
+  <data name="RenderScale_Auto_Tip" xml:space="preserve">
+    <value>미리 보기 크기에 맞춥니다. 재생 중 그리기가 따라가지 못하면 해상도를 더 낮춥니다.</value>
+  </data>
+  <data name="RenderScale_Lowered_Tip" xml:space="preserve">
+    <value>그리기가 따라가지 못해 해상도를 낮췄습니다.</value>
   </data>
   <data name="Terminal" xml:space="preserve">
     <value>터미널</value>

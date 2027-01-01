@@ -11,6 +11,7 @@ public partial class PlayerViewModel
     private volatile bool _cleanPreviewEnabled;
     private int _cleanPreviewConsumers;
     private Size _presentationFrameSize;
+    private volatile bool _hasPresentation;
     private long _previewPlaybackId;
     private MediaTime _cleanPreviewTime;
     private long _cleanPreviewPlaybackId;
@@ -84,6 +85,7 @@ public partial class PlayerViewModel
     internal void SetPresentationFrameSize(Size size)
     {
         _presentationFrameSize = size;
+        _hasPresentation = size.Width > 0 && size.Height > 0;
         UpdatePreviewSurfaceSize();
     }
 

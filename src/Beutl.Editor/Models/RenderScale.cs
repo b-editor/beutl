@@ -17,7 +17,7 @@ public enum RenderScale
     /// <summary>Quarter resolution: <c>s_out = 0.25</c>.</summary>
     Quarter,
 
-    /// <summary>Fit the frame into the on-screen previewer (capped at full).</summary>
+    /// <summary>Automatic: fit the frame into the on-screen previewer (capped at full), and go lower while playback cannot keep up.</summary>
     FitToPreviewer,
 }
 

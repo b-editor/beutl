@@ -76,7 +76,7 @@ public sealed class PlayerViewControlsTests
         TextBlock placeholder = parts.OfType<TextBlock>().Single(part => part.Name == "PlaceholderTextBlock");
         return placeholder.IsVisible
             ? placeholder.Text
-            : parts.Single(part => part.Name == "ContentPresenter").GetVisualDescendants().OfType<TextBlock>().Single().Text;
+            : parts.Single(part => part.Name == "ContentPresenter").GetVisualDescendants().OfType<TextBlock>().Single(part => part.IsVisible).Text;
     }
 
     private static Point PreviewCenter(PlayerView view, Window window)
@@ -1104,7 +1104,7 @@ public sealed class PlayerViewControlsTests
             editor.PreviewScale.Value = RenderScale.FitToPreviewer;
             HeadlessTestHelpers.Settle();
             HeadlessTestHelpers.Render();
-            Assert.That(ShownText(view.resolutionComboBox), Is.EqualTo(Strings.RenderScale_FitToPreviewer_Short));
+            Assert.That(ShownText(view.resolutionComboBox), Is.EqualTo(Strings.RenderScale_Auto));
         }
         finally
         {

@@ -402,12 +402,20 @@
                           ToolTip.Tip="{x:Static lang:Strings.PreviewRenderQuality}">
                     <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="models:RenderScale">
-                            <TextBlock Text="{Binding Converter={x:Static scaleConverters:RenderScaleNameConverter.Instance}}" />
+                            <TextBlock Text="{Binding Converter={x:Static scaleConverters:RenderScaleNameConverter.Instance}}"
+                                       ToolTip.Tip="{Binding Converter={x:Static scaleConverters:RenderScaleNameConverter.Tip}}" />
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
+                    <!--  The choice, or in its place, which keeps its width, the resolution that playback went down to.  -->
                     <ComboBox.SelectionBoxItemTemplate>
                         <DataTemplate x:DataType="models:RenderScale">
-                            <TextBlock Text="{Binding Converter={x:Static local:PlayerView.ResolutionLabelConverter}}" />
+                            <Panel>
+                                <TextBlock Opacity="{Binding $parent[local:PlayerView].LoweredResolutionLabel, Converter={x:Static local:PlayerView.HiddenWhileLoweredConverter}}"
+                                           Text="{Binding Converter={x:Static scaleConverters:RenderScaleNameConverter.Instance}}" />
+                                <TextBlock Foreground="{DynamicResource AccentTextBrush}"
+                                           IsVisible="{Binding $parent[local:PlayerView].LoweredResolutionLabel, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                           Text="{Binding $parent[local:PlayerView].LoweredResolutionLabel}" />
+                            </Panel>
                         </DataTemplate>
                     </ComboBox.SelectionBoxItemTemplate>
                 </ComboBox>

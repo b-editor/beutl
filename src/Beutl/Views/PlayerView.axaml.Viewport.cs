@@ -47,8 +47,7 @@ public partial class PlayerView
     // A translucent gray, which shows against the panel in the dark and the light theme alike.
     private static readonly Color s_frameOutlineColor = Color.FromArgb(0x60, 0x80, 0x80, 0x80);
 
-    // The name that fits the footer. The box's list and the settings tab spell the automatic scale out.
-    public static readonly FuncValueConverter<RenderScale, string> ResolutionLabelConverter = new(GetResolutionLabel);
+    public static readonly FuncValueConverter<string?, double> HiddenWhileLoweredConverter = new(static label => label is null ? 1 : 0);
 
     private PlayerViewportTransform? _viewportTransform;
     private bool _isSyncingZoomOption;
@@ -56,6 +55,10 @@ public partial class PlayerView
 
     [GeneratedDirectProperty]
     public partial string ZoomLabel { get; private set; } = "-";
+
+    // The resolution of the shown frame while playback cannot keep up at the one of the preview, or null.
+    [GeneratedDirectProperty]
+    public partial string? LoweredResolutionLabel { get; private set; }
 
     internal PlayerViewportTransform? ViewportTransform
     {
@@ -256,8 +259,20 @@ public partial class PlayerView
         }
     }
 
-    private static string GetResolutionLabel(RenderScale scale)
-        => scale == RenderScale.FitToPreviewer ? Strings.RenderScale_FitToPreviewer_Short : RenderScaleNameConverter.GetName(scale);
+    private void ShowLoweredResolution(PlaybackResolutionSteps.Step? step)
+    {
+        LoweredResolutionLabel = step is { } lowered ? GetResolutionLabel(lowered.Scale) : null;
+        ToolTip.SetTip(resolutionComboBox, step is null ? Strings.PreviewRenderQuality : Strings.RenderScale_Lowered_Tip);
+    }
+
+    // The preview itself can be smaller than any step, which then only takes fewer samples of a motion blur.
+    private static string GetResolutionLabel(float scale)
+        => RenderScaleNameConverter.GetName(scale switch
+        {
+            0.5f => RenderScale.Half,
+            0.25f => RenderScale.Quarter,
+            _ => RenderScale.FitToPreviewer,
+        });
 
     internal static KeyGesture? GetPreviewCommandGesture(string commandId)
         => GetCommandGestureExtension.GetKeyGesture(typeof(SceneEditorExtension), commandId);

@@ -383,6 +383,11 @@ public partial class PlayerView : UserControl
                 .Subscribe(scale => resolutionComboBox.SelectedItem = scale)
                 .DisposeWith(_disposables);
 
+            vm.LoweredPlaybackStep
+                .ObserveOnUIDispatcher()
+                .Subscribe(ShowLoweredResolution)
+                .DisposeWith(_disposables);
+
             if (vm.Scene is { } scene)
             {
                 WirePlayerMarkers(vm, scene).DisposeWith(_disposables);

@@ -2716,11 +2716,14 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="RenderScale_Quarter" xml:space="preserve">
     <value>Viertel (1/4)</value>
   </data>
-  <data name="RenderScale_FitToPreviewer" xml:space="preserve">
-    <value>An Vorschau anpassen</value>
-  </data>
-  <data name="RenderScale_FitToPreviewer_Short" xml:space="preserve">
+  <data name="RenderScale_Auto" xml:space="preserve">
     <value>Auto</value>
+  </data>
+  <data name="RenderScale_Auto_Tip" xml:space="preserve">
+    <value>Richtet sich nach der Größe der Vorschau. Während der Wiedergabe wird die Auflösung weiter verringert, wenn das Zeichnen nicht mithält.</value>
+  </data>
+  <data name="RenderScale_Lowered_Tip" xml:space="preserve">
+    <value>Die Auflösung ist verringert, weil das Zeichnen nicht mithält.</value>
   </data>
   <data name="Terminal" xml:space="preserve">
     <value>Terminal</value>
