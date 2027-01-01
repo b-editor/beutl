@@ -76,6 +76,7 @@ public sealed partial class ElementView : UserControl
         cm?.Attach(this, TimelineTabExtension.Instance);
         (border.ContextFlyout as FAMenuFlyout)!.Opening += OnContextFlyoutOpening;
         textBox.LostFocus += OnTextBoxLostFocus;
+        textBox.KeyDown += OnTextBoxKeyDown;
         foreach (Border handle in (ReadOnlySpan<Border>)[enterTransitionHandle, exitTransitionHandle])
         {
             handle.AddHandler(PointerPressedEvent, OnTransitionHandlePressed);
@@ -630,6 +631,16 @@ public sealed partial class ElementView : UserControl
     {
         namePlate.IsVisible = true;
         textBox.IsVisible = false;
+    }
+
+    // Leaving the box saves the name, so Escape puts the old one back first.
+    private void OnTextBoxKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || DataContext is not ElementViewModel viewModel) return;
+
+        textBox.SetCurrentValue(TextBox.TextProperty, viewModel.Name.Value);
+        Focus();
+        e.Handled = true;
     }
 
     private void Duplicate_Click(object? sender, RoutedEventArgs e)
