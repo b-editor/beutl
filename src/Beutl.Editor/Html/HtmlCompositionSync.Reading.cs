@@ -56,20 +56,42 @@ internal sealed partial class HtmlCompositionSync
             }
 
             // What an agent or a person did to the file is a change of the scene, which waits for the edit that is going on.
-            _host.InvokeEdit(() =>
-            {
-                foreach (string path in paths)
-                {
-                    if (!_disposed)
-                    {
-                        Reconcile(path);
-                    }
-                }
-            });
+            _host.InvokeEdit(() => ReadChanged(paths));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             s_logger.LogError(ex, "Reading the compositions of scene {Scene} again failed.", _scene.Id.Value);
+        }
+    }
+
+    /// <summary>Reads the files that have changed now, which otherwise happens after a moment.</summary>
+    /// <remarks>Run it where the scene may be changed, as the host's <see cref="IHtmlCompositionHost.InvokeEdit"/> does.</remarks>
+    public void ReadChanged() => ReadChanged(Paths);
+
+    private void ReadChanged(IReadOnlyList<string> paths)
+    {
+        foreach (string path in paths)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            Placement? placement;
+            lock (_gate)
+            {
+                _placements.TryGetValue(path, out placement);
+            }
+
+            // What Beutl has written itself is seen as a change of the file as well.
+            if (placement is { LastText: { } known } && TryReadText(placement, out string text) && !string.Equals(known, text, StringComparison.Ordinal))
+            {
+                _host.ReadFileChange(() => Reconcile(path));
+            }
+            else
+            {
+                Reconcile(path);
+            }
         }
     }
 
@@ -797,9 +819,19 @@ internal sealed partial class HtmlCompositionSync
 
             RememberPlaces(placement, plan, unsettled: dirty.Keys);
             RememberReading(placement);
-            if (isStep && placement is { LastText: { } textBefore, ReadAnyway: false } && !string.Equals(textBefore, text, StringComparison.Ordinal))
+            if (isStep && placement.LastText is { } textBefore && !string.Equals(textBefore, text, StringComparison.Ordinal))
             {
-                RememberFileChange(placement, textBefore, plan);
+                object versionBefore = placement.Version;
+                placement.Version = new object();
+                if (HistoryOriginScope.Current is { Kind: HistoryOriginKind.AgentTurn })
+                {
+                    placement.UndoneFollowUps.Clear();
+                    RecordText(placement, textBefore, versionBefore, text);
+                }
+                else if (!placement.ReadAnyway)
+                {
+                    RememberFileChange(placement, textBefore, plan);
+                }
             }
         }
 

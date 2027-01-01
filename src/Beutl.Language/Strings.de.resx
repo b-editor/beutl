@@ -302,6 +302,9 @@
   <data name="HtmlCompositionLockedElementsFormat" xml:space="preserve">
     <value>Änderungen der Datei wurden auf diese Clips nicht angewendet, weil ihre Elemente oder Ebenen gesperrt oder geschützt sind: {0}</value>
   </data>
+  <data name="HtmlCompositionTextKept" xml:space="preserve">
+    <value>Die Datei wurde danach geändert, deshalb bleibt ihr Inhalt unverändert.</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Speichern Sie nicht gespeicherte Änderungen und beenden Sie laufende Exporte, bevor Sie das Projekt erneut vom Datenträger öffnen.</value>
   </data>

@@ -272,6 +272,9 @@
   <data name="HtmlCompositionLockedElementsFormat" xml:space="preserve">
     <value>요소 또는 레이어가 잠겨 있거나 보호되어 있어 이 클립에는 파일의 변경 사항이 적용되지 않았습니다: {0}</value>
   </data>
+  <data name="HtmlCompositionTextKept" xml:space="preserve">
+    <value>이 파일은 그 후에 변경되어 내용을 그대로 두었습니다.</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>디스크에서 프로젝트를 다시 열기 전에 저장하지 않은 변경 내용을 저장하고 진행 중인 내보내기를 완료하세요.</value>
   </data>

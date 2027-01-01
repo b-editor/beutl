@@ -124,7 +124,8 @@ internal sealed partial class AgentTabViewModel
             _editor, TurnsFrom(item, includeTurn).Select(turn => turn.TurnId).OfType<Guid>().ToHashSet(), cancellationToken);
         if (revert.Result != AgentTurnRevertResult.Reverted)
             _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, DescribeRevert(revert));
-        return (revert.Result == AgentTurnRevertResult.Reverted, null);
+        return (revert.Result == AgentTurnRevertResult.Reverted, revert.KeptFiles.Count == 0 ? null
+            : [.. revert.KeptFiles.Distinct().Select(static file => $"The text of the file '{file}', which was not put back because it has been changed again since")]);
     }
 
     public Task ForkFromMessageAsync(AgentMessageItem item)

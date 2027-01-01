@@ -1646,6 +1646,7 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     // Stands in for what the scenes hold of the turns' edits.
     public Func<IReadOnlyList<AgentTurnHistoryRecorded>, AgentTurnEdits?>? TurnEdits { get; set; }
     public List<Guid[]> RevertedTurns { get; } = [];
+    public string[] KeptFiles { get; set; } = [];
     public List<Guid> ForgottenTurns { get; } = [];
 
     public AgentTurnEdits? FindTurnEdits(IEditorContext editor, IReadOnlyList<AgentTurnHistoryRecorded> turns) => TurnEdits?.Invoke(turns);
@@ -1653,7 +1654,7 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     public Task<AgentTurnRevert> RevertTurnsAsync(IEditorContext editor, IReadOnlySet<Guid> turnIds, CancellationToken cancellationToken)
     {
         RevertedTurns.Add([.. turnIds]);
-        return Task.FromResult(new AgentTurnRevert(RevertResult, UnrevertedScenes));
+        return Task.FromResult(new AgentTurnRevert(RevertResult, UnrevertedScenes) { KeptFiles = KeptFiles });
     }
 
     public void ForgetTurn(Guid turnId) => ForgottenTurns.Add(turnId);

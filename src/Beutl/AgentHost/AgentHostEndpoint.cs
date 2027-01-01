@@ -182,6 +182,11 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         => _editorService.TabItems.Concat(_editorService.InactiveTabItems).Select(tab => tab.Context.Value)
             .OfType<EditViewModel>().FirstOrDefault(editor => ReferenceEquals(editor.HistoryManager, history));
 
+    internal IReadOnlyList<EditViewModel> EditorsOf(string projectFile)
+        => [.. _editorService.TabItems.Concat(_editorService.InactiveTabItems).Select(tab => tab.Context.Value).OfType<EditViewModel>()
+            .Where(editor => AgentTurnHistoryTracker.ProjectFileOf(editor.Scene) is { } file
+                && FilePathComparison.AreSameCanonicalPath(file, projectFile))];
+
     private AgentHostInstanceRouter InstanceRouter => _instanceRouter
         ?? throw new InvalidOperationException("The live MCP credentials have not been initialized.");
 

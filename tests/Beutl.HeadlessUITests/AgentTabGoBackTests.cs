@@ -87,6 +87,14 @@ public sealed class AgentTabGoBackTests
                 Assert.That(workspace.RevertedTurns, Has.Count.EqualTo(1));
                 Assert.That(requests[^1].KeptEdits, Is.EqualTo(s_changes));
             });
+
+            // A file that was written since keeps the text of the turn that is undone.
+            edits = edits with { Obstacle = null };
+            workspace.KeptFiles = ["film.html"];
+            menu = OpenMenu(RetryButton(view));
+            Click((Control)menu.Items[0]!);
+            await Retried(5);
+            Assert.That(requests[^1].KeptEdits, Has.One.Contains("film.html"));
         }
         finally
         {

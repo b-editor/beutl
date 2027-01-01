@@ -138,13 +138,13 @@ public class HighContrastTextTests
             ListBoxItem[] rows = RowTextColors.Rows(list);
             RowTextColors.Capture(list, rows[^1], rows[0], nameof(HighContrastTextTests), "history");
 
-            // The number, the name and the time.
+            // The number, the name and the time. Where a row is selected the history goes there, which takes a moment.
             RowTextColors.AssertColors(list, rows, (_, mark) => Grid.GetColumn(mark) switch
             {
                 0 => "TextSecondaryBrush",
                 4 => "TextFaintBrush",
                 _ => null,
-            });
+            }, isSelectionOver: () => history.CurrentIndex.Value == list.SelectedIndex);
         }
         finally
         {

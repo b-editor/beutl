@@ -40,10 +40,10 @@ internal static class RowTextColors
 
     // brush names the resource that a text or icon of a row has at all times, or null for one that takes the color of its row.
     // fills is false for a list whose rows are not filled. grounded marks what lies on a ground of its own, where it only has to
-    // be read.
+    // be read. isSelectionOver tells, for a list that does something where a row is selected, whether it is through with that.
     public static void AssertColors(
         ListBox list, ListBoxItem[] rows, Func<ListBoxItem, Control, string?> brush,
-        bool fills = true, Func<Control, bool>? grounded = null)
+        bool fills = true, Func<Control, bool>? grounded = null, Func<bool>? isSelectionOver = null)
     {
         Assert.That(rows, Has.Length.GreaterThanOrEqualTo(2), "a row to look at and another one");
         TopLevel topLevel = TopLevel.GetTopLevel(list)!;
@@ -63,7 +63,7 @@ internal static class RowTextColors
                     if (!row.IsEffectivelyEnabled && state is not (RowState.None or RowState.Selected))
                         continue;
 
-                    Put(list, row, other, state);
+                    Put(list, row, other, state, isSelectionOver);
                     Check(row, theme, state, highContrast, highContrast && fills && state != RowState.None);
                 }
             }
@@ -135,12 +135,21 @@ internal static class RowTextColors
         HeadlessTestHelpers.Render(4);
     }
 
-    private static void Put(ListBox list, ListBoxItem row, ListBoxItem other, RowState state)
+    private static void Put(ListBox list, ListBoxItem row, ListBoxItem other, RowState state, Func<bool>? isSelectionOver)
     {
         TopLevel topLevel = TopLevel.GetTopLevel(list)!;
         bool selected = state is RowState.Selected or RowState.SelectedAndPointedAt;
         bool pointedAt = state is RowState.PointedAt or RowState.SelectedAndPointedAt;
         list.SelectedItem = (selected ? row : other).DataContext;
+        if (isSelectionOver is not null)
+        {
+            SpinWait.SpinUntil(() =>
+            {
+                HeadlessTestHelpers.Settle();
+                return isSelectionOver();
+            }, TestLimits.Hang);
+        }
+
         // What a press of the pointer sets, without the click that would follow it.
         ((IPseudoClasses)row.Classes).Set(":pressed", state == RowState.Pressed);
         topLevel.MouseMove(pointedAt ? Center(row, topLevel) : new Point(topLevel.ClientSize.Width - 1, topLevel.ClientSize.Height - 1));

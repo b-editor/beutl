@@ -4343,6 +4343,111 @@ public sealed class HtmlCompositionSyncTests
         return history;
     }
 
+    // An agent changes the file in between moves on the timeline, which are written to the same file. The text is part of the history then, and each
+    // place in it is as it was, to the byte (#6525).
+    [Test]
+    public void Undo_and_redo_give_the_file_back_what_an_agents_turn_wrote_between_edits_of_the_timeline()
+    {
+        HtmlCompositionSync sync = Place();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _host.History = history.History;
+        using IDisposable turn = HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(Guid.NewGuid(), Guid.NewGuid()));
+        List<string> places = [State()];
+        Write(">Title<", " style=\"color: red\">Title<");
+        Do(() => At("title").Start.Value = MediaTime.FromSeconds(2));
+        Write("data-start=\"2\" data-duration=\"4\"", "data-start=\"2.5\" data-duration=\"2\"");
+        Write("  <section id=\"title\"", "  <section id=\"extra\" class=\"clip\" data-start=\"8\" data-duration=\"1\" data-track-index=\"3\">Extra</section>\n  <section id=\"title\"");
+        Do(() => At("intro").Length.Value = MediaTime.FromSeconds(1));
+        Write("  <section id=\"next\" class=\"clip\" data-start=\"intro + 0.5\" data-duration=\"3\" data-track-index=\"1\">Next</section>\n", "");
+
+        for (int i = places.Count - 2; i >= 0; i--)
+        {
+            history.History.Undo();
+            Assert.That(State(), Is.EqualTo(places[i]), $"Undone to {i}.");
+        }
+
+        for (int i = 1; i < places.Count; i++)
+        {
+            history.History.Redo();
+            Assert.That(State(), Is.EqualTo(places[i]), $"Redone to {i}.");
+        }
+
+        Assert.That(sync.TakeKeptFiles(), Is.Empty);
+
+        void Do(Action edit)
+        {
+            edit();
+            history.History.Commit();
+            places.Add(State());
+        }
+
+        void Write(string before, string after)
+        {
+            File.WriteAllText(_file, Edit(Text, before, after));
+            sync.Reconcile(_file);
+            places.Add(State());
+        }
+
+        string State() => Text + string.Join("\n", _scene.Children.OrderBy(element => element.Name.Value)
+            .Select(element => $"{element.Name.Value} {element.Start.Value} {element.Length.Value}"));
+    }
+
+    // What a person writes with another program is no step of the history, and undo does not take it away together with what the agent had written before.
+    [Test]
+    public void A_file_that_a_person_has_written_since_keeps_its_text_when_an_agents_turn_is_undone([Values] bool isRead)
+    {
+        HtmlCompositionSync sync = Place();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _host.History = history.History;
+        using (HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(Guid.NewGuid(), Guid.NewGuid())))
+        {
+            File.WriteAllText(_file, Edit(Text, ">Title<", ">Agent<"));
+            sync.Reconcile(_file);
+        }
+
+        File.WriteAllText(_file, Edit(Text, ">Next<", ">Person<"));
+        if (isRead) sync.Reconcile(_file);
+        Assert.That(history.History.UndoCount, Is.EqualTo(1));
+        string written = Text;
+
+        history.History.Undo();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text, Is.EqualTo(written));
+            Assert.That(sync.TakeKeptFiles(), Is.EqualTo(new[] { _file }));
+            Assert.That(_host.Reports.Select(report => report.Kind), Is.EqualTo(new[] { HtmlCompositionReportKind.TextKept }));
+        }
+    }
+
+    [Test]
+    public void Undo_of_two_turns_at_once_goes_back_to_what_a_person_wrote_between_them()
+    {
+        HtmlCompositionSync sync = Place();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _host.History = history.History;
+        HistoryOrigin turn = HistoryOrigin.ForAgentTurn(Guid.NewGuid(), Guid.NewGuid());
+        Write(turn, ">Title<", ">First<");
+        Write(null, ">Next<", ">Person<");
+        string between = Text;
+        Write(turn, ">First<", ">Second<");
+
+        history.History.UndoTransactions([.. history.History.GetUndoTransactionsSnapshot().Select(step => step.Id)]);
+
+        Assert.That((Text, sync.TakeKeptFiles().Count), Is.EqualTo((between, 1)));
+        // It goes on from there, and does not take its own text for another's.
+        At("title").Start.Value = MediaTime.FromSeconds(2);
+        history.History.Commit();
+        Assert.That(Text, Is.EqualTo(Edit(between, "data-start=\"1\"", "data-start=\"2\"")));
+
+        void Write(HistoryOrigin? origin, string before, string after)
+        {
+            using IDisposable scope = HistoryOriginScope.Enter(origin);
+            File.WriteAllText(_file, Edit(Text, before, after));
+            sync.Reconcile(_file);
+        }
+    }
+
     [TestCaseSource(nameof(EditsOfWhatFollowed))]
     public void Each_place_in_the_history_is_as_it_was_where_edits_and_undo_and_redo_follow_each_other_at_once(
         Action<Func<string, Element>> first, Action<Func<string, Element>> second)

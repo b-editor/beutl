@@ -15,6 +15,12 @@ internal interface IHtmlCompositionHost
     void InvokeEdit(Action action);
 
     /// <summary>
+    /// Runs <paramref name="read"/>, which is called from inside <see cref="InvokeEdit"/> and reads a file that somebody else has changed, as an
+    /// edit of whoever that is.
+    /// </summary>
+    void ReadFileChange(Action read) => read();
+
+    /// <summary>
     /// Runs <paramref name="action"/>, which is called from inside <see cref="Invoke"/> or <see cref="InvokeEdit"/>, as one step of
     /// the scene's history with the name, where there is a history.
     /// </summary>
@@ -72,6 +78,9 @@ internal enum HtmlCompositionReportKind
 
     /// <summary>File edits that must wait until their elements or layers are unlocked.</summary>
     LockedElements,
+
+    /// <summary>Undo or redo has left the text of the file as it is, as somebody else has written it since.</summary>
+    TextKept,
 }
 
 /// <summary>A clip that left its file, and what of Beutl's own was on its element.</summary>

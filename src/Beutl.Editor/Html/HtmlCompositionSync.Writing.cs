@@ -125,11 +125,16 @@ internal sealed partial class HtmlCompositionSync
     private void Flush(bool betweenSteps)
     {
         ThrowIfDisposed();
+        WriteReplacements(isReported: !betweenSteps);
         Placement[] placements;
         Placement[] undone;
         lock (_gate)
         {
-            placements = [.. _placements.Values.Where(p => p.Dirty.Count > 0 || p.DirtyVariables.Count > 0 || p.HasChangedElements)];
+            placements =
+            [
+                .. _placements.Values.Where(p =>
+                    p.Replacement is null && (p.Dirty.Count > 0 || p.DirtyVariables.Count > 0 || p.HasChangedElements)),
+            ];
             undone = [.. _retired.Select(retired => retired.Placement).Where(p => FindUndoneTakeovers(p).Length > 0)];
         }
 
@@ -144,6 +149,10 @@ internal sealed partial class HtmlCompositionSync
             if (!betweenSteps || placement is { LastText: not null, ReadAnyway: false })
             {
                 FlushPlacement(placement, isReported: !betweenSteps);
+                if (placement.HasReplacedText)
+                {
+                    LearnReplacedText(placement);
+                }
             }
         }
     }
