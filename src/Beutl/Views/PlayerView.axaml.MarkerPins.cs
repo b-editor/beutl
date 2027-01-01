@@ -26,7 +26,7 @@ public partial class PlayerView
     // The same point of the preview image, which can be beside the frame.
     private AvaPoint? _rightPressImagePoint;
 
-    // The pin under it. As a click, a right click finds the pins with the move tool.
+    // The pin under it. As a click, a right click finds the pins with the move tool, and none in the frame-only view, which hides them.
     private SceneMarker? _rightPressPin;
 
     // The point of the frame the open menu was opened at, or null for a menu opened from the keyboard or off the frame.
@@ -44,7 +44,9 @@ public partial class PlayerView
         {
             _rightPressFramePoint = FramePointUnder(e);
             _rightPressImagePoint = e.GetPosition(image);
-            _rightPressPin = DataContext is PlayerViewModel { IsMoveMode.Value: true } ? markerOverlay.HitTest(e.GetPosition(markerOverlay)) : null;
+            _rightPressPin = DataContext is PlayerViewModel { IsMoveMode.Value: true, IsFrameOnlyView.Value: false }
+                ? markerOverlay.HitTest(e.GetPosition(markerOverlay))
+                : null;
         }
     }
 
