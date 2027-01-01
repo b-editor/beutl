@@ -22,6 +22,8 @@ internal sealed partial class PlacementSection : UserControl
     private readonly TransformReorder _reorder;
     private readonly FitSubjectButton _fitSubjectButton = new();
     private FAMenuFlyout? _transforms;
+    // The one that the menu was opened for.
+    private Transform? _menuTransform;
 
     public PlacementSection()
     {
@@ -124,6 +126,25 @@ internal sealed partial class PlacementSection : UserControl
             ItemsSource = TransformEditor.CreateMenuItems(type => Transform?.AddItem(type)),
         };
         _transforms.ShowAt(addButton);
+    }
+
+    private void MenuOpening(object? sender, EventArgs e)
+    {
+        _menuTransform = _reorder.Pointed;
+        bool isOfTransform = _menuTransform is not null;
+        visibleItem.IsVisible = deleteItem.IsVisible = transformSeparator.IsVisible = isOfTransform;
+        // One that is off has a row, and no grip.
+        visibleItem.IsChecked = isOfTransform;
+    }
+
+    private void TurnOffClick(object? sender, RoutedEventArgs e)
+    {
+        if (_menuTransform is { } transform) (DataContext as PlacementSectionViewModel)?.TurnOff(transform);
+    }
+
+    private void DeleteClick(object? sender, RoutedEventArgs e)
+    {
+        if (_menuTransform is { } transform) (DataContext as PlacementSectionViewModel)?.Delete(transform);
     }
 
     private void ClearClick(object? sender, RoutedEventArgs e) => Transform?.SetNull();

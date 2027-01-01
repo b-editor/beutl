@@ -20,6 +20,7 @@ using Beutl.Graphics.Transformation;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Testing.Headless;
+using FluentAvalonia.UI.Controls;
 
 namespace Beutl.HeadlessUITests;
 
@@ -451,25 +452,48 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
-    public async Task The_menu_of_a_field_turns_a_skew_off_and_deletes_it()
+    [TestCase("TRSK", 'K')]
+    [TestCase("TRSK", 'T')]
+    [TestCase("K", 'K')]
+    public async Task The_menu_of_a_grip_turns_its_transform_off_and_deletes_it(string list, char letter)
     {
-        using Panel_ panel = await Panel_.OpenAsync(() => Listing("TRSK"));
-        var skew = panel.Transforms.OfType<SkewTransform>().Single();
-        Assert.That(((PropertyEditorViewModel)panel.Placement.Fields[0]).OwnerCommands, Is.Empty);
+        using Panel_ panel = await Panel_.OpenAsync(() => Listing(list));
+        await panel.RestAsync();
+        PlacementSection view = panel.View.GetVisualDescendants().OfType<PlacementSection>().Single();
+        Transform transform = panel.Transforms.Single(item => Letter(item) == letter);
+        var menu = (FAMenuFlyout)view.ContextFlyout!;
 
-        panel.Editor(skew.SkewY).OwnerCommands[0].Run();
-        HeadlessTestHelpers.Render(3);
-        Assert.That(skew.IsEnabled.Value, Is.False);
-        ObjectRow row = panel.View.GetVisualDescendants().OfType<PlacementSection>().Single().GetVisualDescendants().OfType<ObjectRow>().Single();
-        HeadlessTestHelpers.Click(row.FindControl<ToggleButton>("visibilityButton")!);
-        HeadlessTestHelpers.Render(3);
-        Assert.That(skew.IsEnabled.Value, Is.True);
+        Choose(Strings.Visible);
+        Assert.That(transform.IsEnabled.Value, Is.False);
+        HeadlessTestHelpers.Click(view.GetVisualDescendants().OfType<ObjectRow>().Single().FindControl<ToggleButton>("visibilityButton")!);
+        await panel.RestAsync();
+        Assert.That(transform.IsEnabled.Value, Is.True);
 
-        panel.Editor(skew.SkewX).OwnerCommands[1].Run();
-        HeadlessTestHelpers.Render(3);
-        Assert.That(panel.Transforms, Has.Count.EqualTo(3));
+        Choose(Strings.Delete);
+        Assert.That(panel.Transforms, Does.Not.Contain(transform));
         panel.History.Undo();
-        Assert.That(panel.Transforms[^1], Is.SameAs(skew));
+        Assert.That(panel.Transforms, Does.Contain(transform));
+
+        // Beside the fields it is the menu of all transforms together.
+        await panel.RestAsync();
+        HeadlessTestHelpers.Click(view.FindControl<Button>("flipHorizontallyButton")!, move: true, button: MouseButton.Right);
+        HeadlessTestHelpers.Render(3);
+        Assert.That((menu.IsOpen, Find(Strings.Visible).IsVisible, Find(Strings.Delete).IsVisible), Is.EqualTo((true, false, false)));
+
+        void Choose(string text)
+        {
+            IProperty first = transform.GetDisplayProperties().First();
+            panel.Window.MouseMove(HeadlessTestHelpers.Center(panel.Field(first), panel.Window));
+            HeadlessTestHelpers.Render(2);
+            var grip = view.GetVisualDescendants().OfType<Avalonia.Controls.Border>().Single(border => border.Name == "transformGrip");
+            HeadlessTestHelpers.Click(grip, move: true, button: MouseButton.Right);
+            HeadlessTestHelpers.Render(3);
+            Assert.That((menu.IsOpen, Find(text).IsVisible), Is.EqualTo((true, true)));
+            HeadlessTestHelpers.Click(Find(text), move: true, ticks: 3);
+            HeadlessTestHelpers.Render(3);
+        }
+
+        FAMenuFlyoutItem Find(string text) => menu.Items.OfType<FAMenuFlyoutItem>().First(item => item.Text == text);
     }
 
     // As the position, the rotation and the scale of a 3D object.

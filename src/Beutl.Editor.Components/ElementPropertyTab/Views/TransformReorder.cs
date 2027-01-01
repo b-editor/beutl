@@ -17,8 +17,8 @@ using Icon = FluentIcons.Common.Icon;
 namespace Beutl.Editor.Components.ElementPropertyTab.Views;
 
 // Puts the transforms of a placement section in another order. Those with fields show a grip to drag them by while the pointer
-// is over one of their fields. It lies over the edge to the left of them, so nothing moves when it comes. Those with a row have
-// its heading for that.
+// is over one of their fields, which also has a menu. It lies over the edge to the left of them, so nothing moves when it comes.
+// Those with a row have its heading for that.
 internal sealed class TransformReorder
 {
     private const double GripWidth = 19;
@@ -78,6 +78,9 @@ internal sealed class TransformReorder
         section.DetachedFromVisualTree += (_, _) => Cancel();
     }
 
+    // The transform whose grip is under the pointer, as when a menu opens.
+    public Transform? Pointed => _grip.IsPointerOver ? _hovered : null;
+
     private PlacementSectionViewModel? ViewModel => _section.DataContext as PlacementSectionViewModel;
 
     // Leaves everything where it is.
@@ -89,7 +92,7 @@ internal sealed class TransformReorder
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (_drag is not null || ViewModel is not { CanReorder: true } viewModel
+        if (_drag is not null || ViewModel is not { CanEditTransforms: true } viewModel
             || !e.GetCurrentPoint(_section).Properties.IsLeftButtonPressed || e.Source is not Visual source)
         {
             return;
@@ -97,11 +100,16 @@ internal sealed class TransformReorder
 
         if (_hovered is { } hovered && (source == _grip || _grip.IsVisualAncestorOf(source)))
         {
-            _drag = new Drag(hovered, e.GetPosition(_items), [.. viewModel.Units]);
-            e.Pointer.Capture(_grip);
+            // A transform alone has no other place to go to.
+            if (viewModel.CanReorder)
+            {
+                _drag = new Drag(hovered, e.GetPosition(_items), [.. viewModel.Units]);
+                e.Pointer.Capture(_grip);
+            }
+
             e.Handled = true;
         }
-        else if (viewModel.Units.FirstOrDefault(unit => !unit.HasFields && IsHandleOf(unit, source)) is { Transform: { } transform })
+        else if (viewModel.CanReorder && viewModel.Units.FirstOrDefault(unit => !unit.HasFields && IsHandleOf(unit, source)) is { Transform: { } transform })
         {
             // The heading also opens the row, so the press stays with it until the pointer moves.
             _drag = new Drag(transform, e.GetPosition(_items), [.. viewModel.Units]);
@@ -245,7 +253,7 @@ internal sealed class TransformReorder
     private void Hover(PlacementUnit? unit)
     {
         // Between two fields of a transform it stays.
-        bool isShown = unit is { HasFields: true, Transform: not null } && ViewModel?.CanReorder == true;
+        bool isShown = unit is { HasFields: true, Transform: not null } && ViewModel?.CanEditTransforms == true;
         _hovered = isShown ? unit!.Transform : null;
         _grip.IsVisible = isShown;
         _grip.Opacity = isShown ? 1 : 0;

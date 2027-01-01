@@ -629,12 +629,6 @@
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
     <value>가로세로 비율 고정 해제</value>
   </data>
-  <data name="PropertyPanel_TurnOffObject" xml:space="preserve">
-    <value>{0} 끄기</value>
-  </data>
-  <data name="PropertyPanel_DeleteObject" xml:space="preserve">
-    <value>{0} 삭제</value>
-  </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>애니메이션 추가</value>
   </data>

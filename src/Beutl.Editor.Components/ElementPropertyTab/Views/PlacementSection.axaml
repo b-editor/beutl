@@ -14,7 +14,15 @@
              Background="Transparent">
     <!--  A right click beside the fields. They have menus of their own.  -->
     <UserControl.ContextFlyout>
-        <ui:FAMenuFlyout Placement="Pointer">
+        <ui:FAMenuFlyout Opening="MenuOpening" Placement="Pointer">
+            <!--  Only from the grip of a transform, for that one.  -->
+            <ui:FAToggleMenuFlyoutItem x:Name="visibleItem"
+                                       Click="TurnOffClick"
+                                       Text="{x:Static lang:Strings.Visible}" />
+            <ui:FAMenuFlyoutItem x:Name="deleteItem"
+                                 Click="DeleteClick"
+                                 Text="{x:Static lang:Strings.Delete}" />
+            <ui:FAMenuFlyoutSeparator x:Name="transformSeparator" />
             <ui:FAMenuFlyoutItem Click="ClearClick" Text="{x:Static lang:Strings.ClearValue}" />
         </ui:FAMenuFlyout>
     </UserControl.ContextFlyout>

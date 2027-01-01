@@ -629,12 +629,6 @@
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
     <value>Desbloquear relación de aspecto</value>
   </data>
-  <data name="PropertyPanel_TurnOffObject" xml:space="preserve">
-    <value>Desactivar {0}</value>
-  </data>
-  <data name="PropertyPanel_DeleteObject" xml:space="preserve">
-    <value>Eliminar {0}</value>
-  </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>Añadir animación</value>
   </data>

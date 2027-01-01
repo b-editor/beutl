@@ -292,9 +292,6 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // What the host of the row adds to its menu, as the element panel does to scale the width and height separately.
     internal PropertyEditorHostCommand? HostCommand { get; set; }
 
-    // The same for the object that has the property, where no row of its own offers them.
-    internal IReadOnlyList<PropertyEditorHostCommand> OwnerCommands { get; set; } = [];
-
     // These act on the properties of the row itself, which an editor that takes its place in the row leaves to it.
     internal void LinkToSceneInput(SceneInput input)
     {

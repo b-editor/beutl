@@ -104,8 +104,9 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
     public ReactivePropertySlim<bool> IsFlippedVertically { get; } = new();
 
-    public bool CanReorder
-        => CanEditFields.Value && Transform.CanEditProperty.Value && Units.Count(unit => unit.Transform is not null) > 1;
+    public bool CanEditTransforms => CanEditFields.Value && Transform.CanEditProperty.Value;
+
+    public bool CanReorder => CanEditTransforms && Units.Count(unit => unit.Transform is not null) > 1;
 
     public override IPropertyEditorContext? Find(CoreObject target, string? propertyName)
     {
@@ -172,6 +173,22 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
         bool AreListedInOneRow(PlacementUnit one, PlacementUnit other)
             => one.Transform is not null && other.Transform is not null && SharesRow(one, other);
+    }
+
+    // What the row of a transform has buttons for.
+    public void TurnOff(Transform transform)
+    {
+        Transform.MakeRows();
+        object? row = FindRow(transform);
+        if ((row is ListItemEditorViewModel<Transform> item ? item.Context : row) is TransformEditorViewModel editor)
+            editor.IsEnabled.Value = false;
+    }
+
+    public void Delete(Transform transform)
+    {
+        Transform.MakeRows();
+        if (FindRow(transform) is ListItemEditorViewModel<Transform> row) row.OnDeleteRequested();
+        else Transform.SetNull();
     }
 
     public void FlipHorizontally() => Flip(_scale.Find(_scale.Target?.ScaleX));
@@ -245,8 +262,8 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         }
 
         _rotation.Follow(FindFirst<RotationTransform>(value));
-        if (_skew.Follow(FindFirst<SkewTransform>(value))) OfferCommands(_skew);
-        if (_rotation3D.Follow(FindFirst<Rotation3DTransform>(value))) OfferCommands(_rotation3D);
+        _skew.Follow(FindFirst<SkewTransform>(value));
+        _rotation3D.Follow(FindFirst<Rotation3DTransform>(value));
 
         // Once shown they stay, so that a field does not vanish while its value passes the default.
         _scalesSeparately |= _scale.Target is { } shown && (IsOwnScale(shown.ScaleX) || IsOwnScale(shown.ScaleY));
@@ -336,35 +353,6 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
         => first.HasFields && second.HasFields && SlotOf(first) is { } one && SlotOf(second) is { } other && SharesRow(one, other);
 
     private Slot? SlotOf(PlacementUnit unit) => _slots.FirstOrDefault(slot => slot.HasFields && ReferenceEquals(slot.Editors[0], unit.Items[0]));
-
-    // What the row of another transform has buttons for.
-    private void OfferCommands(Slot slot)
-    {
-        if (slot.Transform is not { } transform) return;
-
-        string name = TypeDisplayHelpers.GetLocalizedName(transform.GetType());
-        PropertyEditorHostCommand[] commands =
-        [
-            new(string.Format(CultureInfo.CurrentCulture, Strings.PropertyPanel_TurnOffObject, name), () => TurnOff(transform), () => true),
-            new(string.Format(CultureInfo.CurrentCulture, Strings.PropertyPanel_DeleteObject, name), () => Delete(transform), () => true),
-        ];
-        foreach (PropertyEditorViewModel editor in slot.Editors.OfType<PropertyEditorViewModel>())
-            editor.OwnerCommands = commands;
-    }
-
-    private void TurnOff(Transform transform)
-    {
-        Transform.MakeRows();
-        if ((FindRow(transform) switch { ListItemEditorViewModel<Transform> row => row.Context, var own => own }) is TransformEditorViewModel editor)
-            editor.IsEnabled.Value = false;
-    }
-
-    private void Delete(Transform transform)
-    {
-        Transform.MakeRows();
-        if (FindRow(transform) is ListItemEditorViewModel<Transform> row) row.OnDeleteRequested();
-        else Transform.SetNull();
-    }
 
     private static bool IsOwnScale(IExpressionProperty<float> property)
         => property.HasExpression || property.GetPropertyAnimation() is not null || MathF.Abs(property.Value) != 100;

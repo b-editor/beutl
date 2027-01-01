@@ -659,12 +659,6 @@
   <data name="PropertyPanel_ScaleSeparately" xml:space="preserve">
     <value>Seitenverhältnis entsperren</value>
   </data>
-  <data name="PropertyPanel_TurnOffObject" xml:space="preserve">
-    <value>{0} ausschalten</value>
-  </data>
-  <data name="PropertyPanel_DeleteObject" xml:space="preserve">
-    <value>{0} löschen</value>
-  </data>
   <data name="PropertyPanel_StartMovement" xml:space="preserve">
     <value>Animation hinzufügen</value>
   </data>
