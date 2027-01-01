@@ -18,6 +18,28 @@ public class AddedKeyFramesTests
     // The control points that a value may reach beyond its two keyframes, which rounding in float can exceed.
     private const double Tolerance = 0.01;
 
+    [TestCase(11, 4)]
+    [TestCase(60, 45)]
+    [TestCase(600, 1)]
+    public void Inserting_into_a_bounce_keeps_the_motion_on_both_sides(int last, int frame)
+    {
+        var bounce = new BounceEaseOut();
+        KeyFrameAnimation<float> animation = CreateAnimation(0f, 100f, bounce);
+        animation.KeyFrames[^1].KeyTime.Value = Frame(last);
+        float[] before = Sample();
+        var added = new AddedKeyFrames();
+        KeyFrame<float> key = added.Add(animation, Frame(frame));
+
+        Assert.That(key.KeyTime.Value, Is.EqualTo(Frame(frame)));
+        Assert.That(animation.KeyFrames.Select(k => k.KeyTime.Value), Is.Ordered.And.Unique);
+        Assert.That(Sample(), Is.EqualTo(before).Within(1));
+        added.RemoveUnchanged();
+        Assert.That(animation.KeyFrames.Count, Is.EqualTo(2));
+        Assert.That(animation.KeyFrames[1].Easing.Value, Is.SameAs(bounce));
+
+        float[] Sample() => [.. Enumerable.Range(0, last + 1).Select(i => animation.Interpolate(Frame(i)))];
+    }
+
     // #6485: a value goes from 0 to 100 in 60 frames, and 10 is added to what is shown on one frame where the spline passes
     // its end. The movement stays within what it covered before, widened by no more than the 10 that were typed.
     [TestCase(0.34f, 1.56f, 0.64f, 1f, 22, 99.7f)]
