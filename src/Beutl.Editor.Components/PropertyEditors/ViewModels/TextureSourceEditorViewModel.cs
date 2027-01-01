@@ -2,7 +2,10 @@
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
+using Beutl.Graphics;
 using Beutl.Graphics3D.Textures;
+using Beutl.Media.Source;
+using Beutl.Serialization;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
@@ -37,12 +40,26 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        DrawableName = Value.Select(v => v as DrawableTextureSource)
-            .Select(x => x?.Drawable.Value?.GetType())
+        DrawableName = Value.Select(v => (v as DrawableTextureSource)?.Drawable.GetObservable() ?? Observable.ReturnThenNever<Drawable?>(null))
+            .Switch()
+            .Select(drawable => drawable?.GetType())
             .CombineLatest(ObserveExtensionProvider(), (type, _) => GetDrawableDisplayName(type))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
+        ImageFile = Value.Select(v => (v as ImageTextureSource)?.Source.GetObservable() ?? Observable.ReturnThenNever<ImageSource?>(null))
+            .Switch()
+            .ObserveLocalPath()
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(Disposables);
+
+        ContentName = ImageFile.CombineLatest(Value, DrawableName, ValueDifference, (file, value, drawable, difference) =>
+                difference is not null ? Strings.PropertyPanel_Mixed
+                : file is not null ? Path.GetFileName(file)
+                : value is DrawableTextureSource ? drawable
+                : value is null ? null : TypeDisplayHelpers.GetLocalizedName(value.GetType()))
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(Disposables);
     }
 
     public ReadOnlyReactiveProperty<TextureSource?> Value { get; }
@@ -54,6 +71,12 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
     public ReadOnlyReactivePropertySlim<PropertiesEditorViewModel?> ChildContext { get; }
 
     public ReadOnlyReactivePropertySlim<string?> DrawableName { get; }
+
+    // The file of the picture, or null while there is none.
+    public ReadOnlyReactivePropertySlim<string?> ImageFile { get; }
+
+    // What the texture is called: its file, or what it draws. Null while there is none, and mixed while the elements have others.
+    public ReadOnlyReactivePropertySlim<string?> ContentName { get; }
 
     public ReactivePropertySlim<bool> IsExpanded { get; } = new();
 
@@ -82,10 +105,8 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
     public override void Reset()
     {
         if (HasExpression.Value) return;
-        if (GetDefaultValue() is { } defaultValue)
-        {
-            SetValue(Value.Value, (TextureSource?)defaultValue);
-        }
+        // There is no texture by default.
+        SetValue(Value.Value, GetDefaultValue() as TextureSource);
     }
 
     public void SetValue(TextureSource? oldValue, TextureSource? newValue)
@@ -105,6 +126,13 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
         var oldValue = Value.Value;
         var newValue = new ImageTextureSource();
         SetValue(oldValue, newValue);
+    }
+
+    public void ChooseImage(string path)
+    {
+        var source = new ImageSource();
+        source.ReadFrom(UriHelper.CreateFromPath(path));
+        SetValue(Value.Value, new ImageTextureSource { Source = { Value = source } });
     }
 
     public void ChangeToDrawableTextureSource()

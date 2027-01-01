@@ -1934,14 +1934,35 @@
   <data name="PBRMaterial" xml:space="preserve">
     <value>PBR 材质</value>
   </data>
+  <data name="MaterialLook_Matte" xml:space="preserve">
+    <value>哑光</value>
+  </data>
+  <data name="MaterialLook_Plastic" xml:space="preserve">
+    <value>塑料</value>
+  </data>
+  <data name="MaterialLook_Metal" xml:space="preserve">
+    <value>金属</value>
+  </data>
+  <data name="MaterialLook_Mirror" xml:space="preserve">
+    <value>镜面</value>
+  </data>
+  <data name="MaterialLook_Glow" xml:space="preserve">
+    <value>发光</value>
+  </data>
+  <data name="MaterialLook" xml:space="preserve">
+    <value>样本</value>
+  </data>
+  <data name="TextureSource_ImageFile" xml:space="preserve">
+    <value>图像文件…</value>
+  </data>
   <data name="PBRMaterial_AOMap" xml:space="preserve">
     <value>AO 贴图</value>
   </data>
   <data name="PBRMaterial_Albedo" xml:space="preserve">
-    <value>反照率</value>
+    <value>颜色</value>
   </data>
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
-    <value>反照率贴图</value>
+    <value>颜色贴图</value>
   </data>
   <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
     <value>透明度阈值</value>

@@ -8,6 +8,7 @@ using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Graphics3D.Models;
+using Beutl.Graphics3D.Textures;
 using Beutl.IO;
 using Beutl.Logging;
 using Beutl.Media.Source;
@@ -277,6 +278,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
 
     private static string Format(object? value) => value switch
     {
+        ImageTextureSource { Source.Value: { } image } => Format(image),
         null => "-",
         ExpressionValue expression => $"= {expression.Source} ({Format(expression.Value)})",
         IFileSource file => FindFile(file) is { } uri ? Path.GetFileName(uri.LocalPath) : "-",
@@ -296,7 +298,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
     private readonly record struct ExpressionValue(string? Source, object? Value);
 
     // Objects are told apart by their type only: an editor of an object property shows of what type it is, and the
-    // editors of its properties show what differs inside. Of a file it shows which one it is. Each element holds a list of
+    // editors of its properties show what differs inside. Of a file, as in a texture, it shows which one it is. Each element holds a list of
     // its own, so lists are told apart by their items.
     private sealed class ValueComparer : IEqualityComparer<object?>
     {
@@ -305,6 +307,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         public new bool Equals(object? x, object? y) => (x, y) switch
         {
             (ExpressionValue a, ExpressionValue b) => a.Source == b.Source && Equals(a.Value, b.Value),
+            (ImageTextureSource a, ImageTextureSource b) => Equals(a.Source.Value, b.Source.Value),
             (IFileSource a, _) => y is IFileSource b && a.GetType() == b.GetType() && FindFile(a) == FindFile(b),
             (CoreObject a, _) => y is CoreObject b && a.GetType() == b.GetType(),
             (IEnumerable a, IEnumerable b) when x is not string => a.Cast<object?>().SequenceEqual(b.Cast<object?>(), this),

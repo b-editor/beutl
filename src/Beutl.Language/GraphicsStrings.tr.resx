@@ -1934,14 +1934,35 @@
   <data name="PBRMaterial" xml:space="preserve">
     <value>PBR materyali</value>
   </data>
+  <data name="MaterialLook_Matte" xml:space="preserve">
+    <value>Mat</value>
+  </data>
+  <data name="MaterialLook_Plastic" xml:space="preserve">
+    <value>Plastik</value>
+  </data>
+  <data name="MaterialLook_Metal" xml:space="preserve">
+    <value>Metal</value>
+  </data>
+  <data name="MaterialLook_Mirror" xml:space="preserve">
+    <value>Ayna</value>
+  </data>
+  <data name="MaterialLook_Glow" xml:space="preserve">
+    <value>Işıyan</value>
+  </data>
+  <data name="MaterialLook" xml:space="preserve">
+    <value>Örnekler</value>
+  </data>
+  <data name="TextureSource_ImageFile" xml:space="preserve">
+    <value>Görüntü dosyası…</value>
+  </data>
   <data name="PBRMaterial_AOMap" xml:space="preserve">
     <value>AO haritası</value>
   </data>
   <data name="PBRMaterial_Albedo" xml:space="preserve">
-    <value>Albedo</value>
+    <value>Renk</value>
   </data>
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
-    <value>Albedo haritası</value>
+    <value>Renk haritası</value>
   </data>
   <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
     <value>Alfa kesme eşiği</value>

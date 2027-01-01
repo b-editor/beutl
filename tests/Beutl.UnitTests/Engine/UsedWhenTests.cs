@@ -17,7 +17,7 @@ public sealed class UsedWhenTests
                from property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
                from condition in property.GetCustomAttributes<UsedWhenAttribute>(inherit: false)
                let values = type.GetProperty(condition.Property)?.PropertyType.GetGenericArguments().SingleOrDefault()
-               where condition.Values.Count == 0 || condition.Values.Any(value => value.GetType() != values)
+               where condition.Values.Count == 0 ? values?.IsValueType != false : condition.Values.Any(value => value.GetType() != values)
                select $"{type.Name}.{property.Name}: {condition.Property}",
         ];
 

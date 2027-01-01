@@ -13,6 +13,7 @@ using Beutl.Audio.Effects;
 using Beutl.Collections;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.ArrangedProperties.Views;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Engine;
@@ -424,6 +425,7 @@ public sealed partial class ElementPanelTests
         => control.Name == "tileIcon"
            || control.FindAncestorOfType<Button>() is { Name: "ungroupButton" }
            || control.FindAncestorOfType<RadioButton>() is not null
+           || control.FindAncestorOfType<MaterialLooksRow>() is not null
            || control.FindAncestorOfType<TabStripItem>() is { Tag: not FrameFit.None }
            || control is TextPresenter && control.FindAncestorOfType<PropertyEditor>()?.UnitSymbol is not null
            || control.FindAncestorOfType<VectorEditorBase>() is { IsUniformValue: false } && control.Name != "PART_HeaderTextBlock";

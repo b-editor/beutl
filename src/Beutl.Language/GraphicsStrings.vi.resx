@@ -1934,14 +1934,35 @@
   <data name="PBRMaterial" xml:space="preserve">
     <value>Vật liệu PBR</value>
   </data>
+  <data name="MaterialLook_Matte" xml:space="preserve">
+    <value>Mờ</value>
+  </data>
+  <data name="MaterialLook_Plastic" xml:space="preserve">
+    <value>Nhựa</value>
+  </data>
+  <data name="MaterialLook_Metal" xml:space="preserve">
+    <value>Kim loại</value>
+  </data>
+  <data name="MaterialLook_Mirror" xml:space="preserve">
+    <value>Gương</value>
+  </data>
+  <data name="MaterialLook_Glow" xml:space="preserve">
+    <value>Phát sáng</value>
+  </data>
+  <data name="MaterialLook" xml:space="preserve">
+    <value>Mẫu</value>
+  </data>
+  <data name="TextureSource_ImageFile" xml:space="preserve">
+    <value>Tệp hình ảnh…</value>
+  </data>
   <data name="PBRMaterial_AOMap" xml:space="preserve">
     <value>Bản đồ AO</value>
   </data>
   <data name="PBRMaterial_Albedo" xml:space="preserve">
-    <value>Albedo</value>
+    <value>Màu</value>
   </data>
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
-    <value>Bản đồ albedo</value>
+    <value>Bản đồ màu</value>
   </data>
   <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
     <value>Ngưỡng cắt alpha</value>

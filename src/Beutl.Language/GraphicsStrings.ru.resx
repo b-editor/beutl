@@ -1934,14 +1934,35 @@
   <data name="PBRMaterial" xml:space="preserve">
     <value>PBR-материал</value>
   </data>
+  <data name="MaterialLook_Matte" xml:space="preserve">
+    <value>Матовый</value>
+  </data>
+  <data name="MaterialLook_Plastic" xml:space="preserve">
+    <value>Пластик</value>
+  </data>
+  <data name="MaterialLook_Metal" xml:space="preserve">
+    <value>Металл</value>
+  </data>
+  <data name="MaterialLook_Mirror" xml:space="preserve">
+    <value>Зеркало</value>
+  </data>
+  <data name="MaterialLook_Glow" xml:space="preserve">
+    <value>Свечение</value>
+  </data>
+  <data name="MaterialLook" xml:space="preserve">
+    <value>Образцы</value>
+  </data>
+  <data name="TextureSource_ImageFile" xml:space="preserve">
+    <value>Файл изображения…</value>
+  </data>
   <data name="PBRMaterial_AOMap" xml:space="preserve">
     <value>Карта AO</value>
   </data>
   <data name="PBRMaterial_Albedo" xml:space="preserve">
-    <value>Альбедо</value>
+    <value>Цвет</value>
   </data>
   <data name="PBRMaterial_AlbedoMap" xml:space="preserve">
-    <value>Карта альбедо</value>
+    <value>Карта цвета</value>
   </data>
   <data name="PBRMaterial_AlphaCutoff" xml:space="preserve">
     <value>Порог альфы</value>

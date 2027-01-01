@@ -204,7 +204,9 @@ internal static class BuiltInPropertyEditors
         Add<ImageSource?>(registry, p => new ImageSourceEditorViewModel(p), () => new ImageSourceEditor());
         Add<VideoSource?>(registry, p => new VideoSourceEditorViewModel(p), () => new VideoSourceEditor());
         Add<SoundSource?>(registry, p => new SoundSourceEditorViewModel(p), () => new SoundSourceEditor());
-        Add<TextureSource?>(registry, p => new TextureSourceEditorViewModel(p), () => new TextureSourceEditor());
+        AddWithField<TextureSource?>(
+            registry, p => new TextureSourceEditorViewModel(p), () => new TextureSourceEditor(), () => new TextureField(),
+            sharesRow: false, createHeading: () => new TextureSourceEditor());
         Add<ModelSource?>(registry, p => new ModelSourceEditorViewModel(p), () => new ModelSourceEditor());
         Add<CubeSource?>(registry, p => new CubeSourceEditorViewModel(p), () => new CubeSourceEditor());
         Add<HtmlSource?>(registry, p => new HtmlSourceEditorViewModel(p), () => new HtmlSourceEditor());
