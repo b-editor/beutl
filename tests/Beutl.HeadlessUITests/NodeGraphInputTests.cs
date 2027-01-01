@@ -34,7 +34,7 @@ public class NodeGraphInputTests
         using GraphSession session = await GraphSession.CreateAsync();
         var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
         manager.Register(NodeGraphTabExtension.Instance);
-        var entry = manager.GetDefinitions<NodeGraphTabExtension>().Single();
+        var entry = manager.GetDefinitions<NodeGraphTabExtension>().Single(IsDelete);
         manager.ChangeKeyGesture(entry, new KeyGesture(Key.F8), ContextCommandManager.CurrentPlatform);
         var previous = AppHelper.GetContextCommandManager;
         AppHelper.GetContextCommandManager = () => manager;
@@ -59,7 +59,7 @@ public class NodeGraphInputTests
     {
         var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
         manager.Register(NodeGraphTabExtension.Instance);
-        ContextCommandEntry entry = manager.GetDefinitions<NodeGraphTabExtension>().Single();
+        ContextCommandEntry entry = manager.GetDefinitions<NodeGraphTabExtension>().Single(IsDelete);
 
         Assert.That(entry.KeyGestures.Where(gesture => gesture.Platform == OSPlatform.OSX).Select(gesture => gesture.KeyGesture?.Key),
             Is.EqualTo(new[] { Key.Delete, Key.Back }));
@@ -126,6 +126,63 @@ public class NodeGraphInputTests
         }
     }
 
+    private static bool IsDelete(ContextCommandEntry entry) => entry.Definition.Id == NodeGraphTabExtension.DeleteCommandId;
+
+    [AvaloniaTest]
+    public async Task F_brings_all_nodes_into_view_and_Shift_F_the_selected_ones()
+    {
+        using GraphSession session = await GraphSession.CreateAsync();
+        session.Model.Nodes[1].Position.Value = new Point(2400, 1600);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(session.Zoom.Focus(), Is.True);
+
+        Assert.That(session.PressKey(Key.F).Handled, Is.True);
+        HeadlessTestHelpers.Render(2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.NodesInView(), Is.EqualTo(new[] { true, true }));
+            Assert.That(session.Zoom.ZoomX, Is.LessThan(1));
+            Assert.That(session.Model.Matrix.Value, Is.EqualTo(session.Zoom.Matrix), "The tab keeps the view.");
+        });
+
+        Matrix all = session.Zoom.Matrix;
+        Assert.That(session.PressKey(Key.F, RawInputModifiers.Shift).Handled, Is.False, "Nothing is selected.");
+        Assert.That(session.Zoom.Matrix, Is.EqualTo(all));
+        session.Model.Nodes[1].IsSelected.Value = true;
+        session.PressKey(Key.F, RawInputModifiers.Shift);
+        HeadlessTestHelpers.Render(2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.NodesInView(), Is.EqualTo(new[] { false, true }));
+            Assert.That(session.Zoom.ZoomX, Is.EqualTo(1), "One node is not enlarged.");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_menu_of_the_graph_fits_it_and_shows_the_keys()
+    {
+        using GraphSession session = await GraphSession.CreateAsync();
+        var menu = (FAMenuFlyout)session.Zoom.ContextFlyout!;
+        session.Zoom.SetMatrix(Matrix.CreateTranslation(5000, 0), true);
+        menu.ShowAt(session.Zoom);
+        HeadlessTestHelpers.Render(2);
+        HeadlessCapture.SaveIfRequested(menu.Popup.Child!, nameof(NodeGraphInputTests), "graph-menu");
+        FAMenuFlyoutItem all = Item(Strings.GraphFitAll), selection = Item(Strings.GraphFitSelection);
+        Assert.Multiple(() =>
+        {
+            Assert.That(all.InputGesture, Is.EqualTo(new KeyGesture(Key.F)));
+            Assert.That(selection.InputGesture, Is.EqualTo(new KeyGesture(Key.F, KeyModifiers.Shift)));
+            Assert.That(all.IsEnabled, Is.True);
+            Assert.That(selection.IsEnabled, Is.False);
+        });
+
+        HeadlessTestHelpers.Click(all, move: true);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(session.NodesInView(), Is.EqualTo(new[] { true, true }));
+
+        FAMenuFlyoutItem Item(string text) => menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == text);
+    }
+
     private static ContextCommandManager CreateDeleteKeymap()
     {
         var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
@@ -133,7 +190,7 @@ public class NodeGraphInputTests
         if (!OperatingSystem.IsMacOS())
         {
             // Exercise the macOS chord through the same input path on other test hosts.
-            var entry = manager.GetDefinitions<NodeGraphTabExtension>().Single();
+            var entry = manager.GetDefinitions<NodeGraphTabExtension>().Single(IsDelete);
             manager.ChangeKeyGesture(entry, new KeyGesture(Key.Back), ContextCommandManager.CurrentPlatform, gestureIndex: 1);
         }
         return manager;
@@ -446,6 +503,15 @@ public class NodeGraphInputTests
                     MediaTime.Zero, MediaTime.FromSeconds(2));
             return new GraphSession(new NodeGraphViewModel(graph, editor), detector);
         }
+
+        // In the order of the nodes.
+        public bool[] NodesInView()
+            => [.. Model.Nodes.Select(node =>
+            {
+                GraphNodeView view = Canvas.Children.OfType<GraphNodeView>().Single(item => item.DataContext == node);
+                var shown = new Rect(view.TranslatePoint(default, Zoom)!.Value, view.TranslatePoint(new Point(view.Bounds.Width, view.Bounds.Height), Zoom)!.Value);
+                return new Rect(Zoom.Bounds.Size).Contains(shown);
+            })];
 
         public void Scroll(Vector delta, RawInputModifiers modifiers = RawInputModifiers.None)
             => Window.MouseWheel(ScrollPosition, delta, modifiers);

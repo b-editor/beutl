@@ -45,9 +45,10 @@ internal sealed partial class PathEditorInteraction
         Nudge("nudgeRightLarge", Strings.PathEditor_NudgeRight, Key.Right, new(1, 0), 10),
         Nudge("nudgeUpLarge", Strings.PathEditor_NudgeUp, Key.Up, new(0, -1), 10),
         Nudge("nudgeDownLarge", Strings.PathEditor_NudgeDown, Key.Down, new(0, 1), 10),
-        Shortcut("fitAll", Strings.GraphFitAll, Gestures(Key.D1, Shift), path => path._fit!(false),
+        // F and Shift+F are the keys of the other editors. They come second, as the key map keeps a changed key by its place.
+        Shortcut("fitAll", Strings.GraphFitAll, [.. Gestures(Key.D1, Shift), .. Gestures(Key.F)], path => path._fit!(false),
             path => path._fit is not null),
-        Shortcut("fitSelection", Strings.GraphFitSelection, Gestures(Key.D2, Shift), path => path._fit!(true),
+        Shortcut("fitSelection", Strings.GraphFitSelection, [.. Gestures(Key.D2, Shift), .. Gestures(Key.F, Shift)], path => path._fit!(true),
             path => path._fit is not null),
         Shortcut("resetZoom", Strings.ResetZoom, Gestures(Key.D0, optional: Shift), path => path._zoom!(0, default),
             path => path._zoom is not null),

@@ -40,6 +40,14 @@
                         <ui:FAMenuFlyoutSubItem x:Name="templatesMenu"
                                                 IsEnabled="{Binding CanEdit.Value}"
                                                 Text="{x:Static lang:NodeGraphStrings.Template_Templates}" />
+                        <ui:FAMenuFlyoutItem x:Name="fitAllItem"
+                                             usage:UsageTracking.Feature="NodeGraph.FitAll"
+                                             Click="FitAllClick"
+                                             Text="{x:Static lang:Strings.GraphFitAll}" />
+                        <ui:FAMenuFlyoutItem x:Name="fitSelectionItem"
+                                             usage:UsageTracking.Feature="NodeGraph.FitSelection"
+                                             Click="FitSelectionClick"
+                                             Text="{x:Static lang:Strings.GraphFitSelection}" />
                         <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="NodeGraph.ResetZoom"
                                              Click="ResetZoomClick"
                                              Text="{x:Static lang:Strings.ResetZoomMenu}" />

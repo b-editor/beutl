@@ -33,7 +33,6 @@ public sealed class ShortcutClashTests
         List<Binding> bindings = [];
         foreach (ContextCommandEntry entry in manager.GetDefinitions())
         {
-            Reach reach = ReachOf(entry);
             foreach (ContextCommandKeyGesture declared in entry.Definition.KeyGestures ?? [])
             {
                 if (declared.KeyGesture is null || declared.Platform is not { } platform) continue;
@@ -49,7 +48,7 @@ public sealed class ShortcutClashTests
                     throw;
                 }
 
-                bindings.Add(new Binding(platform, reach, entry.Definition, gesture));
+                bindings.Add(new Binding(platform, ReachOf(entry, gesture), entry.Definition, gesture));
             }
         }
 
@@ -80,7 +79,7 @@ public sealed class ShortcutClashTests
     // Where a key press can reach the command. The main window's commands reach every region of
     // the main window; the editor's reach the dock and every tool tab; a tool tab's reach only
     // that tab; a tool window's reach only its own window.
-    private static Reach ReachOf(ContextCommandEntry entry)
+    private static Reach ReachOf(ContextCommandEntry entry, KeyGesture gesture)
     {
         Type type = entry.ExtensionType;
         if (type == typeof(MainViewExtension))
@@ -90,7 +89,7 @@ public sealed class ShortcutClashTests
         {
             // These run only when the key came from the preview
             // (SceneEditorExtension.PreviewToolCommand and Camera3DCommand), so no other tab can reach them.
-            return IsPreviewScoped(entry.Definition.Id)
+            return IsPreviewScoped(entry.Definition.Id, gesture)
                 ? new Reach(ReachKind.ToolTab, "preview")
                 : new Reach(ReachKind.Editor, "editor");
         }
@@ -112,8 +111,10 @@ public sealed class ShortcutClashTests
         return new Reach(ReachKind.Unattached, type.Name);
     }
 
-    private static bool IsPreviewScoped(string commandId)
-        => commandId is SceneEditorExtension.SelectPreviewMoveToolCommandId
+    private static bool IsPreviewScoped(string commandId, KeyGesture gesture)
+        // Alt+0 works from everywhere, and F only from the preview.
+        => (commandId == SceneEditorExtension.PreviewZoomFitCommandId && gesture is { Key: Key.F, KeyModifiers: KeyModifiers.None })
+            || commandId is SceneEditorExtension.SelectPreviewMoveToolCommandId
             or SceneEditorExtension.SelectPreviewHandToolCommandId
             or SceneEditorExtension.SelectPreviewCropToolCommandId
             or SceneEditorExtension.SelectPreviewCameraToolCommandId
@@ -230,6 +231,8 @@ public sealed class ShortcutClashTests
         // markers elsewhere; the graph keeps precedence as it does for J/K.
         new("editor.previousMarker", "graphEditor.nudgeLeftFrame", OSPlatform.OSX),
         new("editor.nextMarker", "graphEditor.nudgeRightFrame", OSPlatform.OSX),
+        // F frames the selected object while the camera tool is chosen, and fits the preview otherwise.
+        new(SceneEditorExtension.PreviewZoomFitCommandId, SceneEditorExtension.FrameSelected3DCommandId, null),
     ];
 
     private sealed record AllowedPair(string First, string Second, OSPlatform? Platform)

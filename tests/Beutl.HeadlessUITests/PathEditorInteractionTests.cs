@@ -426,6 +426,24 @@ public class PathEditorInteractionTests
     }
 
     [AvaloniaTest]
+    [TestCase(Key.D1, Key.F, RawInputModifiers.None)]
+    [TestCase(Key.D2, Key.F, RawInputModifiers.Shift)]
+    public async Task F_fits_as_the_digit_does(Key digit, Key key, RawInputModifiers modifiers)
+    {
+        using var editor = await Fixture.Create();
+        PathPointDragBehavior.SetIsSelected(editor.View.GetVisualDescendants().OfType<Thumb>().First(), true);
+        editor.Key(digit, RawInputModifiers.Shift);
+        Matrix fitted = editor.View.Matrix;
+        editor.View.Matrix = Matrix.Identity;
+        editor.Key(key, modifiers);
+        Assert.Multiple(() =>
+        {
+            Assert.That(fitted, Is.Not.EqualTo(Matrix.Identity));
+            Assert.That(editor.View.Matrix, Is.EqualTo(fitted));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task SmartMagnify_fits_the_whole_path()
     {
         using var editor = await Fixture.Create();
