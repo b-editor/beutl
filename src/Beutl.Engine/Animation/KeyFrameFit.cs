@@ -22,6 +22,19 @@ internal static class KeyFrameFit
     private const double PeakTolerances = 1.5;
     private const int FittedSamples = 40;
 
+    // The spline that follows an easing closest from one share of its time to another, and how far it is off at the worst, as a share
+    // of the way that the whole easing goes.
+    public static (SplineEasing Easing, double Off) FitSpline(Easing easing, double from, double to)
+    {
+        const int Frames = 60;
+        // Close enough to stop looking for a closer one.
+        const double Tolerance = 0.001;
+        double[] samples = [.. Enumerable.Range(0, (Frames * 2) + 1)
+            .Select(i => (double)easing.Ease((float)(from + ((to - from) * i / (Frames * 2)))))];
+        (SplineEasing closest, double off) = new Segments([new Curve(samples, Tolerance)], []).FindClosest(0, Frames);
+        return (closest, off * Tolerance);
+    }
+
     // The numbers share the keyframes and their easings. keptFrames have a keyframe whether they need one or not, and
     // easings are tried first between two of them, as a loop repeats those of its keyframes. The last frame is not shown unless
     // another movement follows.
@@ -269,6 +282,29 @@ internal static class KeyFrameFit
             }
 
             return null;
+        }
+
+        // The spline that comes nearest, and how many tolerances it is off at the worst.
+        public (SplineEasing Easing, double Off) FindClosest(int from, int to)
+        {
+            double[] shares = FindShares(from, to, out bool moves);
+            (double, double, double, double) handles = moves ? FitHandles(shares) : default;
+            SplineEasing closest = moves ? Create(handles) : new SplineEasing();
+            double least = Measure(from, to, closest);
+            // An easing that gives no number has none to follow.
+            if (double.IsPositiveInfinity(least)) return (new SplineEasing(), least);
+            if (!moves) return (closest, least);
+
+            foreach (var start in s_starts.Prepend(handles))
+            {
+                if (least <= 1) break;
+
+                SplineEasing refined = Create(Refine(shares, start));
+                double off = Measure(from, to, refined);
+                if (off < least) (closest, least) = (refined, off);
+            }
+
+            return (closest, least);
         }
 
         public Easing? FindGiven(int from, int to)

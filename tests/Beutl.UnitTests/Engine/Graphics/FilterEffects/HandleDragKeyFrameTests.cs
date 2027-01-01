@@ -76,6 +76,7 @@ public sealed class HandleDragKeyFrameTests
         Easing[] easings =
         [
             EaseInOut(), EaseOutBack(), new SplineEasing(0.25f, 0.25f, 0.75f, 0.75f), new LinearEasing(), new HoldEasing(),
+            new CubicEaseInOut(),
         ];
         double worst = 0, worstPanel = 0;
         using (Assert.EnterMultipleScope())
@@ -120,9 +121,9 @@ public sealed class HandleDragKeyFrameTests
         TestContext.Out.WriteLine($"Off by {worst:P4} of the pair's move at most, the panel's split by {worstPanel:P4}.");
     }
 
-    // An easing that is no spline cannot be cut in two, so both parts get the whole of it, as the panel does.
+    // A new keyframe has a spline unless the value holds there, and an easing that no spline follows stays for the part after it.
     [Test]
-    public void AnEasingThatCannotBeSplit_IsCopiedToBothParts()
+    public void AnEasingThatIsNoSpline_GivesTheNewKeyframeOne()
     {
         using (Assert.EnterMultipleScope())
         {
@@ -142,13 +143,10 @@ public sealed class HandleDragKeyFrameTests
 
                     for (int i = 0; i < rig.Tracks.Count; i++)
                     {
-                        IKeyFrame added = rig.Tracks[i].KeyFrames[2];
-                        Assert.That(added.KeyTime.Value, Is.EqualTo(rig.At(frame)), combination);
-                        Assert.That(added.Easing.Value.ValuesEqual(own[i]), Is.True, combination);
-                        // A stateless easing has one instance for all who use it, which Copy gives.
-                        Assert.That(added.Easing.Value,
-                            easing is SpringEasing ? Is.Not.SameAs(own[i]) : Is.SameAs(own[i].Copy()), combination);
-                        Assert.That(rig.Tracks[i].KeyFrames[3].Easing.Value, Is.SameAs(own[i]), combination);
+                        Assert.That(rig.Tracks[i].KeyFrames[2].KeyTime.Value, Is.EqualTo(rig.At(frame)), combination);
+                        Assert.That(rig.Tracks[i].KeyFrames[2].Easing.Value, Is.InstanceOf<SplineEasing>(), combination);
+                        Assert.That(rig.Tracks[i].KeyFrames[3].Easing.Value,
+                            easing is CubicEaseInOut ? Is.InstanceOf<SplineEasing>() : Is.SameAs(own[i]), combination);
                     }
 
                     var panel = new Rig(target, separate, easing.Copy(), s_rate);
@@ -434,13 +432,13 @@ public sealed class HandleDragKeyFrameTests
                     (IKeyFrame, Easing, object?)[] editedKeys = rig.KeyFrames();
                     float[][] edited = rig.Sample();
 
-                    // Something of the easings to give back: a spline was split, and another easing copied.
+                    // Something of the easings to give back, except for what goes on to hold.
                     for (int i = 0; i < rig.Tracks.Count; i++)
                     {
                         Easing added = rig.Tracks[i].KeyFrames[2].Easing.Value;
                         Easing next = rig.Tracks[i].KeyFrames[3].Easing.Value;
-                        if (easing is SplineEasing) Assert.That(next, Is.Not.SameAs(own[i]), combination);
-                        else Assert.That(added.ValuesEqual(own[i]), Is.True, combination);
+                        Assert.That(added, easing is HoldEasing ? Is.InstanceOf<HoldEasing>() : Is.InstanceOf<SplineEasing>(), combination);
+                        Assert.That(next, easing is HoldEasing ? Is.SameAs(own[i]) : Is.Not.SameAs(own[i]), combination);
                     }
 
                     Assert.That(harness.History.Undo(), Is.True, combination);

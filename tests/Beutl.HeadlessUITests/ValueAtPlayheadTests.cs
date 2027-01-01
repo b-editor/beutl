@@ -428,7 +428,7 @@ public sealed class ValueAtPlayheadTests
     }
 
     [AvaloniaTest]
-    public void An_edit_between_keyframes_leaves_what_holds_holding_and_what_is_smooth_smooth()
+    public void An_edit_between_keyframes_leaves_what_holds_holding_and_gives_splines_to_what_is_smooth()
     {
         foreach (Easing easing in new Easing[] { new HoldEasing(), new CubicEaseInOut() })
         {
@@ -440,7 +440,8 @@ public sealed class ValueAtPlayheadTests
             Assert.Multiple(() =>
             {
                 Assert.That(row.Keys, Is.EqualTo(new[] { (1.0, 200f), (2.0, 320f), (3.0, 400f) }));
-                Assert.That(row.Animation.KeyFrames.Skip(1).Select(key => key.Easing.Value.GetType()), Is.All.EqualTo(easing.GetType()));
+                Assert.That(row.Animation.KeyFrames.Skip(1).Select(key => key.Easing.Value.GetType()),
+                    Is.All.EqualTo(easing is HoldEasing ? typeof(HoldEasing) : typeof(SplineEasing)));
             });
         }
     }
