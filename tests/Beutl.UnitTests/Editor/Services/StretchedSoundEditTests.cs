@@ -167,6 +167,9 @@ public sealed class StretchedSoundEditTests
                 var effect = new TimeStretchEffect();
                 effect.Speed.Expression = new StringExpression<float>("75f * 2");
                 return [Sound(source, effect)];
+            case "of a faster group":
+                sound = Sound(source, Volume(Keys(20, 100, 1, 6)));
+                return [new SoundGroup { Children = { new SoundGroup { Children = { sound }, Effect = { Value = Stretch(125) } } }, Effect = { Value = Stretch(120) } }];
             case "of a group":
                 sound = Sound(source, Volume(Keys(20, 100, 1, 3)));
                 sound.Speed.Value = 150;
@@ -181,7 +184,7 @@ public sealed class StretchedSoundEditTests
     [Test]
     public void A_cut_does_not_change_what_is_heard(
         [Values("faster", "slower", "with a speed of its own", "keyed", "keyed past its limits", "keyed on the scene", "keyed speed before it",
-            "keyed gain before it", "keyed effects around it", "two and one that is off", "an expression", "of a group")] string kind)
+            "keyed gain before it", "keyed effects around it", "two and one that is off", "an expression", "of a group", "of a faster group")] string kind)
         => WithSound(source =>
         {
             Element element = AddElement(Create(kind, source));
@@ -209,6 +212,27 @@ public sealed class StretchedSoundEditTests
             _harness.History.Redo();
             Assert.That(_harness.Scene.Children, Has.Count.EqualTo(2));
             AssertSounds(Play(), uncut);
+        });
+
+    // A group that plays faster needs more of its sounds than the element lasts, and a fade at their end is where the group ends (#6850).
+    [TestCase(150f)]
+    [TestCase(75f)]
+    public void A_group_plays_its_sounds_to_its_end_at_any_speed(float speed)
+        => WithSound(source =>
+        {
+            SourceSound sound = Sound(source);
+            AddElement(new SoundGroup { Children = { sound }, Effect = { Value = Stretch(speed) } });
+            var heard = Play();
+            sound.Effect.Value = new FadeEffect { FadeOut = { Value = Seconds(1) } };
+            var fading = Play();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(heard.Select(item => item.Position), Is.EqualTo(Enumerable.Range(0, 80).Select(i => 1 + ((i + 0.5) / 20 * speed / 100))).Within(0.03));
+                Assert.That(heard.Select(item => item.Gain), Has.All.EqualTo(1).Within(0.01));
+                Assert.That(fading[^2].Gain, Is.EqualTo(0.1).Within(0.1), "It has gone out at the end,");
+                Assert.That(fading[(int)(80 - (20 / (speed / 100)) - 4)].Gain, Is.EqualTo(1).Within(0.01), "and not before.");
+            });
         });
 
     [TestCase("faster")]
@@ -268,6 +292,7 @@ public sealed class StretchedSoundEditTests
     [TestCase("faster", 10)]
     [TestCase("slower", 30)]
     [TestCase("with a speed of its own", 5)]
+    [TestCase("of a faster group", 10)]
     public void An_element_is_no_longer_than_its_sound_lasts(string kind, double seconds)
         => WithSound(source =>
         {

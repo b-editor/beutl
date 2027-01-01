@@ -31,6 +31,9 @@ public sealed class AudioContext : IDisposable
 
     internal ClipMargins? Margins { get; init; }
 
+    // The range of a group that plays its sounds faster or slower. A sound of that range ends where the group does.
+    internal TimeRange? OpenRange { get; init; }
+
     // The sample rate of the audio at the end of the chain being composed. A sound whose source runs at another rate
     // sets it before its effects, and a node that converts to SampleRate sets it back, so that the next stage knows
     // what it is given.
@@ -392,6 +395,7 @@ public sealed class AudioContext : IDisposable
                 Duration = duration
             };
         (node.Before, node.After) = GetMargins(new TimeRange(start, duration));
+        node.IsOpen = OpenRange == new TimeRange(start, duration);
         return AddNode(node);
     }
 
@@ -710,9 +714,9 @@ public sealed class AudioContext : IDisposable
         => Margins is { } margins && margins.Clip == range ? (margins.Before, margins.After) : default;
 
     // A context for a child sound that takes its reused nodes from this context's pool.
-    internal AudioContext CreateChildContext()
+    internal AudioContext CreateChildContext(TimeRange? openRange = null)
     {
-        var child = new AudioContext(SampleRate, ChannelLayout) { Decoders = Decoders, Margins = Margins };
+        var child = new AudioContext(SampleRate, ChannelLayout) { Decoders = Decoders, Margins = Margins, OpenRange = openRange ?? OpenRange };
         child._previousNodes = _previousNodes;
         return child;
     }
