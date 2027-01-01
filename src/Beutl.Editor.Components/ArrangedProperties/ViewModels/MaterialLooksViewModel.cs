@@ -29,11 +29,13 @@ internal sealed class MaterialLooksViewModel : IPropertyRowContext
         _material = material;
         _editors = editors;
         CanEdit = editors.Select(editor => editor.CanEdit).CombineLatest(all => all.Any(canEdit => canEdit)).ToReadOnlyReactivePropertySlim();
-        IObservable<bool> areSame = editors.Select(editor => editor.ValueDifference).CombineLatest(all => all.All(difference => difference is null));
+        IObservable<bool> areSame = ObserveSame(editors.Where(editor => NameOf(editor) != nameof(PBRMaterial.EmissiveIntensity)));
+        IObservable<bool> areAsBright = ObserveSame(editors.Where(editor => NameOf(editor) == nameof(PBRMaterial.EmissiveIntensity)));
         Observable.Merge(
                 AnimationOperations.ObserveShownChanges(material.Metallic), AnimationOperations.ObserveShownChanges(material.Roughness),
                 AnimationOperations.ObserveShownChanges(material.Emissive), AnimationOperations.ObserveShownChanges(material.EmissiveIntensity))
-            .CombineLatest(areSame, (_, same) => same ? Array.FindIndex(Looks, look => Has(material, look)) : -1)
+            .CombineLatest(areSame, areAsBright, (_, same, asBright) =>
+                same ? Array.FindIndex(Looks, look => Has(material, look) && (asBright || !look.Glows)) : -1)
             .Subscribe(index => Selected.Value = index)
             .DisposeWith(_subscriptions);
     }
@@ -67,7 +69,7 @@ internal sealed class MaterialLooksViewModel : IPropertyRowContext
 
         foreach (PropertyEditorViewModel editor in _editors)
         {
-            object? value = editor.PropertyAdapter.GetEngineProperty()!.Name switch
+            object? value = NameOf(editor) switch
             {
                 nameof(PBRMaterial.Metallic) => look.Metallic,
                 nameof(PBRMaterial.Roughness) => look.Roughness,
@@ -86,15 +88,34 @@ internal sealed class MaterialLooksViewModel : IPropertyRowContext
     // What moves or follows something keeps doing so.
     private static void Set(PropertyEditorViewModel editor, object value)
     {
-        if (editor is { HasExpression.Value: false, HasAnimation.Value: false }) editor.PropertyAdapter.SetValue(value);
+        IProperty property = editor.PropertyAdapter.GetEngineProperty()!;
+        if (!IsStill(property)) return;
+
+        if (value is Color color && property.GetPropertyAnimation() is IComponentAnimation<Color> parts) parts.SetValue(color, MediaTime.Zero);
+        else editor.PropertyAdapter.SetValue(value);
     }
 
-    private static bool Has(PBRMaterial material, MaterialLook look)
-        => IsStill(material.Metallic, look.Metallic) && IsStill(material.Roughness, look.Roughness)
-            && IsStill(material.Emissive, look.Glows ? Colors.White : Colors.Black) && (!look.Glows || IsStill(material.EmissiveIntensity, 1));
+    private static string NameOf(PropertyEditorViewModel editor) => editor.PropertyAdapter.GetEngineProperty()!.Name;
 
-    private static bool IsStill<T>(IExpressionProperty<T> property, T value)
-        => !property.HasExpression && property.GetPropertyAnimation() is null && EqualityComparer<T>.Default.Equals(property.Value, value);
+    private static IObservable<bool> ObserveSame(IEnumerable<PropertyEditorViewModel> editors)
+        => editors.Select(editor => editor.ValueDifference).CombineLatest(all => all.All(difference => difference is null));
+
+    private static bool Has(PBRMaterial material, MaterialLook look)
+        => Is(material.Metallic, look.Metallic) && Is(material.Roughness, look.Roughness)
+            && Is(material.Emissive, look.Glows ? Colors.White : Colors.Black) && (!look.Glows || Is(material.EmissiveIntensity, 1));
+
+    private static bool Is<T>(IExpressionProperty<T> property, T value)
+        => IsStill(property) && EqualityComparer<T>.Default.Equals(
+            property.GetPropertyAnimation() is IComponentAnimation<T> parts ? parts.GetEditingValue(MediaTime.Zero) : property.Value, value);
+
+    // A color whose components are apart is still while none of them moves.
+    private static bool IsStill(IProperty property)
+        => property is not IExpressionProperty { HasExpression: true } && property.GetPropertyAnimation() switch
+        {
+            null => true,
+            IComponentAnimation parts => parts.Components.All(IsStill),
+            _ => false,
+        };
 
     public void Accept(IPropertyEditorContextVisitor visitor)
     {

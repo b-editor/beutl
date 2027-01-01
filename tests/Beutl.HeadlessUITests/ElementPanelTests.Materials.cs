@@ -2,6 +2,7 @@
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
+using Beutl.Animation;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ArrangedProperties.Views;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -49,6 +50,17 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Render(3);
         Assert.That((material.Metallic.Value, material.Emissive.Value, tiles[3].IsChecked), Is.EqualTo((1f, Colors.Black, (bool?)true)), "A look is one step.");
 
+        // A color whose components are apart is set as well.
+        ComponentAnimations.Separate(material.Emissive);
+        panel.History.Commit("test setup");
+        HeadlessTestHelpers.Render(3);
+        HeadlessTestHelpers.Click(tiles[4], ticks: 3);
+        Assert.That((Shown(), tiles[4].IsChecked), Is.EqualTo((Colors.White, (bool?)true)));
+        panel.History.Undo();
+        HeadlessTestHelpers.Render(3);
+        Assert.That(Shown(), Is.EqualTo(Colors.Black));
+        Color Shown() => ((IComponentAnimation<Color>)material.Emissive.GetPropertyAnimation()!).GetEditingValue(MediaTime.Zero);
+
         material.Roughness.Expression = new StringExpression<float>("0.2");
         HeadlessTestHelpers.Render(3);
         HeadlessTestHelpers.Click(tiles[1], ticks: 3);
@@ -63,7 +75,7 @@ public sealed partial class ElementPanelTests
     [AvaloniaTest]
     public async Task Several_materials_take_a_look_together()
     {
-        PBRMaterial[] materials = [new() { Roughness = { Value = 0.9f } }, new() { Metallic = { Value = 0.5f }, AlbedoMap = { Value = new ImageTextureSource() } }];
+        PBRMaterial[] materials = [new() { Roughness = { Value = 0.9f } }, new() { Metallic = { Value = 0.5f }, EmissiveIntensity = { Value = 2 }, AlbedoMap = { Value = new ImageTextureSource() } }];
         using Panel_ panel = await OpenMaterialsAsync(materials);
         Assert.That(FindPicture(panel, materials[0].AlbedoMap).ContentName.Value, Is.EqualTo(Strings.PropertyPanel_Mixed));
         Assert.That(Tiles().Select(tile => tile.IsChecked), Is.All.False, "Only the first is matte.");
@@ -96,6 +108,13 @@ public sealed partial class ElementPanelTests
             Assert.That(normal.ContentName.Value, Is.EqualTo("wood.png"));
             Assert.That(ShownFields(panel), Has.Member(GraphicsStrings.PBRMaterial_NormalMapStrength));
         });
+
+        // One menu, though the field around the frame opens it too.
+        HeadlessTestHelpers.Click(FindField(panel, material.MetallicRoughnessMap).GetVisualDescendants().OfType<TextureSlot>().Single(), ticks: 3);
+        FARadioMenuFlyoutItem[] choices = OpenChoices(panel);
+        Assert.That(choices.Select(item => item.Text), Is.EqualTo(new[] { StatusStrings.None, GraphicsStrings.TextureSource_ImageFile, GraphicsStrings.DrawableTextureSource }));
+        HeadlessTestHelpers.Click(choices[0]);
+        HeadlessTestHelpers.Render(3);
 
         // The settings of the picture itself, such as an input that it follows.
         var slot = FindField(panel, material.NormalMap).GetVisualDescendants().OfType<TextureSlot>().Single();
@@ -139,12 +158,15 @@ public sealed partial class ElementPanelTests
         {
             slot.Open();
             HeadlessTestHelpers.Render(3);
-            FARadioMenuFlyoutItem[] items = [.. panel.Window.OpenedPopups.Where(popup => popup.IsOpen).SelectMany(popup => popup.Child!.GetVisualDescendants().OfType<FARadioMenuFlyoutItem>())];
+            FARadioMenuFlyoutItem[] items = OpenChoices(panel);
             Assert.That(items.Where(item => item.IsChecked).Select(item => item.Text), Is.EqualTo(new[] { taken }));
             HeadlessTestHelpers.Click(items.Single(item => item.Text == name));
             HeadlessTestHelpers.Render(4);
         }
     }
+
+    private static FARadioMenuFlyoutItem[] OpenChoices(Panel_ panel)
+        => [.. panel.Window.OpenedPopups.Where(popup => popup.IsOpen).SelectMany(popup => popup.Child!.GetVisualDescendants().OfType<FARadioMenuFlyoutItem>())];
 
     private static TextureField FindField(Panel_ panel, IProperty picture)
         => panel.View.GetVisualDescendants().OfType<TextureField>().Single(field => PictureOf(field).PropertyAdapter.GetEngineProperty()!.Name == picture.Name);

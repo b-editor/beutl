@@ -148,7 +148,12 @@ internal sealed class TextureSlot : Button
             {
                 Width = 384,
                 MaxHeight = 480,
-                Content = new PropertiesEditor { Padding = default, [!DataContextProperty] = _viewModel.ChildContext.ToBinding() },
+                Content = new PropertiesEditor
+                {
+                    Padding = default,
+                    [!DataContextProperty] = _viewModel.ChildContext.ToBinding(),
+                    [!IsEnabledProperty] = _viewModel.CanEdit.ToBinding(),
+                },
             },
         };
         _settings.Closed += (_, _) => _settings = null;

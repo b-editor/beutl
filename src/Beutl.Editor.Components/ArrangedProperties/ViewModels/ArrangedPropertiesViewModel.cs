@@ -140,8 +140,11 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
         {
             PropertyEditorViewModel[] set =
                 [.. Properties.OfType<PropertyEditorViewModel>().Where(editor => editor.PropertyAdapter.GetEngineProperty() is { } property && MaterialLooksViewModel.Sets(property))];
-            _looks = new MaterialLooksViewModel(material, set);
-            Rows.Insert(0, _looks);
+            if (set.Length == 4)
+            {
+                _looks = new MaterialLooksViewModel(material, set);
+                Rows.Insert(0, _looks);
+            }
         }
 
         // What is not in the lists, such as the settings of a light of an extension, comes after what is.

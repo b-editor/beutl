@@ -47,7 +47,11 @@ internal sealed class TextureField : Decorator, IFieldView
             [!ToolTip.TipProperty] = viewModel.HoverInfo.ToBinding(),
             Content = new PropertyFieldPanel { Margin = new Thickness(0, 0, 11, 0), Children = { name, value } },
         };
-        button.Click += (_, _) => slot.Open();
+        // A click on the slot, which opens its menu itself, arrives here too.
+        button.Click += (sender, e) =>
+        {
+            if (e.Source == sender) slot.Open();
+        };
         Child = new Border
         {
             [!ThemeProperty] = new DynamicResourceExtension("PropertyFieldBorder"),
