@@ -34,7 +34,8 @@ internal sealed partial class MobilePreviewServer
     private long _published;
     private bool _hdrUnavailable;
     private int _keyFrame = 1;
-    private Func<int, int, bool, StreamSettings, IPreviewEncoder> _createEncoder = static (width, height, hdr, settings) => new Encoder(width, height, hdr, settings);
+    private Func<int, int, bool, StreamSettings, IPreviewEncoder> _createEncoder = static (width, height, hdr, settings) => new Encoder(
+        new PreviewEncoder(width, height, hdr, relayed: settings.Relayed, background: settings.Background));
 
     private void RequestKeyFrame()
     {
@@ -351,18 +352,16 @@ internal sealed partial class MobilePreviewServer
         }
     }
 
-    private sealed class Encoder(int width, int height, bool hdr, StreamSettings settings) : IPreviewEncoder
+    private sealed class Encoder(PreviewEncoder encoder) : IPreviewEncoder
     {
-        private readonly PreviewEncoder _encoder = new(width, height, hdr, relayed: settings.Relayed, background: settings.Background);
+        public bool Relayed => encoder.Relayed;
 
-        public bool Relayed => _encoder.Relayed;
-
-        public bool Background => _encoder.Background;
+        public bool Background => encoder.Background;
 
         public Task<Task<byte[]>> BeginEncodeAsync(ReadOnlyMemory<byte> pixels, bool keyFrame, CancellationToken cancellationToken)
-            => _encoder.BeginEncodeAsync(pixels, keyFrame, cancellationToken);
+            => encoder.BeginEncodeAsync(pixels, keyFrame, cancellationToken);
 
-        public void Dispose() => _encoder.Dispose();
+        public void Dispose() => encoder.Dispose();
     }
 
     // VP8 clears the frame tag's lowest bit on a key frame (RFC 6386). In VP9 profile 2's first byte,

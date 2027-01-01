@@ -16,7 +16,8 @@ internal sealed partial class MobilePreviewServer
     internal event EventHandler? RelayDisconnected;
 
     internal static async Task<MobilePreviewServer> StartAsync(PreviewSessionResponse session,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, Func<int, int, bool, StreamSettings, IPreviewEncoder>? createEncoder = null,
+        Func<IPreviewEncoder>? createAudioEncoder = null)
     {
         var server = new MobilePreviewServer()
         {
@@ -25,6 +26,8 @@ internal sealed partial class MobilePreviewServer
             _codeExpires = session.CodeExpires,
             _relayClients = []
         };
+        if (createEncoder is not null) server._createEncoder = createEncoder;
+        if (createAudioEncoder is not null) server._createAudioEncoder = createAudioEncoder;
         var socket = new ClientWebSocket();
         socket.Options.SetRequestHeader("Authorization", "Bearer " + session.PublisherToken);
         socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);

@@ -54,6 +54,11 @@ public sealed class MobilePreviewTabViewModel : IToolContext
 
     internal MobilePreviewServer? Server => _server;
 
+    // Test seams: encode with these instead of what the computer has.
+    internal Func<int, int, bool, MobilePreviewServer.StreamSettings, IPreviewEncoder>? CreateEncoder { get; init; }
+
+    internal Func<IPreviewEncoder>? CreateAudioEncoder { get; init; }
+
     private void OnPlayerDisposing(object? sender, EventArgs e) => Dispose();
 
     public void Dispose()
@@ -113,7 +118,7 @@ public sealed class MobilePreviewTabViewModel : IToolContext
                 if (api.AuthenticatedUser.Value is null) await api.SignInAsync(cancellation.Token);
                 session = await api.CreatePreviewSessionAsync(cancellation.Token);
             }
-            var server = await MobilePreviewServer.StartAsync(session, cancellation.Token);
+            var server = await MobilePreviewServer.StartAsync(session, cancellation.Token, CreateEncoder, CreateAudioEncoder);
             if (_closed || cancellation.IsCancellationRequested)
             {
                 await server.DisposeAsync();

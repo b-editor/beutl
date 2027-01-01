@@ -9,9 +9,7 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
 {
     private const double ReadoutWidth = 252;
     private const double ReadoutHeight = 44;
-    private const double ReadoutPadding = 10;
-    // OverlayCornerRadius, as on every popup.
-    private const double ReadoutCornerRadius = 12;
+    private const double ReadoutPadding = 9;
     private const double PointerGap = 12;
     private const double HintPadding = 10;
     private const double HintHeight = 23;
@@ -208,7 +206,7 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
 
         if (DragReadout is { } readout && readoutBounds is { } bounds)
         {
-            context.DrawRectangle(ReadoutBackground, new Pen(ReadoutBorderBrush), bounds, ReadoutCornerRadius, ReadoutCornerRadius);
+            context.DrawRectangle(ReadoutBackground, new Pen(ReadoutBorderBrush), bounds, 5, 5);
             double textWidth = bounds.Width - 2 * ReadoutPadding;
             using var change = new TextLayout(readout.Change, s_deltaTypeface, 13, ReadoutForeground,
                 textTrimming: TextTrimming.CharacterEllipsis, maxWidth: textWidth, maxLines: 1, fontFeatures: s_tabularNumbers);
