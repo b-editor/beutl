@@ -35,13 +35,13 @@ internal sealed partial class MediaTimeMapping
     private readonly bool _timelineKnown;
     private readonly bool _sourceLocked;
     private readonly bool _opaquePortal;
+    private readonly bool _isSourceOther;
     private readonly bool _clipToSourceRange;
 
-    // Target is what the controller plays. IsOther: another element holds it. Others: what a group of this element takes in from others.
-    // KeepsSceneTime: it holds something that reads the time of the scene, so a cut moves it by the elapsed time alone. IsFixed: a cut
-    // cannot move it, as an expression gives where its source starts.
-    internal readonly record struct ControllerLink(DrawableTimeController Controller, Drawable Target, bool IsOther = false,
-        IReadOnlyList<Drawable>? Others = null, bool KeepsSceneTime = false, bool IsFixed = false);
+    // Target is what the controller plays. KeepsSceneTime: it holds something that reads the time of the scene, so a cut moves it by the
+    // elapsed time alone. IsFixed: a cut cannot move it, as an expression gives where its source starts.
+    internal readonly record struct ControllerLink(
+        DrawableTimeController Controller, Drawable Target, bool KeepsSceneTime = false, bool IsFixed = false);
 
     public MediaTimeMapping(Element element, EngineObject source, IProperty<float> speed,
         IReadOnlyList<ControllerLink> controllers, int sampleRate, MediaTime? sourceDuration = null,
@@ -63,6 +63,7 @@ internal sealed partial class MediaTimeMapping
             && (looping.IsLoop.Value || looping.IsLoop.GetKeyFrameAnimation() != null);
         _opaquePortal = source is PortalObject;
         _clipToSourceRange = portalInput || source is Sound;
+        _isSourceOther = !ReferenceEquals(FlowNode.GetClipOwner(source), element);
         // Referenced/portal media can belong to a locked element even when the
         // consumer is editable. Its clock still supplies bounds for ordinary resize.
         Element? owner = source.FindHierarchicalParent<Element>();
@@ -182,19 +183,24 @@ internal sealed partial class MediaTimeMapping
     }
 
     // The outermost controller, where it plays on as the uncut clip did, and how much more it had played after delta. Moving the start of
-    // its element by that much then keeps every picture, without a change to what it plays.
-    public (DrawableTimeController Controller, MediaTime Played)? PlaysOn(MediaTime delta)
-        => _controllers is [{ PlaysOn: true } first, ..] ? (first.Owner, first.PlayedIn(delta, _elementRange)) : null;
+    // its element by that much then keeps every picture, without a change to what it plays. Keys is how far its speed keys, which count
+    // from the start of the element, have to go along.
+    public (DrawableTimeController Controller, MediaTime Played, MediaTime Keys)? PlaysOn(MediaTime delta)
+        => _controllers is not [var first, ..] ? null
+            : first.CountsFromCutClip ? (first.Owner, MediaTime.Zero, MediaTime.Zero)
+            : first.PlaysOn ? (first.Owner, first.PlayedIn(delta, _elementRange), -delta) : null;
+
+    // Whether such a move is no matter of the source, which another element holds.
+    public bool LeavesSource(MediaTime delta) => _isSourceOther && PlaysOn(delta) != null;
 
     // What a cut writes into a controller of the piece before it (IsFront) or after it. Wait is what is left of a wait that a keyed speed
-    // had not finished: the back piece's offset and keys keep it.
+    // had not finished: the back piece's offset and keys keep it. Keys is how far its speed keys go back to where they were.
     public readonly record struct ControllerCut(DrawableTimeController Controller, bool IsFront,
-        MediaTime Played, MediaTime UncutDuration, MediaTime GridOffset, MediaTime? Wait = null);
+        MediaTime Played, MediaTime UncutDuration, MediaTime GridOffset, MediaTime? Wait = null, MediaTime Keys = default);
 
     // The controllers that have to play on with the uncut clip's time after a cut, because no shift of what they play puts every picture
-    // right. This mapping is the one at the moment of the cut; otherCut tells how far the cut moves a target of another element, and
-    // hasOthers whether a controller that plays it now plays another element at another time of the range.
-    public List<ControllerCut> CutControllers(MediaTime cut, Func<Drawable, MediaTime> otherCut, Func<Drawable, TimeRange, bool> hasOthers)
+    // right. This mapping is the one at the moment of the cut.
+    public List<ControllerCut> CutControllers(MediaTime cut)
     {
         var cuts = new List<ControllerCut>();
         var front = new TimeRange(_elementRange.Start, cut);
@@ -205,10 +211,7 @@ internal sealed partial class MediaTimeMapping
         var backTimes = new Interval(back.Start, back.End);
         foreach (Controller controller in _controllers)
         {
-            MediaTime? moved = controller.IsOther ? otherCut(controller.Target) : null;
-            bool cutsInside = controller.Others.Any(other => otherCut(other) > MediaTime.Zero);
-            if (!controller.Cut(cuts, _elementRange, front, back, frontTimes, backTimes, moved, cutsInside,
-                range => moved > MediaTime.Zero && hasOthers(controller.Target, range), ref uncutTime, ref backTime)) break;
+            if (!controller.Cut(cuts, _elementRange, front, back, frontTimes, backTimes, ref uncutTime, ref backTime)) break;
             frontTimes = controller.Map(frontTimes, _elementRange);
             backTimes = controller.Map(backTimes, _elementRange);
         }
@@ -286,12 +289,12 @@ internal sealed partial class MediaTimeMapping
         if (waits && isBeforeTarget && _speed.HasLocalKeys)
         {
             // Until the uncut clip begins, a keyed speed stays where it started, which the cut moved before this start.
-            MediaTime uncutStart = -_controllers[^1].GridOffset;
+            MediaTime uncutStart = -_controllers[^1].UncutOffset(elementRange);
             range = new Interval(Max(range.Min, uncutStart), Max(range.Max, uncutStart));
             continuesBeforeStart = true;
         }
         // On the scene's clock it plays nothing before the scene starts, so nothing is read back from the end there either.
-        if (waits && isBeforeTarget && _speed.HasSceneKeys && sourceRange.Start <= _controllers[^1].GridOffset)
+        if (waits && isBeforeTarget && _speed.HasSceneKeys && sourceRange.Start <= _controllers[^1].UncutOffset(elementRange))
             continuesBeforeStart = true;
         range = _speed.Map(range, sourceRange.Start, extrapolate || (continuesBeforeStart && _speed.HasLocalKeys), conservative);
         // Offset writes use the speed integral, while bounds use the positions SourceVideo reads:
@@ -437,6 +440,10 @@ internal sealed partial class MediaTimeMapping
         private MediaTime _gridOffset;
         private readonly MediaTime _played;
         private readonly MediaTime _uncutDuration;
+        // Another element holds the target, and tells itself how it was cut.
+        private readonly bool _isOther;
+        private readonly MediaTime _cutOffset;
+        private readonly MediaTime _cutLength;
         private readonly ControllerLink _link;
         private readonly bool _hasMappingExpression;
 
@@ -447,7 +454,8 @@ internal sealed partial class MediaTimeMapping
         public bool HasVariableDuration => VariesWithTarget && (_loop || _reverse || _holdLast);
 
         // A piece that plays on as the uncut clip counts in that clip's length instead.
-        private bool VariesWithTarget => _targetClock?.ChangesWithElement == true && _uncutDuration <= MediaTime.Zero;
+        private bool VariesWithTarget
+            => _targetClock?.ChangesWithElement == true && _cutLength <= MediaTime.Zero && _uncutDuration <= MediaTime.Zero;
 
         public bool HasSharedClock => _clock.UsesPeerClock || _targetClock?.UsesPeerClock == true;
 
@@ -455,9 +463,11 @@ internal sealed partial class MediaTimeMapping
 
         public Drawable Target => _target;
 
-        public bool IsOther => _link.IsOther;
+        // Whether its time counts from the start of a clip that a cut of its own element leaves as it is.
+        private bool CountsFromOther => _isOther && _adjust;
 
-        public IReadOnlyList<Drawable> Others => _link.Others ?? [];
+        // The same for a trim, also where that clip is trimmed together with it.
+        public bool CountsFromCutClip => CountsFromOther && _cutLength > MediaTime.Zero;
 
         public bool CountsFrames => _frameRate > 0;
 
@@ -465,6 +475,16 @@ internal sealed partial class MediaTimeMapping
         public bool PlaysOn => _played != MediaTime.Zero || _uncutDuration > MediaTime.Zero;
 
         public MediaTime GridOffset => _gridOffset;
+
+        // How much earlier than its target the uncut one began.
+        public MediaTime UncutOffset(TimeRange elementRange) => _gridOffset + UncutTarget(elementRange).Offset;
+
+        // How far the target begins after the uncut one that is played, and how long that one was.
+        private (MediaTime Offset, MediaTime Duration) UncutTarget(TimeRange elementRange)
+        {
+            if (_cutLength > MediaTime.Zero) return (_cutOffset, _cutLength);
+            return (MediaTime.Zero, _uncutDuration > MediaTime.Zero ? _uncutDuration : _targetClock!.GetRange(elementRange).Duration);
+        }
 
         public Controller WithGridOffset(MediaTime offset)
         {
@@ -478,7 +498,7 @@ internal sealed partial class MediaTimeMapping
             if (!_loop || !VariesWithTarget || !IsSupported) return null;
             TimeRange target = _targetClock!.GetRange(elementRange);
             TimeRange owner = _clock.GetRange(elementRange);
-            Interval raw = Play(time.Shift(_offset - (_adjust ? target.Start : owner.Start)), owner.Start);
+            Interval raw = Play(time.Shift(_offset - (_adjust ? target.Start - UncutTarget(elementRange).Offset : owner.Start)), owner.Start);
             long phase = raw.Min.Flicks == long.MinValue ? long.MaxValue : Math.Abs(raw.Min.Flicks);
             return (phase, (target.Duration - originalLength).Flicks);
         }
@@ -504,6 +524,8 @@ internal sealed partial class MediaTimeMapping
             _gridOffset = controller.GridOffset.Value;
             _played = controller.PlayedDuration.Value;
             _uncutDuration = controller.UncutDuration.Value;
+            _isOther = !ReferenceEquals(FlowNode.GetClipOwner(target), FlowNode.GetClipOwner(controller));
+            if (ICutClip.Find(controller, target) is { } clip) (_cutOffset, _cutLength) = (clip.UncutOffset, clip.UncutLength);
             _hasMappingExpression = HasMappingExpression(controller);
         }
 
@@ -522,8 +544,9 @@ internal sealed partial class MediaTimeMapping
                 moment._holdLast = _controller.HoldLastFrame.Evaluate(context);
                 moment._frameRate = _controller.FrameRate.Evaluate(context);
             }
-            TimeRange origin = moment._adjust ? _targetClock!.GetRange(elementRange) : _clock.GetRange(elementRange);
-            if (_speed.AtMoment(time, Add(time, moment._offset - origin.Start)) is not { } speed) return null;
+            MediaTime origin = moment._adjust ? _targetClock!.GetRange(elementRange).Start - UncutTarget(elementRange).Offset
+                : _clock.GetRange(elementRange).Start;
+            if (_speed.AtMoment(time, Add(time, moment._offset - origin)) is not { } speed) return null;
             moment._speed = speed;
             return moment;
         }
@@ -533,7 +556,7 @@ internal sealed partial class MediaTimeMapping
         public MediaTime TargetStart(TimeRange elementRange) => _targetClock!.GetRange(elementRange).Start;
 
         // continuesBeforeStart: the interval reaches the target before its start where the uncut clip had reached it.
-        // replacesInherited: a GridOffset above zero places the uncut time before the target, so this answer replaces
+        // replacesInherited: an uncut offset above zero places the uncut time before the target, so this answer replaces
         // the outer controller's instead of adding to it.
         public Interval Map(Interval time, TimeRange elementRange, out bool continuesBeforeStart, out bool replacesInherited)
         {
@@ -545,10 +568,12 @@ internal sealed partial class MediaTimeMapping
                 local = new Interval(Quantize(local.Min), Quantize(local.Max));
             if (PlaysOn)
                 local = local.Shift(-_gridOffset);
-            if (_gridOffset > MediaTime.Zero && local.Min < MediaTime.Zero)
+            MediaTime cutOffset = UncutTarget(elementRange).Offset;
+            local = local.Shift(-cutOffset);
+            if (_gridOffset + cutOffset > MediaTime.Zero && local.Min < MediaTime.Zero)
             {
                 replacesInherited = true;
-                continuesBeforeStart = Add(local.Min, _gridOffset) >= RoundingSlack;
+                continuesBeforeStart = Add(local.Min, _gridOffset + cutOffset) >= RoundingSlack;
             }
             return local.Shift(targetStart);
         }
@@ -564,12 +589,13 @@ internal sealed partial class MediaTimeMapping
         private (Interval? Local, MediaTime TargetStart) MapBeforeFrames(Interval time, TimeRange elementRange)
         {
             TimeRange? targetRange = _targetClock?.GetRange(elementRange);
-            if (targetRange is not { Duration: var duration } target || duration <= MediaTime.Zero)
+            if (targetRange is not { } target || target.Duration <= MediaTime.Zero)
                 return (null, default);
 
             TimeRange owner = _clock.GetRange(elementRange);
-            return (WithinTarget(Play(time.Shift(_offset - (_adjust ? target.Start : owner.Start)), owner.Start),
-                _uncutDuration > MediaTime.Zero ? _uncutDuration : duration), target.Start);
+            (MediaTime cutOffset, MediaTime duration) = UncutTarget(elementRange);
+            return (WithinTarget(Play(time.Shift(_offset - (_adjust ? target.Start - cutOffset : owner.Start)), owner.Start), duration),
+                target.Start);
         }
 
         public MediaTime PlayedIn(MediaTime elapsed, TimeRange elementRange)
@@ -602,35 +628,35 @@ internal sealed partial class MediaTimeMapping
         }
 
         // Adds what a cut has to write into this controller, and takes both times on to its target's clock: uncutTime is the cut in the
-        // uncut clip, backTime the start of the back piece. moved is how far the cut moves a target of another element, and
-        // cutsInside whether it also cuts an element that a group takes in. hasOthers tells whether it plays more clips in a piece than
-        // the one that is cut: what fits that one would move the others.
-        public bool Cut(List<ControllerCut> cuts, TimeRange whole, TimeRange front, TimeRange back, Interval frontTimes, Interval backTimes,
-            MediaTime? moved, bool cutsInside, Func<TimeRange, bool> hasOthers, ref MediaTime uncutTime, ref MediaTime backTime)
+        // uncut clip, backTime the start of the back piece. Another element that holds the target tells itself how it was cut, so this
+        // controller plays that one as if it were whole.
+        public bool Cut(List<ControllerCut> cuts, TimeRange whole, TimeRange front, TimeRange back,
+            Interval frontTimes, Interval backTimes, ref MediaTime uncutTime, ref MediaTime backTime)
         {
             TimeRange target = _targetClock!.GetRange(whole);
             if (target.Duration <= MediaTime.Zero) return false;
 
             TimeRange owner = _clock.GetRange(whole);
             MediaTime ownerBack = _clock.GetRange(back).Start;
-            MediaTime targetMove = moved ?? _targetClock.GetRange(back).Start - target.Start;
-            MediaTime durationBack = moved is { } other ? target.Duration - other : _targetClock.GetRange(back).Duration;
-            MediaTime durationFront = moved is null ? _targetClock.GetRange(front).Duration
-                : moved > MediaTime.Zero ? moved.Value : target.Duration;
+            (MediaTime cutOffset, MediaTime duration) = UncutTarget(whole);
+            MediaTime targetMove = _isOther ? MediaTime.Zero : _targetClock.GetRange(back).Start - target.Start;
+            MediaTime durationBack = _isOther ? duration : _targetClock.GetRange(back).Duration;
+            MediaTime durationFront = _isOther ? duration : _targetClock.GetRange(front).Duration;
 
             // The clip as it is now, told as one that plays on: nothing changes when these three are written into it. A loop and a held
             // first frame count from where this clip starts, so what an earlier cut left for the frame rate is no part of them.
-            MediaTime grid = !PlaysOn && (_loop || _holdFirst) ? MediaTime.Zero : _gridOffset;
+            MediaTime grid = !PlaysOn && (_loop || _holdFirst || _isOther) ? MediaTime.Zero : _gridOffset;
             MediaTime played = PlaysOn ? _played : _reverse ? MediaTime.Zero : grid;
-            MediaTime duration = _uncutDuration > MediaTime.Zero ? _uncutDuration
-                : PlaysOn ? target.Duration : target.Duration + grid;
-            MediaTime toElapsed = _offset - (_adjust ? target.Start : owner.Start);
-            MediaTime toElapsedBack = _offset - (_adjust ? target.Start + targetMove : ownerBack);
+            if (!PlaysOn) duration += grid;
+            MediaTime toElapsed = _offset - (_adjust ? target.Start - cutOffset : owner.Start);
+            MediaTime toElapsedBack = _offset - (_adjust ? target.Start - cutOffset + targetMove : ownerBack);
             Interval Whole(Interval times) => Play(times.Shift(toElapsed), owner.Start).Shift(played - _played);
 
             MediaTime uncut = Whole(new Interval(uncutTime, uncutTime)).Min;
             // How much of the controller's own time is behind the cut. The cut moves its local keys by as much.
-            MediaTime behind = uncutTime - owner.Start - (backTime - ownerBack);
+            MediaTime movedKeys = uncutTime - owner.Start - (backTime - ownerBack);
+            MediaTime behind = CountsFromOther ? MediaTime.Zero : movedKeys;
+            MediaTime keys = CountsFromOther && _speed.HasLocalKeys ? movedKeys : MediaTime.Zero;
             MediaTime elapsedBack = backTime + toElapsedBack;
             bool waits = _speed.HasLocalKeys && _played <= MediaTime.Zero && uncutTime + toElapsed < MediaTime.Zero
                 && !_controller.OffsetPosition.HasExpression;
@@ -652,32 +678,27 @@ internal sealed partial class MediaTimeMapping
                 => isKnown && Whole(times) is var plays && plays.Min >= MediaTime.Zero && plays.Max <= duration
                     && plays.Min >= shift && Add(plays.Max, -shift) <= length;
 
-            // Each piece of a group takes in only the pieces beside it, so past their ends it would show nothing.
-            if (cutsInside && !PlaysOn) dependsOnLength = false;
-            bool changesFront = dependsOnLength && countsFromEnd && durationFront != target.Duration && !StaysInside(frontTimes, played, durationFront)
-                && !hasOthers(front);
+            bool changesFront = countsFromEnd && !_isOther && durationFront != target.Duration
+                && !StaysInside(frontTimes, played, durationFront);
             if (changesFront && (_played, _uncutDuration) != (played, duration))
                 cuts.Add(new ControllerCut(_controller, IsFront: true, played, duration, grid));
 
-            bool keepsSceneTime = _link.KeepsSceneTime || _link.IsOther;
-            bool playsOn = PlaysOn || _link.IsFixed
+            bool keepsSceneTime = _link.KeepsSceneTime || _isOther;
+            bool playsOn = PlaysOn || (_isOther && playedBack != played) || _link.IsFixed
                 || (dependsOnLength && !StaysInside(backTimes, playedBack, durationBack))
                 || (_speed.HasLocalKeys && !waits && elapsedBack < MediaTime.Zero)
                 || (keepsSceneTime && (plainMove != targetMove || (CountsFrames && plainMove != MediaTime.Zero)));
-            // Counted from the start of each clip, the others play as before without anything written here.
-            if (playsOn && !PlaysOn && _adjust && hasOthers(back)) playsOn = false;
             MediaTime move = playsOn ? keepsSceneTime ? targetMove : MediaTime.Zero : plainMove;
-            if (_loop && !_controller.Loop.HasExpression && playsOn && duration > MediaTime.Zero)
+            if (_loop && !_controller.Loop.HasExpression && playsOn && !_isOther && duration > MediaTime.Zero)
                 playedBack = new MediaTime(playedBack.Flicks - (long)Math.Floor((double)playedBack.Flicks / duration.Flicks) * duration.Flicks);
             if (playsOn)
             {
-                bool keepsLength = _link.IsOther && targetMove == MediaTime.Zero;
-                cuts.Add(new ControllerCut(_controller, IsFront: false, playedBack, keepsLength ? _uncutDuration : duration,
-                    Add(grid, move), waits ? behind : null));
+                cuts.Add(new ControllerCut(_controller, IsFront: false, playedBack, _isOther ? _uncutDuration : duration,
+                    Add(grid, move), waits ? behind : null, keys));
             }
-            else if (waits)
+            else if (waits || keys != MediaTime.Zero)
             {
-                cuts.Add(new ControllerCut(_controller, IsFront: false, _played, _uncutDuration, _gridOffset, behind));
+                cuts.Add(new ControllerCut(_controller, IsFront: false, _played, _uncutDuration, _gridOffset, waits ? behind : null, keys));
             }
 
             MediaTime reached = Map(new Interval(uncutTime, uncutTime), whole).Min - target.Start;

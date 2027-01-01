@@ -199,6 +199,7 @@ internal static partial class SlippableMedia
         foreach (Target target in targets)
         {
             if (!target.CanWriteOffsets) return false;
+            if (trim && target.Mapping.LeavesSource(delta)) continue;
             MediaTime change = target.SourceDelta(delta, trim);
             if (changes.TryGetValue(target.Offset, out MediaTime existing) && existing != change)
                 return false;
@@ -222,11 +223,11 @@ internal static partial class SlippableMedia
     // The start of an element moves by delta while its pictures stay: its time controllers that play on have played by so much more.
     public static void KeepPlayingOn(IEnumerable<Target> targets, MediaTime delta)
     {
-        foreach ((DrawableTimeController controller, MediaTime played) in targets.Select(target => target.Mapping.PlaysOn(delta))
-                     .OfType<(DrawableTimeController, MediaTime)>().DistinctBy(static entry => entry.Item1))
+        foreach ((DrawableTimeController controller, MediaTime played, MediaTime keys) in targets.Select(target => target.Mapping.PlaysOn(delta))
+                     .OfType<(DrawableTimeController, MediaTime, MediaTime)>().DistinctBy(static entry => entry.Item1))
         {
             controller.PlayedDuration.Value += played;
-            if (controller.Speed.GetKeyFrameAnimation() is { } speed) ElementStructureService.ShiftLocalKeyFrames(speed, -delta);
+            if (controller.Speed.GetKeyFrameAnimation() is { } speed) ElementStructureService.ShiftLocalKeyFrames(speed, keys);
         }
     }
 

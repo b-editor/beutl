@@ -18,7 +18,7 @@ namespace Beutl.ProjectSystem;
 // A Beutl 1.x element kept its operators and its node tree under these keys. The migration reads them, and a 2.x
 // element drops them rather than keeping them as unknown members.
 [DroppedMembers("Operation", "UseNode", "NodeTree")]
-public partial class Element : Hierarchical, INotifyEdited
+public partial class Element : Hierarchical, INotifyEdited, ICutClip
 {
     public Element()
     {
@@ -61,6 +61,8 @@ public partial class Element : Hierarchical, INotifyEdited
         MatteSourceZIndex.ValueChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
         MatteMode.ValueChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
         IsVisibleInOutput.ValueChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
+        UncutOffset.ValueChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
+        UncutLength.ValueChanged += (_, _) => Edited?.Invoke(this, EventArgs.Empty);
         EnterTransition.ValueChanged += (_, e) => OnTransitionChanged(e);
         ExitTransition.ValueChanged += (_, e) => OnTransitionChanged(e);
         Objects.Attached += OnObjectAttached;
@@ -143,6 +145,24 @@ public partial class Element : Hierarchical, INotifyEdited
     public IListProperty<ElementMarker> Markers { get; } = new ListProperty<ElementMarker> { AffectsRender = false };
 
     public TimeRange Range => new(Start.Value, Length.Value);
+
+    /// <summary>
+    /// How far cuts moved the start of this element. Like <see cref="UncutLength"/>, it is set by a cut under a time controller of another
+    /// element, which then plays both pieces as the uncut element.
+    /// </summary>
+    public IProperty<MediaTime> UncutOffset { get; } = Property.CreateValue(MediaTime.Zero);
+
+    /// <summary>How long this element was before it was cut, or zero.</summary>
+    public IProperty<MediaTime> UncutLength { get; } = Property.CreateValue(MediaTime.Zero);
+
+    MediaTime ICutClip.UncutOffset => UncutOffset.Value;
+
+    MediaTime ICutClip.UncutLength => UncutLength.Value;
+
+    // An element that was not cut that way is saved as before.
+    internal override bool SavesProperty(IProperty property)
+        => ((!ReferenceEquals(property, UncutOffset) && !ReferenceEquals(property, UncutLength)) || UncutLength.Value > MediaTime.Zero)
+            && base.SavesProperty(property);
 
     /// <summary>Resolves relative sources to the nearest clip layer at the frame's time.</summary>
     public int? GetMatteSourceZIndex(Scene scene, MediaTime time)

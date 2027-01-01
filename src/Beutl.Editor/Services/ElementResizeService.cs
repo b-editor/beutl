@@ -121,6 +121,13 @@ internal sealed partial class ElementResizeService : IElementResizeService
     }
 
     // Roll and slide move the cut while keeping the source in place. A resize moves the source with the edge.
+    private void KeepPictures(Element element, MediaTime delta, BackMedia media)
+    {
+        SlippableMedia.KeepPlayingOn(media.Targets.Concat(media.Followers), delta);
+        if (element.UncutLength.Value > MediaTime.Zero) element.UncutOffset.Value += delta;
+        AdjustHistoryAtCut(element, delta, media);
+    }
+
     private void AdjustHistoryAtCut(Element element, MediaTime delta, BackMedia before)
     {
         var owned = ElementStructureService.OwnedSplittables(element, withSceneInputs: true);
