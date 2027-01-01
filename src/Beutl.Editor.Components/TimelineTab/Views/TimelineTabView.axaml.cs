@@ -28,7 +28,6 @@ public sealed partial class TimelineTabView : UserControl
     internal MouseFlags _mouseFlag = MouseFlags.Free;
     internal MediaTime _pointerFrame;
     private readonly TimelineRulerDrag _rulerDrag;
-    private bool _rightButtonPressed;
     private SceneMarker? _pressedMarker;
     private Point _markerPressPosition;
     private double _markerGrabOffset;
@@ -119,6 +118,7 @@ public sealed partial class TimelineTabView : UserControl
             scaleFlyout.Opening += (_, _) => RenderAndPlayItem.InputGesture = ViewModel?.EditorContext.Extension.GetType() is { } editor
                 ? GetCommandGestureExtension.GetKeyGesture(editor, "editor.renderAndPlay")
                 : null;
+            scaleFlyout.Closed += (_, _) => ReleaseCachedFrames();
         }
 
         if (TimelinePanel.ContextFlyout is FAMenuFlyout contextFlyout)
@@ -229,6 +229,7 @@ public sealed partial class TimelineTabView : UserControl
         vm.FrameSelection.Subscribe(Scale.SetFrameSelection).DisposeWith(_disposables);
         SubscribeNoteRanges(vm);
         SubscribeTurnPlayback(vm);
+        SubscribeCachedFrames(vm);
         SubscribeClipping(vm);
         SubscribeNarration(vm);
         // The saved width can arrive after the view attaches, when the tab's state is read.

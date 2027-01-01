@@ -54,8 +54,6 @@
                                EndingBarBrush="{DynamicResource ErrorBrush}"
                                EndingBarMargin="{CompiledBinding EndingBarMargin.Value}"
                                FrameRate="{CompiledBinding FrameRate.Value}"
-                               HoveredCacheBlock="{Binding HoveredCacheBlock.Value}"
-                               LockedCacheBlockBrush="{DynamicResource AccentPressedBrush}"
                                MarkerLabelBackground="{DynamicResource SurfacePanelBrush}"
                                MarkerLabelForeground="{DynamicResource TextPrimaryBrush}"
                                Markers="{Binding Markers}"
@@ -77,29 +75,21 @@
                                              Command="{Binding RenderAndPlay}"
                                              Text="{x:Static lang:Strings.RenderAndPlay}" />
                         <ui:FAMenuFlyoutSeparator />
-                        <ui:FAMenuFlyoutItem Click="SearchMarkers_Click"
-                                             Text="{x:Static lang:Strings.MarkerSearch_Title}" />
-                        <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.DeleteAllFrameCache"
-                                             Command="{Binding DeleteAllFrameCache}"
-                                             Text="{x:Static lang:Strings.DeleteAllCachedFrames}" />
-                        <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.DeleteFrameCache"
+                        <ui:FAMenuFlyoutItem x:Name="DeleteCachedFramesItem"
+                                             usage:UsageTracking.Feature="Timeline.DeleteFrameCache"
                                              Command="{Binding DeleteFrameCache}"
                                              Text="{x:Static lang:Strings.DeleteCachedFrameRange}" />
-                        <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.LockFrameCache"
-                                             Command="{Binding LockFrameCache}"
-                                             Text="{x:Static lang:Strings.LockCachedFrameRange}" />
-                        <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.UnlockFrameCache"
-                                             Command="{Binding UnlockFrameCache}"
-                                             Text="{x:Static lang:Strings.UnlockCachedFrameRange}" />
+                        <ui:FAMenuFlyoutItem x:Name="DeleteAllCachedFramesItem"
+                                             usage:UsageTracking.Feature="Timeline.DeleteAllFrameCache"
+                                             Command="{Binding DeleteAllFrameCache}"
+                                             Text="{x:Static lang:Strings.DeleteAllCachedFrames}" />
+                        <ui:FAMenuFlyoutSeparator x:Name="CachedFramesSeparator" />
+                        <ui:FAMenuFlyoutItem Click="SearchMarkers_Click"
+                                             Text="{x:Static lang:Strings.MarkerSearch_Title}" />
                     </ui:FAMenuFlyout>
                 </ecv:TimelineScale.ContextFlyout>
             </ecv:TimelineScale>
         </Border>
-
-        <ui:FATeachingTip x:Name="CacheTip"
-                        Title="{x:Static lang:Strings.FrameCache}"
-                        Subtitle="{x:Static lang:Strings.RightClickToOperateCache}"
-                        Target="{Binding #Scale}" />
 
         <ScrollViewer x:Name="PaneScroll"
                       Grid.Row="1"

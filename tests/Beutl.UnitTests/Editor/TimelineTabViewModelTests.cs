@@ -630,14 +630,6 @@ public class TimelineTabViewModelTests
         {
         }
 
-        public void LockCache(int startFrame, int endFrame)
-        {
-        }
-
-        public void UnlockCache(int startFrame, int endFrame)
-        {
-        }
-
         public void DeleteCache(int startFrame, int endFrame)
         {
         }

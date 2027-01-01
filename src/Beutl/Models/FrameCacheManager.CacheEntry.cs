@@ -30,8 +30,6 @@ public partial class FrameCacheManager
 
         public int ByteCount => _payload?.DataLength ?? 0;
 
-        public bool IsLocked { get; set; }
-
         // Rendered to be played later, rather than kept because it was shown. Those go last when something needs room.
         public bool IsKept { get; set; }
 
@@ -39,15 +37,12 @@ public partial class FrameCacheManager
         // again before it leaves memory.
         public int? StoredIn { get; set; }
 
-        public bool IsStale { get; set; }
-
         public PreviewRenderDiagnostics Diagnostics { get; private set; }
 
         public CachePayload? ReplacePayload(CachePayload payload, PreviewRenderDiagnostics diagnostics)
         {
             CachePayload? old = _payload;
             _payload = payload;
-            IsStale = false;
             StoredIn = null;
             Diagnostics = diagnostics;
             LastAccessTime = DateTime.UtcNow;
@@ -62,13 +57,13 @@ public partial class FrameCacheManager
         }
 
         // Without counting as a use.
-        public CachePayload? Payload => IsStale ? null : _payload;
+        public CachePayload? Payload => _payload;
 
         public CachePayload? AcquirePayload()
         {
             LastAccessTime = DateTime.UtcNow;
             CachePayload? payload = _payload;
-            if (IsStale || payload is null || !payload.TryAddRef())
+            if (payload is null || !payload.TryAddRef())
                 return null;
 
             AccessSequence = Interlocked.Increment(ref s_nextAccessSequence);

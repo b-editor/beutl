@@ -1628,15 +1628,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Copy as Image</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>Memory usage</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>Locked</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>Unlocked</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>Lock</value>
   </data>
@@ -1653,16 +1644,13 @@
     <value>Delete All Cached Frames</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>Delete Cached Frame Range</value>
+    <value>Delete Cached Frames</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>Lock Cached Frame Range</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>Deletes the cached frames in the selected range, or else those around the playhead</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>Unlock Cached Frame Range</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>Right-click to operate cache</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0} – {1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>Linear</value>

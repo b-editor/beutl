@@ -8,7 +8,7 @@ using SkiaSharp;
 namespace Beutl.HeadlessUITests;
 
 // The frame caches of every editor share one limit (#5422). Entries of editors that are not on
-// screen go first, then the least recently used entries of the editors on screen, and locked frames
+// screen go first, then the least recently used entries of the editors on screen
 // are never evicted.
 [TestFixture]
 public sealed class FrameCacheBudgetTests
@@ -100,7 +100,7 @@ public sealed class FrameCacheBudgetTests
     }
 
     [Test]
-    public void Off_screen_entries_go_first_and_locked_frames_are_kept()
+    public void Off_screen_entries_go_first()
     {
         using var maxSize = new BehaviorSubject<long>(EntryBytes * 7);
         using var budget = new FrameCacheBudget(maxSize);
@@ -110,34 +110,26 @@ public sealed class FrameCacheBudgetTests
 
         for (int frame = 0; frame < 3; frame++)
             Add(onScreen, frame);
-        onScreen.Lock(0, 1);
         for (int frame = 0; frame < 3; frame++)
             Add(offScreen, frame);
-        offScreen.Lock(1, 2);
 
-        // Off-screen entries are newer than the on-screen ones, yet they are evicted first. Their
-        // locked frame stays.
+        // Off-screen entries are newer than the on-screen ones, yet they are evicted first.
         maxSize.OnNext(EntryBytes * 5);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(CachedFrames(onScreen), Is.EqualTo(3), "On-screen frames are not touched yet.");
-            Assert.That(Contains(offScreen, 0), Is.False);
-            Assert.That(Contains(offScreen, 1), Is.True, "A locked off-screen frame is never evicted.");
-            Assert.That(Contains(offScreen, 2), Is.False);
-            Assert.That(budget.Usage, Is.EqualTo(EntryBytes * 4));
+            Assert.That(CachedFrames(offScreen), Is.Zero);
+            Assert.That(budget.Usage, Is.EqualTo(EntryBytes * 3));
         }
 
-        // Only locked frames remain off screen, so on-screen entries now go in LRU order, skipping
-        // the locked one.
+        // None remain off screen, so on-screen entries now go in LRU order.
         maxSize.OnNext(EntryBytes * 2);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Contains(onScreen, 0), Is.True, "A locked on-screen frame is never evicted.");
-            Assert.That(Contains(onScreen, 1), Is.False);
-            Assert.That(Contains(onScreen, 2), Is.False);
-            Assert.That(Contains(offScreen, 1), Is.True);
+            Assert.That(Contains(onScreen, 0), Is.False);
+            Assert.That(CachedFrames(onScreen), Is.EqualTo(2));
             Assert.That(budget.Usage, Is.EqualTo(EntryBytes * 2));
         }
     }

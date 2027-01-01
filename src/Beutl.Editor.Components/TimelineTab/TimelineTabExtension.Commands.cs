@@ -141,6 +141,10 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
         Command("timeline.expandScene", Strings.ExpandScene, "", [],
             timeline => timeline.ExpandScene(timeline.SelectedElements.First().Model),
             timeline => timeline.SelectedElements.Count == 1 && timeline.CanExpandScene(timeline.SelectedElements.First().Model)),
+        Command("timeline.deleteFrameCache", Strings.DeleteCachedFrameRange, Strings.DeleteCachedFrameRange_Description, [],
+            timeline => timeline.DeleteCachedFrames(timeline.FindCachedFrames()!), timeline => timeline.FindCachedFrames() is not null),
+        Command("timeline.deleteAllFrameCache", Strings.DeleteAllCachedFrames, "", [],
+            timeline => timeline.DeleteAllFrameCache.Execute(), timeline => timeline.BufferStatus.CacheBlocks.Value.Length > 0),
         // Links elements, or takes them apart. It had the name and the keys of a group before there were groups to make.
         Command(ToggleGroupCommandId, Strings.LinkSelectedElements, "",
             [new("Ctrl+L"), new("Cmd+L", OSPlatform.OSX)],

@@ -106,18 +106,9 @@ public sealed partial class TimelineTabView
             Scale.Cursor = ReviewSession(viewModel)?.IsMarking.Value == true ? Cursors.Cross : Cursors.Arrow;
         }
 
-        TellClipping(viewModel, Scale.IsPointerOver ? Scale.HitTestClipping(pointerPt.Position.X, posScale.Y) : null);
-        if (Scale.IsPointerOver && posScale.Y > Scale.Bounds.Height - 8)
-        {
-            CacheBlock[] cacheBlocks = viewModel.BufferStatus.CacheBlocks.Value;
-
-            viewModel.HoveredCacheBlock.Value = Array.Find(cacheBlocks,
-                v => new TimeRange(v.Start, v.Length).Contains(_pointerFrame));
-        }
-        else
-        {
-            viewModel.HoveredCacheBlock.Value = null;
-        }
+        _hoveredClipping = Scale.IsPointerOver ? Scale.HitTestClipping(pointerPt.Position.X, posScale.Y) : null;
+        HoverCachedFrames(viewModel, Scale.IsPointerOver && posScale.Y > Scale.Bounds.Height - CachedFramesReach
+            ? pointerPt.Position.X : null);
     }
 
     private void TimelinePanel_PointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -155,16 +146,7 @@ public sealed partial class TimelineTabView
                 EndNoteRange(ViewModel);
             }
 
-            if (Scale.IsPointerOver && ViewModel.HoveredCacheBlock.Value is { } cache)
-            {
-                ShowCacheTip(ViewModel, cache);
-            }
-
             _mouseFlag = MouseFlags.Free;
-        }
-        else if (pointerPt.Properties.PointerUpdateKind == PointerUpdateKind.RightButtonReleased)
-        {
-            _rightButtonPressed = false;
         }
     }
 
@@ -187,19 +169,6 @@ public sealed partial class TimelineTabView
         _markerDrag = null;
         _pressedMarker = null;
         _mouseFlag = MouseFlags.Free;
-    }
-
-    private void ShowCacheTip(TimelineTabViewModel viewModel, CacheBlock cache)
-    {
-        long size = viewModel.BufferStatus.CalculateCacheByteCount(cache.StartFrame, cache.StartFrame + cache.LengthFrame);
-
-        CacheTip.Content = $"""
-                            {Strings.MemoryUsage}: {Utilities.StringFormats.ToHumanReadableSize(size)}
-                            {Strings.StartTime}: {cache.Start}
-                            {Strings.DurationTime}: {cache.Length}
-                            {(cache.IsLocked ? Strings.Locked : Strings.Unlocked)}
-                            """;
-        CacheTip.IsOpen = true;
     }
 
     private void UpdateRangeSelection()
@@ -285,7 +254,6 @@ public sealed partial class TimelineTabView
             {
                 viewModel.RazorSplitAt(viewModel.ClickedFrame);
                 e.Handled = true;
-                _rightButtonPressed = false;
                 return;
             }
 
@@ -327,8 +295,6 @@ public sealed partial class TimelineTabView
                 return;
             }
         }
-
-        _rightButtonPressed = pointerPt.Properties.IsRightButtonPressed;
     }
 
     // A clip that takes no drag, such as a locked one, was selected on the way and leaves its press to the timeline.
@@ -385,9 +351,6 @@ public sealed partial class TimelineTabView
     {
         if (ViewModel == null) return;
 
-        if (!_rightButtonPressed)
-        {
-            ViewModel.HoveredCacheBlock.Value = null;
-        }
+        HoverCachedFrames(ViewModel, null);
     }
 }

@@ -1628,15 +1628,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Als Bild kopieren</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>Speichernutzung</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>Gesperrt</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>Entsperrt</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>Sperren</value>
   </data>
@@ -1653,16 +1644,13 @@
     <value>Alle zwischengespeicherten Frames löschen</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>Bereich zwischengespeicherter Frames löschen</value>
+    <value>Zwischengespeicherte Frames löschen</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>Bereich zwischengespeicherter Frames sperren</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>Löscht die zwischengespeicherten Frames im ausgewählten Bereich oder, ohne Auswahl, die am Abspielkopf</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>Bereich zwischengespeicherter Frames entsperren</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>Rechtsklick, um den Cache zu bearbeiten</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0} – {1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>Linear</value>

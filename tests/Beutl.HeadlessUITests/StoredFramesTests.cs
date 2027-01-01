@@ -239,6 +239,22 @@ public sealed class StoredFramesTests
     }
 
     [AvaloniaTest]
+    public async Task What_only_the_disk_has_counts_and_is_deleted_by_range()
+    {
+        (_, EditViewModel editor) = await OpenEditor();
+        await Render(editor, 4, 12);
+        FrameCacheManager cache = editor.FrameCacheManager.Value;
+        cache.Clear();
+        await _store.FlushAsync();
+
+        Assert.That(cache.TotalByteCount, Is.Zero);
+        Assert.That(editor.BufferStatus.CalculateCacheByteCount(4, 12), Is.Positive);
+
+        editor.BufferStatus.DeleteCache(6, 8);
+        Assert.That(GetReady(editor), Is.EqualTo(new[] { (4, 2), (8, 4) }));
+    }
+
+    [AvaloniaTest]
     public async Task Undo_and_redo_bring_back_the_frames_that_were_rendered_there()
     {
         (_, EditViewModel editor) = await OpenEditor();

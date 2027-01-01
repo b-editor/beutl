@@ -67,7 +67,7 @@ public sealed class FrameCacheBudget : IDisposable
         }
     }
 
-    /// <summary>All bytes held by the registered caches, including locked frames.</summary>
+    /// <summary>All bytes held by the registered caches.</summary>
     public long CalculateByteCount()
     {
         lock (_lock)
@@ -76,19 +76,12 @@ public sealed class FrameCacheBudget : IDisposable
 
     public long Usage => CalculateByteCount();
 
-    // Whether the frame fits once every frame that may go has gone: all but the locked ones and those of manager from start up to it.
+    // Whether the frame fits once every frame that may go has gone: all but those of manager from start up to it.
     internal bool HasRoomFor(FrameCacheManager manager, int start, int frame, long bytes)
     {
         lock (_lock)
         {
-            long kept = manager.CalculateByteCountBeside(start, frame);
-            foreach (Registration registration in _registrations)
-            {
-                if (!ReferenceEquals(registration.Manager, manager))
-                    kept += registration.Manager.CalculateLockedByteCount();
-            }
-
-            return kept + bytes <= _limit;
+            return manager.CalculateByteCount(start, frame) + bytes <= _limit;
         }
     }
 
@@ -291,7 +284,7 @@ public sealed class FrameCacheBudget : IDisposable
         });
     }
 
-    // Off-screen editors go before on-screen ones: their unlocked frames are all dropped first.
+    // Off-screen editors go before on-screen ones: their frames are all dropped first.
     private long EvictOffScreenUnderLock(long total, List<FrameCacheManager> changed)
     {
         var candidates = new List<FrameCacheManager.EvictionCandidate>();

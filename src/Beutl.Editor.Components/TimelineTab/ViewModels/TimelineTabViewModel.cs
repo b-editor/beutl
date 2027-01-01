@@ -134,6 +134,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
         FitAll = new ReactiveCommandSlim().WithSubscribe(FitScene).DisposeWith(_disposables);
         FrameSelection.Skip(1).Subscribe(_ => RaiseCanExecuteChanged()).DisposeWith(_disposables);
+        BufferStatus.CacheBlocks.Skip(1).Subscribe(_ => RaiseCanExecuteChanged()).DisposeWith(_disposables);
 
         // Like the graph editor's, it waits for a selection. A selection change raises CanExecuteChanged.
         FitSelection = CanExecuteChanged.Select(_ => SelectedElements.Count > 0)
@@ -186,33 +187,12 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
                 BufferStatus.ClearCache();
             });
 
-        DeleteFrameCache = CreateCacheBlockCommand(v => v != null, block =>
-        {
-            _logger.LogInformation("Deleting frame cache for block starting at frame {StartFrame}.",
-                block.StartFrame);
-            if (block.IsLocked)
+        DeleteFrameCache = TargetedCache.Select(static target => target is not null)
+            .ToReactiveCommandSlim()
+            .WithSubscribe(() =>
             {
-                BufferStatus.UnlockCache(block.StartFrame, block.StartFrame + block.LengthFrame);
-            }
-
-            BufferStatus.DeleteCache(block.StartFrame, block.StartFrame + block.LengthFrame);
-        });
-
-        LockFrameCache = CreateCacheBlockCommand(v => v?.IsLocked == false, block =>
-        {
-            _logger.LogInformation("Locking frame cache for block starting at frame {StartFrame}.",
-                block.StartFrame);
-            BufferStatus.LockCache(block.StartFrame, block.StartFrame + block.LengthFrame);
-            BufferStatus.UpdateBlocks();
-        });
-
-        UnlockFrameCache = CreateCacheBlockCommand(v => v?.IsLocked == true, block =>
-        {
-            _logger.LogInformation("Unlocking frame cache for block starting at frame {StartFrame}.",
-                block.StartFrame);
-            BufferStatus.UnlockCache(block.StartFrame, block.StartFrame + block.LengthFrame);
-            BufferStatus.UpdateBlocks();
-        });
+                if (TargetedCache.Value is { } target) DeleteCachedFrames(target);
+            });
 
         SubscribeToolMode(IsRazorMode);
         SubscribeToolMode(IsSlipMode);
@@ -302,17 +282,36 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         return result;
     }
 
-    // The command acts on the cache block under the pointer when it runs, if there still is one.
-    private ReactiveCommandSlim CreateCacheBlockCommand(Func<CacheBlock?, bool> canExecute, Action<CacheBlock> execute)
-    {
-        return HoveredCacheBlock.Select(canExecute)
-            .ToReactiveCommandSlim()
-            .WithSubscribe(() =>
-            {
-                if (HoveredCacheBlock.Value is not { } block) return;
+    // What a command for the cached frames at a time acts on: the selected range around it, as Render and Play takes that range
+    // first, or else the cached frames around it up to the next gap. Null without any cached frame there.
+    internal CacheBlock? FindCachedFrames(MediaTime time)
+        => FrameSelection.Value is { } selection && selection.Start <= time && time < selection.End
+            && GetCachedFrames(selection) is { } selected
+                ? selected
+                : FindCacheBlock(time);
 
-                execute(block);
-            });
+    internal CacheBlock? FindCacheBlock(MediaTime time)
+        => Array.Find(BufferStatus.CacheBlocks.Value, block => block.Start <= time && time < block.Start + block.Length);
+
+    // For a command that no pointer says a time for.
+    internal CacheBlock? FindCachedFrames()
+        => (FrameSelection.Value is { } selection ? GetCachedFrames(selection) : null)
+            ?? FindCachedFrames(EditorContext.GetRequiredService<IEditorClock>().CurrentTime.Value);
+
+    internal void DeleteCachedFrames(CacheBlock range)
+    {
+        _logger.LogInformation("Deleting {Count} cached frames from frame {StartFrame}.", range.LengthFrame, range.StartFrame);
+        BufferStatus.DeleteCache(range.StartFrame, range.StartFrame + range.LengthFrame);
+    }
+
+    private CacheBlock? GetCachedFrames(FrameSelectionRange selection)
+    {
+        Rational rate = FrameRate.Value;
+        int start = (int)selection.Start.ToFrame(rate, MidpointRounding.AwayFromZero);
+        int end = (int)selection.End.ToFrame(rate, MidpointRounding.AwayFromZero);
+        return BufferStatus.CacheBlocks.Value.Any(block => block.StartFrame < end && start < block.StartFrame + block.LengthFrame)
+            ? new CacheBlock(rate, start, end - start)
+            : null;
     }
 
     private void RaiseCanExecuteChanged()
@@ -428,10 +427,6 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
     public ReactiveCommandSlim DeleteFrameCache { get; }
 
-    public ReactiveCommandSlim LockFrameCache { get; }
-
-    public ReactiveCommandSlim UnlockFrameCache { get; }
-
     public ReactiveProperty<bool> AutoAdjustSceneDuration { get; }
 
     public ReactiveProperty<bool> IsSnapEnabled { get; }
@@ -442,7 +437,8 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
     public ReactivePropertySlim<double?> SnapBarPosition { get; } = new();
 
-    public ReactivePropertySlim<CacheBlock?> HoveredCacheBlock { get; } = new();
+    // The frames that the menu of the ruler acts on while it is open, or else those whose line the pointer is on.
+    internal ReactivePropertySlim<CacheBlock?> TargetedCache { get; } = new();
 
     public MediaTime ClickedFrame
     {

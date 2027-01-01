@@ -1484,15 +1484,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Copiar como imagen</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>Uso de memoria</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>Bloqueado</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>Desbloqueado</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>Bloquear</value>
   </data>
@@ -1509,16 +1500,13 @@
     <value>Eliminar todos los fotogramas en caché</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>Eliminar intervalo de fotogramas en caché</value>
+    <value>Eliminar fotogramas en caché</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>Bloquear intervalo de fotogramas en caché</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>Elimina los fotogramas en caché del intervalo seleccionado o, si no hay selección, los del cabezal de reproducción</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>Desbloquear intervalo de fotogramas en caché</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>Clic derecho para operar la caché</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0} – {1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>Lineal</value>

@@ -2915,6 +2915,8 @@ timeline.collectIntoScene
 timeline.copy
 timeline.cut
 timeline.delete
+timeline.deleteAllFrameCache
+timeline.deleteFrameCache
 timeline.deselectAll
 timeline.deselectEditPoint
 timeline.duplicate

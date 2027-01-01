@@ -1628,15 +1628,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Copier comme image</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>Utilisation de la mémoire</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>Verrouillé</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>Déverrouillé</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>Verrouiller</value>
   </data>
@@ -1653,16 +1644,13 @@
     <value>Supprimer toutes les images en cache</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>Supprimer la plage d'images en cache</value>
+    <value>Supprimer les images en cache</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>Verrouiller la plage d'images en cache</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>Supprime les images en cache de la plage sélectionnée ou, sans sélection, celles autour de la tête de lecture</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>Déverrouiller la plage d'images en cache</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>Clic droit pour gérer le cache</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0} – {1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>Linéaire</value>

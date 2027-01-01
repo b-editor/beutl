@@ -1,6 +1,6 @@
 ﻿namespace Beutl.Editor.Models;
 
-public sealed class CacheBlock(Rational rate, int start, int length, bool isLocked)
+public sealed class CacheBlock(Rational rate, int start, int length)
 {
     public MediaTime Start { get; } = MediaTime.FromFrames(start, rate);
 
@@ -9,6 +9,4 @@ public sealed class CacheBlock(Rational rate, int start, int length, bool isLock
     public int StartFrame { get; } = start;
 
     public int LengthFrame { get; } = length;
-
-    public bool IsLocked { get; } = isLocked;
 }

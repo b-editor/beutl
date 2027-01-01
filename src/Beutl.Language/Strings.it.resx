@@ -1628,15 +1628,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Copia come immagine</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>Uso della memoria</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>Bloccato</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>Sbloccato</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>Blocca</value>
   </data>
@@ -1653,16 +1644,13 @@
     <value>Elimina tutti i fotogrammi in cache</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>Elimina intervallo di fotogrammi in cache</value>
+    <value>Elimina fotogrammi in cache</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>Blocca intervallo di fotogrammi in cache</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>Elimina i fotogrammi in cache nell'intervallo selezionato o, senza selezione, quelli intorno alla testina di riproduzione</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>Sblocca intervallo di fotogrammi in cache</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>Clic destro per gestire la cache</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0} – {1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>Lineare</value>

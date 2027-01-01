@@ -1623,15 +1623,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>画像としてコピー</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>メモリ使用量</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>ロック済み</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>未ロック</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>ロック</value>
   </data>
@@ -1645,19 +1636,16 @@
     <value>フレームキャッシュ</value>
   </data>
   <data name="DeleteAllCachedFrames" xml:space="preserve">
-    <value>キャッシュしたフレームをすべて削除</value>
+    <value>すべてのキャッシュを削除</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>キャッシュしたフレーム範囲を削除</value>
+    <value>キャッシュを削除</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>キャッシュしたフレーム範囲をロック</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>選択した範囲、または再生ヘッドの位置にある、キャッシュしたフレームを削除します</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>キャッシュしたフレーム範囲のロックを解除</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>右クリックでキャッシュを操作</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0}〜{1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>線形</value>
