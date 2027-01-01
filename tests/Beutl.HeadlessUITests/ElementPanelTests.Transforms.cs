@@ -12,6 +12,7 @@ using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -19,6 +20,7 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
 
@@ -494,6 +496,49 @@ public sealed partial class ElementPanelTests
         }
 
         FAMenuFlyoutItem Find(string text) => menu.Items.OfType<FAMenuFlyoutItem>().First(item => item.Text == text);
+    }
+
+    [AvaloniaTest]
+    public async Task A_transform_that_takes_the_place_of_another_keeps_its_row()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => Listing("TRST"));
+        var replacement = new TranslateTransform(7, 0);
+        panel.Transforms[3] = replacement;
+        HeadlessTestHelpers.Render(3);
+
+        ObjectRow row = panel.View.GetVisualDescendants().OfType<PlacementSection>().Single().GetVisualDescendants().OfType<ObjectRow>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(row.IsEffectivelyVisible, Is.True);
+            Assert.That(((TransformEditorViewModel)row.DataContext!).Value.Value, Is.SameAs(replacement));
+            Assert.That(panel.Placement.Units[^1].Transform, Is.SameAs(replacement));
+        });
+    }
+
+    // What a reference gives belongs to another element, and is locked with that one.
+    [AvaloniaTest]
+    public async Task Transforms_of_a_locked_element_keep_their_order_where_they_are_followed()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        RectShape owner = Listing("TRSKT");
+        await TestShell.AddElementAsync(panel.EditorContext, () => owner, MediaTime.Zero, MediaTime.FromSeconds(2), 1);
+        Element other = panel.EditorContext.Scene.Children.Single(element => element.Objects.Contains(owner));
+        var followed = (TransformGroup)owner.Transform.Value!;
+        ((RectShape)panel.Object).Transform.Expression = new ReferenceExpression<Transform?>(followed.Id.Value);
+        HeadlessTestHelpers.Render(4);
+        PlacementSectionViewModel placement = panel.Placement;
+        Transform[] before = [.. followed.Children];
+        Assert.That(placement.CanReorder, Is.True);
+
+        other.IsLocked.Value = true;
+        placement.Move(before[3], 0);
+        placement.Delete(before[3]);
+        placement.Delete(placement.Items.OfType<ListItemEditorViewModel<Transform>>().Single());
+        Assert.That((placement.CanEditTransforms, followed.Children.SequenceEqual(before)), Is.EqualTo((false, true)));
+
+        other.IsLocked.Value = false;
+        placement.Move(before[3], 0);
+        Assert.That(followed.Children[0], Is.SameAs(before[3]));
     }
 
     // As the position, the rotation and the scale of a 3D object.

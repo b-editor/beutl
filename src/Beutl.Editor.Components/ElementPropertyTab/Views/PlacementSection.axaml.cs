@@ -64,7 +64,7 @@ internal sealed partial class PlacementSection : UserControl
                 if (icons.Parent is Decorator place) place.Child = null;
                 return new Decorator { Child = icons };
             case ListItemEditorViewModel<Transform> row:
-                return CreateRow(row.Context, row.OnDeleteRequested, row.IsShown);
+                return CreateRow(row.Context, () => (DataContext as PlacementSectionViewModel)?.Delete(row), row.IsShown);
             // The one that the object holds itself while that is no group, as older projects have it.
             case TransformEditorViewModel own:
                 return CreateRow(own, own.SetNull, Observable.Return(true));

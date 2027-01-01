@@ -9,6 +9,7 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Transformation;
+using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
@@ -104,7 +105,10 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
     public ReactivePropertySlim<bool> IsFlippedVertically { get; } = new();
 
-    public bool CanEditTransforms => CanEditFields.Value && Transform.CanEditProperty.Value;
+    public bool CanEditTransforms => CanEditFields.Value && Transform.CanEditProperty.Value && !FollowsLocked;
+
+    // Transforms that belong to another element are locked with that one, which their list does not know.
+    private bool FollowsLocked => _followed is not null && !ElementEditability.IsEditable(_followed.FindHierarchicalParent<Element>());
 
     public bool CanReorder => CanEditTransforms && Units.Count(unit => unit.Transform is not null) > 1;
 
@@ -187,8 +191,13 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
     public void Delete(Transform transform)
     {
         Transform.MakeRows();
-        if (FindRow(transform) is ListItemEditorViewModel<Transform> row) row.OnDeleteRequested();
+        if (FindRow(transform) is ListItemEditorViewModel<Transform> row) Delete(row);
         else Transform.SetNull();
+    }
+
+    public void Delete(ListItemEditorViewModel<Transform> row)
+    {
+        if (!FollowsLocked) row.OnDeleteRequested();
     }
 
     public void FlipHorizontally() => Flip(_scale.Find(_scale.Target?.ScaleX));
@@ -340,11 +349,16 @@ internal sealed class PlacementSectionViewModel : PropertySectionViewModel
 
     private Slot? FindSlot(Transform transform) => _slots.FirstOrDefault(slot => slot.HasFields && ReferenceEquals(slot.Transform, transform));
 
-    // The row of a transform of the list, or the editor of the one that the object holds itself, as older projects have it.
+    // The row of a transform of the list, or the editor of the one that the object holds itself, as older projects have it. One
+    // that takes the place of another keeps its row, which hears of it only after this.
     private object? FindRow(Transform transform)
-        => Value is TransformGroup
-            ? Transform.Group.Value?.Items.FirstOrDefault(row => ReferenceEquals(row.ItemAccessor.GetValue(), transform))
-            : Transform;
+    {
+        if (Value is not TransformGroup group) return Transform;
+        if (Transform.Group.Value?.Items is not { } rows) return null;
+
+        return rows.FirstOrDefault(row => ReferenceEquals(row.ItemAccessor.GetValue(), transform))
+            ?? (rows.Count == group.Children.Count ? rows[group.Children.IndexOf(transform)] : null);
+    }
 
     private bool SharesRow(Slot first, Slot second) => (first == _rotation && second == _scale) || (first == _scale && second == _rotation);
 
