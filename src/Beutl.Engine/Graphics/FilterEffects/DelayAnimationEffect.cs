@@ -60,6 +60,8 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
     // Its effect is recorded per part while it draws, after the drawable has evaluated its input.
     internal override bool NestedEffectsCanEvaluateInput => false;
 
+    internal override bool ActsOnParts => true;
+
     /// <summary>
     /// Applies the child effect to each target at its delayed time, keeping one child resource per target.
     /// </summary>

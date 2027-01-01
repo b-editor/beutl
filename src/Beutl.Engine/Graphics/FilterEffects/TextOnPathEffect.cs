@@ -23,6 +23,8 @@ public sealed partial class TextOnPathEffect : FilterEffect
         Path.Value = path;
     }
 
+    internal override bool ActsOnParts => true;
+
     [Display(Name = nameof(GraphicsStrings.TextOnPathEffect_Path), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<Geometry?> Path { get; } = Property.CreateExpression<Geometry?>();
 

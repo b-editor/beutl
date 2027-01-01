@@ -53,6 +53,58 @@ public class ElementEffectEditsTests
     }
 
     [Test]
+    public void An_effect_for_characters_takes_the_text_apart_in_the_same_step()
+    {
+        var text = new TextBlock();
+        var shape = new RectShape();
+        var parts = new TextBlock { FilterEffect = { Value = new PartsSplitEffect() } };
+        var computed = new TextBlock { SplitByCharacters = { Expression = Expression.Create<bool>("false") } };
+        Element[] elements = [Add(text), Add(shape), Add(parts), Add(computed)];
+
+        foreach (Type type in new[] { typeof(DelayAnimationEffect), typeof(RangeAnimatorEffect), typeof(TextOnPathEffect) })
+        {
+            ElementEffectEdits.Add(elements, KnownLibraryItemFormats.FilterEffect, type, null, null, _harness.History);
+            Assert.Multiple(() =>
+            {
+                Assert.That(text.SplitByCharacters.Value, Is.True, type.Name);
+                Assert.That(Effects(shape), Is.EqualTo(new[] { type }));
+                Assert.That(parts.SplitByCharacters.Value, Is.False, "An effect before it makes parts.");
+                Assert.That(computed.SplitByCharacters.Value, Is.False, "The expression decides.");
+            });
+
+            _harness.History.Undo();
+            Assert.That((text.SplitByCharacters.Value, Effects(text).Count()), Is.EqualTo((false, 0)), type.Name);
+        }
+
+        Add<Blur>(elements, KnownLibraryItemFormats.FilterEffect);
+        Assert.That(text.SplitByCharacters.Value, Is.False, "A blur takes the text in one piece.");
+    }
+
+    [Test]
+    public void A_group_takes_the_text_apart_for_an_effect_in_it()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(TakesApart(new Blur(), new RangeAnimatorEffect()), Is.True);
+            Assert.That(TakesApart(new PartsSplitEffect(), new RangeAnimatorEffect()), Is.False, "The group makes parts itself.");
+            Assert.That(TakesApart(new RangeAnimatorEffect(), new PartsSplitEffect()), Is.True, "The parts are made after it.");
+            Assert.That(TakesApart(new PartsSplitEffect { IsEnabled = { Value = false } }, new RangeAnimatorEffect()), Is.True, "It is off.");
+            Assert.That(TakesApart(new Blur()), Is.False);
+        });
+
+        static bool TakesApart(params FilterEffect[] effects)
+        {
+            var added = new FilterEffectGroup();
+            added.Children.AddRange(effects);
+            var all = new FilterEffectGroup();
+            all.Children.Add(added);
+            var text = new TextBlock { FilterEffect = { Value = all } };
+            TextSplitting.TurnOnFor(added);
+            return text.SplitByCharacters.Value;
+        }
+    }
+
+    [Test]
     public void An_audio_effect_goes_on_what_is_heard()
     {
         var sound = new SourceSound();

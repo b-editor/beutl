@@ -110,6 +110,21 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
 
     protected override IListProperty<FilterEffect> ChildrenOf(FilterEffectGroup group) => group.Children;
 
+    // Each selected element decides for itself: the shown one can be a shape where another is a text, and the setting can have
+    // keyframes in one of them.
+    protected override void OnItemAdded(FilterEffect item)
+    {
+        if (Mirror is not { } mirror)
+        {
+            TextSplitting.TurnOnFor(item);
+            return;
+        }
+
+        mirror.RunAlone(() => TextSplitting.TurnOnFor(item));
+        foreach (FilterEffect other in mirror.FindOthers(item).OfType<FilterEffect>())
+            TextSplitting.TurnOnFor(other);
+    }
+
     // Read again when the effect or one around it is reparented: a property notifies its value before reparenting it.
     private static IObservable<string?> ObserveInactiveReason(FilterEffect? effect)
     {

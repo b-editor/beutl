@@ -886,6 +886,53 @@ public class MultiElementPropertyTests
         });
     }
 
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task AnEffectForCharactersTakesEachTextApart(bool shapeFirst)
+    {
+        (EditViewModel editor, Element[] elements) = shapeFirst
+            ? await OpenElements(() => new RectShape(), () => new TextBlock(), () => new TextBlock())
+            : await OpenElements(() => new TextBlock(), () => new TextBlock(), () => new RectShape());
+        editor.HistoryManager.Commit("test setup");
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+        var copy = (Drawable)tab.DisplayedElement.Value!.Objects[0];
+        int before = editor.HistoryManager.UndoCount;
+
+        ((FilterEffectEditorViewModel)Editor(tab, copy.FilterEffect)).AddItem(typeof(DelayAnimationEffect));
+        HeadlessTestHelpers.Settle();
+
+        TextBlock[] texts = [.. elements.Select(element => element.Objects[0]).OfType<TextBlock>()];
+        Assert.Multiple(() =>
+        {
+            Assert.That(elements.Select(element => ((FilterEffectGroup)((Drawable)element.Objects[0]).FilterEffect.Value!).Children.Single()),
+                Is.All.TypeOf<DelayAnimationEffect>());
+            Assert.That(texts.Select(text => text.SplitByCharacters.Value), Is.EqualTo(new[] { true, true }));
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before + 1));
+        });
+
+        editor.HistoryManager.Undo();
+        Assert.That(texts.Select(text => text.SplitByCharacters.Value), Is.EqualTo(new[] { false, false }));
+    }
+
+    [AvaloniaTest]
+    public async Task AnEffectForCharactersLeavesATextWithKeyFramesAlone()
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new TextBlock(), () => new TextBlock());
+        TextBlock[] texts = Shapes<TextBlock>(elements);
+        var animation = new KeyFrameAnimation<bool>();
+        animation.KeyFrames.Add(new KeyFrame<bool> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = false } });
+        texts[1].SplitByCharacters.SetKeyFrameAnimation(animation);
+        editor.HistoryManager.Commit("test setup");
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+
+        ((FilterEffectEditorViewModel)Editor(tab, Copy<TextBlock>(tab).FilterEffect)).AddItem(typeof(RangeAnimatorEffect));
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(texts.Select(EffectTypes), Is.All.EqualTo(new[] { typeof(RangeAnimatorEffect) }));
+        Assert.That(texts.Select(text => text.SplitByCharacters.Value), Is.EqualTo(new[] { true, false }));
+    }
+
     // A pen holds its dashes as a list of its own: each element keeps a list of its own, and a dash goes in, out or
     // changes at its place in each.
     [AvaloniaTest]

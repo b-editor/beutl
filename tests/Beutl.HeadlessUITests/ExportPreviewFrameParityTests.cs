@@ -177,6 +177,42 @@ public sealed class ExportPreviewFrameParityTests
     }
 
     [AvaloniaTest]
+    public async Task An_effect_for_characters_dropped_on_a_text_takes_it_apart_in_one_step()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("drop-text", 64, 64);
+        var text = new Beutl.Graphics.Shapes.TextBlock { Text = { Value = "MMM" }, Size = { Value = 48 }, Fill = { Value = new SolidColorBrush(Colors.White) } };
+        // So wide that no gap of a letter is at the middle of the frame.
+        text.Pen.Value = new Pen { Thickness = { Value = 30 }, Brush = { Value = new SolidColorBrush(Colors.White) } };
+        await TestShell.AddElementAsync(editor, () => text, MediaTime.Zero, MediaTime.FromSeconds(1));
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 1000, Height = 800 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            await PreviewAsync(editor, MediaTime.Zero);
+            HeadlessTestHelpers.Render();
+            int steps = editor.HistoryManager.UndoCount;
+            using var transfer = new DataTransfer();
+            transfer.Add(DataTransferItem.Create(BeutlDataFormats.FilterEffect, TypeFormat.ToString(typeof(RangeAnimatorEffect))));
+            var center = new Avalonia.Point(view.image.Bounds.Width / 2, view.image.Bounds.Height / 2);
+            view.framePanel.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, transfer, view.image, center, KeyModifiers.None));
+            await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.UndoCount > steps, TestLimits.Hang);
+
+            Assert.That((text.FilterEffect.Value as FilterEffectGroup)?.Children.Single(), Is.TypeOf<RangeAnimatorEffect>());
+            Assert.That(text.SplitByCharacters.Value, Is.True);
+            editor.HistoryManager.Undo();
+            Assert.That(text.SplitByCharacters.Value, Is.False);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_camera_moves_in_the_displayed_scene_at_a_cut([Values(2.3, 2.7)] double position)
     {
         await TestReset.ResetShellAsync();
