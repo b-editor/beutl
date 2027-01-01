@@ -35,12 +35,14 @@ public sealed partial class DuckingEffect : AudioEffect
     [Display(Name = nameof(AudioStrings.DuckingEffect_Attack), Description = nameof(AudioStrings.DuckingEffect_Attack_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     [NumberStep(10, 1)]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> Attack { get; } = Property.CreateAnimatable(DuckingNode.DefaultAttackMs);
 
     [Range(0, DuckingNode.MaxReleaseMs)]
     [Display(Name = nameof(AudioStrings.DuckingEffect_Release), Description = nameof(AudioStrings.DuckingEffect_Release_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     [NumberStep(100, 10)]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> Release { get; } = Property.CreateAnimatable(DuckingNode.DefaultReleaseMs);
 
     public override AudioNode CreateNode(AudioContext context, AudioNode inputNode)

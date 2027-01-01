@@ -32,6 +32,8 @@ public sealed partial class AudioSpectrogramDrawable : AudioVisualizerDrawable
 
     [Display(Name = nameof(GraphicsStrings.AudioVisualizer_WindowSeconds), ResourceType = typeof(GraphicsStrings))]
     [Range(0.01f, 3600f)]
+    [Unit(PropertyUnit.Seconds)]
+    [DisplayFormat(DataFormatString = "0.00##")]
     public IExpressionProperty<float> WindowSeconds { get; } = Property.CreateAnimatable(4f);
 
     [Display(Name = nameof(GraphicsStrings.AudioVisualizer_FftSize), ResourceType = typeof(GraphicsStrings))]

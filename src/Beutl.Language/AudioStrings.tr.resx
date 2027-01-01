@@ -45,7 +45,7 @@
     <value>Gecikme</value>
   </data>
   <data name="DelayEffect_DelayTime" xml:space="preserve">
-    <value>Gecikme süresi (ms)</value>
+    <value>Gecikme süresi</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
     <value>Geri besleme</value>
@@ -60,7 +60,7 @@
     <value>Yankılanma</value>
   </data>
   <data name="ReverbEffect_Decay" xml:space="preserve">
-    <value>Sönüm süresi (sn)</value>
+    <value>Sönüm süresi</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
     <value>Boyut</value>
@@ -69,7 +69,7 @@
     <value>Sönümleme</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
-    <value>Ön gecikme (ms)</value>
+    <value>Ön gecikme</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
     <value>Karışım</value>
@@ -138,10 +138,10 @@
     <value>Oran</value>
   </data>
   <data name="CompressorEffect_Attack" xml:space="preserve">
-    <value>Atak (ms)</value>
+    <value>Atak</value>
   </data>
   <data name="CompressorEffect_Release" xml:space="preserve">
-    <value>Bırakma (ms)</value>
+    <value>Bırakma</value>
   </data>
   <data name="CompressorEffect_Knee" xml:space="preserve">
     <value>Knee (dB)</value>
@@ -177,10 +177,10 @@
     <value>Eşik (dB)</value>
   </data>
   <data name="LimiterEffect_Release" xml:space="preserve">
-    <value>Bırakma (ms)</value>
+    <value>Bırakma</value>
   </data>
   <data name="LimiterEffect_Lookahead" xml:space="preserve">
-    <value>Ön bakış (ms)</value>
+    <value>Ön bakış</value>
   </data>
   <data name="LimiterEffect_MakeupGain" xml:space="preserve">
     <value>Makeup gain (dB)</value>
@@ -204,13 +204,13 @@
     <value>Eşik (dB)</value>
   </data>
   <data name="GateEffect_Attack" xml:space="preserve">
-    <value>Atak (ms)</value>
+    <value>Atak</value>
   </data>
   <data name="GateEffect_Hold" xml:space="preserve">
-    <value>Tutma (ms)</value>
+    <value>Tutma</value>
   </data>
   <data name="GateEffect_Release" xml:space="preserve">
-    <value>Bırakma (ms)</value>
+    <value>Bırakma</value>
   </data>
   <data name="GateEffect_Range" xml:space="preserve">
     <value>Aralık (dB)</value>
@@ -279,7 +279,7 @@
     <value>Yumuşatma</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
-    <value>Uyum süresi (sn)</value>
+    <value>Uyum süresi</value>
   </data>
   <data name="NoiseReductionEffect_Reduction_Description" xml:space="preserve">
     <value>Algılanan gürültünün ne kadar zayıflatıldığı. 0 dB sesi değiştirmez; yüksek değerler daha çok gürültü giderir ancak yapaylıkları daha belirgin hâle getirir.</value>
@@ -372,7 +372,7 @@
     <value>Hız (Hz)</value>
   </data>
   <data name="VibratoEffect_Depth" xml:space="preserve">
-    <value>Derinlik (ms)</value>
+    <value>Derinlik</value>
   </data>
   <data name="RingModulatorEffect" xml:space="preserve">
     <value>Halka modülatör</value>
@@ -465,13 +465,13 @@
     <value>Ducking etkinken bu sesin ne kadar kısılacağı.</value>
   </data>
   <data name="DuckingEffect_Attack" xml:space="preserve">
-    <value>Atak (ms)</value>
+    <value>Atak</value>
   </data>
   <data name="DuckingEffect_Attack_Description" xml:space="preserve">
     <value>Bir kaynak eşiği geçtikten sonra tam azaltmaya ulaşma süresi.</value>
   </data>
   <data name="DuckingEffect_Release" xml:space="preserve">
-    <value>Bırakma (ms)</value>
+    <value>Bırakma</value>
   </data>
   <data name="DuckingEffect_Release_Description" xml:space="preserve">
     <value>Kaynaklar sessizleştikten sonra özgün düzeyin geri yüklenme süresi.</value>

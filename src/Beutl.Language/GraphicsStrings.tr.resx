@@ -573,7 +573,7 @@
     <value>Gecikmeli animasyon</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Gecikme (ms)</value>
+    <value>Gecikme</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Filtre efekti</value>
@@ -2634,7 +2634,7 @@
     <value>Çubuk sayısı</value>
   </data>
   <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
-    <value>Pencere (saniye)</value>
+    <value>Pencere</value>
   </data>
   <data name="AudioVisualizer_FftSize" xml:space="preserve">
     <value>FFT boyutu</value>

@@ -28,6 +28,7 @@ public sealed partial class VibratoEffect : AudioEffect
     [Range(DepthMin, DepthMax)]
     [Display(Name = nameof(AudioStrings.VibratoEffect_Depth), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> Depth { get; } = Property.CreateAnimatable(2f);
 
     public override AudioNode CreateNode(AudioContext context, AudioNode inputNode)

@@ -182,6 +182,19 @@ internal static class BuiltInPropertyEditors
         registry.RegisterValue<CornerRadius, (float, float, float, float)>(
             VectorEditors.CornerRadius, () => new Vector4Editor<float> { Theme = FindTheme("CornerRadiusEditorStyle") });
 
+        registry.Add(new PropertyEditorRegistration
+        {
+            ValueType = typeof(MediaTime),
+            CreateContext = properties => properties[0] is IPropertyAdapter<MediaTime> property && SecondsEditorViewModel.Edits(property)
+                ? new SecondsEditorViewModel(property)
+                : null,
+            CreateControl = (_, surface) => surface == PropertyEditorSurface.Panel || surface.ShowsFields()
+                ? CreateNumberField<double>()
+                : new NumberEditor<double>(),
+            Connect = Connect,
+            IsStandard = true,
+            Owner = registry.Owner,
+        });
         registry.RegisterValue<MediaTime, MediaTime>(p => new MediaTimeEditorViewModel(p), () => new MediaTimeEditor());
         Add(registry, typeof(Easing), p => Create(typeof(EasingEditorViewModel<>), p.PropertyType, p), _ => new EasingEditor());
 

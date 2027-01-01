@@ -18,6 +18,7 @@ public sealed partial class DelayEffect : AudioEffect
     [Range(DelayTimeMin, DelayTimeMax)]
     [Display(Name = nameof(AudioStrings.DelayEffect_DelayTime), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> DelayTime { get; } = Property.CreateAnimatable(DelayTimeDefault);
 
     [Range(FeedbackMin, FeedbackMax)]

@@ -7,7 +7,9 @@ public enum PropertyUnit
     Ratio,
     Pixels,
     Megabytes,
-    Gibibytes
+    Gibibytes,
+    Seconds,
+    Milliseconds
 }
 
 [AttributeUsage(AttributeTargets.Property, Inherited = true, AllowMultiple = false)]

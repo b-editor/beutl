@@ -45,7 +45,7 @@
     <value>Delay</value>
   </data>
   <data name="DelayEffect_DelayTime" xml:space="preserve">
-    <value>Thời gian trễ (ms)</value>
+    <value>Thời gian trễ</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
     <value>Feedback</value>
@@ -60,7 +60,7 @@
     <value>Âm vang</value>
   </data>
   <data name="ReverbEffect_Decay" xml:space="preserve">
-    <value>Thời gian suy giảm (s)</value>
+    <value>Thời gian suy giảm</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
     <value>Kích thước</value>
@@ -69,7 +69,7 @@
     <value>Độ giảm chấn</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
-    <value>Độ trễ ban đầu (ms)</value>
+    <value>Độ trễ ban đầu</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
     <value>Tỷ lệ trộn</value>
@@ -138,10 +138,10 @@
     <value>Tỷ lệ nén</value>
   </data>
   <data name="CompressorEffect_Attack" xml:space="preserve">
-    <value>Attack (ms)</value>
+    <value>Attack</value>
   </data>
   <data name="CompressorEffect_Release" xml:space="preserve">
-    <value>Release (ms)</value>
+    <value>Release</value>
   </data>
   <data name="CompressorEffect_Knee" xml:space="preserve">
     <value>Knee (dB)</value>
@@ -177,10 +177,10 @@
     <value>Ngưỡng (dB)</value>
   </data>
   <data name="LimiterEffect_Release" xml:space="preserve">
-    <value>Release (ms)</value>
+    <value>Release</value>
   </data>
   <data name="LimiterEffect_Lookahead" xml:space="preserve">
-    <value>Lookahead (ms)</value>
+    <value>Lookahead</value>
   </data>
   <data name="LimiterEffect_MakeupGain" xml:space="preserve">
     <value>Makeup gain (dB)</value>
@@ -204,13 +204,13 @@
     <value>Ngưỡng (dB)</value>
   </data>
   <data name="GateEffect_Attack" xml:space="preserve">
-    <value>Attack (ms)</value>
+    <value>Attack</value>
   </data>
   <data name="GateEffect_Hold" xml:space="preserve">
-    <value>Giữ (ms)</value>
+    <value>Giữ</value>
   </data>
   <data name="GateEffect_Release" xml:space="preserve">
-    <value>Release (ms)</value>
+    <value>Release</value>
   </data>
   <data name="GateEffect_Range" xml:space="preserve">
     <value>Phạm vi (dB)</value>
@@ -279,7 +279,7 @@
     <value>Làm mượt</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
-    <value>Thời gian thích nghi (giây)</value>
+    <value>Thời gian thích nghi</value>
   </data>
   <data name="NoiseReductionEffect_Reduction_Description" xml:space="preserve">
     <value>Mức suy giảm của nhiễu được phát hiện. 0 dB giữ nguyên âm thanh; giá trị cao hơn loại bỏ nhiều nhiễu hơn nhưng làm các tạp âm phụ dễ nghe hơn.</value>
@@ -372,7 +372,7 @@
     <value>Tốc độ (Hz)</value>
   </data>
   <data name="VibratoEffect_Depth" xml:space="preserve">
-    <value>Độ sâu (ms)</value>
+    <value>Độ sâu</value>
   </data>
   <data name="RingModulatorEffect" xml:space="preserve">
     <value>Ring Modulator</value>
@@ -465,13 +465,13 @@
     <value>Mức hạ âm thanh này xuống khi ducking đang hoạt động.</value>
   </data>
   <data name="DuckingEffect_Attack" xml:space="preserve">
-    <value>Attack (ms)</value>
+    <value>Attack</value>
   </data>
   <data name="DuckingEffect_Attack_Description" xml:space="preserve">
     <value>Thời gian để đạt mức giảm tối đa sau khi một nguồn vượt ngưỡng.</value>
   </data>
   <data name="DuckingEffect_Release" xml:space="preserve">
-    <value>Release (ms)</value>
+    <value>Release</value>
   </data>
   <data name="DuckingEffect_Release_Description" xml:space="preserve">
     <value>Thời gian để khôi phục mức gốc sau khi các nguồn trở nên yên lặng.</value>

@@ -32,12 +32,14 @@ public sealed partial class CompressorEffect : AudioEffect
     [Display(Name = nameof(AudioStrings.CompressorEffect_Attack), Description = nameof(AudioStrings.CompressorEffect_Attack_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     [NumberStep(10, 1)]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> Attack { get; } = Property.CreateAnimatable(DefaultAttackMs);
 
     [Range(MinReleaseMs, MaxReleaseMs)]
     [Display(Name = nameof(AudioStrings.CompressorEffect_Release), Description = nameof(AudioStrings.CompressorEffect_Release_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     [NumberStep(100, 10)]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> Release { get; } = Property.CreateAnimatable(DefaultReleaseMs);
 
     [Range(MinKneeDb, MaxKneeDb)]

@@ -36,6 +36,8 @@ public sealed partial class AudioWaveformDrawable : AudioVisualizerDrawable
 
     [Display(Name = nameof(GraphicsStrings.AudioVisualizer_WindowSeconds), ResourceType = typeof(GraphicsStrings))]
     [Range(0.01f, 3600f)]
+    [Unit(PropertyUnit.Seconds)]
+    [DisplayFormat(DataFormatString = "0.00##")]
     public IExpressionProperty<float> WindowSeconds { get; } = Property.CreateAnimatable(0.1f);
 
     public new partial class Resource

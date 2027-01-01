@@ -573,7 +573,7 @@
     <value>Задержка анимации</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Задержка (ms)</value>
+    <value>Задержка</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Эффект-фильтр</value>
@@ -2634,7 +2634,7 @@
     <value>Число столбцов</value>
   </data>
   <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
-    <value>Окно (секунды)</value>
+    <value>Окно</value>
   </data>
   <data name="AudioVisualizer_FftSize" xml:space="preserve">
     <value>Размер БПФ</value>

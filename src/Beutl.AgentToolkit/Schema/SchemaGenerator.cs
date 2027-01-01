@@ -393,7 +393,10 @@ public sealed partial class SchemaGenerator
             EnumValues: EnumJsonValueNormalizer.GetEnumNames(property.ValueType),
             UsageHint: CreatePropertyUsageHint(ownerType, property.Name, property.ValueType, property is IExpressionProperty { IsAnimatable: true }, isReference))
         {
-            Unit = attributes.OfType<UnitAttribute>().FirstOrDefault()?.Unit.ToString().ToLowerInvariant(),
+            // A time is written as text such as 00:00:01.5, although the editor shows a length as a number of seconds.
+            Unit = property.ValueType == typeof(MediaTime)
+                ? null
+                : attributes.OfType<UnitAttribute>().FirstOrDefault()?.Unit.ToString().ToLowerInvariant(),
             // A reference points at an existing object, so nothing is created to fit it.
             ConcreteTypes = isReference
                 ? null

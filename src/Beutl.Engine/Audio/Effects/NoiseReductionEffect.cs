@@ -75,6 +75,8 @@ public sealed partial class NoiseReductionEffect : AudioEffect
     [Display(Name = nameof(AudioStrings.NoiseReductionEffect_Adaptation), Description = nameof(AudioStrings.NoiseReductionEffect_Adaptation_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     [NumberStep(1, 0.1)]
+    [Unit(PropertyUnit.Seconds)]
+    [DisplayFormat(DataFormatString = "0.00##")]
     public IExpressionProperty<float> Adaptation { get; } = Property.CreateAnimatable(DefaultAdaptationSeconds);
 
     // ONNX Runtime, which runs the model, is published for every system of Beutl but this one.

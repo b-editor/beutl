@@ -573,7 +573,7 @@
     <value>Verzögerte Animation</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Verzögerung (ms)</value>
+    <value>Verzögerung</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Filtereffekt</value>
@@ -2634,7 +2634,7 @@
     <value>Balkenanzahl</value>
   </data>
   <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
-    <value>Fenster (Sekunden)</value>
+    <value>Fenster</value>
   </data>
   <data name="AudioVisualizer_FftSize" xml:space="preserve">
     <value>FFT-Größe</value>

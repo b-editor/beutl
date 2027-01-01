@@ -46,6 +46,7 @@ public sealed partial class LimiterEffect : AudioEffect
     [Display(Name = nameof(AudioStrings.LimiterEffect_Release), Description = nameof(AudioStrings.LimiterEffect_Release_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     [NumberStep(100, 10)]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> Release { get; } = Property.CreateAnimatable(DefaultReleaseMs);
 
     /// <summary>
@@ -58,6 +59,7 @@ public sealed partial class LimiterEffect : AudioEffect
     [Display(Name = nameof(AudioStrings.LimiterEffect_Lookahead), Description = nameof(AudioStrings.LimiterEffect_Lookahead_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     [NumberStep(5, 0.5)]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> Lookahead { get; } = Property.CreateAnimatable(DefaultLookaheadMs);
 
     /// <summary>

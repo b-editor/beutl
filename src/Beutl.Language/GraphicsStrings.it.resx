@@ -573,7 +573,7 @@
     <value>Animazione ritardata</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Ritardo (ms)</value>
+    <value>Ritardo</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Effetto filtro</value>
@@ -2634,7 +2634,7 @@
     <value>Numero di barre</value>
   </data>
   <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
-    <value>Finestra (secondi)</value>
+    <value>Finestra</value>
   </data>
   <data name="AudioVisualizer_FftSize" xml:space="preserve">
     <value>Dimensione FFT</value>

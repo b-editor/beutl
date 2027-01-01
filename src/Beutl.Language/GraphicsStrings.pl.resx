@@ -573,7 +573,7 @@
     <value>Animacja z opóźnieniem</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Opóźnienie (ms)</value>
+    <value>Opóźnienie</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Efekt filtra</value>
@@ -2634,7 +2634,7 @@
     <value>Liczba słupków</value>
   </data>
   <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
-    <value>Okno (sekundy)</value>
+    <value>Okno</value>
   </data>
   <data name="AudioVisualizer_FftSize" xml:space="preserve">
     <value>Rozmiar FFT</value>

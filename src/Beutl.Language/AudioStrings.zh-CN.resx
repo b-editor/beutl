@@ -45,7 +45,7 @@
     <value>延迟</value>
   </data>
   <data name="DelayEffect_DelayTime" xml:space="preserve">
-    <value>延迟时间 (ms)</value>
+    <value>延迟时间</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
     <value>反馈</value>
@@ -60,7 +60,7 @@
     <value>混响</value>
   </data>
   <data name="ReverbEffect_Decay" xml:space="preserve">
-    <value>衰减时间 (秒)</value>
+    <value>衰减时间</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
     <value>空间大小</value>
@@ -69,7 +69,7 @@
     <value>阻尼</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
-    <value>预延迟 (毫秒)</value>
+    <value>预延迟</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
     <value>混合</value>
@@ -138,10 +138,10 @@
     <value>压缩比</value>
   </data>
   <data name="CompressorEffect_Attack" xml:space="preserve">
-    <value>启动时间 (ms)</value>
+    <value>启动时间</value>
   </data>
   <data name="CompressorEffect_Release" xml:space="preserve">
-    <value>释放时间 (ms)</value>
+    <value>释放时间</value>
   </data>
   <data name="CompressorEffect_Knee" xml:space="preserve">
     <value>拐点 (dB)</value>
@@ -177,10 +177,10 @@
     <value>阈值 (dB)</value>
   </data>
   <data name="LimiterEffect_Release" xml:space="preserve">
-    <value>释放时间 (ms)</value>
+    <value>释放时间</value>
   </data>
   <data name="LimiterEffect_Lookahead" xml:space="preserve">
-    <value>前瞻 (ms)</value>
+    <value>前瞻</value>
   </data>
   <data name="LimiterEffect_MakeupGain" xml:space="preserve">
     <value>补偿增益 (dB)</value>
@@ -204,13 +204,13 @@
     <value>阈值 (dB)</value>
   </data>
   <data name="GateEffect_Attack" xml:space="preserve">
-    <value>启动时间 (ms)</value>
+    <value>启动时间</value>
   </data>
   <data name="GateEffect_Hold" xml:space="preserve">
-    <value>保持时间 (ms)</value>
+    <value>保持时间</value>
   </data>
   <data name="GateEffect_Release" xml:space="preserve">
-    <value>释放时间 (ms)</value>
+    <value>释放时间</value>
   </data>
   <data name="GateEffect_Range" xml:space="preserve">
     <value>范围 (dB)</value>
@@ -279,7 +279,7 @@
     <value>平滑度</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
-    <value>适应时间 (秒)</value>
+    <value>适应时间</value>
   </data>
   <data name="NoiseReductionEffect_Reduction_Description" xml:space="preserve">
     <value>对检测到的噪声施加的衰减量。0 dB 保持音频不变；值越大去除的噪声越多，但处理痕迹也越明显。</value>
@@ -372,7 +372,7 @@
     <value>速率 (Hz)</value>
   </data>
   <data name="VibratoEffect_Depth" xml:space="preserve">
-    <value>深度 (ms)</value>
+    <value>深度</value>
   </data>
   <data name="RingModulatorEffect" xml:space="preserve">
     <value>环形调制器</value>
@@ -465,13 +465,13 @@
     <value>闪避生效时，此声音的音量降低量。</value>
   </data>
   <data name="DuckingEffect_Attack" xml:space="preserve">
-    <value>起音时间 (ms)</value>
+    <value>起音时间</value>
   </data>
   <data name="DuckingEffect_Attack_Description" xml:space="preserve">
     <value>源图层超过阈值后，达到设定衰减量所需的时间。</value>
   </data>
   <data name="DuckingEffect_Release" xml:space="preserve">
-    <value>释放时间 (ms)</value>
+    <value>释放时间</value>
   </data>
   <data name="DuckingEffect_Release_Description" xml:space="preserve">
     <value>源图层变安静后，恢复原音量所需的时间。</value>

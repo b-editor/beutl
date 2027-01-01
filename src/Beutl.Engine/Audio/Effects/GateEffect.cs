@@ -26,18 +26,21 @@ public sealed partial class GateEffect : AudioEffect
     [Display(Name = nameof(AudioStrings.GateEffect_Attack), Description = nameof(AudioStrings.GateEffect_Attack_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     [NumberStep(10, 1)]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> Attack { get; } = Property.CreateAnimatable(DefaultAttackMs);
 
     [Range(MinHoldMs, MaxHoldMs)]
     [Display(Name = nameof(AudioStrings.GateEffect_Hold), Description = nameof(AudioStrings.GateEffect_Hold_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     [NumberStep(100, 10)]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> Hold { get; } = Property.CreateAnimatable(DefaultHoldMs);
 
     [Range(MinReleaseMs, MaxReleaseMs)]
     [Display(Name = nameof(AudioStrings.GateEffect_Release), Description = nameof(AudioStrings.GateEffect_Release_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
     [NumberStep(100, 10)]
+    [Unit(PropertyUnit.Milliseconds)]
     public IExpressionProperty<float> Release { get; } = Property.CreateAnimatable(DefaultReleaseMs);
 
     [Range(MinRangeDb, MaxRangeDb)]

@@ -573,7 +573,7 @@
     <value>Atraso de animação</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Atraso (ms)</value>
+    <value>Atraso</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Efeito de filtro</value>
@@ -2634,7 +2634,7 @@
     <value>Número de barras</value>
   </data>
   <data name="AudioVisualizer_WindowSeconds" xml:space="preserve">
-    <value>Janela (segundos)</value>
+    <value>Janela</value>
   </data>
   <data name="AudioVisualizer_FftSize" xml:space="preserve">
     <value>Tamanho da FFT</value>
