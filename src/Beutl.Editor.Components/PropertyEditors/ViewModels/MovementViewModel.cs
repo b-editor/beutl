@@ -204,9 +204,12 @@ internal sealed class MovementViewModel : IDisposable
             .. _editor.PropertyAdapter.GetAttributes()
                 .Where(attribute => attribute is UnitAttribute or NumberStepAttribute or RangeAttribute or DisplayFormatAttribute),
         ];
+        IPropertyAdapter value = PropertyAdapterFactory.CreateEngineAdapter(
+            holder.Properties.First(property => property.Name == nameof(IKeyFrame.Value)), holder, attributes);
+        // A field that shows a part of the value, such as an angle, shows the same part of the keyframe.
+        if (_editor.PropertyAdapter is IAdapterForOthers part) value = part.CreateFor(holder, value);
         IPropertyEditorContext? context = PropertyEditorResolver.CreateContext(
-            PropertyAdapterFactory.CreateEngineAdapter(
-                holder.Properties.First(property => property.Name == nameof(IKeyFrame.Value)), holder, attributes),
+            value,
             [PropertyEditorExtension.Instance],
             PropertyEditorSurface.Field,
             _editor.GetService<INotificationService>());

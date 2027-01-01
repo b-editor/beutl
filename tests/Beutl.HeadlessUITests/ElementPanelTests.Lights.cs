@@ -4,14 +4,20 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Beutl.Animation;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ArrangedProperties.Views;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
+using Beutl.Extensibility;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Lighting;
 using Beutl.Language;
+using Beutl.Media;
+using Beutl.PropertyAdapters;
 using Beutl.Testing.Headless;
 using AvaPoint = Avalonia.Point;
 
@@ -77,6 +83,38 @@ public sealed partial class ElementPanelTests
         using Panel_ panel = await Panel_.OpenAsync(() => moving);
         panel.Type(NamedField(panel, GraphicsStrings.Direction_Horizontal), "90");
         Assert.That(Vector3.Distance(moving.Direction.Value, new Vector3(2, 2, 0)), Is.LessThan(1e-3));
+    }
+
+    [AvaloniaTest]
+    public async Task A_reset_and_a_keyframe_are_about_the_one_angle()
+    {
+        var light = new DirectionalLight3D { Direction = { Value = new Vector3(2, 0, 0) } };
+        using (Panel_ panel = await Panel_.OpenAsync(() => light))
+        {
+            ((PropertyEditorViewModel)NamedField(panel, GraphicsStrings.Direction_Vertical).DataContext!).Reset();
+            (float horizontal, float vertical) = DirectionAngleEditorViewModel.ToAngles(light.Direction.Value);
+            Assert.Multiple(() =>
+            {
+                Assert.That(horizontal, Is.EqualTo(90).Within(1e-3));
+                Assert.That(vertical, Is.EqualTo(DirectionAngleEditorViewModel.ToAngles(new Vector3(0.5f, 1, 1)).Vertical).Within(1e-3));
+                Assert.That(light.Direction.Value.Length(), Is.EqualTo(2).Within(1e-3));
+            });
+        }
+
+        var turning = new DirectionalLight3D();
+        ((IAnimatablePropertyAdapter<Vector3>)PropertyAdapterFactory.CreateAdapter(turning.Direction, turning)).Animation = new KeyFrameAnimation<Vector3>
+        {
+            KeyFrames =
+            {
+                new KeyFrame<Vector3> { Value = { Value = Vector3.UnitX } },
+                new KeyFrame<Vector3> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = Vector3.UnitZ } },
+            },
+        };
+        using Panel_ moving = await Panel_.OpenAsync(() => turning);
+        using var movement = new MovementViewModel((PropertyEditorViewModel)NamedField(moving, GraphicsStrings.Direction_Horizontal).DataContext!);
+        float start = 0;
+        using IDisposable shown = ((DirectionAngleEditorViewModel)movement.Start.Value!).EditValue.Subscribe(angle => start = angle);
+        Assert.That(start, Is.EqualTo(90).Within(1e-3));
     }
 
     [AvaloniaTest]
