@@ -153,6 +153,8 @@ internal sealed class MovementViewModel : IDisposable
 
     public void Dispose()
     {
+        // The view lets go of the keyframe with them, which would hold on to the closed window.
+        Easings.Value = null;
         _disposables.Dispose();
         (Start.Value as IDisposable)?.Dispose();
         (End.Value as IDisposable)?.Dispose();

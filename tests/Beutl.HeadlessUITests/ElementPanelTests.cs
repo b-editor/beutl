@@ -756,6 +756,27 @@ public sealed partial class ElementPanelTests
         Assert.That(shape.Width.GetPropertyAnimation(), Is.SameAs(animation));
     }
 
+    [AvaloniaTest]
+    public async Task A_closed_movement_window_follows_its_keyframe_no_more()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), start: 1);
+        var shape = (RectShape)panel.Object;
+        KeyFrameAnimation<float> animation = Animate(shape.Width, (0, 10), (0.5, 60));
+        var movement = new MovementViewModel(panel.Editor(shape.Width));
+        var view = new MovementView { DataContext = movement };
+        var window = new Window { Content = view, Width = 400, Height = 600 };
+        window.Show();
+        HeadlessTestHelpers.Render(3);
+        EasingPicker easings = view.GetVisualDescendants().OfType<EasingPicker>().Single();
+        animation.KeyFrames[1].Easing.Value = new HoldEasing();
+        Assert.That(easings.Value, Is.InstanceOf<HoldEasing>());
+
+        window.Close();
+        movement.Dispose();
+        animation.KeyFrames[1].Easing.Value = new BounceEaseOut();
+        Assert.That(easings.Value, Is.InstanceOf<HoldEasing>());
+    }
+
     // A keyframe does not know what its value is for.
     [AvaloniaTest]
     public async Task The_values_of_a_movement_have_the_steps_and_the_unit_of_the_property()
