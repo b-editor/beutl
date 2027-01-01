@@ -3483,7 +3483,7 @@
     <value>Bir fırçayı görüntüyle karıştırır. Alttaki katmanlarla karıştırmak için nesnenin Karışım modunu kullanın (renk bindirmesi, renk tonu / color overlay, tint).</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>Görüntü renklerini bir başvuru RGB renginden çıkarır. Varsayılan ayarlarla görüntü siyah görünür (renk negatifi / color negative).</value>
+    <value>Görüntü renklerini bir başvuru RGB renginden çıkarır (renk negatifi / color negative).</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>Bir arka planı tonuna ve doygunluğuna göre kaldırır ve anahtar rengin özneye taşmasını bastırır (yeşil perde, mavi perde, chroma key, taşma giderme / green screen, blue screen, keylight, despill, spill suppressor).</value>

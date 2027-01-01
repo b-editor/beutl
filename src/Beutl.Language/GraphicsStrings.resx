@@ -3484,7 +3484,7 @@
     <value>Blends a brush with the image. Use the object's Blend setting to blend with layers below (color overlay, tint).</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>Subtracts image colors from a reference RGB color. With the default settings, the image appears black (color negative).</value>
+    <value>Subtracts image colors from a reference RGB color (color negative).</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>Removes a background by its hue and saturation and suppresses the key color spilling onto the subject (green screen, blue screen, keylight, despill, spill suppressor).</value>

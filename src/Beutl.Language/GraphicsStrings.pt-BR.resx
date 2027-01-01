@@ -3483,7 +3483,7 @@
     <value>Mescla um pincel com a imagem. Use o Modo de mesclagem do objeto para mesclar com as camadas abaixo (sobreposição de cor, matiz / color overlay, tint).</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>Subtrai as cores da imagem de uma cor RGB de referência. Com as configurações padrão, a imagem aparece preta (negativo de cor / color negative).</value>
+    <value>Subtrai as cores da imagem de uma cor RGB de referência (negativo de cor / color negative).</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>Remove um fundo pelo matiz e pela saturação e suprime a cor da chave que vaza sobre o sujeito (tela verde, tela azul, keylight, despill, supressor de derramamento / green screen, blue screen, keylight, despill, spill suppressor).</value>

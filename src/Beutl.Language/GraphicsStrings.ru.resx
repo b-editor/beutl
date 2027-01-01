@@ -3483,7 +3483,7 @@
     <value>Смешивает кисть с изображением. Чтобы смешивать со слоями ниже, используйте режим наложения объекта (цветовое наложение, тонирование / color overlay, tint).</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>Вычитает цвета изображения из опорного цвета RGB. При настройках по умолчанию изображение становится чёрным (цветовой негатив / color negative).</value>
+    <value>Вычитает цвета изображения из опорного цвета RGB (цветовой негатив / color negative).</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>Убирает фон по оттенку и насыщенности и подавляет отражение ключевого цвета на объекте (зелёный экран, синий экран, кейлайт, подавление ореола / green screen, blue screen, keylight, despill, spill suppressor).</value>

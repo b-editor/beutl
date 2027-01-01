@@ -48,7 +48,7 @@ public sealed class PasteSettingsTests
             ("矩形", "幅 200"),
             ("配置", "スケール 118%"),
             ("見た目", "不透明度 40%、塗り"),
-            ("エフェクト", "輝度、ビネット"),
+            ("エフェクト", "明るさ、ビネット"),
             ("選んで貼り付け…", null),
         }));
         HeadlessCapture.SaveIfRequested(host.Window, "PasteSettings", "menu");

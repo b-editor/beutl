@@ -5,7 +5,7 @@ using Beutl.Services;
 
 namespace Beutl.UnitTests.Editor;
 
-// Effects whose defaults change nothing start with other values when they are added. Files, scripts and agents keep the defaults.
+// Effects whose defaults change nothing, or leave nothing to see, start with other values when they are added. Files, scripts and agents keep the defaults.
 [TestFixture]
 public sealed class InitialValuesTests
 {
@@ -18,6 +18,7 @@ public sealed class InitialValuesTests
         "Erode: RadiusX 5; RadiusY 5",
         "FlatShadow: Angle 45; Length 60",
         "InnerShadow: Position 8, 8; Sigma 6, 6; Color #99000000",
+        "Negaposi: Red 255; Green 255; Blue 255",
     ];
 
     private static IEnumerable<Type> Effects()

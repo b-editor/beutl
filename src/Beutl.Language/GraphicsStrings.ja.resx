@@ -236,7 +236,7 @@
     <value>フレームごとにグレインのパターンを変えます。</value>
   </data>
   <data name="Brightness" xml:space="preserve">
-    <value>輝度</value>
+    <value>明るさ</value>
   </data>
   <data name="OpacityEffect" xml:space="preserve">
     <value>不透明度</value>
@@ -3446,7 +3446,7 @@
     <value>明るさ・色・透明度が変化する境界に線を描きます（輪郭検出、エッジ抽出 / find edges, contour）。</value>
   </data>
   <data name="Brightness_LibraryDescription" xml:space="preserve">
-    <value>画像全体を明るくしたり暗くしたりします（明るさ調整、増光、減光 / brighten, darken）。</value>
+    <value>画像全体を明るくしたり暗くしたりします（明るさ調整、増光、減光、輝度 / brighten, darken）。</value>
   </data>
   <data name="OpacityEffect_LibraryDescription" xml:space="preserve">
     <value>後続のエフェクトがかかる前に画像の透明度を変えます。オブジェクト全体には「不透明度」を使います（透明度、アルファ、フェード / alpha, transparency, fade）。</value>
@@ -3479,7 +3479,7 @@
     <value>画像とブラシを合成します。下のレイヤーとの合成には、オブジェクトの「ブレンド」を使います（カラーオーバーレイ、色付け / color overlay, tint）。</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>基準色のRGB値から画像の色を引いて反転します。初期設定では黒く表示されます（ネガポジ反転 / color negative）。</value>
+    <value>基準色のRGB値から画像の色を引いて反転します（ネガポジ反転 / color negative）。</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>色相と彩度で背景を選んで透明にし、被写体に映り込んだ背景色も抑えます（グリーンバック、ブルーバック、キーイング、キーライト、スピル抑制、スピル除去 / green screen, blue screen, keylight, despill, spill suppressor）。</value>

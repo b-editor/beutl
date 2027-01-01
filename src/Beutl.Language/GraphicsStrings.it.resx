@@ -3483,7 +3483,7 @@
     <value>Fonde un pennello con l'immagine. Per fondere con i livelli sottostanti usare la modalità di fusione dell'oggetto (color overlay, tint).</value>
   </data>
   <data name="Negaposi_LibraryDescription" xml:space="preserve">
-    <value>Sottrae i colori dell'immagine da un colore RGB di riferimento. Con le impostazioni predefinite l'immagine appare nera (color negative).</value>
+    <value>Sottrae i colori dell'immagine da un colore RGB di riferimento (color negative).</value>
   </data>
   <data name="ChromaKey_LibraryDescription" xml:space="preserve">
     <value>Rimuove uno sfondo in base a tinta e saturazione e sopprime lo spill del colore chiave sul soggetto (green screen, blue screen, keylight, despill, spill suppressor).</value>
