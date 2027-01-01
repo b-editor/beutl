@@ -90,9 +90,10 @@ public sealed class DelayAnimationPropertiesViewModel : IPropertyEditorContext, 
         if (DelayEditor is not { CanEdit.Value: true, HasExpression.Value: false } editor) return false;
 
         _drag = DragSession.Begin(
-            this, owner, CommandNames.EditProperty,
+            this, owner, editor.EditName,
             confirm: () => _drag = null,
-            cancel: () => _drag = null);
+            cancel: () => _drag = null,
+            expression: EditNames.Expression);
         if (_drag is null) return false;
 
         _drag.EndPreview = editor.EndPreview;

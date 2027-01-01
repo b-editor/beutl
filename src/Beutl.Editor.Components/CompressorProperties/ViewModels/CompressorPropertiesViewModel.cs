@@ -80,9 +80,10 @@ public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, ISha
         if (editor is null || !editor.CanEdit.Value || editor.HasExpression.Value) return false;
 
         _drag = DragSession.Begin(
-            this, owner, CommandNames.EditProperty,
+            this, owner, editor.EditName,
             confirm: () => _drag = null,
-            cancel: () => _drag = null);
+            cancel: () => _drag = null,
+            expression: EditNames.Expression);
         if (_drag is null) return false;
 
         _drag.EndPreview = editor.EndPreview;

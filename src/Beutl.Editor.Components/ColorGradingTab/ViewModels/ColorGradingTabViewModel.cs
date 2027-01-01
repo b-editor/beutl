@@ -124,7 +124,7 @@ public sealed partial class ColorGradingTabViewModel : EffectToolTabViewModel<Co
                 editor.DefersCommit = false;
         }
 
-        EditorContext.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
+        EditorContext.GetService<HistoryManager>()?.Commit(EditNames.Change(GraphicsStrings.ColorGrading), EditNames.Expression);
     }
 
     public override void ReadFromJson(JsonObject json)

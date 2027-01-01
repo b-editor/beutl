@@ -965,7 +965,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         }
     }
 
-    private void Commit() => _services?.GetService<HistoryManager>()?.Commit();
+    private void Commit()
+        => _services?.GetService<HistoryManager>()?.Commit(EditNames.Change(GraphicsStrings.HtmlClip), EditNames.Expression);
 
     public void Dispose()
     {

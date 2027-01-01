@@ -37,7 +37,7 @@ public sealed partial class FileBrowserTabViewModel
                     foreach (Action<string> source in sources)
                         source(path);
                 },
-                CommandNames.EditProperty);
+                Strings.FileBrowser_ReplaceSelected, EditNames.Expression);
         }
         catch (Exception ex)
         {

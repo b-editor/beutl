@@ -318,7 +318,7 @@ internal sealed class TextEditViewModel : IDisposable
             history.FlushPendingMutations();
             if (history.IsEditing) return null;
 
-            _session = history.BeginYieldingEdit(CommandNames.EditProperty);
+            _session = history.BeginYieldingEdit(EditNames.Change(Target.Text), EditNames.Expression);
             // An undo that does not come from the keys, such as that of a button, takes back what was typed last.
             _session.CancelRequested = () =>
             {

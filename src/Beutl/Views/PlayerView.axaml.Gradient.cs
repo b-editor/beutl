@@ -1,5 +1,6 @@
 ﻿using Avalonia.Input;
 using Beutl.Controls;
+using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -143,7 +144,7 @@ public partial class PlayerView
     {
         if (RefusesEdit(transformHandlesOverlay.Element)) return;
 
-        viewModel.EditViewModel.HistoryManager.ExecuteInTransaction(brush.RemoveSelectedStop, CommandNames.EditProperty);
+        viewModel.EditViewModel.HistoryManager.ExecuteInTransaction(brush.RemoveSelectedStop, brush.EditName, EditNames.Expression);
         brush.EndPreview(confirmed: true);
         ShowGradient();
     }
@@ -278,7 +279,8 @@ public partial class PlayerView
 
         private bool Begin()
         {
-            _drag = DragSession.Begin(model.EditViewModel, view.framePanel, CommandNames.EditProperty, Reset, Reset);
+            _drag = DragSession.Begin(
+                model.EditViewModel, view.framePanel, brush.EditName, Reset, Reset, EditNames.Expression);
             _drag?.EndPreview = brush.EndPreview;
             return _drag is not null;
         }

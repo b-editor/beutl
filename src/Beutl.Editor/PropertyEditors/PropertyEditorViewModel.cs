@@ -385,6 +385,9 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // The row's name without the unit, for a row that shows the unit after the value.
     internal string HeaderWithoutUnit => LinkedFrom?.HeaderWithoutUnit ?? RowName ?? _displayName;
 
+    // What the history calls an edit made here.
+    internal string EditName => EditNames.Change(HeaderWithoutUnit);
+
     // The unit of the value this editor shows, or null for one without.
     internal string? UnitSymbol => _unitSymbol;
 
@@ -788,7 +791,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
         {
             // The history drops the cached frames of the element it changed, not those of the element whose row was used.
             LinkedFrom?.InvalidateFrameCache();
-            this.GetRequiredService<HistoryManager>().Commit(name ?? CommandNames.EditProperty);
+            this.GetRequiredService<HistoryManager>().Commit(name ?? EditName);
         }
     }
 

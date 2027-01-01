@@ -563,7 +563,7 @@ internal sealed class Scene3DTabViewModel : IToolContext
         if ((uint)index >= (uint)source.Cameras.Count) return;
         Camera3D camera = ModelSceneItems.CreateCamera(source, index, ModelWorldMatrixOf(row));
         row.RootScene.Camera.Value = camera;
-        _history?.Commit(CommandNames.EditProperty);
+        _history?.Commit(EditNames.Change(row.RootScene.Camera), EditNames.Expression);
     }
 
     internal bool CanAddModelLights(Scene3DItemViewModel row)
@@ -597,7 +597,7 @@ internal sealed class Scene3DTabViewModel : IToolContext
         if (!CanApplyModelAnimation(row) || row.Object is not Model3D model) return;
         if (!ModelAnimationsOf(row).Contains(index)) return;
         model.ApplyAnimation(index);
-        _history?.Commit(CommandNames.EditProperty);
+        _history?.Commit(EditNames.Change(Strings.Animation), EditNames.Expression);
     }
 
     internal static Matrix4x4 EvaluateModelWorldMatrix(Scene3DItemViewModel row, CompositionContext context)
@@ -643,7 +643,7 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
         if (row.Object.Name.Value == name) return;
         row.Object.Name.Value = name;
-        _history?.Commit(CommandNames.EditProperty);
+        _history?.Commit(EditNames.Change(Strings.Name), EditNames.Expression);
     }
 
     internal bool CanDeleteRow(Scene3DItemViewModel row)

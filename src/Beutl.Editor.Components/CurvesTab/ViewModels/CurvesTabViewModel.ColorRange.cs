@@ -417,7 +417,7 @@ public sealed partial class CurvesTabViewModel
         }
 
         if (commit)
-            EditorContext.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
+            EditorContext.GetService<HistoryManager>()?.Commit(EditNames.Change(edit.Curve), EditNames.Expression);
 
         return shaped is not null;
     }
