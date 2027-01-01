@@ -2,7 +2,10 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Beutl.Language;
 using Beutl.ViewModels.SettingsPages;
+using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Pages.SettingsPages;
 
@@ -13,6 +16,31 @@ public sealed partial class PerformanceSettingsPage : UserControl
         InitializeComponent();
         // A single-line TextBox marks Enter handled, so observe it on the way down.
         ProxyStoreMaxTotalGiBBox.AddHandler(KeyDownEvent, OnProxyStoreMaxTotalGiBKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    protected override void OnLoaded(RoutedEventArgs e)
+    {
+        base.OnLoaded(e);
+        // The dialog gives the page its view model after it navigated to it. A drag can have given more files since the last time.
+        if (DataContext is PerformanceSettingsPageViewModel viewModel)
+            _ = viewModel.GivenCloudFiles.RefreshAsync();
+    }
+
+    private async void OnDeleteGivenCloudFilesClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not PerformanceSettingsPageViewModel { GivenCloudFiles: var files })
+            return;
+
+        var dialog = new FAContentDialog
+        {
+            Title = SettingsStrings.GivenCloudFiles_DeleteTitle,
+            Content = new TextBlock { Text = files.DeletionMessage, TextWrapping = TextWrapping.Wrap },
+            PrimaryButtonText = Strings.Delete,
+            CloseButtonText = Strings.Cancel,
+            DefaultButton = FAContentDialogButton.Close,
+        };
+        if (await dialog.ShowAsync(TopLevel.GetTopLevel(this)) == FAContentDialogResult.Primary)
+            await files.DeleteAsync();
     }
 
     private void OnProxyStoreMaxTotalGiBKeyDown(object? sender, KeyEventArgs e)

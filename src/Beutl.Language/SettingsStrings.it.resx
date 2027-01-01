@@ -188,6 +188,21 @@
   <data name="ProxyDefaultPreset_Description" xml:space="preserve">
     <value>Preset selezionato per impostazione predefinita nella scheda dello strumento Proxies.</value>
   </data>
+  <data name="GivenCloudFiles" xml:space="preserve">
+    <value>File passati ad altre app</value>
+  </data>
+  <data name="GivenCloudFiles_Description" xml:space="preserve">
+    <value>Copie dei file che hai trascinato fuori da Beutl. Le app di destinazione potrebbero usarle ancora.</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteTitle" xml:space="preserve">
+    <value>Eliminare i file passati ad altre app?</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteMessage" xml:space="preserve">
+    <value>File da eliminare: {0} ({1}). Un’app che ne usa ancora uno non lo troverà più. I file nel tuo spazio cloud restano.</value>
+  </data>
+  <data name="GivenCloudFiles_NotDeleted" xml:space="preserve">
+    <value>File ancora in uso e non eliminati: {0}</value>
+  </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
     <value>Limite di memoria</value>
   </data>

@@ -233,6 +233,21 @@
     <value>在代理工具选项卡中默认选择的预设。</value>
     <comment />
   </data>
+  <data name="GivenCloudFiles" xml:space="preserve">
+    <value>已交给其他应用的文件</value>
+  </data>
+  <data name="GivenCloudFiles_Description" xml:space="preserve">
+    <value>从 Beutl 拖出的文件的副本。接收它们的应用可能仍在使用。</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteTitle" xml:space="preserve">
+    <value>要删除已交给其他应用的文件吗？</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteMessage" xml:space="preserve">
+    <value>将删除 {0} 个文件（{1}）。仍在使用其中某个文件的应用将无法再找到它。云存储中的文件会保留。</value>
+  </data>
+  <data name="GivenCloudFiles_NotDeleted" xml:space="preserve">
+    <value>因正在使用而未删除的文件：{0} 个</value>
+  </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
     <value>内存上限</value>
     <comment />

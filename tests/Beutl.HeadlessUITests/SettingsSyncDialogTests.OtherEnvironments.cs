@@ -933,7 +933,9 @@ public sealed partial class SettingsSyncDialogTests
     [
         .. page.GetVisualDescendants().OfType<OptionsDisplayItem>()
             .Where(row => row.GetVisualAncestors().OfType<OptionsDisplayItem>().FirstOrDefault() is null
-                          && SettingsSyncRow.GetKeys(row) is null)
+                          && SettingsSyncRow.GetKeys(row) is null
+                          // Shows only while there are files to delete.
+                          && row.Header as string != SettingsStrings.GivenCloudFiles)
     ];
 
     // What a row shows where its editor was, for a setting only its own PC sets.

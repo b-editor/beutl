@@ -188,6 +188,21 @@
   <data name="ProxyDefaultPreset_Description" xml:space="preserve">
     <value>Ustawienie wybrane domyślnie na karcie narzędzia Proxy.</value>
   </data>
+  <data name="GivenCloudFiles" xml:space="preserve">
+    <value>Pliki przekazane innym aplikacjom</value>
+  </data>
+  <data name="GivenCloudFiles_Description" xml:space="preserve">
+    <value>Kopie plików przeciągniętych poza Beutl. Aplikacje docelowe mogą ich nadal używać.</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteTitle" xml:space="preserve">
+    <value>Usunąć pliki przekazane innym aplikacjom?</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteMessage" xml:space="preserve">
+    <value>Pliki do usunięcia: {0} ({1}). Aplikacja, która nadal używa któregoś z nich, już go nie znajdzie. Pliki w chmurze pozostaną.</value>
+  </data>
+  <data name="GivenCloudFiles_NotDeleted" xml:space="preserve">
+    <value>Pliki nadal używane, których nie usunięto: {0}</value>
+  </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
     <value>Limit pamięci</value>
   </data>

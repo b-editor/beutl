@@ -2,6 +2,7 @@
 using Beutl.Editor.Components.Helpers;
 using Beutl.Graphics.Backend;
 using Beutl.Media.Proxy;
+using Beutl.Services;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.SettingsPages;
@@ -10,8 +11,9 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
 
-    public PerformanceSettingsPageViewModel(GlobalConfiguration configuration)
+    public PerformanceSettingsPageViewModel(GlobalConfiguration configuration, INotificationService? notifications = null)
     {
+        GivenCloudFiles = new GivenCloudFilesViewModel(notifications).DisposeWith(_disposables);
         EditorConfig editorConfig = configuration.EditorConfig;
         ProxyStoreConfig proxyStore = configuration.ProxyStoreConfig;
 
@@ -108,6 +110,8 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
     public IReadOnlyList<GpuItem> AvailableGpus { get; }
 
     public ReactiveProperty<int> SelectedGpuIndex { get; }
+
+    public GivenCloudFilesViewModel GivenCloudFiles { get; }
 
     public void Dispose() => _disposables.Dispose();
 }

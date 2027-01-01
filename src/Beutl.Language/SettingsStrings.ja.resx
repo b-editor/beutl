@@ -229,6 +229,21 @@
     <value>プロキシツールタブで最初に選択されるプリセットです。</value>
     <comment/>
   </data>
+  <data name="GivenCloudFiles" xml:space="preserve">
+    <value>ほかのアプリに渡したファイル</value>
+  </data>
+  <data name="GivenCloudFiles_Description" xml:space="preserve">
+    <value>ドラッグで渡したファイルの複製です。渡した先のアプリが使っていることがあります。</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteTitle" xml:space="preserve">
+    <value>渡したファイルを削除しますか？</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteMessage" xml:space="preserve">
+    <value>{0}個のファイル（{1}）を削除します。渡した先のアプリが使っているファイルは、そのアプリから見つからなくなります。クラウドストレージにあるファイルは消えません。</value>
+  </data>
+  <data name="GivenCloudFiles_NotDeleted" xml:space="preserve">
+    <value>使用中のため削除できなかったファイルが{0}個あります。</value>
+  </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
     <value>メモリの上限</value>
     <comment/>

@@ -233,6 +233,21 @@
     <value>Preset selected by default in the Proxies tool tab.</value>
     <comment/>
   </data>
+  <data name="GivenCloudFiles" xml:space="preserve">
+    <value>Files given to other apps</value>
+  </data>
+  <data name="GivenCloudFiles_Description" xml:space="preserve">
+    <value>Copies of files that you dragged out of Beutl. The apps they went to may still use them.</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteTitle" xml:space="preserve">
+    <value>Delete the files given to other apps?</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteMessage" xml:space="preserve">
+    <value>Files to delete: {0} ({1}). An app that still uses one of them will no longer find it. The files in your cloud storage stay.</value>
+  </data>
+  <data name="GivenCloudFiles_NotDeleted" xml:space="preserve">
+    <value>Files that are still in use and were not deleted: {0}</value>
+  </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
     <value>Memory limit</value>
     <comment/>

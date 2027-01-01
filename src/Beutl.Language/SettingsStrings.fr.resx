@@ -188,6 +188,21 @@
   <data name="ProxyDefaultPreset_Description" xml:space="preserve">
     <value>Préréglage sélectionné par défaut dans l'onglet d'outils Proxys.</value>
   </data>
+  <data name="GivenCloudFiles" xml:space="preserve">
+    <value>Fichiers transmis à d’autres applications</value>
+  </data>
+  <data name="GivenCloudFiles_Description" xml:space="preserve">
+    <value>Copies des fichiers que vous avez fait glisser hors de Beutl. Les applications de destination les utilisent peut-être encore.</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteTitle" xml:space="preserve">
+    <value>Supprimer les fichiers transmis à d’autres applications ?</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteMessage" xml:space="preserve">
+    <value>Fichiers à supprimer : {0} ({1}). Une application qui utilise encore l’un d’eux ne le trouvera plus. Les fichiers de votre stockage cloud sont conservés.</value>
+  </data>
+  <data name="GivenCloudFiles_NotDeleted" xml:space="preserve">
+    <value>Fichiers encore utilisés et non supprimés : {0}</value>
+  </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
     <value>Limite de mémoire</value>
   </data>

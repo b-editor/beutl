@@ -188,6 +188,21 @@
   <data name="ProxyDefaultPreset_Description" xml:space="preserve">
     <value>Proxy'ler araç sekmesinde varsayılan olarak seçili ön ayar.</value>
   </data>
+  <data name="GivenCloudFiles" xml:space="preserve">
+    <value>Diğer uygulamalara verilen dosyalar</value>
+  </data>
+  <data name="GivenCloudFiles_Description" xml:space="preserve">
+    <value>Beutl dışına sürüklediğiniz dosyaların kopyaları. Verildikleri uygulamalar bunları hâlâ kullanıyor olabilir.</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteTitle" xml:space="preserve">
+    <value>Diğer uygulamalara verilen dosyalar silinsin mi?</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteMessage" xml:space="preserve">
+    <value>Silinecek dosya sayısı: {0} ({1}). Bunlardan birini hâlâ kullanan bir uygulama artık onu bulamaz. Bulut depolama alanınızdaki dosyalar kalır.</value>
+  </data>
+  <data name="GivenCloudFiles_NotDeleted" xml:space="preserve">
+    <value>Hâlâ kullanımda olduğu için silinmeyen dosya sayısı: {0}</value>
+  </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
     <value>Bellek sınırı</value>
   </data>

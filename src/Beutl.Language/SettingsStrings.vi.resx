@@ -188,6 +188,21 @@
   <data name="ProxyDefaultPreset_Description" xml:space="preserve">
     <value>Cài đặt sẵn được chọn mặc định trong tab công cụ Proxy.</value>
   </data>
+  <data name="GivenCloudFiles" xml:space="preserve">
+    <value>Tệp đã chuyển cho ứng dụng khác</value>
+  </data>
+  <data name="GivenCloudFiles_Description" xml:space="preserve">
+    <value>Bản sao của các tệp bạn đã kéo ra khỏi Beutl. Các ứng dụng nhận chúng có thể vẫn đang dùng.</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteTitle" xml:space="preserve">
+    <value>Xóa các tệp đã chuyển cho ứng dụng khác?</value>
+  </data>
+  <data name="GivenCloudFiles_DeleteMessage" xml:space="preserve">
+    <value>Số tệp sẽ xóa: {0} ({1}). Ứng dụng vẫn đang dùng một trong số đó sẽ không tìm thấy tệp nữa. Các tệp trong bộ nhớ đám mây của bạn vẫn còn.</value>
+  </data>
+  <data name="GivenCloudFiles_NotDeleted" xml:space="preserve">
+    <value>Số tệp đang được dùng nên chưa xóa: {0}</value>
+  </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
     <value>Giới hạn bộ nhớ</value>
   </data>

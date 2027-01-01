@@ -215,6 +215,29 @@
                         </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>
                 </Border>
+
+                <!--  Only while there are any.  -->
+                <TextBlock Margin="0,16,0,0"
+                           IsVisible="{CompiledBinding GivenCloudFiles.IsVisible.Value}"
+                           Text="{x:Static lang:Strings.CloudStorage}"
+                           Theme="{StaticResource BodyStrongTextBlockStyle}" />
+
+                <Border Classes="options-group" IsVisible="{CompiledBinding GivenCloudFiles.IsVisible.Value}">
+                    <ctrls:OptionsGroupPanel>
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.GivenCloudFiles_Description}"
+                                                  Header="{x:Static lang:SettingsStrings.GivenCloudFiles}">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <TextBlock VerticalAlignment="Center" Text="{CompiledBinding GivenCloudFiles.Size.Value}" />
+                                    <Button x:Name="DeleteGivenCloudFiles"
+                                            Click="OnDeleteGivenCloudFilesClick"
+                                            Content="{x:Static lang:Strings.DeleteWithConfirmation}"
+                                            IsEnabled="{CompiledBinding GivenCloudFiles.CanDelete.Value}" />
+                                </StackPanel>
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+                    </ctrls:OptionsGroupPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

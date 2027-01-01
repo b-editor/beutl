@@ -227,7 +227,7 @@ public sealed class SettingsDialogViewModel : IDisposable
                 thisPC ? owner._notifications : null,
                 thisPC ? owner._services.GetService<ExportNotifier>() : null));
             Preview = Page(() => new PreviewSettingsPageViewModel(configuration.EditorConfig) { ShowsReportedDisplay = thisPC });
-            Performance = Page(() => new PerformanceSettingsPageViewModel(configuration));
+            Performance = Page(() => new PerformanceSettingsPageViewModel(configuration, thisPC ? owner._notifications : null));
             VersionControl = Page(() => new VersionControlSettingsPageViewModel(configuration.VersionControlConfig));
             Terminal = Page(() => new TerminalSettingsPageViewModel(configuration.TerminalConfig));
             AiAgent = Page(() => new AiAgentSettingsPageViewModel(
