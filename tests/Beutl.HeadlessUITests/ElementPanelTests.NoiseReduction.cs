@@ -42,7 +42,7 @@ public sealed partial class ElementPanelTests
         Assert.Multiple(() =>
         {
             Assert.That(voices, Is.EqualTo(new[] { "残す音", "低減量 (dB)" }));
-            Assert.That(others, Is.EqualTo(new[] { "残す音", "低減量 (dB)", "感度 (dB)", "スムージング (%)", "適応時間 (秒)" }));
+            Assert.That(others, Is.EqualTo(new[] { "残す音", "低減量 (dB)", "感度 (dB)", "スムージング", "適応時間 (秒)" }));
             Assert.That(chosen, Is.EqualTo(NoiseReductionKeep.OtherSounds));
             Assert.That(effect.Keep.Value, Is.EqualTo(NoiseReductionKeep.VoiceOnly), "One step takes it back.");
             Assert.That(ShownNoiseNames(panel), Is.EqualTo(voices));

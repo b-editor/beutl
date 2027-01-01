@@ -10,7 +10,11 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 // What a field needs to share a row with another: its whole name and, beside it, ValueWidth. StartsPair is true for the first
 // of the properties that belong together, such as a width and a height, which share a row of their own.
-public sealed record SharedRowField(string? Name, double ValueWidth, bool StartsPair = false);
+public sealed record SharedRowField(string? Name, double ValueWidth, bool StartsPair = false)
+{
+    // What stands behind the value. ValueWidth has room for a short one.
+    internal string? Unit { get; init; }
+}
 
 // A field with several numbers and what they are called. Three and more make a row of a table. HasButton is whether it has the
 // button for keyframes.
@@ -27,6 +31,7 @@ public sealed partial class PropertyFieldsPanel : Panel
     // Between the rows of a node.
     internal const double NodeGap = 4;
     internal const double MinTwoColumnsWidth = 300;
+    private const double ShortUnitWidth = 7.5;
 
     internal static readonly ITemplate<Panel?> Template = new FuncTemplate<Panel?>(() => new PropertyFieldsPanel());
 
@@ -124,7 +129,7 @@ public sealed partial class PropertyFieldsPanel : Panel
             SharedRowField? field = twoColumns ? SharedRowOf(Content(child)) : null;
             double needed = field is null ? double.PositiveInfinity
                 : SharesNarrowRows ? 0
-                : MeasureName(field.Name) + field.ValueWidth;
+                : MeasureName(field.Name) + field.ValueWidth + MeasureLongUnit(field.Unit);
             if (waiting is not null && needed <= second && !field!.StartsPair)
             {
                 yield return new Row([new Cell(waiting, 0, first), new Cell(child, first + Gap, second)]);
@@ -201,6 +206,10 @@ public sealed partial class PropertyFieldsPanel : Panel
 
         return _nameWidths[name] = PropertyFieldPanel.MeasureName(this, name);
     }
+
+    // What a unit takes beyond the room that the usual width of a number has for one, which a degree sign fits in.
+    private double MeasureLongUnit(string? unit)
+        => string.IsNullOrEmpty(unit) ? 0 : Math.Max(MeasureName(unit) - PropertyFieldPanel.NameMargin - ShortUnitWidth, 0);
 
     // A field with nothing to show hides itself, and not what is around it.
     private static bool IsShown(Control child)

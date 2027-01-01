@@ -19,6 +19,7 @@ using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
+using Beutl.Language;
 using Beutl.Media;
 using Beutl.PropertyAdapters;
 using Beutl.Testing.Headless;
@@ -998,6 +999,10 @@ public sealed class ColorGradingTabTests
         var contentScroller = host.View.FindControl<ScrollViewer>("ContentScroller")!;
         var range = host.View.FindControl<Grid>("TonalRangeRow")!;
         var boxes = host.View.FindControl<WrapPanel>("TonalRangeEditors")!;
+        var low = host.View.FindControl<StringEditorBase>("LowRangeEditor")!;
+        Assert.That(
+            low.GetVisualDescendants().OfType<AvaTextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text),
+            Is.SupersetOf(new[] { GraphicsStrings.ColorGrading_LowRange, "%" }));
         AssertWrappedLayout();
 
         host.Window.Width = 1080;
