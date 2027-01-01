@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.AgentHost;
@@ -10,12 +11,15 @@ using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Services;
 using Beutl.Language;
+using Beutl.Media;
+using Beutl.Media.Html;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.ViewModels.SettingsPages;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
+using SkiaSharp;
 
 namespace Beutl.HeadlessUITests;
 
@@ -527,32 +531,10 @@ public sealed class BeutlAgentWorkspaceHostTests
     [AvaloniaTest]
     public async Task UndoingATurnPutsBackTheHtmlItWroteUnlessItWasWrittenSince(bool editsScene, bool changesClips, bool isWrittenSince)
     {
-        await TestReset.ResetShellAsync();
-        string home = BeutlHomeIsolation.CurrentHome!;
-        string directory = Path.Combine(home, "html-turn-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        Project project = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Film", directory))!;
-        Scene scene = project.Items.OfType<Scene>().Single();
-        TestShell.Editor.ActivateTabItem(scene);
-        HeadlessTestHelpers.Settle();
-        var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
-        string file = Path.Combine(directory, "film.html");
-        File.WriteAllText(file, Film);
-        await editor.GetRequiredService<SceneFileImporter>().AddAsync(scene, [file], MediaTime.Zero, 0);
-        HeadlessTestHelpers.Settle();
-        editor.HtmlCompositions!.ReconcileAll();
-        editor.HistoryManager.Commit("Add the film");
-
-        await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            AgentHostTestHelpers.AvailablePort(), "html-turn-token", registryDirectory: Path.Combine(home, "html-turn-endpoint"));
-        TestShell.Editor.AgentHost = endpoint;
-        var bridge = new AgentTabTestBridge();
-        await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
-        var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint,
-            new AiAgentConfig { CodexExecutablePath = { Value = Environment.ProcessPath! } }, home);
-        var provider = workspace.GetProviders().Single(item => item.Id == "codex");
-        string projectPath = project.Uri!.LocalPath;
-        var thread = await runtime.CreateThreadAsync(projectPath, provider, "Film", workspace.DefaultPermissionMode);
+        await using FilmInAgentTab film = await FilmInAgentTab.OpenAsync();
+        (EditViewModel editor, Scene scene, string file) = (film.Editor, film.Scene, film.File);
+        (AgentHostEndpoint endpoint, AgentTabTestBridge bridge) = (film.Endpoint, film.Bridge);
+        BeutlAgentWorkspaceHost workspace = film.Workspace;
         string changed = Film.Replace(">Intro<", " style=\"color: red\">Welcome<");
         if (changesClips)
         {
@@ -564,60 +546,194 @@ public sealed class BeutlAgentWorkspaceHostTests
             if (editsScene) await RenameAsync(endpoint, bridge, ct, (scene, "Agent"));
             await File.WriteAllTextAsync(file, changed, ct);
         };
-        var request = new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Change the film") { IncludeSceneContext = true };
         (string, MediaTime, int)[] before = Elements();
         string name = scene.Name.Value;
-        try
+
+        Guid turnId = await film.RunTurnAsync();
+
+        var turn = (await film.Runtime.LoadTimelineAsync(film.ProjectPath, film.ThreadId)).OfType<AgentTurnHistoryRecorded>().Single();
+        (string, MediaTime, int)[] after = Elements();
+        Assert.Multiple(() =>
         {
-            await workspace.RunTurnAsync(editor, projectPath, provider, request,
-                new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
-                    (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())),
-                CancellationToken.None);
+            Assert.That(workspace.FindTurnEdits(editor, [turn]), Has.Property("TransactionCount").EqualTo(editsScene ? 2 : 1).And.Property("Obstacle").Null);
+            Assert.That(after.Any(item => item.Item1 == "extra"), Is.EqualTo(changesClips));
+        });
+        string since = changed.Replace("Welcome", "Hi");
+        if (isWrittenSince) File.WriteAllText(file, since);
 
-            var turn = (await runtime.LoadTimelineAsync(projectPath, thread.Id)).OfType<AgentTurnHistoryRecorded>().Single();
-            (string, MediaTime, int)[] after = Elements();
-            Assert.Multiple(() =>
-            {
-                Assert.That(workspace.FindTurnEdits(editor, [turn]), Has.Property("TransactionCount").EqualTo(editsScene ? 2 : 1).And.Property("Obstacle").Null);
-                Assert.That(after.Any(item => item.Item1 == "extra"), Is.EqualTo(changesClips));
-            });
-            string since = changed.Replace("Welcome", "Hi");
-            if (isWrittenSince) File.WriteAllText(file, since);
+        var reverted = await workspace.RevertTurnsAsync(editor, new HashSet<Guid> { turnId }, CancellationToken.None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(reverted.Result, Is.EqualTo(AgentTurnRevertResult.Reverted));
+            Assert.That(reverted.KeptFiles, Is.EqualTo(isWrittenSince ? new[] { file } : []));
+            Assert.That(scene.Name.Value, Is.EqualTo(name));
+            Assert.That(Elements(), Is.EqualTo(before));
+            if (isWrittenSince) Assert.That(File.ReadAllText(file), Does.Contain(">Hi<"));
+            else Assert.That(File.ReadAllText(file), Is.EqualTo(Film));
+        });
+        if (isWrittenSince) return;
 
-            var reverted = await workspace.RevertTurnsAsync(editor, new HashSet<Guid> { request.TurnId }, CancellationToken.None);
-            Assert.Multiple(() =>
-            {
-                Assert.That(reverted.Result, Is.EqualTo(AgentTurnRevertResult.Reverted));
-                Assert.That(reverted.KeptFiles, Is.EqualTo(isWrittenSince ? new[] { file } : []));
-                Assert.That(scene.Name.Value, Is.EqualTo(name));
-                Assert.That(Elements(), Is.EqualTo(before));
-                if (isWrittenSince) Assert.That(File.ReadAllText(file), Does.Contain(">Hi<"));
-                else Assert.That(File.ReadAllText(file), Is.EqualTo(Film));
-            });
-            if (isWrittenSince) return;
-
-            int steps = editor.HistoryManager.RedoCount;
-            for (int i = 0; i < steps; i++) editor.HistoryManager.Redo();
-            Assert.Multiple(() =>
-            {
-                Assert.That(Elements(), Is.EqualTo(after));
-                Assert.That(File.ReadAllText(file), Is.EqualTo(changed));
-            });
-            for (int i = 0; i < steps; i++) editor.HistoryManager.Undo();
-
-            // What the agent writes again is as new to the scene as it was the first time.
-            Assert.That(File.ReadAllText(file), Is.EqualTo(Film));
-            File.WriteAllText(file, changed);
-            editor.HtmlCompositions!.ReadChanged();
+        int steps = editor.HistoryManager.RedoCount;
+        for (int i = 0; i < steps; i++) editor.HistoryManager.Redo();
+        Assert.Multiple(() =>
+        {
             Assert.That(Elements(), Is.EqualTo(after));
-        }
-        finally
-        {
-            TestShell.Editor.AgentHost = null;
-        }
+            Assert.That(File.ReadAllText(file), Is.EqualTo(changed));
+        });
+        for (int i = 0; i < steps; i++) editor.HistoryManager.Undo();
+
+        // What the agent writes again is as new to the scene as it was the first time.
+        Assert.That(File.ReadAllText(file), Is.EqualTo(Film));
+        File.WriteAllText(file, changed);
+        editor.HtmlCompositions!.ReadChanged();
+        Assert.That(Elements(), Is.EqualTo(after));
 
         (string, MediaTime, int)[] Elements()
             => [.. scene.Children.Select(element => (element.Name.Value, element.Start.Value, element.ZIndex.Value)).Order()];
+    }
+
+    // The picture from before a turn shows the page that the turn has changed in its file as it was then, and the one from after it as the turn left
+    // it, also where the file was written since (#6846).
+    [TestCase(false)]
+    [TestCase(true)]
+    [AvaloniaTest]
+    public async Task ThePicturesOfATurnShowTheHtmlBeforeAndAfterIt(bool isWrittenSince)
+    {
+        IHtmlPageProvider? previous = TestShell.Decoders.HtmlPages;
+        TestShell.Decoders.HtmlPages = new ColorBrowser();
+        try
+        {
+            await using FilmInAgentTab film = await FilmInAgentTab.OpenAsync();
+            film.Bridge.Script = (_, ct) => File.WriteAllTextAsync(film.File, Film.Replace(">Intro<", ">Red<"), ct);
+            Guid turnId = await film.RunTurnAsync();
+            if (isWrittenSince)
+            {
+                File.WriteAllText(film.File, Film.Replace(">Intro<", ">Lime<"));
+                film.Editor.HtmlCompositions!.ReadChanged();
+            }
+
+            AgentTurnFrames? frames = await film.Workspace.RenderTurnAsync(film.Editor, turnId, CancellationToken.None);
+
+            Assert.That(frames, Is.Not.Null);
+            Assert.That((ColorOf(frames!.Before), ColorOf(frames.After)), Is.EqualTo(("blue", "red")));
+        }
+        finally
+        {
+            TestShell.Decoders.HtmlPages = previous;
+        }
+
+        static string ColorOf(byte[] picture)
+        {
+            using var bitmap = SKBitmap.Decode(picture);
+            SKColor color = bitmap.GetPixel(bitmap.Width / 2, bitmap.Height / 2);
+            return color is { Red: > 200, Green: < 50, Blue: < 50 } ? "red" : color is { Red: < 50, Green: < 50, Blue: > 200 } ? "blue" : color.ToString();
+        }
+    }
+
+    // Fills a page with the color that its text names, and with blue where it names none.
+    private sealed class ColorBrowser : IHtmlPageProvider
+    {
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) => new Page(request);
+
+        private sealed class Page(HtmlPageRequest request) : IHtmlPage
+        {
+            private readonly string _text = request.EntryText ?? File.ReadAllText(Path.Combine(request.Folder, request.EntryFile));
+
+            public bool HasFrameContract => false;
+
+            public double? Duration => null;
+
+            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
+            {
+                var frame = new Bitmap(
+                    (int)(request.Width * request.DeviceScaleFactor), (int)(request.Height * request.DeviceScaleFactor),
+                    BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+                // Little-endian, so alpha, red, green and blue.
+                MemoryMarshal.Cast<byte, uint>(frame.GetPixelSpan()).Fill(_text.Contains(">Red<") ? 0xFFFF0000 : _text.Contains(">Lime<") ? 0xFF00FF00 : 0xFF0000FF);
+                return frame;
+            }
+
+            public void Dispose()
+            {
+            }
+        }
+    }
+
+    // A scene with the composition Film, and a thread of the Agent tab whose agent does what Bridge.Script says.
+    private sealed class FilmInAgentTab : IAsyncDisposable
+    {
+        private AgentProviderDescriptor _provider = null!;
+
+        public EditViewModel Editor { get; private init; } = null!;
+
+        public Scene Scene { get; private init; } = null!;
+
+        public string File { get; private init; } = null!;
+
+        public string ProjectPath { get; private init; } = null!;
+
+        public AgentHostEndpoint Endpoint { get; private init; } = null!;
+
+        public AgentTabTestBridge Bridge { get; } = new();
+
+        public AgentRuntimeManager Runtime { get; private set; } = null!;
+
+        public BeutlAgentWorkspaceHost Workspace { get; private set; } = null!;
+
+        public Guid ThreadId { get; private set; }
+
+        public static async Task<FilmInAgentTab> OpenAsync()
+        {
+            await TestReset.ResetShellAsync();
+            string home = BeutlHomeIsolation.CurrentHome!;
+            string directory = Path.Combine(home, "html-turn-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            Project project = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Film", directory))!;
+            Scene scene = project.Items.OfType<Scene>().Single();
+            TestShell.Editor.ActivateTabItem(scene);
+            HeadlessTestHelpers.Settle();
+            var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+            string file = Path.Combine(directory, "film.html");
+            System.IO.File.WriteAllText(file, Film);
+            await editor.GetRequiredService<SceneFileImporter>().AddAsync(scene, [file], MediaTime.Zero, 0);
+            HeadlessTestHelpers.Settle();
+            editor.HtmlCompositions!.ReconcileAll();
+            editor.HistoryManager.Commit("Add the film");
+
+            var film = new FilmInAgentTab
+            {
+                Editor = editor,
+                Scene = scene,
+                File = file,
+                ProjectPath = project.Uri!.LocalPath,
+                Endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
+                    AgentHostTestHelpers.AvailablePort(), "html-turn-token", registryDirectory: Path.Combine(home, "html-turn-endpoint")),
+            };
+            TestShell.Editor.AgentHost = film.Endpoint;
+            film.Runtime = new AgentRuntimeManager(film.Bridge, new AgentThreadStore(home));
+            film.Workspace = new BeutlAgentWorkspaceHost(film.Runtime, film.Endpoint,
+                new AiAgentConfig { CodexExecutablePath = { Value = Environment.ProcessPath! } }, home);
+            film._provider = film.Workspace.GetProviders().Single(item => item.Id == "codex");
+            film.ThreadId = (await film.Runtime.CreateThreadAsync(film.ProjectPath, film._provider, "Film", film.Workspace.DefaultPermissionMode)).Id;
+            return film;
+        }
+
+        public async Task<Guid> RunTurnAsync()
+        {
+            var request = new AgentTurnRequest(ThreadId, Guid.NewGuid(), "Change the film") { IncludeSceneContext = true };
+            await Workspace.RunTurnAsync(Editor, ProjectPath, _provider, request,
+                new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+                    (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>())),
+                CancellationToken.None);
+            return request.TurnId;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            TestShell.Editor.AgentHost = null;
+            await Runtime.DisposeAsync();
+            await Endpoint.DisposeAsync();
+        }
     }
 
     // Renames scenes as an agent does, through the live MCP server.

@@ -157,6 +157,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             Log.CreateLogger<ExtensionToolCatalog>());
         _extensionTools.ToolsChanged += OnExtensionToolsChanged;
         _editFollower = new AgentEditFollower(editorService, config);
+        TurnHistory = new() { ReadHtmlTexts = history => FindEditor(history)?.HtmlCompositions?.Texts };
     }
 
     public string Token { get; private set; }
@@ -167,7 +168,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     // in-app client and for the stdio server's environment.
     internal string? FeedbackTraceId => _feedbackTraceId;
 
-    internal AgentTurnHistoryTracker TurnHistory { get; } = new();
+    internal AgentTurnHistoryTracker TurnHistory { get; }
 
     // Test seam: exports with these encoders instead of the registered ones.
     internal EncoderRegistration? Encoders { get; init; }

@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Text;
 using Beutl.CefWorker.Interop;
 
 namespace Beutl.CefWorker.Hosting;
@@ -37,6 +38,9 @@ internal sealed class PageFiles
 
     /// <summary>The path of the page's HTML file relative to the folder, with <c>/</c> separators.</summary>
     public string EntryFile { get; }
+
+    /// <summary>What the page loads in place of what <see cref="EntryFile"/> holds, or null for the file itself.</summary>
+    public string? EntryText { get; init; }
 
     public string EntryUrl => Origin + "/" + string.Join('/', EntryFile.Split('/').Select(Uri.EscapeDataString));
 
@@ -79,6 +83,15 @@ internal sealed class PageFiles
 
         string? full = Combine(relative);
         return full is not null && PathContainment.IsInside(RootDirectory, full) ? full : null;
+    }
+
+    /// <summary>What answers a request for a URL of the page's origin: the file that it names, or the text that stands for the page's HTML file.</summary>
+    public FileResourceHandler Open(string url)
+    {
+        string? path = Resolve(url);
+        return EntryText is { } text && path is not null && string.Equals(path, Combine(EntryFile), StringComparison.Ordinal)
+            ? new FileResourceHandler(path, text)
+            : new FileResourceHandler(path);
     }
 
     // The parts of a URL's path are told apart by forward slashes only. What would make Path.Combine take a part for a path of
@@ -201,14 +214,18 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
         "frame-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'; base-uri 'self'";
 
     private readonly string? _path;
+    private readonly string? _text;
     private readonly PageBackdrop? _backdrop;
     private Stream? _stream;
     private long _length;
     private int _status = 200;
 
-    public FileResourceHandler(string? path)
+    /// <param name="path">The file, or null for one that is not there.</param>
+    /// <param name="text">What to answer with in place of what the file holds.</param>
+    public FileResourceHandler(string? path, string? text = null)
     {
         _path = path;
+        _text = text;
     }
 
     /// <summary>Answers with the picture that was handed over as what is behind the clips, which is read where it lies in memory.</summary>
@@ -243,6 +260,13 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
         {
             _stream = new UnmanagedMemoryStream((byte*)backdrop.Pointer, backdrop.Length, backdrop.Length, FileAccess.Read);
             _length = backdrop.Length;
+            return;
+        }
+
+        if (_text is not null)
+        {
+            _stream = new MemoryStream(Encoding.UTF8.GetBytes(_text));
+            _length = _stream.Length;
             return;
         }
 

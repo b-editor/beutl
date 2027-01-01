@@ -145,7 +145,8 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             request.VariablesJson,
             TimeSpan.FromMilliseconds(request.ReadyTimeoutMilliseconds),
             TimeSpan.FromMilliseconds(request.FrameTimeoutMilliseconds),
-            request.AllowSharedTextures));
+            request.AllowSharedTextures,
+            request.EntryText));
         try
         {
             PageInfo info = await session.OpenAsync(ct);

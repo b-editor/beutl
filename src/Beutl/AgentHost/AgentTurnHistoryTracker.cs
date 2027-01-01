@@ -27,6 +27,9 @@ internal sealed class AgentTurnHistoryTracker
     // What the turns' scenes were like, oldest first. They go with the history that holds the turns' edits.
     private readonly ConditionalWeakTable<HistoryManager, List<(Guid TurnId, AgentTurnScene Scene)>> _scenes = new();
 
+    // Reads the texts of the HTML compositions in the scene of a history, by their paths, or is null where nobody follows their files.
+    internal Func<HistoryManager, IReadOnlyDictionary<string, string>?>? ReadHtmlTexts { get; init; }
+
     // Raised when a history that holds a finished turn changes, which can change whether the turn can be reverted.
     internal event EventHandler? HistoryChanged;
 
@@ -52,7 +55,7 @@ internal sealed class AgentTurnHistoryTracker
         Guid threadId, Guid turnId, HistoryManager? history, string? projectFile = null, IEditorContext? editor = null)
     {
         Dispatcher.UIThread.VerifyAccess();
-        var turn = new Turn(threadId, turnId, history, projectFile, editor);
+        var turn = new Turn(threadId, turnId, history, projectFile, editor) { ReadHtmlTexts = ReadHtmlTexts };
         if (!_activeTurns.TryAdd(threadId, turn)) return null;
 
         AgentEditObserver.BeginTurn(history, turnId);
@@ -208,7 +211,7 @@ internal sealed class AgentTurnHistoryTracker
         private readonly List<(HistoryManager History, long Transaction)> _applied = [];
         private readonly List<(HistoryManager History, long Transaction)> _undone = [];
         // Each scene as it was when the turn first reached it.
-        private readonly Dictionary<HistoryManager, (Scene Scene, SceneSnapshot.SceneCapture? Before)> _before = [];
+        private readonly Dictionary<HistoryManager, (Scene Scene, SceneSnapshot.SceneCapture? Before, IReadOnlyDictionary<string, string>? HtmlTexts)> _before = [];
 
         internal Guid ThreadId { get; } = threadId;
         internal Guid Id { get; } = id;
@@ -219,6 +222,7 @@ internal sealed class AgentTurnHistoryTracker
         // The editor of the thread's Agent tab. A live call of the turn without a sceneId works there rather than in the tab
         // the user selected, which can be of another project.
         internal IEditorContext? Editor { get; } = editor;
+        internal Func<HistoryManager, IReadOnlyDictionary<string, string>?>? ReadHtmlTexts { get; init; }
         internal bool IsFinished { get; set; }
         internal IReadOnlyList<string> Changes => [.. _applied.Take(ChangeLimit).Select(entry => _labels[entry])];
 
@@ -240,7 +244,7 @@ internal sealed class AgentTurnHistoryTracker
                 _scenes[target] = scene.Name.Value;
                 // Whether the call edits is not known yet, and afterwards is too late.
                 if (!_before.ContainsKey(target))
-                    _before[target] = (scene, Capture(scene));
+                    _before[target] = (scene, Capture(scene), ReadHtmlTexts?.Invoke(target));
             }
             // An isolated edit can also commit a pending user operation before its own work.
             // Only the isolated transaction belongs to the live MCP request.
@@ -276,7 +280,7 @@ internal sealed class AgentTurnHistoryTracker
                     continue;
                 }
                 if (_before.TryGetValue(history, out var entry) && entry.Before is { } before && Capture(entry.Scene) is { } after)
-                    scenes.Add(new(history, before, after, FindTouched(undo.Where(edit => transactions.Contains(edit.Id)))));
+                    scenes.Add(new(history, before, after, FindTouched(undo.Where(edit => transactions.Contains(edit.Id))), entry.HtmlTexts, ReadHtmlTexts?.Invoke(history)));
             }
             return scenes;
         }
