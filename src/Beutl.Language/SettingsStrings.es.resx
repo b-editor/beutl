@@ -612,7 +612,7 @@
     <comment />
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>El pico hacia el que "Ajustar a la pantalla" comprime las luces altas en una pantalla HDR de Windows. Con 0 se usa el que informa Windows.</value>
+    <value>El pico hacia el que "Ajustar a la pantalla" comprime las luces altas en una pantalla HDR de Windows. Con Automático se usa el que informa Windows.</value>
     <comment />
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">

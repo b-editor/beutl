@@ -431,8 +431,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>대각선 클리핑</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0은 한쪽을 잘라냅니다. 양수는 띠 바깥쪽을, 음수는 띠 안쪽을 잘라냅니다. 절댓값이 띠의 너비가 됩니다.</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>남길 범위</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>띠 너비</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>한쪽</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>띠 안쪽</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>띠 바깥쪽</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>장면과 동일</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>사용자 지정</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>색상 그레이딩</value>
@@ -3943,8 +3961,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>같은 이름의 변수가 이미 존재합니다.</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0이면 장면 크기를 사용합니다.</value>
   </data>
 </root>

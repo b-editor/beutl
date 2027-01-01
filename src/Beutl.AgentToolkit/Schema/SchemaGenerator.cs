@@ -442,7 +442,7 @@ public sealed partial class SchemaGenerator
         else if (ownerType == typeof(CSharpScriptDrawable)
                  && propertyName is nameof(CSharpScriptDrawable.Width) or nameof(CSharpScriptDrawable.Height))
         {
-            hints.Add("Set the canvas extent in logical pixels. Zero uses the scene's extent on that axis.");
+            hints.Add("The canvas extent in logical pixels. It is used while Sizing is Custom; with Scene the canvas is as large as the scene.");
         }
         else if (ownerType == typeof(HtmlClip) && propertyName == nameof(HtmlClip.Source))
         {
@@ -459,7 +459,7 @@ public sealed partial class SchemaGenerator
         else if (ownerType == typeof(HtmlClip)
                  && propertyName is nameof(HtmlClip.Width) or nameof(HtmlClip.Height))
         {
-            hints.Add("The size the page is laid out at, in CSS pixels. Zero uses the scene's extent on that axis.");
+            hints.Add("The size the page is laid out at, in CSS pixels. It is used while Sizing is Custom; with Scene the page is as large as the scene.");
         }
         else if (typeof(Drawable).IsAssignableFrom(ownerType)
                  && propertyName is nameof(Drawable.AlignmentX) or nameof(Drawable.AlignmentY))

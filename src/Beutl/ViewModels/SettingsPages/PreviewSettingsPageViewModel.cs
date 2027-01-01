@@ -1,4 +1,5 @@
-﻿using Beutl.Configuration;
+﻿using System.Globalization;
+using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PreviewSettingsTab.ViewModels;
 using Beutl.Graphics.Backend.Vulkan;
@@ -21,6 +22,7 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
     ];
 
     private readonly CompositeDisposable _disposables = [];
+    private readonly IProperty<float> _peakLuminance;
 
     public PreviewSettingsPageViewModel(EditorConfig config)
     {
@@ -31,8 +33,9 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
 
         UseHdrPreview = SettingBinding.Bind(config.UseHdrPreview, _disposables);
 
+        _peakLuminance = config.DisplayPeakLuminance;
         DisplayPeakLuminance = SettingBinding.Bind(
-            config.DisplayPeakLuminance, v => (double)v, v => (float)v, _disposables);
+            _peakLuminance, FormatPeakLuminance, text => ParsePeakLuminance(text) ?? _peakLuminance.Value, _disposables);
 
         DisplayPeakLuminanceDescription = new ReactiveProperty<string>(DescribeDisplayPeakLuminance(null))
             .DisposeWith(_disposables);
@@ -52,7 +55,11 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
 
     public ReactiveProperty<bool> UseHdrPreview { get; }
 
-    public ReactiveProperty<double> DisplayPeakLuminance { get; }
+    // As text, since it is chosen or typed.
+    public ReactiveProperty<string> DisplayPeakLuminance { get; }
+
+    public IReadOnlyList<string> DisplayPeakLuminances { get; } =
+        [Strings.Automatic, .. new[] { 400f, 600f, 1000f, 1500f, 2000f, 4000f }.Select(FormatPeakLuminance)];
 
     public ReactiveProperty<string> DisplayPeakLuminanceDescription { get; }
 
@@ -78,6 +85,16 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
             DisplayPeakLuminanceDescription.Value = DescribeDisplayPeakLuminance(null);
         }
     } = true;
+
+    // Puts the number back in place of a text that is none.
+    public void ShowDisplayPeakLuminance() => DisplayPeakLuminance.Value = FormatPeakLuminance(_peakLuminance.Value);
+
+    private static string FormatPeakLuminance(float nits) => nits == 0 ? Strings.Automatic : nits.ToString("0.#", CultureInfo.CurrentCulture);
+
+    private static float? ParsePeakLuminance(string? text)
+        => string.Equals(text?.Trim(), Strings.Automatic, StringComparison.CurrentCultureIgnoreCase) ? 0
+            : float.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.CurrentCulture, out float nits) ? nits
+            : null;
 
     // Shows what the display the settings are on reports, for judging whether its peak needs overriding.
     internal void ShowReportedDisplay(HdrDisplayReport? report)

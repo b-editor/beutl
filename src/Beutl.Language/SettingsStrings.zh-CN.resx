@@ -612,7 +612,7 @@
     <comment />
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>在 Windows HDR 显示器上，“适应显示器”将高光压缩到的峰值。为 0 时使用 Windows 报告的值。</value>
+    <value>在 Windows HDR 显示器上，“适应显示器”将高光压缩到的峰值。选择“自动”时使用 Windows 报告的值。</value>
     <comment />
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">

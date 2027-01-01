@@ -151,7 +151,10 @@ internal static partial class BuiltInLibraryThumbnailRecipes
         });
 
         LibraryThumbnailRecipes.Register<DiagonalClipping>((effect, context) =>
-            context.Animate(effect.Width, p => context.Scale(2400 - (2000 * Wave(p)))));
+        {
+            effect.Keep.Value = DiagonalClippingKeep.InsideBand;
+            context.Animate(effect.Width, p => context.Scale(2400 - (2000 * Wave(p))));
+        });
 
         LibraryThumbnailRecipes.Register<Dilate>(LibraryThumbnailSample.Text, (effect, context) =>
             AnimateRadius(effect.RadiusX, effect.RadiusY, context));

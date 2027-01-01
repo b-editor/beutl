@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Beutl.Graphics.Backend.Vulkan;
 using Beutl.ViewModels.SettingsPages;
 
@@ -55,6 +56,9 @@ public sealed partial class PreviewSettingsPage : UserControl
         base.OnDataContextChanged(e);
         ShowDisplay();
     }
+
+    private void OnDisplayPeakLuminanceLostFocus(object? sender, RoutedEventArgs e)
+        => (DataContext as PreviewSettingsPageViewModel)?.ShowDisplayPeakLuminance();
 
     private void OnWindowChanged(object? sender, EventArgs e)
     {

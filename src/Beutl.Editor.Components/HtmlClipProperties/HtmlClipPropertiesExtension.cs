@@ -25,6 +25,7 @@ public sealed class HtmlClipPropertiesExtension : PropertyEditorExtension
                     return ep is not null
                         && ReferenceEquals(ep.GetOwnerObject(), clip)
                         && (ReferenceEquals(ep, clip.Source)
+                            || ReferenceEquals(ep, clip.Sizing)
                             || ReferenceEquals(ep, clip.Width)
                             || ReferenceEquals(ep, clip.Height)
                             || ReferenceEquals(ep, clip.Variables)

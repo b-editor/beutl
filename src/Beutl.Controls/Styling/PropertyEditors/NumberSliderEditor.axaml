@@ -302,9 +302,9 @@
                                            Grid.Column="1"
                                            VerticalAlignment="Center"
                                            IsHitTestVisible="False"
-                                           IsVisible="{TemplateBinding UnitSymbol,
+                                           IsVisible="{TemplateBinding ShownUnit,
                                                                        Converter={x:Static ObjectConverters.IsNotNull}}"
-                                           Text="{TemplateBinding UnitSymbol}" />
+                                           Text="{TemplateBinding ShownUnit}" />
                                 </Grid>
                             </Panel>
 

@@ -149,7 +149,7 @@ Each theme has a value for every token: `ColorTokens.axaml` holds those of the l
 | A row of a list in a popup, which a click turns on or chooses | `ToggleButton` with the theme `PropertyListToggleButton`, and what says more in its `Tag`. With the class `box` its mark is in a box, for choosing several |
 | An icon that is on or off, or a few of which one is on | `ToggleButton` with the theme `PropertyFieldIconToggleButton`, or `RadioButton` with `PropertyFieldIconRadioButton` |
 | A value that is on or off | `BooleanEditor` with `EditorStyle="Field"`: the name, and a check box at the end of the field. A click anywhere on the field turns it on or off. A row of the settings has a switch instead |
-| One of two or three words, all of which are in sight | A switch over the box of the field: `TabStrip` with `SegmentedTabStrip` in a `SwitchFieldPanel`, as in `FrameFitEditor` |
+| One of two or three words, all of which are in sight | A switch over the box of the field: `ChoiceSwitchEditor` for the values of an enum, or a `TabStrip` with `SegmentedTabStrip` in a `SwitchFieldPanel`, as in `FrameFitEditor` |
 | A color | `ColorEditor` with `EditorStyle="Field"`, `SimpleColorPickerButton` in a list or a bar, or `SimpleColorPicker` in a popup |
 | A popup that waits to be confirmed, stays open, or can be dragged | `DraggablePickerFlyoutPresenter`, with a `Title` |
 | A popup with many things to pick one from | `SearchablePickerFlyout`, or `LibraryItemPickerHelper` for what is in the library |

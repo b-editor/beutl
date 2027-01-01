@@ -156,6 +156,10 @@ internal static class BuiltInPropertyEditors
             IsStandard = true,
             Owner = registry.Owner,
         });
+        Add<DiagonalClippingKeep>(
+            registry, p => new EnumEditorViewModel<DiagonalClippingKeep>(p), () => new ChoiceSwitchEditor(), surface => !surface.IsInNode());
+        Add<DrawableSizing>(
+            registry, p => new DrawableSizingEditorViewModel(p), () => new ChoiceSwitchEditor(), surface => !surface.IsInNode());
         Add<TextWrapping>(registry, p => new TextWrappingEditorViewModel(p), () => new TextWrappingEditor());
         Add<ICoreList<FontVariation>>(registry, p => new FontAxesEditorViewModel(p), () => new FontAxesEditor());
         Add<FontFeatures>(registry, p => new FontFeaturesEditorViewModel(p), () => new FontFeaturesEditor());
@@ -338,13 +342,21 @@ internal static class BuiltInPropertyEditors
             CreateContext = properties => properties[0] is IPropertyAdapter<T> property
                 ? new NumberEditorViewModel<T>(property)
                 : null,
-            CreateControl = (_, surface) => surface == PropertyEditorSurface.Panel || surface.ShowsFields()
-                ? CreateNumberField<T>()
+            CreateControl = (context, surface) => surface == PropertyEditorSurface.Panel || surface.ShowsFields()
+                ? CreateNumberField(context as NumberEditorViewModel<T>)
                 : new NumberEditor<T>(),
             Connect = Connect,
             IsStandard = true,
             Owner = registry.Owner,
         });
+    }
+
+    private static NumberSliderEditor<T> CreateNumberField<T>(NumberEditorViewModel<T>? viewModel)
+        where T : struct, INumber<T>
+    {
+        NumberSliderEditor<T> field = CreateNumberField<T>();
+        if (viewModel is { Choices: not null }) field.ValueListContent = new ValueListButton<T>(viewModel, viewModel.ListChoices);
+        return field;
     }
 
     private static void TextBoxNumber<T>(PropertyEditorRegistry registry, Func<TextBlock, IProperty<T>[]> getNumbers)

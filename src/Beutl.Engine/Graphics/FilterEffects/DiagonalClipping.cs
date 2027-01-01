@@ -1,9 +1,11 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Numerics;
+using Beutl.Animation;
 using Beutl.Engine;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shaders;
 using Beutl.Language;
+using Beutl.Serialization;
 using Beutl.Utilities;
 using SkiaSharp;
 
@@ -19,6 +21,7 @@ public sealed partial class DiagonalClipping : FilterEffect
         uniform float2 normal;
         uniform float position;
         uniform float width;
+        uniform float band;
         uniform float workingScale;
 
         // Exact area of the pixel square on the positive side of the line. The central branch also
@@ -44,12 +47,12 @@ public sealed partial class DiagonalClipping : FilterEffect
         half4 main(float2 coord) {
             float distance = dot((coord - center) / workingScale, normal) - position;
             float alpha;
-            if (width == 0.0) {
+            if (band == 0.0) {
                 alpha = coverage(distance);
             } else {
-                float halfWidth = abs(width) * 0.5;
+                float halfWidth = width * 0.5;
                 alpha = clamp(coverage(distance + halfWidth) - coverage(distance - halfWidth), 0.0, 1.0);
-                if (width < 0.0) {
+                if (band < 0.0) {
                     alpha = 1.0 - alpha;
                 }
             }
@@ -72,11 +75,50 @@ public sealed partial class DiagonalClipping : FilterEffect
     [Display(Name = nameof(GraphicsStrings.Position), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> Position { get; } = Property.CreateAnimatable(0f);
 
-    [Display(Name = nameof(GraphicsStrings.Width),
-        Description = nameof(GraphicsStrings.DiagonalClipping_Width_Description), ResourceType = typeof(GraphicsStrings))]
-    public IExpressionProperty<float> Width { get; } = Property.CreateAnimatable(0f);
+    [Display(Name = nameof(GraphicsStrings.DiagonalClipping_Keep), ResourceType = typeof(GraphicsStrings))]
+    public IExpressionProperty<DiagonalClippingKeep> Keep { get; } = Property.CreateExpression(DiagonalClippingKeep.OneSide);
 
-    private readonly record struct ClipParameters(Vector2 Normal, float Position, float Width)
+    [Display(Name = nameof(GraphicsStrings.DiagonalClipping_BandWidth), ResourceType = typeof(GraphicsStrings))]
+    [Range(0, float.MaxValue)]
+    [UsedWhen(nameof(Keep), DiagonalClippingKeep.InsideBand, DiagonalClippingKeep.OutsideBand)]
+    public IExpressionProperty<float> Width { get; } = Property.CreateAnimatable(200f);
+
+    public override void Deserialize(ICoreSerializationContext context)
+    {
+        base.Deserialize(context);
+        if (!context.Contains(nameof(Keep)) && Keep.Value == DiagonalClippingKeep.OneSide && PersistedMembers.Has(context, nameof(Width)))
+            ReadSignedWidth(context);
+    }
+
+    // Before there was a choice, the sign of the width was it: 0 kept one side, more kept the band and less what is around it.
+    private void ReadSignedWidth(ICoreSerializationContext context)
+    {
+        float width = context.GetValue<float>(nameof(Width));
+        // As they were saved. Those of the property are not below 0.
+        float[] saved = context.GetValue<Dictionary<string, IPropertyAnimation>>("Animations")?.GetValueOrDefault(nameof(Width))
+            is KeyFrameAnimation<float> animation
+            ? [.. animation.KeyFrames.OfType<KeyFrame<float>>().Select(keyFrame => keyFrame.Value.Value)]
+            : [];
+        float[] widths = saved.Length > 0 ? saved : [width];
+        if (!Width.HasExpression && widths.All(value => value == 0))
+        {
+            Width.Value = Width.DefaultValue;
+            return;
+        }
+
+        if (widths.Any(value => value > 0) || widths.All(value => value == 0))
+        {
+            Keep.Value = DiagonalClippingKeep.InsideBand;
+            return;
+        }
+
+        Keep.Value = DiagonalClippingKeep.OutsideBand;
+        Width.Value = -width;
+        foreach ((KeyFrame<float> keyFrame, float value) in (Width.GetKeyFrameAnimation()?.KeyFrames.OfType<KeyFrame<float>>() ?? []).Zip(saved))
+            keyFrame.Value.Value = -value;
+    }
+
+    private readonly record struct ClipParameters(Vector2 Normal, float Position, DiagonalClippingKeep Keep, float Width)
     {
         public bool HitTest(RenderHitTestContext context, Point point)
         {
@@ -85,10 +127,10 @@ public sealed partial class DiagonalClipping : FilterEffect
 
             Vector offset = point - context.OutputBounds.Center;
             float distance = (offset.X * Normal.X) + (offset.Y * Normal.Y) - Position;
-            bool kept = Width switch
+            bool kept = Keep switch
             {
-                > 0f => MathF.Abs(distance) <= Width / 2f,
-                < 0f => MathF.Abs(distance) >= -Width / 2f,
+                DiagonalClippingKeep.InsideBand => Width > 0 && MathF.Abs(distance) <= Width / 2f,
+                DiagonalClippingKeep.OutsideBand => MathF.Abs(distance) >= Width / 2f,
                 _ => distance >= 0f,
             };
             return kept && RenderHitTestContract.AnyInputAccepts(context.Inputs, point);
@@ -104,7 +146,8 @@ public sealed partial class DiagonalClipping : FilterEffect
             var parameters = new ClipParameters(
                 new Vector2(-sin, cos),
                 float.IsFinite(Position) ? Position : 0f,
-                float.IsFinite(Width) ? Width : 0f);
+                Keep,
+                float.IsFinite(Width) ? Math.Max(Width, 0) : 0f);
 
             context.Shader(ShaderDescription.WholeSource(
                 s_shaderSource,
@@ -114,6 +157,12 @@ public sealed partial class DiagonalClipping : FilterEffect
                     bindings.Uniform("normal", parameters.Normal);
                     bindings.Uniform("position", parameters.Position);
                     bindings.Uniform("width", parameters.Width);
+                    bindings.Uniform("band", parameters.Keep switch
+                    {
+                        DiagonalClippingKeep.InsideBand => 1f,
+                        DiagonalClippingKeep.OutsideBand => -1f,
+                        _ => 0f,
+                    });
                     bindings.Uniform("workingScale", 0, static (writer, _, execution) => writer.Set(execution.OutputPlacement.Scale.Value));
                     bindings.Uniform("center", 0, static (writer, _, execution) =>
                     {

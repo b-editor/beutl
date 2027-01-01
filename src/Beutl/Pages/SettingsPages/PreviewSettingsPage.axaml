@@ -98,13 +98,11 @@
                                                   IsVisible="{CompiledBinding IsDisplayPeakLuminanceSupported}"
                                                   local:SettingsSyncRow.Keys="Editor.DisplayPeakLuminance">
                             <ctrls:OptionsDisplayItem.ActionButton>
-                                <NumericUpDown MinWidth="250"
-                                               VerticalAlignment="Center"
-                                               FormatString="F0"
-                                               Increment="10"
-                                               Maximum="10000"
-                                               Minimum="0"
-                                               Value="{CompiledBinding DisplayPeakLuminance.Value, Mode=TwoWay}" />
+                                <ComboBox MinWidth="250"
+                                          IsEditable="True"
+                                          ItemsSource="{CompiledBinding DisplayPeakLuminances}"
+                                          LostFocus="OnDisplayPeakLuminanceLostFocus"
+                                          Text="{CompiledBinding DisplayPeakLuminance.Value}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>

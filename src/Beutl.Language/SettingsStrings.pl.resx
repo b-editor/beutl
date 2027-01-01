@@ -525,7 +525,7 @@
     <value>Szczytowa luminancja wyświetlacza (nity)</value>
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>Szczyt, do którego opcja „Dopasuj do wyświetlacza” zwija światła na wyświetlaczu HDR w systemie Windows. 0 używa wartości zgłaszanej przez system Windows.</value>
+    <value>Szczyt, do którego opcja „Dopasuj do wyświetlacza” zwija światła na wyświetlaczu HDR w systemie Windows. „Automatycznie” używa wartości zgłaszanej przez system Windows.</value>
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
     <value>Ten wyświetlacz zgłasza szczyt {0:F0} nitów i poziom bieli SDR {1:F0} nitów.</value>

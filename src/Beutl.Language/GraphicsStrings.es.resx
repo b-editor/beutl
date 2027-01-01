@@ -431,8 +431,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>Recorte diagonal</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0 recorta un lado. Los valores positivos recortan fuera de la banda y los negativos, dentro. El valor absoluto define el ancho de la banda.</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>Conservar</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>Ancho de la banda</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>Un lado</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>Dentro de una banda</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>Fuera de una banda</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>Igual que la escena</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>Personalizado</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>Gradación de color</value>
@@ -3943,8 +3961,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>Ya existe una variable con este nombre.</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0 usa el tamaño de la escena.</value>
   </data>
 </root>

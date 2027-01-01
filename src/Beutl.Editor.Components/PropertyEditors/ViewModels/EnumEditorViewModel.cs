@@ -57,9 +57,11 @@ public class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
     public override void Accept(IPropertyEditorContextVisitor visitor)
     {
         base.Accept(visitor);
-        if (visitor is EnumEditor editor && !Disposables.IsDisposed)
-        {
+        if (Disposables.IsDisposed) return;
+
+        if (visitor is EnumEditor editor)
             editor.Items = _enumItems;
-        }
+        else if (visitor is ChoiceSwitchEditor choices)
+            choices.Items = _enumItems;
     }
 }

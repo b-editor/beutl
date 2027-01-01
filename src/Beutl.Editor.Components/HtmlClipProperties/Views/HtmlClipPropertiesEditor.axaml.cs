@@ -19,7 +19,7 @@ public sealed partial class HtmlClipPropertiesEditor : UserControl
     {
         Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.For(surface);
         InitializeComponent();
-        if (surface.ShowsFields()) ShowAsFields(surface.IsInNode());
+        if (surface.ShowsFields()) ShowAsFields(surface);
         ExpandTransitionHelper.Attach(variablesToggle, variablesContent);
         ExpandTransitionHelper.Attach(otherClipVariablesToggle, otherClipVariablesList);
     }
@@ -27,8 +27,9 @@ public sealed partial class HtmlClipPropertiesEditor : UserControl
     private HtmlClipPropertiesViewModel? ViewModel => DataContext as HtmlClipPropertiesViewModel;
 
     // In the element panel and in a node every row is as wide as there is room, with the same gap between any two.
-    private void ShowAsFields(bool isInNode)
+    private void ShowAsFields(PropertyEditorSurface surface)
     {
+        bool isInNode = surface.IsInNode();
         separator.IsVisible = false;
         FieldLayout.Space(rows);
         FieldLayout.Space(variablesContent);
@@ -45,6 +46,8 @@ public sealed partial class HtmlClipPropertiesEditor : UserControl
         FieldLayout.PlaceText(emptyVariablesText, default);
         FieldLayout.PlaceText(usesNoVariablesText, default);
 
+        sizeEditors.ItemsPanel = PropertyFieldsPanel.Template;
+        sizeEditors.ItemTemplate = PropertyEditorContextToViewConverter.For(surface);
         variablesList.ItemsPanel = PropertyFieldsPanel.Template;
         otherClipVariablesList.ItemsPanel = PropertyFieldsPanel.Template;
     }

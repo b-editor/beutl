@@ -138,6 +138,7 @@ public sealed class HtmlClipRenderTests
             RenderFrame(renderer, 0).Dispose();
             clip.Width.Value = 32;
             clip.Height.Value = 16;
+            clip.Sizing.Value = DrawableSizing.Custom;
             RenderFrame(renderer, 0).Dispose();
 
             using (Assert.EnterMultipleScope())

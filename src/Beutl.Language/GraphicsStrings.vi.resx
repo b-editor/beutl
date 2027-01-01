@@ -431,8 +431,26 @@
   <data name="DiagonalClipping" xml:space="preserve">
     <value>Cắt xén chéo</value>
   </data>
-  <data name="DiagonalClipping_Width_Description" xml:space="preserve">
-    <value>0 cắt một bên. Giá trị dương cắt phần ngoài dải; giá trị âm cắt phần trong dải. Giá trị tuyệt đối đặt độ rộng dải.</value>
+  <data name="DiagonalClipping_Keep" xml:space="preserve">
+    <value>Giữ lại</value>
+  </data>
+  <data name="DiagonalClipping_BandWidth" xml:space="preserve">
+    <value>Chiều rộng dải</value>
+  </data>
+  <data name="DiagonalClippingKeep_OneSide" xml:space="preserve">
+    <value>Một bên</value>
+  </data>
+  <data name="DiagonalClippingKeep_InsideBand" xml:space="preserve">
+    <value>Trong dải</value>
+  </data>
+  <data name="DiagonalClippingKeep_OutsideBand" xml:space="preserve">
+    <value>Ngoài dải</value>
+  </data>
+  <data name="DrawableSizing_Scene" xml:space="preserve">
+    <value>Giống cảnh</value>
+  </data>
+  <data name="DrawableSizing_Custom" xml:space="preserve">
+    <value>Tùy chỉnh</value>
   </data>
   <data name="ColorGrading" xml:space="preserve">
     <value>Chỉnh màu</value>
@@ -3943,8 +3961,5 @@
   </data>
   <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
     <value>Đã tồn tại biến có tên này.</value>
-  </data>
-  <data name="HtmlClip_SizeHint" xml:space="preserve">
-    <value>0 sử dụng kích thước cảnh.</value>
   </data>
 </root>

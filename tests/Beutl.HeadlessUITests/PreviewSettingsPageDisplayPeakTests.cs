@@ -57,15 +57,19 @@ public sealed class PreviewSettingsPageDisplayPeakTests
         {
             using var viewModel = new PreviewSettingsPageViewModel(config);
 
-            viewModel.DisplayPeakLuminance.Value = 600;
+            viewModel.DisplayPeakLuminance.Value = "600";
             Assert.That(config.DisplayPeakLuminance.Value, Is.EqualTo(600f));
 
-            viewModel.DisplayPeakLuminance.Value = 20000;
+            viewModel.DisplayPeakLuminance.Value = "20000";
             Assert.That(config.DisplayPeakLuminance.Value, Is.EqualTo(10000f));
-            Assert.That(viewModel.DisplayPeakLuminance.Value, Is.EqualTo(10000d));
+            viewModel.DisplayPeakLuminance.Value = "bright";
+            Assert.That(config.DisplayPeakLuminance.Value, Is.EqualTo(10000f));
+            viewModel.ShowDisplayPeakLuminance();
+            Assert.That(viewModel.DisplayPeakLuminance.Value, Is.EqualTo("10000"));
 
-            config.DisplayPeakLuminance.Value = 0f;
-            Assert.That(viewModel.DisplayPeakLuminance.Value, Is.Zero);
+            viewModel.DisplayPeakLuminance.Value = viewModel.DisplayPeakLuminances[0];
+            Assert.That(config.DisplayPeakLuminance.Value, Is.Zero);
+            Assert.That(viewModel.DisplayPeakLuminance.Value, Is.EqualTo(Strings.Automatic));
 
             viewModel.ShowReportedDisplay(new HdrDisplayReport(SdrWhiteNits: 80f, PeakNits: 486f));
             Assert.That(viewModel.DisplayPeakLuminanceDescription.Value,
@@ -112,8 +116,7 @@ public sealed class PreviewSettingsPageDisplayPeakTests
 
             row.BringIntoView();
             HeadlessTestHelpers.Render(3);
-            var input = (NumericUpDown)row.ActionButton!;
-            Assert.That(input.Value, Is.EqualTo(1000m));
+            Assert.That(((ComboBox)row.ActionButton!).Text, Is.EqualTo("1000"));
             Assert.That(row.Description, Is.EqualTo(viewModel.DisplayPeakLuminanceDescription.Value));
             HeadlessCapture.SaveIfRequested(window, nameof(PreviewSettingsPageDisplayPeakTests), "display-peak");
         }

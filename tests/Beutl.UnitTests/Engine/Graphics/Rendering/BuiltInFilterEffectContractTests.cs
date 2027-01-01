@@ -142,7 +142,11 @@ public sealed class BuiltInFilterEffectContractTests
     private static readonly Dictionary<Type, Action<FilterEffect>> s_changingNothing = new()
     {
         [typeof(BlendEffect)] = e => ((BlendEffect)e).BlendMode.Value = BlendMode.Dst,
-        [typeof(DiagonalClipping)] = e => ((DiagonalClipping)e).Width.Value = 1000,
+        [typeof(DiagonalClipping)] = e =>
+        {
+            ((DiagonalClipping)e).Keep.Value = DiagonalClippingKeep.InsideBand;
+            ((DiagonalClipping)e).Width.Value = 1000;
+        },
         [typeof(DropShadow)] = e => ((DropShadow)e).Color.Value = Colors.Transparent,
         [typeof(Echo)] = e => ((Echo)e).Count.Value = 0,
         [typeof(FilmGrain)] = e => ((FilmGrain)e).Amount.Value = 0,

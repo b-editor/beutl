@@ -226,11 +226,13 @@ internal static class HtmlCompositionElements
         if (plan.Composition.Width is { } width)
         {
             page.Width.Value = width;
+            page.Sizing.Value = DrawableSizing.Custom;
         }
 
         if (plan.Composition.Height is { } height)
         {
             page.Height.Value = height;
+            page.Sizing.Value = DrawableSizing.Custom;
         }
 
         // Each element that draws the page holds the values of the page's variables, which start at what the page declares.

@@ -612,7 +612,7 @@
     <comment />
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>Windows HDR 디스플레이에서 '디스플레이에 맞춤'이 하이라이트를 압축해 넣는 최대 밝기입니다. 0이면 Windows가 보고하는 값을 사용합니다.</value>
+    <value>Windows HDR 디스플레이에서 '디스플레이에 맞춤'이 하이라이트를 압축해 넣는 최대 밝기입니다. '자동'이면 Windows가 보고하는 값을 사용합니다.</value>
     <comment />
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">

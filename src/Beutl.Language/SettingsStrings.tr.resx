@@ -525,7 +525,7 @@
     <value>Ekran tepe parlaklığı (nit)</value>
   </data>
   <data name="DisplayPeakLuminance_Description" xml:space="preserve">
-    <value>Windows HDR ekranında "Ekrana sığdır" seçeneğinin parlak alanları yumuşatarak ulaştığı tepe değeri. 0, Windows'un bildirdiği değeri kullanır.</value>
+    <value>Windows HDR ekranında "Ekrana sığdır" seçeneğinin parlak alanları yumuşatarak ulaştığı tepe değeri. "Otomatik", Windows'un bildirdiği değeri kullanır.</value>
   </data>
   <data name="DisplayPeakLuminance_Reported" xml:space="preserve">
     <value>Bu ekran {0:F0} nit tepe değeri ve {1:F0} nit SDR beyaz düzeyi bildiriyor.</value>

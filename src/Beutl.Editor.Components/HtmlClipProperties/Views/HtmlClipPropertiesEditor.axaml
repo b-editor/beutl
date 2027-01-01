@@ -52,10 +52,20 @@
             </ContentControl>
         </Panel>
 
-        <!--  Size (Width & Height)  -->
-        <ContentControl x:Name="sizeEditorHost"
+        <!--  Size: that of the scene, or a width and a height of its own  -->
+        <ContentControl x:Name="sizingEditorHost"
                         Content="{Binding Converter={StaticResource ViewModelToViewConverter}}"
-                        DataContext="{Binding SizeEditor.Value}" />
+                        DataContext="{Binding SizingEditor.Value}" />
+
+        <ItemsControl x:Name="sizeEditors"
+                      IsVisible="{Binding ShowsSize.Value}"
+                      ItemsSource="{Binding SizeEditors}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <ContentControl Content="{ReflectionBinding Converter={StaticResource ViewModelToViewConverter}}" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
 
         <!--  Variables section  -->
         <Separator x:Name="separator" Height="1" Margin="0,4" />
