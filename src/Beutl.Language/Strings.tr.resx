@@ -701,6 +701,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>Döngü…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>Döngüyü anahtar karelere dönüştür</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>{0} döngüsü</value>
   </data>
@@ -1258,6 +1261,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>İfadeyi düzenle…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>İfadeyi anahtar karelere dönüştür</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>İfadeyi sil</value>

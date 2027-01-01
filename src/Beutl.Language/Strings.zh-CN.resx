@@ -671,6 +671,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>循环…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>将循环转换为关键帧</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>{0}的循环</value>
   </data>
@@ -1114,6 +1117,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>编辑表达式…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>将表达式转换为关键帧</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>删除表达式</value>
