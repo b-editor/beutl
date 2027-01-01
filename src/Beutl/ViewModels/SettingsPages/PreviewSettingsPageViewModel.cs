@@ -89,11 +89,11 @@ public sealed class PreviewSettingsPageViewModel : IDisposable
     // Puts the number back in place of a text that is none.
     public void ShowDisplayPeakLuminance() => DisplayPeakLuminance.Value = FormatPeakLuminance(_peakLuminance.Value);
 
-    private static string FormatPeakLuminance(float nits) => nits == 0 ? Strings.Automatic : nits.ToString("0.#", CultureInfo.CurrentCulture);
+    private static string FormatPeakLuminance(float nits) => nits == 0 ? Strings.Automatic : nits.ToString(CultureInfo.CurrentCulture);
 
     private static float? ParsePeakLuminance(string? text)
         => string.Equals(text?.Trim(), Strings.Automatic, StringComparison.CurrentCultureIgnoreCase) ? 0
-            : float.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.CurrentCulture, out float nits) ? nits
+            : float.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.CurrentCulture, out float nits) && float.IsFinite(nits) ? nits
             : null;
 
     // Shows what the display the settings are on reports, for judging whether its peak needs overriding.

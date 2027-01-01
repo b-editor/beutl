@@ -13,9 +13,9 @@ internal sealed class DrawableSizingEditorViewModel(IPropertyAdapter<DrawableSiz
 {
     public override void ConfirmEdit(int oldValue, int newValue)
     {
-        if (IsDisposed || FromEdit(newValue) == ShownValue.Value) return;
-
         DrawableSizing sizing = FromEdit(newValue);
+        if (IsDisposed || !Changes(sizing)) return;
+
         if (!Mirrors((editor, _) => ((DrawableSizingEditorViewModel)editor).Choose(sizing))) Choose(sizing);
     }
 

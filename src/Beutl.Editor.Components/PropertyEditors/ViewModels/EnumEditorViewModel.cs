@@ -49,10 +49,14 @@ public class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
     {
         if (IsDisposed) return;
 
-        // The box also confirms what it shows when that follows the playhead, which is no edit for the other elements either.
         T value = FromEdit(newValue);
-        if (!EqualityComparer<T>.Default.Equals(value, ShownValue.Value)) SetValue(ShownValue.Value, value);
+        if (Changes(value)) SetValue(ShownValue.Value, value);
     }
+
+    // The box also confirms what it shows when that follows the playhead, which is no edit for the other elements either. Of elements
+    // with different values the first is shown, which the others can be given as well.
+    private protected bool Changes(T value)
+        => !EqualityComparer<T>.Default.Equals(value, ShownValue.Value) || ValueDifference.Value is not null;
 
     public override void Accept(IPropertyEditorContextVisitor visitor)
     {

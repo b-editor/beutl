@@ -60,6 +60,15 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task Several_elements_take_the_word_that_the_first_of_them_has()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(
+            () => new CSharpScriptDrawable(), () => new CSharpScriptDrawable { Sizing = { Value = DrawableSizing.Custom } });
+        ChooseWord(panel.Field(((CSharpScriptDrawable)panel.Object).Sizing), GraphicsStrings.DrawableSizing_Scene);
+        Assert.That(panel.Elements.Select(element => ((CSharpScriptDrawable)element.Objects[0]).Sizing.Value), Is.All.EqualTo(DrawableSizing.Scene));
+    }
+
+    [AvaloniaTest]
     public async Task A_frame_rate_is_chosen_typed_or_turned_off()
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new DrawableTimeController());

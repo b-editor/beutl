@@ -60,6 +60,11 @@ public sealed class PreviewSettingsPageDisplayPeakTests
             viewModel.DisplayPeakLuminance.Value = "600";
             Assert.That(config.DisplayPeakLuminance.Value, Is.EqualTo(600f));
 
+            viewModel.DisplayPeakLuminance.Value = "486.25";
+            Assert.That(config.DisplayPeakLuminance.Value, Is.EqualTo(486.25f));
+            viewModel.DisplayPeakLuminance.Value = "NaN";
+            Assert.That(config.DisplayPeakLuminance.Value, Is.EqualTo(486.25f));
+
             viewModel.DisplayPeakLuminance.Value = "20000";
             Assert.That(config.DisplayPeakLuminance.Value, Is.EqualTo(10000f));
             viewModel.DisplayPeakLuminance.Value = "bright";
