@@ -366,7 +366,7 @@ public sealed partial class ElementPanelTests
             var window = new Window { Content = new MovementView { DataContext = movement } };
             window.Show();
             HeadlessTestHelpers.Render(4);
-            PropertyEditor[] fields = [.. window.GetVisualDescendants().OfType<PropertyEditor>()];
+            PropertyEditor[] fields = [.. window.GetVisualDescendants().OfType<PropertyFieldsPanel>().First().GetVisualDescendants().OfType<PropertyEditor>()];
             tops.AddRange(fields.Select(field => (field, field.TranslatePoint(default, window)!.Value.Y)));
             window.Close();
             return fields;

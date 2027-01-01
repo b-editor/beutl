@@ -1,5 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Animation;
@@ -156,6 +158,7 @@ internal sealed class KeyFrameEasings
         private readonly EasingPicker _picker;
         private readonly CompositeDisposable _subscriptions = [];
         private EditSession? _preview;
+        private IDisposable? _escape;
         private bool _isWriting;
 
         public Connection(KeyFrameEasings easings, EasingPicker picker)
@@ -257,13 +260,23 @@ internal sealed class KeyFrameEasings
             if (History.IsEditing) return null;
 
             _preview = History.BeginYieldingEdit(CommandNames.ChangeEasing);
-            _preview.CancelRequested = () =>
+            _preview.CancelRequested = CancelPreview;
+            // Before the window of the list, which Escape closes otherwise.
+            _escape = InputElement.KeyDownEvent.AddClassHandler<InputElement>((_, e) =>
             {
-                _picker.StopDrag();
-                EndPreview(keeps: false);
-                _easings.OnEdited();
-            };
+                if (e.Key != Key.Escape || e.Handled) return;
+
+                e.Handled = true;
+                CancelPreview();
+            }, RoutingStrategies.Tunnel);
             return _preview;
+        }
+
+        private void CancelPreview()
+        {
+            _picker.StopDrag();
+            EndPreview(keeps: false);
+            _easings.OnEdited();
         }
 
         private void EndPreview(bool keeps)
@@ -271,6 +284,8 @@ internal sealed class KeyFrameEasings
             if (_preview is not { } preview) return;
 
             _preview = null;
+            _escape?.Dispose();
+            _escape = null;
             preview.CancelRequested = null;
             if (!preview.IsOpen) return;
 

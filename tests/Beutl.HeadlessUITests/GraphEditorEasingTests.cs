@@ -1,6 +1,8 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Animation;
@@ -130,6 +132,44 @@ public class GraphEditorEasingTests
             editor.Value = value;
             editor.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(value, old, routedEvent));
         }
+    }
+
+    [AvaloniaTest]
+    public async Task Escape_takes_back_a_drag_and_leaves_the_list_open()
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        var spline = new SplineEasing(0.2f, 0.3f, 0.7f, 0.9f);
+        graph.Second.Easing.Value = spline;
+        Select(graph, graph.Second);
+        graph.Model.HistoryManager.Commit("test setup");
+        int undo = graph.Model.HistoryManager.UndoCount;
+        EasingPicker picker = Open(graph, fromMenu: false);
+        EasingCurveEditor curve = picker.GetVisualDescendants().OfType<EasingCurveEditor>().Single();
+        TopLevel window = TopLevel.GetTopLevel(curve)!;
+        Rect plot = new Rect(curve.Bounds.Size).Deflate(12);
+
+        window.MouseMove(At(0.2, 0.3));
+        window.MouseDown(At(0.2, 0.3), MouseButton.Left);
+        window.MouseMove(At(0.4, 0.5));
+        Assert.That(graph.Second.Easing.Value, Is.Not.SameAs(spline));
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        window.MouseMove(At(0.6, 0.5));
+        window.MouseUp(At(0.6, 0.5), MouseButton.Left);
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(graph.Second.Easing.Value, Is.SameAs(spline));
+            Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo));
+            Assert.That(graph.Model.HistoryManager.IsEditing, Is.False);
+            Assert.That(graph.View.EasingList!.IsOpen, Is.True);
+        });
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        HeadlessTestHelpers.Settle();
+        Assert.That(graph.View.EasingList!.IsOpen, Is.False);
+
+        Point At(double x, double y)
+            => curve.TranslatePoint(new Point(plot.X + (x * plot.Width), plot.Bottom - (y * plot.Height)), window)!.Value;
     }
 
     [AvaloniaTest]
