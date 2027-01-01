@@ -42,6 +42,71 @@
                 </Border>
 
                 <TextBlock Margin="0,16,0,0"
+                           Text="{x:Static lang:SettingsStrings.VideoDecoding}"
+                           Theme="{StaticResource BodyStrongTextBlockStyle}"
+                           local:SettingsSyncRow.ThisEnvironmentOnly="True" />
+
+                <Border Classes="options-group" local:SettingsSyncRow.ThisEnvironmentOnly="True">
+                    <ctrls:OptionsGroupPanel>
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.HardwareAcceleration}" IsVisible="{CompiledBinding Video.ShowsDecoding.Value, FallbackValue=False}">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ComboBox MinWidth="250"
+                                          ItemsSource="{CompiledBinding Video.Decoding.Accelerations}"
+                                          SelectedIndex="{CompiledBinding Video.Decoding.Acceleration.Value}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:Strings.ThreadCount_Description}"
+                                                  Header="{x:Static lang:Strings.ThreadCount}"
+                                                  IsVisible="{CompiledBinding Video.ShowsDecoding.Value, FallbackValue=False}">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ComboBox MinWidth="250"
+                                          IsEditable="True"
+                                          ItemsSource="{CompiledBinding Video.Decoding.ThreadCounts}"
+                                          LostFocus="OnThreadCountLostFocus"
+                                          Tag="{CompiledBinding Video.Decoding}"
+                                          Text="{CompiledBinding Video.Decoding.ThreadCount.Value}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.DecoderPriority}"
+                                                  Navigates="True"
+                                                  NavigationCommand="{CompiledBinding NavigateToDecoderPriority}" />
+                    </ctrls:OptionsGroupPanel>
+                </Border>
+
+                <TextBlock Margin="0,16,0,0"
+                           IsVisible="{CompiledBinding Video.ShowsEncoding.Value, FallbackValue=False}"
+                           Text="{x:Static lang:SettingsStrings.VideoEncoding}"
+                           Theme="{StaticResource BodyStrongTextBlockStyle}"
+                           local:SettingsSyncRow.ThisEnvironmentOnly="True" />
+
+                <Border Classes="options-group" IsVisible="{CompiledBinding Video.ShowsEncoding.Value, FallbackValue=False}" local:SettingsSyncRow.ThisEnvironmentOnly="True">
+                    <ctrls:OptionsGroupPanel>
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.HardwareAcceleration}" IsVisible="{CompiledBinding Video.ShowsEncoding.Value, FallbackValue=False}">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ComboBox MinWidth="250"
+                                          ItemsSource="{CompiledBinding Video.Encoding.Accelerations}"
+                                          SelectedIndex="{CompiledBinding Video.Encoding.Acceleration.Value}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:Strings.ThreadCount_Description}"
+                                                  Header="{x:Static lang:Strings.ThreadCount}"
+                                                  IsVisible="{CompiledBinding Video.ShowsEncoding.Value, FallbackValue=False}">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ComboBox MinWidth="250"
+                                          IsEditable="True"
+                                          ItemsSource="{CompiledBinding Video.Encoding.ThreadCounts}"
+                                          LostFocus="OnThreadCountLostFocus"
+                                          Tag="{CompiledBinding Video.Encoding}"
+                                          Text="{CompiledBinding Video.Encoding.ThreadCount.Value}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+                    </ctrls:OptionsGroupPanel>
+                </Border>
+
+                <TextBlock Margin="0,16,0,0"
                            Text="{x:Static lang:Strings.FrameCache}"
                            Theme="{StaticResource BodyStrongTextBlockStyle}" />
 

@@ -452,6 +452,12 @@
     <value>选择用于渲染的 GPU。更改将在重新启动后生效。</value>
     <comment />
   </data>
+  <data name="VideoDecoding" xml:space="preserve">
+    <value>视频解码</value>
+  </data>
+  <data name="VideoEncoding" xml:space="preserve">
+    <value>视频编码</value>
+  </data>
   <data name="SelectedGpu_Auto" xml:space="preserve">
     <value>自动</value>
     <comment />

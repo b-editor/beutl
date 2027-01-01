@@ -43,18 +43,6 @@
   <data name="DecodingName" xml:space="preserve">
     <value>Media Foundation 디코딩</value>
   </data>
-  <data name="SeekThresholdInVideoStream" xml:space="preserve">
-    <value>비디오 스트림의 탐색 임계값</value>
-  </data>
-  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
-    <value>이 프레임 수보다 더 멀리 있는 프레임을 읽으면 탐색이 수행됩니다.</value>
-  </data>
-  <data name="MaxVideoBufferSize" xml:space="preserve">
-    <value>캐시할 프레임 수</value>
-  </data>
-  <data name="Cache" xml:space="preserve">
-    <value>캐시</value>
-  </data>
   <data name="EncodingName" xml:space="preserve">
     <value>Media Foundation 인코딩</value>
   </data>

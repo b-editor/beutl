@@ -43,18 +43,6 @@
   <data name="DecodingName" xml:space="preserve">
     <value>Décodage Media Foundation</value>
   </data>
-  <data name="SeekThresholdInVideoStream" xml:space="preserve">
-    <value>Seuil de recherche dans le flux vidéo</value>
-  </data>
-  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
-    <value>Si des images situées à plus de ce nombre d'images sont lues, une recherche est effectuée.</value>
-  </data>
-  <data name="MaxVideoBufferSize" xml:space="preserve">
-    <value>Nombre d'images à mettre en cache</value>
-  </data>
-  <data name="Cache" xml:space="preserve">
-    <value>Cache</value>
-  </data>
   <data name="EncodingName" xml:space="preserve">
     <value>Encodage Media Foundation</value>
   </data>

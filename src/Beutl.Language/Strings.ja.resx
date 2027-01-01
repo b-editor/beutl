@@ -5295,7 +5295,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>スレッド数</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>動画や音声1つごとに使うCPUスレッド数の上限です。-1にすると自動で決まります。</value>
+    <value>動画や音声1つごとに使うCPUスレッド数の上限です。</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>ハードウェアアクセラレーション</value>

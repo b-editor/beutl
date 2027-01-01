@@ -43,18 +43,6 @@
   <data name="DecodingName" xml:space="preserve">
     <value>Giải mã Media Foundation</value>
   </data>
-  <data name="SeekThresholdInVideoStream" xml:space="preserve">
-    <value>Ngưỡng tua trong luồng video</value>
-  </data>
-  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
-    <value>Nếu phải đọc các khung hình xa hơn số khung hình này thì sẽ thực hiện tua.</value>
-  </data>
-  <data name="MaxVideoBufferSize" xml:space="preserve">
-    <value>Số khung hình lưu đệm</value>
-  </data>
-  <data name="Cache" xml:space="preserve">
-    <value>Bộ nhớ đệm</value>
-  </data>
   <data name="EncodingName" xml:space="preserve">
     <value>Mã hóa Media Foundation</value>
   </data>

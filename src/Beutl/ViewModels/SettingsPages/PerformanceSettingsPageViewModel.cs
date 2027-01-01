@@ -1,18 +1,38 @@
 ﻿using Beutl.Configuration;
+using Beutl.Controls.Navigation;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Graphics.Backend;
+using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
 using Beutl.Services;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.SettingsPages;
 
-public sealed class PerformanceSettingsPageViewModel : IDisposable
+public sealed class PerformanceSettingsPageViewModel : PageContext, IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
 
-    public PerformanceSettingsPageViewModel(GlobalConfiguration configuration, INotificationService? notifications = null)
+    private readonly GlobalConfiguration _configuration;
+    private readonly DecoderRegistry? _decoders;
+    private DecoderPriorityPageViewModel? _decoderPriority;
+
+    // video and decoders are null for another environment's settings, as both are about this PC.
+    public PerformanceSettingsPageViewModel(
+        GlobalConfiguration configuration, INotificationService? notifications = null,
+        VideoSettingsViewModel? video = null, DecoderRegistry? decoders = null)
     {
+        _configuration = configuration;
+        _decoders = decoders;
+        Video = video?.DisposeWith(_disposables);
+        NavigateToDecoderPriority = new AsyncReactiveCommand()
+            .WithSubscribe(async () =>
+            {
+                INavigationProvider nav = await GetNavigation();
+                await nav.NavigateAsync(x => x is not null, () => DecoderPriority);
+            })
+            .DisposeWith(_disposables);
+
         GivenCloudFiles = new GivenCloudFilesViewModel(notifications).DisposeWith(_disposables);
         EditorConfig editorConfig = configuration.EditorConfig;
         ProxyStoreConfig proxyStore = configuration.ProxyStoreConfig;
@@ -77,6 +97,12 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
         }).DisposeWith(_disposables);
     }
 
+    public VideoSettingsViewModel? Video { get; }
+
+    public DecoderPriorityPageViewModel DecoderPriority => _decoderPriority ??= new(_configuration.ExtensionConfig, _decoders!);
+
+    public AsyncReactiveCommand NavigateToDecoderPriority { get; }
+
     public ReactiveProperty<bool> RendersSkippedParts { get; }
 
     public ReactiveProperty<bool> IsFrameCacheEnabled { get; }
@@ -107,7 +133,11 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
 
     public GivenCloudFilesViewModel GivenCloudFiles { get; }
 
-    public void Dispose() => _disposables.Dispose();
+    public void Dispose()
+    {
+        _decoderPriority?.Dispose();
+        _disposables.Dispose();
+    }
 }
 
 public record GpuItem(string? Name, string DisplayName);

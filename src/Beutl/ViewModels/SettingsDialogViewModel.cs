@@ -5,6 +5,7 @@ using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Editor.VersionControl;
+using Beutl.Media.Decoding;
 using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Services.ExportNotifications;
@@ -227,7 +228,10 @@ public sealed class SettingsDialogViewModel : IDisposable
                 thisPC ? owner._notifications : null,
                 thisPC ? owner._services.GetService<ExportNotifier>() : null));
             Preview = Page(() => new PreviewSettingsPageViewModel(configuration.EditorConfig) { ShowsReportedDisplay = thisPC });
-            Performance = Page(() => new PerformanceSettingsPageViewModel(configuration, thisPC ? owner._notifications : null));
+            Performance = Page(() => new PerformanceSettingsPageViewModel(
+                configuration, thisPC ? owner._notifications : null,
+                thisPC ? new VideoSettingsViewModel(owner._extensionProvider, owner._services.GetService<RuntimeComponentManager>()) : null,
+                thisPC ? owner._services.GetRequiredService<DecoderRegistry>() : null));
             VersionControl = Page(() => new VersionControlSettingsPageViewModel(configuration.VersionControlConfig));
             Terminal = Page(() => new TerminalSettingsPageViewModel(configuration.TerminalConfig));
             AiAgent = Page(() => new AiAgentSettingsPageViewModel(

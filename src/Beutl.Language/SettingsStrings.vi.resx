@@ -380,6 +380,12 @@
   <data name="SelectedGpu_Description" xml:space="preserve">
     <value>Chọn GPU dùng để kết xuất. Thay đổi có hiệu lực sau khi khởi động lại.</value>
   </data>
+  <data name="VideoDecoding" xml:space="preserve">
+    <value>Giải mã video</value>
+  </data>
+  <data name="VideoEncoding" xml:space="preserve">
+    <value>Mã hóa video</value>
+  </data>
   <data name="SelectedGpu_Auto" xml:space="preserve">
     <value>Tự động</value>
   </data>

@@ -5300,7 +5300,7 @@ cuando el registro del historial está activado.</value>
     <value>Hilos</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>El máximo de hilos de la CPU que usa cada vídeo o sonido. Con -1, el número se elige automáticamente.</value>
+    <value>El máximo de hilos de la CPU que usa cada vídeo o sonido.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Aceleración por hardware</value>

@@ -27,7 +27,7 @@ internal sealed record SettingsSearchItem(SettingsSearchResult Page, SettingsSea
     public bool IsPage => Row is null;
 
     public bool IsSameAs(SettingsSearchItem? other)
-        => other is not null && Equals(Page.Key, other.Page.Key) && Row?.Title == other.Row?.Title;
+        => other is not null && Equals(Page.Key, other.Page.Key) && Row?.Title == other.Row?.Title && Section == other.Section;
 }
 
 // The search box above the pages of the pane. While something is typed in it, the results take the place of the pages:
@@ -161,7 +161,7 @@ public sealed partial class SettingsDialog
         if (item.Row is { Opens: null } row)
         {
             // Once the page has its rows, and they their places.
-            Dispatcher.UIThread.Post(() => Reveal(row.Title), DispatcherPriority.Loaded);
+            Dispatcher.UIThread.Post(() => Reveal(row.Title, row.Section), DispatcherPriority.Loaded);
         }
     }
 
@@ -178,11 +178,13 @@ public sealed partial class SettingsDialog
         frame.Navigate(pageType, context, SharedNavigationTransitionInfo.Instance);
     }
 
-    // Scrolls the page to the row with the title and lights the row up. One that opens is opened.
-    private void Reveal(string title)
+    // Scrolls the page to the row with the title in the section and lights the row up. One that opens is opened.
+    private void Reveal(string title, string? section)
     {
         OptionsDisplayItem? row = (frame.Content as Control)?.GetVisualDescendants().OfType<OptionsDisplayItem>()
-            .FirstOrDefault(row => row.IsEffectivelyVisible && FindTitle(row) == title);
+            .Where(row => row.IsEffectivelyVisible && FindTitle(row) == title)
+            .OrderByDescending(row => FindSection(row) == section)
+            .FirstOrDefault();
         if (row is null)
             return;
 
@@ -195,6 +197,14 @@ public sealed partial class SettingsDialog
     // The title of a row: its header, or the first line of one with more lines.
     internal static string? FindTitle(OptionsDisplayItem row)
         => row.Header as string ?? (row.Header as Panel)?.Children.OfType<TextBlock>().FirstOrDefault()?.Text;
+
+    // The title above the group that a row is in, or null for a group without one.
+    private static string? FindSection(OptionsDisplayItem row)
+        => row.GetVisualAncestors().OfType<Border>().LastOrDefault(border => border.Classes.Contains("options-group")) is { Parent: Panel panel } group
+           && panel.Children.IndexOf(group) is > 0 and var index
+           && panel.Children[index - 1] is TextBlock title
+            ? title.Text
+            : null;
 
     protected override void OnKeyDown(KeyEventArgs e)
     {

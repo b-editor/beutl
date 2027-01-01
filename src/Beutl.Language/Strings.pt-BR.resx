@@ -5299,7 +5299,7 @@ quando o registro do histórico está ativado.</value>
     <value>Threads</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>O máximo de threads da CPU usados por cada vídeo ou som. Com -1, o número é escolhido automaticamente.</value>
+    <value>O máximo de threads da CPU usados por cada vídeo ou som.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Aceleração de hardware</value>

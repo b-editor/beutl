@@ -22,7 +22,7 @@
 
     <Grid Margin="18" RowDefinitions="Auto,*">
         <StackPanel Margin="10,8" Classes="simple-breadcrumb-bar">
-            <Button Command="{Binding NavigateParent}" Content="{x:Static lang:Strings.Extensions}" />
+            <Button Command="{Binding NavigateParent}" Content="{x:Static lang:SettingsStrings.Performance}" />
 
             <Separator />
 

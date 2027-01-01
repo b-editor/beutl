@@ -5299,7 +5299,7 @@ khi bật ghi lịch sử.</value>
     <value>Số luồng</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>Số luồng CPU tối đa mà mỗi video hoặc âm thanh sử dụng. Với -1, số này được chọn tự động.</value>
+    <value>Số luồng CPU tối đa mà mỗi video hoặc âm thanh sử dụng.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Tăng tốc phần cứng</value>

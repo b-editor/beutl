@@ -5299,7 +5299,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Thread</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>Il numero massimo di thread della CPU utilizzati da ogni video o suono. Con -1 viene scelto automaticamente.</value>
+    <value>Il numero massimo di thread della CPU utilizzati da ogni video o suono.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Accelerazione hardware</value>

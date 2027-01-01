@@ -276,7 +276,6 @@ public class SettingsGroupTests
             var frame = dialog.FindControl<FAFrame>("frame")!;
             foreach ((Type type, object context) in new (Type, object)[]
             {
-                (typeof(ExtensionsSettingsPage), model.ExtensionsPage),
                 (typeof(KeyMapSettingsPage), model.KeyMap),
                 (typeof(AiAgentSettingsPage), model.AiAgent),
                 (typeof(InformationPage), model.Information)

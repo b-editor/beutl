@@ -46,7 +46,7 @@ public sealed class DecoderPriorityPageViewModel : BasePageViewModel
         NavigateParent.Subscribe(async () =>
         {
             INavigationProvider nav = await GetNavigation();
-            await nav.NavigateAsync<ExtensionsSettingsPageViewModel>();
+            await nav.NavigateAsync<PerformanceSettingsPageViewModel>();
         });
     }
 

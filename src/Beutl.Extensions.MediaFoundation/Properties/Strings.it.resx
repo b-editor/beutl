@@ -43,18 +43,6 @@
   <data name="DecodingName" xml:space="preserve">
     <value>Decodifica Media Foundation</value>
   </data>
-  <data name="SeekThresholdInVideoStream" xml:space="preserve">
-    <value>Soglia di ricerca nel flusso video</value>
-  </data>
-  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
-    <value>Se vengono letti fotogrammi oltre questo numero, viene eseguita una ricerca.</value>
-  </data>
-  <data name="MaxVideoBufferSize" xml:space="preserve">
-    <value>Numero di fotogrammi da memorizzare nella cache</value>
-  </data>
-  <data name="Cache" xml:space="preserve">
-    <value>Cache</value>
-  </data>
   <data name="EncodingName" xml:space="preserve">
     <value>Codifica Media Foundation</value>
   </data>

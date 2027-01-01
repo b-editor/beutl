@@ -43,18 +43,6 @@
   <data name="DecodingName" xml:space="preserve">
     <value>Decodificación de Media Foundation</value>
   </data>
-  <data name="SeekThresholdInVideoStream" xml:space="preserve">
-    <value>Umbral de búsqueda en el flujo de video</value>
-  </data>
-  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
-    <value>Si se leen fotogramas más allá de este número, se realiza una búsqueda.</value>
-  </data>
-  <data name="MaxVideoBufferSize" xml:space="preserve">
-    <value>Número de fotogramas a almacenar en caché</value>
-  </data>
-  <data name="Cache" xml:space="preserve">
-    <value>Caché</value>
-  </data>
   <data name="EncodingName" xml:space="preserve">
     <value>Codificación de Media Foundation</value>
   </data>

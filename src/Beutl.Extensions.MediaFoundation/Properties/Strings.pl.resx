@@ -43,18 +43,6 @@
   <data name="DecodingName" xml:space="preserve">
     <value>Dekodowanie Media Foundation</value>
   </data>
-  <data name="SeekThresholdInVideoStream" xml:space="preserve">
-    <value>Próg przeszukiwania w strumieniu wideo</value>
-  </data>
-  <data name="SeekThresholdInVideoStream_Description" xml:space="preserve">
-    <value>Jeśli odczytywane są klatki dalsze niż ta liczba klatek, wykonywane jest przeszukiwanie.</value>
-  </data>
-  <data name="MaxVideoBufferSize" xml:space="preserve">
-    <value>Liczba klatek w pamięci podręcznej</value>
-  </data>
-  <data name="Cache" xml:space="preserve">
-    <value>Pamięć podręczna</value>
-  </data>
   <data name="EncodingName" xml:space="preserve">
     <value>Kodowanie Media Foundation</value>
   </data>

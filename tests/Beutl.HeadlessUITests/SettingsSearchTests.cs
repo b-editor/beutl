@@ -364,8 +364,8 @@ public sealed class SettingsSearchTests
 
         host.Frame.GoBack();
         HeadlessTestHelpers.Render(3);
-        Assert.That(host.Frame.Content, Is.TypeOf<ExtensionsSettingsPage>());
-        Assert.That(host.Selected, Is.EqualTo(Strings.Extensions));
+        Assert.That(host.Frame.Content, Is.TypeOf<PerformanceSettingsPage>());
+        Assert.That(host.Selected, Is.EqualTo(SettingsStrings.Performance));
     }
 
     // A pane with nothing but icons has a button for the box. A click on a result closes it, which leaves no room for

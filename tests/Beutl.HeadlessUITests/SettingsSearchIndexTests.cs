@@ -48,8 +48,8 @@ public sealed class SettingsSearchIndexTests
             foreach (UserControl section in page.GetVisualDescendants().OfType<UserControl>().ToArray())
                 section.IsVisible = true;
             HeadlessTestHelpers.Render(3);
-            Dictionary<string, SettingsSearchRow> index = SettingsSearchIndex.Read().Single(item => item.Context == contextType)
-                .Rows.ToDictionary(row => row.Title);
+            Dictionary<(string?, string), SettingsSearchRow> index = SettingsSearchIndex.Read().Single(item => item.Context == contextType)
+                .Rows.ToDictionary(row => (row.Section, row.Title));
             // Without those of lists, whose names are not known before the page is there, and those inside another row.
             OptionsDisplayItem[] rows = [.. page.GetVisualDescendants().OfType<OptionsDisplayItem>()
                 .Where(row => row.IsEffectivelyVisible && row.FindAncestorOfType<ItemsControl>() is null
@@ -75,7 +75,7 @@ public sealed class SettingsSearchIndexTests
                     if (visual is not OptionsDisplayItem row || !rows.Contains(row))
                         continue;
 
-                    SettingsSearchRow found = index[SettingsDialog.FindTitle(row)!];
+                    SettingsSearchRow found = index[(sectionTitle, SettingsDialog.FindTitle(row)!)];
                     Assert.That(found.Section, Is.EqualTo(sectionTitle), $"The section of {found.Title}");
                     Assert.That(found.ThisEnvironmentOnly, Is.EqualTo(hasSyncedSettings && SettingsSyncRow.GetKeys(row) is null),
                         $"Whether {found.Title} is about this environment only");

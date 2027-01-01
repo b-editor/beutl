@@ -5299,7 +5299,7 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Wątki</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>Największa liczba wątków procesora używanych przez każde wideo lub dźwięk. Przy -1 jest wybierana automatycznie.</value>
+    <value>Największa liczba wątków procesora używanych przez każde wideo lub dźwięk.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Akceleracja sprzętowa</value>
