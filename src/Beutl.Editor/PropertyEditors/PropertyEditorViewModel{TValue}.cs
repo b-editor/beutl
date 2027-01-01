@@ -672,6 +672,22 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         }
     }
 
+    private protected override ExpressionConversion? PrepareConversion()
+        => PropertyAdapter.GetEngineProperty() is AnimatableProperty<TValue> property
+            ? PrepareConversion([property], animations => ReplaceExpression(animations[0]))
+            : null;
+
+    internal void ReplaceExpression(KeyFrameAnimation<TValue> animation)
+    {
+        if (PropertyAdapter is not IAnimatablePropertyAdapter<TValue> animatable
+            || PropertyAdapter is not IExpressionPropertyAdapter<TValue> expressionProperty) return;
+
+        animatable.Animation = animation;
+        expressionProperty.Expression = null;
+        CompleteElementRepair();
+        Commit();
+    }
+
     public override string? GetExpressionString()
     {
         if (PropertyAdapter is IExpressionPropertyAdapter<TValue> expressionProperty)

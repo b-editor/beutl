@@ -7,6 +7,7 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Api.Services;
 using Beutl.Editor.Services;
+using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Logging;
@@ -879,6 +880,67 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     public virtual void RemoveExpression()
     {
+    }
+
+    // Whether keyframes can take the place of the row's expression.
+    internal bool CanConvertExpression
+        => SupportsTextExpression && EngineProperties is { Count: > 0 } properties && properties.All(ExpressionKeyFrames.CanMake);
+
+    // Puts keyframes that move the value as the expression does in its place, over the time that the element lasts. False, with
+    // everything as it was, when the expression makes no value at some time of it. Several elements make their own each.
+    internal bool ConvertExpressionToKeyFrames([NotNullWhen(false)] out string? error)
+    {
+        (bool Converted, string? Error) shown = (false, null);
+        if (!Mirrors((editor, _) =>
+            {
+                bool converted = editor.ConvertExpressionToKeyFrames(out string? failure);
+                if (ReferenceEquals(editor, this)) shown = (converted, failure);
+            }))
+        {
+            shown.Converted = PrepareConversion() is { } conversion && Convert(conversion, out shown.Error);
+        }
+
+        error = shown.Converted ? null : shown.Error ?? MessageStrings.OperationFailed;
+        return shown.Converted;
+    }
+
+    // As ConvertExpressionToKeyFrames, apart from the window's thread where it takes long. Gives why it failed, or null.
+    internal async Task<string?> ConvertExpressionToKeyFramesAsync()
+    {
+        if (EditsSeveralElements || PrepareConversion() is not { IsLong: true } conversion)
+            return ConvertExpressionToKeyFrames(out string? failure) ? null : failure;
+
+        string? error = null;
+        bool made = await Task.Run(() => conversion.Make(out error));
+        if (IsDisposed) return null;
+        if (!made) return error ?? MessageStrings.OperationFailed;
+
+        conversion.Apply();
+        return null;
+    }
+
+    private static bool Convert(ExpressionConversion conversion, out string? error)
+    {
+        if (!conversion.Make(out error)) return false;
+
+        conversion.Apply();
+        return true;
+    }
+
+    // Null while the row has no expression that keyframes can take the place of, or cannot be edited.
+    private protected virtual ExpressionConversion? PrepareConversion() => null;
+
+    private protected ExpressionConversion? PrepareConversion<T>(
+        AnimatableProperty<T>[] properties, Action<KeyFrameAnimation<T>[]> replace)
+    {
+        if (!IsElementEditable || !CanConvertExpression || properties.Length != EngineProperties.Count) return null;
+
+        // The value of a scene's input is seen for as long as the scene.
+        Rational frameRate = EditingScene.GetFrameRate();
+        TimeRange range = _element?.Range ?? new TimeRange(MediaTime.Zero, _scene?.Duration.Value ?? MediaTime.Zero);
+        return new ExpressionConversion<T>(
+            properties, ExpressionKeyFrames.FindPlayedRange(properties[0], _element, range, frameRate), frameRate, AnimationOwner,
+            replace);
     }
 
     public virtual string? GetExpressionString()

@@ -671,6 +671,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>Bucle…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>Convertir bucle en fotogramas clave</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>Bucle de {0}</value>
   </data>
@@ -1114,6 +1117,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>Editar expresión…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>Convertir expresión en fotogramas clave</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>Eliminar expresión</value>

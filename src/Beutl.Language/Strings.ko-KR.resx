@@ -671,6 +671,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>반복…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>반복을 키프레임으로 변환</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>{0} 반복</value>
   </data>
@@ -1114,6 +1117,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>식 편집…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>식을 키프레임으로 변환</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>식 삭제</value>

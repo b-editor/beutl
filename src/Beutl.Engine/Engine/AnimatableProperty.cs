@@ -179,6 +179,29 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
         return value;
     }
 
+    // What the expression makes at each of times, or null and why it makes nothing at one of them. It runs apart from the state
+    // that a frame rendered meanwhile leaves its own failure in.
+    internal T[]? EvaluateExpression(IReadOnlyList<MediaTime> times, out string? error)
+    {
+        error = null;
+        if (Expression is not { } expression) return null;
+
+        var state = new ExpressionEvaluationState<T>(expression);
+        PropertyLookup? lookup = null;
+        var values = new T[times.Count];
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (!state.TryEvaluate(this, new EvaluationContext(times[i]), _owner, _name, ref lookup,
+                    static (property, result) => property.ValidateAndCoerce(result), out values[i]))
+            {
+                error = state.Error;
+                return null;
+            }
+        }
+
+        return values;
+    }
+
     public void SetAttributes(string name, Attribute[] attributes)
     {
         _name = name;

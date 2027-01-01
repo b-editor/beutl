@@ -349,6 +349,23 @@ public static class ComponentAnimations
         return FindRise(from, to);
     }
 
+    // As FindRise, for the values that keyframes of property would have. A separated component holds numbers alone, which are
+    // blended as that component of the whole value is.
+    internal static double[]? FindRise(IProperty property, object from, object to)
+    {
+        if (property.GetOwnerObject() is IComponentAnimation separated
+            && s_blended.TryGetValue(separated.ValueType, out Func<object, int, double>? blend))
+        {
+            for (int i = 0; i < separated.Components.Count; i++)
+            {
+                if (ReferenceEquals(separated.Components[i], property))
+                    return [blend(to, i) - blend(from, i)];
+            }
+        }
+
+        return FindRise(from, to);
+    }
+
     // The value component takes from a whole value of the property it is a separated component of, as separating the
     // property splits its value; null when it is no such component.
     internal static object? GetComponentValue(IProperty component, object? value)

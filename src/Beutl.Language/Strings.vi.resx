@@ -701,6 +701,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>Lặp…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>Chuyển vòng lặp thành khung hình chính</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>Lặp {0}</value>
   </data>
@@ -1258,6 +1261,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>Sửa biểu thức…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>Chuyển biểu thức thành khung hình chính</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>Xóa biểu thức</value>
