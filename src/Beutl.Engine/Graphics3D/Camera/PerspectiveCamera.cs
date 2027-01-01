@@ -65,11 +65,13 @@ public partial class PerspectiveCamera : Camera3D
 
     [Display(Name = nameof(GraphicsStrings.Bokeh_Rotation), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.PerspectiveCamera_DepthOfField))]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> BokehRotation { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.Bokeh_Highlight), Description = nameof(GraphicsStrings.Bokeh_Highlight_Description),
         ResourceType = typeof(GraphicsStrings), GroupName = nameof(GraphicsStrings.PerspectiveCamera_DepthOfField))]
     [Range(0f, float.MaxValue)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> BokehHighlight { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.Bokeh_Quality), Description = nameof(GraphicsStrings.Bokeh_Quality_Description),

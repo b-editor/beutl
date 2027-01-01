@@ -399,13 +399,13 @@
     <value>亮度键</value>
   </data>
   <data name="LumaKey_Lower" xml:space="preserve">
-    <value>下限 (%)</value>
+    <value>下限</value>
   </data>
   <data name="LumaKey_Upper" xml:space="preserve">
-    <value>上限 (%)</value>
+    <value>上限</value>
   </data>
   <data name="LumaKey_Softness" xml:space="preserve">
-    <value>边界柔和度 (%)</value>
+    <value>边界柔和度</value>
   </data>
   <data name="Clipping" xml:space="preserve">
     <value>裁剪</value>
@@ -573,7 +573,7 @@
     <value>延迟动画</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>延迟</value>
+    <value>延迟 (ms)</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>滤镜效果</value>
@@ -2958,7 +2958,7 @@
     <value>阈值</value>
   </data>
   <data name="Bloom_SoftKnee" xml:space="preserve">
-    <value>柔和度 (%)</value>
+    <value>柔和度</value>
   </data>
   <data name="Bloom_SoftKnee_Description" xml:space="preserve">
     <value>平滑亮度阈值附近的过渡。0%保持硬边界；100%使亮度从零到阈值的两倍逐渐过渡。</value>
@@ -3042,7 +3042,7 @@
     <value>波长</value>
   </data>
   <data name="WaveRefraction_Phase" xml:space="preserve">
-    <value>相位（度）</value>
+    <value>相位</value>
   </data>
   <data name="LightRays" xml:space="preserve">
     <value>光线</value>
@@ -3051,13 +3051,13 @@
     <value>相对于完整输入图像的中心，也可以放置在图像外。</value>
   </data>
   <data name="LightRays_Length" xml:space="preserve">
-    <value>长度 (%)</value>
+    <value>长度</value>
   </data>
   <data name="LightRays_Length_Description" xml:space="preserve">
     <value>相对于到中心距离的向外延伸比例。100%使距离加倍，0禁用光线。</value>
   </data>
   <data name="LightRays_Decay" xml:space="preserve">
-    <value>衰减 (%)</value>
+    <value>衰减</value>
   </data>
   <data name="LightRays_Decay_Description" xml:space="preserve">
     <value>沿每条光线减弱光强。0%保持均匀强度，值越高衰减越快。</value>
@@ -3078,7 +3078,7 @@
     <value>在多个明确的时间点计算当前对象的绘制、变换、不透明度和前置效果。后置效果在时间平均后，于父级坐标系中应用一次。</value>
   </data>
   <data name="MotionBlur_ShutterAngle" xml:space="preserve">
-    <value>快门角度 (°)</value>
+    <value>快门角度</value>
   </data>
   <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
     <value>相对于一帧的曝光时间：180°为半帧，360°为一帧，720°为两帧。最高支持3600°（10帧）。0°关闭时间采样。</value>
@@ -3096,7 +3096,7 @@
     <value>曝光区间内的采样数（1至64）。增加采样可减少残影间隙，但会增加渲染时间和内存使用量。1仅绘制当前时刻。</value>
   </data>
   <data name="MotionBlur_SourceMix" xml:space="preserve">
-    <value>原图混合比例 (%)</value>
+    <value>原图混合比例</value>
   </data>
   <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
     <value>混入当前时刻的原始图像：0%仅显示运动模糊，100%仅显示原图。静止内容的不透明度保持不变。</value>

@@ -23,11 +23,13 @@ public sealed partial class ReverbEffect : AudioEffect
     [Range(SizeMin, SizeMax)]
     [Display(Name = nameof(AudioStrings.ReverbEffect_Size), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Size { get; } = Property.CreateAnimatable(SizeDefault);
 
     [Range(DampingMin, DampingMax)]
     [Display(Name = nameof(AudioStrings.ReverbEffect_Damping), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Damping { get; } = Property.CreateAnimatable(DampingDefault);
 
     [Range(PreDelayMin, PreDelayMax)]
@@ -38,6 +40,7 @@ public sealed partial class ReverbEffect : AudioEffect
     [Range(MixMin, MixMax)]
     [Display(Name = nameof(AudioStrings.ReverbEffect_Mix), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Mix { get; } = Property.CreateAnimatable(MixDefault);
 
     public override AudioNode CreateNode(AudioContext context, AudioNode inputNode)

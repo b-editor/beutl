@@ -23,16 +23,19 @@ public sealed partial class DelayEffect : AudioEffect
     [Range(FeedbackMin, FeedbackMax)]
     [Display(Name = nameof(AudioStrings.DelayEffect_Feedback), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Feedback { get; } = Property.CreateAnimatable(FeedbackDefault);
 
     [Range(DryMixMin, DryMixMax)]
     [Display(Name = nameof(AudioStrings.DelayEffect_DryMix), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> DryMix { get; } = Property.CreateAnimatable(DryMixDefault);
 
     [Range(WetMixMin, WetMixMax)]
     [Display(Name = nameof(AudioStrings.DelayEffect_WetMix), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> WetMix { get; } = Property.CreateAnimatable(WetMixDefault);
 
     public override AudioNode CreateNode(AudioContext context, AudioNode inputNode)

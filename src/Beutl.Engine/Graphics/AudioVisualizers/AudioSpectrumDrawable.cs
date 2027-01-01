@@ -49,6 +49,7 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
 
     [Display(Name = nameof(GraphicsStrings.AudioVisualizer_Smoothing), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 99f)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Smoothing { get; } = Property.CreateAnimatable(85f);
 
     public new partial class Resource

@@ -15,6 +15,7 @@ public sealed partial class Brightness : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.Amount), ResourceType = typeof(GraphicsStrings))]
     [Range(0, float.MaxValue)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Amount { get; } = Property.CreateAnimatable(100f);
 
     public new partial class Resource

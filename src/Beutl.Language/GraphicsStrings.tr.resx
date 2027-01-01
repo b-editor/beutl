@@ -399,13 +399,13 @@
     <value>Luma key</value>
   </data>
   <data name="LumaKey_Lower" xml:space="preserve">
-    <value>Alt sınır (%)</value>
+    <value>Alt sınır</value>
   </data>
   <data name="LumaKey_Upper" xml:space="preserve">
-    <value>Üst sınır (%)</value>
+    <value>Üst sınır</value>
   </data>
   <data name="LumaKey_Softness" xml:space="preserve">
-    <value>Yumuşaklık (%)</value>
+    <value>Yumuşaklık</value>
   </data>
   <data name="Clipping" xml:space="preserve">
     <value>Kırpma</value>
@@ -573,7 +573,7 @@
     <value>Gecikmeli animasyon</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Gecikme</value>
+    <value>Gecikme (ms)</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Filtre efekti</value>
@@ -2958,7 +2958,7 @@
     <value>Eşik</value>
   </data>
   <data name="Bloom_SoftKnee" xml:space="preserve">
-    <value>Yumuşaklık (%)</value>
+    <value>Yumuşaklık</value>
   </data>
   <data name="Bloom_SoftKnee_Description" xml:space="preserve">
     <value>Parlaklık eşiğini yumuşatır. %0 sert bir kesim bırakır; %100 geçişi sıfırdan eşiğin iki katına yayar.</value>
@@ -3042,7 +3042,7 @@
     <value>Dalga boyu</value>
   </data>
   <data name="WaveRefraction_Phase" xml:space="preserve">
-    <value>Faz (derece)</value>
+    <value>Faz</value>
   </data>
   <data name="LightRays" xml:space="preserve">
     <value>Işık huzmeleri</value>
@@ -3051,13 +3051,13 @@
     <value>Girdi görüntüsünün tamamına göredir. Merkez, görüntünün dışına da yerleştirilebilir.</value>
   </data>
   <data name="LightRays_Length" xml:space="preserve">
-    <value>Uzunluk (%)</value>
+    <value>Uzunluk</value>
   </data>
   <data name="LightRays_Length_Description" xml:space="preserve">
     <value>Merkezden olan uzaklığa göre dışa doğru uzantı. %100 bu uzaklığı ikiye katlar; 0 huzmeleri devre dışı bırakır.</value>
   </data>
   <data name="LightRays_Decay" xml:space="preserve">
-    <value>Sönme (%)</value>
+    <value>Sönme</value>
   </data>
   <data name="LightRays_Decay_Description" xml:space="preserve">
     <value>Işığı her huzme boyunca soldurur. %0 eşit gücü korur; yüksek değerler daha hızlı soldurur.</value>
@@ -3078,7 +3078,7 @@
     <value>Bu çizilebilir nesneyi, dönüşümlerini, opaklığını ve önceki efektleri belirli zamanlarda örnekler. Sonraki efektler ortalamaya üst koordinatlarda bir kez uygulanır.</value>
   </data>
   <data name="MotionBlur_ShutterAngle" xml:space="preserve">
-    <value>Deklanşör açısı (°)</value>
+    <value>Deklanşör açısı</value>
   </data>
   <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
     <value>Bir kareye göre pozlama: 180° yarım kare, 360° bir kare, 720° iki karedir. 3600°'ye (10 kare) kadar destekler. 0° zamansal örneklemeyi devre dışı bırakır.</value>
@@ -3096,7 +3096,7 @@
     <value>Pozlama boyunca 1–64 örnek. Daha fazla örnek boşlukları azaltır ancak işleme süresini ve bellek kullanımını artırır. 1 yalnızca geçerli zamanı çizer.</value>
   </data>
   <data name="MotionBlur_SourceMix" xml:space="preserve">
-    <value>Kaynak karışımı (%)</value>
+    <value>Kaynak karışımı</value>
   </data>
   <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
     <value>Geçerli zamandaki görüntüyü karıştırır: %0 yalnızca hareket bulanıklığı, %100 yalnızca özgün görüntüdür. Statik içerik opaklığını korur.</value>

@@ -121,7 +121,7 @@
     <value>新規作成…</value>
   </data>
   <data name="Cut" xml:space="preserve">
-    <value>カット</value>
+    <value>切り取り</value>
   </data>
   <data name="Delete" xml:space="preserve">
     <value>削除</value>
@@ -130,7 +130,7 @@
     <value>削除…</value>
   </data>
   <data name="DurationTime" xml:space="preserve">
-    <value>継続時間</value>
+    <value>長さ</value>
   </data>
   <data name="Easings" xml:space="preserve">
     <value>イージング</value>
@@ -568,7 +568,7 @@
     <value>スリップツール</value>
   </data>
   <data name="SlipTool_Description" xml:space="preserve">
-    <value>スリップツールを切り替えます。要素をドラッグして、要素を移動せずにソースメディアの表示位置をずらします。</value>
+    <value>スリップツールを切り替えます。要素をドラッグして、要素を移動せずに素材の表示位置をずらします。</value>
   </data>
   <data name="ExitSlipTool" xml:space="preserve">
     <value>スリップツールを終了</value>
@@ -799,13 +799,13 @@
     <value>一致するプロパティがありません</value>
   </data>
   <data name="PropertyPanel_ImportMedia" xml:space="preserve">
-    <value>メディアをインポート</value>
+    <value>素材をインポート</value>
   </data>
   <data name="PropertyPanel_AddText" xml:space="preserve">
     <value>テキストを追加</value>
   </data>
   <data name="PropertyPanel_FitDuration" xml:space="preserve">
-    <value>継続時間を最後の要素に合わせる</value>
+    <value>長さを最後の要素に合わせる</value>
   </data>
   <data name="FlipHorizontally" xml:space="preserve">
     <value>左右反転</value>
@@ -1219,7 +1219,7 @@
     <value>リップル編集</value>
   </data>
   <data name="RippleEdit_Description" xml:space="preserve">
-    <value>リップル編集を切り替えます。オンの間は、要素を削除・カットすると同じレイヤーの後ろの要素が動き、端をトリムするとその端の側の要素が動きます。</value>
+    <value>リップル編集を切り替えます。オンの間は、要素を削除または切り取ると同じレイヤーの後ろの要素が動き、端をトリムするとその端の側の要素が動きます。</value>
   </data>
   <data name="TimelineSnap_Description" xml:space="preserve">
     <value>スナップを切り替えます。ドラッグ中に Alt／Option を押している間はスナップしません。</value>
@@ -2047,7 +2047,7 @@
     <value>タイムコードが範囲外です。</value>
   </data>
   <data name="Paste_Description" xml:space="preserve">
-    <value>コピーしたデータをペーストします。</value>
+    <value>コピーしたデータを貼り付けます。</value>
   </data>
   <data name="PasteSettings" xml:space="preserve">
     <value>設定を貼り付け</value>
@@ -2083,7 +2083,7 @@
     <value>選択したアイテムをコピーします。</value>
   </data>
   <data name="Cut_Description" xml:space="preserve">
-    <value>選択したアイテムをカットします。</value>
+    <value>選択したアイテムを切り取ります。</value>
   </data>
   <data name="Duplicate_Description" xml:space="preserve">
     <value>選択したアイテムを複製します。</value>
@@ -2187,7 +2187,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>ゼブラ</value>
   </data>
   <data name="Threshold" xml:space="preserve">
-    <value>閾値</value>
+    <value>しきい値</value>
   </data>
   <data name="ZebraHighThreshold" xml:space="preserve">
     <value>上限</value>
@@ -2415,7 +2415,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>プロジェクトをインポート…</value>
   </data>
   <data name="ImportMedia" xml:space="preserve">
-    <value>メディアをインポート…</value>
+    <value>素材をインポート…</value>
   </data>
   <data name="ExportingProject" xml:space="preserve">
     <value>プロジェクトをエクスポート中...</value>
@@ -3060,7 +3060,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>履歴を統合しています…</value>
   </data>
   <data name="VersionControl_CombineHistoryDoneHosted" xml:space="preserve">
-    <value>履歴を統合しました。使用されなくなったメディアは、約 7 日後に Beutl Hosted Git から自動的に削除されます。</value>
+    <value>履歴を統合しました。使用されなくなった素材は、約 7 日後に Beutl Hosted Git から自動的に削除されます。</value>
   </data>
   <data name="VersionControl_CombineHistoryDoneRemote" xml:space="preserve">
     <value>履歴を統合しました。容量が解放されるかどうかはホスティングサービスによって異なります。GitHub では、強制プッシュによって Git LFS の容量は解放されません。</value>
@@ -3364,7 +3364,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>リモート操作をキャンセルしました。</value>
   </data>
   <data name="VersionControl_LfsQuotaNotice" xml:space="preserve">
-    <value>大きなメディアは Git LFS で保存されます。リモートホスティングでは、LFS のストレージ容量と帯域幅に上限が適用される場合があります。</value>
+    <value>大きな素材は Git LFS で保存されます。リモートホスティングでは、LFS のストレージ容量と帯域幅に上限が適用される場合があります。</value>
   </data>
   <data name="VersionControl_IgnoredProjectFilesNoticeFormat" xml:space="preserve">
     <value>リポジトリの除外設定により、次のプロジェクト内のファイルはバージョンに保存されません: {0}</value>
@@ -3397,7 +3397,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>このブランチは origin 以外のリモートを追跡しています。外部の Git ツールでプルするか、上流を origin に設定してください。</value>
   </data>
   <data name="VersionControl_LfsInstallFailedNotice" xml:space="preserve">
-    <value>このリポジトリで Git LFS を設定できなかったため、メディアは通常の Git ファイルとして保存されます。リポジトリの Git フックを確認してから、プロジェクトを開き直してください。</value>
+    <value>このリポジトリで Git LFS を設定できなかったため、素材は通常の Git ファイルとして保存されます。リポジトリの Git フックを確認してから、プロジェクトを開き直してください。</value>
   </data>
   <data name="VersionControl_RepositoryDirty" xml:space="preserve">
     <value>プルするにはリポジトリ全体をクリーンにする必要があります。プロジェクト外の変更をコミットまたはスタッシュしてから再試行してください。</value>
@@ -4134,7 +4134,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>点をクリックしてハンドルを追加／削除</value>
   </data>
   <data name="PathEditor_HandTool" xml:space="preserve">
-    <value>手のひら</value>
+    <value>ハンド</value>
   </data>
   <data name="PathEditor_HandTool_Description" xml:space="preserve">
     <value>ドラッグしてビューを移動</value>
@@ -4677,7 +4677,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>無音区間で自動分割…</value>
   </data>
   <data name="SilenceSplit_Threshold" xml:space="preserve">
-    <value>閾値（dB）</value>
+    <value>しきい値（dB）</value>
   </data>
   <data name="SilenceSplit_Minimum" xml:space="preserve">
     <value>最小無音時間（ms）</value>
@@ -4719,7 +4719,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>リンクした要素の中に、ロックされた要素があります。ロックを解除するか、リンクした要素への適用をオフにしてください。</value>
   </data>
   <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
-    <value>閾値は −120～0 dB、最小無音時間は正の値、保護時間は 0 以上で入力してください。</value>
+    <value>しきい値は −120～0 dB、最小無音時間は正の値、保護時間は 0 以上で入力してください。</value>
   </data>
   <data name="SilenceSplit_SelectAudio" xml:space="preserve">
     <value>音声要素を右クリックして「無音区間で自動分割」を選択してください。</value>

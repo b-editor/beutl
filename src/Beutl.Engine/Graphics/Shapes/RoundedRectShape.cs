@@ -29,6 +29,7 @@ public sealed partial class RoundedRectShape : Shape
 
     [Range(0, 100)]
     [Display(Name = nameof(GraphicsStrings.Smoothing), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Smoothing { get; } = Property.CreateAnimatable<float>();
 
     public partial class Resource

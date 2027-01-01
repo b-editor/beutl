@@ -14,7 +14,7 @@
   <data name="ShowDetails" xml:space="preserve"><value>詳細を表示</value></data>
   <data name="TypeNotFound" xml:space="preserve"><value>欠落した型</value></data>
   <data name="DeserializationFailed" xml:space="preserve"><value>読み込み失敗</value></data>
-  <data name="UnreadableElement" xml:space="preserve"><value>クリップファイルの読み込み失敗</value></data>
+  <data name="UnreadableElement" xml:space="preserve"><value>要素のファイルの読み込み失敗</value></data>
   <data name="LegacyNodeTree" xml:space="preserve"><value>Beutl 1.x のノードツリー</value></data>
   <data name="LegacyOperator" xml:space="preserve"><value>Beutl 1.x のオペレーター</value></data>
   <data name="UnknownMembers" xml:space="preserve"><value>不明なメンバー</value></data>
@@ -32,7 +32,7 @@
   <data name="Marker" xml:space="preserve"><value>マーカー</value></data>
   <data name="MarkerLocation" xml:space="preserve"><value>{0}（{1}）</value></data>
   <data name="KeyframeLocation" xml:space="preserve"><value>キーフレーム（{0}）</value></data>
-  <data name="ClipIssueSummary" xml:space="preserve"><value>このクリップには表示できないデータがあります&#10;{0}</value></data>
+  <data name="ClipIssueSummary" xml:space="preserve"><value>この要素には表示できないデータがあります&#10;{0}</value></data>
   <data name="IssueCount" xml:space="preserve"><value>{0}（{1} 件）</value></data>
   <data name="ScanFailed" xml:space="preserve"><value>表示できないデータを検出できませんでした。</value></data>
   <data name="LegacyContent" xml:space="preserve"><value>未移行の Beutl 1.x データ</value></data>

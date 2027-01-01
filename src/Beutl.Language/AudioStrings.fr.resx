@@ -48,13 +48,13 @@
     <value>Temps de retard (ms)</value>
   </data>
   <data name="DelayEffect_Feedback" xml:space="preserve">
-    <value>Réinjection (%)</value>
+    <value>Réinjection</value>
   </data>
   <data name="DelayEffect_DryMix" xml:space="preserve">
-    <value>Mixage direct (%)</value>
+    <value>Mixage direct</value>
   </data>
   <data name="DelayEffect_WetMix" xml:space="preserve">
-    <value>Mixage traité (%)</value>
+    <value>Mixage traité</value>
   </data>
   <data name="ReverbEffect" xml:space="preserve">
     <value>Réverbération</value>
@@ -63,16 +63,16 @@
     <value>Décroissance (s)</value>
   </data>
   <data name="ReverbEffect_Size" xml:space="preserve">
-    <value>Taille (%)</value>
+    <value>Taille</value>
   </data>
   <data name="ReverbEffect_Damping" xml:space="preserve">
-    <value>Amortissement (%)</value>
+    <value>Amortissement</value>
   </data>
   <data name="ReverbEffect_PreDelay" xml:space="preserve">
     <value>Pré-délai (ms)</value>
   </data>
   <data name="ReverbEffect_Mix" xml:space="preserve">
-    <value>Mixage (%)</value>
+    <value>Mixage</value>
   </data>
   <data name="AudioEffectGroup" xml:space="preserve">
     <value>Groupe</value>
@@ -234,7 +234,7 @@
     <value>Étirement temporel</value>
   </data>
   <data name="TimeStretchEffect_Speed" xml:space="preserve">
-    <value>Vitesse (%)</value>
+    <value>Vitesse</value>
   </data>
   <data name="TimeStretchEffect_Speed_Description" xml:space="preserve">
     <value>Modifie la vitesse de lecture en préservant la hauteur. 100 % est la vitesse normale, 50 % la demi-vitesse et 200 % le double de vitesse.</value>
@@ -276,7 +276,7 @@
     <value>Sensibilité (dB)</value>
   </data>
   <data name="NoiseReductionEffect_Smoothing" xml:space="preserve">
-    <value>Lissage (%)</value>
+    <value>Lissage</value>
   </data>
   <data name="NoiseReductionEffect_Adaptation" xml:space="preserve">
     <value>Temps d'adaptation (s)</value>
@@ -381,7 +381,7 @@
     <value>Fréquence (Hz)</value>
   </data>
   <data name="RingModulatorEffect_Mix" xml:space="preserve">
-    <value>Mixage (%)</value>
+    <value>Mixage</value>
   </data>
   <data name="SourceSound_LibraryDescription" xml:space="preserve">
     <value>Lit l'audio d'un fichier multimédia (clip audio, source sonore / audio clip, sound source).</value>

@@ -172,14 +172,17 @@ public sealed partial class ColorGrading : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.ColorGrading_Hue), ResourceType = typeof(GraphicsStrings))]
     [Range(-180, 180)]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> Hue { get; } = Property.CreateAnimatable<float>();
 
     [Display(Name = nameof(GraphicsStrings.ColorGrading_LowRange), ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> LowRange { get; } = Property.CreateAnimatable(40f);
 
     [Display(Name = nameof(GraphicsStrings.ColorGrading_HighRange), ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> HighRange { get; } = Property.CreateAnimatable(60f);
 
     [Display(Name = nameof(GraphicsStrings.ColorGrading_Shadows), ResourceType = typeof(GraphicsStrings))]

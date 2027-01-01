@@ -413,10 +413,12 @@ public sealed partial class PixelSortEffect : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.PixelSortEffect_ThresholdMin), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 100f)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> ThresholdMin { get; } = Property.CreateAnimatable(25f);
 
     [Display(Name = nameof(GraphicsStrings.PixelSortEffect_ThresholdMax), ResourceType = typeof(GraphicsStrings))]
     [Range(0f, 100f)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> ThresholdMax { get; } = Property.CreateAnimatable(80f);
 
     [Display(Name = nameof(GraphicsStrings.PixelSortEffect_Ascending), ResourceType = typeof(GraphicsStrings))]

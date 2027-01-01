@@ -25,6 +25,7 @@ public sealed partial class RoundedRectGeometry : Geometry
     public IExpressionProperty<CornerRadius> CornerRadius { get; } = Property.CreateAnimatable<CornerRadius>();
 
     [Display(Name = nameof(GraphicsStrings.Smoothing), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Smoothing { get; } = Property.CreateAnimatable<float>();
 
     // https://github.com/yjb94/react-native-squircle-skia

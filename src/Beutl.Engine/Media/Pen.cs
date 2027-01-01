@@ -42,12 +42,15 @@ public sealed partial class Pen : EngineObject
     public IExpressionProperty<StrokeOrder> StrokeOrder { get; } = Property.CreateExpression(Media.StrokeOrder.AboveFill);
 
     [Display(Name = nameof(GraphicsStrings.Pen_TrimStart), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> TrimStart { get; } = Property.CreateAnimatable<float>(0);
 
     [Display(Name = nameof(GraphicsStrings.Pen_TrimEnd), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> TrimEnd { get; } = Property.CreateAnimatable<float>(100);
 
     [Display(Name = nameof(GraphicsStrings.Pen_TrimOffset), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> TrimOffset { get; } = Property.CreateAnimatable<float>(0);
 
     [Display(Name = nameof(GraphicsStrings.Pen_Offset), ResourceType = typeof(GraphicsStrings))]

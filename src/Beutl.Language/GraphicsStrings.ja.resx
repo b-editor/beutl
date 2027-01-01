@@ -395,13 +395,13 @@
     <value>輝度キー</value>
   </data>
   <data name="LumaKey_Lower" xml:space="preserve">
-    <value>下限 (%)</value>
+    <value>下限</value>
   </data>
   <data name="LumaKey_Upper" xml:space="preserve">
-    <value>上限 (%)</value>
+    <value>上限</value>
   </data>
   <data name="LumaKey_Softness" xml:space="preserve">
-    <value>境界の滑らかさ (%)</value>
+    <value>境界の滑らかさ</value>
   </data>
   <data name="Clipping" xml:space="preserve">
     <value>クリッピング</value>
@@ -569,10 +569,10 @@
     <value>遅延アニメーション</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>ディレイ</value>
+    <value>ディレイ (ms)</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
-    <value>フィルタエフェクト</value>
+    <value>フィルターエフェクト</value>
   </data>
   <data name="DelayAnimationEffect_Order" xml:space="preserve">
     <value>順序</value>
@@ -686,10 +686,10 @@
     <value>ソートキー</value>
   </data>
   <data name="PixelSortEffect_ThresholdMin" xml:space="preserve">
-    <value>閾値最小</value>
+    <value>しきい値の下限</value>
   </data>
   <data name="PixelSortEffect_ThresholdMax" xml:space="preserve">
-    <value>閾値最大</value>
+    <value>しきい値の上限</value>
   </data>
   <data name="PixelSortEffect_Ascending" xml:space="preserve">
     <value>昇順</value>
@@ -884,13 +884,13 @@
     <value>オペレーター</value>
   </data>
   <data name="GeometryShape" xml:space="preserve">
-    <value>ジオメトリー</value>
+    <value>ジオメトリ</value>
   </data>
   <data name="GeometryShapeNode" xml:space="preserve">
     <value>図形</value>
   </data>
   <data name="Geometry" xml:space="preserve">
-    <value>ジオメトリー</value>
+    <value>ジオメトリ</value>
   </data>
   <data name="GeometryShape_Data" xml:space="preserve">
     <value>データ</value>
@@ -1052,7 +1052,7 @@
     <value>サイズランダム</value>
   </data>
   <data name="ParticleEmitter_SpeedRandom" xml:space="preserve">
-    <value>スピードランダム</value>
+    <value>速さランダム</value>
   </data>
   <data name="ParticleEmitter_Spread" xml:space="preserve">
     <value>拡散</value>
@@ -2618,7 +2618,7 @@
     <value>フィルターエフェクト</value>
   </data>
   <data name="AudioVisualizer" xml:space="preserve">
-    <value>オーディオビジュアライザ</value>
+    <value>オーディオビジュアライザー</value>
   </data>
   <data name="AudioWaveform" xml:space="preserve">
     <value>音声波形</value>
@@ -2954,7 +2954,7 @@
     <value>しきい値</value>
   </data>
   <data name="Bloom_SoftKnee" xml:space="preserve">
-    <value>滑らかさ (%)</value>
+    <value>滑らかさ</value>
   </data>
   <data name="Bloom_SoftKnee_Description" xml:space="preserve">
     <value>明るさのしきい値付近を滑らかにします。0%は従来の境界、100%は明るさ0からしきい値の2倍まで徐々に変化します。</value>
@@ -3038,7 +3038,7 @@
     <value>波長</value>
   </data>
   <data name="WaveRefraction_Phase" xml:space="preserve">
-    <value>位相（度）</value>
+    <value>位相</value>
   </data>
   <data name="LightRays" xml:space="preserve">
     <value>光線</value>
@@ -3047,13 +3047,13 @@
     <value>入力画像全体を基準にした中心です。画像の外側にも配置できます。</value>
   </data>
   <data name="LightRays_Length" xml:space="preserve">
-    <value>長さ (%)</value>
+    <value>長さ</value>
   </data>
   <data name="LightRays_Length_Description" xml:space="preserve">
     <value>中心からの距離に対する伸び率です。100%で距離が2倍になり、0で光線を無効にします。</value>
   </data>
   <data name="LightRays_Decay" xml:space="preserve">
-    <value>減衰 (%)</value>
+    <value>減衰</value>
   </data>
   <data name="LightRays_Decay_Description" xml:space="preserve">
     <value>光線に沿って光を弱めます。0%は均一な強さで、値が大きいほど早く弱まります。</value>
@@ -3074,7 +3074,7 @@
     <value>対象の描画・変換・透明度と前段のエフェクトを複数時刻で評価します。後段のエフェクトは時間合成後、親の座標系で適用します。</value>
   </data>
   <data name="MotionBlur_ShutterAngle" xml:space="preserve">
-    <value>シャッター角 (°)</value>
+    <value>シャッター角</value>
   </data>
   <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
     <value>1フレームに対する露光時間。180°は半フレーム、360°は1フレーム、720°は2フレームです。最大3600°（10フレーム）まで指定できます。0°で時間サンプリングを無効にします。</value>
@@ -3092,7 +3092,7 @@
     <value>露光区間内のサンプル数（1〜64）。増やすと残像の隙間が減りますが、描画時間とメモリ使用量が増えます。1は現在時刻だけを描画します。</value>
   </data>
   <data name="MotionBlur_SourceMix" xml:space="preserve">
-    <value>元画像ミックス (%)</value>
+    <value>元画像ミックス</value>
   </data>
   <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
     <value>現在時刻の元画像を混ぜる割合。0%はモーションブラーのみ、100%は元画像のみです。静止した素材の不透明度は変わりません。</value>
@@ -3569,49 +3569,49 @@
     <value>GLSLのフラグメントシェーダーで画像を加工します（フラグメントシェーダー、カスタムシェーダー / fragment shader, custom shader）。</value>
   </data>
   <data name="CrossDissolveTransition_LibraryDescription" xml:space="preserve">
-    <value>前のクリップを薄くしながら次のクリップを重ね、滑らかに切り替えます（クロスフェード、ディゾルブ / crossfade, dissolve）。</value>
+    <value>前の要素を薄くしながら次の要素を重ね、滑らかに切り替えます（クロスフェード、ディゾルブ / crossfade, dissolve）。</value>
   </data>
   <data name="FadeTransition_LibraryDescription" xml:space="preserve">
-    <value>前のクリップを透明になるまでフェードアウトし、次のクリップをフェードインします（フェードイン、フェードアウト / fade in, fade out）。</value>
+    <value>前の要素を透明になるまでフェードアウトし、次の要素をフェードインします（フェードイン、フェードアウト / fade in, fade out）。</value>
   </data>
   <data name="WipeTransition_LibraryDescription" xml:space="preserve">
-    <value>動く境界線や広がる図形に合わせて次のクリップを表示します（ワイプ、直線ワイプ、時計ワイプ / linear wipe, clock wipe）。</value>
+    <value>動く境界線や広がる図形に合わせて次の要素を表示します（ワイプ、直線ワイプ、時計ワイプ / linear wipe, clock wipe）。</value>
   </data>
   <data name="DipToColorTransition_LibraryDescription" xml:space="preserve">
-    <value>前のクリップを単色にフェードさせてから次のクリップを表示します（色を挟むフェード、暗転 / fade through color, dip to black）。</value>
+    <value>前の要素を単色にフェードさせてから次の要素を表示します（色を挟むフェード、暗転 / fade through color, dip to black）。</value>
   </data>
   <data name="PushTransition_LibraryDescription" xml:space="preserve">
-    <value>次のクリップが移動しながら前のクリップを画面の外へ押し出します（押し出し、プッシュワイプ / push wipe, slide push）。</value>
+    <value>次の要素が移動しながら前の要素を画面の外へ押し出します（押し出し、プッシュワイプ / push wipe, slide push）。</value>
   </data>
   <data name="SlideTransition_LibraryDescription" xml:space="preserve">
-    <value>前のクリップの上に次のクリップを滑り込ませます（スライドイン、スライドワイプ / slide in, slide wipe）。</value>
+    <value>前の要素の上に次の要素を滑り込ませます（スライドイン、スライドワイプ / slide in, slide wipe）。</value>
   </data>
   <data name="ZoomTransition_LibraryDescription" xml:space="preserve">
-    <value>画面の中心でクリップをズームしながらディゾルブで切り替えます（ズームイン、ズームアウト、ズームディゾルブ / zoom in, zoom out, zoom dissolve）。</value>
+    <value>画面の中心で要素をズームしながらディゾルブで切り替えます（ズームイン、ズームアウト、ズームディゾルブ / zoom in, zoom out, zoom dissolve）。</value>
   </data>
   <data name="IrisTransition_LibraryDescription" xml:space="preserve">
-    <value>中心から開口部を広げたり狭めたりしてクリップを表示・非表示にします（アイリスワイプ、円形ワイプ / iris wipe, circle reveal）。</value>
+    <value>中心から開口部を広げたり狭めたりして要素を表示・非表示にします（アイリスワイプ、円形ワイプ / iris wipe, circle reveal）。</value>
   </data>
   <data name="SplitTransition_LibraryDescription" xml:space="preserve">
-    <value>前のクリップが中央から両側に開き、次のクリップが現れます（中央分割、ドアワイプ / split wipe, barn doors）。</value>
+    <value>前の要素が中央から両側に開き、次の要素が現れます（中央分割、ドアワイプ / split wipe, barn doors）。</value>
   </data>
   <data name="BlindsTransition_LibraryDescription" xml:space="preserve">
-    <value>ブラインドのように平行な帯を開いて次のクリップを表示します（ベネチアンブラインド、帯ワイプ / venetian blinds, strip wipe）。</value>
+    <value>ブラインドのように平行な帯を開いて次の要素を表示します（ベネチアンブラインド、帯ワイプ / venetian blinds, strip wipe）。</value>
   </data>
   <data name="CheckerboardTransition_LibraryDescription" xml:space="preserve">
-    <value>市松模様のマスを交互に広げて次のクリップを表示します（チェッカーワイプ、市松模様 / checker wipe, tile reveal）。</value>
+    <value>市松模様のマスを交互に広げて次の要素を表示します（チェッカーワイプ、市松模様 / checker wipe, tile reveal）。</value>
   </data>
   <data name="ZoomBlurTransition_LibraryDescription" xml:space="preserve">
     <value>画像をズームし、切り替わる瞬間に放射状のぼかしを最も強くします（ズームブラー、放射ブラーのトランジション / zoom blur, radial blur transition）。</value>
   </data>
   <data name="WhipPanTransition_LibraryDescription" xml:space="preserve">
-    <value>素早いカメラのパンのような方向性のあるブレでクリップを切り替えます（高速パン、パンブラー、ウィップパン / swish pan, pan blur）。</value>
+    <value>素早いカメラのパンのような方向性のあるブレで要素を切り替えます（高速パン、パンブラー、ウィップパン / swish pan, pan blur）。</value>
   </data>
   <data name="GlitchTransition_LibraryDescription" xml:space="preserve">
-    <value>横縞の位置をずらし、色を分離してクリップを切り替えます（デジタルグリッチ、RGB分離 / digital glitch, RGB split）。</value>
+    <value>横縞の位置をずらし、色を分離して要素を切り替えます（デジタルグリッチ、RGB分離 / digital glitch, RGB split）。</value>
   </data>
   <data name="LightLeakTransition_LibraryDescription" xml:space="preserve">
-    <value>暖色の光漏れとフレアを画面に走らせてクリップを切り替えます（フィルムバーン、光漏れ、フラッシュ / film burn, light flash）。</value>
+    <value>暖色の光漏れとフレアを画面に走らせて要素を切り替えます（フィルムバーン、光漏れ、フラッシュ / film burn, light flash）。</value>
   </data>
   <data name="RangeAnimatorEffect" xml:space="preserve">
     <value>範囲アニメーター</value>
@@ -3926,10 +3926,10 @@
     <value>このページに宣言された変数はありません。</value>
   </data>
   <data name="HtmlClip_OtherClipVariablesFormat" xml:space="preserve">
-    <value>ほかのクリップの変数 ({0})</value>
+    <value>ほかの要素の変数 ({0})</value>
   </data>
   <data name="HtmlClip_UsesNoVariables" xml:space="preserve">
-    <value>このクリップで使われている変数はありません</value>
+    <value>この要素で使われている変数はありません</value>
   </data>
   <data name="HtmlClip_UnnamedVariable" xml:space="preserve">
     <value>(無題)</value>

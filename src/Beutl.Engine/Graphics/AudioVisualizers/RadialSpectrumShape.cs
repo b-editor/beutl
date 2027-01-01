@@ -27,6 +27,7 @@ public sealed partial class RadialSpectrumShape : SpectrumShape
     public IExpressionProperty<float> InnerRadius { get; } = Property.CreateAnimatable(40f);
 
     [Display(Name = nameof(GraphicsStrings.SpectrumShape_StartAngle), ResourceType = typeof(GraphicsStrings))]
+    [Unit(PropertyUnit.Degrees)]
     public IExpressionProperty<float> StartAngle { get; } = Property.CreateAnimatable(-90f);
 
     [Display(Name = nameof(GraphicsStrings.SpectrumShape_BarWidth), ResourceType = typeof(GraphicsStrings))]

@@ -54,6 +54,7 @@ public sealed partial class RadialBlur : FilterEffect
     [Display(Name = nameof(GraphicsStrings.RadialBlur_Amount),
         Description = nameof(GraphicsStrings.RadialBlur_Amount_Description), ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Amount { get; } = Property.CreateAnimatable(10f);
 
     [Display(Name = nameof(GraphicsStrings.RadialBlur_Samples), ResourceType = typeof(GraphicsStrings))]

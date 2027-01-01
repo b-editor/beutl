@@ -202,7 +202,7 @@
     <comment/>
   </data>
   <data name="ProxyMedia" xml:space="preserve">
-    <value>プロキシメディア</value>
+    <value>プロキシ</value>
     <comment/>
   </data>
   <data name="ProxyStoreRootPath" xml:space="preserve">
@@ -367,11 +367,11 @@
     <comment/>
   </data>
   <data name="ClampResizeToOriginalLength" xml:space="preserve">
-    <value>リサイズをメディアの元の長さに制限する</value>
+    <value>リサイズを素材の元の長さに制限する</value>
     <comment/>
   </data>
   <data name="ClampResizeToOriginalLength_Description" xml:space="preserve">
-    <value>タイムラインの要素をメディアの元の長さを超えてリサイズできないようにします</value>
+    <value>タイムラインの要素を素材の元の長さを超えてリサイズできないようにします</value>
     <comment/>
   </data>
   <data name="ClippingMarkThreshold" xml:space="preserve">
@@ -385,7 +385,7 @@
     <comment/>
   </data>
   <data name="ShowTimelineThumbnailsByDefault_Description" xml:space="preserve">
-    <value>タイムラインの要素にフィルムストリップと波形を表示します。オフにすると、要素の右クリックメニューから個別にオンにできます。メディアの多いタイムラインの拡大縮小が軽くなります。</value>
+    <value>タイムラインの要素にフィルムストリップと波形を表示します。オフにすると、要素の右クリックメニューから個別にオンにできます。素材の多いタイムラインの拡大縮小が軽くなります。</value>
     <comment/>
   </data>
   <data name="TimelineLayerSize" xml:space="preserve">
@@ -919,13 +919,13 @@
     <value>利用可能な場合は Git LFS を使用</value>
   </data>
   <data name="VersionControl_UseLfsWhenAvailable_Description" xml:space="preserve">
-    <value>Git LFS がインストールされている場合、対応するメディア形式を Git LFS 用に設定します</value>
+    <value>Git LFS がインストールされている場合、対応する形式の素材を Git LFS 用に設定します</value>
   </data>
   <data name="VersionControl_LargeMediaWarningThresholdMb" xml:space="preserve">
-    <value>大きなメディアの警告しきい値（MB）</value>
+    <value>大きな素材の警告しきい値（MB）</value>
   </data>
   <data name="VersionControl_LargeMediaWarningThresholdMb_Description" xml:space="preserve">
-    <value>Git LFS を使わず、このサイズ以上のメディアをコミットする前に警告します</value>
+    <value>Git LFS を使わず、このサイズ以上の素材をコミットする前に警告します</value>
   </data>
   <data name="RemoteControl" xml:space="preserve">
     <value>スマホからの操作</value>

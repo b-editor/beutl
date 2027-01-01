@@ -20,6 +20,7 @@ public sealed partial class TimeStretchEffect : AudioEffect
     [Display(Name = nameof(AudioStrings.TimeStretchEffect_Speed),
         Description = nameof(AudioStrings.TimeStretchEffect_Speed_Description), ResourceType = typeof(AudioStrings))]
     [SuppressResourceClassGeneration]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(DefaultSpeed);
 
     internal override bool ChangesSpeed => true;

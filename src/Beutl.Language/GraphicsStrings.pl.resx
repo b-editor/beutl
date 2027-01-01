@@ -399,13 +399,13 @@
     <value>Luma key</value>
   </data>
   <data name="LumaKey_Lower" xml:space="preserve">
-    <value>Dolna granica (%)</value>
+    <value>Dolna granica</value>
   </data>
   <data name="LumaKey_Upper" xml:space="preserve">
-    <value>Górna granica (%)</value>
+    <value>Górna granica</value>
   </data>
   <data name="LumaKey_Softness" xml:space="preserve">
-    <value>Miękkość (%)</value>
+    <value>Miękkość</value>
   </data>
   <data name="Clipping" xml:space="preserve">
     <value>Kadrowanie</value>
@@ -573,7 +573,7 @@
     <value>Animacja z opóźnieniem</value>
   </data>
   <data name="DelayAnimationEffect_Delay" xml:space="preserve">
-    <value>Opóźnienie</value>
+    <value>Opóźnienie (ms)</value>
   </data>
   <data name="DelayAnimationEffect_Effect" xml:space="preserve">
     <value>Efekt filtra</value>
@@ -2958,7 +2958,7 @@
     <value>Próg</value>
   </data>
   <data name="Bloom_SoftKnee" xml:space="preserve">
-    <value>Miękkość (%)</value>
+    <value>Miękkość</value>
   </data>
   <data name="Bloom_SoftKnee_Description" xml:space="preserve">
     <value>Wygładza próg jasności. 0% zachowuje ostre odcięcie; 100% rozkłada przejście od zera do dwukrotności progu.</value>
@@ -3042,7 +3042,7 @@
     <value>Długość fali</value>
   </data>
   <data name="WaveRefraction_Phase" xml:space="preserve">
-    <value>Faza (stopnie)</value>
+    <value>Faza</value>
   </data>
   <data name="LightRays" xml:space="preserve">
     <value>Promienie światła</value>
@@ -3051,13 +3051,13 @@
     <value>Względem całego obrazu wejściowego. Środek można też umieścić poza obrazem.</value>
   </data>
   <data name="LightRays_Length" xml:space="preserve">
-    <value>Długość (%)</value>
+    <value>Długość</value>
   </data>
   <data name="LightRays_Length_Description" xml:space="preserve">
     <value>Wydłużenie na zewnątrz względem odległości od środka. 100% podwaja tę odległość; 0 wyłącza promienie.</value>
   </data>
   <data name="LightRays_Decay" xml:space="preserve">
-    <value>Zanikanie (%)</value>
+    <value>Zanikanie</value>
   </data>
   <data name="LightRays_Decay_Description" xml:space="preserve">
     <value>Wygasza światło wzdłuż każdego promienia. 0% zachowuje równą siłę; wyższe wartości wygaszają szybciej.</value>
@@ -3078,7 +3078,7 @@
     <value>Próbkuje ten obiekt, jego przekształcenia, krycie i poprzedzające efekty w jawnie określonych momentach. Kolejne efekty są stosowane raz do średniej we współrzędnych nadrzędnych.</value>
   </data>
   <data name="MotionBlur_ShutterAngle" xml:space="preserve">
-    <value>Kąt migawki (°)</value>
+    <value>Kąt migawki</value>
   </data>
   <data name="MotionBlur_ShutterAngle_Description" xml:space="preserve">
     <value>Ekspozycja względem jednej klatki: 180° to pół klatki, 360° to jedna, a 720° to dwie. Obsługuje do 3600° (10 klatek). 0° wyłącza próbkowanie czasowe.</value>
@@ -3096,7 +3096,7 @@
     <value>Od 1 do 64 próbek w czasie ekspozycji. Więcej próbek zmniejsza luki, ale wydłuża renderowanie i zwiększa zużycie pamięci. 1 rysuje tylko bieżący moment.</value>
   </data>
   <data name="MotionBlur_SourceMix" xml:space="preserve">
-    <value>Udział źródła (%)</value>
+    <value>Udział źródła</value>
   </data>
   <data name="MotionBlur_SourceMix_Description" xml:space="preserve">
     <value>Domieszka obrazu z bieżącego momentu: 0% to tylko rozmycie ruchu, 100% to tylko oryginał. Statyczna zawartość zachowuje swoje krycie.</value>
