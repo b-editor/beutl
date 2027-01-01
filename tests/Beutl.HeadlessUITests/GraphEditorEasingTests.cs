@@ -125,14 +125,17 @@ public class GraphEditorEasingTests
         Assert.That((graph.BackgroundMenu.IsOpen, graph.View.EasingList.IsOpen), Is.EqualTo((true, false)));
     }
 
-    // A right click on one of several selected lines is for all of them.
+    // A right click on one of several selected lines is for all of them, also where not both ends of the line are selected.
     [AvaloniaTest]
-    public async Task A_right_click_on_a_line_of_the_selection_keeps_it()
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_right_click_on_a_line_of_the_selection_keeps_it(bool selectsAll)
     {
         using var graph = await GraphScope.CreateAsync(selectAll: false);
         var third = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.8) }, Value = { Value = 200 } };
         graph.Animation.KeyFrames.Add(third);
-        Select(graph, graph.First, graph.Second, third);
+        if (selectsAll) Select(graph, graph.First, graph.Second, third);
+        else Select(graph, graph.First, third);
         Point first = graph.Position(graph.First), second = graph.Position(graph.Second);
         graph.RightClick((first + second) / 2);
         ChooseKind(PickerOf(() => graph.View.EasingList), typeof(HoldEasing));

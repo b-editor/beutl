@@ -140,17 +140,17 @@ public partial class GraphEditorView
         }
     }
 
-    // The two ends of the line become the selection, or the line is one of those that the selection already stands for.
+    // A selection that stands for the line stays, with the other lines that it stands for. Otherwise the two ends of the line become it.
     private void OnLineContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (_interactionPointer is not null || ControlPointMoveState is not null || !e.TryGetPosition(graphPanel, out Point position)
-            || FindLine(position, e.Source) is not var (previous, item))
+        if (_interactionPointer is not null || ControlPointMoveState is not null || DataContext is not GraphEditorViewModel model
+            || !e.TryGetPosition(graphPanel, out Point position) || FindLine(position, e.Source) is not var (previous, item))
         {
             return;
         }
 
         e.Handled = true;
-        if (!previous.IsSelected.Value || !item.IsSelected.Value) item.Parent.SetSelection([previous.Model, item.Model]);
+        if (!model.EasingTargets.Value.Contains(item.Model)) item.Parent.SetSelection([previous.Model, item.Model]);
         Focus();
         ShowEasingList(position);
     }
