@@ -1,5 +1,6 @@
 ﻿using Beutl.Api.Services;
 using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Components.ArrangedProperties;
 using Beutl.Editor.Components.AudioVisualizerTab;
 using Beutl.Editor.Components.BackgroundRemovalProperties;
 using Beutl.Editor.Components.ChannelMapProperties;
@@ -79,6 +80,7 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         DelayAnimationPropertiesExtension.Instance,
         BackgroundRemovalPropertiesExtension.Instance,
         NoiseReductionPropertiesExtension.Instance,
+        ArrangedPropertiesExtension.Instance,
         ChannelMapPropertiesExtension.Instance,
         SoundPannerPropertiesExtension.Instance,
         HtmlClipPropertiesExtension.Instance,

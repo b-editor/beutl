@@ -1763,6 +1763,9 @@
   <data name="Camera3D_Up" xml:space="preserve">
     <value>Oben</value>
   </data>
+  <data name="Camera3D_Roll" xml:space="preserve">
+    <value>Rollwinkel</value>
+  </data>
   <data name="ConicGradientBrush" xml:space="preserve">
     <value>Kegelförmiger Verlauf</value>
   </data>
@@ -2515,6 +2518,12 @@
   </data>
   <data name="Direction" xml:space="preserve">
     <value>Richtung</value>
+  </data>
+  <data name="Direction_Horizontal" xml:space="preserve">
+    <value>Horizontaler Winkel</value>
+  </data>
+  <data name="Direction_Vertical" xml:space="preserve">
+    <value>Vertikaler Winkel</value>
   </data>
   <data name="Drawable" xml:space="preserve">
     <value>Drawable</value>

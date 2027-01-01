@@ -66,6 +66,18 @@ internal static class BuiltInPropertyEditors
             Owner = registry.Owner,
         });
 
+        // It comes before the editor of any vector.
+        registry.Add(new PropertyEditorRegistration
+        {
+            Tier = PropertyEditorTier.Match,
+            Match = properties => [.. properties.Where(property => property is DirectionAngleAdapter).Take(1)],
+            CreateContext = properties => new DirectionAngleEditorViewModel((DirectionAngleAdapter)properties[0]),
+            CreateControl = (_, _) => CreateNumberField<float>(),
+            Connect = Connect,
+            IsStandard = true,
+            Owner = registry.Owner,
+        });
+
         // They come before the editors of any number, which take what these leave.
         TextBoxNumber<float>(registry, text => [text.BoxWidth, text.BoxHeight]);
         TextBoxNumber<int>(registry, text => [text.MaxLines]);

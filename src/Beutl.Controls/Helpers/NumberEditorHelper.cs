@@ -192,6 +192,10 @@ public static class NumberEditorHelper
         if (TValue.IsZero(value))
             value = TValue.Abs(value);
 
+        // 0.0000032 and not 3.2E-06.
+        if (numberFormat is null && IsFloatingPoint<TValue>() && Math.Abs(double.CreateSaturating(value)) is > 1e-15 and < 1e-4)
+            return value.ToString("0.####################", CultureInfo.CurrentCulture);
+
         return value.ToString(numberFormat ?? "G", CultureInfo.CurrentCulture);
     }
 

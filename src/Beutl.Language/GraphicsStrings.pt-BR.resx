@@ -1763,6 +1763,9 @@
   <data name="Camera3D_Up" xml:space="preserve">
     <value>Para cima</value>
   </data>
+  <data name="Camera3D_Roll" xml:space="preserve">
+    <value>Inclinação lateral</value>
+  </data>
   <data name="ConicGradientBrush" xml:space="preserve">
     <value>Gradiente cônico</value>
   </data>
@@ -2515,6 +2518,12 @@
   </data>
   <data name="Direction" xml:space="preserve">
     <value>Direção</value>
+  </data>
+  <data name="Direction_Horizontal" xml:space="preserve">
+    <value>Ângulo horizontal</value>
+  </data>
+  <data name="Direction_Vertical" xml:space="preserve">
+    <value>Ângulo vertical</value>
   </data>
   <data name="Drawable" xml:space="preserve">
     <value>Drawable</value>

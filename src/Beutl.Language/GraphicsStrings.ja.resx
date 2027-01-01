@@ -1759,6 +1759,9 @@
   <data name="Camera3D_Up" xml:space="preserve">
     <value>上方向</value>
   </data>
+  <data name="Camera3D_Roll" xml:space="preserve">
+    <value>傾き</value>
+  </data>
   <data name="ConicGradientBrush" xml:space="preserve">
     <value>円錐型グラデーション</value>
   </data>
@@ -2511,6 +2514,12 @@
   </data>
   <data name="Direction" xml:space="preserve">
     <value>方向</value>
+  </data>
+  <data name="Direction_Horizontal" xml:space="preserve">
+    <value>左右の角度</value>
+  </data>
+  <data name="Direction_Vertical" xml:space="preserve">
+    <value>上下の角度</value>
   </data>
   <data name="Drawable" xml:space="preserve">
     <value>描画オブジェクト</value>

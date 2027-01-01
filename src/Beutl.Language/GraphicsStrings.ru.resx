@@ -1763,6 +1763,9 @@
   <data name="Camera3D_Up" xml:space="preserve">
     <value>Вверх</value>
   </data>
+  <data name="Camera3D_Roll" xml:space="preserve">
+    <value>Крен</value>
+  </data>
   <data name="ConicGradientBrush" xml:space="preserve">
     <value>Конический градиент</value>
   </data>
@@ -2515,6 +2518,12 @@
   </data>
   <data name="Direction" xml:space="preserve">
     <value>Направление</value>
+  </data>
+  <data name="Direction_Horizontal" xml:space="preserve">
+    <value>Угол по горизонтали</value>
+  </data>
+  <data name="Direction_Vertical" xml:space="preserve">
+    <value>Угол по вертикали</value>
   </data>
   <data name="Drawable" xml:space="preserve">
     <value>Объект отрисовки</value>
