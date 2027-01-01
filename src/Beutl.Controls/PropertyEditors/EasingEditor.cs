@@ -57,6 +57,16 @@ public sealed class EasingItem
     // Whether it is one of several that an extension registered for a type, with values of its own.
     internal bool IsPreset => _createInstance != null;
 
+    // The one that an easing was chosen as, as far as its values tell, which are all that is stored of it.
+    internal static EasingItem? Find(IEnumerable<EasingItem> items, Easing easing)
+    {
+        EasingItem[] offered = [.. items.Where(item => item.Type == easing.GetType())];
+        EasingItem? plain = offered.FirstOrDefault(item => !item.IsPreset);
+        EasingItem? preset = offered.FirstOrDefault(item => item.IsPreset && item.Preview.ValuesEqual(easing));
+        // An easing without values equals each preset of its type as well. The preview of a type can have other values than it makes.
+        return preset is null || plain?.CreateInstance().ValuesEqual(easing) == true ? plain : preset;
+    }
+
     public Easing CreateInstance() => _createInstance != null ? _createInstance() : (Easing)Activator.CreateInstance(Type)!;
 }
 
@@ -72,13 +82,15 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     private NumberEditor<float>? _springStiffnessEditor;
     private NumberEditor<float>? _springDampingEditor;
     private NumberEditor<float>? _springInitialVelocityEditor;
-    private SpringEasing? _observedSpring;
+    private Easing? _observed;
     // The spring as it was before the current panel edit began, so a confirmed edit can name it as the old value.
     private SpringEasing? _springEditOrigin;
     // The copy written by a panel preview, so Value changes from that copy keep _springEditOrigin.
     private SpringEasing? _springPreview;
     private EasingItem? _selectedItem;
     private Easing? _selectedValue;
+    // A copy of it, as the values of an easing can change in place.
+    private Easing? _selectedValues;
 
     [GeneratedStyledProperty(DefaultBindingMode = BindingMode.TwoWay)]
     public partial Easing? Value { get; set; }
@@ -108,7 +120,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         _templateDisposables.Clear();
-        ObserveSpring(null);
+        Observe(null);
         base.OnApplyTemplate(e);
 
         _pickerButton = e.NameScope.Find<Button>("PART_PickerButton");
@@ -143,7 +155,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         }
 
         SyncSelection();
-        ObserveSpring(VisualRoot is not null ? Value as SpringEasing : null);
+        Observe(VisualRoot is not null ? Value : null);
         UpdateSpringPanel();
     }
 
@@ -245,23 +257,16 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
             : ReferenceEquals(sender, _springInitialVelocityEditor) ? nameof(SpringEasing.InitialVelocity)
             : null;
 
-    private void ObserveSpring(SpringEasing? spring)
+    private void Observe(Easing? easing)
     {
-        if (ReferenceEquals(_observedSpring, spring)) return;
+        if (ReferenceEquals(_observed, easing)) return;
 
-        if (_observedSpring != null)
-        {
-            _observedSpring.Changed -= OnSpringChanged;
-        }
-
-        _observedSpring = spring;
-        if (spring != null)
-        {
-            spring.Changed += OnSpringChanged;
-        }
+        _observed?.Changed -= OnValuesChanged;
+        _observed = easing;
+        _observed?.Changed += OnValuesChanged;
     }
 
-    private void OnSpringChanged(object? sender, EventArgs e)
+    private void OnValuesChanged(object? sender, EventArgs e)
     {
         SyncSpringEditors();
         SyncSelection();
@@ -269,11 +274,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
 
     private void SyncSpringEditors()
     {
-        if (Value is not SpringEasing spring)
-        {
-            ObserveSpring(null);
-            return;
-        }
+        if (Value is not SpringEasing spring) return;
 
         if (_springMassEditor != null) _springMassEditor.Value = spring.Mass;
         if (_springStiffnessEditor != null) _springStiffnessEditor.Value = spring.Stiffness;
@@ -303,14 +304,15 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        ObserveSpring(Value as SpringEasing);
+        Observe(Value);
         SyncSpringEditors();
+        SyncSelection();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        ObserveSpring(null);
+        Observe(null);
         _pickerWindow?.Hide();
     }
 
@@ -330,7 +332,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
                 _springEditOrigin = null;
             }
 
-            ObserveSpring(VisualRoot is not null ? Value as SpringEasing : null);
+            Observe(VisualRoot is not null ? Value : null);
         }
 
         if (change.Property == ValueProperty || change.Property == IsReadOnlyProperty)
@@ -343,12 +345,13 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
 
     private void SyncSelection()
     {
-        _selectedItem = FindItem();
-        _selectedValue = _selectedItem is null ? null : Value;
+        EasingItem? item = FindItem();
+        Select(item, item is null ? null : Value);
         ShownItem = Value is { } value
             ? new EasingItem(
                 _selectedItem?.DisplayName ?? TypeDisplayHelpers.GetLocalizedName(value.GetType()),
-                _selectedItem?.Description, value.GetType(), value, () => value)
+                // A copy, as the curve is drawn again only for another easing, and not when the values of one change.
+                _selectedItem?.Description, value.GetType(), value.Copy(), () => value)
             : null;
         OnSelectionSynced();
     }
@@ -361,22 +364,29 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     {
         if (Items is not { } items || Value is not { } value) return null;
 
-        // The item that was picked wins over the first one of its type.
-        if (_selectedItem is { } picked && ReferenceEquals(value, _selectedValue) && items.Contains(picked)) return picked;
+        // The item that was picked wins over another one with the same values.
+        if (_selectedItem is { } picked && ReferenceEquals(value, _selectedValue) && value.ValuesEqual(_selectedValues) && items.Contains(picked))
+            return picked;
 
         // A spline that goes straight is what a keyframe starts with, and not one that somebody chose.
         if (EasingFamilies.IsStraightSpline(value) && items.FirstOrDefault(item => item.Type == typeof(LinearEasing)) is { } linear)
             return linear;
 
-        return items.FirstOrDefault(item => item.Type == value.GetType());
+        return EasingItem.Find(items, value);
+    }
+
+    private void Select(EasingItem? item, Easing? value)
+    {
+        _selectedItem = item;
+        _selectedValue = value;
+        _selectedValues = value?.Copy();
     }
 
     // Takes what item offers.
     private protected void Choose(EasingItem item, Easing newValue)
     {
         Easing? oldValue = Value;
-        _selectedItem = item;
-        _selectedValue = newValue;
+        Select(item, newValue);
         Value = newValue;
         RaiseEvent(new PropertyEditorValueChangedEventArgs<Easing?>(newValue, oldValue, ValueConfirmedEvent));
     }
@@ -387,6 +397,8 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         if (sender is not Control button || _pickerWindow is { IsOpen: true }) return;
 
         var picker = new EasingPicker { Items = Items, Value = Value, IsReadOnly = IsReadOnly, Width = EasingPicker.UsualWidth };
+        // Two can offer the same values, and this knows which of them was picked.
+        picker.Select(_selectedItem, _selectedValue);
         // The list edits what this does, with the same steps. What it raises would otherwise go on to this through the popup.
         picker.ValueChanged += (_, args) => Forward(args, ValueChangedEvent);
         picker.ValueConfirmed += (_, args) => Forward(args, ValueConfirmedEvent);
@@ -407,8 +419,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
             e.Handled = true;
             if (e is not PropertyEditorValueChangedEventArgs<Easing?> args) return;
 
-            _selectedItem = picker.SelectedItem;
-            _selectedValue = args.NewValue;
+            Select(picker.SelectedItem, args.NewValue);
             Value = args.NewValue;
             RaiseEvent(new PropertyEditorValueChangedEventArgs<Easing?>(args.NewValue, args.OldValue, routedEvent));
             // The value can have been turned down or changed.
