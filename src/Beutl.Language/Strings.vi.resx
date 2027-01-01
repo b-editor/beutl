@@ -647,9 +647,6 @@
   <data name="Easing_Basic" xml:space="preserve">
     <value>Cơ bản</value>
   </data>
-  <data name="Easing_StrengthFormat" xml:space="preserve">
-    <value>Độ mạnh {0} / {1}</value>
-  </data>
   <data name="Easing_More" xml:space="preserve">
     <value>Easing khác…</value>
   </data>

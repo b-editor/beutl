@@ -95,8 +95,10 @@ public sealed class PreviewMotionPathTests
         => host.View.motionPathOverlay.Shown ?? throw new AssertionException("No path is shown.");
 
     // Where a keyframe is, in pixels of the frame.
-    private static Point At(PreviewEditingHost host, int key)
-        => Shown(host).Keys[key].Position / (host.View.image.Bounds.Width / PreviewEditingHost.FrameWidth);
+    private static Point At(PreviewEditingHost host, int key) => InFrame(host, Shown(host).Keys[key].Position);
+
+    private static Point InFrame(PreviewEditingHost host, Point shown)
+        => shown / (host.View.image.Bounds.Width / PreviewEditingHost.FrameWidth);
 
     private static async Task DragAsync(
         PreviewEditingHost host, Point from, Vector by, RawInputModifiers modifiers = RawInputModifiers.None, params Vector[] over)
@@ -113,12 +115,17 @@ public sealed class PreviewMotionPathTests
         await host.RenderAsync();
     }
 
-    private static FAMenuFlyout OpenMenu(PreviewEditingHost host, Point at)
+    private static void RightClick(PreviewEditingHost host, Point at)
     {
         host.Window.MouseMove(host.ToWindow(at));
         host.Window.MouseDown(host.ToWindow(at), MouseButton.Right);
         host.Window.MouseUp(host.ToWindow(at), MouseButton.Right);
         HeadlessTestHelpers.Render(3);
+    }
+
+    private static FAMenuFlyout OpenMenu(PreviewEditingHost host, Point at)
+    {
+        RightClick(host, at);
         return host.View.KeyFrameMenu ?? throw new AssertionException("The menu of a keyframe did not open.");
     }
 
@@ -903,7 +910,7 @@ public sealed class PreviewMotionPathTests
         Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().All(item => item.IsEnabled), Is.True);
         await host.CaptureAsync("motion-path-menu");
         await ChooseAsync(host, menu, menu.Items.OfType<FARadioMenuFlyoutItem>().ElementAt(2).Text);
-        Assert.That(translate.Y.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value, Is.InstanceOf<CubicEaseOut>());
+        Assert.That(translate.Y.GetKeyFrameAnimation()!.KeyFrames[2].Easing.Value, Is.InstanceOf<CubicEaseOut>(), "It is for what follows.");
 
         // The rest of them are in the list that the properties have, too.
         await ChooseAsync(host, OpenMenu(host, At(host, 1)), Strings.Easing_More);
@@ -911,7 +918,7 @@ public sealed class PreviewMotionPathTests
         Assert.That(EasingListHelper.ChosenKind(picker), Is.EqualTo(GraphicsStrings.CubicEaseOut));
         await host.CaptureAsync("motion-path-easings");
         EasingListHelper.ChooseKind(picker, typeof(BackEaseOut));
-        Assert.That(translate.Y.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value, Is.InstanceOf<BackEaseOut>());
+        Assert.That(translate.Y.GetKeyFrameAnimation()!.KeyFrames[2].Easing.Value, Is.InstanceOf<BackEaseOut>());
         host.View.EasingList!.Hide();
         host.History.Undo();
         await host.RenderAsync();
@@ -933,10 +940,51 @@ public sealed class PreviewMotionPathTests
         host.History.Undo();
         await host.RenderAsync();
         Assert.That((Times(translate.X).Length, Times(translate.Y).Length), Is.EqualTo((3, 3)));
-        Assert.That(translate.Y.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value, Is.InstanceOf<LinearEasing>());
+        Assert.That(translate.Y.GetKeyFrameAnimation()!.KeyFrames[2].Easing.Value, Is.InstanceOf<LinearEasing>());
 
         await ChooseAsync(host, OpenMenu(host, At(host, 2)), Strings.MotionPath_GoToTime);
         Assert.That(host.Player.CurrentFrame.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+    }
+
+    // X goes from 0 to 2 and from 2 to 4 seconds, and Y from 0 to 1 and from 1 to 4.
+    [AvaloniaTest]
+    public async Task A_right_click_on_the_line_opens_the_easings_of_what_x_and_y_do_there()
+    {
+        using PreviewEditingHost host = await OpenAsync(
+            () => Moving(Box(), [(0, -400), (2, 100), (4, 400)], [(0, 150), (1, -200), (4, -100)]));
+        TranslateTransform translate = TranslateOf(host);
+        IKeyFrame[] x = [.. translate.X.GetKeyFrameAnimation()!.KeyFrames], y = [.. translate.Y.GetKeyFrameAnimation()!.KeyFrames];
+        host.History.Commit("test setup");
+        int undo = host.History.UndoCount;
+        MotionPathOverlay overlay = host.View.motionPathOverlay;
+        Point between = InFrame(host, Shown(host).Frames[45]);
+        host.Window.MouseMove(host.ToWindow(between + new Vector(0, 40)));
+        Assert.That(overlay.Marks, Is.Empty);
+        host.Window.MouseMove(host.ToWindow(between));
+        Assert.That(overlay.Marks, Has.Count.EqualTo(2));
+
+        RightClick(host, between);
+        EasingPicker picker = EasingListHelper.PickerOf(() => host.View.EasingList);
+        await host.CaptureAsync("motion-path-line");
+        Assert.That(host.Selection.SelectedElements, Is.EqualTo(new[] { host.Elements[0] }), "What is behind the line is not selected.");
+        Assert.That(host.Menu.IsOpen, Is.False);
+        EasingListHelper.ChooseKind(picker, typeof(HoldEasing));
+        Assert.Multiple(() =>
+        {
+            Assert.That(x.Concat(y).Where(key => key.Easing.Value is HoldEasing), Is.EqualTo(new[] { x[1], y[2] }));
+            Assert.That(host.History.UndoCount, Is.EqualTo(undo + 1));
+            Assert.That(overlay.Marks, Has.Count.EqualTo(2));
+        });
+        host.View.EasingList!.Hide();
+        host.Window.MouseMove(new Point(2, 2));
+        HeadlessTestHelpers.Settle();
+        Assert.That(overlay.Marks, Is.Empty);
+
+        host.History.Undo();
+        host.Elements[0].IsLocked.Value = true;
+        await host.RenderAsync();
+        RightClick(host, InFrame(host, Shown(host).Frames[45]));
+        Assert.That(host.View.EasingList.IsOpen, Is.False);
     }
 
     [AvaloniaTest]

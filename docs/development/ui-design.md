@@ -158,7 +158,7 @@ Each theme has a value for every token: `ColorTokens.axaml` holds those of the l
 | A field in a popup that is made in code | `PopupFields` |
 | A button with words among fields | `Button` with the theme `PropertyActionButton` |
 | An easing | `EasingEditor` with `EditorStyle="Field"`, which has the curve below the field. Its button opens the list of easings (`EasingPicker`) |
-| The easing of a keyframe | `KeyFrameEasings`, which has the items for its menu and opens the same list |
+| The easing of a line between two keyframes | `KeyFrameEasings`, which finds the lines that the selected keyframes stand for, has the items for their menu, and opens the same list beside the line |
 | Where something is, how large, and how far it is turned | `PlacementSection`, which every property that holds a `Transform` has in place of a list of transforms |
 | A row of the settings | `OptionsDisplayItem` in an `OptionsGroupPanel`, and its texts in `SettingsSearchIndex`, by which the search of the settings finds it |
 | An icon button in the bar of a tab | `Button` with `ToolTabBarIconButtonTheme`, and its name as the tooltip |

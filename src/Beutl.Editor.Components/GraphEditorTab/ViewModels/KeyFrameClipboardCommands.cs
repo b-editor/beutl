@@ -82,17 +82,16 @@ internal static class KeyFrameClipboardCommands
         ReportKeyFramePaste(services.GetRequiredService<INotificationService>(), result, logger, insertWithEasing);
     }
 
-    // The easing replaces that of the keyframe near keyTime, the drop position as a key time, or comes with a
-    // new keyframe inserted at dropTime. A given element completes the repair a replaced easing can make.
+    // The easing replaces that of target, or comes with a new keyframe inserted at dropTime. A given element completes the repair
+    // a replaced easing can make.
     internal static void DropEasing(
-        IKeyFrameAnimation animation, Scene scene, HistoryManager history, Easing easing, MediaTime dropTime,
-        MediaTime keyTime, Action<Easing, MediaTime> insertKeyFrame, ILogger? logger, Element? element = null)
+        IKeyFrame? target, HistoryManager history, Easing easing, MediaTime dropTime,
+        Action<Easing, MediaTime> insertKeyFrame, ILogger? logger, Element? element = null)
     {
-        IKeyFrame? keyFrame = FindEasingDropTarget(animation, keyTime, scene);
-        if (keyFrame != null)
+        if (target != null)
         {
-            logger?.LogInformation("Editing existing key frame at {KeyTime}", keyTime);
-            keyFrame.Easing.Value = easing;
+            logger?.LogInformation("Editing existing key frame at {KeyTime}", target.KeyTime.Value);
+            target.Easing.Value = easing;
             if (element != null) ElementRecoveryService.TryCompleteRepair(element, history);
             history.Commit(CommandNames.ChangeEasing);
         }
@@ -194,8 +193,15 @@ internal static class KeyFrameClipboardCommands
         }
     }
 
-    // A dropped easing lands on an existing keyframe within three frames of the drop position.
+    // An easing dropped on a keyframe goes to the line that the keyframe stands for, or stays with the only one. Null where a new
+    // keyframe comes with it.
     internal static IKeyFrame? FindEasingDropTarget(IKeyFrameAnimation animation, MediaTime keyTime, Scene scene)
+        => FindKeyFrameAt(animation, keyTime, scene) is { } keyFrame
+            ? KeyFrameEasings.FindLines(animation.KeyFrames, keyFrame).FirstOrDefault(keyFrame)
+            : null;
+
+    // The one within three frames of a drop position.
+    internal static IKeyFrame? FindKeyFrameAt(IKeyFrameAnimation animation, MediaTime keyTime, Scene scene)
     {
         MediaTime threshold = MediaTime.FromFrames(3, scene.GetFrameRate());
 

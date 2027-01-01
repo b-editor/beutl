@@ -60,7 +60,13 @@ public sealed class InlineKeyFrameViewModel : IDisposable
     // belongs to, or 0 on the global clock.
     internal MediaTime TimeOrigin => AnimationOperations.GetTimeOrigin(Animation);
 
-    internal KeyFrameEasings Easings => new([Model], Timeline.EditorContext, () => Parent.IsEditable);
+    // Those of the line that the keyframe stands for.
+    internal KeyFrameEasings CreateEasings() => CreateEasings(KeyFrameEasings.FindLines(Animation.KeyFrames, Model));
+
+    // That of the line to this keyframe.
+    internal KeyFrameEasings CreateLineEasing() => CreateEasings([Model]);
+
+    private KeyFrameEasings CreateEasings(IKeyFrame[] lines) => new(lines, Timeline.EditorContext, () => Parent.IsEditable);
 
     public AsyncReactiveCommand CopyCommand { get; }
 

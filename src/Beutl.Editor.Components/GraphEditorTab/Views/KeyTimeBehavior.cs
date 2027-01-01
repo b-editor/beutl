@@ -76,8 +76,8 @@ public class KeyTimeBehavior : GraphEditorPathBehavior
 
     private void OnMenuOpening(object? sender, EventArgs e)
     {
-        if (_menu is not null && AssociatedObject is { } target && TryGetValues(out var view, out _, out _))
-            view.AddEasings(_menu, target);
+        if (_menu is not null && TryGetValues(out var view, out _, out var item))
+            view.AddEasings(_menu, item);
     }
 
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)

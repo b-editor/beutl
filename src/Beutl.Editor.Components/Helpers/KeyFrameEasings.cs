@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -16,11 +17,14 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.Helpers;
 
-// The ways that lead to some keyframes. The menus of the keyframes and the list of easings change all of them together, in one
-// step of the history, and each gets an easing of its own.
+// The easings of some lines, each of which is between two keyframes and kept with the later one. The menus of the keyframes and the
+// list of easings change all of them together, in one step of the history, and each gets an easing of its own.
 internal sealed class KeyFrameEasings
 {
     private const double MenuIconSize = 16;
+
+    // The list with the settings of a spline, which is the tallest that it gets.
+    private static readonly Size s_listSize = new(EasingPicker.UsualWidth + 18, 250);
 
     private readonly IKeyFrame[] _keyFrames;
     private readonly IServiceProvider _editor;
@@ -40,7 +44,31 @@ internal sealed class KeyFrameEasings
         _edited = edited;
     }
 
-    // Null without a keyframe, and for several that are reached in different ways.
+    // The later keyframes of the lines.
+    public IReadOnlyList<IKeyFrame> KeyFrames => _keyFrames;
+
+    // The lines that the selected keyframes stand for: those between neighbours that are both selected. One without a selected
+    // neighbour stands for the line to the next keyframe, and the last one for the line to itself. keyFrames are in the order of time.
+    public static IKeyFrame[] FindLines(IReadOnlyList<IKeyFrame> keyFrames, Predicate<IKeyFrame> isSelected)
+    {
+        var lines = new List<IKeyFrame>();
+        for (int i = 0; i < keyFrames.Count; i++)
+        {
+            if (!isSelected(keyFrames[i])) continue;
+
+            bool isLast = i == keyFrames.Count - 1;
+            bool followsSelected = i > 0 && isSelected(keyFrames[i - 1]);
+            if (!isLast && (!followsSelected || isSelected(keyFrames[i + 1]))) lines.Add(keyFrames[i + 1]);
+            else if (isLast && i > 0 && !followsSelected) lines.Add(keyFrames[i]);
+        }
+
+        return [.. lines];
+    }
+
+    public static IKeyFrame[] FindLines(IReadOnlyList<IKeyFrame> keyFrames, IKeyFrame selected)
+        => FindLines(keyFrames, keyFrame => ReferenceEquals(keyFrame, selected));
+
+    // Null without a line, and for several that have different easings.
     public static Easing? FindCommon(IReadOnlyList<IKeyFrame> keyFrames)
         => keyFrames.Count > 0 && keyFrames[0].Easing.Value is var first && keyFrames.All(other => IsSame(first, other.Easing.Value))
             ? first
@@ -97,8 +125,51 @@ internal sealed class KeyFrameEasings
         }
     }
 
-    // Opens the list, which stays open while easings are tried. place is where in target, or all of it.
-    public Flyout ShowList(Control target, PlacementMode placement, Rect? place = null)
+    // Opens the list, which stays open while easings are tried.
+    public Flyout ShowList(Control target, PlacementMode placement) => ShowList(target, new Flyout { Placement = placement });
+
+    // Opens it above or below a place, to the left or the right, wherever it hides the least of the lines. All are in target.
+    public Flyout ShowList(Control target, Rect place, IReadOnlyList<IReadOnlyList<Point>> lines)
+    {
+        (PopupAnchor anchor, PopupGravity gravity) = FindCorner(target, place, lines);
+        var window = new Flyout { Placement = PlacementMode.AnchorAndGravity, PlacementAnchor = anchor, PlacementGravity = gravity };
+        // To a popup, one without a width is none.
+        window.Popup.PlacementRect = place.WithWidth(Math.Max(place.Width, 1));
+        return ShowList(target, window);
+    }
+
+    private static (PopupAnchor Anchor, PopupGravity Gravity) FindCorner(
+        Control target, Rect place, IReadOnlyList<IReadOnlyList<Point>> lines)
+    {
+        Rect? window = TopLevel.GetTopLevel(target) is { } topLevel && topLevel.TranslatePoint(default, target) is { } origin
+            ? new Rect(origin, topLevel.ClientSize)
+            : null;
+        ReadOnlySpan<(PopupAnchor Anchor, PopupGravity Gravity, Point Corner)> corners =
+        [
+            (PopupAnchor.BottomLeft, PopupGravity.BottomRight, place.BottomLeft),
+            (PopupAnchor.BottomRight, PopupGravity.BottomLeft, place.BottomRight - new Point(s_listSize.Width, 0)),
+            (PopupAnchor.TopLeft, PopupGravity.TopRight, place.TopLeft - new Point(0, s_listSize.Height)),
+            (PopupAnchor.TopRight, PopupGravity.TopLeft, place.TopRight - new Point(s_listSize.Width, s_listSize.Height)),
+        ];
+        (PopupAnchor, PopupGravity) best = default;
+        double least = double.PositiveInfinity;
+        foreach ((PopupAnchor anchor, PopupGravity gravity, Point corner) in corners)
+        {
+            var list = new Rect(corner, s_listSize);
+            double hidden = lines.Sum(line => DrawnLine.MeasureInside(line, list));
+            // One that does not fit would be moved over what it is beside.
+            if (window is { } area && area.Intersect(list) is var shown)
+                hidden += ((list.Width - shown.Width) + (list.Height - shown.Height)) * 10;
+            if (hidden >= least) continue;
+
+            least = hidden;
+            best = (anchor, gravity);
+        }
+
+        return best;
+    }
+
+    private Flyout ShowList(Control target, Flyout window)
     {
         var picker = new EasingPicker
         {
@@ -106,7 +177,7 @@ internal sealed class KeyFrameEasings
             Width = EasingPicker.UsualWidth,
         };
         var subscriptions = new CompositeDisposable { Connect(picker) };
-        var window = new Flyout { Content = picker, Placement = placement };
+        window.Content = picker;
         window.Closed += (_, _) => subscriptions.Dispose();
         // Nothing is left to change when a keyframe is taken away meanwhile.
         EventHandler<HierarchyAttachmentEventArgs> removed = (_, _) => window.Hide();
@@ -116,7 +187,6 @@ internal sealed class KeyFrameEasings
             subscriptions.Add(Disposable.Create(() => keyFrame.DetachedFromHierarchy -= removed));
         }
 
-        window.Popup.PlacementRect = place;
         if (target.IsAttachedToVisualTree()) window.ShowAt(target);
         else subscriptions.Dispose();
         return window;

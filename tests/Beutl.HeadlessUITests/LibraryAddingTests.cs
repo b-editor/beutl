@@ -179,10 +179,28 @@ public sealed class LibraryAddingTests
         Assert.That(library.FindAddTarget(easing).CanAdd, Is.False, "No keyframe is selected.");
 
         GraphEditorViewViewModel view = graph.SelectedAnimation.Value!.SelectedView.Value!;
-        view.SetSelection([keys[1], keys[2]]);
+        view.SetSelection(keys);
         editor.HistoryManager.Commit();
         int steps = editor.HistoryManager.UndoCount;
         Assert.That(library.FindAddTarget(easing), Is.EqualTo(new LibraryAddTarget(true, "Apply to the selected keyframes")));
+
+        // The graph shows where it goes once the pointer is on it.
+        library.SelectedKind.Value = LibraryKind.Easings;
+        using var host = new ControlHost(new LibraryTabView { DataContext = library }, 380, 480);
+        HeadlessTestHelpers.Render(3);
+        // Nothing shows the graph here, whose view marks the lines.
+        GraphEditorViewModel shown = graph.SelectedAnimation.Value;
+        LibraryEntryControl[] tiles = [.. Tiles(host).Take(2)];
+        host.Window.MouseMove(HeadlessTestHelpers.Center(tiles[0], host.Window));
+        HeadlessTestHelpers.Render();
+        Assert.That(shown.IsEasingOffered.Value, Is.True);
+        host.Window.MouseMove(HeadlessTestHelpers.Center(tiles[1], host.Window));
+        HeadlessTestHelpers.Render();
+        Assert.That(shown.IsEasingOffered.Value, Is.True);
+        host.Window.MouseMove(new Avalonia.Point(2, 2));
+        HeadlessTestHelpers.Render();
+        Assert.That(shown.IsEasingOffered.Value, Is.False);
+
         Assert.That(await library.AddAsync(easing), Is.True);
         Assert.Multiple(() =>
         {
@@ -192,7 +210,7 @@ public sealed class LibraryAddingTests
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(steps + 1));
         });
 
-        // An easing leads to its keyframe, so for the first one it is the way to the next.
+        // One keyframe stands for the line to the next.
         editor.HistoryManager.Undo();
         view.SetSelection([keys[0]]);
         Assert.That(await library.AddAsync(easing), Is.True);

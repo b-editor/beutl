@@ -20,7 +20,7 @@ using AvaVector = Avalonia.Vector;
 namespace Beutl.Views;
 
 // The way of the selected object, when its position has keyframes. A press on one goes to its time, a drag moves it, and a right click
-// opens its menu.
+// opens its menu. A right click on the line between two of them opens the list of easings for it.
 public partial class PlayerView
 {
     // What the last frame was drawn under, which places the way for any keyframes until the next one.
@@ -34,8 +34,14 @@ public partial class PlayerView
     // The menu that is open on a keyframe.
     internal FAMenuFlyout? KeyFrameMenu { get; private set; }
 
-    // The list of easings that the menu opened last.
+    // The list of easings that the line or the menu opened last.
     internal Flyout? EasingList { get; private set; }
+
+    // Those of the list or the menu that is open, whose lines stay marked.
+    private KeyFrameEasings? _openEasings;
+
+    // The later keyframes of the lines under the pointer.
+    private IKeyFrame[] _linesUnderPointer = [];
 
     // The frame takes the pointer itself. Beside it, where it is smaller than the preview, only the keyframes are there for a press.
     private void SetupMotionPath()
@@ -47,13 +53,16 @@ public partial class PlayerView
         };
         previewViewport.PointerMoved += (_, e) =>
         {
-            MotionPathOverlay.Key? key = IsOverFrame(e) || _mouseState is not null ? null : FindMotionPathKey(e.GetPosition(image));
+            bool isBeside = !IsOverFrame(e) && _mouseState is null;
+            MotionPathOverlay.Key? key = isBeside ? FindMotionPathKey(e.GetPosition(image)) : null;
             previewViewport.Cursor = key is null ? null : Cursors.Hand;
             ShowKeyFrameTip(previewViewport, key);
+            if (isBeside) MarkLinesAt(e.GetPosition(image));
         };
+        previewViewport.PointerExited += (_, _) => MarkLinesAt(null);
         previewViewport.ContextRequested += (_, e) =>
         {
-            if (!IsOverFrame(e) && e.TryGetPosition(image, out AvaPoint point)) e.Handled = OpenKeyFrameMenu(point);
+            if (!IsOverFrame(e) && e.TryGetPosition(image, out AvaPoint point)) e.Handled = OpenMotionPathMenu(point);
         };
 
         bool IsOverFrame(Avalonia.Interactivity.RoutedEventArgs e)
@@ -127,7 +136,7 @@ public partial class PlayerView
             if (_motionPath is { } path)
             {
                 content = new MotionPathOverlay.Content(
-                    [.. path.Line.Select(Map)], [.. path.Frames.Select(Map)], path.FrameStep,
+                    [.. path.Line.Select(item => Map(item.Point))], [.. path.Frames.Select(Map)], path.FrameStep,
                     [.. path.Keys.Select(key => new MotionPathOverlay.Key(
                         key, Map(key.Position), FindDirection(key, new Vector(1, 0)), FindDirection(key, new Vector(0, 1)),
                         FindShownTime(key.Time, element, rate) == now))],
@@ -144,6 +153,46 @@ public partial class PlayerView
         }
 
         motionPathOverlay.Show(content);
+        MarkLines();
+    }
+
+    // Marks what a choice of an easing would change: the lines of what is open, or else those under the pointer.
+    private void MarkLines()
+    {
+        motionPathOverlay.Marks = _motionPath is { } path && motionPathOverlay.Shown is { } shown
+            ? [.. (_openEasings?.KeyFrames ?? _linesUnderPointer).Select(path.FindWay).OfType<(MediaTime Start, MediaTime End)>()
+                .Select(way => shown.Line.Where((_, i) => path.Line[i].Time >= way.Start && path.Line[i].Time <= way.End).ToArray())
+                .Where(points => points.Length > 1)]
+            : [];
+    }
+
+    private void KeepMarked(KeyFrameEasings? easings)
+    {
+        _openEasings = easings;
+        MarkLines();
+    }
+
+    // Null for a point that is not for the path.
+    private void MarkLinesAt(AvaPoint? point)
+    {
+        IKeyFrame[] lines = point is { } under ? FindLinesAt(under) : [];
+        if (lines.SequenceEqual(_linesUnderPointer)) return;
+
+        _linesUnderPointer = lines;
+        MarkLines();
+    }
+
+    // The later keyframes of what X and Y do at a point of the line. They can have their keyframes at other times.
+    private IKeyFrame[] FindLinesAt(AvaPoint point)
+    {
+        if (DataContext is not PlayerViewModel { IsMoveMode.Value: true, IsPlaybackActive: false } || _motionPath is not { } path
+            || motionPathOverlay.HitTest(point) is not null || motionPathOverlay.HitTestLine(point) is not { } place)
+        {
+            return [];
+        }
+
+        MediaTime start = path.Line[place.Index].Time;
+        return path.FindNext(start + new MediaTime((long)((path.Line[place.Index + 1].Time - start).Flicks * place.Progress)));
     }
 
     // The frame that shows the object at a keyframe: the last one it is in for a keyframe at its end, and the first one for a keyframe
@@ -192,6 +241,43 @@ public partial class PlayerView
     private void SeekToKeyFrame(PlayerViewModel viewModel, MotionPathKey key, Element element)
         => viewModel.EditViewModel.GetRequiredService<IEditorClock>().Seek(FindShownTime(key.Time, element, viewModel.GetFrameRate()));
 
+    // False when nothing of the path is at the point of the preview image.
+    private bool OpenMotionPathMenu(AvaPoint point) => OpenKeyFrameMenu(point) || OpenLineEasings(point);
+
+    private bool OpenLineEasings(AvaPoint point)
+    {
+        if (FindLinesAt(point) is not { Length: > 0 } lines || _motionPath is not { } path || _motionDrawn is not var (_, element, _)) return false;
+
+        ShowEasingList(CreateEasings((PlayerViewModel)DataContext!, path, element, lines), point);
+        return true;
+    }
+
+    private KeyFrameEasings CreateEasings(PlayerViewModel viewModel, MotionPath path, Element element, IKeyFrame[] lines)
+        => new(lines, viewModel.EditViewModel, () => !RefusesEdit(element), () =>
+        {
+            InvalidatePath(viewModel, path, element);
+            ShowMotionPath();
+        });
+
+    // Beside a point of the preview image, where it leaves the lines free.
+    private void ShowEasingList(KeyFrameEasings easings, AvaPoint point)
+    {
+        if (Avalonia.VisualExtensions.TransformToVisual(image, previewViewport) is not { } toViewport) return;
+
+        KeepMarked(easings);
+        Flyout list = easings.ShowList(
+            previewViewport, new Avalonia.Rect(point.Transform(toViewport), default(Avalonia.Size)).Inflate(new Avalonia.Thickness(0, 10)),
+            [.. motionPathOverlay.Marks.Select(line => line.Select(item => item.Transform(toViewport)).ToArray())]);
+        EasingList = list;
+        list.Closed += (_, _) => OnClosed();
+        if (!list.IsOpen) OnClosed();
+
+        void OnClosed()
+        {
+            if (ReferenceEquals(_openEasings, easings)) KeepMarked(null);
+        }
+    }
+
     // False when no keyframe is at the point of the preview image.
     private bool OpenKeyFrameMenu(AvaPoint point)
     {
@@ -209,10 +295,10 @@ public partial class PlayerView
         Add(new FAMenuFlyoutItem { Text = Strings.MotionPath_GoToTime }, () => SeekToKeyFrame(viewModel, model, element));
         menu.Items.Add(new FAMenuFlyoutSeparator());
         // One of the two can follow something that is not changed here.
-        IKeyFrame?[] keyFrames = [canEdit && !path.X.CanEdit ? null : model.X, canEdit && !path.Y.CanEdit ? null : model.Y];
-        var easings = new KeyFrameEasings([.. keyFrames.OfType<IKeyFrame>()], viewModel.EditViewModel, () => !RefusesEdit(element), OnEdited);
-        foreach (FAMenuFlyoutItem item in easings.CreateMenuItems(canEdit, ShowEasingList))
+        KeyFrameEasings easings = CreateEasings(viewModel, path, element, [.. FindLines(path.X, model.X), .. FindLines(path.Y, model.Y)]);
+        foreach (FAMenuFlyoutItem item in easings.CreateMenuItems(canEdit && easings.KeyFrames.Count > 0, () => ShowEasingList(easings, key.Position)))
             menu.Items.Add(item);
+        if (canEdit) KeepMarked(easings);
 
         menu.Items.Add(new FAMenuFlyoutSeparator());
         if (key.Axis is { } only && (only == "X" ? path.Y : path.X).CanEdit)
@@ -228,6 +314,7 @@ public partial class PlayerView
         menu.Closed += (_, _) =>
         {
             if (ReferenceEquals(KeyFrameMenu, menu)) KeyFrameMenu = null;
+            if (ReferenceEquals(_openEasings, easings) && EasingList?.IsOpen != true) KeepMarked(null);
             framePanel.Focus();
         };
         menu.ShowAt(framePanel, showAtPointer: true);
@@ -238,18 +325,10 @@ public partial class PlayerView
             menu.Items.Add(item);
         }
 
-        // Where the menu was.
-        void ShowEasingList()
-        {
-            if (Avalonia.VisualExtensions.TranslatePoint(image, key.Position, previewViewport) is { } place)
-                EasingList = easings.ShowList(previewViewport, PlacementMode.BottomEdgeAlignedLeft, new Avalonia.Rect(place, new Avalonia.Size(1, 1)));
-        }
-
-        void OnEdited()
-        {
-            InvalidatePath(viewModel, path, element);
-            ShowMotionPath();
-        }
+        IKeyFrame[] FindLines(MotionPathAxis axis, KeyFrame<float>? keyFrame)
+            => keyFrame is null || axis.Animation is not { } animation || (canEdit && !axis.CanEdit)
+                ? []
+                : KeyFrameEasings.FindLines(animation.KeyFrames, keyFrame);
 
         void Edit(Action<MotionPathEdit> change, string name)
         {
@@ -257,7 +336,8 @@ public partial class PlayerView
 
             var edit = new MotionPathEdit(path, model, viewModel.EditViewModel.Scene, _logger);
             viewModel.EditViewModel.HistoryManager.ExecuteInTransaction(() => change(edit), name);
-            OnEdited();
+            InvalidatePath(viewModel, path, element);
+            ShowMotionPath();
         }
     }
 

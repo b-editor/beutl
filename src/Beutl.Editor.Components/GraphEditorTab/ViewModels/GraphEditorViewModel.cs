@@ -126,6 +126,8 @@ public sealed partial class GraphEditorViewModel : IDisposable
         CanReverseSelection = selectionCount.CombineLatest(_canEdit, (count, editable) => count >= 2 && editable)
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         EasingTargets.DisposeWith(_disposables);
+        MarkedLines.DisposeWith(_disposables);
+        IsEasingOffered.DisposeWith(_disposables);
         SelectedView.Subscribe(_ => RefreshEasingTargets()).DisposeWith(_disposables);
         foreach (GraphEditorViewViewModel item in Views)
             item.SelectionChanged += _selectionChanged;
@@ -199,8 +201,15 @@ public sealed partial class GraphEditorViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<bool> CanReverseSelection { get; }
 
-    // The keyframes whose easings the button and the menus change. It tells of them again when an easing may have changed.
+    // The later keyframes of the lines whose easings the button and the menus change. It tells of them again when an easing may have
+    // changed.
     internal ReactivePropertySlim<IKeyFrame[]> EasingTargets { get; } = new([], ReactivePropertyMode.RaiseLatestValueOnSubscribe);
+
+    // Those of the lines that are marked, as a choice would change them.
+    internal ReactivePropertySlim<IReadOnlyList<IKeyFrame>> MarkedLines { get; } = new([]);
+
+    // Whether the pointer is on an easing of the library, which would go to the selected keyframes.
+    internal ReactivePropertySlim<bool> IsEasingOffered { get; } = new();
 
     private void RefreshEasingTargets()
     {
@@ -358,20 +367,21 @@ public sealed partial class GraphEditorViewModel : IDisposable
     public void DropEasing(Easing easing, MediaTime keyTime)
     {
         MediaTime converted = ConvertKeyTime(keyTime);
-        // Replacing an easing that could not be read repairs a recovery-protected clip, so it stays allowed there.
-        if (KeyFrameClipboardCommands.FindEasingDropTarget(Animation, converted, Scene) is { } target
-                ? !ElementEditability.CanRepair(Element, target, Scene)
-                : !CanEdit.Value)
-            return;
+        IKeyFrame? target = KeyFrameClipboardCommands.FindEasingDropTarget(Animation, converted, Scene);
+        if (!CanEdit.Value)
+        {
+            // Replacing an easing that could not be read repairs a recovery-protected clip, so that of the keyframe itself stays allowed.
+            target = KeyFrameClipboardCommands.FindKeyFrameAt(Animation, converted, Scene);
+            if (target is null || !ElementEditability.CanRepair(Element, target, Scene)) return;
+        }
 
         _logger.LogInformation("Dropping easing at key time {KeyTime}", keyTime);
-        KeyFrameClipboardCommands.DropEasing(
-            Animation, Scene, HistoryManager, easing, keyTime, converted, InsertKeyFrame, _logger, Element);
+        KeyFrameClipboardCommands.DropEasing(target, HistoryManager, easing, keyTime, InsertKeyFrame, _logger, Element);
     }
 
     internal bool CanSetEasingOfSelection() => CanEditSelection.Value && FindEasingTargets().Length > 0;
 
-    // Gives each selected keyframe an easing of its own, as one step of the history.
+    // Gives each line of the selected keyframes an easing of its own, as one step of the history.
     internal void SetEasingOfSelection(Func<Easing> create)
     {
         if (!CanEditSelection.Value || FindEasingTargets() is not { Length: > 0 } targets) return;
@@ -385,14 +395,10 @@ public sealed partial class GraphEditorViewModel : IDisposable
     internal KeyFrameEasings CreateEasingsOfSelection(Action edited)
         => new(FindEasingTargets(), EditorContext, () => CanEdit.Value, edited);
 
-    // An easing leads to its keyframe, so the first one has no use for it. Selected alone, it stands for the way to the next.
     private IKeyFrame[] FindEasingTargets()
-    {
-        if (SelectedView.Value is not { } view) return [];
-
-        IKeyFrame[] selected = [.. view.KeyFrames.Skip(1).Where(item => item.IsSelected.Value).Select(item => item.Model)];
-        return selected.Length > 0 || view.KeyFrames is not [{ IsSelected.Value: true }, var next, ..] ? selected : [next.Model];
-    }
+        => SelectedView.Value is { } view
+            ? KeyFrameEasings.FindLines([.. view.KeyFrames.Select(item => item.Model)], view.IsKeyFrameSelected)
+            : [];
 
     public void InsertKeyFrame(Easing easing, MediaTime keyTime)
     {

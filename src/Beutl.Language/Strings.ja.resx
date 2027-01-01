@@ -642,9 +642,6 @@
   <data name="Easing_Basic" xml:space="preserve">
     <value>基本</value>
   </data>
-  <data name="Easing_StrengthFormat" xml:space="preserve">
-    <value>強さ {0} / {1}</value>
-  </data>
   <data name="Easing_More" xml:space="preserve">
     <value>その他のイージング…</value>
   </data>

@@ -6,6 +6,7 @@ using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
@@ -39,13 +40,33 @@ public sealed class InlineEasingGraphControl : Control
         Thickness = 1.5,
     };
 
+    // How near the pointer is to a line that it is on. The row is not much higher.
+    private const double LineReach = 4;
+
     private readonly Dictionary<IBrush, Pen> _channelPens = [];
+
+    // The points that the lines were drawn through last.
+    private readonly List<Point[]> _lines = [];
+
     private CompositeDisposable? _subscriptions;
     private ValueSamples? _valueSamples;
 
     static InlineEasingGraphControl()
     {
         AffectsRender<InlineEasingGraphControl>(BrushProperty);
+    }
+
+    // The later keyframe of the line that a choice of an easing would change, which is drawn as one.
+    internal IKeyFrame? MarkedLine
+    {
+        get;
+        set
+        {
+            if (ReferenceEquals(field, value)) return;
+
+            field = value;
+            InvalidateVisual();
+        }
     }
 
     public IBrush? Brush
@@ -159,6 +180,7 @@ public sealed class InlineEasingGraphControl : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
+        _lines.Clear();
 
         if (DataContext is not InlineAnimationLayerViewModel viewModel) return;
 
@@ -170,6 +192,45 @@ public sealed class InlineEasingGraphControl : Control
         else
         {
             RenderEasings(context, viewModel);
+        }
+
+        if (MarkedLine is { } marked && this.TryFindResource("AnimatedBrush", ActualThemeVariant, out object? brush))
+        {
+            var pen = new Pen(brush as IBrush, 2.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            foreach (Point[] line in FindLine(marked))
+                context.DrawGeometry(null, pen, new PolylineGeometry(line, isFilled: false));
+        }
+    }
+
+    // The keyframe that the line at a point goes to. Nothing goes to the first one, and the value stays after the last.
+    internal InlineKeyFrameViewModel? HitTestLine(Point point)
+    {
+        if (DataContext is not InlineAnimationLayerViewModel viewModel || _lines.Count == 0) return null;
+
+        DrawnLine.Place place = _lines.Select(line => DrawnLine.FindNearest(line, point)).MinBy(place => place.Distance);
+        if (place.Distance > LineReach) return null;
+
+        InlineKeyFrameViewModel[] items = [.. viewModel.Items.OrderBy(item => item.Left.Value)];
+        int index = Array.FindIndex(items, item => place.Point.X <= item.Left.Value + 0.01);
+        return index > 0 ? items[index] : null;
+    }
+
+    // What is drawn from the keyframe before to this one.
+    internal IEnumerable<Point[]> FindLine(IKeyFrame keyFrame)
+    {
+        if (DataContext is not InlineAnimationLayerViewModel viewModel) yield break;
+
+        InlineKeyFrameViewModel[] items = [.. viewModel.Items.OrderBy(item => item.Left.Value)];
+        int index = Array.FindIndex(items, item => ReferenceEquals(item.Model, keyFrame));
+        if (index <= 0) yield break;
+
+        double left = items[index - 1].Left.Value, right = items[index].Left.Value;
+        foreach (Point[] line in _lines)
+        {
+            // Of two values at the earlier keyframe, the first one is where the line before it ends.
+            int start = Array.FindLastIndex(line, point => point.X <= left + 0.01);
+            int end = Array.FindLastIndex(line, point => point.X <= right + 0.01);
+            if (end > Math.Max(start, 0)) yield return line[Math.Max(start, 0)..(end + 1)];
         }
     }
 
@@ -217,42 +278,35 @@ public sealed class InlineEasingGraphControl : Control
         for (int channel = 0; channel < lines.Length; channel++)
         {
             ValueLine line = lines[channel];
-            var geometry = new StreamGeometry();
-            using (StreamGeometryContext figures = geometry.Open())
+            Pen pen = GetChannelPen(channel < names.Count ? names[channel] : "Self", lines.Length);
+            var points = new List<Point>();
+            int count = line.X.Length;
+            for (int i = holdLeft ? -1 : 0; i < count + (holdRight ? 1 : 0); i++)
             {
-                bool open = false;
-                int count = line.X.Length;
-                for (int i = holdLeft ? -1 : 0; i < count + (holdRight ? 1 : 0); i++)
-                {
-                    // The leading hold repeats the first sample; a trailing hold uses the actual last key,
-                    // which need not be the result of sampling a custom easing at progress 1.
-                    (double x, double value) = i < 0
-                        ? (clipLeft, line.Values[0])
-                        : i == count ? (clipRight, samples.LastValues[channel]) : (line.X[i], line.Values[i]);
-                    if (!double.IsFinite(value))
-                    {
-                        if (open) figures.EndFigure(false);
-                        open = false;
-                        continue;
-                    }
-
-                    var point = new Point(x, top + ValueLine.ToHeight(value, min, max) * usable);
-                    if (open)
-                    {
-                        figures.LineTo(point);
-                    }
-                    else
-                    {
-                        figures.BeginFigure(point, false);
-                        open = true;
-                    }
-                }
-
-                if (open) figures.EndFigure(false);
+                // The leading hold repeats the first sample; a trailing hold uses the actual last key,
+                // which need not be the result of sampling a custom easing at progress 1.
+                (double x, double value) = i < 0
+                    ? (clipLeft, line.Values[0])
+                    : i == count ? (clipRight, samples.LastValues[channel]) : (line.X[i], line.Values[i]);
+                if (double.IsFinite(value)) points.Add(new Point(x, top + ValueLine.ToHeight(value, min, max) * usable));
+                else DrawLine(context, pen, points);
             }
 
-            context.DrawGeometry(null, GetChannelPen(channel < names.Count ? names[channel] : "Self", lines.Length), geometry);
+            DrawLine(context, pen, points);
         }
+    }
+
+    // Takes the points, so that those of the next line can follow.
+    private void DrawLine(DrawingContext context, Pen pen, List<Point> points)
+    {
+        if (points.Count > 1)
+        {
+            Point[] line = [.. points];
+            _lines.Add(line);
+            context.DrawGeometry(null, pen, new PolylineGeometry(line, isFilled: false));
+        }
+
+        points.Clear();
     }
 
     private static ValueSamples SampleValues(CoreList<InlineKeyFrameViewModel> items, IKeyFrameAnimation animation,
@@ -344,37 +398,18 @@ public sealed class InlineEasingGraphControl : Control
             int comparison = Compare(sorted[i].model.Value, sorted[i + 1].model.Value);
 
             int sampleCount = Math.Clamp((int)segmentWidth, 2, 100);
-
-            for (int j = 0; j < sampleCount; j++)
+            var points = new List<Point>();
+            for (int j = 0; j <= sampleCount; j++)
             {
-                float t1 = j / (float)sampleCount;
-                float t2 = (j + 1) / (float)sampleCount;
-
-                float e1 = Math.Clamp(easing.Ease(t1), 0f, 1f);
-                float e2 = Math.Clamp(easing.Ease(t2), 0f, 1f);
-
-                double x1 = left + t1 * segmentWidth;
-                double x2 = left + t2 * segmentWidth;
-
-                double y1, y2;
-                if (comparison > 0)
-                {
-                    y1 = VerticalPadding + e1 * usableHeight;
-                    y2 = VerticalPadding + e2 * usableHeight;
-                }
-                else if (comparison < 0)
-                {
-                    y1 = height - VerticalPadding - e1 * usableHeight;
-                    y2 = height - VerticalPadding - e2 * usableHeight;
-                }
-                else
-                {
-                    y1 = height / 2;
-                    y2 = height / 2;
-                }
-
-                context.DrawLine(_pen, new Point(x1, y1), new Point(x2, y2));
+                float progress = j / (float)sampleCount;
+                float eased = Math.Clamp(easing.Ease(progress), 0f, 1f);
+                double y = comparison > 0 ? VerticalPadding + eased * usableHeight
+                    : comparison < 0 ? height - VerticalPadding - eased * usableHeight
+                    : height / 2;
+                points.Add(new Point(left + progress * segmentWidth, y));
             }
+
+            DrawLine(context, _pen, points);
         }
     }
 

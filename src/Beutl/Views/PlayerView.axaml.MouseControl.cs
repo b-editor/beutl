@@ -287,6 +287,7 @@ public partial class PlayerView
 
     private void OnFramePointerMoved(object? sender, PointerEventArgs e)
     {
+        MarkLinesAt(_mouseState is null && _textEdit is null ? e.GetPosition(image) : null);
         if (_mouseState is null)
         {
             if (ShowInputTargetAt(e) || ShowPersonAt(e.GetPosition(image))) return;

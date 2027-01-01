@@ -79,13 +79,14 @@ public sealed class GraphEditorSpeedGraph : Control
         {
             IBrush brush = channel.Stroke.Value ?? Brushes.White;
             var pen = new Pen(brush, 2);
+            var markPen = new Pen(selectedBrush, 3.5);
             using var opacity = context.PushOpacity(channel.IsSelected.Value ? 1 : 0.4);
             for (int i = 1; i < channel.KeyFrames.Count; i++)
             {
                 var item = channel.KeyFrames[i];
                 var previous = channel.KeyFrames[i - 1];
                 if (item.Model.KeyTime.Value <= previous.Model.KeyTime.Value) continue;
-                context.DrawGeometry(null, pen, GetCurveGeometry(previous, item));
+                context.DrawGeometry(null, item.IsLineMarked.Value ? markPen : pen, GetCurveGeometry(previous, item));
                 if (channel.IsSelected.Value && item.Model.Easing.Value is SplineEasing)
                 {
                     if (previous.IsSelected.Value) DrawHandle(item, false);

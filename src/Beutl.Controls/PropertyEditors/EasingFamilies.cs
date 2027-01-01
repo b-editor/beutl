@@ -17,9 +17,6 @@ internal static class EasingFamilies
 {
     private const string Separator = " · ";
 
-    // The families up to this one follow each other from gentle to pronounced.
-    public const int StrengthCount = 6;
-
     // The cubic ones, which an easing without a family turns into.
     private const int DefaultFamily = 2;
 

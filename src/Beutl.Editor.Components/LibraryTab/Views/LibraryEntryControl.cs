@@ -29,6 +29,7 @@ internal sealed partial class LibraryEntryControl : TemplatedControl
     private Button? _pinButton;
     private PointerPressedEventArgs? _pressed;
     private IDisposable? _pinSubscription;
+    private LibraryTabViewModel? _offeredIn;
 
     static LibraryEntryControl()
     {
@@ -79,6 +80,7 @@ internal sealed partial class LibraryEntryControl : TemplatedControl
         base.OnDetachedFromVisualTree(e);
         _pinSubscription?.Dispose();
         _pinSubscription = null;
+        Offer(null);
     }
 
     private void FollowPin()
@@ -90,8 +92,19 @@ internal sealed partial class LibraryEntryControl : TemplatedControl
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsPlayingProperty && IsPlaying)
-            UpdateButtons();
+        if (change.Property != IsPlayingProperty) return;
+
+        if (IsPlaying) UpdateButtons();
+        Offer(IsPlaying ? Library : null);
+    }
+
+    // An easing shows in the graph editor where it would go, until the pointer and the focus are gone.
+    private void Offer(LibraryTabViewModel? library)
+    {
+        if (Entry is not { Kind: LibraryKind.Easings } entry) return;
+
+        (library ?? _offeredIn)?.OfferEasing(entry, library is not null);
+        _offeredIn = library;
     }
 
     // The selection decides what the button does, so it is asked for when the button shows.
