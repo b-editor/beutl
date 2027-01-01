@@ -396,4 +396,30 @@ public class FrameCacheManagerTests
         Assert.That(drained.Wait(TestLimits.Hang), Is.True);
         Assert.That(Contains(manager, frame), Is.EqualTo(added));
     }
+
+    [TestCase(long.MaxValue, 40)]
+    [TestCase(0, 4)]
+    public void FramesQueuedAtOnce_AreAllAddedWhileTheyFit_AndTheLastOnesOtherwise(long maxPendingBytes, int atLeast)
+    {
+        const int count = 40;
+        using var drained = new ManualResetEventSlim();
+        using var manager = new FrameCacheManager(
+            FrameSize, new FrameCacheOptions(FrameCacheScale.Original, FrameCacheColorType.BGRA), Observable.Return(long.MaxValue))
+        {
+            IsEnabled = true,
+            MaxPendingAddBytes = maxPendingBytes
+        };
+        // The worker can find its queue empty between two frames too.
+        manager.BlocksUpdated += _ =>
+        {
+            if (Contains(manager, count - 1)) drained.Set();
+        };
+
+        for (int frame = 0; frame < count; frame++)
+            manager.EnqueueAdd(frame, Ref<Bitmap>.Create(CreateFrame()), default);
+
+        Assert.That(drained.Wait(TestLimits.Hang), Is.True);
+        Assert.That(count - manager.CountMissing(0, count), Is.AtLeast(atLeast));
+        Assert.That(manager.CountMissing(count - 4, count), Is.Zero);
+    }
 }

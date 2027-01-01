@@ -1,7 +1,8 @@
 ﻿using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.IO.Compression;
+using System.Numerics;
+using System.Runtime.InteropServices;
 using Beutl.Graphics.Rendering;
 using Beutl.Helpers;
 using Beutl.Logging;
@@ -22,13 +23,12 @@ internal sealed class FrameStore : IDisposable
     private const string TemporaryExtension = ".tmp";
     // "BTLF"
     private const uint Magic = 0x464C5442;
-    private const byte FormatVersion = 1;
+    private const byte FormatVersion = 2;
     // Once the limit is reached this much goes at once, so that not every frame that comes looks for one that goes.
     private const double KeptShare = 0.95;
     private static readonly TimeSpan s_disposeTimeout = TimeSpan.FromSeconds(3);
     // How exactly the files tell when they were used last.
     private static readonly TimeSpan s_usePrecision = TimeSpan.FromHours(1);
-    private static readonly ZstandardCompressionOptions s_compression = new() { Quality = 1 };
 
     private readonly ILogger _logger = Log.CreateLogger<FrameStore>();
     private readonly Lock _lock = new();
@@ -402,10 +402,13 @@ internal sealed class FrameStore : IDisposable
                         writer.Write(payload.DataLength);
                         writer.Write(entry.Diagnostics.IsWorkingScaleClamped);
                         writer.Write(entry.Diagnostics.Warning ?? string.Empty);
+                        writer.Write(payload.StripLengths is not null);
+                        foreach (int length in payload.StripLengths ?? [])
+                            writer.Write(length);
+                        writer.Write(ComputeChecksum(payload.Data));
                     }
 
-                    using var compressed = new ZstandardStream(file, s_compression, leaveOpen: true);
-                    compressed.Write(payload.Data, 0, payload.DataLength);
+                    file.Write(payload.Data);
                 }
 
                 long bytes = new FileInfo(temporary).Length;
@@ -448,15 +451,30 @@ internal sealed class FrameStore : IDisposable
         if (reader.ReadUInt32() != Magic || reader.ReadByte() != FormatVersion) throw new InvalidDataException();
 
         int length = reader.ReadInt32();
-        if (length != CachePayload.GetDataLength(name.Width, name.Height, name.Format)) throw new InvalidDataException();
-
+        int pixelLength = CachePayload.GetPixelLength(name.Width, name.Height, name.Format);
         bool isClamped = reader.ReadBoolean();
         string warning = reader.ReadString();
-        CachePayload payload = CachePayload.Rent(length, name.Width, name.Height, name.Format);
+        int[]? stripLengths = null;
+        if (reader.ReadBoolean())
+        {
+            stripLengths = new int[CachePayload.StripCount];
+            for (int i = 0; i < stripLengths.Length; i++)
+                stripLengths[i] = reader.ReadInt32();
+        }
+
+        uint checksum = reader.ReadUInt32();
+        if (stripLengths is null
+            ? length != pixelLength
+            : length <= 0 || length >= pixelLength || stripLengths.Any(static strip => strip <= 0) || stripLengths.Sum(static strip => (long)strip) != length)
+        {
+            throw new InvalidDataException();
+        }
+
+        var payload = new CachePayload(length, name.Width, name.Height, name.Format, stripLengths);
         try
         {
-            using var compressed = new ZstandardStream(file, CompressionMode.Decompress, leaveOpen: true);
-            compressed.ReadExactly(payload.Data, 0, length);
+            file.ReadExactly(payload.Data);
+            if (ComputeChecksum(payload.Data) != checksum) throw new InvalidDataException();
             return (payload, new PreviewRenderDiagnostics(warning.Length == 0 ? null : warning, isClamped));
         }
         catch
@@ -464,6 +482,17 @@ internal sealed class FrameStore : IDisposable
             payload.Release();
             throw;
         }
+    }
+
+    private static uint ComputeChecksum(ReadOnlySpan<byte> data)
+    {
+        uint checksum = uint.MaxValue;
+        ReadOnlySpan<ulong> words = MemoryMarshal.Cast<byte, ulong>(data);
+        foreach (ulong word in words)
+            checksum = BitOperations.Crc32C(checksum, word);
+        foreach (byte rest in data[(words.Length * sizeof(ulong))..])
+            checksum = BitOperations.Crc32C(checksum, rest);
+        return checksum;
     }
 
     // Under _lock.
