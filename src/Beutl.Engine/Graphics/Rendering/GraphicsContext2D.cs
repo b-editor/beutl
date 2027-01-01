@@ -305,7 +305,7 @@ public sealed class GraphicsContext2D(
             static p =>
             {
                 ThrowIfUnusable(p.Source, p.Fill, p.Pen, nameof(source));
-                return new VideoSourceRenderNode(p.Source, p.Frame, p.Fill, p.Pen, p.Interpretation) { Interpolation = p.Interpolation };
+                return new VideoSourceRenderNode(p.Source, p.Frame, p.Interpolation, p.Fill, p.Pen, p.Interpretation);
             },
             static (node, p) =>
             {

@@ -1,4 +1,5 @@
 ﻿using System.Collections.Immutable;
+using System.Runtime.Versioning;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
@@ -86,8 +87,7 @@ internal static class ExportProgressDisplays
     // a button for each window.
     public static Func<Avalonia.Controls.Window, IObservable<ImmutableArray<IRunningOutput>>, IDisposable> ForCurrentOS()
     {
-        if (OperatingSystem.IsWindows())
-            return static (window, outputs) => new ExportProgressFollower(new WindowsTaskbarProgress(window)).Follow(outputs);
+        if (OperatingSystem.IsWindows()) return FollowInTaskbar;
 
         IExportProgressDisplay? display = OperatingSystem.IsMacOS() ? new MacOSDockProgress()
             : OperatingSystem.IsLinux() ? new LinuxLauncherProgress()
@@ -97,4 +97,8 @@ internal static class ExportProgressDisplays
         var follower = new ExportProgressFollower(display);
         return (_, outputs) => follower.Follow(outputs);
     }
+
+    [SupportedOSPlatform("windows")]
+    private static IDisposable FollowInTaskbar(Avalonia.Controls.Window window, IObservable<ImmutableArray<IRunningOutput>> outputs)
+        => new ExportProgressFollower(new WindowsTaskbarProgress(window)).Follow(outputs);
 }

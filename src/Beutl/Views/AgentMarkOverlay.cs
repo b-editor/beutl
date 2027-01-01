@@ -44,7 +44,7 @@ internal sealed class AgentMarkOverlay : Canvas
     internal sealed record Frame(Color Color, IReadOnlyList<Point> Corners, AgentFrameStyle Style);
 
     // Above the bounds of what it is for, or below them. Without bounds, it is at the upper left of the preview, below Row others.
-    internal sealed record Tag(Color Color, string Text, Rect? Bounds, bool IsBelow, int Row);
+    internal new sealed record Tag(Color Color, string Text, Rect? Bounds, bool IsBelow, int Row);
 
     // For what does not show at this time. A click goes to Time, which is null for what never shows.
     internal sealed record Chip(Color Color, string Text, string? TimeText, MediaTime? Time);
