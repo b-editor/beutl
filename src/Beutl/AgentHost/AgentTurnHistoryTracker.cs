@@ -64,7 +64,7 @@ internal sealed class AgentTurnHistoryTracker
     internal void ReadFileChange(HistoryManager history, Scene scene, Action read)
     {
         Dispatcher.UIThread.VerifyAccess();
-        string? project = scene.FindHierarchicalParent<Project>()?.Uri?.LocalPath;
+        string? project = ProjectFileOf(scene);
         Turn[] turns = [.. _activeTurns.Values.Where(turn => project is not null && turn.ProjectFile is { } file
             && FilePathComparison.AreSameCanonicalPath(file, project))];
         if (turns is not [var turn])
@@ -76,6 +76,10 @@ internal sealed class AgentTurnHistoryTracker
         using (HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(turn.ThreadId, turn.Id)))
             turn.TrackEdit(history, read, scene);
     }
+
+    // A scene that is edited alone has threads of its own.
+    internal static string? ProjectFileOf(Scene scene)
+        => (scene.FindHierarchicalParent<Project>()?.Uri ?? scene.Uri) is { IsFile: true } uri ? uri.LocalPath : null;
 
     // The project was renamed, and the turns of its threads go on in it.
     internal void MoveProject(string file, string renamed)

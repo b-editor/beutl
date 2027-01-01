@@ -277,6 +277,35 @@ public sealed class AgentTurnHistoryTrackerTests
         }
     }
 
+    // A file that changes while two turns run can be either one's, and one that changes in another project is neither's. A scene that is edited alone has
+    // no project, and its threads go by its own file (#6525).
+    [AvaloniaTest]
+    public void AFileThatChangesIsTheEditOfTheOnlyTurnOfItsProject([Values] bool isAlone)
+    {
+        string folder = Path.GetTempPath();
+        var scene = new Scene(640, 360, "s") { Uri = new Uri(Path.Combine(folder, "s.scene")) };
+        if (!isAlone)
+        {
+            var project = new Project { Uri = new Uri(Path.Combine(folder, "p.bep")) };
+            project.Items.Add(scene);
+        }
+
+        string file = Path.Combine(folder, isAlone ? "s.scene" : "p.bep");
+        using var history = new HistoryManager(new OperationSequenceGenerator());
+        var tracker = new AgentTurnHistoryTracker();
+        tracker.TryBegin(Guid.NewGuid(), Guid.NewGuid(), null, Path.Combine(folder, "other.bep"));
+        var turn = tracker.TryBegin(Guid.NewGuid(), Guid.NewGuid(), history, file)!;
+        void Change() => tracker.ReadFileChange(
+            history, scene, () => history.ExecuteInTransaction(() => history.Record(static () => { }, static () => { }), "Read"));
+
+        Change();
+        var second = tracker.TryBegin(Guid.NewGuid(), Guid.NewGuid(), history, file)!;
+        Change();
+
+        Assert.That(history.GetUndoTransactionsSnapshot().Select(edit => edit.Origin.TurnId).ToArray(), Is.EqualTo(new Guid?[] { turn.Id, null }));
+        Assert.That((tracker.Finish(turn).Count, tracker.Finish(second).Count), Is.EqualTo((1, 0)));
+    }
+
     private sealed class HtmlHost(string folder, HistoryManager history) : IHtmlCompositionHost
     {
         public bool AutoAdjustDuration => true;
