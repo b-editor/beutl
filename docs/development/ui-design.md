@@ -276,7 +276,6 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - A picture can have any color, so a button on it brings a solid ground. It is there only under the pointer or the keyboard, and a state that stays, such as a pin, is a small mark.
 - The heading of a category stays at the top while its entries scroll by, and opens a menu of the other categories.
 - What is added without a drag goes to where one works: an object to the playhead, an effect on the selected elements, a transition to the end that is nearer the playhead, and an easing on the selected keyframes. The tooltip of the button says where, or why it cannot. What was added is selected, or the element that it went on.
-- An effect shows as soon as it is added. One whose defaults change nothing, such as a blur of no width, starts with other values then (`IHasInitialValues`), and **Reset** goes back to those. The defaults stay, as a file, a script, or an agent that leaves a value out means them.
 - What the buttons of an entry do is in its menu too, which the menu key and Shift+F10 open. The buttons take no focus, since Tab goes to the entries as a whole.
 - An element that takes what is dragged over it, such as an effect, has a line in the accent color around it.
 
