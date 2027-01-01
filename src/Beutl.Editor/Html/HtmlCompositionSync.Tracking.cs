@@ -388,6 +388,9 @@ internal sealed partial class HtmlCompositionSync
 
         public bool ReportedUnreadable { get; set; }
 
+        /// <summary>The sounds of videos that Beutl gave clips of their own in the file.</summary>
+        public IReadOnlyList<SoundSetApart> SoundsApart { get; set; } = [];
+
         /// <summary>What each edit has changed besides its step of the history, the latest at the end, for undo.</summary>
         public List<FollowUp> FollowUps { get; } = [];
 

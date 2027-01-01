@@ -392,6 +392,7 @@ internal sealed partial class HtmlCompositionSync
         }
 
         HtmlCompositionPlan plan = prepared ?? textPlan ?? HtmlCompositionPlanner.Plan(path, text, GetMediaLength);
+        TieSoundsToFile(plan);
         List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, path), beforeWrite);
         var added = new List<string>();
         var removed = new List<string>();
@@ -1473,8 +1474,8 @@ internal sealed partial class HtmlCompositionSync
         IReadOnlyDictionary<string, DirtyKinds> written,
         List<HtmlCompositionElements.TiedElement> tied)
     {
-        // The write has changed attributes, and left the clips as many and in the order that they were.
-        foreach ((HtmlClipInfo previous, HtmlClipInfo clip) in before.Clips.Zip(composition.Clips))
+        // A write can take away the clip of a sound that goes with its video again.
+        foreach ((HtmlClipInfo previous, HtmlClipInfo clip) in before.Clips.Join(composition.Clips, c => c.Id, c => c.Id, ValueTuple.Create))
         {
             if (previous.ZIndex == clip.ZIndex || written.GetValueOrDefault(clip.Id).HasFlag(DirtyKinds.Layer))
             {
