@@ -220,6 +220,26 @@ internal sealed class SceneFrames(FrameStore store, string folder)
         return Store.HasRoomFor(taken + bytes);
     }
 
+    // What the counted frames of the range take: those on the disk, and the replaced ones that memory still has. One that is still
+    // being written counts once it is there.
+    public long CalculateByteCount(int start, int end, Shape shape, Predicate<int> isCounted)
+    {
+        lock (_lock)
+        {
+            FrameVersions versions = _versions ?? _first;
+            long bytes = _replaced.Where(item => IsMeant(item.Key)).Sum(static item => (long)item.Value.Payload.DataLength);
+            Store.ForEach(folder, (name, size) =>
+            {
+                if (IsMeant(name) && !_replaced.ContainsKey(name)) bytes += Math.Max(size, 0);
+            });
+            return bytes;
+
+            bool IsMeant(StoredFrameName name)
+                => start <= name.Frame && name.Frame < end && versions[name.Frame] == name.Version
+                    && name.Width == shape.Width && name.Height == shape.Height && name.Format == shape.Format && isCounted(name.Frame);
+        }
+    }
+
     public void Delete(int start, int end, Shape shape)
     {
         lock (_lock)

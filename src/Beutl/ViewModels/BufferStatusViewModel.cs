@@ -69,7 +69,7 @@ public sealed class BufferStatusViewModel : IBufferStatus, IDisposable
                     return;
 
                 CacheBlocks.Value = update.Blocks
-                    .Select(v => new CacheBlock(_editViewModel.Player.GetFrameRate(), v.Start, v.Length, v.IsLocked))
+                    .Select(v => new CacheBlock(_editViewModel.Player.GetFrameRate(), v.Start, v.Length))
                     .ToArray();
             },
             DispatcherPriority.Background,
@@ -104,16 +104,6 @@ public sealed class BufferStatusViewModel : IBufferStatus, IDisposable
         _editViewModel.FrameCacheManager.Value?.RemoveAll();
     }
 
-    public void LockCache(int startFrame, int endFrame)
-    {
-        _editViewModel.FrameCacheManager.Value?.Lock(startFrame, endFrame);
-    }
-
-    public void UnlockCache(int startFrame, int endFrame)
-    {
-        _editViewModel.FrameCacheManager.Value?.Unlock(startFrame, endFrame);
-    }
-
     public void DeleteCache(int startFrame, int endFrame)
     {
         _editViewModel.Player.SkippedFrames.Forget(startFrame, endFrame);
@@ -122,7 +112,7 @@ public sealed class BufferStatusViewModel : IBufferStatus, IDisposable
 
     public long CalculateCacheByteCount(int startFrame, int endFrame)
     {
-        return _editViewModel.FrameCacheManager.Value?.CalculateByteCount(startFrame, endFrame) ?? 0;
+        return _editViewModel.FrameCacheManager.Value?.CalculateReadyByteCount(startFrame, endFrame) ?? 0;
     }
 
     public void Dispose()

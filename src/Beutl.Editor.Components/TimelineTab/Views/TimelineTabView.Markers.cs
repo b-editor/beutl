@@ -17,7 +17,10 @@ public sealed partial class TimelineTabView
             && Scale.HitTestMarker(position.X, position.Y) != null)
         {
             e.Handled = true;
+            return;
         }
+
+        ShowRulerMenu(e);
     }
 
     private void ShowMarkerEditFlyout(SceneMarker marker)

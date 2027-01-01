@@ -642,21 +642,4 @@ public sealed class TimelineContextMenuTests
             HeadlessCapture.SaveIfRequested(flyout.Popup.Child!, nameof(TimelineContextMenuTests), capture);
         return flyout;
     }
-
-    [AvaloniaTest]
-    public async Task Ruler_menu_shows_render_and_play_and_the_frame_cache_actions()
-    {
-        using TimelineTestHost host = await CreateHostAsync();
-        FAMenuFlyout menu = OpenMenu(host.Ruler, "ruler");
-
-        Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => (item.Text, item.Command)), Is.EqualTo(new (string, ICommand?)[]
-        {
-            (Strings.RenderAndPlay, host.Model.RenderAndPlay),
-            (Strings.MarkerSearch_Title, null),
-            (Strings.DeleteAllCachedFrames, host.Model.DeleteAllFrameCache),
-            (Strings.DeleteCachedFrameRange, host.Model.DeleteFrameCache),
-            (Strings.LockCachedFrameRange, host.Model.LockFrameCache),
-            (Strings.UnlockCachedFrameRange, host.Model.UnlockFrameCache),
-        }));
-    }
 }

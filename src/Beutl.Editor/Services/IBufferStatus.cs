@@ -15,10 +15,6 @@ public interface IBufferStatus
 
     void ClearCache();
 
-    void LockCache(int startFrame, int endFrame);
-
-    void UnlockCache(int startFrame, int endFrame);
-
     void DeleteCache(int startFrame, int endFrame);
 
     long CalculateCacheByteCount(int startFrame, int endFrame);

@@ -1490,15 +1490,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>이미지로 복사</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>메모리 사용량</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>잠김</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>잠금 해제됨</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>잠금</value>
   </data>
@@ -1515,16 +1506,13 @@
     <value>캐시된 프레임 모두 삭제</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>캐시된 프레임 범위 삭제</value>
+    <value>캐시된 프레임 삭제</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>캐시된 프레임 범위 잠금</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>선택한 범위, 또는 선택이 없으면 재생 헤드 위치의 캐시된 프레임을 삭제합니다</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>캐시된 프레임 범위 잠금 해제</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>캐시를 조작하려면 마우스 오른쪽 버튼 클릭</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0} – {1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>선형</value>

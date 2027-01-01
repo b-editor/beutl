@@ -1634,15 +1634,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Kopiuj jako obraz</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>Użycie pamięci</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>Zablokowane</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>Odblokowane</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>Zablokuj</value>
   </data>
@@ -1659,16 +1650,13 @@
     <value>Usuń wszystkie klatki z pamięci podręcznej</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>Usuń zakres klatek z pamięci podręcznej</value>
+    <value>Usuń klatki z pamięci podręcznej</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>Zablokuj zakres klatek w pamięci podręcznej</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>Usuwa klatki z pamięci podręcznej w zaznaczonym zakresie lub, bez zaznaczenia, wokół głowicy odtwarzania</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>Odblokuj zakres klatek w pamięci podręcznej</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>Kliknij prawym przyciskiem myszy, aby zarządzać pamięcią podręczną</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0} – {1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>Liniowy</value>

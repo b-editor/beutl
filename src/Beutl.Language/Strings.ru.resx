@@ -1634,15 +1634,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Копировать как изображение</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>Использование памяти</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>Заблокировано</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>Разблокировано</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>Заблокировать</value>
   </data>
@@ -1659,16 +1650,13 @@
     <value>Удалить все кэшированные кадры</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>Удалить диапазон кэшированных кадров</value>
+    <value>Удалить кэшированные кадры</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>Заблокировать диапазон кэшированных кадров</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>Удаляет кэшированные кадры в выбранном диапазоне или, если он не выбран, у указателя воспроизведения</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>Разблокировать диапазон кэшированных кадров</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>Щёлкните правой кнопкой мыши для управления кэшем</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0} – {1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>Линейный</value>

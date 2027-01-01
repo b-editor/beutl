@@ -1634,15 +1634,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Copiar como imagem</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>Uso de memória</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>Bloqueada</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>Desbloqueada</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>Bloquear</value>
   </data>
@@ -1659,16 +1650,13 @@
     <value>Excluir todos os quadros em cache</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>Excluir intervalo de quadros em cache</value>
+    <value>Excluir quadros em cache</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>Bloquear intervalo de quadros em cache</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>Exclui os quadros em cache do intervalo selecionado ou, sem seleção, os do indicador de reprodução</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>Desbloquear intervalo de quadros em cache</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>Clique com o botão direito para operar o cache</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0} – {1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>Linear</value>

@@ -26,28 +26,25 @@ public partial class FrameCacheManager
         int blockStart = -1;
         int expect = 0;
         int count = 0;
-        bool isLocked = false;
 
-        foreach ((int key, bool isItemLocked) in GetReadyFrames(start, end))
+        foreach (int key in GetReadyFrames(start, end))
         {
             if (blockStart == -1)
             {
                 blockStart = key;
-                isLocked = isItemLocked;
                 expect = key;
             }
 
-            if (expect == key && isLocked == isItemLocked)
+            if (expect == key)
             {
                 count++;
                 expect = key + 1;
             }
             else
             {
-                list.Add(new(blockStart, count, isLocked));
+                list.Add(new(blockStart, count));
 
                 blockStart = key;
-                isLocked = isItemLocked;
                 expect = key + 1;
                 count = 1;
             }
@@ -55,14 +52,14 @@ public partial class FrameCacheManager
 
         if (blockStart != -1)
         {
-            list.Add(new(blockStart, count, isLocked));
+            list.Add(new(blockStart, count));
         }
 
         return [.. list];
     }
 
     // Under _lock. In order, with those that are only on the disk.
-    private IEnumerable<(int Frame, bool IsLocked)> GetReadyFrames(int start, int end)
+    private IEnumerable<int> GetReadyFrames(int start, int end)
     {
         IEnumerable<KeyValuePair<int, CacheEntry>> items
             = start == int.MinValue && end == int.MaxValue
@@ -70,20 +67,20 @@ public partial class FrameCacheManager
                 : GetRange(_entries, start, end);
         int[] stored = Frames?.GetFrames(GetShape()) ?? [];
         int next = 0;
-        foreach ((int frame, CacheEntry entry) in items)
+        foreach ((int frame, _) in items)
         {
             for (; next < stored.Length && stored[next] < frame; next++)
             {
-                if (start <= stored[next]) yield return (stored[next], false);
+                if (start <= stored[next]) yield return stored[next];
             }
 
             if (next < stored.Length && stored[next] == frame) next++;
-            yield return (frame, entry.IsLocked);
+            yield return frame;
         }
 
         for (; next < stored.Length; next++)
         {
-            if (start <= stored[next] && stored[next] < end) yield return (stored[next], false);
+            if (start <= stored[next] && stored[next] < end) yield return stored[next];
         }
     }
 
@@ -100,5 +97,5 @@ public partial class FrameCacheManager
         PublishBlocks(blocks, version);
     }
 
-    public record CacheBlock(int Start, int Length, bool IsLocked);
+    public record CacheBlock(int Start, int Length);
 }

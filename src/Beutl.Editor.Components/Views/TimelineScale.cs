@@ -63,6 +63,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
     private static readonly IImmutableSolidColorBrush s_noteFill = new ImmutableSolidColorBrush(AgentReviewSession.MarkColor, 0.35);
     private INotifyCollectionChanged? _trackedMarkers;
     private FrameSelectionRange? _frameSelection;
+    private CacheBlock? _targetedCache;
     private IReadOnlyList<TimelineNoteRange> _noteRanges = [];
     private IReadOnlyList<TimeRange> _turnRanges = [];
     private int _currentTurnRange;
@@ -89,12 +90,10 @@ public sealed partial class TimelineScale : TimelineBarsControl
             BufferStartProperty,
             BufferEndProperty,
             CacheBlocksProperty,
-            HoveredCacheBlockProperty,
             ScaleBrushProperty,
             PartScaleBrushProperty,
             TickBrushProperty,
             CacheBlockBrushProperty,
-            LockedCacheBlockBrushProperty,
             BufferBrushProperty,
             ClippingBrushProperty,
             MarkersProperty,
@@ -124,9 +123,6 @@ public sealed partial class TimelineScale : TimelineBarsControl
     [GeneratedStyledProperty]
     public partial CacheBlock[]? CacheBlocks { get; set; }
 
-    [GeneratedStyledProperty]
-    public partial CacheBlock? HoveredCacheBlock { get; set; }
-
     /// <summary>Gets or sets the brush of the times.</summary>
     [GeneratedStyledProperty]
     public partial IBrush? ScaleBrush { get; set; }
@@ -141,9 +137,6 @@ public sealed partial class TimelineScale : TimelineBarsControl
 
     [GeneratedStyledProperty]
     public partial IBrush? CacheBlockBrush { get; set; }
-
-    [GeneratedStyledProperty]
-    public partial IBrush? LockedCacheBlockBrush { get; set; }
 
     [GeneratedStyledProperty]
     public partial IBrush? BufferBrush { get; set; }
@@ -192,6 +185,13 @@ public sealed partial class TimelineScale : TimelineBarsControl
     internal void SetFrameSelection(FrameSelectionRange? selection)
     {
         _frameSelection = selection;
+        InvalidateVisual();
+    }
+
+    // Of the line of the cached frames, the part in the range is thicker.
+    internal void SetTargetedCache(CacheBlock? range)
+    {
+        _targetedCache = range;
         InvalidateVisual();
     }
 
@@ -559,18 +559,21 @@ public sealed partial class TimelineScale : TimelineBarsControl
                     continue;
                 }
 
-                context.DrawRectangle(
-                    item.IsLocked ? LockedCacheBlockBrush : CacheBlockBrush, null,
-                    new RoundedRect(new Rect(item.Start.TimeToPixel(Scale), height - 3, item.Length.TimeToPixel(Scale), 3)));
+                DrawCacheLine(context, item.Start, end, height, 3);
+                if (_targetedCache is not { } target) continue;
+
+                MediaTime targetEnd = target.Start + target.Length;
+                MediaTime from = item.Start < target.Start ? target.Start : item.Start;
+                MediaTime to = end < targetEnd ? end : targetEnd;
+                if (from < to) DrawCacheLine(context, from, to, height, 6);
             }
         }
+    }
 
-        if (HoveredCacheBlock is { } hover)
-        {
-            context.DrawRectangle(
-                hover.IsLocked ? LockedCacheBlockBrush : CacheBlockBrush, null,
-                new RoundedRect(new Rect(hover.Start.TimeToPixel(Scale), height - 6, hover.Length.TimeToPixel(Scale), 6)));
-        }
+    private void DrawCacheLine(DrawingContext context, MediaTime from, MediaTime to, double bottom, double thickness)
+    {
+        double left = from.TimeToPixel(Scale);
+        context.DrawRectangle(CacheBlockBrush, null, new Rect(left, bottom - thickness, to.TimeToPixel(Scale) - left, thickness));
     }
 
     // The handles that drag the start and the end.

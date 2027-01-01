@@ -2,7 +2,9 @@
 using Beutl.Audio;
 using Beutl.Composition;
 using Beutl.Editor.Components.Clipping;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Models;
 using Beutl.Editor.Services;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +17,9 @@ public sealed partial class TimelineTabView
     // The tip has room for the names of so many sounds.
     private const int MaxNamedSounds = 3;
 
-    private ClippingRange? _toldClipping;
+    // What the tip of the ruler is about.
+    private object? _toldOfRuler;
+    private ClippingRange? _hoveredClipping;
 
     private void SubscribeClipping(TimelineTabViewModel viewModel)
     {
@@ -28,18 +32,26 @@ public sealed partial class TimelineTabView
         {
             monitor.Changed -= changed;
             Scale.SetClippings([]);
-            TellClipping(viewModel, null);
+            _hoveredClipping = null;
+            TellRuler(viewModel);
         }).DisposeWith(_disposables);
     }
 
-    private void TellClipping(TimelineTabViewModel viewModel, ClippingRange? found)
+    // The ruler has one tip. A mark of clipping lies over the line of the frames that are kept.
+    private void TellRuler(TimelineTabViewModel viewModel)
     {
-        if (found == _toldClipping) return;
+        object? found = _hoveredClipping ?? (object?)viewModel.TargetedCache.Value;
+        if (Equals(found, _toldOfRuler)) return;
 
-        _toldClipping = found;
-        ToolTip.SetTip(Scale, found is { } range
-            ? ClippingText.CreateToolTip(ClippingText.MixPeak(range), DescribeSounds(viewModel.Scene, range))
-            : null);
+        _toldOfRuler = found;
+        ToolTip.SetTip(Scale, found switch
+        {
+            ClippingRange range => ClippingText.CreateToolTip(ClippingText.MixPeak(range), DescribeSounds(viewModel.Scene, range)),
+            CacheBlock frames => CachedFramesText.Describe(frames,
+                viewModel.BufferStatus.CalculateCacheByteCount(frames.StartFrame, frames.StartFrame + frames.LengthFrame),
+                viewModel.FrameRate.Value, viewModel.TimeDisplayFormat.Value),
+            _ => null,
+        });
     }
 
     // The names of what is heard there, from the top layer down.

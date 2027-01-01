@@ -1634,15 +1634,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Görsel olarak kopyala</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>Bellek kullanımı</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>Kilitli</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>Kilidi açık</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>Kilitle</value>
   </data>
@@ -1659,16 +1650,13 @@
     <value>Önbelleğe alınmış tüm kareleri sil</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>Önbelleğe alınmış kare aralığını sil</value>
+    <value>Önbelleğe alınmış kareleri sil</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>Önbelleğe alınmış kare aralığını kilitle</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>Seçili aralıktaki veya seçim yoksa oynatma kafasındaki önbelleğe alınmış kareleri siler</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>Önbelleğe alınmış kare aralığının kilidini aç</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>Önbelleği yönetmek için sağ tıklayın</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0} – {1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>Doğrusal</value>

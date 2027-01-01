@@ -1634,15 +1634,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>Sao chép thành ảnh</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>Bộ nhớ sử dụng</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>Đã khóa</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>Đã mở khóa</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>Khóa</value>
   </data>
@@ -1659,16 +1650,13 @@
     <value>Xóa mọi khung hình trong bộ nhớ đệm</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>Xóa khoảng khung hình trong bộ nhớ đệm</value>
+    <value>Xóa khung hình trong bộ nhớ đệm</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>Khóa khoảng khung hình trong bộ nhớ đệm</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>Xóa các khung hình trong bộ nhớ đệm thuộc khoảng đã chọn hoặc, nếu chưa chọn, tại đầu phát</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>Mở khóa khoảng khung hình trong bộ nhớ đệm</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>Nhấp chuột phải để thao tác với bộ nhớ đệm</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0} – {1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>Tuyến tính</value>

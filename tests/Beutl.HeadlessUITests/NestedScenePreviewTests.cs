@@ -373,7 +373,7 @@ public class NestedScenePreviewTests
     }
 
     [AvaloniaTest]
-    public async Task Seeking_back_after_an_expression_switch_refreshes_the_previously_referenced_scene([Values] bool locked)
+    public async Task Seeking_back_after_an_expression_switch_refreshes_the_previously_referenced_scene()
     {
         (Project project, EditViewModel outer) = await OpenOuterSceneAsync(frameCache: true);
         (EditViewModel first, SolidColorBrush fill) = OpenFilledScene(project, "first", Colors.Red);
@@ -389,8 +389,6 @@ public class NestedScenePreviewTests
         Assert.That(IsCached(cache, 0), Is.True);
         const int Outside = 3 * Rate;
         AddCachedFrame(cache, Outside, Colors.Blue);
-        if (locked)
-            cache.Lock(0, 1);
 
         IEditorClock clock = outer.GetRequiredService<IEditorClock>();
         using (var renders = new RenderCounter(outer))
@@ -407,9 +405,7 @@ public class NestedScenePreviewTests
                 {
                     Assert.That(renders.Count, Is.EqualTo(1), "only the seek should render a preview");
                     Assert.That(Volatile.Read(ref nestedEdits), Is.Zero, "a reference switch is not a scene edit");
-                    Assert.That(IsCached(cache, 0), Is.False, "the old picture must be a cache miss, even when pinned");
-                    if (locked)
-                        Assert.That(cache.CalculateBlocks(0, 1).Single().IsLocked, Is.True);
+                    Assert.That(IsCached(cache, 0), Is.False, "the old picture must be a cache miss");
                 });
             }
             finally

@@ -1490,15 +1490,6 @@
   <data name="CopyAsImage" xml:space="preserve">
     <value>复制为图像</value>
   </data>
-  <data name="MemoryUsage" xml:space="preserve">
-    <value>内存使用量</value>
-  </data>
-  <data name="Locked" xml:space="preserve">
-    <value>已锁定</value>
-  </data>
-  <data name="Unlocked" xml:space="preserve">
-    <value>已解锁</value>
-  </data>
   <data name="Lock" xml:space="preserve">
     <value>锁定</value>
   </data>
@@ -1515,16 +1506,13 @@
     <value>删除所有缓存帧</value>
   </data>
   <data name="DeleteCachedFrameRange" xml:space="preserve">
-    <value>删除缓存帧范围</value>
+    <value>删除缓存帧</value>
   </data>
-  <data name="LockCachedFrameRange" xml:space="preserve">
-    <value>锁定缓存帧范围</value>
+  <data name="DeleteCachedFrameRange_Description" xml:space="preserve">
+    <value>删除所选范围内的缓存帧；没有选择时，删除播放头处的缓存帧</value>
   </data>
-  <data name="UnlockCachedFrameRange" xml:space="preserve">
-    <value>解锁缓存帧范围</value>
-  </data>
-  <data name="RightClickToOperateCache" xml:space="preserve">
-    <value>右键单击以操作缓存</value>
+  <data name="CachedFrames_Range" xml:space="preserve">
+    <value>{0} – {1}</value>
   </data>
   <data name="Linear" xml:space="preserve">
     <value>线性</value>
