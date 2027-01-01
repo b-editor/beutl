@@ -217,12 +217,12 @@ public class GraphNodeRegistryTests
             });
     }
 
-    [TestCase(0, 1, 6, 1)]
-    [TestCase(0.999999, 1, 6, 6)]
-    [TestCase(0.999999, 6, 1, 6)]
-    [TestCase(0.5, -1.5, 1.5, 0)]
-    [TestCase(0.5, 3, 3, 3)]
-    [TestCase(0.5, 0.2, 0.8, 1)]
+    [TestCase(0f, 1f, 6f, 1f)]
+    [TestCase(0.999999f, 1f, 6f, 6f)]
+    [TestCase(0.999999f, 6f, 1f, 6f)]
+    [TestCase(0.5f, -1.5f, 1.5f, 0f)]
+    [TestCase(0.5f, 3f, 3f, 3f)]
+    [TestCase(0.5f, 0.2f, 0.8f, 1f)]
     public void A_random_whole_number_lies_between_the_two_and_can_be_either(float value, float minimum, float maximum, float expected)
         => Assert.That(RandomSingleNode.PickWhole(value, minimum, maximum), Is.EqualTo(expected));
 
