@@ -570,8 +570,8 @@
   <data name="RandomNumbers" xml:space="preserve">
     <value>Zufallszahlen</value>
   </data>
-  <data name="RandomFloat32" xml:space="preserve">
-    <value>Zufällige Gleitkommazahl (32 Bit)</value>
+  <data name="RandomFloat64" xml:space="preserve">
+    <value>Zufällige Gleitkommazahl (64 Bit)</value>
   </data>
   <data name="RandomInt32" xml:space="preserve">
     <value>Zufällige Ganzzahl (32 Bit)</value>

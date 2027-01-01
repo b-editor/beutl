@@ -570,8 +570,8 @@
   <data name="RandomNumbers" xml:space="preserve">
     <value>Nombres aléatoires</value>
   </data>
-  <data name="RandomFloat32" xml:space="preserve">
-    <value>Flottant aléatoire (32 bits)</value>
+  <data name="RandomFloat64" xml:space="preserve">
+    <value>Flottant aléatoire (64 bits)</value>
   </data>
   <data name="RandomInt32" xml:space="preserve">
     <value>Entier aléatoire (32 bits)</value>

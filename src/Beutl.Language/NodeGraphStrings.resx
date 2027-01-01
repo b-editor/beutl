@@ -570,8 +570,8 @@
   <data name="RandomNumbers" xml:space="preserve">
     <value>Random numbers</value>
   </data>
-  <data name="RandomFloat32" xml:space="preserve">
-    <value>Random float (32-bit)</value>
+  <data name="RandomFloat64" xml:space="preserve">
+    <value>Random float (64-bit)</value>
   </data>
   <data name="RandomInt32" xml:space="preserve">
     <value>Random integer (32-bit)</value>

@@ -203,9 +203,9 @@ public class GraphNodeRegistryTests
         Type[] offered = [.. AllNodeTypes(NodeMenuCatalog.GetItems(null)).Where(type => type.Name.StartsWith("Random", StringComparison.Ordinal))];
         Assert.Multiple(() =>
         {
-            Assert.That(offered, Is.EqualTo(new[] { typeof(RandomDoubleNode) }));
-            Assert.That(GraphNodeRegistry.FindItem(typeof(RandomDoubleNode))?.DisplayName, Is.EqualTo(NodeGraphStrings.RandomNumbers));
-            Assert.That(GraphNodeRegistry.FindItem(typeof(RandomSingleNode))?.DisplayName, Is.EqualTo(NodeGraphStrings.RandomFloat32));
+            Assert.That(offered, Is.EqualTo(new[] { typeof(RandomSingleNode) }));
+            Assert.That(GraphNodeRegistry.FindItem(typeof(RandomSingleNode))?.DisplayName, Is.EqualTo(NodeGraphStrings.RandomNumbers));
+            Assert.That(GraphNodeRegistry.FindItem(typeof(RandomDoubleNode))?.DisplayName, Is.EqualTo(NodeGraphStrings.RandomFloat64));
         });
 
         static IEnumerable<Type> AllNodeTypes(IEnumerable<GraphNodeRegistry.BaseRegistryItem> items)
@@ -222,8 +222,9 @@ public class GraphNodeRegistryTests
     [TestCase(0.999999, 6, 1, 6)]
     [TestCase(0.5, -1.5, 1.5, 0)]
     [TestCase(0.5, 3, 3, 3)]
-    public void A_random_whole_number_lies_between_the_two_and_can_be_either(double value, double minimum, double maximum, double expected)
-        => Assert.That(RandomDoubleNode.PickWhole(value, minimum, maximum), Is.EqualTo(expected));
+    [TestCase(0.5, 0.2, 0.8, 1)]
+    public void A_random_whole_number_lies_between_the_two_and_can_be_either(float value, float minimum, float maximum, float expected)
+        => Assert.That(RandomSingleNode.PickWhole(value, minimum, maximum), Is.EqualTo(expected));
 
     private static GraphNodeRegistry.GroupableRegistryItem[] GetFilterEffectSections(LibraryService library)
         => NodeMenuCatalog.GetItems(library).OfType<GraphNodeRegistry.GroupableRegistryItem>()

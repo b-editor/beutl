@@ -9,7 +9,7 @@ namespace Beutl.Editor.Services;
 internal static class NodeMenuCatalog
 {
     // Graphs of earlier versions have these, in place of which there is one node for every random number.
-    private static readonly Type[] s_superseded = [typeof(RandomSingleNode), typeof(RandomInt32Node), typeof(RandomInt64Node)];
+    private static readonly Type[] s_superseded = [typeof(RandomDoubleNode), typeof(RandomInt32Node), typeof(RandomInt64Node)];
 
     public static IList<BaseRegistryItem> GetItems(LibraryService? library)
     {

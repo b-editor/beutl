@@ -570,8 +570,8 @@
   <data name="RandomNumbers" xml:space="preserve">
     <value>Liczby losowe</value>
   </data>
-  <data name="RandomFloat32" xml:space="preserve">
-    <value>Losowa liczba zmiennoprzecinkowa (32-bit)</value>
+  <data name="RandomFloat64" xml:space="preserve">
+    <value>Losowa liczba zmiennoprzecinkowa (64-bit)</value>
   </data>
   <data name="RandomInt32" xml:space="preserve">
     <value>Losowa liczba całkowita (32-bit)</value>

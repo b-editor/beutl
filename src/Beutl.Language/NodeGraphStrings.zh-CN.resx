@@ -570,8 +570,8 @@
   <data name="RandomNumbers" xml:space="preserve">
     <value>随机数</value>
   </data>
-  <data name="RandomFloat32" xml:space="preserve">
-    <value>随机浮点数（32 位）</value>
+  <data name="RandomFloat64" xml:space="preserve">
+    <value>随机浮点数（64 位）</value>
   </data>
   <data name="RandomInt32" xml:space="preserve">
     <value>随机整数（32 位）</value>
