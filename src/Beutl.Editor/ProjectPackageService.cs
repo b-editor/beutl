@@ -318,6 +318,8 @@ public sealed class ProjectPackageService
             if (!string.Equals(projectFile, renamed, StringComparison.Ordinal))
             {
                 File.Move(projectFile, renamed);
+                string palettes = ProjectColorPaletteFile.GetPath(projectFile);
+                if (File.Exists(palettes)) File.Move(palettes, ProjectColorPaletteFile.GetPath(renamed));
                 // The files kept for the project under .beutl are named after its file, so they follow it.
                 MoveSidecar(projectFile, renamed, EditorConstants.ThumbnailFolder, ".png");
                 MoveSidecar(projectFile, renamed, EditorConstants.ViewStateFolder, ".config");
