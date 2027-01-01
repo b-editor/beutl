@@ -420,7 +420,7 @@ internal sealed class BufferedPlayer : IDisposable
                 return true;
             if (_queue.Count < ReadAheadBudget.MinFrames)
                 return false;
-            if (_resolution is { IsLowered: true } && _queue.Count >= _rate.ToDouble() * LoweredReadAheadSeconds)
+            if (_resolution is { IsLowered: true } && _editViewModel.Player.CanLowerPlaybackResolution && _queue.Count >= _rate.ToDouble() * LoweredReadAheadSeconds)
                 return true;
 
             int snapshots = _editViewModel.Player.IsCleanPreviewEnabled ? 2 : 1;

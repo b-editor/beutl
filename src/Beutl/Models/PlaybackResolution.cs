@@ -1,7 +1,9 @@
 ﻿using System.Diagnostics;
 using Beutl.Composition;
 using Beutl.Graphics.Rendering;
+using Beutl.Logging;
 using Beutl.Media;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Models;
 
@@ -10,6 +12,8 @@ namespace Beutl.Models;
 // that one is as it was.
 internal sealed class PlaybackResolution : IDisposable
 {
+    private static readonly ILogger s_logger = Log.CreateLogger<PlaybackResolution>();
+
     private readonly long _startTimestamp = Stopwatch.GetTimestamp();
     // Renderers of the steps, for the compositor of _shown.
     private readonly Dictionary<float, SceneRenderer> _renderers = [];
@@ -42,15 +46,17 @@ internal sealed class PlaybackResolution : IDisposable
     public CompositionFrame Evaluate(SceneRenderer renderer, MediaTime time, int htmlPrefetchAhead)
     {
         SceneCompositor compositor = renderer.Compositor;
-        int? previous = compositor.MaxTimeSamples;
+        (int? samples, float scale) = (compositor.MaxTimeSamples, compositor.OutputScale);
         try
         {
             compositor.MaxTimeSamples = _steps?.Current.MaxTimeSamples;
+            // Web pages are asked for ahead at the scale they are drawn at.
+            compositor.OutputScale = renderer.OutputScale;
             return compositor.EvaluateGraphics(time, frameRate: null, cancellationToken: default, htmlPrefetchAhead: htmlPrefetchAhead);
         }
         finally
         {
-            compositor.MaxTimeSamples = previous;
+            (compositor.MaxTimeSamples, compositor.OutputScale) = (samples, scale);
         }
     }
 
@@ -68,7 +74,17 @@ internal sealed class PlaybackResolution : IDisposable
         else if (steps.Upcoming is { } upcoming && !HasRenderer(upcoming))
         {
             // Compiles the shaders and makes the targets while frames that are ready are shown, so that the step does not cost some.
-            GetRenderer(upcoming).Render(frame);
+            try
+            {
+                GetRenderer(upcoming).Render(frame);
+            }
+            catch (Exception ex)
+            {
+                // Without room for another renderer, this playback goes on as it is.
+                s_logger.LogWarning(ex, "The renderer for a lower preview resolution could not be prepared.");
+                _steps = null;
+                Dispose();
+            }
         }
     }
 

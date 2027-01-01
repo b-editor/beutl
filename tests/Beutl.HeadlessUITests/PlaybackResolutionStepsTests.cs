@@ -72,7 +72,7 @@ public class PlaybackResolutionStepsTests
         playback.Play(frames: 3600);
 
         int[] raises = [.. playback.Changes.Where(static change => change.Step == s_full).Select(static change => change.Frame)];
-        Assert.That(raises, Has.Length.LessThanOrEqualTo(4), "Two minutes of playback.");
+        Assert.That(raises, Has.Length.InRange(2, 4), "Two minutes of playback.");
         Assert.That(raises.Zip(raises.Skip(1), static (a, b) => b - a), Is.All.GreaterThan(300));
         Assert.That(playback.Steps.Current, Is.EqualTo(s_half));
     }

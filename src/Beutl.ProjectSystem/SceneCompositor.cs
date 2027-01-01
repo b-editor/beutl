@@ -88,7 +88,7 @@ public sealed partial class SceneCompositor : ICompositor
     public bool ForceOriginalSource { get; init; }
 
     /// <summary>The device pixels per logical unit of the renderer that draws this compositor's frames.</summary>
-    internal float OutputScale { get; init; } = 1f;
+    internal float OutputScale { get; set; } = 1f;
 
     /// <summary>Objects this compositor's frames evaluate as disabled; see <see cref="CompositionConditions.DisabledObjects"/>.</summary>
     /// <remarks>Set it before the first frame. Nested scenes inherit it with the rest of the conditions.</remarks>
