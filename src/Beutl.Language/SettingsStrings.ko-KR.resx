@@ -116,30 +116,6 @@
     <value>컨트롤이 미끄러지거나 커지거나 옆의 컨트롤을 밀어내지 않고 제자리에서 페이드로 나타납니다.</value>
     <comment />
   </data>
-  <data name="Telemetry_Beutl_Application" xml:space="preserve">
-    <value>애플리케이션</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
-    <value>세션 시작과 실행 시간, 프로젝트 작업과 내보내기 결과, 사용한 도구 탭과 기능, 확정된 편집과 편집한 속성 이름, 활성화된 효과 유형을 수집합니다. 상세 사용 데이터에는 프로젝트 및 파일 이름, 경로, URL, 프롬프트, 검색어, 명령 인수, 속성 값 또는 미디어 콘텐츠가 포함되지 않습니다. 언제든지 이 수집을 중지할 수 있습니다.</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
-    <value>패키지 관리</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
-    <value>확장 프로그램을 설치하고 로드하는 데 걸린 시간을 수집합니다.</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
-    <value>API 클라이언트</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
-    <value>확장 스토어 및 계정 기능에서 사용하는 API 호출 시간을 수집합니다.</value>
-    <comment />
-  </data>
   <data name="Telemetry" xml:space="preserve">
     <value>원격 분석</value>
     <comment />
@@ -156,6 +132,24 @@
   <data name="Telemetry_Description" xml:space="preserve">
     <value>Beutl을 개선하기 위해 익명 사용 데이터를 수집합니다. 이 설정은 애플리케이션을 다시 시작한 후 적용됩니다. 자세한 내용은 다음 페이지를 참조하세요.</value>
     <comment />
+  </data>
+  <data name="Telemetry_Level" xml:space="preserve">
+    <value>보낼 데이터</value>
+  </data>
+  <data name="Telemetry_Level_None" xml:space="preserve">
+    <value>보내지 않음</value>
+  </data>
+  <data name="Telemetry_Level_Usage" xml:space="preserve">
+    <value>사용 현황</value>
+  </data>
+  <data name="Telemetry_Level_Usage_Description" xml:space="preserve">
+    <value>사용한 기능과 처리 시간. 프로젝트 이름과 미디어 콘텐츠는 포함되지 않습니다.</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs" xml:space="preserve">
+    <value>사용 현황과 자세한 로그</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs_Description" xml:space="preserve">
+    <value>사용 정보와 앱 로그. 로그는 ".beutl/log"에도 저장됩니다.</value>
   </data>
   <data name="AutoAdjustSceneDuration" xml:space="preserve">
     <value>장면 길이 자동 조정</value>
@@ -195,14 +189,6 @@
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>속성 편집기에서 끌기 작업 중에 커서를 숨깁니다. (Windows 및 macOS 전용)</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
-    <value>로깅</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
-    <value>더 자세한 사용 정보를 수집합니다. 전송된 로그는 ".beutl/log" 디렉터리에도 저장됩니다.</value>
     <comment />
   </data>
   <data name="ProxyMedia" xml:space="preserve">
@@ -289,8 +275,14 @@
     <comment />
   </data>
   <data name="FrameCacheColorType" xml:space="preserve">
-    <value>색상 공간</value>
+    <value>품질</value>
     <comment />
+  </data>
+  <data name="FrameCacheColorType_Quality" xml:space="preserve">
+    <value>화질 우선</value>
+  </data>
+  <data name="FrameCacheColorType_Size" xml:space="preserve">
+    <value>용량 우선</value>
   </data>
   <data name="PropertyEditor" xml:space="preserve">
     <value>속성 편집기</value>
@@ -306,14 +298,6 @@
   </data>
   <data name="EnableNodeCache" xml:space="preserve">
     <value>노드 캐시 사용</value>
-    <comment />
-  </data>
-  <data name="NodeCacheMaxPixels" xml:space="preserve">
-    <value>최대 픽셀</value>
-    <comment />
-  </data>
-  <data name="NodeCacheMinPixels" xml:space="preserve">
-    <value>최소 픽셀</value>
     <comment />
   </data>
   <data name="NodeCacheWarning" xml:space="preserve">

@@ -187,11 +187,12 @@ internal static class SettingsSearchIndex
                         SettingsStrings.FrameCacheScale_Quarter,
                     ],
                 },
-                new(SettingsStrings.FrameCacheColorType) { Choices = ["RGBA", "YUV"] }),
+                new(SettingsStrings.FrameCacheColorType)
+                {
+                    Choices = [SettingsStrings.FrameCacheColorType_Quality, SettingsStrings.FrameCacheColorType_Size],
+                }),
             .. Section(SettingsStrings.NodeCache,
-                new(SettingsStrings.EnableNodeCache),
-                new(SettingsStrings.NodeCacheMaxPixels),
-                new(SettingsStrings.NodeCacheMinPixels)),
+                new SettingsSearchRow(SettingsStrings.EnableNodeCache)),
             .. Section(SettingsStrings.ProxyMedia,
                 new(SettingsStrings.ProxyStoreRootPath, SettingsStrings.ProxyStoreRootPath_Description) { ThisEnvironmentOnly = true },
                 new(SettingsStrings.ProxyStoreMaxTotalGiB, SettingsStrings.ProxyStoreMaxTotalGiB_Description),
@@ -303,10 +304,15 @@ internal static class SettingsSearchIndex
         new(typeof(PrivacySettingsPageViewModel),
         [
             .. Section(SettingsStrings.Telemetry,
-                new(SettingsStrings.Telemetry_Beutl_Logging, SettingsStrings.Telemetry_Description_Beutl_Logging),
-                new(SettingsStrings.Telemetry_Beutl_Application, SettingsStrings.Telemetry_Description_Beutl_Application),
-                new(SettingsStrings.Telemetry_Beutl_PackageManagement, SettingsStrings.Telemetry_Description_Beutl_PackageManagement),
-                new(SettingsStrings.Telemetry_Beutl_Api_Client, SettingsStrings.Telemetry_Description_Beutl_Api_Client)),
+                new SettingsSearchRow(SettingsStrings.Telemetry_Level, SettingsStrings.Telemetry_Level_UsageAndLogs_Description)
+                {
+                    Choices =
+                    [
+                        SettingsStrings.Telemetry_Level_None,
+                        SettingsStrings.Telemetry_Level_Usage,
+                        SettingsStrings.Telemetry_Level_UsageAndLogs,
+                    ],
+                }),
         ]),
         new(typeof(InformationPageViewModel),
         [

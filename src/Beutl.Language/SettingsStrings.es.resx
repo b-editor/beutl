@@ -116,30 +116,6 @@
     <value>Los controles aparecen con un fundido en su sitio en lugar de deslizarse, crecer o desplazar a los que tienen al lado.</value>
     <comment />
   </data>
-  <data name="Telemetry_Beutl_Application" xml:space="preserve">
-    <value>Aplicación</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
-    <value>Recopilamos el inicio y el tiempo de ejecución de las sesiones, los resultados de las operaciones de proyecto y las exportaciones, las pestañas de herramientas y funciones utilizadas, las ediciones confirmadas, los nombres de las propiedades editadas y los tipos de efectos habilitados. Los datos detallados de uso no incluyen nombres de proyectos o archivos, rutas, URL, prompts, términos de búsqueda, argumentos de comandos, valores de propiedades ni el contenido de los recursos multimedia. Puede detener esta recopilación en cualquier momento.</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
-    <value>Gestión de paquetes</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
-    <value>Recopila el tiempo que se tarda en instalar y cargar las extensiones.</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
-    <value>Cliente de API</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
-    <value>Recopila los tiempos de llamada a la API utilizados por la tienda de extensiones y las funciones de la cuenta.</value>
-    <comment />
-  </data>
   <data name="Telemetry" xml:space="preserve">
     <value>Telemetría</value>
     <comment />
@@ -156,6 +132,24 @@
   <data name="Telemetry_Description" xml:space="preserve">
     <value>Para mejorar Beutl, recopilamos datos de uso anónimos. Esta configuración se aplicará después de reiniciar la aplicación. Para obtener más información, consulta las siguientes páginas.</value>
     <comment />
+  </data>
+  <data name="Telemetry_Level" xml:space="preserve">
+    <value>Datos que se envían</value>
+  </data>
+  <data name="Telemetry_Level_None" xml:space="preserve">
+    <value>No enviar nada</value>
+  </data>
+  <data name="Telemetry_Level_Usage" xml:space="preserve">
+    <value>Uso</value>
+  </data>
+  <data name="Telemetry_Level_Usage_Description" xml:space="preserve">
+    <value>Funciones utilizadas y tiempos de procesamiento. No incluye nombres de proyectos ni contenido multimedia.</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs" xml:space="preserve">
+    <value>Uso y registros detallados</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs_Description" xml:space="preserve">
+    <value>Uso y registros de la aplicación. Los registros también se guardan en ".beutl/log".</value>
   </data>
   <data name="AutoAdjustSceneDuration" xml:space="preserve">
     <value>Ajustar automáticamente la duración de la escena</value>
@@ -195,14 +189,6 @@
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Oculta el cursor durante las operaciones de arrastre en el editor de propiedades. (Solo Windows y macOS)</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
-    <value>Registro</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
-    <value>Se recopila información de uso más detallada. Los registros enviados también se almacenan en el directorio ".beutl/log".</value>
     <comment />
   </data>
   <data name="ProxyMedia" xml:space="preserve">
@@ -289,8 +275,14 @@
     <comment />
   </data>
   <data name="FrameCacheColorType" xml:space="preserve">
-    <value>Espacio de color</value>
+    <value>Calidad</value>
     <comment />
+  </data>
+  <data name="FrameCacheColorType_Quality" xml:space="preserve">
+    <value>Priorizar la calidad</value>
+  </data>
+  <data name="FrameCacheColorType_Size" xml:space="preserve">
+    <value>Priorizar el tamaño</value>
   </data>
   <data name="PropertyEditor" xml:space="preserve">
     <value>Editor de propiedades</value>
@@ -306,14 +298,6 @@
   </data>
   <data name="EnableNodeCache" xml:space="preserve">
     <value>Habilitar caché de nodos</value>
-    <comment />
-  </data>
-  <data name="NodeCacheMaxPixels" xml:space="preserve">
-    <value>Píxeles máximos</value>
-    <comment />
-  </data>
-  <data name="NodeCacheMinPixels" xml:space="preserve">
-    <value>Píxeles mínimos</value>
     <comment />
   </data>
   <data name="NodeCacheWarning" xml:space="preserve">

@@ -92,24 +92,6 @@
   <data name="ReduceMotion_Description" xml:space="preserve">
     <value>I controlli compaiono in dissolvenza sul posto invece di scorrere, ingrandirsi o spostare gli elementi vicini.</value>
   </data>
-  <data name="Telemetry_Beutl_Application" xml:space="preserve">
-    <value>Applicazione</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
-    <value>Raccoglie avvii delle sessioni e tempo di utilizzo, esiti di progetti ed esportazioni, schede degli strumenti e funzioni usate, modifiche confermate e nomi delle proprietà modificate, e tipi di effetto abilitati. L'utilizzo dettagliato esclude nomi di progetti/file, percorsi, URL, prompt, termini di ricerca, parametri dei comandi, valori delle proprietà e contenuti multimediali. È possibile interrompere questa raccolta in qualsiasi momento.</value>
-  </data>
-  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
-    <value>Gestione dei pacchetti</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
-    <value>Raccoglie il tempo necessario per installare e caricare le estensioni.</value>
-  </data>
-  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
-    <value>Client API</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
-    <value>Raccoglie i tempi delle chiamate API usate dallo store delle estensioni e dalle funzioni dell'account.</value>
-  </data>
   <data name="Telemetry" xml:space="preserve">
     <value>Telemetria</value>
   </data>
@@ -124,6 +106,24 @@
   </data>
   <data name="Telemetry_Description" xml:space="preserve">
     <value>Per migliorare Beutl, raccogliamo dati di utilizzo anonimi. Queste impostazioni verranno applicate dopo il riavvio dell'applicazione. Per ulteriori informazioni, consulta le pagine seguenti.</value>
+  </data>
+  <data name="Telemetry_Level" xml:space="preserve">
+    <value>Dati da inviare</value>
+  </data>
+  <data name="Telemetry_Level_None" xml:space="preserve">
+    <value>Non inviare nulla</value>
+  </data>
+  <data name="Telemetry_Level_Usage" xml:space="preserve">
+    <value>Utilizzo</value>
+  </data>
+  <data name="Telemetry_Level_Usage_Description" xml:space="preserve">
+    <value>Funzioni usate e tempi di elaborazione. Nomi di progetti e contenuti multimediali non sono inclusi.</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs" xml:space="preserve">
+    <value>Utilizzo e log dettagliati</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs_Description" xml:space="preserve">
+    <value>Utilizzo e log dell'app. I log vengono salvati anche in ".beutl/log".</value>
   </data>
   <data name="AutoAdjustSceneDuration" xml:space="preserve">
     <value>Regola automaticamente la durata della scena</value>
@@ -160,12 +160,6 @@
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Nasconde il cursore durante le operazioni di trascinamento nell'editor delle proprietà. (Solo Windows e macOS)</value>
-  </data>
-  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
-    <value>Registrazione</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
-    <value>Vengono raccolte informazioni di utilizzo più dettagliate. I log inviati vengono salvati anche nella directory ".beutl/log".</value>
   </data>
   <data name="ProxyMedia" xml:space="preserve">
     <value>Media proxy</value>
@@ -237,7 +231,13 @@
     <value>Un quarto</value>
   </data>
   <data name="FrameCacheColorType" xml:space="preserve">
-    <value>Spazio colore</value>
+    <value>Qualità</value>
+  </data>
+  <data name="FrameCacheColorType_Quality" xml:space="preserve">
+    <value>Dai priorità alla qualità</value>
+  </data>
+  <data name="FrameCacheColorType_Size" xml:space="preserve">
+    <value>Dai priorità alle dimensioni</value>
   </data>
   <data name="PropertyEditor" xml:space="preserve">
     <value>Editor delle proprietà</value>
@@ -250,12 +250,6 @@
   </data>
   <data name="EnableNodeCache" xml:space="preserve">
     <value>Abilita cache dei nodi</value>
-  </data>
-  <data name="NodeCacheMaxPixels" xml:space="preserve">
-    <value>Pixel massimi</value>
-  </data>
-  <data name="NodeCacheMinPixels" xml:space="preserve">
-    <value>Pixel minimi</value>
   </data>
   <data name="NodeCacheWarning" xml:space="preserve">
     <value>Abilitare la cache dei nodi può cambiare ciò che l'anteprima renderizza e raramente è utile mentre il contenuto è animato: potrebbe invece rallentare il rendering. L'esportazione renderizza sempre senza cache, quindi l'anteprima potrebbe non corrispondere al risultato esportato.</value>

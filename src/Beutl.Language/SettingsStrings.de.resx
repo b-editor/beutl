@@ -92,24 +92,6 @@
   <data name="ReduceMotion_Description" xml:space="preserve">
     <value>Steuerelemente blenden an Ort und Stelle ein, statt zu gleiten, zu wachsen oder ihre Nachbarn beiseitezuschieben.</value>
   </data>
-  <data name="Telemetry_Beutl_Application" xml:space="preserve">
-    <value>Anwendung</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
-    <value>Erfasst Sitzungsstarts und Laufzeit, Ergebnisse von Projekten und Exporten, verwendete Werkzeug-Tabs und Funktionen, übernommene Änderungen und Namen geänderter Eigenschaften sowie aktivierte Effekttypen. Die detaillierte Nutzung enthält keine Projekt- und Dateinamen, Pfade, URLs, Prompts, Suchbegriffe, Befehlsparameter, Eigenschaftswerte und Medieninhalte. Sie können diese Erfassung jederzeit beenden.</value>
-  </data>
-  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
-    <value>Paketverwaltung</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
-    <value>Erfasst die Dauer der Installation und des Ladens von Erweiterungen.</value>
-  </data>
-  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
-    <value>API-Client</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
-    <value>Erfasst die Dauer von API-Aufrufen für Funktionen des Erweiterungs-Stores und des Kontos.</value>
-  </data>
   <data name="Telemetry" xml:space="preserve">
     <value>Telemetrie</value>
   </data>
@@ -124,6 +106,24 @@
   </data>
   <data name="Telemetry_Description" xml:space="preserve">
     <value>Um Beutl zu verbessern, erfassen wir anonyme Nutzungsdaten. Diese Einstellungen werden nach einem Neustart der Anwendung wirksam. Weitere Informationen finden Sie auf den folgenden Seiten.</value>
+  </data>
+  <data name="Telemetry_Level" xml:space="preserve">
+    <value>Zu sendende Daten</value>
+  </data>
+  <data name="Telemetry_Level_None" xml:space="preserve">
+    <value>Nichts senden</value>
+  </data>
+  <data name="Telemetry_Level_Usage" xml:space="preserve">
+    <value>Nutzung</value>
+  </data>
+  <data name="Telemetry_Level_Usage_Description" xml:space="preserve">
+    <value>Verwendete Funktionen und Verarbeitungszeiten. Projektnamen und Medieninhalte sind nicht enthalten.</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs" xml:space="preserve">
+    <value>Nutzung und ausführliche Protokolle</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs_Description" xml:space="preserve">
+    <value>Nutzung und Protokolle der App. Die Protokolle werden auch in „.beutl/log“ gespeichert.</value>
   </data>
   <data name="AutoAdjustSceneDuration" xml:space="preserve">
     <value>Szenendauer automatisch anpassen</value>
@@ -160,12 +160,6 @@
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Blendet den Cursor bei Ziehvorgängen im Eigenschaftseditor aus. (Nur Windows und macOS)</value>
-  </data>
-  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
-    <value>Protokollierung</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
-    <value>Es werden detailliertere Nutzungsinformationen erfasst. Die gesendeten Protokolle werden außerdem im Verzeichnis „.beutl/log“ gespeichert.</value>
   </data>
   <data name="ProxyMedia" xml:space="preserve">
     <value>Proxy-Medien</value>
@@ -237,7 +231,13 @@
     <value>Viertel</value>
   </data>
   <data name="FrameCacheColorType" xml:space="preserve">
-    <value>Farbraum</value>
+    <value>Qualität</value>
+  </data>
+  <data name="FrameCacheColorType_Quality" xml:space="preserve">
+    <value>Qualität bevorzugen</value>
+  </data>
+  <data name="FrameCacheColorType_Size" xml:space="preserve">
+    <value>Geringe Größe bevorzugen</value>
   </data>
   <data name="PropertyEditor" xml:space="preserve">
     <value>Eigenschaftseditor</value>
@@ -250,12 +250,6 @@
   </data>
   <data name="EnableNodeCache" xml:space="preserve">
     <value>Knoten-Cache aktivieren</value>
-  </data>
-  <data name="NodeCacheMaxPixels" xml:space="preserve">
-    <value>Maximale Pixel</value>
-  </data>
-  <data name="NodeCacheMinPixels" xml:space="preserve">
-    <value>Minimale Pixel</value>
   </data>
   <data name="NodeCacheWarning" xml:space="preserve">
     <value>Das Aktivieren des Knoten-Caches kann ändern, was die Vorschau rendert, und hilft bei animierten Inhalten selten – es kann das Rendern sogar verlangsamen. Der Export rendert immer ohne ihn, daher stimmt die Vorschau möglicherweise nicht mit dem exportierten Ergebnis überein.</value>

@@ -92,24 +92,6 @@
   <data name="ReduceMotion_Description" xml:space="preserve">
     <value>Denetimler komşularını kaydırmak, büyütmek veya kenara itmek yerine yerinde solar.</value>
   </data>
-  <data name="Telemetry_Beutl_Application" xml:space="preserve">
-    <value>Uygulama</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
-    <value>Oturum başlangıçlarını ve çalışma süresini, proje ve dışa aktarma sonuçlarını, kullanılan araç sekmelerini ve özellikleri, işlenen düzenlemeleri ve düzenlenen özellik adlarını ve etkin efekt türlerini toplar. Ayrıntılı kullanım; proje/dosya adlarını, yolları, URL'leri, istemleri, arama terimlerini, komut parametrelerini, özellik değerlerini ve medya içeriğini kapsamaz. Bu toplamayı istediğiniz zaman durdurabilirsiniz.</value>
-  </data>
-  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
-    <value>Paket yönetimi</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
-    <value>Eklentileri kurma ve yükleme süresini toplar.</value>
-  </data>
-  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
-    <value>API istemcisi</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
-    <value>Eklenti mağazası ve hesap işlevlerinin kullandığı API çağrı sürelerini toplar.</value>
-  </data>
   <data name="Telemetry" xml:space="preserve">
     <value>Telemetri</value>
   </data>
@@ -124,6 +106,24 @@
   </data>
   <data name="Telemetry_Description" xml:space="preserve">
     <value>Beutl'u geliştirmek için anonim kullanım verileri topluyoruz. Bu ayarlar uygulama yeniden başlatıldıktan sonra uygulanır. Daha fazla bilgi için aşağıdaki sayfalara bakın.</value>
+  </data>
+  <data name="Telemetry_Level" xml:space="preserve">
+    <value>Gönderilecek veriler</value>
+  </data>
+  <data name="Telemetry_Level_None" xml:space="preserve">
+    <value>Hiçbir şey gönderme</value>
+  </data>
+  <data name="Telemetry_Level_Usage" xml:space="preserve">
+    <value>Kullanım</value>
+  </data>
+  <data name="Telemetry_Level_Usage_Description" xml:space="preserve">
+    <value>Kullanılan özellikler ve işlem süreleri. Proje adları ve medya içeriği dahil değildir.</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs" xml:space="preserve">
+    <value>Kullanım ve ayrıntılı günlükler</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs_Description" xml:space="preserve">
+    <value>Kullanım ve uygulama günlükleri. Günlükler ".beutl/log" içinde de saklanır.</value>
   </data>
   <data name="AutoAdjustSceneDuration" xml:space="preserve">
     <value>Sahne süresini otomatik ayarla</value>
@@ -160,12 +160,6 @@
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Özellik düzenleyicideki sürükleme işlemleri sırasında imleci gizler. (Yalnızca Windows ve macOS)</value>
-  </data>
-  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
-    <value>Günlük kaydı</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
-    <value>Daha ayrıntılı kullanım bilgileri toplanır. Gönderilen günlükler ayrıca ".beutl/log" dizini altında saklanır.</value>
   </data>
   <data name="ProxyMedia" xml:space="preserve">
     <value>Proxy medya</value>
@@ -237,7 +231,13 @@
     <value>Çeyrek</value>
   </data>
   <data name="FrameCacheColorType" xml:space="preserve">
-    <value>Renk uzayı</value>
+    <value>Kalite</value>
+  </data>
+  <data name="FrameCacheColorType_Quality" xml:space="preserve">
+    <value>Kaliteye öncelik ver</value>
+  </data>
+  <data name="FrameCacheColorType_Size" xml:space="preserve">
+    <value>Boyuta öncelik ver</value>
   </data>
   <data name="PropertyEditor" xml:space="preserve">
     <value>Özellik düzenleyici</value>
@@ -250,12 +250,6 @@
   </data>
   <data name="EnableNodeCache" xml:space="preserve">
     <value>Düğüm önbelleğini etkinleştir</value>
-  </data>
-  <data name="NodeCacheMaxPixels" xml:space="preserve">
-    <value>En fazla piksel</value>
-  </data>
-  <data name="NodeCacheMinPixels" xml:space="preserve">
-    <value>En az piksel</value>
   </data>
   <data name="NodeCacheWarning" xml:space="preserve">
     <value>Düğüm önbelleğini etkinleştirmek ön izlemenin işlediği şeyi değiştirebilir ve içerik canlanırken nadiren yardımcı olur — işlemeyi yavaşlatabilir. Dışa aktarma her zaman onsuz işler, bu nedenle ön izleme dışa aktarılan sonuçla eşleşmeyebilir.</value>

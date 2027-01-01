@@ -28,41 +28,15 @@
 
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.Telemetry_Description_Beutl_Logging}" Header="{x:Static lang:SettingsStrings.Telemetry_Beutl_Logging}">
+                        <ctrls:OptionsDisplayItem Description="{Binding Description.Value}" Header="{x:Static lang:SettingsStrings.Telemetry_Level}">
                             <ctrls:OptionsDisplayItem.ActionButton>
-                                <ToggleSwitch Classes="left"
-                                              IsChecked="{Binding Beutl_Logging.Value}"
-                                              Theme="{StaticResource CompactToggleSwitchStyle}" />
-                            </ctrls:OptionsDisplayItem.ActionButton>
-                        </ctrls:OptionsDisplayItem>
-
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.Telemetry_Description_Beutl_Application}"
-                                                  Header="{x:Static lang:SettingsStrings.Telemetry_Beutl_Application}"
-                                                  IsEnabled="{Binding !Beutl_Logging.Value}">
-                            <ctrls:OptionsDisplayItem.ActionButton>
-                                <ToggleSwitch Classes="left"
-                                              IsChecked="{Binding Beutl_Application.Value}"
-                                              Theme="{StaticResource CompactToggleSwitchStyle}" />
-                            </ctrls:OptionsDisplayItem.ActionButton>
-                        </ctrls:OptionsDisplayItem>
-
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.Telemetry_Description_Beutl_PackageManagement}"
-                                                  Header="{x:Static lang:SettingsStrings.Telemetry_Beutl_PackageManagement}"
-                                                  IsEnabled="{Binding !Beutl_Logging.Value}">
-                            <ctrls:OptionsDisplayItem.ActionButton>
-                                <ToggleSwitch Classes="left"
-                                              IsChecked="{Binding Beutl_PackageManagement.Value}"
-                                              Theme="{StaticResource CompactToggleSwitchStyle}" />
-                            </ctrls:OptionsDisplayItem.ActionButton>
-                        </ctrls:OptionsDisplayItem>
-
-                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.Telemetry_Description_Beutl_Api_Client}"
-                                                  Header="{x:Static lang:SettingsStrings.Telemetry_Beutl_Api_Client}"
-                                                  IsEnabled="{Binding !Beutl_Logging.Value}">
-                            <ctrls:OptionsDisplayItem.ActionButton>
-                                <ToggleSwitch Classes="left"
-                                              IsChecked="{Binding Beutl_Api_Client.Value}"
-                                              Theme="{StaticResource CompactToggleSwitchStyle}" />
+                                <ComboBox MinWidth="250"
+                                          AutomationProperties.Name="{x:Static lang:SettingsStrings.Telemetry_Level}"
+                                          SelectedIndex="{Binding Level.Value}">
+                                    <ComboBoxItem Content="{x:Static lang:SettingsStrings.Telemetry_Level_None}" />
+                                    <ComboBoxItem Content="{x:Static lang:SettingsStrings.Telemetry_Level_Usage}" ToolTip.Tip="{x:Static lang:SettingsStrings.Telemetry_Level_Usage_Description}" />
+                                    <ComboBoxItem Content="{x:Static lang:SettingsStrings.Telemetry_Level_UsageAndLogs}" ToolTip.Tip="{x:Static lang:SettingsStrings.Telemetry_Level_UsageAndLogs_Description}" />
+                                </ComboBox>
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>

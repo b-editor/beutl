@@ -65,8 +65,7 @@ public sealed partial class SettingsSyncDialogTests
         (typeof(PerformanceSettingsPage),
         [
             "Graphics.SelectedGpuName", "Editor.RenderSkippedParts", "Editor.IsFrameCacheEnabled", "Editor.FrameCacheMaxSize", "Editor.FrameStorageMaxSize", "Editor.FrameCacheScale",
-            "Editor.FrameCacheColorType", "Editor.IsNodeCacheEnabled", "Editor.NodeCacheMaxPixels",
-            "Editor.NodeCacheMinPixels", "ProxyStore.MaxTotalBytes", "ProxyStore.DefaultPreset",
+            "Editor.FrameCacheColorType", "Editor.IsNodeCacheEnabled", "ProxyStore.MaxTotalBytes", "ProxyStore.DefaultPreset",
         ]),
         (typeof(VersionControlSettingsPage),
         [

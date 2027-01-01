@@ -116,30 +116,6 @@
     <value>Controls fade in place instead of sliding, growing or pushing their neighbours aside.</value>
     <comment/>
   </data>
-  <data name="Telemetry_Beutl_Application" xml:space="preserve">
-    <value>Application</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
-    <value>Collects session starts and running time, project and export outcomes, tool tabs and features used, committed edits and edited property names, and enabled effect types. Detailed usage excludes project/file names, paths, URLs, prompts, search terms, command parameters, property values, and media content. You can stop this collection at any time.</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
-    <value>Package Management</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
-    <value>Collect the time taken to install and load extensions.</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
-    <value>API client</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
-    <value>Collect API call times used by extension store and account functions.</value>
-    <comment/>
-  </data>
   <data name="Telemetry" xml:space="preserve">
     <value>Telemetry</value>
     <comment/>
@@ -156,6 +132,24 @@
   <data name="Telemetry_Description" xml:space="preserve">
     <value>To improve Beutl, we collect anonymous usage data.These settings will be applied after the application is restarted.For more information, please refer to the following pages.</value>
     <comment/>
+  </data>
+  <data name="Telemetry_Level" xml:space="preserve">
+    <value>Data to send</value>
+  </data>
+  <data name="Telemetry_Level_None" xml:space="preserve">
+    <value>Send nothing</value>
+  </data>
+  <data name="Telemetry_Level_Usage" xml:space="preserve">
+    <value>Usage</value>
+  </data>
+  <data name="Telemetry_Level_Usage_Description" xml:space="preserve">
+    <value>Features used and processing times. Project names and media content are not included.</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs" xml:space="preserve">
+    <value>Usage and detailed logs</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs_Description" xml:space="preserve">
+    <value>Usage and the app's logs. The logs are also stored in ".beutl/log".</value>
   </data>
   <data name="AutoAdjustSceneDuration" xml:space="preserve">
     <value>Automatically Adjust Scene Duration</value>
@@ -195,14 +189,6 @@
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Hides the cursor during drag operations in the Property Editor. (Windows and macOS only)</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
-    <value>Logging</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
-    <value>More detailed usage information is collected. The logs sent are also stored under the ".beutl/log" directory.</value>
     <comment/>
   </data>
   <data name="ProxyMedia" xml:space="preserve">
@@ -289,8 +275,14 @@
     <comment/>
   </data>
   <data name="FrameCacheColorType" xml:space="preserve">
-    <value>Color space</value>
+    <value>Quality</value>
     <comment/>
+  </data>
+  <data name="FrameCacheColorType_Quality" xml:space="preserve">
+    <value>Prioritize quality</value>
+  </data>
+  <data name="FrameCacheColorType_Size" xml:space="preserve">
+    <value>Prioritize size</value>
   </data>
   <data name="PropertyEditor" xml:space="preserve">
     <value>Property editor</value>
@@ -306,14 +298,6 @@
   </data>
   <data name="EnableNodeCache" xml:space="preserve">
     <value>Enable node cache</value>
-    <comment/>
-  </data>
-  <data name="NodeCacheMaxPixels" xml:space="preserve">
-    <value>Maximum pixels</value>
-    <comment/>
-  </data>
-  <data name="NodeCacheMinPixels" xml:space="preserve">
-    <value>Minimum pixels</value>
     <comment/>
   </data>
   <data name="NodeCacheWarning" xml:space="preserve">

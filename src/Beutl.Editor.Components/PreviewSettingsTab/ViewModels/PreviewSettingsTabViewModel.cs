@@ -62,9 +62,6 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
             new EnginePropertyAdapter<FrameCacheConfigColorType>(config.FrameCacheColorType, config));
 
         IsNodeCacheEnabled = SettingBinding.Bind(config.IsNodeCacheEnabled, _disposables);
-        AddEditors(factory, NodeCacheProperties,
-            new EnginePropertyAdapter<int>(config.NodeCacheMaxPixels, config),
-            new EnginePropertyAdapter<int>(config.NodeCacheMinPixels, config));
 
         // int-backed so ComboBox.SelectedIndex (an int) round-trips: binding SelectedIndex directly to an
         // enum-typed ReactiveProperty writes the index back untranslated and the setting never updates.
@@ -104,8 +101,6 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
 
     public ReactiveProperty<bool> IsNodeCacheEnabled { get; }
 
-    public CoreList<IPropertyEditorContext?> NodeCacheProperties { get; } = [];
-
     public ToolTabExtension Extension => PreviewSettingsTabExtension.Instance;
 
     public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
@@ -133,8 +128,7 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
     {
         foreach (IPropertyEditorContext? context in OnionSkinProperties
                      .Concat(GridProperties)
-                     .Concat(FrameCacheProperties)
-                     .Concat(NodeCacheProperties))
+                     .Concat(FrameCacheProperties))
         {
             context?.Dispose();
         }
@@ -142,7 +136,6 @@ public sealed class PreviewSettingsTabViewModel : IToolContext, IPropertyEditorC
         OnionSkinProperties.Clear();
         GridProperties.Clear();
         FrameCacheProperties.Clear();
-        NodeCacheProperties.Clear();
         _disposables.Dispose();
         _history.Dispose();
         _editorContext = null!;

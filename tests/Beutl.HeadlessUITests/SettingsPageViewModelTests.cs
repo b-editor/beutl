@@ -345,8 +345,6 @@ public sealed class SettingsPageViewModelTests
         Input<ComboBox>(page, SettingsStrings.FrameCacheColorType).SelectedIndex = (int)FrameCacheConfigColorType.YUV;
         Input<ComboBox>(page, SettingsStrings.FrameCacheScale).SelectedIndex = -1;
         Input<ComboBox>(page, SettingsStrings.FrameCacheColorType).SelectedIndex = -1;
-        Input<NumericUpDown>(page, SettingsStrings.NodeCacheMaxPixels).Value = 500_000;
-        Input<NumericUpDown>(page, SettingsStrings.NodeCacheMinPixels).Value = 40;
 
         string proxyPath = Path.Combine(Path.GetTempPath(), "beutl-test-proxies");
         Input<TextBox>(page, SettingsStrings.ProxyStoreRootPath).Text = proxyPath;
@@ -358,8 +356,6 @@ public sealed class SettingsPageViewModelTests
             Assert.That(cache.FrameCacheMaxSize.Value, Is.EqualTo(128));
             Assert.That(cache.FrameCacheScale.Value, Is.EqualTo(FrameCacheConfigScale.Half));
             Assert.That(cache.FrameCacheColorType.Value, Is.EqualTo(FrameCacheConfigColorType.YUV));
-            Assert.That(cache.NodeCacheMaxPixels.Value, Is.EqualTo(500_000));
-            Assert.That(cache.NodeCacheMinPixels.Value, Is.EqualTo(40));
             Assert.That(proxies.StoreRootPath.Value, Is.EqualTo(proxyPath));
             Assert.That(proxies.MaxTotalBytes.Value, Is.EqualTo(20L * 1024 * 1024 * 1024));
             Assert.That(proxies.DefaultPreset.Value, Is.EqualTo((int)ProxyPreset.Eighth));
@@ -761,37 +757,59 @@ public sealed class SettingsPageViewModelTests
     }
 
     [AvaloniaTest]
-    public void Privacy_controls_write_telemetry_config()
+    public void The_privacy_level_switches_every_part_that_sends_something()
     {
         var config = new TelemetryConfig();
         using var viewModel = new PrivacySettingsPageViewModel(config);
         var page = new PrivacySettingsPage { DataContext = viewModel };
         using var host = new ControlHost(page);
-
-        var application = Input<ToggleSwitch>(page, SettingsStrings.Telemetry_Beutl_Application);
-        var packageManagement = Input<ToggleSwitch>(page, SettingsStrings.Telemetry_Beutl_PackageManagement);
-        var apiClient = Input<ToggleSwitch>(page, SettingsStrings.Telemetry_Beutl_Api_Client);
-        var logging = Input<ToggleSwitch>(page, SettingsStrings.Telemetry_Beutl_Logging);
-        application.IsChecked = true;
-        packageManagement.IsChecked = true;
-        apiClient.IsChecked = true;
+        var level = Input<ComboBox>(page, SettingsStrings.Telemetry_Level);
         Assert.Multiple(() =>
         {
-            Assert.That(config.Beutl_Application.Value, Is.True);
-            Assert.That(config.Beutl_PackageManagement.Value, Is.True);
-            Assert.That(config.Beutl_Api_Client.Value, Is.True);
-            Assert.That(config.Beutl_Logging.Value, Is.False);
+            Assert.That(level.SelectedIndex, Is.EqualTo((int)TelemetryLevel.None));
+            Assert.That(Beutl.Services.Telemetry.IsConsentConfigured(config), Is.False, "To look at the page is no answer to the question at the start.");
         });
 
-        application.IsChecked = false;
-        logging.IsChecked = true;
+        Choose(TelemetryLevel.UsageAndLogs, usage: true, logs: true);
+        Assert.That(viewModel.Description.Value, Is.EqualTo(SettingsStrings.Telemetry_Level_UsageAndLogs_Description));
+        Choose(TelemetryLevel.Usage, usage: true, logs: false);
+        Assert.That(viewModel.Description.Value, Is.EqualTo(SettingsStrings.Telemetry_Level_Usage_Description));
+        Choose(TelemetryLevel.None, usage: false, logs: false);
+        Assert.That(viewModel.Description.Value, Is.Null);
+
+        void Choose(TelemetryLevel chosen, bool usage, bool logs)
+        {
+            level.SelectedIndex = (int)chosen;
+            Assert.Multiple(() =>
+            {
+                Assert.That(level.SelectedIndex, Is.EqualTo((int)chosen));
+                Assert.That(config.Beutl_Application.Value, Is.EqualTo(usage));
+                Assert.That(config.Beutl_PackageManagement.Value, Is.EqualTo(usage));
+                Assert.That(config.Beutl_Api_Client.Value, Is.EqualTo(usage));
+                Assert.That(config.Beutl_Logging.Value, Is.EqualTo(logs));
+            });
+        }
+    }
+
+    // An earlier version had a switch for each part.
+    [AvaloniaTest]
+    public void A_part_that_was_switched_off_stays_off_until_a_level_is_chosen()
+    {
+        var config = new TelemetryConfig
+        {
+            Beutl_Application = { Value = true },
+            Beutl_PackageManagement = { Value = false },
+            Beutl_Api_Client = { Value = false },
+            Beutl_Logging = { Value = false },
+        };
+        using var viewModel = new PrivacySettingsPageViewModel(config);
+        using var host = new ControlHost(new PrivacySettingsPage { DataContext = viewModel });
         Assert.Multiple(() =>
         {
-            Assert.That(config.Beutl_Logging.Value, Is.True);
-            Assert.That(config.Beutl_Application.Value, Is.True);
-            Assert.That(application.IsEffectivelyEnabled, Is.False);
-            Assert.That(packageManagement.IsEffectivelyEnabled, Is.False);
-            Assert.That(apiClient.IsEffectivelyEnabled, Is.False);
+            Assert.That(viewModel.Level.Value, Is.EqualTo((int)TelemetryLevel.Usage));
+            Assert.That(viewModel.Description.Value, Is.EqualTo(SettingsStrings.Telemetry_Level_Usage_Description));
+            Assert.That(config.Beutl_PackageManagement.Value, Is.False);
+            Assert.That(config.Beutl_Api_Client.Value, Is.False);
         });
     }
 
