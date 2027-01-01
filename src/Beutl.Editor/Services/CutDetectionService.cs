@@ -11,6 +11,8 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
+internal readonly record struct CutSplitRequest(Element Element, IReadOnlyList<MediaTime> Cuts);
+
 // Candidate times come from source frames, so trimming and speed move them with the clip.
 internal sealed class CutDetectionService(
     HistoryManager history,
@@ -105,31 +107,46 @@ internal sealed class CutDetectionService(
     // The caller owns the document thread. Returns false when there is nothing to cut.
     internal bool ApplySplit(Scene scene, Element element, IReadOnlyList<MediaTime> cuts, bool includeLinked,
         CancellationToken cancellationToken = default)
-    {
-        if (!TryResolveTargets(scene, element, includeLinked, out Element[] originals)) return false;
-        if (originals.Any(scene.IsElementLocked)) throw new InvalidOperationException(Strings.CutDetection_LockedLinked);
+        => ApplySplit(scene, [new CutSplitRequest(element, cuts)], includeLinked, cancellationToken);
 
-        MediaTime[] applicable = cuts
-            .Where(cut => originals.Any(target => ElementStructureService.LeavesAFrameOnEachSide(scene, target, cut)))
-            .Distinct()
-            .OrderDescending()
-            .ToArray();
-        if (applicable.Length == 0) return false;
+    // All requests are one step of the history. Linked elements are cut together, at what was found in each of them.
+    internal bool ApplySplit(Scene scene, IReadOnlyList<CutSplitRequest> requests, bool includeLinked,
+        CancellationToken cancellationToken = default)
+    {
+        var plans = new List<(Element[] Originals, MediaTime[] Cuts)>();
+        foreach (var linked in requests.GroupBy(request =>
+            includeLinked && scene.FindGroup(request.Element.Id.Value) is { } group ? group : (object)request.Element))
+        {
+            if (!TryResolveTargets(scene, linked.First().Element, includeLinked, out Element[] originals)) continue;
+            if (originals.Any(scene.IsElementLocked)) throw new InvalidOperationException(Strings.CutDetection_LockedLinked);
+
+            MediaTime[] applicable = linked.SelectMany(static request => request.Cuts)
+                .Where(cut => originals.Any(target => ElementStructureService.LeavesAFrameOnEachSide(scene, target, cut)))
+                .Distinct()
+                .OrderDescending()
+                .ToArray();
+            if (applicable.Length > 0) plans.Add((originals, applicable));
+        }
+
+        if (plans.Count == 0) return false;
 
         bool changed = false;
         history.ExecuteInTransaction(() =>
         {
-            foreach (MediaTime cut in applicable)
+            foreach ((Element[] originals, MediaTime[] applicable) in plans)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                // Descending cuts only touch the original left pieces, never the added right pieces.
-                Element[] targets = originals.Where(target => target.Start.Value < cut && cut < target.Range.End)
-                    .ToArray();
-                if (targets.Length == 0) continue;
-                var split = ElementStructureService.SplitCore(scene, targets, cut, decoders,
-                    autoAdjustDuration: configuration.AutoAdjustSceneDuration.Value);
-                if (split.Count != targets.Length) throw new InvalidOperationException(Strings.CutDetection_ShortSegment);
-                changed = true;
+                foreach (MediaTime cut in applicable)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    // Descending cuts only touch the original left pieces, never the added right pieces.
+                    Element[] targets = originals.Where(target => target.Start.Value < cut && cut < target.Range.End)
+                        .ToArray();
+                    if (targets.Length == 0) continue;
+                    var split = ElementStructureService.SplitCore(scene, targets, cut, decoders,
+                        autoAdjustDuration: configuration.AutoAdjustSceneDuration.Value);
+                    if (split.Count != targets.Length) throw new InvalidOperationException(Strings.CutDetection_ShortSegment);
+                    changed = true;
+                }
             }
         }, CommandNames.AutoSplitByCuts, cancellationToken: cancellationToken);
         return changed;

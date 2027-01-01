@@ -1,7 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Beutl.Editor.Components.AnalysisTab;
+using Beutl.Editor.Components.AutoSplitTab.ViewModels;
 using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests;
@@ -34,7 +34,7 @@ internal static class SmartMagnify
         HeadlessTestHelpers.Render();
     }
 
-    public static void CheckAnalysisReset(Control view, IAnalysisPreview model)
+    public static void CheckAnalysisReset(Control view, IAutoSplitAnalysis model)
     {
         var pane = view.FindControl<Grid>("PreviewPane")!;
         var full = model.PreviewRange;

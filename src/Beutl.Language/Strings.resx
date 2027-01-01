@@ -4657,23 +4657,56 @@ when history recording is enabled.</value>
   <data name="PreviewGuide_Preset" xml:space="preserve">
     <value>Preset</value>
   </data>
-  <data name="AutoSplitBySilence" xml:space="preserve">
-    <value>Auto Split by Silence</value>
+  <data name="AutoSplit" xml:space="preserve">
+    <value>Auto Split</value>
   </data>
-  <data name="AutoSplitBySilenceMenu" xml:space="preserve">
-    <value>Auto Split by Silence…</value>
+  <data name="AutoSplitMenu" xml:space="preserve">
+    <value>Auto Split…</value>
+  </data>
+  <data name="AutoSplit_Cuts" xml:space="preserve">
+    <value>Cuts</value>
+  </data>
+  <data name="AutoSplit_Select" xml:space="preserve">
+    <value>Right-click a video or audio element and choose Auto Split.</value>
+  </data>
+  <data name="AutoSplit_Waiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="AutoSplit_Analyzing" xml:space="preserve">
+    <value>Analyzing {0}%</value>
+  </data>
+  <data name="AutoSplit_AnalyzingSeveral" xml:space="preserve">
+    <value>Analyzing… {0} / {1}</value>
+  </data>
+  <data name="AutoSplit_Silences" xml:space="preserve">
+    <value>{0} intervals · {1:F2} s</value>
+  </data>
+  <data name="AutoSplit_NoSilence" xml:space="preserve">
+    <value>No silence</value>
+  </data>
+  <data name="AutoSplit_NoCuts" xml:space="preserve">
+    <value>No cuts</value>
+  </data>
+  <data name="AutoSplit_Unreadable" xml:space="preserve">
+    <value>Cannot be read</value>
+  </data>
+  <data name="AutoSplit_UnreadableCount" xml:space="preserve">
+    <value>{0} cannot be analyzed</value>
+  </data>
+  <data name="AutoSplit_Several" xml:space="preserve">
+    <value>{0} elements · {1}</value>
+  </data>
+  <data name="SilenceSplit_None" xml:space="preserve">
+    <value>No silence at the current settings.</value>
   </data>
   <data name="SilenceSplit_Threshold" xml:space="preserve">
-    <value>Threshold (dB)</value>
+    <value>Threshold</value>
   </data>
   <data name="SilenceSplit_Minimum" xml:space="preserve">
-    <value>Minimum silence (ms)</value>
+    <value>Min. silence</value>
   </data>
   <data name="SilenceSplit_Padding" xml:space="preserve">
-    <value>Padding per side (ms)</value>
-  </data>
-  <data name="SilenceSplit_Mode" xml:space="preserve">
-    <value>Apply mode</value>
+    <value>Padding</value>
   </data>
   <data name="SilenceSplit_SplitOnly" xml:space="preserve">
     <value>Split only</value>
@@ -4685,10 +4718,10 @@ when history recording is enabled.</value>
     <value>Delete silence and ripple</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Include linked elements</value>
+    <value>Linked elements</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
-    <value>Apply to entire element</value>
+    <value>Apply</value>
   </data>
   <data name="SilenceSplit_Analyzing" xml:space="preserve">
     <value>Analyzing waveform…</value>
@@ -4705,12 +4738,6 @@ when history recording is enabled.</value>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
     <value>A linked element is locked. Unlock it, or do not include linked elements.</value>
   </data>
-  <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
-    <value>Enter a threshold from −120 to 0 dB, a positive minimum duration and non-negative padding.</value>
-  </data>
-  <data name="SilenceSplit_SelectAudio" xml:space="preserve">
-    <value>Right-click an audio element and choose Auto Split by Silence.</value>
-  </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
     <value>A detected cut would create a segment shorter than one frame in a linked element. Adjust the silence settings, or do not include linked elements.</value>
   </data>
@@ -4726,17 +4753,11 @@ when history recording is enabled.</value>
   <data name="SilenceSplit_RefreshToAnalyze" xml:space="preserve">
     <value>Refresh to analyze</value>
   </data>
-  <data name="DetectCuts" xml:space="preserve">
-    <value>Detect Cuts</value>
-  </data>
-  <data name="DetectCutsMenu" xml:space="preserve">
-    <value>Detect Cuts…</value>
-  </data>
   <data name="CutDetection_Threshold" xml:space="preserve">
     <value>Difference threshold</value>
   </data>
   <data name="CutDetection_Minimum" xml:space="preserve">
-    <value>Minimum interval (ms)</value>
+    <value>Minimum interval</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
     <value>Include linked elements</value>
@@ -4765,12 +4786,6 @@ when history recording is enabled.</value>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
     <value>A linked element is locked. Unlock it, or do not include linked elements.</value>
   </data>
-  <data name="CutDetection_InvalidParameters" xml:space="preserve">
-    <value>Enter a threshold from 0.01 to 1 and a positive minimum interval.</value>
-  </data>
-  <data name="CutDetection_SelectVideo" xml:space="preserve">
-    <value>Right-click a video element and choose Detect Cuts.</value>
-  </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
     <value>A detected cut would create a segment shorter than one frame in a linked element. Adjust the settings, or do not include linked elements.</value>
   </data>
@@ -4788,9 +4803,6 @@ when history recording is enabled.</value>
   </data>
   <data name="CutDetection_MarkersAdded" xml:space="preserve">
     <value>{0} markers added</value>
-  </data>
-  <data name="CutDetection_Apply" xml:space="preserve">
-    <value>Apply to entire element</value>
   </data>
   <data name="CutDetection_Mode" xml:space="preserve">
     <value>Apply action</value>
@@ -5420,7 +5432,7 @@ when history recording is enabled.</value>
     <value>Silences</value>
   </data>
   <data name="Transcript_Silences_Tip" xml:space="preserve">
-    <value>Selects all long silences. Deleting one leaves 0.3 seconds.</value>
+    <value>Selects all long silences. Deleting one leaves {0} seconds.</value>
   </data>
   <data name="Transcript_ShowCutWords" xml:space="preserve">
     <value>Show Deleted Words</value>

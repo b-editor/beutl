@@ -1,0 +1,116 @@
+<UserControl x:Class="Beutl.Editor.Components.AutoSplitTab.Views.AutoSplitPreview"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Editor.Components.AutoSplitTab.Views"
+             xmlns:timeline="using:Beutl.Editor.Components.TimelineTab.Views"
+             xmlns:vm="using:Beutl.Editor.Components.AutoSplitTab.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="vm:AutoSplitItemViewModel">
+    <UserControl.Styles>
+        <Style Selector=":is(TextBlock).small">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="TextBlock.secondary">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        </Style>
+        <Style Selector="TextBlock.failed">
+            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+        </Style>
+        <Style Selector="Button#ToggleButton">
+            <Setter Property="Padding" Value="8,4,8,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <!--  What it opens has the fill then.  -->
+        <Style Selector="Button#ToggleButton.open">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+    </UserControl.Styles>
+    <!--  One of several is a row with its name, which a click opens and closes. Open, or alone, it can be zoomed.  -->
+    <Grid x:Name="Parts" RowDefinitions="0,*,Auto">
+        <Border x:Name="Block"
+                Grid.Row="1"
+                Background="{DynamicResource FillRestBrush}"
+                CornerRadius="{DynamicResource ControlCornerRadius}" />
+        <Button x:Name="ToggleButton"
+                AutomationProperties.Name="{Binding Name.Value}"
+                Click="OnToggleClick">
+            <Grid MinHeight="17" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <controls:TrimmedTextBlock Classes="small" Text="{Binding Name.Value}" />
+                <TextBlock Grid.Column="1"
+                           Classes="small secondary"
+                           Classes.failed="{Binding HasFailed.Value}"
+                           Text="{Binding Note.Value}"
+                           ToolTip.Tip="{Binding NoteTip.Value}" />
+            </Grid>
+        </Button>
+        <Grid x:Name="Plot"
+              Grid.Row="1"
+              Background="Transparent"
+              ClipToBounds="True">
+            <timeline:WaveformControl x:Name="Waveform" WaveformBrush="{DynamicResource TextPrimaryBrush}" />
+            <local:CutPreviewControl x:Name="Differences" ScoreBrush="{DynamicResource TextPrimaryBrush}" />
+            <Canvas IsHitTestVisible="False">
+                <Border x:Name="Playhead"
+                        Width="2"
+                        Background="{DynamicResource AccentBrush}"
+                        IsVisible="False" />
+            </Canvas>
+        </Grid>
+        <ProgressBar x:Name="RowProgress"
+                     Grid.Row="1"
+                     Height="4"
+                     MinHeight="4"
+                     Margin="8,0,8,8"
+                     VerticalAlignment="Bottom"
+                     IsHitTestVisible="False"
+                     Maximum="100" />
+        <ScrollBar x:Name="PreviewScroll"
+                   Grid.Row="1"
+                   VerticalAlignment="Bottom"
+                   AutomationProperties.Name="{x:Static lang:Strings.StartTime}"
+                   Orientation="Horizontal"
+                   ValueChanged="OnPreviewScrollChanged" />
+        <Grid x:Name="Times"
+              Grid.Row="2"
+              Height="28"
+              Margin="0,4,0,0"
+              ColumnDefinitions="*,Auto,*">
+            <TextBlock x:Name="PreviewStartTime" VerticalAlignment="Center" Classes="small secondary" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+                <Button x:Name="ZoomOutButton"
+                        AutomationProperties.Name="{x:Static lang:Strings.BrowserZoomOut}"
+                        Click="OnZoomOutClick"
+                        Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                        ToolTip.Tip="{x:Static lang:Strings.BrowserZoomOut}">
+                    <icons:FluentIcon FontSize="16" Icon="ZoomOut" />
+                </Button>
+                <Button x:Name="ZoomInButton"
+                        AutomationProperties.Name="{x:Static lang:Strings.BrowserZoomIn}"
+                        Click="OnZoomInClick"
+                        Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                        ToolTip.Tip="{x:Static lang:Strings.BrowserZoomIn}">
+                    <icons:FluentIcon FontSize="16" Icon="ZoomIn" />
+                </Button>
+                <Button x:Name="ResetZoomButton"
+                        AutomationProperties.Name="{x:Static lang:Strings.ResetZoom}"
+                        Click="OnResetZoomClick"
+                        Theme="{StaticResource ToolTabBarIconButtonTheme}"
+                        ToolTip.Tip="{x:Static lang:Strings.ResetZoom}">
+                    <icons:FluentIcon FontSize="16" Icon="ArrowAutofitWidth" />
+                </Button>
+            </StackPanel>
+            <TextBlock x:Name="PreviewEndTime"
+                       Grid.Column="2"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center"
+                       Classes="small secondary" />
+        </Grid>
+    </Grid>
+</UserControl>

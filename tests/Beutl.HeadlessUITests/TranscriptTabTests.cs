@@ -291,16 +291,30 @@ public class TranscriptTabTests
         Assert.That(selected.Clip.Element, Is.SameAs(host.Sounds[0]), "the same word of the other element is not selected");
     }
 
+    // As much as the tab that splits at silences.
     [AvaloniaTest]
-    public async Task DeletingASilence_LeavesABreath()
+    [TestCase(150, "0.3")]
+    [TestCase(400, "0.8")]
+    public async Task DeletingASilence_LeavesABreath(int milliseconds, string told)
     {
-        await using Host host = await Host.OpenAsync();
+        IProperty<int> padding = TestShell.Configuration.EditorConfig.SilencePaddingMilliseconds;
+        try
+        {
+            await using Host host = await Host.OpenAsync();
+            padding.Value = milliseconds;
+            HeadlessTestHelpers.Render(3);
+            Assert.That(ToolTip.GetTip(host.Find<Control>("SilencesButton")), Is.EqualTo(string.Format(Strings.Transcript_Silences_Tip, told)));
 
-        host.Click(host.Find<Control>("SilencesButton"));
-        host.Click(host.Find<Button>("MainButton"));
+            host.Click(host.Find<Control>("SilencesButton"));
+            host.Click(host.Find<Button>("MainButton"));
 
-        // The two seconds between the sentences and the two at the end.
-        Assert.That(host.Sounds.Sum(static element => element.Length.Value.ToSeconds()), Is.EqualTo(10 - 2 * 1.7).Within(0.1));
+            // The two seconds between the sentences and the two at the end.
+            Assert.That(host.Sounds.Sum(static element => element.Length.Value.ToSeconds()), Is.EqualTo(10 - 2 * (2 - milliseconds / 500d)).Within(0.1));
+        }
+        finally
+        {
+            padding.Value = EditorConfig.DefaultSilencePaddingMilliseconds;
+        }
     }
 
     [AvaloniaTest]

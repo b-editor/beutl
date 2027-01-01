@@ -1,6 +1,7 @@
 ﻿using Beutl.Api.Services;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AudioVisualizerTab;
+using Beutl.Editor.Components.AutoSplitTab;
 using Beutl.Editor.Components.BackgroundRemovalProperties;
 using Beutl.Editor.Components.ChannelMapProperties;
 using Beutl.Editor.Components.ColorGradingProperties;
@@ -9,7 +10,6 @@ using Beutl.Editor.Components.ColorScopesTab;
 using Beutl.Editor.Components.CompressorProperties;
 using Beutl.Editor.Components.CurvesProperties;
 using Beutl.Editor.Components.CurvesTab;
-using Beutl.Editor.Components.CutDetectionTab;
 using Beutl.Editor.Components.DelayAnimationProperties;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.ElementPropertyTab;
@@ -27,7 +27,6 @@ using Beutl.Editor.Components.PathEditorTab;
 using Beutl.Editor.Components.PreviewSettingsTab;
 using Beutl.Editor.Components.ProxiesTab;
 using Beutl.Editor.Components.Scene3DTab;
-using Beutl.Editor.Components.SilenceSplitTab;
 using Beutl.Editor.Components.SoundPannerProperties;
 using Beutl.Editor.Components.TerminalTab;
 using Beutl.Editor.Components.TranscriptTab;
@@ -88,8 +87,7 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         AgentTabExtension.Instance,
         HistoryTabExtension.Instance,
         TransitionTabExtension.Instance,
-        SilenceSplitTabExtension.Instance,
-        CutDetectionTabExtension.Instance,
+        AutoSplitTabExtension.Instance,
         VolumeLevelsTabExtension.Instance,
         TranscriptTabExtension.Instance,
         VersionControlTabExtension.Instance,

@@ -446,16 +446,35 @@ public sealed class TimelineContextMenuTests
         using TimelineTestHost host = await CreateClipHostAsync(DescribeSound());
         FAMenuFlyout menu = OpenMenu(host, 0, "audio-clip");
 
-        // A sound clip has no video to detect cuts in, and no picture to matte.
-        Assert.That(ItemTexts(menu), Does.Contain(Strings.AutoSplitBySilenceMenu)
+        // A sound clip has no picture to matte.
+        Assert.That(ItemTexts(menu), Does.Contain(Strings.AutoSplitMenu)
             .And.Contain(Strings.EstimateBpmMenu)
             .And.Contain(Strings.ChangeToOriginalLength)
-            .And.Not.Contain(Strings.DetectCutsMenu)
             .And.Not.Contain(Strings.TrackMatte));
     }
 
     [AvaloniaTest]
-    public async Task Only_cut_detection_is_offered_for_a_video_clip()
+    public async Task Several_sounds_are_split_together_and_have_no_tempo_of_their_own()
+    {
+        using TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-context-menu", MediaTime.FromSeconds(10),
+            [DescribeSound(), DescribeSound(layer: 1)], theme: ThemeVariant.Dark);
+        host.Window.Height = 880;
+        host.Model.EditorContext.GetRequiredService<IEditorSelection>().SelectOnly(host.Scene.Children);
+        host.Scene.Children.Single(element => element.ZIndex.Value == 0).IsLocked.Value = true;
+        HeadlessTestHelpers.Render(5);
+
+        // From a locked element too, as the other one can be split.
+        foreach (int layer in new[] { 0, 1 })
+        {
+            FAMenuFlyout menu = OpenMenu(host, layer);
+            Assert.That(ItemTexts(menu), Does.Contain(Strings.AutoSplitMenu).And.Not.Contain(Strings.EstimateBpmMenu));
+            menu.Hide();
+            HeadlessTestHelpers.Render(5);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_tempo_is_not_offered_for_a_video_clip()
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "deinterlace-offset-tff.mp4");
         using TimelineTestHost host = await CreateClipHostAsync(new ElementDescription(
@@ -466,10 +485,9 @@ public sealed class TimelineContextMenuTests
             })));
         FAMenuFlyout menu = OpenMenu(host, 0, "video-clip");
 
-        // A video without sound has no audio to split by silence and no tempo to estimate.
-        Assert.That(ItemTexts(menu), Does.Contain(Strings.DetectCutsMenu)
+        // A video without sound has no tempo to estimate.
+        Assert.That(ItemTexts(menu), Does.Contain(Strings.AutoSplitMenu)
             .And.Contain(Strings.TrackMatte)
-            .And.Not.Contain(Strings.AutoSplitBySilenceMenu)
             .And.Not.Contain(Strings.EstimateBpmMenu));
     }
 
@@ -603,8 +621,8 @@ public sealed class TimelineContextMenuTests
         _ => null,
     }).OfType<string>();
 
-    private ElementDescription DescribeSound()
-        => new(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
+    private ElementDescription DescribeSound(int layer = 0)
+        => new(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), layer,
             new ElementSource.EngineObject(() => new SourceSound { Source = { Value = SoundSource.Open(_sound) } }));
 
     private static async Task<TimelineTestHost> CreateHostAsync(int clipCount = 1)

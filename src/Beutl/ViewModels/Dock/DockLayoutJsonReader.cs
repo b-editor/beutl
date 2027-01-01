@@ -41,6 +41,9 @@ internal sealed class DockLayoutJsonReader
         _restoringArrangementOnly = restoringArrangementOnly;
     }
 
+    // Those with one tab at most that have it already. A layout can hold two tabs that have become one since.
+    private readonly HashSet<ToolTabExtension> _restoredSingles = [];
+
     private BeutlDockFactory Factory { get; }
 
     public IDockable? RestoreNode(JsonObject obj)
@@ -195,7 +198,7 @@ internal sealed class DockLayoutJsonReader
 
         var extension = _editViewModel.ExtensionProvider.AllExtensions
             .FirstOrDefault(x => x.GetType() == extType) as ToolTabExtension;
-        if (extension is null) return null;
+        if (extension is null || (!extension.CanMultiple && !_restoredSingles.Add(extension))) return null;
 
         if (ExtensionGuard.Call(extension, _editViewModel.GetService<INotificationService>(),
                 () => extension.TryCreateContext(_editViewModel, out IToolContext? created) ? created : null)

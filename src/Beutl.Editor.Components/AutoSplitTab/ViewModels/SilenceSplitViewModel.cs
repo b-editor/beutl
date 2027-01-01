@@ -1,5 +1,4 @@
 ﻿using Beutl.Configuration;
-using Beutl.Editor.Components.AnalysisTab;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Media;
@@ -8,9 +7,9 @@ using Beutl.ProjectSystem;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 
-namespace Beutl.Editor.Components.TimelineTab.ViewModels;
+namespace Beutl.Editor.Components.AutoSplitTab.ViewModels;
 
-public sealed class SilenceSplitViewModel : IAnalysisPreview
+public sealed class SilenceSplitViewModel : IAutoSplitAnalysis
 {
     private readonly Scene _scene;
     private readonly Beutl.Media.FontManager _fonts;
@@ -27,7 +26,8 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
     private bool _disposed;
     private bool _applying;
 
-    public SilenceSplitViewModel(Beutl.Media.FontManager fonts, Scene scene, Element element, HistoryManager history, EditorConfig configuration, DecoderRegistry decoders, IPreviewPlayer? player = null)
+    public SilenceSplitViewModel(Beutl.Media.FontManager fonts, Scene scene, Element element, HistoryManager history, EditorConfig configuration,
+        DecoderRegistry decoders, IPreviewPlayer? player = null, SilenceSplitSettings? settings = null)
     {
         _fonts = fonts;
         _decoders = decoders;
@@ -35,20 +35,17 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
         _element = element;
         _service = new SilenceSplitService(history, configuration, decoders, player);
         _player = player;
+        Settings = settings ?? new SilenceSplitSettings(configuration);
         ClipRange = element.Range;
         _previewWindow = new AnalysisPreviewWindow(ClipRange.Duration);
         HasLinkedElements = scene.Groups.Any(g => g.Contains(element.Id.Value) && g.Count > 1);
-        ThresholdDb.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
-        MinimumMilliseconds.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
-        PaddingMilliseconds.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
+        Settings.ThresholdDb.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
+        Settings.MinimumMilliseconds.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
+        Settings.PaddingMilliseconds.GetObservable().Subscribe(_ => Recalculate()).AddTo(_subscriptions);
         ObserveScene(scene);
     }
 
-    public ReactivePropertySlim<decimal?> ThresholdDb { get; } = new(-40);
-    public ReactivePropertySlim<decimal?> MinimumMilliseconds { get; } = new(300);
-    public ReactivePropertySlim<decimal?> PaddingMilliseconds { get; } = new(100);
-    public ReactivePropertySlim<int> ModeIndex { get; } = new(0);
-    public ReactivePropertySlim<bool> IncludeLinked { get; } = new(true);
+    public SilenceSplitSettings Settings { get; }
     public ReactivePropertySlim<bool> IsBusy { get; } = new(false);
     public ReactivePropertySlim<int> Progress { get; } = new(0);
     public ReactivePropertySlim<bool> IsProgressIndeterminate { get; } = new();
@@ -57,6 +54,11 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
     public bool HasLinkedElements { get; }
     public TimeRange ClipRange { get; }
     public IReadOnlyList<TimeRange> Ranges { get; private set; } = [];
+    public bool HasResult => _chunks.Length > 0;
+    public bool HasFailed { get; private set; }
+    public bool IsStale => _stale;
+    public int FoundCount => Ranges.Count;
+    public double FoundSeconds => Ranges.Sum(range => range.Duration.ToSeconds());
     public IReadOnlyList<WaveformChunk> PreviewChunks { get; private set; } = [];
     public bool CanZoomIn => _previewWindow.CanZoomIn;
     public bool CanZoomOut => _previewWindow.CanZoomOut;
@@ -67,10 +69,11 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
 
     // The concrete properties stay ReactivePropertySlim for the XAML and the tests; the tab and
     // the view see the shared interface instead.
-    IReactiveProperty<bool> IAnalysisPreview.IsBusy => IsBusy;
-    IReactiveProperty<int> IAnalysisPreview.Progress => Progress;
-    IReactiveProperty<bool> IAnalysisPreview.IsProgressIndeterminate => IsProgressIndeterminate;
-    IReactiveProperty<string> IAnalysisPreview.Status => Status;
+    IReactiveProperty<bool> IAutoSplitAnalysis.IsBusy => IsBusy;
+    IReactiveProperty<int> IAutoSplitAnalysis.Progress => Progress;
+    IReactiveProperty<bool> IAutoSplitAnalysis.IsProgressIndeterminate => IsProgressIndeterminate;
+    IReactiveProperty<string> IAutoSplitAnalysis.Status => Status;
+    IReactiveProperty<bool> IAutoSplitAnalysis.CanApply => CanApply;
 
     public static bool CanAnalyze(Scene scene, Element element)
         => scene.Children.Contains(element) && !scene.IsElementLocked(element) && SilenceWaveform.HasAnalyzableAudio(element);
@@ -114,9 +117,10 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { if (!_disposed) IsBusy.Value = false; }
         catch (Exception ex)
         {
-            IsBusy.Value = false;
+            HasFailed = true;
             CanApply.Value = false;
             Status.Value = string.Format(Strings.SilenceSplit_Failed, ex.Message);
+            IsBusy.Value = false;
         }
     }
 
@@ -185,17 +189,17 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
     private void Recalculate()
     {
         if (_stale || IsBusy.Value || _chunks.Length == 0) return;
-        bool valid = ThresholdDb.Value is >= -120 and <= 0 && MinimumMilliseconds.Value is > 0 && PaddingMilliseconds.Value is >= 0;
-        Ranges = valid ? SilenceSplitService.Plan(_scene, _element, SilenceDetector.Detect(_chunks, ClipRange.Duration,
-            (double)ThresholdDb.Value.GetValueOrDefault(), MediaTime.FromSeconds((double)MinimumMilliseconds.Value.GetValueOrDefault() / 1000),
-            MediaTime.FromSeconds((double)PaddingMilliseconds.Value.GetValueOrDefault() / 1000))) : [];
-        CanApply.Value = valid && Ranges.Count > 0;
-        Status.Value = !valid ? Strings.SilenceSplit_InvalidParameters
-            : string.Format(Strings.SilenceSplit_Summary, Ranges.Count, Ranges.Sum(r => r.Duration.ToSeconds()));
+        Ranges = SilenceSplitService.Plan(_scene, _element, SilenceDetector.Detect(_chunks, ClipRange.Duration, Settings.ThresholdDb.Value,
+            MediaTime.FromSeconds(Settings.MinimumMilliseconds.Value / 1000d), MediaTime.FromSeconds(Settings.PaddingMilliseconds.Value / 1000d)));
+        CanApply.Value = Ranges.Count > 0;
+        Status.Value = Ranges.Count == 0 ? Strings.SilenceSplit_None
+            : string.Format(Strings.SilenceSplit_Summary, Ranges.Count, FoundSeconds);
         PreviewChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public async Task<bool> ApplyAsync()
+    public Task<bool> ApplyAsync() => ApplyAsync([this]);
+
+    public async Task<bool> ApplyAsync(IReadOnlyList<IAutoSplitAnalysis> batch)
     {
         if (!CanApply.Value || _stale || _disposed || _applying) return false;
         _applying = true;
@@ -219,8 +223,9 @@ public sealed class SilenceSplitViewModel : IAnalysisPreview
                 IsProgressIndeterminate.Value = value == 100;
                 Status.Value = value == 100 ? Strings.SilenceSplit_Applying : $"{Strings.SilenceSplit_Preparing} {value}%";
             });
-            bool applied = await _service.ApplyAsync(_scene, _element, Ranges, (SilenceSplitMode)ModeIndex.Value,
-                IncludeLinked.Value, _lifetime.Token, progress);
+            bool applied = await _service.ApplyAsync(_scene,
+                [.. batch.Cast<SilenceSplitViewModel>().Select(static item => new SilenceSplitRequest(item._element, item.Ranges))],
+                (SilenceSplitMode)Settings.ModeIndex.Value, Settings.IncludeLinked.Value, _lifetime.Token, progress);
             if (_disposed) return false;
             _stale = true;
             CanApply.Value = false;

@@ -60,7 +60,7 @@ Beutl.Utilities
   abstract
 [Beutl.Configuration]:EditorConfig
   sealed
-  keys: AutoAdjustSceneDuration, AutoUnloadIdleProject, ClampResizeToOriginalLength, ClippingMarkThreshold, DefaultProjectDirectory, DisplayPeakLuminance, EnablePointerLockInProperty, FileDoubleClickAction, FrameCacheColorType, FrameCacheMaxSize, FrameCacheScale, FrameStorageMaxSize, FrameStoragePath, IdleUnloadTimeoutMinutes, IsFrameCacheEnabled, IsNodeCacheEnabled, IsOnionSkinEnabled, IsPreviewCheckerboardEnabled, IsPreviewGuideEnabled, IsRippleEnabled, IsTimelineSnapEnabled, IsViewport3DSnapEnabled, LastFreezeFrameSeconds, LastMediaDirectory, LibraryTabDisplayModes, NodeCacheMaxPixels, NodeCacheMinPixels, NotifiesExportEnd, OnionSkinNextCount, OnionSkinNextOpacity, OnionSkinPrevCount, OnionSkinPrevOpacity, PreviewGuideAspectRatios, PreviewGuideColor, PreviewGuideGridColumns, PreviewGuideGridRows, PreviewGuideKinds, PreviewGuideOpacity, PreviewSourceMode, RenderSkippedParts, SeekOnTimelineClick, SharedMediaFolders, ShowMotionPath, ShowPreviewBar, ShowTimelineThumbnailsByDefault, SwapTimelineScrollDirection, TimeDisplayFormat, TimelineAutoScrollMode, TimelineLayerSize, ToneMappingExposure, ToneMappingMode, UseHdrPreview, Viewport3DRotateSnapStep, Viewport3DScaleSnapStep, Viewport3DTranslateSnapStep
+  keys: AutoAdjustSceneDuration, AutoUnloadIdleProject, ClampResizeToOriginalLength, ClippingMarkThreshold, DefaultProjectDirectory, DisplayPeakLuminance, EnablePointerLockInProperty, FileDoubleClickAction, FrameCacheColorType, FrameCacheMaxSize, FrameCacheScale, FrameStorageMaxSize, FrameStoragePath, IdleUnloadTimeoutMinutes, IsFrameCacheEnabled, IsNodeCacheEnabled, IsOnionSkinEnabled, IsPreviewCheckerboardEnabled, IsPreviewGuideEnabled, IsRippleEnabled, IsTimelineSnapEnabled, IsViewport3DSnapEnabled, LastFreezeFrameSeconds, LastMediaDirectory, LibraryTabDisplayModes, NodeCacheMaxPixels, NodeCacheMinPixels, NotifiesExportEnd, OnionSkinNextCount, OnionSkinNextOpacity, OnionSkinPrevCount, OnionSkinPrevOpacity, PreviewGuideAspectRatios, PreviewGuideColor, PreviewGuideGridColumns, PreviewGuideGridRows, PreviewGuideKinds, PreviewGuideOpacity, PreviewSourceMode, RenderSkippedParts, SeekOnTimelineClick, SharedMediaFolders, ShowMotionPath, ShowPreviewBar, ShowTimelineThumbnailsByDefault, SilencePaddingMilliseconds, SwapTimelineScrollDirection, TimeDisplayFormat, TimelineAutoScrollMode, TimelineLayerSize, ToneMappingExposure, ToneMappingMode, UseHdrPreview, Viewport3DRotateSnapStep, Viewport3DScaleSnapStep, Viewport3DTranslateSnapStep
 [Beutl.Configuration]:ExtensionConfig
   sealed
   keys: DecoderPriority, EditorExtensions
@@ -2712,14 +2712,14 @@ Beutl.Utilities
   id: Beutl.Editor.Components.AgentTab.AgentTabExtension#<guid>
 [Beutl.Editor.Components].AudioVisualizerTab:AudioVisualizerTabExtension
   id: Beutl.Editor.Components.AudioVisualizerTab.AudioVisualizerTabExtension#<guid>
+[Beutl.Editor.Components].AutoSplitTab:AutoSplitTabExtension
+  id: Beutl.Editor.Components.AutoSplitTab.AutoSplitTabExtension
 [Beutl.Editor.Components].ColorGradingTab:ColorGradingTabExtension
   id: Beutl.Editor.Components.ColorGradingTab.ColorGradingTabExtension#<guid>
 [Beutl.Editor.Components].ColorScopesTab:ColorScopesTabExtension
   id: Beutl.Editor.Components.ColorScopesTab.ColorScopesTabExtension#<guid>
 [Beutl.Editor.Components].CurvesTab:CurvesTabExtension
   id: Beutl.Editor.Components.CurvesTab.CurvesTabExtension#<guid>
-[Beutl.Editor.Components].CutDetectionTab:CutDetectionTabExtension
-  id: Beutl.Editor.Components.CutDetectionTab.CutDetectionTabExtension
 [Beutl.Editor.Components].DockLayoutTab:DockLayoutTabExtension
   id: Beutl.Editor.Components.DockLayoutTab.DockLayoutTabExtension
 [Beutl.Editor.Components].ElementPropertyTab:ElementPropertyTabExtension
@@ -2746,8 +2746,6 @@ Beutl.Utilities
   id: Beutl.Editor.Components.ProxiesTab.ProxiesTabExtension
 [Beutl.Editor.Components].Scene3DTab:Scene3DTabExtension
   id: Beutl.Editor.Components.Scene3DTab.Scene3DTabExtension
-[Beutl.Editor.Components].SilenceSplitTab:SilenceSplitTabExtension
-  id: Beutl.Editor.Components.SilenceSplitTab.SilenceSplitTabExtension
 [Beutl.Editor.Components].TerminalTab:TerminalTabExtension
   id: Beutl.Editor.Components.TerminalTab.TerminalTabExtension#<guid>
 [Beutl.Editor.Components].TranscriptTab:TranscriptTabExtension

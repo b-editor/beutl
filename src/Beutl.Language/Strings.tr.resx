@@ -4656,23 +4656,56 @@ indirilen medya burada görünür.</value>
   <data name="PreviewGuide_Preset" xml:space="preserve">
     <value>Ön ayar</value>
   </data>
-  <data name="AutoSplitBySilence" xml:space="preserve">
-    <value>Sessizliğe göre otomatik böl</value>
+  <data name="AutoSplit" xml:space="preserve">
+    <value>Otomatik böl</value>
   </data>
-  <data name="AutoSplitBySilenceMenu" xml:space="preserve">
-    <value>Sessizliğe göre otomatik böl…</value>
+  <data name="AutoSplitMenu" xml:space="preserve">
+    <value>Otomatik böl…</value>
+  </data>
+  <data name="AutoSplit_Cuts" xml:space="preserve">
+    <value>Kesimler</value>
+  </data>
+  <data name="AutoSplit_Select" xml:space="preserve">
+    <value>Bir video veya ses öğesine sağ tıklayıp Otomatik böl seçeneğini belirleyin.</value>
+  </data>
+  <data name="AutoSplit_Waiting" xml:space="preserve">
+    <value>Bekliyor</value>
+  </data>
+  <data name="AutoSplit_Analyzing" xml:space="preserve">
+    <value>Çözümleniyor %{0}</value>
+  </data>
+  <data name="AutoSplit_AnalyzingSeveral" xml:space="preserve">
+    <value>Çözümleniyor… {0} / {1}</value>
+  </data>
+  <data name="AutoSplit_Silences" xml:space="preserve">
+    <value>{0} aralık · {1:F2} sn</value>
+  </data>
+  <data name="AutoSplit_NoSilence" xml:space="preserve">
+    <value>Sessizlik yok</value>
+  </data>
+  <data name="AutoSplit_NoCuts" xml:space="preserve">
+    <value>Kesim yok</value>
+  </data>
+  <data name="AutoSplit_Unreadable" xml:space="preserve">
+    <value>Okunamıyor</value>
+  </data>
+  <data name="AutoSplit_UnreadableCount" xml:space="preserve">
+    <value>{0} öğe çözümlenemiyor</value>
+  </data>
+  <data name="AutoSplit_Several" xml:space="preserve">
+    <value>{0} öğe · {1}</value>
+  </data>
+  <data name="SilenceSplit_None" xml:space="preserve">
+    <value>Geçerli ayarlarda sessizlik yok.</value>
   </data>
   <data name="SilenceSplit_Threshold" xml:space="preserve">
-    <value>Eşik (dB)</value>
+    <value>Eşik</value>
   </data>
   <data name="SilenceSplit_Minimum" xml:space="preserve">
-    <value>En kısa sessizlik (ms)</value>
+    <value>Min. süre</value>
   </data>
   <data name="SilenceSplit_Padding" xml:space="preserve">
-    <value>Her yanda dolgu (ms)</value>
-  </data>
-  <data name="SilenceSplit_Mode" xml:space="preserve">
-    <value>Uygulama modu</value>
+    <value>Dolgu</value>
   </data>
   <data name="SilenceSplit_SplitOnly" xml:space="preserve">
     <value>Yalnızca böl</value>
@@ -4684,10 +4717,10 @@ indirilen medya burada görünür.</value>
     <value>Sessizliği sil ve ripple uygula</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Bağlantılı öğeleri dahil et</value>
+    <value>Bağlantılı öğeler</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
-    <value>Öğenin tamamına uygula</value>
+    <value>Uygula</value>
   </data>
   <data name="SilenceSplit_Analyzing" xml:space="preserve">
     <value>Dalga formu çözümleniyor…</value>
@@ -4704,12 +4737,6 @@ indirilen medya burada görünür.</value>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
     <value>Bağlantılı bir öğe kilitli. Kilidini açın veya bağlantılı öğeleri dahil etmeyin.</value>
   </data>
-  <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
-    <value>−120 ile 0 dB arasında bir eşik, pozitif bir en kısa süre ve negatif olmayan bir dolgu girin.</value>
-  </data>
-  <data name="SilenceSplit_SelectAudio" xml:space="preserve">
-    <value>Bir ses öğesine sağ tıklayın ve Sessizliğe göre otomatik böl'ü seçin.</value>
-  </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
     <value>Algılanan bir kesim, bağlantılı bir öğede bir kareden kısa bir bölüm oluşturacak. Sessizlik ayarlarını düzenleyin veya bağlantılı öğeleri dahil etmeyin.</value>
   </data>
@@ -4725,17 +4752,11 @@ indirilen medya burada görünür.</value>
   <data name="SilenceSplit_RefreshToAnalyze" xml:space="preserve">
     <value>Çözümlemek için yenileyin</value>
   </data>
-  <data name="DetectCuts" xml:space="preserve">
-    <value>Kesimleri algıla</value>
-  </data>
-  <data name="DetectCutsMenu" xml:space="preserve">
-    <value>Kesimleri algıla…</value>
-  </data>
   <data name="CutDetection_Threshold" xml:space="preserve">
     <value>Fark eşiği</value>
   </data>
   <data name="CutDetection_Minimum" xml:space="preserve">
-    <value>En kısa aralık (ms)</value>
+    <value>En kısa aralık</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
     <value>Bağlantılı öğeleri dahil et</value>
@@ -4764,12 +4785,6 @@ indirilen medya burada görünür.</value>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
     <value>Bağlantılı bir öğe kilitli. Kilidini açın veya bağlantılı öğeleri dahil etmeyin.</value>
   </data>
-  <data name="CutDetection_InvalidParameters" xml:space="preserve">
-    <value>0,01 ile 1 arasında bir eşik ve pozitif bir en kısa aralık girin.</value>
-  </data>
-  <data name="CutDetection_SelectVideo" xml:space="preserve">
-    <value>Bir video öğesine sağ tıklayın ve Kesimleri algıla'yı seçin.</value>
-  </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
     <value>Algılanan bir kesim, bağlantılı bir öğede bir kareden kısa bir bölüm oluşturacak. Ayarları düzenleyin veya bağlantılı öğeleri dahil etmeyin.</value>
   </data>
@@ -4787,9 +4802,6 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="CutDetection_MarkersAdded" xml:space="preserve">
     <value>{0} işaretçi eklendi</value>
-  </data>
-  <data name="CutDetection_Apply" xml:space="preserve">
-    <value>Öğenin tamamına uygula</value>
   </data>
   <data name="CutDetection_Mode" xml:space="preserve">
     <value>Uygulanacak eylem</value>
@@ -5419,7 +5431,7 @@ indirilen medya burada görünür.</value>
     <value>Sessizlikler</value>
   </data>
   <data name="Transcript_Silences_Tip" xml:space="preserve">
-    <value>Tüm uzun sessizlikleri seçer. Silinenden 0,3 saniye kalır.</value>
+    <value>Tüm uzun sessizlikleri seçer. Silinenden {0} saniye kalır.</value>
   </data>
   <data name="Transcript_ShowCutWords" xml:space="preserve">
     <value>Silinen sözcükleri göster</value>

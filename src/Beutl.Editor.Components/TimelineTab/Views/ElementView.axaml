@@ -193,10 +193,10 @@
                                      usage:UsageTracking.Feature="Timeline.Transcript"
                                      Click="Transcribe_Click"
                                      Text="{x:Static lang:Strings.Transcript_Transcribe}" />
-                <ui:FAMenuFlyoutItem x:Name="autoSplitBySilence"
-                                     usage:UsageTracking.Feature="Timeline.AutoSplitBySilence"
-                                     Click="AutoSplitBySilence_Click"
-                                     Text="{x:Static lang:Strings.AutoSplitBySilenceMenu}">
+                <ui:FAMenuFlyoutItem x:Name="autoSplit"
+                                     usage:UsageTracking.Feature="Timeline.AutoSplit"
+                                     Click="AutoSplit_Click"
+                                     Text="{x:Static lang:Strings.AutoSplitMenu}">
                     <ui:FAMenuFlyoutItem.IconSource>
                         <icons:FluentIconSource Icon="Cut" />
                     </ui:FAMenuFlyoutItem.IconSource>
@@ -227,14 +227,6 @@
                                      usage:UsageTracking.Feature="Timeline.MatchColor"
                                      Click="MatchColor_Click"
                                      Text="{x:Static lang:Strings.ColorMatchMenu}" />
-                <ui:FAMenuFlyoutItem x:Name="detectCuts"
-                                     usage:UsageTracking.Feature="Timeline.DetectCuts"
-                                     Click="DetectCuts_Click"
-                                     Text="{x:Static lang:Strings.DetectCutsMenu}">
-                    <ui:FAMenuFlyoutItem.IconSource>
-                        <icons:FluentIconSource Icon="Video" />
-                    </ui:FAMenuFlyoutItem.IconSource>
-                </ui:FAMenuFlyoutItem>
                 <ui:FAMenuFlyoutItem x:Name="change2OriginalDuration"
                                      usage:UsageTracking.Feature="Timeline.ChangeToOriginalDuration"
                                      Command="{Binding ChangeToOriginalDuration}"

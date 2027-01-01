@@ -13,11 +13,17 @@ internal sealed partial class SilenceSplitService
 {
     // Called on the document's owning thread. Preparation owns a detached scene; only publication
     // touches the open document and its history. A pending edit never holds a transaction across await.
-    public async Task<bool> ApplyAsync(Scene scene, Element element, IReadOnlyList<TimeRange> ranges,
+    public Task<bool> ApplyAsync(Scene scene, Element element, IReadOnlyList<TimeRange> ranges,
+        SilenceSplitMode mode, bool includeLinked, CancellationToken cancellationToken = default, IProgress<int>? progress = null)
+        => ApplyAsync(scene, [new SilenceSplitRequest(element, ranges)], mode, includeLinked, cancellationToken, progress);
+
+    // All requests are one step of the history.
+    public async Task<bool> ApplyAsync(Scene scene, IReadOnlyList<SilenceSplitRequest> requests,
         SilenceSplitMode mode, bool includeLinked, CancellationToken cancellationToken = default, IProgress<int>? progress = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (!TryResolveTargets(scene, element, ranges, includeLinked, out _, out _, out _))
+        if (includeLinked && requests.Count > 1) requests = MergeLinked(scene, requests);
+        if (!requests.Any(request => TryResolveTargets(scene, request.Element, request.Ranges, includeLinked, out _, out _, out _)))
             return false;
 
         long changeVersion = history.ChangeVersion;
@@ -26,11 +32,12 @@ internal sealed partial class SilenceSplitService
         scene.Edited += OnEdited;
         try
         {
-            PreparedSplit? prepared = await PrepareAsync(scene, [new(element, ranges)], mode, includeLinked, cancellationToken, progress);
+            PreparedSplit? prepared = await PrepareAsync(scene, requests, mode, includeLinked, cancellationToken, progress);
             if (prepared == null)
             {
                 progress?.Report(100);
-                Apply(scene, element, ranges, mode, includeLinked);
+                history.ExecuteInTransaction(() => ApplyBatch(scene, requests, mode, includeLinked, cancellationToken),
+                    CommandNames.AutoSplitBySilence, cancellationToken: cancellationToken);
                 return true;
             }
 

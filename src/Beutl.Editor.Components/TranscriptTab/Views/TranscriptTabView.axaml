@@ -76,8 +76,7 @@
                         <TextBlock x:Name="FillersCount" Opacity="0.7" />
                     </StackPanel>
                 </ToggleButton>
-                <ToggleButton x:Name="SilencesButton" Grid.Column="2" Click="OnSilencesClick" Theme="{StaticResource TranscriptGroupButtonTheme}"
-                              ToolTip.Tip="{x:Static lang:Strings.Transcript_Silences_Tip}">
+                <ToggleButton x:Name="SilencesButton" Grid.Column="2" Click="OnSilencesClick" Theme="{StaticResource TranscriptGroupButtonTheme}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Text="{x:Static lang:Strings.Transcript_Silences}" />
                         <TextBlock x:Name="SilencesCount" Opacity="0.7" />

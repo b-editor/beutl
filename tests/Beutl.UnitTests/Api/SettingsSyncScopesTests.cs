@@ -49,7 +49,7 @@ public class SettingsSyncScopesTests
         {
             Assert.That(Count(SettingSyncScope.Shared), Is.EqualTo(56));
             Assert.That(Count(SettingSyncScope.PerEnvironment), Is.EqualTo(30));
-            Assert.That(Count(SettingSyncScope.NotSynced), Is.EqualTo(44));
+            Assert.That(Count(SettingSyncScope.NotSynced), Is.EqualTo(45));
         });
 
         static int Count(SettingSyncScope scope) => SettingsSyncScopes.All.Values.Count(value => value == scope);

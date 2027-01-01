@@ -103,6 +103,7 @@ public sealed partial class TranscriptTabView : UserControl
             return;
         SetGroup(FillersButton, FillersCount, Strings.Transcript_Fillers, model.Fillers.Count(), TranscriptGroup.Fillers);
         SetGroup(SilencesButton, SilencesCount, Strings.Transcript_Silences, model.Silences.Count(), TranscriptGroup.Silences);
+        ToolTip.SetTip(SilencesButton, string.Format(Strings.Transcript_Silences_Tip, (model.Breath * 2).ToString("0.##")));
         UpdateFoot();
         if (model.Playing is { } playing && model.GetService<IPreviewPlayer>()?.IsPlaying.Value == true)
             BringIntoView(playing);

@@ -1,11 +1,13 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Beutl.Audio;
-using Beutl.Editor.Components.CutDetectionTab.ViewModels;
-using Beutl.Editor.Components.CutDetectionTab.Views;
-using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.AutoSplitTab.ViewModels;
+using Beutl.Editor.Components.AutoSplitTab.Views;
 using Beutl.Graphics;
 using Beutl.Language;
 using Beutl.Media;
@@ -19,7 +21,7 @@ using Beutl.Testing.Headless;
 namespace Beutl.HeadlessUITests;
 
 [TestFixture]
-public class DetectCutsPreviewTests
+public class AutoSplitCutsTests
 {
     [AvaloniaTest]
     public Task SmartMagnify_resets_the_cut_range() => WithPreview(SmartMagnify.CheckAnalysisReset);
@@ -28,14 +30,14 @@ public class DetectCutsPreviewTests
     public Task RendersCandidatesOnTheClip() => WithPreview((view, _) =>
     {
         Assert.That(view.FindControl<Button>("ApplyButton")!.IsEffectivelyEnabled, Is.True);
-        Assert.That(view.FindControl<ComboBox>("Mode")!.ItemCount, Is.EqualTo(2));
-        Assert.That(view.FindControl<NumericUpDown>("Threshold"), Is.Not.Null);
-        Assert.That(view.FindControl<NumericUpDown>("Minimum"), Is.Not.Null);
-        Assert.That(view.FindControl<CutPreviewControl>("Preview"), Is.Not.Null);
+        Assert.That(view.FindControl<ComboBox>("CutModeBox")!.ItemCount, Is.EqualTo(2));
+        Assert.That(view.FindControl<NumberSliderEditor<float>>("CutThresholdField"), Is.Not.Null);
+        Assert.That(view.FindControl<NumberSliderEditor<int>>("CutMinimumField"), Is.Not.Null);
+        Assert.That(view.FindInPreview<CutPreviewControl>("Differences"), Is.Not.Null);
         HeadlessCapture.SaveIfRequested(view, string.Empty, "detect-cuts");
     });
 
-    private static async Task WithPreview(Action<CutDetectionTabView, CutDetectionViewModel> check)
+    private static async Task WithPreview(Action<AutoSplitTabView, CutDetectionViewModel> check)
     {
         var (_, scene, editor) = await TestShell.OpenNewSceneAsync("detect-cuts-preview");
         string path = Path.Combine(TestShell.ProjectRoot(editor), "shots.testcuts");
@@ -60,19 +62,83 @@ public class DetectCutsPreviewTests
             element.Objects.Add(new SourceVideo { Source = { Value = source } });
             scene.AddChild(element, ElementOverlapHandling.Auto, true);
 
-            using var tab = new CutDetectionTabViewModel(editor);
+            using var tab = new AutoSplitTabViewModel(editor);
             tab.Show(element);
-            CutDetectionViewModel model = tab.Analysis.Value!;
+            CutDetectionViewModel model = tab.Cuts();
             await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
             Assert.That(model.Candidates, Has.Count.EqualTo(2), model.Status.Value);
 
-            var view = new CutDetectionTabView { DataContext = tab };
+            var view = new AutoSplitTabView { DataContext = tab };
             var window = new Window { Content = view, Width = 900, Height = 430 };
             window.Show();
             try
             {
                 HeadlessTestHelpers.Render(30);
                 check(view, model);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            TestShell.Decoders.Unregister(decoder.Object);
+        }
+    }
+
+    // The video has no sound itself, and its sound no video, but they are linked.
+    [AvaloniaTest]
+    public async Task A_video_opens_with_its_cuts_and_its_sound_with_the_silences()
+    {
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("auto-split-kinds");
+        string path = Path.Combine(TestShell.ProjectRoot(editor), "kinds.testcuts");
+        File.WriteAllBytes(path, []);
+        var decoder = new Moq.Mock<IDecoderInfo>();
+        decoder.Setup(d => d.IsSupported(path)).Returns(true);
+        decoder.Setup(d => d.VideoExtensions()).Returns([".testcuts"]);
+        decoder.Setup(d => d.AudioExtensions()).Returns([]);
+        decoder.Setup(d => d.Open(path, Moq.It.IsAny<MediaOptions>())).Returns(() => new ShotReader());
+        TestShell.Decoders.Register(decoder.Object);
+        try
+        {
+            var source = new VideoSource();
+            source.ReadFrom(new Uri(path));
+            var video = new Element { Length = { Value = MediaTime.FromSeconds(3) }, Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "video.belm")) };
+            video.Objects.Add(new SourceVideo { Source = { Value = source } });
+            var sound = new Element { Length = { Value = MediaTime.FromSeconds(3) }, ZIndex = { Value = 1 }, Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "sound.belm")) };
+            sound.Objects.Add(new SceneSound { ReferencedScene = { Value = new Scene(100, 100, "audio") { Duration = { Value = MediaTime.FromSeconds(3) } } } });
+            scene.AddChild(video, ElementOverlapHandling.Auto, true);
+            scene.AddChild(sound, ElementOverlapHandling.Auto, true);
+            scene.Groups.Add([video.Id.Value, sound.Id.Value]);
+
+            using var tab = new AutoSplitTabViewModel(editor);
+            tab.Show(sound);
+            Assert.That(tab.Kind.Value, Is.EqualTo(AutoSplitKind.Silence));
+            tab.Show([video, sound], video);
+            Assert.Multiple(() =>
+            {
+                Assert.That(tab.Kind.Value, Is.EqualTo(AutoSplitKind.Cuts));
+                Assert.That(tab.HasBothKinds.Value, Is.True);
+                Assert.That(tab.Target, Is.SameAs(video));
+            });
+            AutoSplitBatch cuts = tab.Current.Value!;
+            await HeadlessTestHelpers.WaitUntilAsync(() => !cuts.Items[0].IsReading.Value);
+            tab.Cuts.MinimumMilliseconds.Value = 1500;
+
+            var view = new AutoSplitTabView { DataContext = tab };
+            var window = new Window { Content = view, Width = 357, Height = 396 };
+            window.Show();
+            try
+            {
+                HeadlessTestHelpers.Render(5);
+                HeadlessTestHelpers.Click(view.FindControl<TabStripItem>("SilenceKind")!, null, MouseButton.Left, move: true, ticks: 5);
+                Assert.That(tab.Target, Is.SameAs(sound));
+                Assert.That(view.FindControl<Control>("SilenceFields")!.IsVisible, Is.True);
+                Assert.That(view.FindControl<Control>("CutFields")!.IsVisible, Is.False);
+                HeadlessTestHelpers.Click(view.FindControl<TabStripItem>("CutsKind")!, null, MouseButton.Left, move: true, ticks: 5);
+                Assert.That(tab.Current.Value, Is.SameAs(cuts), "what was found is still there");
+                Assert.That(tab.Cuts.MinimumMilliseconds.Value, Is.EqualTo(1500));
             }
             finally
             {
@@ -116,11 +182,11 @@ public class DetectCutsPreviewTests
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
             using (await TestShell.Editor.BeginProjectFileWriteAsync(CancellationToken.None)) { }
 
-            using var tab = new CutDetectionTabViewModel(editor);
+            using var tab = new AutoSplitTabViewModel(editor);
             tab.Show(element);
-            CutDetectionViewModel model = tab.Analysis.Value!;
+            CutDetectionViewModel model = tab.Cuts();
             await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
-            model.ModeIndex.Value = markers ? 1 : 0;
+            model.Settings.ModeIndex.Value = markers ? 1 : 0;
 
             var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var release = new ManualResetEventSlim();
@@ -141,7 +207,7 @@ public class DetectCutsPreviewTests
                 await HeadlessTestHelpers.WaitUntilAsync(() => model.IsBusy.Value);
                 Assert.Multiple(() =>
                 {
-                    Assert.That(tab.IsApplying.Value, Is.True);
+                    Assert.That(tab.Current.Value!.IsApplying.Value, Is.True);
                     Assert.That(model.Status.Value, Does.Contain(Strings.SilenceSplit_Saving));
                 });
             }
@@ -153,7 +219,7 @@ public class DetectCutsPreviewTests
 
             Assert.Multiple(() =>
             {
-                Assert.That(model.IsBusy.Value || tab.IsApplying.Value, Is.False);
+                Assert.That(model.IsBusy.Value || tab.Current.Value!.IsApplying.Value, Is.False);
                 Assert.That(model.Status.Value, fail
                     ? Does.StartWith(MessageStrings.UnableToSaveFile).And.Contain("Injected save failure")
                     : Is.EqualTo(markers ? string.Format(Strings.CutDetection_MarkersAdded, 2) : Strings.Completed));
@@ -191,18 +257,18 @@ public class DetectCutsPreviewTests
             element.Objects.Add(new SourceVideo { Source = { Value = source } });
             scene.AddChild(element, ElementOverlapHandling.Auto, true);
 
-            using var tab = new CutDetectionTabViewModel(editor);
+            using var tab = new AutoSplitTabViewModel(editor);
             tab.Show(element);
-            CutDetectionViewModel model = tab.Analysis.Value!;
+            CutDetectionViewModel model = tab.Cuts();
             await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
 
-            var view = new CutDetectionTabView { DataContext = tab };
+            var view = new AutoSplitTabView { DataContext = tab };
             var window = new Window { Content = view, Width = 900, Height = 430 };
             window.Show();
             try
             {
                 HeadlessTestHelpers.Render(10);
-                var preview = view.FindControl<CutPreviewControl>("Preview")!;
+                var preview = view.FindInPreview<CutPreviewControl>("Differences");
                 var status = view.FindControl<TextBlock>("StatusText")!;
                 var apply = view.FindControl<Button>("ApplyButton")!;
                 Assert.That(preview.Cuts, Has.Count.EqualTo(1), model.Status.Value);
@@ -214,7 +280,7 @@ public class DetectCutsPreviewTests
                 window.Content = view;
                 HeadlessTestHelpers.Render(2);
 
-                view.FindControl<NumericUpDown>("Threshold")!.Value = 0.2m;
+                view.FindControl<NumberSliderEditor<float>>("CutThresholdField")!.Type(0.2f);
                 HeadlessTestHelpers.Render(2);
                 Assert.Multiple(() =>
                 {
@@ -224,7 +290,7 @@ public class DetectCutsPreviewTests
                     Assert.That(apply.IsEffectivelyEnabled, Is.True);
                 });
 
-                view.FindControl<NumericUpDown>("Minimum")!.Value = 1500m;
+                view.FindControl<NumberSliderEditor<int>>("CutMinimumField")!.Type(1500);
                 HeadlessTestHelpers.Render(2);
                 Assert.Multiple(() =>
                 {
@@ -232,7 +298,7 @@ public class DetectCutsPreviewTests
                     Assert.That(status.Text, Is.EqualTo(string.Format(Strings.CutDetection_Summary, 1)));
                 });
 
-                view.FindControl<NumericUpDown>("Threshold")!.Value = 0.9m;
+                view.FindControl<NumberSliderEditor<float>>("CutThresholdField")!.Type(0.9f);
                 HeadlessTestHelpers.Render(2);
                 Assert.Multiple(() =>
                 {

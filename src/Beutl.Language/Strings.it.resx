@@ -4656,23 +4656,56 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="PreviewGuide_Preset" xml:space="preserve">
     <value>Preimpostazione</value>
   </data>
-  <data name="AutoSplitBySilence" xml:space="preserve">
-    <value>Dividi automaticamente per silenzio</value>
+  <data name="AutoSplit" xml:space="preserve">
+    <value>Dividi automaticamente</value>
   </data>
-  <data name="AutoSplitBySilenceMenu" xml:space="preserve">
-    <value>Dividi automaticamente per silenzio…</value>
+  <data name="AutoSplitMenu" xml:space="preserve">
+    <value>Dividi automaticamente…</value>
+  </data>
+  <data name="AutoSplit_Cuts" xml:space="preserve">
+    <value>Tagli</value>
+  </data>
+  <data name="AutoSplit_Select" xml:space="preserve">
+    <value>Fai clic con il pulsante destro su un elemento video o audio e scegli Dividi automaticamente.</value>
+  </data>
+  <data name="AutoSplit_Waiting" xml:space="preserve">
+    <value>In attesa</value>
+  </data>
+  <data name="AutoSplit_Analyzing" xml:space="preserve">
+    <value>Analisi {0}%</value>
+  </data>
+  <data name="AutoSplit_AnalyzingSeveral" xml:space="preserve">
+    <value>Analisi… {0} / {1}</value>
+  </data>
+  <data name="AutoSplit_Silences" xml:space="preserve">
+    <value>{0} intervalli · {1:F2} s</value>
+  </data>
+  <data name="AutoSplit_NoSilence" xml:space="preserve">
+    <value>Nessun silenzio</value>
+  </data>
+  <data name="AutoSplit_NoCuts" xml:space="preserve">
+    <value>Nessun taglio</value>
+  </data>
+  <data name="AutoSplit_Unreadable" xml:space="preserve">
+    <value>Impossibile leggere</value>
+  </data>
+  <data name="AutoSplit_UnreadableCount" xml:space="preserve">
+    <value>{0} non analizzabili</value>
+  </data>
+  <data name="AutoSplit_Several" xml:space="preserve">
+    <value>{0} elementi · {1}</value>
+  </data>
+  <data name="SilenceSplit_None" xml:space="preserve">
+    <value>Nessun silenzio con le impostazioni correnti.</value>
   </data>
   <data name="SilenceSplit_Threshold" xml:space="preserve">
-    <value>Soglia (dB)</value>
+    <value>Soglia</value>
   </data>
   <data name="SilenceSplit_Minimum" xml:space="preserve">
-    <value>Silenzio minimo (ms)</value>
+    <value>Silenzio min.</value>
   </data>
   <data name="SilenceSplit_Padding" xml:space="preserve">
-    <value>Margine per lato (ms)</value>
-  </data>
-  <data name="SilenceSplit_Mode" xml:space="preserve">
-    <value>Modalità di applicazione</value>
+    <value>Margine</value>
   </data>
   <data name="SilenceSplit_SplitOnly" xml:space="preserve">
     <value>Solo divisione</value>
@@ -4684,10 +4717,10 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Elimina silenzio con ripple</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Includi elementi collegati</value>
+    <value>Elementi collegati</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
-    <value>Applica all'intero elemento</value>
+    <value>Applica</value>
   </data>
   <data name="SilenceSplit_Analyzing" xml:space="preserve">
     <value>Analisi della forma d'onda…</value>
@@ -4704,12 +4737,6 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
     <value>Un elemento collegato è bloccato. Sbloccarlo o non includere gli elementi collegati.</value>
   </data>
-  <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
-    <value>Inserire una soglia da −120 a 0 dB, una durata minima positiva e un margine non negativo.</value>
-  </data>
-  <data name="SilenceSplit_SelectAudio" xml:space="preserve">
-    <value>Fare clic con il pulsante destro su un elemento audio e scegliere Dividi automaticamente per silenzio.</value>
-  </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
     <value>Un taglio rilevato creerebbe in un elemento collegato un segmento più breve di un fotogramma. Modificare le impostazioni del silenzio o non includere gli elementi collegati.</value>
   </data>
@@ -4725,17 +4752,11 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="SilenceSplit_RefreshToAnalyze" xml:space="preserve">
     <value>Aggiorna per analizzare</value>
   </data>
-  <data name="DetectCuts" xml:space="preserve">
-    <value>Rileva tagli</value>
-  </data>
-  <data name="DetectCutsMenu" xml:space="preserve">
-    <value>Rileva tagli…</value>
-  </data>
   <data name="CutDetection_Threshold" xml:space="preserve">
     <value>Soglia di differenza</value>
   </data>
   <data name="CutDetection_Minimum" xml:space="preserve">
-    <value>Intervallo minimo (ms)</value>
+    <value>Intervallo minimo</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
     <value>Includi elementi collegati</value>
@@ -4764,12 +4785,6 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
     <value>Un elemento collegato è bloccato. Sbloccarlo o non includere gli elementi collegati.</value>
   </data>
-  <data name="CutDetection_InvalidParameters" xml:space="preserve">
-    <value>Inserire una soglia da 0.01 a 1 e un intervallo minimo positivo.</value>
-  </data>
-  <data name="CutDetection_SelectVideo" xml:space="preserve">
-    <value>Fare clic con il pulsante destro su un elemento video e scegliere Rileva tagli.</value>
-  </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
     <value>Un taglio rilevato creerebbe in un elemento collegato un segmento più breve di un fotogramma. Modificare le impostazioni o non includere gli elementi collegati.</value>
   </data>
@@ -4787,9 +4802,6 @@ quando la registrazione della cronologia è attiva.</value>
   </data>
   <data name="CutDetection_MarkersAdded" xml:space="preserve">
     <value>{0} marcatori aggiunti</value>
-  </data>
-  <data name="CutDetection_Apply" xml:space="preserve">
-    <value>Applica all'intero elemento</value>
   </data>
   <data name="CutDetection_Mode" xml:space="preserve">
     <value>Azione da applicare</value>
@@ -5419,7 +5431,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Silenzi</value>
   </data>
   <data name="Transcript_Silences_Tip" xml:space="preserve">
-    <value>Seleziona tutti i silenzi lunghi. Eliminandone uno restano 0,3 secondi.</value>
+    <value>Seleziona tutti i silenzi lunghi. Eliminandone uno restano {0} secondi.</value>
   </data>
   <data name="Transcript_ShowCutWords" xml:space="preserve">
     <value>Mostra parole eliminate</value>

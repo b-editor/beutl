@@ -1,7 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Collections.Specialized;
 using Beutl.Configuration;
-using Beutl.Editor.Components.AnalysisTab;
 using Beutl.Editor.Services;
 using Beutl.Language;
 using Beutl.Media;
@@ -10,9 +9,9 @@ using Beutl.ProjectSystem;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
 
-namespace Beutl.Editor.Components.TimelineTab.ViewModels;
+namespace Beutl.Editor.Components.AutoSplitTab.ViewModels;
 
-public sealed class CutDetectionViewModel : IAnalysisPreview
+public sealed class CutDetectionViewModel : IAutoSplitAnalysis
 {
     private readonly Scene _scene;
     private readonly Element _element;
@@ -35,19 +34,20 @@ public sealed class CutDetectionViewModel : IAnalysisPreview
     private bool _applying;
 
     public CutDetectionViewModel(Scene scene, Element element, HistoryManager history, EditorConfig configuration,
-        DecoderRegistry decoders, IPreviewPlayer? player = null)
+        DecoderRegistry decoders, IPreviewPlayer? player = null, CutDetectionSettings? settings = null)
     {
         _scene = scene;
         _element = element;
         _service = new CutDetectionService(history, configuration, decoders);
         _player = player;
+        Settings = settings ?? new CutDetectionSettings();
         ClipRange = element.Range;
         _previewWindow = new AnalysisPreviewWindow(ClipRange.Duration);
         _group = scene.FindGroup(element.Id.Value);
         _targets = [element, .. scene.Children.Where(other => other != element && _group?.Contains(other.Id.Value) == true)];
         HasLinkedElements = scene.Groups.Any(group => group.Contains(element.Id.Value) && group.Count > 1);
-        Threshold.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
-        MinimumMilliseconds.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
+        Settings.Threshold.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
+        Settings.MinimumMilliseconds.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
         // Detection reads only the file, so just what a split of the clip and its links depends on makes a result stale.
         foreach (Element target in _targets) target.Edited += OnTargetEdited;
         scene.Children.CollectionChanged += OnChildrenChanged;
@@ -55,10 +55,7 @@ public sealed class CutDetectionViewModel : IAnalysisPreview
         scene.FrameRate.ValueChanged += OnFrameRateChanged;
     }
 
-    public ReactivePropertySlim<decimal?> Threshold { get; } = new(0.3m);
-    public ReactivePropertySlim<decimal?> MinimumMilliseconds { get; } = new(500);
-    public ReactivePropertySlim<int> ModeIndex { get; } = new(0);
-    public ReactivePropertySlim<bool> IncludeLinked { get; } = new(true);
+    public CutDetectionSettings Settings { get; }
     public ReactivePropertySlim<bool> IsBusy { get; } = new(false);
     public ReactivePropertySlim<int> Progress { get; } = new(0);
     public ReactivePropertySlim<bool> IsProgressIndeterminate { get; } = new();
@@ -67,6 +64,13 @@ public sealed class CutDetectionViewModel : IAnalysisPreview
     public bool HasLinkedElements { get; }
     public TimeRange ClipRange { get; }
     public IReadOnlyList<MediaTime> Candidates { get; private set; } = [];
+    public bool HasResult => _result != null;
+    public bool HasFailed { get; private set; }
+    public bool IsStale => _stale;
+    public int FoundCount => Candidates.Count;
+    public double FoundSeconds => 0;
+    // The number that the field shows, and not the nearest one that a float has.
+    internal double Threshold => Math.Round((double)Settings.Threshold.Value, 4);
     internal IReadOnlyList<CutFrameScore> Frames { get; private set; } = [];
     public bool CanZoomIn => _previewWindow.CanZoomIn;
     public bool CanZoomOut => _previewWindow.CanZoomOut;
@@ -75,10 +79,11 @@ public sealed class CutDetectionViewModel : IAnalysisPreview
     public event EventHandler? PreviewChanged;
     public CancellationToken LifetimeToken => _lifetime.Token;
 
-    IReactiveProperty<bool> IAnalysisPreview.IsBusy => IsBusy;
-    IReactiveProperty<int> IAnalysisPreview.Progress => Progress;
-    IReactiveProperty<bool> IAnalysisPreview.IsProgressIndeterminate => IsProgressIndeterminate;
-    IReactiveProperty<string> IAnalysisPreview.Status => Status;
+    IReactiveProperty<bool> IAutoSplitAnalysis.IsBusy => IsBusy;
+    IReactiveProperty<int> IAutoSplitAnalysis.Progress => Progress;
+    IReactiveProperty<bool> IAutoSplitAnalysis.IsProgressIndeterminate => IsProgressIndeterminate;
+    IReactiveProperty<string> IAutoSplitAnalysis.Status => Status;
+    IReactiveProperty<bool> IAutoSplitAnalysis.CanApply => CanApply;
 
     public static bool CanAnalyze(Scene scene, Element element)
         => CutDetectionService.CanAnalyze(scene, element);
@@ -133,6 +138,7 @@ public sealed class CutDetectionViewModel : IAnalysisPreview
                 System.Threading.Volatile.Write(ref completed, 1);
                 // A scene edit already set the stale message; an older analysis must not replace it with a failure.
                 if (!IsCurrent()) return;
+                HasFailed = true;
                 CanApply.Value = false;
                 Status.Value = string.Format(Strings.CutDetection_Failed, ex.Message);
             }
@@ -189,28 +195,27 @@ public sealed class CutDetectionViewModel : IAnalysisPreview
     private void Recalculate()
     {
         if (_stale || IsBusy.Value || _result == null || _disposed) return;
-        bool valid = Threshold.Value is >= 0.01m and <= 1m && MinimumMilliseconds.Value is > 0;
-        Candidates = valid
-            ? _result.GetCuts((double)Threshold.Value.GetValueOrDefault(),
-                MediaTime.FromSeconds((double)MinimumMilliseconds.Value.GetValueOrDefault() / 1000))
-            : [];
-        CanApply.Value = valid && Candidates.Count > 0;
-        Status.Value = !valid ? Strings.CutDetection_InvalidParameters
-            : Candidates.Count == 0 ? Strings.CutDetection_None
+        Candidates = _result.GetCuts(Threshold, MediaTime.FromSeconds(Settings.MinimumMilliseconds.Value / 1000d));
+        CanApply.Value = Candidates.Count > 0;
+        Status.Value = Candidates.Count == 0 ? Strings.CutDetection_None
             : string.Format(Strings.CutDetection_Summary, Candidates.Count);
         RefreshPreview();
     }
 
-    public Task<bool> ApplyAsync()
-        => ModeIndex.Value == 1 ? ApplyMarkersAsync() : ApplySplitAsync();
+    public Task<bool> ApplyAsync() => ApplyAsync([this]);
 
-    public Task<bool> ApplySplitAsync() => ApplyCoreAsync(split: true,
-        token => _service.ApplySplit(_scene, _element, Candidates, IncludeLinked.Value, token) ? 1 : 0,
-        changes => changes > 0 ? Strings.Completed : Strings.CutDetection_Stale);
-
-    public Task<bool> ApplyMarkersAsync() => ApplyCoreAsync(split: false,
-        token => _service.AddMarkers(_scene, Candidates, token),
-        added => added > 0 ? string.Format(Strings.CutDetection_MarkersAdded, added) : Strings.CutDetection_None);
+    public Task<bool> ApplyAsync(IReadOnlyList<IAutoSplitAnalysis> batch)
+    {
+        CutDetectionViewModel[] items = [.. batch.Cast<CutDetectionViewModel>()];
+        return Settings.ModeIndex.Value == 1
+            ? ApplyCoreAsync(split: false,
+                token => _service.AddMarkers(_scene, [.. items.SelectMany(static item => item.Candidates)], token),
+                added => added > 0 ? string.Format(Strings.CutDetection_MarkersAdded, added) : Strings.CutDetection_None)
+            : ApplyCoreAsync(split: true,
+                token => _service.ApplySplit(_scene, [.. items.Select(static item => new CutSplitRequest(item._element, item.Candidates))],
+                    Settings.IncludeLinked.Value, token) ? 1 : 0,
+                changes => changes > 0 ? Strings.Completed : Strings.CutDetection_Stale);
+    }
 
     // apply returns how many changes it made. A split shows indeterminate progress; adding markers leaves it alone.
     private async Task<bool> ApplyCoreAsync(bool split, Func<CancellationToken, int> apply, Func<int, string> describe)

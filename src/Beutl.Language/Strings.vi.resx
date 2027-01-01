@@ -4656,23 +4656,56 @@ khi bật ghi lịch sử.</value>
   <data name="PreviewGuide_Preset" xml:space="preserve">
     <value>Cài đặt sẵn</value>
   </data>
-  <data name="AutoSplitBySilence" xml:space="preserve">
-    <value>Tự động tách theo khoảng lặng</value>
+  <data name="AutoSplit" xml:space="preserve">
+    <value>Tự động tách</value>
   </data>
-  <data name="AutoSplitBySilenceMenu" xml:space="preserve">
-    <value>Tự động tách theo khoảng lặng…</value>
+  <data name="AutoSplitMenu" xml:space="preserve">
+    <value>Tự động tách…</value>
+  </data>
+  <data name="AutoSplit_Cuts" xml:space="preserve">
+    <value>Điểm cắt</value>
+  </data>
+  <data name="AutoSplit_Select" xml:space="preserve">
+    <value>Nhấp chuột phải vào phần tử video hoặc âm thanh rồi chọn Tự động tách.</value>
+  </data>
+  <data name="AutoSplit_Waiting" xml:space="preserve">
+    <value>Đang chờ</value>
+  </data>
+  <data name="AutoSplit_Analyzing" xml:space="preserve">
+    <value>Đang phân tích {0}%</value>
+  </data>
+  <data name="AutoSplit_AnalyzingSeveral" xml:space="preserve">
+    <value>Đang phân tích… {0} / {1}</value>
+  </data>
+  <data name="AutoSplit_Silences" xml:space="preserve">
+    <value>{0} khoảng · {1:F2} giây</value>
+  </data>
+  <data name="AutoSplit_NoSilence" xml:space="preserve">
+    <value>Không có khoảng lặng</value>
+  </data>
+  <data name="AutoSplit_NoCuts" xml:space="preserve">
+    <value>Không có điểm cắt</value>
+  </data>
+  <data name="AutoSplit_Unreadable" xml:space="preserve">
+    <value>Không đọc được</value>
+  </data>
+  <data name="AutoSplit_UnreadableCount" xml:space="preserve">
+    <value>{0} phần tử không phân tích được</value>
+  </data>
+  <data name="AutoSplit_Several" xml:space="preserve">
+    <value>{0} phần tử · {1}</value>
+  </data>
+  <data name="SilenceSplit_None" xml:space="preserve">
+    <value>Không có khoảng lặng nào với cài đặt hiện tại.</value>
   </data>
   <data name="SilenceSplit_Threshold" xml:space="preserve">
-    <value>Ngưỡng (dB)</value>
+    <value>Ngưỡng</value>
   </data>
   <data name="SilenceSplit_Minimum" xml:space="preserve">
-    <value>Khoảng lặng tối thiểu (ms)</value>
+    <value>Tối thiểu</value>
   </data>
   <data name="SilenceSplit_Padding" xml:space="preserve">
-    <value>Đệm mỗi bên (ms)</value>
-  </data>
-  <data name="SilenceSplit_Mode" xml:space="preserve">
-    <value>Chế độ áp dụng</value>
+    <value>Đệm</value>
   </data>
   <data name="SilenceSplit_SplitOnly" xml:space="preserve">
     <value>Chỉ tách</value>
@@ -4684,10 +4717,10 @@ khi bật ghi lịch sử.</value>
     <value>Xóa khoảng lặng và ripple</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Bao gồm các phần tử đã liên kết</value>
+    <value>Phần tử liên kết</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
-    <value>Áp dụng cho toàn bộ phần tử</value>
+    <value>Áp dụng</value>
   </data>
   <data name="SilenceSplit_Analyzing" xml:space="preserve">
     <value>Đang phân tích dạng sóng…</value>
@@ -4704,12 +4737,6 @@ khi bật ghi lịch sử.</value>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
     <value>Một phần tử đã liên kết đang bị khóa. Hãy mở khóa hoặc không bao gồm các phần tử đã liên kết.</value>
   </data>
-  <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
-    <value>Hãy nhập ngưỡng từ −120 đến 0 dB, thời lượng tối thiểu dương và đệm không âm.</value>
-  </data>
-  <data name="SilenceSplit_SelectAudio" xml:space="preserve">
-    <value>Nhấp chuột phải vào một phần tử âm thanh và chọn Tự động tách theo khoảng lặng.</value>
-  </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
     <value>Một điểm cắt được phát hiện sẽ tạo ra đoạn ngắn hơn một khung hình trong phần tử đã liên kết. Hãy điều chỉnh cài đặt khoảng lặng hoặc không bao gồm các phần tử đã liên kết.</value>
   </data>
@@ -4725,17 +4752,11 @@ khi bật ghi lịch sử.</value>
   <data name="SilenceSplit_RefreshToAnalyze" xml:space="preserve">
     <value>Làm mới để phân tích</value>
   </data>
-  <data name="DetectCuts" xml:space="preserve">
-    <value>Phát hiện điểm cắt</value>
-  </data>
-  <data name="DetectCutsMenu" xml:space="preserve">
-    <value>Phát hiện điểm cắt…</value>
-  </data>
   <data name="CutDetection_Threshold" xml:space="preserve">
     <value>Ngưỡng chênh lệch</value>
   </data>
   <data name="CutDetection_Minimum" xml:space="preserve">
-    <value>Khoảng cách tối thiểu (ms)</value>
+    <value>Khoảng cách tối thiểu</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
     <value>Bao gồm các phần tử đã liên kết</value>
@@ -4764,12 +4785,6 @@ khi bật ghi lịch sử.</value>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
     <value>Một phần tử đã liên kết đang bị khóa. Hãy mở khóa hoặc không bao gồm các phần tử đã liên kết.</value>
   </data>
-  <data name="CutDetection_InvalidParameters" xml:space="preserve">
-    <value>Hãy nhập ngưỡng từ 0,01 đến 1 và khoảng cách tối thiểu dương.</value>
-  </data>
-  <data name="CutDetection_SelectVideo" xml:space="preserve">
-    <value>Nhấp chuột phải vào một phần tử video và chọn Phát hiện điểm cắt.</value>
-  </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
     <value>Một điểm cắt được phát hiện sẽ tạo ra đoạn ngắn hơn một khung hình trong phần tử đã liên kết. Hãy điều chỉnh cài đặt hoặc không bao gồm các phần tử đã liên kết.</value>
   </data>
@@ -4787,9 +4802,6 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="CutDetection_MarkersAdded" xml:space="preserve">
     <value>Đã thêm {0} điểm đánh dấu</value>
-  </data>
-  <data name="CutDetection_Apply" xml:space="preserve">
-    <value>Áp dụng cho toàn bộ phần tử</value>
   </data>
   <data name="CutDetection_Mode" xml:space="preserve">
     <value>Thao tác áp dụng</value>
@@ -5419,7 +5431,7 @@ khi bật ghi lịch sử.</value>
     <value>Khoảng lặng</value>
   </data>
   <data name="Transcript_Silences_Tip" xml:space="preserve">
-    <value>Chọn tất cả khoảng lặng dài. Khi xóa vẫn giữ lại 0,3 giây.</value>
+    <value>Chọn tất cả khoảng lặng dài. Khi xóa vẫn giữ lại {0} giây.</value>
   </data>
   <data name="Transcript_ShowCutWords" xml:space="preserve">
     <value>Hiện các từ đã xóa</value>

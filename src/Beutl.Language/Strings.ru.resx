@@ -4656,23 +4656,56 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="PreviewGuide_Preset" xml:space="preserve">
     <value>Пресет</value>
   </data>
-  <data name="AutoSplitBySilence" xml:space="preserve">
-    <value>Автоматическое разделение по тишине</value>
+  <data name="AutoSplit" xml:space="preserve">
+    <value>Автоматическое разделение</value>
   </data>
-  <data name="AutoSplitBySilenceMenu" xml:space="preserve">
-    <value>Автоматическое разделение по тишине…</value>
+  <data name="AutoSplitMenu" xml:space="preserve">
+    <value>Автоматическое разделение…</value>
+  </data>
+  <data name="AutoSplit_Cuts" xml:space="preserve">
+    <value>Склейки</value>
+  </data>
+  <data name="AutoSplit_Select" xml:space="preserve">
+    <value>Щёлкните видео- или аудиоэлемент правой кнопкой мыши и выберите «Автоматическое разделение».</value>
+  </data>
+  <data name="AutoSplit_Waiting" xml:space="preserve">
+    <value>Ожидание</value>
+  </data>
+  <data name="AutoSplit_Analyzing" xml:space="preserve">
+    <value>Анализ {0} %</value>
+  </data>
+  <data name="AutoSplit_AnalyzingSeveral" xml:space="preserve">
+    <value>Анализ… {0} / {1}</value>
+  </data>
+  <data name="AutoSplit_Silences" xml:space="preserve">
+    <value>Интервалов: {0} · {1:F2} с</value>
+  </data>
+  <data name="AutoSplit_NoSilence" xml:space="preserve">
+    <value>Пауз нет</value>
+  </data>
+  <data name="AutoSplit_NoCuts" xml:space="preserve">
+    <value>Склеек нет</value>
+  </data>
+  <data name="AutoSplit_Unreadable" xml:space="preserve">
+    <value>Не удаётся прочитать</value>
+  </data>
+  <data name="AutoSplit_UnreadableCount" xml:space="preserve">
+    <value>Не удаётся проанализировать: {0}</value>
+  </data>
+  <data name="AutoSplit_Several" xml:space="preserve">
+    <value>Элементов: {0} · {1}</value>
+  </data>
+  <data name="SilenceSplit_None" xml:space="preserve">
+    <value>При текущих настройках пауз нет.</value>
   </data>
   <data name="SilenceSplit_Threshold" xml:space="preserve">
-    <value>Порог (дБ)</value>
+    <value>Порог</value>
   </data>
   <data name="SilenceSplit_Minimum" xml:space="preserve">
-    <value>Минимальная тишина (мс)</value>
+    <value>Мин. пауза</value>
   </data>
   <data name="SilenceSplit_Padding" xml:space="preserve">
-    <value>Запас с каждой стороны (мс)</value>
-  </data>
-  <data name="SilenceSplit_Mode" xml:space="preserve">
-    <value>Режим применения</value>
+    <value>Запас</value>
   </data>
   <data name="SilenceSplit_SplitOnly" xml:space="preserve">
     <value>Только разделить</value>
@@ -4684,10 +4717,10 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Удалить тишину и сомкнуть</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Включая связанные элементы</value>
+    <value>Связанные</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
-    <value>Применить ко всему элементу</value>
+    <value>Применить</value>
   </data>
   <data name="SilenceSplit_Analyzing" xml:space="preserve">
     <value>Анализ формы сигнала…</value>
@@ -4704,12 +4737,6 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
     <value>Связанный элемент заблокирован. Разблокируйте его или не включайте связанные элементы.</value>
   </data>
-  <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
-    <value>Введите порог от −120 до 0 дБ, положительную минимальную длительность и неотрицательный запас.</value>
-  </data>
-  <data name="SilenceSplit_SelectAudio" xml:space="preserve">
-    <value>Щёлкните аудиоэлемент правой кнопкой мыши и выберите «Автоматическое разделение по тишине».</value>
-  </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
     <value>Найденный разрез создал бы в связанном элементе фрагмент короче одного кадра. Измените настройки тишины или не включайте связанные элементы.</value>
   </data>
@@ -4725,17 +4752,11 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="SilenceSplit_RefreshToAnalyze" xml:space="preserve">
     <value>Обновите для анализа</value>
   </data>
-  <data name="DetectCuts" xml:space="preserve">
-    <value>Найти склейки</value>
-  </data>
-  <data name="DetectCutsMenu" xml:space="preserve">
-    <value>Найти склейки…</value>
-  </data>
   <data name="CutDetection_Threshold" xml:space="preserve">
     <value>Порог различия</value>
   </data>
   <data name="CutDetection_Minimum" xml:space="preserve">
-    <value>Минимальный интервал (мс)</value>
+    <value>Минимальный интервал</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
     <value>Включая связанные элементы</value>
@@ -4764,12 +4785,6 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="CutDetection_LockedLinked" xml:space="preserve">
     <value>Связанный элемент заблокирован. Разблокируйте его или не включайте связанные элементы.</value>
   </data>
-  <data name="CutDetection_InvalidParameters" xml:space="preserve">
-    <value>Введите порог от 0,01 до 1 и положительный минимальный интервал.</value>
-  </data>
-  <data name="CutDetection_SelectVideo" xml:space="preserve">
-    <value>Щёлкните видеоэлемент правой кнопкой мыши и выберите «Найти склейки».</value>
-  </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
     <value>Найденный разрез создал бы в связанном элементе фрагмент короче одного кадра. Измените настройки или не включайте связанные элементы.</value>
   </data>
@@ -4787,9 +4802,6 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="CutDetection_MarkersAdded" xml:space="preserve">
     <value>Добавлено маркеров: {0}</value>
-  </data>
-  <data name="CutDetection_Apply" xml:space="preserve">
-    <value>Применить ко всему элементу</value>
   </data>
   <data name="CutDetection_Mode" xml:space="preserve">
     <value>Применить действие</value>
@@ -5419,7 +5431,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Паузы</value>
   </data>
   <data name="Transcript_Silences_Tip" xml:space="preserve">
-    <value>Выделяет все длинные паузы. После удаления остаётся 0,3 секунды.</value>
+    <value>Выделяет все длинные паузы. После удаления остаётся {0} с.</value>
   </data>
   <data name="Transcript_ShowCutWords" xml:space="preserve">
     <value>Показывать удалённые слова</value>

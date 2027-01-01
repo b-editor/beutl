@@ -4654,23 +4654,56 @@ cuando el registro del historial está activado.</value>
   <data name="PreviewGuide_Preset" xml:space="preserve">
     <value>Preajuste</value>
   </data>
-  <data name="AutoSplitBySilence" xml:space="preserve">
-    <value>Dividir automáticamente por silencio</value>
+  <data name="AutoSplit" xml:space="preserve">
+    <value>Dividir automáticamente</value>
   </data>
-  <data name="AutoSplitBySilenceMenu" xml:space="preserve">
-    <value>Dividir automáticamente por silencio…</value>
+  <data name="AutoSplitMenu" xml:space="preserve">
+    <value>Dividir automáticamente…</value>
+  </data>
+  <data name="AutoSplit_Cuts" xml:space="preserve">
+    <value>Cortes</value>
+  </data>
+  <data name="AutoSplit_Select" xml:space="preserve">
+    <value>Haz clic derecho en un elemento de vídeo o audio y elige Dividir automáticamente.</value>
+  </data>
+  <data name="AutoSplit_Waiting" xml:space="preserve">
+    <value>En espera</value>
+  </data>
+  <data name="AutoSplit_Analyzing" xml:space="preserve">
+    <value>Analizando {0} %</value>
+  </data>
+  <data name="AutoSplit_AnalyzingSeveral" xml:space="preserve">
+    <value>Analizando… {0} / {1}</value>
+  </data>
+  <data name="AutoSplit_Silences" xml:space="preserve">
+    <value>{0} intervalos · {1:F2} s</value>
+  </data>
+  <data name="AutoSplit_NoSilence" xml:space="preserve">
+    <value>Sin silencios</value>
+  </data>
+  <data name="AutoSplit_NoCuts" xml:space="preserve">
+    <value>Sin cortes</value>
+  </data>
+  <data name="AutoSplit_Unreadable" xml:space="preserve">
+    <value>No se puede leer</value>
+  </data>
+  <data name="AutoSplit_UnreadableCount" xml:space="preserve">
+    <value>{0} no se pueden analizar</value>
+  </data>
+  <data name="AutoSplit_Several" xml:space="preserve">
+    <value>{0} elementos · {1}</value>
+  </data>
+  <data name="SilenceSplit_None" xml:space="preserve">
+    <value>No hay silencios con la configuración actual.</value>
   </data>
   <data name="SilenceSplit_Threshold" xml:space="preserve">
-    <value>Umbral (dB)</value>
+    <value>Umbral</value>
   </data>
   <data name="SilenceSplit_Minimum" xml:space="preserve">
-    <value>Silencio mínimo (ms)</value>
+    <value>Silencio mín.</value>
   </data>
   <data name="SilenceSplit_Padding" xml:space="preserve">
-    <value>Margen por lado (ms)</value>
-  </data>
-  <data name="SilenceSplit_Mode" xml:space="preserve">
-    <value>Modo de aplicación</value>
+    <value>Margen</value>
   </data>
   <data name="SilenceSplit_SplitOnly" xml:space="preserve">
     <value>Solo dividir</value>
@@ -4682,10 +4715,10 @@ cuando el registro del historial está activado.</value>
     <value>Eliminar y cerrar huecos</value>
   </data>
   <data name="SilenceSplit_Linked" xml:space="preserve">
-    <value>Incluir elementos vinculados</value>
+    <value>Vinculados</value>
   </data>
   <data name="SilenceSplit_Apply" xml:space="preserve">
-    <value>Aplicar a todo el clip</value>
+    <value>Aplicar</value>
   </data>
   <data name="SilenceSplit_Analyzing" xml:space="preserve">
     <value>Analizando la forma de onda…</value>
@@ -4702,12 +4735,6 @@ cuando el registro del historial está activado.</value>
   <data name="SilenceSplit_LockedLinked" xml:space="preserve">
     <value>Un elemento vinculado está bloqueado. Desbloquéalo o no incluyas los elementos vinculados.</value>
   </data>
-  <data name="SilenceSplit_InvalidParameters" xml:space="preserve">
-    <value>Introduce un umbral entre −120 y 0 dB, una duración mínima positiva y un margen no negativo.</value>
-  </data>
-  <data name="SilenceSplit_SelectAudio" xml:space="preserve">
-    <value>Haz clic derecho en un elemento de audio y elige «Dividir automáticamente por silencio».</value>
-  </data>
   <data name="SilenceSplit_ShortSegment" xml:space="preserve">
     <value>Un corte detectado crearía un segmento de menos de un fotograma en un elemento vinculado. Ajusta los parámetros de silencio o no incluyas los elementos vinculados.</value>
   </data>
@@ -4723,17 +4750,11 @@ cuando el registro del historial está activado.</value>
   <data name="SilenceSplit_RefreshToAnalyze" xml:space="preserve">
     <value>Actualizar para analizar</value>
   </data>
-  <data name="DetectCuts" xml:space="preserve">
-    <value>Detectar cortes</value>
-  </data>
-  <data name="DetectCutsMenu" xml:space="preserve">
-    <value>Detectar cortes…</value>
-  </data>
   <data name="CutDetection_Threshold" xml:space="preserve">
     <value>Umbral de diferencia</value>
   </data>
   <data name="CutDetection_Minimum" xml:space="preserve">
-    <value>Intervalo mínimo (ms)</value>
+    <value>Intervalo mínimo</value>
   </data>
   <data name="CutDetection_Linked" xml:space="preserve">
     <value>Incluir elementos vinculados</value>
@@ -4762,12 +4783,6 @@ cuando el registro del historial está activado.</value>
   <data name="CutDetection_LockedLinked" xml:space="preserve">
     <value>Un elemento vinculado está bloqueado. Desbloquéalo o no incluyas los elementos vinculados.</value>
   </data>
-  <data name="CutDetection_InvalidParameters" xml:space="preserve">
-    <value>Introduce un umbral entre 0,01 y 1 y un intervalo mínimo positivo.</value>
-  </data>
-  <data name="CutDetection_SelectVideo" xml:space="preserve">
-    <value>Haz clic derecho en un elemento de vídeo y elige «Detectar cortes».</value>
-  </data>
   <data name="CutDetection_ShortSegment" xml:space="preserve">
     <value>Un corte detectado crearía un segmento de menos de un fotograma en un elemento vinculado. Ajusta la configuración o no incluyas los elementos vinculados.</value>
   </data>
@@ -4785,9 +4800,6 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="CutDetection_MarkersAdded" xml:space="preserve">
     <value>{0} marcadores añadidos</value>
-  </data>
-  <data name="CutDetection_Apply" xml:space="preserve">
-    <value>Aplicar a todo el clip</value>
   </data>
   <data name="CutDetection_Mode" xml:space="preserve">
     <value>Acción a aplicar</value>
@@ -5420,7 +5432,7 @@ cuando el registro del historial está activado.</value>
     <value>Silencios</value>
   </data>
   <data name="Transcript_Silences_Tip" xml:space="preserve">
-    <value>Selecciona todos los silencios largos. Al eliminar uno quedan 0,3 segundos.</value>
+    <value>Selecciona todos los silencios largos. Al eliminar uno quedan {0} segundos.</value>
   </data>
   <data name="Transcript_ShowCutWords" xml:space="preserve">
     <value>Mostrar palabras eliminadas</value>

@@ -4,7 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using Beutl.Animation;
 using Beutl.Audio;
 using Beutl.Audio.Composing;
-using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.AutoSplitTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
@@ -145,7 +145,7 @@ public class SilenceSplitTests
         Assert.That(model.Ranges.Count, Is.EqualTo(fail ? 0 : 1));
         if (fail)
         {
-            model.ModeIndex.Value = (int)SilenceSplitMode.DeleteSilence;
+            model.Settings.ModeIndex.Value = (int)SilenceSplitMode.DeleteSilence;
             await model.ApplyAsync();
             Assert.That(h.Scene.Children, Is.EquivalentTo(new[] { element, video }));
         }
@@ -413,6 +413,39 @@ public class SilenceSplitTests
         });
         h.History.Redo();
         Assert.That(h.Scene.Children.Count, Is.EqualTo(parts + 2));
+    }
+
+    // Two recordings after each other, linked with one video. The cuts of both reach it.
+    [Test]
+    public async Task Apply_SeveralLinkedElementsCutWhatIsLinkedWithThemAtAllTheirSilences()
+    {
+        using var h = new SceneHistoryHarness("silence-several", duration: Seconds(60));
+        Element first = h.AddElement(Seconds(0), Seconds(10));
+        Element second = h.AddElement(Seconds(12), Seconds(10));
+        Element video = h.AddElement(Seconds(0), Seconds(22), 1);
+        Element other = h.AddElement(Seconds(30), Seconds(10), 2);
+        foreach (Element sound in new[] { first, second, other }) sound.Objects.Add(new SourceSound());
+        video.Objects.Add(new SourceVideo());
+        h.Scene.Groups.Add([first.Id.Value, second.Id.Value, video.Id.Value]);
+        h.History.Commit("Setup");
+        int before = h.History.UndoCount;
+
+        bool applied = await new SilenceSplitService(h.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders).ApplyAsync(h.Scene,
+            [new(first, [Range(2, 4)]), new(second, [Range(14, 17)]), new(other, [Range(31, 32)])], SilenceSplitMode.DeleteSilence, includeLinked: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(applied, Is.True);
+            Assert.That(Ranges(0), Is.EqualTo(new[] { Range(0, 2), Range(4, 10), Range(12, 14), Range(17, 22) }));
+            Assert.That(Ranges(1), Is.EqualTo(new[] { Range(0, 2), Range(4, 14), Range(17, 22) }));
+            Assert.That(Ranges(2), Is.EqualTo(new[] { Range(30, 31), Range(32, 40) }));
+            Assert.That(h.History.UndoCount, Is.EqualTo(before + 1));
+        });
+        h.History.Undo();
+        Assert.That(h.Scene.Children, Is.EquivalentTo(new[] { first, second, video, other }));
+
+        IEnumerable<TimeRange> Ranges(int layer)
+            => h.Scene.Children.Where(element => element.ZIndex.Value == layer).Select(element => element.Range).OrderBy(range => range.Start);
     }
 
     [TestCase(null, false, false)]

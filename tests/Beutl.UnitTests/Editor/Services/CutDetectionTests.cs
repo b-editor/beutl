@@ -1,7 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Beutl.Audio;
 using Beutl.Configuration;
-using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.AutoSplitTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics3D;
@@ -428,13 +428,32 @@ public class CutDetectionTests
         Assert.That(model.Candidates, Has.Count.EqualTo(2));
         int opens = _decoder.OpenCount;
 
-        model.MinimumMilliseconds.Value = 1500m;
+        model.Settings.MinimumMilliseconds.Value = 1500;
 
         Assert.Multiple(() =>
         {
             Assert.That(model.Candidates, Has.Count.EqualTo(1));
             Assert.That(_decoder.OpenCount, Is.EqualTo(opens));
         });
+    }
+
+    [Test]
+    public void ApplySplit_OfSeveralElementsIsOneStep()
+    {
+        using var h = new SceneHistoryHarness("cut-detection-several");
+        Element first = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+        Element second = AddShots(h, Seconds(4), Seconds(3), Seconds(0));
+        int before = h.History.UndoCount;
+
+        bool applied = new CutDetectionService(h.History, new EditorConfig(), _decoders).ApplySplit(
+            h.Scene, [new(first, [Seconds(1)]), new(second, [Seconds(5), Seconds(6)])], includeLinked: true);
+
+        Assert.That(applied, Is.True);
+        Assert.That(h.Scene.Children.Select(element => element.Start.Value).Order(),
+            Is.EqualTo(new[] { Seconds(0), Seconds(1), Seconds(4), Seconds(5), Seconds(6) }));
+        Assert.That(h.History.UndoCount, Is.EqualTo(before + 1));
+        h.History.Undo();
+        Assert.That(h.Scene.Children, Is.EquivalentTo(new[] { first, second }));
     }
 
     [Test]

@@ -1,5 +1,6 @@
 ﻿using Beutl.Animation;
 using Beutl.Audio;
+using Beutl.Configuration;
 using Beutl.Engine;
 using Beutl.Language;
 using Beutl.Media;
@@ -75,9 +76,10 @@ internal sealed record TranscriptParagraph(int Index, IReadOnlyList<TranscriptIt
 internal sealed record SpeechTimeline(
     IReadOnlyList<SpeechClip> Clips, IReadOnlyList<TranscriptParagraph> Paragraphs, IReadOnlyList<TranscriptionRequest> Missing)
 {
-    // Silences from here on are shown. A cut one leaves a breath of half of the rest on each side.
+    // Silences from here on are shown. A cut one leaves a breath on each side, as long as the padding of the tab that splits at
+    // silences.
     public const double ShownSilence = 0.75;
-    public const double Breath = 0.15;
+    public const double DefaultBreath = EditorConfig.DefaultSilencePaddingMilliseconds / 1000d;
     private const double ParagraphSilence = 1.2;
     // As many letters as an alphabet needs for what kanji and kana say in one.
     public const double LettersPerWide = 2.6;
@@ -129,7 +131,8 @@ internal sealed record SpeechTimeline(
     public static int[] FindLayers(Scene scene) => [.. FindClips(scene).Select(static clip => clip.Element.ZIndex.Value).Distinct().Order()];
 
     // Of all layers, or only of some.
-    public static SpeechTimeline Create(Scene scene, Func<string, Transcript?> find, IReadOnlySet<int>? layers = null)
+    public static SpeechTimeline Create(
+        Scene scene, Func<string, Transcript?> find, IReadOnlySet<int>? layers = null, double breath = DefaultBreath)
     {
         List<SpeechClip> clips = [.. FindClips(scene).Where(clip => layers?.Contains(clip.Element.ZIndex.Value) != false).OrderBy(static clip => clip.SceneStart).ThenBy(static clip => clip.Element.ZIndex.Value)];
         var transcripts = new Dictionary<string, Transcript>();
@@ -147,15 +150,15 @@ internal sealed record SpeechTimeline(
             {
                 double start = transcript.Cuts.Where(cut => cut.Start < clip.MediaStart && cut.End > clip.MediaStart - CutPlace.Tolerance)
                     .Select(static cut => cut.Start).DefaultIfEmpty(clip.MediaStart).Min();
-                AddItems(items, clip, transcript, start, clip.MediaStart, new CutPlace(clip, IsBefore: true, start, clip.MediaStart));
+                AddItems(items, clip, transcript, start, clip.MediaStart, new CutPlace(clip, IsBefore: true, start, clip.MediaStart), breath);
             }
 
-            AddItems(items, clip, transcript, clip.MediaStart, clip.MediaEnd, cut: null);
+            AddItems(items, clip, transcript, clip.MediaStart, clip.MediaEnd, cut: null, breath);
             double end = clips.Find(next => next.Follows(clip, transcript)) is { } next
                 ? next.MediaStart
                 : transcript.Cuts.Where(cut => cut.End > clip.MediaEnd && cut.Start < clip.MediaEnd + CutPlace.Tolerance)
                     .Select(static cut => cut.End).DefaultIfEmpty(clip.MediaEnd).Max();
-            AddItems(items, clip, transcript, clip.MediaEnd, end, new CutPlace(clip, IsBefore: false, clip.MediaEnd, end));
+            AddItems(items, clip, transcript, clip.MediaEnd, end, new CutPlace(clip, IsBefore: false, clip.MediaEnd, end), breath);
         }
 
         return new SpeechTimeline(clips, Divide(items), missing);
@@ -212,7 +215,8 @@ internal sealed record SpeechTimeline(
         missing[at] = missing[at] with { Range = new SpeechRange(Math.Min(known.Start, range.Start), Math.Max(known.End, range.End)) };
     }
 
-    private static void AddItems(List<TranscriptItem> items, SpeechClip clip, Transcript transcript, double from, double to, CutPlace? cut)
+    private static void AddItems(
+        List<TranscriptItem> items, SpeechClip clip, Transcript transcript, double from, double to, CutPlace? cut, double breath)
     {
         if (to <= from)
             return;
@@ -236,8 +240,10 @@ internal sealed record SpeechTimeline(
 
         void AddSilence(double end)
         {
-            // What was cut out of a silence is shorter than it was, and cuts are on frames.
-            double shown = cut != null && !hasWords ? Math.Max(0.1, ShownSilence - 2 * Breath * clip.Speed - 0.05) : ShownSilence;
+            // What was cut out of a silence is shorter than it was, and cuts are on frames. Those from before the breath was made
+            // shorter are shown too.
+            double shown = cut != null && !hasWords
+                ? Math.Max(0.1, ShownSilence - 2 * Math.Max(breath, DefaultBreath) * clip.Speed - 0.05) : ShownSilence;
             if (isKnown && end - at >= shown)
                 items.Add(new TranscriptItem(clip, at, end) { Cut = cut });
         }

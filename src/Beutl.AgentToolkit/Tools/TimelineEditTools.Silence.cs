@@ -3,6 +3,7 @@ using System.ComponentModel;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
+using Beutl.Configuration;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Language;
@@ -28,7 +29,7 @@ public sealed partial class TimelineEditTools
         [Description("Minimum detected silence in milliseconds, from 20 to 3600000.")]
         double minimumMilliseconds = 300,
         [Description("Audio to retain at each edge of a detected silence, in milliseconds, from 0 to 3600000.")]
-        double paddingMilliseconds = 100,
+        double paddingMilliseconds = EditorConfig.DefaultSilencePaddingMilliseconds,
         [Description("One of split_only, delete_silence, or ripple_delete.")]
         string mode = "split_only",
         [Description("Apply the first eligible clip's cuts to its linked group, including on other layers. A locked group member blocks that group.")]
