@@ -335,6 +335,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
         IListProperty<T> children = ChildrenOf(group);
         int index = GetInsertionIndex(children, instance);
         children.Insert(index, instance);
+        OnItemAdded(instance);
         Commit(commandName);
 
         if (Group.Value?.Items.ElementAtOrDefault(index)?.Context is GroupableEditorViewModel<T, TGroup, TFallback> vm)
@@ -344,6 +345,11 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     }
 
     public virtual void AddTarget(CoreObject target)
+    {
+    }
+
+    // Before the step of the history that adds the item ends.
+    protected virtual void OnItemAdded(T instance)
     {
     }
 

@@ -110,6 +110,14 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
 
     protected override IListProperty<FilterEffect> ChildrenOf(FilterEffectGroup group) => group.Children;
 
+    // The shown element can be a shape where another one is a text.
+    protected override void OnItemAdded(FilterEffect instance)
+    {
+        TextSplitting.TurnOnFor(instance);
+        foreach (FilterEffect other in Mirror?.FindOthers(instance).OfType<FilterEffect>() ?? [])
+            TextSplitting.TurnOnFor(other);
+    }
+
     // Read again when the effect or one around it is reparented: a property notifies its value before reparenting it.
     private static IObservable<string?> ObserveInactiveReason(FilterEffect? effect)
     {

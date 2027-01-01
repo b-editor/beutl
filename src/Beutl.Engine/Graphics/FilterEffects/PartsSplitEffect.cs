@@ -11,6 +11,8 @@ namespace Beutl.Graphics.Effects;
 [Display(Name = nameof(GraphicsStrings.PartsSplitEffect), ResourceType = typeof(GraphicsStrings))]
 public partial class PartsSplitEffect : FilterEffect
 {
+    internal override bool MakesParts => true;
+
     private static void ApplyCore((Unit Unit, TargetAnalysisCache<SplitParts> Parts) data, CustomFilterEffectContext context)
     {
         // Each target is replaced by its parts, so what each one holds is read before any of them is replaced.

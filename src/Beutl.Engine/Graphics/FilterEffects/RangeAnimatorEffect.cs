@@ -16,6 +16,8 @@ public sealed partial class RangeAnimatorEffect : FilterEffect
         ScanProperties<RangeAnimatorEffect>();
     }
 
+    internal override bool ActsOnParts => true;
+
     [Display(Name = nameof(GraphicsStrings.RangeAnimatorEffect_Start), ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
     [Unit(PropertyUnit.Percent)]
