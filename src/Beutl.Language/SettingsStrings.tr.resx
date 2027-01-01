@@ -189,10 +189,22 @@
     <value>Proxy'ler araç sekmesinde varsayılan olarak seçili ön ayar.</value>
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>En fazla bayt</value>
+    <value>Bellek sınırı</value>
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>Önbellek sayısı bu bayt sayısını aşmayacak şekilde ayarlanır.</value>
+    <value>Sığmayanlar depolama alanına taşınır.</value>
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>Depolama sınırı</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>Toplam bu boyutu aştığında en uzun süredir kullanılmayan kareler silinir. 0 ise hiçbiri kaydedilmez.</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>Depolama konumu</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>İşlenen karelerin kaydedildiği klasör.</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>Ölçek</value>

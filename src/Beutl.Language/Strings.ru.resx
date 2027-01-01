@@ -701,6 +701,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>Цикл…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>Преобразовать цикл в ключевые кадры</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>Цикл: {0}</value>
   </data>
@@ -1169,6 +1172,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>Сбросить всё</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>Задать баланс белого в предпросмотре</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>Щёлкните белый или серый участок. Esc — завершить.</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>Количество слоёв</value>
   </data>
@@ -1258,6 +1267,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>Изменить выражение…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>Преобразовать выражение в ключевые кадры</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>Удалить выражение</value>
@@ -2524,6 +2536,27 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>Выберите на шкале времени два или более элемента со звуком, затем в их меню — «Выровнять громкость»</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Подгонка цвета</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>Подгонка цвета…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>Ориентир: {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>Щёлкните один и тот же объект с обеих сторон</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>Щёлкните тот же объект справа</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>Щёлкните тот же объект слева</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>Щёлкните, чтобы добавить точку</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Анализ звука элемента…</value>
   </data>
@@ -2571,6 +2604,12 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>Показывает траекторию выбранного элемента, положение которого имеет ключевые кадры.</value>
+  </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>Автоматически рендерить пропущенные кадры</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>Рендерит участки, на которых при воспроизведении были пропущены кадры, пока вы ничего не делаете.</value>
   </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Перейти к этому времени</value>

@@ -701,6 +701,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>Loop…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>Converter loop em quadros-chave</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>Loop de {0}</value>
   </data>
@@ -1169,6 +1172,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>Redefinir tudo</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>Definir o balanço de branco na pré-visualização</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>Clique em uma área branca ou cinza. Esc para concluir.</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>Número de camadas</value>
   </data>
@@ -1258,6 +1267,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>Editar expressão…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>Converter expressão em quadros-chave</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>Excluir expressão</value>
@@ -2524,6 +2536,27 @@ Exemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>Selecione dois ou mais elementos com som na linha do tempo e escolha Igualar volume no menu deles</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Correspondência de cores</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>Correspondência de cores…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>Referência: {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>Clique no mesmo assunto dos dois lados</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>Clique no mesmo assunto à direita</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>Clique no mesmo assunto à esquerda</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>Clique para adicionar um ponto</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Analisando o áudio do elemento…</value>
   </data>
@@ -2571,6 +2604,12 @@ Exemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>Mostra a trajetória de um elemento selecionado cuja posição tem quadros-chave.</value>
+  </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>Renderizar automaticamente os quadros perdidos</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>Renderiza as partes que perderam quadros durante a reprodução enquanto você não está fazendo nada.</value>
   </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Ir para este momento</value>

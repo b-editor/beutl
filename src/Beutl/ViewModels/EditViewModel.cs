@@ -128,9 +128,10 @@ public sealed partial class EditViewModel
             .DisposeWith(_disposables)!;
         FrameCacheBudget frameCacheBudget = editorService.FrameCacheBudget;
 
+        _frames = CreateSceneFrames(scene);
         // Derived from Renderer so the swap is ordered: cache subscribers see the new Renderer.
         FrameCacheManager = Renderer
-            .Select(CreateFrameCache)
+            .Select(renderer => CreateFrameCache(renderer, _frames))
             .DisposePreviousValue()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables)!;
@@ -176,7 +177,9 @@ public sealed partial class EditViewModel
             .Subscribe(_ =>
             {
                 if (_disposed || FrameCacheManager.Value.IsDisposed) return;
-                FrameCacheManager.Value.Clear();
+                // Its frames have other numbers now.
+                Player.SkippedFrames.Restore(Scene.GetFrameRate(), []);
+                FrameCacheManager.Value.Invalidate();
                 Player.QueuePreviewRender();
             }, ex => _logger.LogError(ex, "Could not change frame rate."))
             .DisposeWith(_disposables);
@@ -184,7 +187,7 @@ public sealed partial class EditViewModel
             .Skip(1)
             .Subscribe(_ =>
             {
-                FrameCacheManager.Value.Clear();
+                FrameCacheManager.Value.Invalidate();
                 // Clearing the cache alone leaves a paused viewport showing the old decode path until
                 // an unrelated edit/scrub; queue a render so the switch is visible immediately.
                 Player.QueuePreviewRender();
@@ -194,7 +197,7 @@ public sealed partial class EditViewModel
             .Skip(1)
             .Subscribe(_ =>
             {
-                FrameCacheManager.Value.Clear();
+                FrameCacheManager.Value.Invalidate();
                 Player.QueuePreviewRender();
             })
             .DisposeWith(_disposables);
@@ -310,6 +313,7 @@ public sealed partial class EditViewModel
 
         BufferStatus = new BufferStatusViewModel(this)
             .DisposeWith(_disposables);
+        InitializeStoredFrames();
 
         DockHost = new DockHostViewModel(this);
         _editorSelection.SelectedObject
@@ -373,12 +377,15 @@ public sealed partial class EditViewModel
             maxWorkingScale: WorkingScaleCeiling.Preview(scale));
     }
 
-    internal FrameCacheManager CreateFrameCache(SceneRenderer renderer)
+    // frames is for the scene itself: the frames of a copy of it are not kept.
+    internal FrameCacheManager CreateFrameCache(SceneRenderer renderer, SceneFrames? frames = null)
     {
         FrameCacheBudget budget = EditorService.FrameCacheBudget;
         var cache = new FrameCacheManager(renderer.FrameSize, CreateFrameCacheOptions(), CreateFrameCacheMaxSize(), budget)
         {
-            IsEnabled = this.GetRequiredService<GlobalConfiguration>().EditorConfig.IsFrameCacheEnabled.Value
+            IsEnabled = this.GetRequiredService<GlobalConfiguration>().EditorConfig.IsFrameCacheEnabled.Value,
+            DeviceSize = renderer.DeviceSize,
+            Frames = frames
         };
         budget.SetOnScreen(cache, _isOnScreen.Value);
         return cache;
@@ -535,6 +542,7 @@ public sealed partial class EditViewModel
             // Retire and cancel UI-initiated element operations before waiting for handler leases.
             // Awaiting yields the UI thread so cancellation continuations can release those leases.
             await CleanupAsync(_elementAdder.DisposeAsync);
+            await CleanupAsync(EndStoredFramesAsync);
             await CleanupAsync(() => Player.DisposeAsync());
             Cleanup(_services.Dispose);
             Cleanup(_historyMutationPlaybackGuard.Dispose);
@@ -592,6 +600,10 @@ public sealed partial class EditViewModel
 
         // A click that picks a subject and still waits for the model is what was done last.
         if (Player.SubjectPicking.Value?.TakeBackWaitingClick() == true)
+            return ValueTask.FromResult(true);
+
+        // So is a click that compares two pictures.
+        if (Player.ColorMatch.Value?.UndoClick() == true)
             return ValueTask.FromResult(true);
 
         // So is a stroke that is still being painted.

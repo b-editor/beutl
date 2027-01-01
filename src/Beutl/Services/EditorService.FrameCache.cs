@@ -31,6 +31,9 @@ public sealed partial class EditorService
         }
     }
 
+    // Null for a service made without a runtime, whose rendered frames stay in memory.
+    internal Func<FrameStore>? FrameStoreFactory { get; set; }
+
     internal void ClearAllEditorCaches() => FrameCacheBudget.ClearAllEditorCaches();
 
     private FrameCacheBudget CreateFallbackFrameCacheBudget()

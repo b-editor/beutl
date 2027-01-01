@@ -189,10 +189,22 @@
     <value>Cài đặt sẵn được chọn mặc định trong tab công cụ Proxy.</value>
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>Số byte tối đa</value>
+    <value>Giới hạn bộ nhớ</value>
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>Số lượng bộ nhớ đệm sẽ được điều chỉnh để không vượt quá số byte này.</value>
+    <value>Phần không vừa sẽ được chuyển sang ổ lưu trữ.</value>
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>Giới hạn lưu trữ</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>Các khung hình lâu chưa dùng nhất sẽ bị xóa khi tổng dung lượng vượt quá mức này. Với 0, không khung hình nào được lưu.</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>Vị trí lưu trữ</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>Thư mục lưu các khung hình đã kết xuất.</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>Tỷ lệ</value>

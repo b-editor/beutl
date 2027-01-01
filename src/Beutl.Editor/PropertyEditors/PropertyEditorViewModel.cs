@@ -7,6 +7,7 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Api.Services;
 using Beutl.Editor.Services;
+using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Logging;
@@ -395,10 +396,12 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
             PropertyUnit.Degrees => "°",
             PropertyUnit.Ratio => "×",
             PropertyUnit.Pixels => "px",
+            PropertyUnit.Megabytes => " MB",
+            PropertyUnit.Gibibytes => " GiB",
             _ => null
         };
 
-    public string FormatHeader(string displayName) => _unitSymbol is null ? displayName : $"{displayName} ({_unitSymbol})";
+    public string FormatHeader(string displayName) => _unitSymbol is null ? displayName : $"{displayName} ({_unitSymbol.Trim()})";
 
     public ReactivePropertySlim<string?> Description { get; }
 
@@ -879,6 +882,97 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
 
     public virtual void RemoveExpression()
     {
+    }
+
+    // Whether keyframes can take the place of the row's expression.
+    internal bool CanConvertExpression
+        => SupportsTextExpression && EngineProperties is { Count: > 0 } properties && properties.All(ExpressionKeyFrames.CanMake);
+
+    // Puts keyframes that move the value as the expression does in its place, over the time that the element lasts. Several
+    // elements make their own each, in one step. What takes long is made apart from the window's thread, and again when
+    // something was edited meanwhile. Gives the elements whose expression makes no value at some time of them and therefore
+    // stays, with why: the one shown without a name.
+    internal async Task<IReadOnlyList<(string? Element, string Error)>> ConvertExpressionToKeyFramesAsync()
+    {
+        int edits = 0;
+        EventHandler count = (_, _) => edits++;
+        Scene? scene = EditingScene;
+        scene?.Edited += count;
+        try
+        {
+            for (ExpressionConversion[]? asked = null; ;)
+            {
+                List<(string? Element, ExpressionConversion Conversion)> all = PrepareConversions(asked);
+                string?[] MakeAll() => [.. all.Select(static item => item.Conversion.Make(out string? error) ? null : error ?? MessageStrings.OperationFailed)];
+
+                int before = edits;
+                string?[] errors = [];
+                try
+                {
+                    errors = all.Sum(static item => item.Conversion.Frames) > ExpressionConversion.ShortFrames
+                        ? await Task.Run(MakeAll)
+                        : MakeAll();
+                }
+                catch (Exception) when (edits != before)
+                {
+                    // What it read was edited under it.
+                }
+
+                if (IsDisposed) return [];
+                if (edits != before)
+                {
+                    asked = [.. all.Select(static item => item.Conversion)];
+                    continue;
+                }
+
+                ApplyConversions([.. all.Where((_, i) => errors[i] is null).Select(static item => item.Conversion)]);
+                return [.. all.Zip(errors).Where(static item => item.Second is not null).Select(static item => (item.First.Element, item.Second!))];
+            }
+        }
+        finally
+        {
+            scene?.Edited -= count;
+        }
+    }
+
+    // For the expressions of asked only, once it is known which ones are meant. The shown element has no name.
+    private List<(string? Element, ExpressionConversion Conversion)> PrepareConversions(ExpressionConversion[]? asked)
+    {
+        var all = new List<(string?, ExpressionConversion)>();
+        if (!Mirrors((editor, _) => Prepare(editor), commit: false)) Prepare(this);
+        return all;
+
+        void Prepare(PropertyEditorViewModel editor)
+        {
+            if (editor.PrepareConversion() is { } conversion && (asked is null || asked.Any(conversion.IsOfSameExpression)))
+                all.Add((editor == this ? null : editor._element?.Name.Value ?? "", conversion));
+        }
+    }
+
+    // The editors of the other elements may be others than the ones that prepared them, as these go when the playhead moves.
+    private void ApplyConversions(ExpressionConversion[] made)
+    {
+        if (made.Length > 0 && !Mirrors((editor, _) => Apply(editor))) Apply(this);
+
+        void Apply(PropertyEditorViewModel editor)
+        {
+            if (editor.PrepareConversion() is { } conversion && Array.Find(made, conversion.IsOfSameExpression) is { } own)
+                conversion.ApplyAs(own);
+        }
+    }
+
+    // Null while the row has no expression that keyframes can take the place of, or cannot be edited.
+    private protected virtual ExpressionConversion? PrepareConversion() => null;
+
+    private protected ExpressionConversion? PrepareConversion<T>(
+        AnimatableProperty<T>[] properties, Action<KeyFrameAnimation<T>[]> replace)
+    {
+        if (!IsElementEditable || !CanConvertExpression || properties.Length != EngineProperties.Count) return null;
+
+        // The value of a scene's input is seen for as long as the scene.
+        Rational frameRate = EditingScene.GetFrameRate();
+        TimeRange range = _element?.Range ?? new TimeRange(MediaTime.Zero, _scene?.Duration.Value ?? MediaTime.Zero);
+        return new ExpressionConversion<T>(properties, _element, range, frameRate, AnimationOwner, replace);
     }
 
     public virtual string? GetExpressionString()

@@ -267,6 +267,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         InitializeNoteTool();
         InitializeSelection();
         InitializeRenderAndPlay();
+        InitializeIdleRendering(Scene);
 
         IsCameraMode.Subscribe(isCameraMode =>
             {
@@ -601,9 +602,12 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
     private void Play(PartPlayback? part, PlaybackRange? loopedRange = null)
     {
         CancelRendering();
+        CancelIdleRendering();
         if (_isDisposing || _isPausing || IsPlaying.Value) return;
         if (!_isEnabled.Value || Scene == null) return;
 
+        // Playback needs the memory more.
+        ReleaseIdleRenderer();
         // What plays the scene itself takes the preview back.
         if (part is not { IsReview: true }) _review?.Interrupted();
         UpdatePreviewSurfaceSize();
@@ -1173,10 +1177,12 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         StopPuppetPinPlacement();
         LeavePickingSubjects();
         FinishBrush();
+        CancelColorMatch();
         SetSelectedPuppetPin(null);
         Disposing?.Invoke(this, EventArgs.Empty);
         UpdateCleanPreviewConsumers(0);
         await Pause();
+        await EndIdleRenderingAsync();
         EndPlaybackActivity();
         renderCts?.Dispose();
         DetachSceneEdited(Scene!);

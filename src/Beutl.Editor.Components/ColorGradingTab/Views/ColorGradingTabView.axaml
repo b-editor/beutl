@@ -20,6 +20,20 @@
             <controls:ToolTabBarPanel ItemSpacing="4">
                 <TextBlock Text="{x:Static lang:Strings.ColorGrading}" Theme="{StaticResource ToolTabBarTitleTextBlockTheme}" />
 
+                <ToggleButton x:Name="PickWhiteButton"
+                              Width="32"
+                              Height="32"
+                              Padding="{DynamicResource ToolTabBarIconButtonPadding}"
+                              VerticalAlignment="Center"
+                              usage:UsageTracking.Feature="ColorGrading.PickWhite"
+                              AutomationProperties.Name="{x:Static lang:Strings.ColorGrading_PickWhite}"
+                              IsChecked="{Binding IsPickingWhite.Value, Mode=TwoWay}"
+                              IsEnabled="{Binding HasEffect.Value}"
+                              Theme="{StaticResource ColorPickerTypeTransparentToggleButtonStyle}"
+                              ToolTip.Tip="{x:Static lang:Strings.ColorGrading_PickWhite}">
+                    <icons:FluentIcon FontSize="16" Icon="Eyedropper" />
+                </ToggleButton>
+
                 <ToggleButton x:Name="NumberEditorsButton"
                               Width="32"
                               Height="32"

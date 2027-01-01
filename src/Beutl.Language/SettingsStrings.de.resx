@@ -189,10 +189,22 @@
     <value>Voreinstellung, die im Werkzeug-Tab „Proxys“ standardmäßig ausgewählt ist.</value>
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>Maximale Bytes</value>
+    <value>Arbeitsspeicherlimit</value>
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>Die Anzahl der Caches wird so angepasst, dass diese Bytezahl nicht überschritten wird.</value>
+    <value>Was nicht hineinpasst, wird auf dem Datenträger abgelegt.</value>
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>Datenträgerlimit</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>Die am längsten nicht verwendeten Bilder werden gelöscht, wenn sie zusammen größer sind. Bei 0 werden keine gespeichert.</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>Speicherort auf dem Datenträger</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>Der Ordner, in dem gerenderte Bilder gespeichert werden.</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>Skalierung</value>

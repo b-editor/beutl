@@ -701,6 +701,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>Lặp…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>Chuyển vòng lặp thành khung hình chính</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>Lặp {0}</value>
   </data>
@@ -1169,6 +1172,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>Đặt lại tất cả</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>Đặt cân bằng trắng trên bản xem trước</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>Nhấp vào vùng trắng hoặc xám. Nhấn Esc để hoàn tất.</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>Số lớp</value>
   </data>
@@ -1258,6 +1267,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>Sửa biểu thức…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>Chuyển biểu thức thành khung hình chính</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>Xóa biểu thức</value>
@@ -2524,6 +2536,27 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>Chọn ít nhất hai phần tử có âm thanh trên dòng thời gian, rồi chọn Cân bằng âm lượng trong menu của chúng</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Khớp màu</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>Khớp màu…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>Tham chiếu: {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>Nhấp vào cùng một chủ thể ở cả hai bên</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>Nhấp vào cùng chủ thể ở bên phải</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>Nhấp vào cùng chủ thể ở bên trái</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>Nhấp để thêm điểm</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Đang phân tích âm thanh của phần tử…</value>
   </data>
@@ -2571,6 +2604,12 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>Hiển thị đường đi của phần tử được chọn có các khung hình chính cho thuộc tính vị trí.</value>
+  </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>Tự động kết xuất các khung hình bị rớt</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>Kết xuất những phần bị rớt khung hình khi phát, trong lúc bạn không thao tác.</value>
   </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Đến thời điểm này</value>

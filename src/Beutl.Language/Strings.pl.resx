@@ -701,6 +701,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>Pętla…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>Konwertuj pętlę na klatki kluczowe</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>Pętla: {0}</value>
   </data>
@@ -1169,6 +1172,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>Resetuj wszystko</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>Ustaw balans bieli w podglądzie</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>Kliknij biały lub szary obszar. Esc kończy.</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>Liczba warstw</value>
   </data>
@@ -1258,6 +1267,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>Edytuj wyrażenie…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>Konwertuj wyrażenie na klatki kluczowe</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>Usuń wyrażenie</value>
@@ -2524,6 +2536,27 @@ Przykład: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>Zaznacz na osi czasu co najmniej dwa elementy z dźwiękiem, a potem wybierz z ich menu Wyrównaj głośność</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Dopasowanie kolorów</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>Dopasowanie kolorów…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>Odniesienie: {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>Kliknij ten sam obiekt po obu stronach</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>Kliknij ten sam obiekt po prawej</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>Kliknij ten sam obiekt po lewej</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>Kliknij, aby dodać punkt</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Analizowanie dźwięku elementu…</value>
   </data>
@@ -2571,6 +2604,12 @@ Przykład: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>Pokazuje ścieżkę zaznaczonego elementu, którego położenie ma klatki kluczowe.</value>
+  </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>Automatycznie renderuj pominięte klatki</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>Renderuje fragmenty, w których podczas odtwarzania pominięto klatki, gdy nic nie robisz.</value>
   </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Przejdź do tego czasu</value>

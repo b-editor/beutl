@@ -189,10 +189,22 @@
     <value>Predefinição selecionada por padrão na aba de ferramentas Proxies.</value>
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>Máximo de bytes</value>
+    <value>Limite de memória</value>
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>O número de caches será ajustado para não exceder este número de bytes.</value>
+    <value>O que não cabe vai para o armazenamento.</value>
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>Limite de armazenamento</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>Os quadros usados há mais tempo são excluídos quando o total excede este tamanho. Com 0, nenhum é salvo.</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>Local de armazenamento</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>A pasta em que os quadros renderizados são salvos.</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>Escala</value>

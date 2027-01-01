@@ -52,6 +52,7 @@ internal sealed partial class AppRuntime
         AppServices = appServices;
         Configuration = appServices.GetRequiredService<GlobalConfiguration>();
         FrameCacheBudget = new FrameCacheBudget(Configuration.EditorConfig);
+        _frameStore = new Lazy<FrameStore>(CreateFrameStore);
         SessionId = sessionId;
         _shutdownHandoff = shutdownHandoff ?? PerformShutdownHandoff;
         _waitForPackageInstallerIdle = waitForPackageInstallerIdle;

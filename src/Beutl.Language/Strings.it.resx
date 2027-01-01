@@ -701,6 +701,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>Ciclo…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>Converti ciclo in fotogrammi chiave</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>Ciclo di {0}</value>
   </data>
@@ -1169,6 +1172,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>Ripristina tutto</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>Imposta il bilanciamento del bianco dall'anteprima</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>Fare clic su una zona bianca o grigia. Esc per terminare.</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>Numero di livelli</value>
   </data>
@@ -1258,6 +1267,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>Modifica espressione…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>Converti espressione in fotogrammi chiave</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>Elimina espressione</value>
@@ -2524,6 +2536,27 @@ Esempio: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>Seleziona due o più elementi con audio nella timeline, poi scegli Uniforma volume dal loro menu</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Corrispondenza colore</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>Corrispondenza colore…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>Riferimento: {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>Clicca lo stesso soggetto su entrambi i lati</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>Clicca lo stesso soggetto a destra</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>Clicca lo stesso soggetto a sinistra</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>Fare clic per aggiungere un punto</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Analisi dell'audio dell'elemento…</value>
   </data>
@@ -2571,6 +2604,12 @@ Esempio: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>Mostra la traiettoria di un elemento selezionato la cui posizione ha fotogrammi chiave.</value>
+  </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>Rendering automatico dei fotogrammi persi</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>Esegue il rendering delle parti in cui sono stati persi fotogrammi durante la riproduzione, mentre non stai facendo nulla.</value>
   </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Vai a questo momento</value>

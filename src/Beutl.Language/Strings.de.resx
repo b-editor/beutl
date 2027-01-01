@@ -701,6 +701,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>Schleife…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>Schleife in Keyframes umwandeln</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>Schleife von {0}</value>
   </data>
@@ -1169,6 +1172,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>Alle zurücksetzen</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>Weißabgleich in der Vorschau festlegen</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>Klicken Sie auf einen weißen oder grauen Bereich. Esc beendet.</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>Anzahl der Ebenen</value>
   </data>
@@ -1258,6 +1267,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>Ausdruck bearbeiten…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>Ausdruck in Keyframes umwandeln</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>Ausdruck löschen</value>
@@ -2524,6 +2536,27 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>Wählen Sie auf der Zeitleiste zwei oder mehr Elemente mit Ton aus und dann in ihrem Menü „Lautstärke angleichen“</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>Farbabgleich</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>Farbabgleich…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>Referenz: {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>Auf beiden Seiten dasselbe Motiv anklicken</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>Rechts dasselbe Motiv anklicken</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>Links dasselbe Motiv anklicken</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>Klicken, um einen Punkt hinzuzufügen</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>Audio des Elements wird analysiert…</value>
   </data>
@@ -2571,6 +2604,12 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>Zeigt den Pfad eines ausgewählten Elements, dessen Position Keyframes hat.</value>
+  </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>Ausgelassene Bilder automatisch rendern</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>Rendert die Stellen, an denen bei der Wiedergabe Bilder ausgelassen wurden, während Sie nichts tun.</value>
   </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>Zu diesem Zeitpunkt springen</value>

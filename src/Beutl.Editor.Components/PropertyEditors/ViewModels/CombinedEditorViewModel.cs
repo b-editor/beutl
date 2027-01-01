@@ -6,7 +6,9 @@ using Beutl.Animation;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
+using Beutl.Engine;
 using Beutl.Engine.Expressions;
+using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
@@ -168,6 +170,18 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
         if (Mirrors((editor, _) => editor.RemoveExpression())) return;
         EditAll(editor => editor.RemoveExpression());
     }
+
+    // One set of keyframes, at the same times and with the same easings, so that the properties keep sharing the row.
+    private protected override ExpressionConversion? PrepareConversion()
+        => PrepareConversion<T>([.. EngineProperties.OfType<AnimatableProperty<T>>()], animations =>
+        {
+            _adapter.EditAll(() =>
+            {
+                foreach ((NumberEditorViewModel<T> component, KeyFrameAnimation<T> animation) in Components.Zip(animations))
+                    component.ReplaceExpression(animation);
+            });
+            Commit();
+        });
 
     public override void Accept(IPropertyEditorContextVisitor visitor)
     {

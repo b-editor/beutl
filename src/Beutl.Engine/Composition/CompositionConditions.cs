@@ -68,6 +68,10 @@ public sealed record CompositionConditions
     internal bool Disables(EngineObject obj)
         => ReferenceEquals(BypassedFilterEffect, obj) || DisabledObjects is { Count: > 0 } objects && objects.Contains(obj);
 
+    // An effect that this evaluation applies ahead of the ones of a group, as if it stood there, so that an editor can show what
+    // it would do before it writes it.
+    internal LeadingFilterEffect? LeadingEffect { get; init; }
+
     // What stands in for objects of the evaluated scene, where expressions refer to them.
     internal ObjectSubstitution? Substitution { get; init; }
 
@@ -84,3 +88,6 @@ public sealed record CompositionConditions
     internal bool SkipsColorStages(EngineObject obj)
         => ColorStagesSkipped is { Count: > 0 } objects && objects.Contains(obj);
 }
+
+/// <summary>An effect that belongs to no scene, and the group whose effects it goes ahead of.</summary>
+internal sealed record LeadingFilterEffect(FilterEffectGroup Group, FilterEffect Effect);

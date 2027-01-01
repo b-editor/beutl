@@ -671,6 +671,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>반복…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>반복을 키프레임으로 변환</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>{0} 반복</value>
   </data>
@@ -1025,6 +1028,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>모두 재설정</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>미리보기에서 화이트 밸런스 설정</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>흰색 또는 회색 부분을 클릭하세요. Esc로 종료합니다.</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>레이어 수</value>
   </data>
@@ -1114,6 +1123,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>식 편집…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>식을 키프레임으로 변환</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>식 삭제</value>
@@ -2327,6 +2339,27 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>타임라인에서 소리가 있는 요소를 두 개 이상 선택한 다음 메뉴에서 ‘음량 맞추기’를 선택하세요</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>색상 일치</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>색상 일치…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>기준: {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>양쪽에서 같은 피사체를 클릭하세요</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>오른쪽에서 같은 피사체를 클릭하세요</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>왼쪽에서 같은 피사체를 클릭하세요</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>클릭하여 점 추가</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>요소의 오디오를 분석하는 중…</value>
   </data>
@@ -2374,6 +2407,12 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>위치에 키프레임이 있는 요소를 선택하면 움직이는 경로를 표시합니다.</value>
+  </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>끊긴 부분을 자동으로 렌더링</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>재생 중에 프레임이 끊긴 부분을 조작하지 않는 동안 렌더링합니다.</value>
   </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>이 시간으로 이동</value>

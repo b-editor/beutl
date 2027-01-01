@@ -901,6 +901,29 @@ public sealed class CombinedEditorTests
         Assert.That((transform.X.Value, transform.Y.Value), Is.EqualTo((120f, 200f)));
     }
 
+    // The keyframes that take its place have the same times and easings in both, so the row goes on standing for them.
+    [AvaloniaTest]
+    public async Task An_expression_for_both_becomes_keyframes_that_keep_the_row()
+    {
+        var transform = new TranslateTransform();
+        using PropertyEditorTestHost.HistoryScope history = new(transform);
+        using var combined = CreateCombined(transform);
+        var scene = new Scene(100, 100, "") { Duration = { Value = MediaTime.FromSeconds(2) } };
+        combined.Accept(new PropertyEditorTestHost.ServiceVisitor((typeof(HistoryManager), history.History), (typeof(Scene), scene)));
+        Assert.That(combined.SetExpression("new Point(Time * 100, Sin(Time * 4) * 50)", out string? error), Is.True, error);
+
+        Assert.That(await combined.ConvertExpressionToKeyFramesAsync(), Is.Empty);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(combined.HasExpression.Value, Is.False);
+            Assert.That(IsSeparated(combined), Is.False);
+            Assert.That(combined.KeyFrameCount.Value, Is.EqualTo(transform.X.GetKeyFrameAnimation()!.KeyFrames.Count).And.GreaterThan(3));
+        });
+        history.History.Undo();
+        Assert.That(transform.X.HasExpression && transform.Y.HasExpression, Is.True, "Both come back in one step.");
+    }
+
     [AvaloniaTest]
     public void One_expression_reaches_both_as_one_history_entry()
     {

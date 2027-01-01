@@ -542,6 +542,8 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
                 Assert.That(here.Outbox, Is.Empty);
             });
+            Row(page, "Editor.IsNodeCacheEnabled").BringIntoView();
+            HeadlessTestHelpers.Render(2);
             HeadlessTestHelpers.Click(Toggle(page, "Editor.IsNodeCacheEnabled"), move: true, ticks: 3);
             Assert.Multiple(() =>
             {

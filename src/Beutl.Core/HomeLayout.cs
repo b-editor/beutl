@@ -57,6 +57,8 @@ internal static class HomeLayout
     // Of what is in no project, and what is known about the models.
     public const string Mattes = "mattes";
     public const string Motion = "motion";
+    // Frames of scenes that were rendered to be played later. The settings can name another folder.
+    public const string RenderedFrames = "frames";
     // The pictures that the last notifications show.
     public const string ExportNotifications = "export-notifications";
 
@@ -95,6 +97,7 @@ internal static class HomeLayout
         [ContentHashes] = CacheFolder,
         [Mattes] = CacheFolder,
         [Motion] = CacheFolder,
+        [RenderedFrames] = CacheFolder,
         [ExportNotifications] = CacheFolder,
     }.ToFrozenDictionary(StringComparer.Ordinal);
 

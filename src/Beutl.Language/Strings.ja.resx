@@ -696,6 +696,9 @@
   <data name="Loop_Menu" xml:space="preserve">
     <value>ループ…</value>
   </data>
+  <data name="ConvertLoopToKeyFrames" xml:space="preserve">
+    <value>ループをキーフレームに変換</value>
+  </data>
   <data name="Loop_TitleFormat" xml:space="preserve">
     <value>{0}のループ</value>
   </data>
@@ -1164,6 +1167,12 @@
   <data name="ColorGrading_ResetAll" xml:space="preserve">
     <value>すべてリセット</value>
   </data>
+  <data name="ColorGrading_PickWhite" xml:space="preserve">
+    <value>プレビューでホワイトバランスを設定</value>
+  </data>
+  <data name="ColorGrading_PickWhiteHint" xml:space="preserve">
+    <value>白またはグレーの部分をクリック。Escで終了</value>
+  </data>
   <data name="Number_of_Layers" xml:space="preserve">
     <value>レイヤーの数</value>
   </data>
@@ -1253,6 +1262,9 @@
   </data>
   <data name="EditExpression" xml:space="preserve">
     <value>式を編集…</value>
+  </data>
+  <data name="ConvertExpressionToKeyFrames" xml:space="preserve">
+    <value>式をキーフレームに変換</value>
   </data>
   <data name="RemoveExpression" xml:space="preserve">
     <value>式を削除</value>
@@ -2519,6 +2531,27 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="LevelVolume_Select" xml:space="preserve">
     <value>タイムラインで音のある要素を2つ以上選択し、右クリックのメニューから「音量を揃える」を選んでください</value>
   </data>
+  <data name="ColorMatch" xml:space="preserve">
+    <value>カラーマッチ</value>
+  </data>
+  <data name="ColorMatchMenu" xml:space="preserve">
+    <value>カラーマッチ…</value>
+  </data>
+  <data name="ColorMatch_Reference" xml:space="preserve">
+    <value>基準: {0}</value>
+  </data>
+  <data name="ColorMatch_PickBoth" xml:space="preserve">
+    <value>左右で同じ被写体をクリック</value>
+  </data>
+  <data name="ColorMatch_PickRight" xml:space="preserve">
+    <value>右側で同じ被写体をクリック</value>
+  </data>
+  <data name="ColorMatch_PickLeft" xml:space="preserve">
+    <value>左側で同じ被写体をクリック</value>
+  </data>
+  <data name="ColorMatch_PickMore" xml:space="preserve">
+    <value>クリックして点を追加</value>
+  </data>
   <data name="BpmEstimate_Analyzing" xml:space="preserve">
     <value>要素の音声を解析しています…</value>
   </data>
@@ -2566,6 +2599,12 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="PreviewMotionPath_Description" xml:space="preserve">
     <value>位置にキーフレームがある要素を選択すると、動きの軌跡を表示します。</value>
+  </data>
+  <data name="RenderSkippedParts" xml:space="preserve">
+    <value>コマ落ちした部分を自動でレンダリング</value>
+  </data>
+  <data name="RenderSkippedParts_Description" xml:space="preserve">
+    <value>再生中にコマが落ちた部分を、操作していない間にレンダリングします。</value>
   </data>
   <data name="MotionPath_GoToTime" xml:space="preserve">
     <value>この時刻に移動</value>

@@ -21,6 +21,7 @@ public sealed partial class FilterEffectGroup : FilterEffect
     public partial class Resource
     {
         private ContinuationSuffix? _continuationSuffix;
+        private FilterEffect.Resource? _leading;
 
         public override bool ControlsContinuation
             => Children.Any(static child => child.IsEnabled && child.ControlsContinuation);
@@ -111,8 +112,45 @@ public sealed partial class FilterEffectGroup : FilterEffect
             });
         }
 
+        partial void PreReconcile(FilterEffectGroup obj, CompositionContext context)
+        {
+            // The rest are matched with the group's own effects by their place.
+            if (_leading is { } leading)
+                Children.Remove(leading);
+        }
+
+        // See CompositionConditions.LeadingEffect.
+        private void ReconcileLeadingEffect(FilterEffectGroup obj, CompositionContext context)
+        {
+            FilterEffect? effect = context.Conditions.LeadingEffect is { } leading && ReferenceEquals(leading.Group, obj)
+                ? leading.Effect : null;
+            if (_leading is { } previous && !ReferenceEquals(previous.GetOriginal(), effect))
+            {
+                _leading = null;
+                previous.Dispose();
+                Version++;
+            }
+
+            if (effect is null) return;
+
+            if (_leading is null)
+            {
+                _leading = effect.ToResource(context);
+                Version++;
+            }
+            else
+            {
+                int version = _leading.Version;
+                ResourceReconciler.ReconcileInPlace(_leading, effect, context);
+                if (_leading.Version != version) Version++;
+            }
+
+            Children.Insert(0, _leading);
+        }
+
         partial void PostReconcile(FilterEffectGroup obj, CompositionContext context)
         {
+            ReconcileLeadingEffect(obj, context);
             int start = Children.FindIndex(static child => child.IsEnabled && child.ControlsContinuation);
             // Children reconcile first, so a nested group has already decided whether it splits.
             Resource? nested = start >= 0 && Children[start] is Resource { _continuationSuffix: not null } group

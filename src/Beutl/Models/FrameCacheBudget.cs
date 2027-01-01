@@ -26,6 +26,8 @@ public sealed class FrameCacheBudget : IDisposable
     private const int MaxEvictionAttempts = 16;
     private readonly object _lock = new();
     private readonly List<Registration> _registrations = [];
+    // Frames that edits have replaced. They count too, and are the first ones to go.
+    private readonly List<SceneFrames> _replaced = [];
     private readonly IDisposable? _maxSizeSubscription;
     private long _limit;
     private bool _disposed;
@@ -90,6 +92,12 @@ public sealed class FrameCacheBudget : IDisposable
         }
     }
 
+    internal bool HasRoomToKeep(long bytes)
+    {
+        lock (_lock)
+            return _registrations.Sum(static registration => registration.Manager.CalculateKeptByteCount()) + bytes <= _limit;
+    }
+
     public void Register(FrameCacheManager manager)
     {
         ArgumentNullException.ThrowIfNull(manager);
@@ -100,6 +108,18 @@ public sealed class FrameCacheBudget : IDisposable
 
             _registrations.Add(new Registration(manager));
         }
+    }
+
+    internal void Register(SceneFrames frames)
+    {
+        lock (_lock)
+            _replaced.Add(frames);
+    }
+
+    internal void Unregister(SceneFrames frames)
+    {
+        lock (_lock)
+            _replaced.Remove(frames);
     }
 
     public void Unregister(FrameCacheManager manager)
@@ -203,6 +223,13 @@ public sealed class FrameCacheBudget : IDisposable
         if (total <= _limit)
             return true;
 
+        foreach (SceneFrames frames in _replaced)
+        {
+            total -= frames.ReleaseReplaced(total - _limit);
+            if (total <= _limit)
+                return true;
+        }
+
         total = EvictOffScreenUnderLock(total, changed);
         if (total <= _limit)
             return true;
@@ -220,7 +247,7 @@ public sealed class FrameCacheBudget : IDisposable
                 if (!registration.Manager.TryGetOldestEvictionCandidate(out FrameCacheManager.EvictionCandidate candidate))
                     continue;
 
-                if (selectedManager is null || candidate.AccessSequence < selected.AccessSequence)
+                if (selectedManager is null || candidate.Order.CompareTo(selected.Order) < 0)
                 {
                     selected = candidate;
                     selectedManager = candidate.Manager;
@@ -278,7 +305,7 @@ public sealed class FrameCacheBudget : IDisposable
         if (candidates.Count == 0)
             return total;
 
-        candidates.Sort(static (left, right) => left.AccessSequence.CompareTo(right.AccessSequence));
+        candidates.Sort(static (left, right) => left.Order.CompareTo(right.Order));
         foreach (FrameCacheManager.EvictionCandidate candidate in candidates)
         {
             long removed = candidate.Manager.EvictFrame(candidate.Frame, candidate.AccessSequence);
@@ -297,6 +324,8 @@ public sealed class FrameCacheBudget : IDisposable
         long total = 0;
         foreach (Registration registration in _registrations)
             total += registration.Manager.TotalByteCount;
+        foreach (SceneFrames frames in _replaced)
+            total += frames.ReplacedBytes;
         return total;
     }
 

@@ -88,9 +88,10 @@ public partial class PlayerViewModel : IPreviewCutoutBrush
     // Ends the painting and takes back its strokes.
     internal void CancelBrush() => EndBrush(takesBack: true);
 
-    // Picking subjects and painting over their mattes are ended by whatever else takes the clicks on the preview.
+    // Picking subjects, painting over their mattes and matching colors are ended by whatever else takes the clicks on the preview.
     private void FinishMatteTools()
     {
+        CancelColorMatch();
         FinishPickingSubjects();
         FinishBrush();
     }

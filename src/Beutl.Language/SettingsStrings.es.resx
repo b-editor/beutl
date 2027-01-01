@@ -234,12 +234,24 @@
     <comment />
   </data>
   <data name="FrameCacheMaxSize" xml:space="preserve">
-    <value>Bytes máximos</value>
+    <value>Límite de memoria</value>
     <comment />
   </data>
   <data name="FrameCacheMaxSize_Description" xml:space="preserve">
-    <value>El número de cachés se ajustará para que no supere este número de bytes.</value>
+    <value>Lo que no cabe pasa al almacenamiento.</value>
     <comment />
+  </data>
+  <data name="FrameStorageMaxSize" xml:space="preserve">
+    <value>Límite de almacenamiento</value>
+  </data>
+  <data name="FrameStorageMaxSize_Description" xml:space="preserve">
+    <value>Los fotogramas usados menos recientemente se eliminan cuando en total superan este tamaño. Con 0 no se guarda ninguno.</value>
+  </data>
+  <data name="FrameStoragePath" xml:space="preserve">
+    <value>Ubicación del almacenamiento</value>
+  </data>
+  <data name="FrameStoragePath_Description" xml:space="preserve">
+    <value>La carpeta en la que se guardan los fotogramas renderizados.</value>
   </data>
   <data name="FrameCacheScale" xml:space="preserve">
     <value>Escala</value>

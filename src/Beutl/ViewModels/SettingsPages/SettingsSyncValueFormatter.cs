@@ -78,6 +78,7 @@ internal static class SettingsSyncValueFormatter
         ["Editor.PreviewGuideKinds"] = EnumName<PreviewGuideKinds>(FormatGuideKinds),
         ["Editor.PreviewGuideOpacity"] = NumberText(opacity => opacity.ToString("P0", CultureInfo.CurrentCulture)),
         ["Editor.FrameCacheMaxSize"] = NumberText(megabytes => $"{megabytes.ToString("0.##", CultureInfo.CurrentCulture)} MB"),
+        ["Editor.FrameStorageMaxSize"] = NumberText(gibibytes => $"{gibibytes.ToString("0.##", CultureInfo.CurrentCulture)} GiB"),
         ["Editor.FrameCacheScale"] = EnumName<FrameCacheConfigScale>(scale => scale switch
         {
             FrameCacheConfigScale.Original => SettingsStrings.FrameCacheScale_Original,

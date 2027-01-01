@@ -19,7 +19,7 @@ public record ColorGradingWheelMode(string Name, int Value)
         new($"{GraphicsStrings.ColorGrading_Lift} / {GraphicsStrings.ColorGrading_Gamma} / {GraphicsStrings.ColorGrading_Gain} / {GraphicsStrings.ColorGrading_Offset}", 1);
 }
 
-public sealed class ColorGradingTabViewModel : EffectToolTabViewModel<ColorGrading>, IPropertyEditorContextVisitor
+public sealed partial class ColorGradingTabViewModel : EffectToolTabViewModel<ColorGrading>, IPropertyEditorContextVisitor
 {
     public ColorGradingTabViewModel(IEditorContext editorContext)
         : base(editorContext, Strings.ColorGrading)
@@ -33,6 +33,7 @@ public sealed class ColorGradingTabViewModel : EffectToolTabViewModel<ColorGradi
             .Select(v => v == ColorGradingWheelMode.LiftGammaGainOffset)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables)!;
+        InitializeWhiteBalance();
     }
 
     public override ToolTabExtension Extension => ColorGradingTabExtension.Instance;

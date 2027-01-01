@@ -26,6 +26,7 @@ using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
@@ -61,6 +62,7 @@ public sealed partial class PropertyEditorMenu : UserControl
     private FAMenuFlyoutItem? removeAnimationItem;
     private FAMenuFlyoutSeparator? loopSeparator;
     private FAMenuFlyoutItem? loopItem;
+    private FAMenuFlyoutItem? convertLoopItem;
     private FAMenuFlyoutSeparator? lutFoldersSeparator;
     private FAMenuFlyoutSubItem? lutFoldersMenu;
     private FAToggleMenuFlyoutItem? toggleLivePreview;
@@ -73,6 +75,7 @@ public sealed partial class PropertyEditorMenu : UserControl
     private FAMenuFlyoutSubItem? deinterlaceFrameRateMenu;
     private FAMenuFlyoutSeparator? expressionSeparator;
     private FAMenuFlyoutItem? editExpressionItem;
+    private FAMenuFlyoutItem? convertExpressionItem;
     private FAMenuFlyoutItem? removeExpressionItem;
     private FAMenuFlyoutItem? linkToAnotherPropertyItem;
     private FAMenuFlyoutSubItem? linkToSceneInputMenu;
@@ -381,6 +384,15 @@ public sealed partial class PropertyEditorMenu : UserControl
         ToolTip.SetShowOnDisabled(loopItem, true);
         loopItem.Click += Loop_Click;
 
+        convertLoopItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(convertLoopItem),
+            IsVisible = false,
+            Text = Strings.ConvertLoopToKeyFrames,
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+        };
+        convertLoopItem.Click += ConvertExpression_Click;
+
         lutFoldersSeparator = new FAMenuFlyoutSeparator { Name = nameof(lutFoldersSeparator), IsVisible = false };
         lutFoldersMenu = new FAMenuFlyoutSubItem
         {
@@ -414,6 +426,15 @@ public sealed partial class PropertyEditorMenu : UserControl
             [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
         };
         editExpressionItem.Click += EditExpression_Click;
+
+        convertExpressionItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(convertExpressionItem),
+            IsVisible = false,
+            Text = Strings.ConvertExpressionToKeyFrames,
+            [!InputElement.IsEnabledProperty] = new ReflectionBinding("CanEditProperty.Value")
+        };
+        convertExpressionItem.Click += ConvertExpression_Click;
 
         removeExpressionItem = new FAMenuFlyoutItem
         {
@@ -569,12 +590,14 @@ public sealed partial class PropertyEditorMenu : UserControl
         MenuFlyout.Items.Add(removeAnimationItem);
         MenuFlyout.Items.Add(loopSeparator);
         MenuFlyout.Items.Add(loopItem);
+        MenuFlyout.Items.Add(convertLoopItem);
         MenuFlyout.Items.Add(lutFoldersSeparator);
         MenuFlyout.Items.Add(lutFoldersMenu);
         MenuFlyout.Items.Add(toggleLivePreview);
         MenuFlyout.Items.Add(uniformEditorToggle);
         MenuFlyout.Items.Add(expressionSeparator);
         MenuFlyout.Items.Add(editExpressionItem);
+        MenuFlyout.Items.Add(convertExpressionItem);
         MenuFlyout.Items.Add(removeExpressionItem);
         MenuFlyout.Items.Add(linkToAnotherPropertyItem);
         MenuFlyout.Items.Add(linkToSceneInputMenu);
@@ -832,6 +855,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         }
 
         RefreshLoopItem();
+        RefreshConvertItems();
         if (sender is FAMenuFlyout menu)
             RefreshMarkerItems(menu);
         RefreshLutFoldersMenu();
@@ -1096,6 +1120,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
         loopItem!.IsVisible = supportsAnimation && !followsInput && LoopViewModel.IsOffered(model!);
         loopSeparator!.IsVisible = loopItem.IsVisible;
+        RefreshConvertItems();
 
         IProperty? engineProperty = own?.PropertyAdapter.GetEngineProperty();
         bool isEngineProperty = engineProperty != null;
@@ -1240,6 +1265,34 @@ public sealed partial class PropertyEditorMenu : UserControl
         bool canLoop = LoopViewModel.CanLoop(model);
         loopItem.IsEnabled = canLoop && model.CanEditProperty.Value;
         ToolTip.SetTip(loopItem, canLoop ? null : Strings.Loop_NeedsKeyFrames);
+    }
+
+    // A loop stands beside its own item, and every other expression beside that of the expression. One can take the place of the
+    // other without a change of what else the menu shows, so this looks again when it opens.
+    private void RefreshConvertItems()
+    {
+        PropertyEditorViewModel? own = DataContext is PropertyEditorViewModel { IsDisposed: false } model ? RowEditor(model) : null;
+        bool canConvert = own is { CanConvertExpression: true };
+        bool isLoop = canConvert && loopItem!.IsVisible
+            && KeyFrameLoop.Find((own!.PropertyAdapter as IExpressionPropertyAdapter)?.Expression) is not null;
+        convertLoopItem!.IsVisible = isLoop;
+        convertExpressionItem!.IsVisible = canConvert && !isLoop && editExpressionItem!.IsVisible;
+        convertExpressionItem.DataContext = own;
+    }
+
+    private async void ConvertExpression_Click(object? sender, RoutedEventArgs e)
+    {
+        if (EditableRow is not { } row) return;
+
+        IServiceProvider services = row;
+        INotificationService? notifications = services.GetService<INotificationService>();
+        IReadOnlyList<(string? Element, string Error)> failures = await row.ConvertExpressionToKeyFramesAsync();
+        // Of several elements, the others have no editor here that could tell.
+        string others = string.Join(Environment.NewLine, failures.Where(item => item.Element is not null).Select(item => $"{item.Element}: {item.Error}"));
+        if (others.Length > 0) notifications?.ShowError(Strings.ConvertExpressionToKeyFrames, others);
+        // An expression that makes no value is what there is to correct.
+        if (failures.FirstOrDefault(item => item.Element is null).Error is { } error && !row.IsDisposed && _expressionFlyout is not { IsOpen: true })
+            ShowExpressionEditor(row, error);
     }
 
     private void Loop_Click(object? sender, RoutedEventArgs e)

@@ -166,6 +166,7 @@ internal sealed class BufferedPlayer : IDisposable
             }
 
             _logger.LogInformation("Start rendering from frame {StartFrame} to {EndFrame}", startFrame, endFrame);
+            _editViewModel.Player.SkippedFrames.BeginPlayback(_rate);
             RenderNextFrame();
         }, Threading.DispatchPriority.Medium);
     }
@@ -258,7 +259,9 @@ internal sealed class BufferedPlayer : IDisposable
                     requestedFrame, position);
                 int skipTo = requestedFrame.Value + (requestedFrame.Value - position) * 2;
                 // Keep the first and last frames even if the producer has to skip inside a pass.
-                position = _loop == null ? skipTo : Math.Max(position, Math.Min(skipTo, pass.EndPosition - 2));
+                skipTo = _loop == null ? skipTo : Math.Max(position, Math.Min(skipTo, pass.EndPosition - 2));
+                ReportSkipped(activeCacheManager, position + 1, skipTo, _loop == null ? (LoopPlayback.Pass?)null : pass);
+                position = skipTo;
                 _requestedFrame = null;
             }
 
@@ -286,6 +289,18 @@ internal sealed class BufferedPlayer : IDisposable
         {
             if (stop)
                 StopProducer();
+        }
+    }
+
+    // Frames that are ready were left out for another reason than the time that they take.
+    private void ReportSkipped(FrameCacheManager cache, int first, int last, LoopPlayback.Pass? pass)
+    {
+        if (_editViewModel.Player is not { SceneCopy: null, ComparisonTarget: null } player) return;
+
+        for (int position = first; position <= (pass is null ? Math.Min(last, _endFrame - 1) : last); position++)
+        {
+            int frame = pass?.GetFrame(position) ?? position;
+            if (!cache.Contains(frame)) player.SkippedFrames.Add(frame);
         }
     }
 

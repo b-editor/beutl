@@ -15,8 +15,11 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
         EditorConfig editorConfig = configuration.EditorConfig;
         ProxyStoreConfig proxyStore = configuration.ProxyStoreConfig;
 
+        RendersSkippedParts = SettingBinding.Bind(editorConfig.RenderSkippedParts, _disposables);
         IsFrameCacheEnabled = SettingBinding.Bind(editorConfig.IsFrameCacheEnabled, _disposables);
         FrameCacheMaxSize = SettingBinding.Bind(editorConfig.FrameCacheMaxSize, _disposables);
+        FrameStorageMaxSize = SettingBinding.Bind(editorConfig.FrameStorageMaxSize, _disposables);
+        FrameStoragePath = SettingBinding.Bind(editorConfig.FrameStoragePath, _disposables);
         FrameCacheScale = SettingBinding.BindIndex(editorConfig.FrameCacheScale, _disposables);
         FrameCacheColorType = SettingBinding.BindIndex(editorConfig.FrameCacheColorType, _disposables);
 
@@ -74,9 +77,15 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
         }).DisposeWith(_disposables);
     }
 
+    public ReactiveProperty<bool> RendersSkippedParts { get; }
+
     public ReactiveProperty<bool> IsFrameCacheEnabled { get; }
 
     public ReactiveProperty<double> FrameCacheMaxSize { get; }
+
+    public ReactiveProperty<double> FrameStorageMaxSize { get; }
+
+    public ReactiveProperty<string> FrameStoragePath { get; }
 
     public ReactiveProperty<int> FrameCacheScale { get; }
 

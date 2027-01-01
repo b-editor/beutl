@@ -89,6 +89,24 @@ public sealed class SceneCompositorDisabledObjectsTests
         });
     }
 
+    // What a time controller plays is matched as it is played, and not as the clip has it at that time.
+    [Test]
+    public void An_element_that_is_evaluated_alone_is_played_by_its_time_controller()
+    {
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            var shape = new RectShape { Opacity = { Expression = Expression.Create<float>("Time * 100") } };
+            var controller = new DrawableTimeController { OffsetPosition = { Value = MediaTime.FromSeconds(0.5) } };
+            var element = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Objects = { shape, controller, new TextBlock() } };
+            var scene = new Scene(16, 16, string.Empty) { Children = { element } };
+            _ = new Project { Items = { scene } };
+            using var compositor = new SceneCompositor(scene, TestFonts.RenderServices);
+
+            Drawable.Resource played = compositor.EvaluateDrawable(element, shape, MediaTime.FromSeconds(0.25), null, null)!;
+            Assert.That(((DrawableTimeController.Resource)played).Target!.Opacity, Is.EqualTo(75).Within(0.1));
+        });
+    }
+
     // The curves tab reads the colors a Curves effect receives from a frame rendered without it. Only that frame's
     // compositor leaves the effect out: the preview's evaluates it as before, and the effect itself stays on.
     [Test]
@@ -114,6 +132,59 @@ public sealed class SceneCompositorDisabledObjectsTests
             Assert.That(EnabledEffects(sampling), Is.EqualTo(new[] { false, true }));
             Assert.That(EnabledEffects(preview), Is.EqualTo(new[] { true, true }), "Evaluating without it changes nothing else.");
             Assert.That(curves.IsEnabled.Value, Is.True);
+        });
+    }
+
+    // The match of colors shows what its correction would do to one element before it writes it. An effect that samples its input at
+    // other times gets the corrected input too.
+    [Test]
+    public void An_effect_can_lead_those_of_an_element_that_is_evaluated_alone()
+    {
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            var earlier = new HueRotate { Angle = { Value = 180 } };
+            var shape = new RectShape
+            {
+                Width = { Value = 16 },
+                Height = { Value = 16 },
+                Fill = { Value = new SolidColorBrush(Colors.White) },
+                FilterEffect = { Value = new FilterEffectGroup { Children = { earlier, new MotionBlur() } } },
+            };
+            var element = new Element { Length = { Value = MediaTime.FromSeconds(1) }, Objects = { shape } };
+            var scene = new Scene(16, 16, string.Empty) { Children = { element } };
+            _ = new Project { Items = { scene } };
+            var group = (FilterEffectGroup)shape.FilterEffect.Value!;
+            var correction = new ColorGrading { Gain = { Value = new GradingColor(1, 0, 0) } };
+            using var compositor = new SceneCompositor(scene, TestFonts.RenderServices);
+
+            (int R, int G) plain = Draw(null), led = Draw(new LeadingFilterEffect(group, correction));
+            correction.Gain.Value = new GradingColor(0, 1, 0);
+            (int R, int G) changed = Draw(new LeadingFilterEffect(group, correction)), after = Draw(null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(plain, Is.EqualTo((255, 255)));
+                Assert.That(led, Is.EqualTo((255, 0)), "The effect that is left out does not turn the red.");
+                Assert.That(changed, Is.EqualTo((0, 255)));
+                Assert.That(after, Is.EqualTo(plain));
+                Assert.That(group.Children, Has.Count.EqualTo(2));
+            });
+
+            (int, int) Draw(LeadingFilterEffect? leading)
+            {
+                Drawable.Resource resource = compositor.EvaluateDrawable(
+                    element, shape, MediaTime.FromSeconds(0.5), new HashSet<EngineObject> { earlier }, leading)!;
+                using var root = new DrawableRenderNode(resource);
+                using (var context = new GraphicsContext2D(root, new Size(16, 16), 1))
+                    resource.Render(context);
+
+                var request = new RenderNodeRenderRequest { Intent = RenderIntent.Preview, TargetDomain = new Rect(0, 0, 16, 16) };
+                using var renderer = new RenderNodeRenderer(root, request);
+                using RenderNodeRasterization drawn = renderer.Rasterize(request with { RequestedRegion = new Rect(0, 0, 16, 16) });
+                using Bitmap pixels = drawn.Bitmap!.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Unpremul, BitmapColorSpace.Srgb);
+                Bgra8888 middle = pixels.GetPixelSpan<Bgra8888>()[(16 * 8) + 8];
+                return (middle.R, middle.G);
+            }
         });
     }
 

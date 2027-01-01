@@ -76,6 +76,11 @@
                             <ComboBoxItem Content="{x:Static lang:Strings.PreviewSourceForceOriginal}" />
                         </ComboBox>
                     </Border>
+                    <pe:BooleanEditor x:Name="renderSkippedPartsEditor"
+                                      EditorStyle="Field"
+                                      Header="{x:Static lang:Strings.RenderSkippedParts}"
+                                      ToolTip.Tip="{x:Static lang:Strings.RenderSkippedParts_Description}"
+                                      Value="{CompiledBinding RendersSkippedParts.Value}" />
                     <pe:BooleanEditor x:Name="previewBarEditor"
                                       EditorStyle="Field"
                                       Header="{x:Static lang:Strings.PreviewBar}"
