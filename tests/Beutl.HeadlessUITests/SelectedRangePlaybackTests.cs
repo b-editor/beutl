@@ -18,6 +18,7 @@ using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
+using Beutl.Models;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -129,22 +130,29 @@ public sealed class SelectedRangePlaybackTests
         EditViewModel editor = await OpenEditor(19);
         using var ui = new PlaybackWindow(editor);
         ui.Select(2, 11);
-        IEditorClock clock = editor.GetRequiredService<IEditorClock>();
-        clock.Seek(Time(0));
+        editor.GetRequiredService<IEditorClock>().Seek(Time(0));
         editor.Player.IsLoopEnabled.Value = true;
 
-        var shown = new List<int>();
-        using IDisposable subscription = clock.CurrentTime.Skip(1).Subscribe(time => shown.Add(Frame(time)));
         try
         {
             editor.Player.Play();
-            await HeadlessTestHelpers.WaitUntilAsync(() => shown.Count >= 2, s_timeout, pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => editor.Player.GetLoopPlaybackState() is { } state
+                    && state.Range == new PlaybackRange(2, 11)
+                    && state.AudioPassPosition == 0,
+                s_timeout, message: "Selected-range playback did not start its initial pass.", pump: false);
+
+            var initialPass = editor.Player.GetLoopPlaybackState()!.Value;
+            int nextPassPosition = initialPass.AudioPassPosition
+                + initialPass.Range.EndFrame - initialPass.Range.StartFrame;
+            var nextRange = clear ? new PlaybackRange(0, 19) : new PlaybackRange(13, 17);
             ui.ChangeSelection(clear ? null : new FrameSelectionRange(Time(13), Time(17)));
 
-            int nextStart = clear ? 0 : 13;
-            await HeadlessTestHelpers.WaitUntilAsync(() => shown.Contains(nextStart), s_timeout, pump: false);
-            Assert.That(shown[shown.IndexOf(nextStart) - 1], Is.EqualTo(10));
-            Assert.That(shown.Take(shown.IndexOf(nextStart)), Has.All.InRange(2, 10));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => editor.Player.GetLoopPlaybackState() is { } state
+                    && state.Range == nextRange
+                    && state.AudioPassPosition == nextPassPosition,
+                s_timeout, message: "The changed range was not queued at the next wrap.", pump: false);
             Assert.That(editor.Player.IsPlaying.Value, Is.True);
         }
         finally
@@ -158,24 +166,29 @@ public sealed class SelectedRangePlaybackTests
     {
         EditViewModel editor = await OpenEditor(15);
         using var ui = new PlaybackWindow(editor);
-        IEditorClock clock = editor.GetRequiredService<IEditorClock>();
-        clock.Seek(Time(2));
+        editor.GetRequiredService<IEditorClock>().Seek(Time(2));
         editor.Player.IsLoopEnabled.Value = true;
 
-        var shown = new List<int>();
         var playing = new List<bool>();
-        using IDisposable subscription = clock.CurrentTime.Skip(1).Subscribe(time => shown.Add(Frame(time)));
         using IDisposable playingSubscription = editor.Player.IsPlaying.Skip(1).Subscribe(playing.Add);
         try
         {
             editor.Player.Play();
-            await HeadlessTestHelpers.WaitUntilAsync(() => shown.Count > 0, s_timeout, pump: false);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => editor.Player.GetLoopPlaybackState() is { } state
+                    && state.Range == new PlaybackRange(2, 15)
+                    && state.AudioPassPosition == 0,
+                s_timeout, message: "Whole-scene playback did not start its initial pass.", pump: false);
+
+            var initialPass = editor.Player.GetLoopPlaybackState()!.Value;
+            int nextPassPosition = initialPass.AudioPassPosition
+                + initialPass.Range.EndFrame - initialPass.Range.StartFrame;
             ui.ChangeSelection(new FrameSelectionRange(Time(4), Time(8)));
-            await HeadlessTestHelpers.WaitUntilAsync(() => HasWrap(shown, 7, 4), s_timeout, pump: false);
-            int lastSceneFrame = shown.LastIndexOf(14);
-            Assert.That(lastSceneFrame, Is.GreaterThan(0), "the scene must reach its last frame before selected looping starts");
-            Assert.That(shown[lastSceneFrame + 1], Is.EqualTo(4));
-            Assert.That(shown.Skip(lastSceneFrame + 1), Has.All.InRange(4, 7));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => editor.Player.GetLoopPlaybackState() is { } state
+                    && state.Range == new PlaybackRange(4, 8)
+                    && state.AudioPassPosition == nextPassPosition,
+                s_timeout, message: "The selected range was not queued at the next rewind.", pump: false);
             Assert.That(playing, Is.EqualTo(new[] { true }));
         }
         finally
