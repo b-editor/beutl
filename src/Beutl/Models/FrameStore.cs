@@ -139,7 +139,7 @@ internal sealed class FrameStore : IDisposable
             if (frames.ContainsKey(name)) return true;
             if (!payload.TryAddRef()) return false;
 
-            entry = new Entry { Payload = payload, Diagnostics = diagnostics, LastUse = DateTime.UtcNow };
+            entry = new Entry { Payload = payload, Diagnostics = diagnostics, LastUse = DateTime.UtcNow, ToldUse = DateTime.UtcNow };
             frames.Add(name, entry);
         }
 
@@ -166,8 +166,9 @@ internal sealed class FrameStore : IDisposable
                 return false;
 
             DateTime now = DateTime.UtcNow;
-            isUseTold = now - entry.LastUse < s_usePrecision;
+            isUseTold = now - entry.ToldUse < s_usePrecision;
             entry.LastUse = now;
+            if (!isUseTold) entry.ToldUse = now;
             if (entry.Payload is { } pending && pending.TryAddRef())
             {
                 (payload, diagnostics) = (pending, entry.Diagnostics);
@@ -333,7 +334,7 @@ internal sealed class FrameStore : IDisposable
             if (!string.Equals(_root, root, StringComparison.Ordinal)) return;
             foreach ((string folder, StoredFrameName name, long bytes, DateTime lastUse) in found)
             {
-                if (GetFolderUnderLock(folder).TryAdd(name, new Entry { Bytes = bytes, LastUse = lastUse }))
+                if (GetFolderUnderLock(folder).TryAdd(name, new Entry { Bytes = bytes, LastUse = lastUse, ToldUse = lastUse }))
                     _total += bytes;
             }
 
@@ -410,22 +411,21 @@ internal sealed class FrameStore : IDisposable
                 long bytes = new FileInfo(temporary).Length;
                 File.Move(temporary, path, overwrite: true);
                 isWritten = true;
-                bool isAnyGone = false;
+                bool isAnyGone = false, isCurrent;
                 lock (_lock)
                 {
-                    if (IsCurrentUnderLock(folder, name, entry))
+                    isCurrent = IsCurrentUnderLock(folder, name, entry);
+                    if (isCurrent)
                     {
                         entry.Bytes = bytes;
                         entry.Payload = null;
                         _total += bytes;
                         isAnyGone = EnforceUnderLock();
                     }
-                    else
-                    {
-                        Post(() => DeleteFile(path));
-                    }
                 }
 
+                // At once, as the same frame can have been asked for again.
+                if (!isCurrent) DeleteFile(path);
                 if (isAnyGone) Changed?.Invoke();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -662,5 +662,8 @@ internal sealed class FrameStore : IDisposable
         public PreviewRenderDiagnostics Diagnostics { get; init; }
 
         public DateTime LastUse { get; set; }
+
+        // What the file says of it.
+        public DateTime ToldUse { get; set; }
     }
 }

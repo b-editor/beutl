@@ -159,6 +159,17 @@ public sealed class IdleRenderingTests
     }
 
     [AvaloniaTest]
+    public async Task Another_frame_rate_forgets_the_parts()
+    {
+        EditViewModel editor = await OpenEditor(20);
+        MarkSkipped(editor, 0, 10);
+
+        editor.Scene.FrameRate.Value = new Rational(Rate * 2);
+
+        await Until(() => editor.Player.SkippedFrames.IsEmpty);
+    }
+
+    [AvaloniaTest]
     public async Task Playback_ends_it()
     {
         EditViewModel editor = await OpenEditor(ManyFrames);

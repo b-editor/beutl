@@ -203,7 +203,7 @@ public sealed class StoredFramesTests
     {
         (Project project, EditViewModel editor) = await OpenEditor();
         await Render(editor, 4, 12);
-        editor.FrameCacheManager.Value.StoreKept();
+        await editor.StoreFramesAsync();
         await _store.FlushAsync();
 
         _folder.OnNext(NewFolder());

@@ -373,12 +373,18 @@ public sealed partial class FrameCacheManager : IDisposable
     private CachePayload? ReadStored(int frame, out PreviewRenderDiagnostics diagnostics)
     {
         diagnostics = default;
-        if (Frames is null || !Frames.TryRead(frame, GetShape(), out CachePayload? payload, out diagnostics, out ulong version)) return null;
+        if (Frames is null) return null;
+
+        SceneFrames.Shape shape;
+        int invalidations;
+        lock (_lock)
+            (shape, invalidations) = (GetShape(), _invalidations);
+        if (!Frames.TryRead(frame, shape, out CachePayload? payload, out diagnostics, out ulong version)) return null;
 
         bool isAdded = false;
         lock (_lock)
         {
-            if (!Frames.IsCurrent(frame, version))
+            if (!Frames.IsCurrent(frame, version) || IsInvalidatedSince(frame, invalidations))
             {
                 payload.Release();
                 return null;
@@ -811,6 +817,8 @@ public sealed partial class FrameCacheManager : IDisposable
     {
         lock (_lock)
         {
+            // One that is on its way here does not come back either.
+            RecordInvalidation([(start, end)]);
             Frames?.Delete(start, end, GetShape());
             DeleteRangeLocked(start, end, invalidateLocked: false, out _);
         }

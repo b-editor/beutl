@@ -14,7 +14,7 @@ internal sealed record FrameStampSource(
     ImmutableArray<string> Documents, ImmutableArray<string> Media, ConcurrentDictionary<string, string> Opened, Func<IEnumerable<string>> Environment)
 {
     // The page of a web composition names further files beside it.
-    private const int MaxFilesBesidePage = 2000;
+    internal const int MaxFilesBesidePage = 20000;
 
     public string Compute()
     {
@@ -30,8 +30,11 @@ internal sealed record FrameStampSource(
             if (IsPage(file))
             {
                 // Unlike those, it is drawn again when it changes.
-                foreach (string part in WithFilesBeside(file).Order(StringComparer.Ordinal))
+                string[] parts = [.. WithFilesBeside(file)];
+                foreach (string part in parts.Order(StringComparer.Ordinal))
                     Append(hash, Describe(part));
+                // Nothing tells whether the others are the same.
+                if (parts.Length > MaxFilesBesidePage) Append(hash, Guid.NewGuid().ToString());
             }
             else
             {

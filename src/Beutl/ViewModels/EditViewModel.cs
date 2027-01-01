@@ -177,6 +177,8 @@ public sealed partial class EditViewModel
             .Subscribe(_ =>
             {
                 if (_disposed || FrameCacheManager.Value.IsDisposed) return;
+                // Its frames have other numbers now.
+                Player.SkippedFrames.Restore(Scene.GetFrameRate(), []);
                 FrameCacheManager.Value.Invalidate();
                 Player.QueuePreviewRender();
             }, ex => _logger.LogError(ex, "Could not change frame rate."))

@@ -32,7 +32,7 @@ public partial class EditViewModel
     private readonly ConcurrentDictionary<string, string> _openedMedia = new(StringComparer.Ordinal);
     private Task _frameStateTask = Task.CompletedTask;
     // What was said the last time.
-    private (long Revision, FrameVersions Versions, int Skipped)? _savedFrameState;
+    private (long Revision, FrameVersions Versions, string Skipped, int Generation)? _savedFrameState;
     // Until then, what the last session left would be taken for something that nothing needs.
     private bool _areStoredFramesLoaded;
 
@@ -103,13 +103,16 @@ public partial class EditViewModel
     private void OnStoreTimer(object? sender, EventArgs e)
     {
         _storeTimer.Stop();
-        if (_disposed || FrameCacheManager.Value.IsDisposed) return;
-
         // Playback needs the disk and the processor. It starts the timer again when it ends.
-        if (Player.IsPlaybackActive) return;
+        if (!_disposed && !Player.IsPlaybackActive) _ = StoreFramesAsync();
+    }
+
+    internal Task StoreFramesAsync()
+    {
+        if (FrameCacheManager.Value.IsDisposed) return Task.CompletedTask;
 
         FrameCacheManager.Value.StoreKept();
-        _ = SaveFrameStateAsync();
+        return SaveFrameStateAsync();
     }
 
     private async Task LoadStoredFramesAsync(SceneFrames frames)
@@ -159,7 +162,7 @@ public partial class EditViewModel
         long revision = _sceneChangeRevision;
         FrameVersions versions = frames.Versions;
         (int Start, int End)[] skipped = Player.SkippedFrames.GetRanges();
-        (long, FrameVersions, int) state = (revision, versions, skipped.Sum(static range => range.End - range.Start));
+        (long, FrameVersions, string, int) state = (revision, versions, string.Join(' ', skipped), frames.Store.Generation);
         if (_savedFrameState == state || (skipped.Length == 0 && frames.IsEmpty)) return;
 
         Rational rate = Scene.GetFrameRate();
@@ -188,9 +191,8 @@ public partial class EditViewModel
     private async ValueTask EndStoredFramesAsync()
     {
         _storeTimer.Stop();
-        if (!FrameCacheManager.Value.IsDisposed) FrameCacheManager.Value.StoreKept();
         await _frameStateTask;
-        await SaveFrameStateAsync();
+        await StoreFramesAsync();
     }
 
     // Everything that a picture of the saved scene depends on.
