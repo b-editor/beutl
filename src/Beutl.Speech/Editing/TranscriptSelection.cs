@@ -24,8 +24,8 @@ internal sealed class TranscriptSelection(
         (double least, double most) = first.Cut is { } cut ? (cut.Start, cut.End) : (first.Clip.MediaStart, first.Clip.MediaEnd);
         // As long in the scene at every speed.
         double kept = breath * first.Clip.Speed;
-        double start = first.MediaStart + (first is { IsSilence: true, IsCut: false } ? kept : 0);
-        double end = last.MediaEnd - (last is { IsSilence: true, IsCut: false } ? kept : 0);
+        double start = first.MediaStart + Keep(first);
+        double end = last.MediaEnd - Keep(last);
         // Nor does a moment stay in front of the first word.
         if (!first.IsSilence && start - least < 0.25 && !timeline.IsPreceded(first))
             start = least;
@@ -37,6 +37,9 @@ internal sealed class TranscriptSelection(
         }
 
         return new SpeechRange(start, end);
+
+        // No more than all of it, as the word beside it is to be cut.
+        double Keep(TranscriptItem item) => item is { IsSilence: true, IsCut: false } ? Math.Min(kept, item.MediaEnd - item.MediaStart) : 0;
     }
 
     private static List<TranscriptItem[]> FindRuns(IEnumerable<TranscriptItem> shown, IReadOnlySet<TranscriptItem> selected)

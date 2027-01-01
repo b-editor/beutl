@@ -71,6 +71,50 @@ public sealed class AutoSplitSeveralTests
         Assert.That(scene.Children, Is.EquivalentTo(new[] { first, unreadable, locked, last }));
     }
 
+    // Also with the wheel as it comes, which pans a waveform.
+    [AvaloniaTest]
+    public async Task The_wheel_scrolls_rows_that_do_not_fit()
+    {
+        var (project, _, editor) = await TestShell.OpenNewSceneAsync("auto-split-wheel");
+        Scene silence = CreateSilence(project, editor);
+        Element[] elements = [.. Enumerable.Range(0, 8).Select(index => Add(editor, index * 12, new SceneSound { ReferencedScene = { Value = silence } }))];
+        using var tab = new AutoSplitTabViewModel(editor);
+        tab.Show(elements, elements[0]);
+        await ReadAsync(tab.Current.Value!);
+        var view = new AutoSplitTabView(static _ => false) { DataContext = tab };
+        var window = new Window { Content = view, Width = 357, Height = 396 };
+        window.Show();
+        try
+        {
+            HeadlessTestHelpers.Render(5);
+            ScrollViewer rows = view.FindControl<ScrollViewer>("RowsScroll")!;
+
+            window.MouseWheel(rows.TranslatePoint(new Point(100, 60), window)!.Value, new Vector(0, -1));
+            HeadlessTestHelpers.Render(5);
+
+            Assert.That(rows.Offset.Y, Is.GreaterThan(0));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // Two recordings that fade into each other are both analyzed.
+    [AvaloniaTest]
+    public async Task Linked_elements_that_overlap_a_little_are_all_analyzed()
+    {
+        var (project, scene, editor) = await TestShell.OpenNewSceneAsync("auto-split-fade");
+        Scene silence = CreateSilence(project, editor);
+        Element[] elements = [.. Enumerable.Range(0, 2).Select(index => Add(editor, index * 9, new SceneSound { ReferencedScene = { Value = silence } }, index))];
+        scene.Groups.Add([.. elements.Select(element => element.Id.Value)]);
+        using var tab = new AutoSplitTabViewModel(editor);
+
+        tab.Show(elements, elements[0]);
+
+        Assert.That(tab.Current.Value!.Items.Select(item => item.Element), Is.EqualTo(elements));
+    }
+
     // Two microphones of one recording.
     [AvaloniaTest]
     public async Task Linked_elements_over_each_other_are_analyzed_one_by_one_once_they_are_not_cut_together()

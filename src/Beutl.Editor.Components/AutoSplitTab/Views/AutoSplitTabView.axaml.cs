@@ -161,7 +161,15 @@ public sealed partial class AutoSplitTabView : UserControl
         AutoSplitPreview? large = FindLarge();
         IAutoSplitAnalysis? analysis = large?.Analysis;
         double width = large?.PlotControl.Bounds.Width ?? 0;
-        if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
+        bool zooms = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+        // The rows scroll, unless the pointer is on one that is zoomed in.
+        if (!zooms && RowsScroll.IsVisible
+            && (analysis?.CanZoomOut != true || !new Rect(large!.Bounds.Size).Contains(e.GetPosition(large))))
+        {
+            return;
+        }
+
+        if (zooms)
         {
             if (width > 0) analysis?.ZoomPreview(Math.Pow(1.2, e.Delta.Y), e.GetPosition(large!.PlotControl).X / width);
         }
