@@ -533,6 +533,12 @@
   <data name="CreateNewProject_Destination" xml:space="preserve">
     <value>将创建于 {0}</value>
   </data>
+  <data name="CreateNewProject_Creating" xml:space="preserve">
+    <value>正在创建…</value>
+  </data>
+  <data name="CreateNewProject_NoAnswer" xml:space="preserve">
+    <value>网络驱动器没有响应。请选择其他位置或重试。</value>
+  </data>
   <data name="SwapWidthAndHeight" xml:space="preserve">
     <value>交换宽度和高度</value>
   </data>

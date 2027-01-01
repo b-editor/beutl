@@ -563,6 +563,12 @@
   <data name="CreateNewProject_Destination" xml:space="preserve">
     <value>Создаст: {0}</value>
   </data>
+  <data name="CreateNewProject_Creating" xml:space="preserve">
+    <value>Создание…</value>
+  </data>
+  <data name="CreateNewProject_NoAnswer" xml:space="preserve">
+    <value>Сетевой диск не ответил. Выберите другое расположение или повторите попытку.</value>
+  </data>
   <data name="SwapWidthAndHeight" xml:space="preserve">
     <value>Поменять ширину и высоту</value>
   </data>

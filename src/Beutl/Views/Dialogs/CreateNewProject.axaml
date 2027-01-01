@@ -1,27 +1,27 @@
-<controls:LargeContentDialog x:Class="Beutl.Views.Dialogs.CreateNewProject"
-                            xmlns="https://github.com/avaloniaui"
-                            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                            xmlns:controls="using:Beutl.Controls"
-                            xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-                            xmlns:dialogs="using:Beutl.Views.Dialogs"
-                            xmlns:icons="using:FluentIcons.Avalonia.Fluent"
-                            xmlns:lang="using:Beutl.Language"
-                            xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-                            xmlns:views="using:Beutl.Views"
-                            xmlns:vm="using:Beutl.ViewModels.Dialogs"
-                            Title="{x:Static lang:Strings.CreateNewProject}"
-                            d:DesignHeight="680"
-                            d:DesignWidth="920"
-                            x:CompileBindings="True"
-                            x:DataType="vm:CreateNewProjectViewModel"
-                            CloseButtonText="{x:Static lang:Strings.Cancel}"
-                            DefaultButton="Primary"
-                            DialogHeight="680"
-                            DialogWidth="920"
-                            IsPrimaryButtonEnabled="{CompiledBinding CanCreate.Value}"
-                            PrimaryButtonText="{x:Static lang:Strings.CreateNew}"
-                            mc:Ignorable="d">
-    <controls:LargeContentDialog.Resources>
+<dialogs:NewDocumentDialog x:Class="Beutl.Views.Dialogs.CreateNewProject"
+                           xmlns="https://github.com/avaloniaui"
+                           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                           xmlns:controls="using:Beutl.Controls"
+                           xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                           xmlns:dialogs="using:Beutl.Views.Dialogs"
+                           xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+                           xmlns:lang="using:Beutl.Language"
+                           xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                           xmlns:views="using:Beutl.Views"
+                           xmlns:vm="using:Beutl.ViewModels.Dialogs"
+                           Title="{x:Static lang:Strings.CreateNewProject}"
+                           d:DesignHeight="680"
+                           d:DesignWidth="920"
+                           x:CompileBindings="True"
+                           x:DataType="vm:CreateNewProjectViewModel"
+                           CloseButtonText="{x:Static lang:Strings.Cancel}"
+                           DefaultButton="Primary"
+                           DialogHeight="680"
+                           DialogWidth="920"
+                           IsPrimaryButtonEnabled="{CompiledBinding CanCreate.Value}"
+                           PrimaryButtonText="{x:Static lang:Strings.CreateNew}"
+                           mc:Ignorable="d">
+    <dialogs:NewDocumentDialog.Resources>
         <ResourceDictionary>
             <!-- The frame carries the selection and the hover, so the item itself draws nothing. -->
             <ControlTheme x:Key="CardItemTheme" TargetType="ListBoxItem">
@@ -98,9 +98,9 @@
                 </StackPanel>
             </DataTemplate>
         </ResourceDictionary>
-    </controls:LargeContentDialog.Resources>
+    </dialogs:NewDocumentDialog.Resources>
 
-    <controls:LargeContentDialog.Styles>
+    <dialogs:NewDocumentDialog.Styles>
         <StyleInclude Source="avares://Beutl.Editor.Components/ElementPropertyTab/Views/PropertySectionStyles.axaml" />
         <Style Selector="ListBox.cards">
             <Setter Property="Background" Value="Transparent" />
@@ -149,13 +149,13 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         </Style>
-    </controls:LargeContentDialog.Styles>
+    </dialogs:NewDocumentDialog.Styles>
 
-    <controls:LargeContentDialog.FooterContent>
+    <dialogs:NewDocumentDialog.FooterContent>
         <CheckBox Content="{x:Static lang:Strings.VersionControl_TrackHistory}"
                   IsChecked="{CompiledBinding TrackHistory.Value, Mode=TwoWay}"
                   IsVisible="{CompiledBinding IsGitAvailable.Value}" />
-    </controls:LargeContentDialog.FooterContent>
+    </dialogs:NewDocumentDialog.FooterContent>
 
     <Grid ColumnDefinitions="*,340" ColumnSpacing="24">
         <!-- Templates -->
@@ -318,4 +318,4 @@
             </StackPanel>
         </ScrollViewer>
     </Grid>
-</controls:LargeContentDialog>
+</dialogs:NewDocumentDialog>

@@ -563,6 +563,12 @@
   <data name="CreateNewProject_Destination" xml:space="preserve">
     <value>Crée {0}</value>
   </data>
+  <data name="CreateNewProject_Creating" xml:space="preserve">
+    <value>Création…</value>
+  </data>
+  <data name="CreateNewProject_NoAnswer" xml:space="preserve">
+    <value>Le lecteur réseau n’a pas répondu. Choisissez un autre emplacement ou réessayez.</value>
+  </data>
   <data name="SwapWidthAndHeight" xml:space="preserve">
     <value>Permuter la largeur et la hauteur</value>
   </data>

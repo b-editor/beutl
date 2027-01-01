@@ -563,6 +563,12 @@
   <data name="CreateNewProject_Destination" xml:space="preserve">
     <value>Creates {0}</value>
   </data>
+  <data name="CreateNewProject_Creating" xml:space="preserve">
+    <value>Creating…</value>
+  </data>
+  <data name="CreateNewProject_NoAnswer" xml:space="preserve">
+    <value>The network drive did not respond. Choose another location or try again.</value>
+  </data>
   <data name="SwapWidthAndHeight" xml:space="preserve">
     <value>Swap width and height</value>
   </data>

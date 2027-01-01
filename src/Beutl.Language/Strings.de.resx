@@ -563,6 +563,12 @@
   <data name="CreateNewProject_Destination" xml:space="preserve">
     <value>Erstellt {0}</value>
   </data>
+  <data name="CreateNewProject_Creating" xml:space="preserve">
+    <value>Wird erstellt …</value>
+  </data>
+  <data name="CreateNewProject_NoAnswer" xml:space="preserve">
+    <value>Das Netzlaufwerk hat nicht geantwortet. Wählen Sie einen anderen Speicherort oder versuchen Sie es erneut.</value>
+  </data>
   <data name="SwapWidthAndHeight" xml:space="preserve">
     <value>Breite und Höhe vertauschen</value>
   </data>

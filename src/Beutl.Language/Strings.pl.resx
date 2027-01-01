@@ -563,6 +563,12 @@
   <data name="CreateNewProject_Destination" xml:space="preserve">
     <value>Utworzy: {0}</value>
   </data>
+  <data name="CreateNewProject_Creating" xml:space="preserve">
+    <value>Tworzenie…</value>
+  </data>
+  <data name="CreateNewProject_NoAnswer" xml:space="preserve">
+    <value>Dysk sieciowy nie odpowiedział. Wybierz inną lokalizację lub spróbuj ponownie.</value>
+  </data>
   <data name="SwapWidthAndHeight" xml:space="preserve">
     <value>Zamień szerokość i wysokość</value>
   </data>

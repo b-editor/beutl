@@ -4,7 +4,7 @@ using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Views.Dialogs;
 
-public sealed partial class CreateNewScene : LargeContentDialog
+public sealed partial class CreateNewScene : NewDocumentDialog
 {
     public CreateNewScene()
     {
@@ -17,12 +17,5 @@ public sealed partial class CreateNewScene : LargeContentDialog
     {
         base.OnOpened();
         Fields.FocusName();
-    }
-
-    protected override void OnPrimaryButtonClick(FAContentDialogButtonClickEventArgs args)
-    {
-        base.OnPrimaryButtonClick(args);
-        if (DataContext is not CreateNewSceneViewModel viewModel || !viewModel.TryCreate())
-            args.Cancel = true;
     }
 }

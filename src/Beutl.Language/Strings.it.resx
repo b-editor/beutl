@@ -563,6 +563,12 @@
   <data name="CreateNewProject_Destination" xml:space="preserve">
     <value>Crea {0}</value>
   </data>
+  <data name="CreateNewProject_Creating" xml:space="preserve">
+    <value>Creazione…</value>
+  </data>
+  <data name="CreateNewProject_NoAnswer" xml:space="preserve">
+    <value>L’unità di rete non ha risposto. Scegli un’altra posizione o riprova.</value>
+  </data>
   <data name="SwapWidthAndHeight" xml:space="preserve">
     <value>Scambia larghezza e altezza</value>
   </data>

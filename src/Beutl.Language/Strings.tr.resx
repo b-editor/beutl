@@ -563,6 +563,12 @@
   <data name="CreateNewProject_Destination" xml:space="preserve">
     <value>Oluşturulacak: {0}</value>
   </data>
+  <data name="CreateNewProject_Creating" xml:space="preserve">
+    <value>Oluşturuluyor…</value>
+  </data>
+  <data name="CreateNewProject_NoAnswer" xml:space="preserve">
+    <value>Ağ sürücüsü yanıt vermedi. Başka bir konum seçin veya yeniden deneyin.</value>
+  </data>
   <data name="SwapWidthAndHeight" xml:space="preserve">
     <value>Genişlik ve yüksekliği değiştir</value>
   </data>

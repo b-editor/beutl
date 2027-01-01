@@ -533,6 +533,12 @@
   <data name="CreateNewProject_Destination" xml:space="preserve">
     <value>{0}에 생성됩니다</value>
   </data>
+  <data name="CreateNewProject_Creating" xml:space="preserve">
+    <value>만드는 중…</value>
+  </data>
+  <data name="CreateNewProject_NoAnswer" xml:space="preserve">
+    <value>네트워크 드라이브가 응답하지 않았습니다. 다른 위치를 선택하거나 다시 시도하세요.</value>
+  </data>
   <data name="SwapWidthAndHeight" xml:space="preserve">
     <value>너비와 높이 바꾸기</value>
   </data>

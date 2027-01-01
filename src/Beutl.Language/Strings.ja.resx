@@ -435,6 +435,12 @@
   <data name="CreateNewProject_Destination" xml:space="preserve">
     <value>{0} に作成されます</value>
   </data>
+  <data name="CreateNewProject_Creating" xml:space="preserve">
+    <value>作成中…</value>
+  </data>
+  <data name="CreateNewProject_NoAnswer" xml:space="preserve">
+    <value>ネットワークドライブが応答しませんでした。場所を変えるか、もう一度お試しください。</value>
+  </data>
   <data name="SwapWidthAndHeight" xml:space="preserve">
     <value>幅と高さを入れ替え</value>
   </data>
