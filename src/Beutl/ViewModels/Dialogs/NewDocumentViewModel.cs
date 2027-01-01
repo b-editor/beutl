@@ -150,7 +150,8 @@ public abstract class NewDocumentViewModel
             Task answer = NewDocumentValidation.AskDiskAsync(() => { TryFolder(folder); return true; }, trying.Token);
             if (await Task.WhenAny(answer, Task.Delay(QuietTime, trying.Token)) != answer && !trying.IsCancellationRequested)
                 IsCreating.Value = true;
-            await answer;
+            // Yields even when the answer is already there, as a dialog that is still handling the click does not close.
+            await answer.ConfigureAwait(ConfigureAwaitOptions.ForceYielding | ConfigureAwaitOptions.ContinueOnCapturedContext);
             // It can have been canceled after the disk had answered.
             trying.Token.ThrowIfCancellationRequested();
         }

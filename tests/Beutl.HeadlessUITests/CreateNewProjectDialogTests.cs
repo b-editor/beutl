@@ -981,6 +981,7 @@ public class CreateNewProjectDialogTests
         Directory.CreateDirectory(location);
         using var answered = new ManualResetEventSlim();
         bool answers = false;
+        Thread? disk = null;
         var viewModel = new CreateNewProjectViewModel(
             TestShell.Project,
             new TestVersionControlInitializer(_ => Task.FromResult(GitAvailability.NotInstalled), (_, _) => Task.FromResult(true)),
@@ -991,6 +992,8 @@ public class CreateNewProjectDialogTests
             {
                 if (answers)
                 {
+                    disk = Thread.CurrentThread;
+                    answered.Set();
                     NewDocumentValidation.TryFolder(folder);
                     return;
                 }
@@ -1040,7 +1043,14 @@ public class CreateNewProjectDialogTests
             });
             HeadlessCapture.SaveIfRequested(shown.Window, "new-project-waits", "failed");
 
+            // A drive that has answered before the click is over closes the dialog too.
+            answered.Reset();
             answers = true;
+            using IDisposable answersFirst = viewModel.IsCreating.Where(creating => creating).Subscribe(_ =>
+            {
+                answered.Wait();
+                disk!.Join();
+            });
             HeadlessTestHelpers.Click(shown.CreateButton);
             Assert.That(await shown.Closed.WaitAsync(s_answerTimeout), Is.EqualTo(FAContentDialogResult.Primary));
             await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.Project.CurrentProject.Value is not null);
