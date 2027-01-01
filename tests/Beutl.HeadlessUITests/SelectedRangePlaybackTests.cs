@@ -130,9 +130,12 @@ public sealed class SelectedRangePlaybackTests
         EditViewModel editor = await OpenEditor(19);
         using var ui = new PlaybackWindow(editor);
         ui.Select(2, 11);
-        editor.GetRequiredService<IEditorClock>().Seek(Time(0));
+        IEditorClock clock = editor.GetRequiredService<IEditorClock>();
+        clock.Seek(Time(0));
         editor.Player.IsLoopEnabled.Value = true;
 
+        var shown = new List<int>();
+        using IDisposable subscription = clock.CurrentTime.Skip(1).Subscribe(time => shown.Add(Frame(time)));
         try
         {
             editor.Player.Play();
@@ -153,6 +156,15 @@ public sealed class SelectedRangePlaybackTests
                     && state.Range == nextRange
                     && state.AudioPassPosition == nextPassPosition,
                 s_timeout, message: "The changed range was not queued at the next wrap.", pump: false);
+            int shownCountAtPass = shown.Count;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => shown.Count > shownCountAtPass
+                    && shown.Skip(shownCountAtPass).All(frame =>
+                        frame >= nextRange.StartFrame && frame < nextRange.EndFrame)
+                    && shown.Skip(shownCountAtPass).Any(frame => clear
+                        ? frame < initialPass.Range.StartFrame || frame >= initialPass.Range.EndFrame
+                        : frame >= nextRange.StartFrame && frame < nextRange.EndFrame),
+                s_timeout, message: "The preview did not advance within the changed range.", pump: false);
             Assert.That(editor.Player.IsPlaying.Value, Is.True);
         }
         finally
@@ -166,10 +178,13 @@ public sealed class SelectedRangePlaybackTests
     {
         EditViewModel editor = await OpenEditor(15);
         using var ui = new PlaybackWindow(editor);
-        editor.GetRequiredService<IEditorClock>().Seek(Time(2));
+        IEditorClock clock = editor.GetRequiredService<IEditorClock>();
+        clock.Seek(Time(2));
         editor.Player.IsLoopEnabled.Value = true;
 
+        var shown = new List<int>();
         var playing = new List<bool>();
+        using IDisposable subscription = clock.CurrentTime.Skip(1).Subscribe(time => shown.Add(Frame(time)));
         using IDisposable playingSubscription = editor.Player.IsPlaying.Skip(1).Subscribe(playing.Add);
         try
         {
@@ -189,6 +204,11 @@ public sealed class SelectedRangePlaybackTests
                     && state.Range == new PlaybackRange(4, 8)
                     && state.AudioPassPosition == nextPassPosition,
                 s_timeout, message: "The selected range was not queued at the next rewind.", pump: false);
+            int shownCountAtPass = shown.Count;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => shown.Count >= shownCountAtPass + 4
+                    && shown.Skip(shownCountAtPass).All(frame => frame is >= 4 and < 8),
+                s_timeout, message: "The preview did not advance within the selected range.", pump: false);
             Assert.That(playing, Is.EqualTo(new[] { true }));
         }
         finally
