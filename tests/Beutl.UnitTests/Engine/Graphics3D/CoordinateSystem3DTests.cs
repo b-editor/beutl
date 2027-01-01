@@ -34,6 +34,17 @@ public class CoordinateSystem3DTests
     }
 
     [Test]
+    public void ACameraThatLeansToTheRight_ShowsItsRightSideUp()
+    {
+        var camera = (Camera3D.Resource)new PerspectiveCamera { Roll = { Value = 90 } }.ToResource(CompositionContext.Default);
+
+        Vector2 screen = Project(camera, new Vector3(100, 0, 0), 1920, 1080);
+
+        Assert.That(screen.X, Is.EqualTo(960).Within(0.01f));
+        Assert.That(screen.Y, Is.EqualTo(440).Within(0.01f));
+    }
+
+    [Test]
     public void DefaultCamera_SeesFartherPointsWithPositiveZ()
     {
         var camera = (Camera3D.Resource)new PerspectiveCamera().ToResource(CompositionContext.Default);

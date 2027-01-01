@@ -1763,6 +1763,9 @@
   <data name="Camera3D_Up" xml:space="preserve">
     <value>向上</value>
   </data>
+  <data name="Camera3D_Roll" xml:space="preserve">
+    <value>倾斜</value>
+  </data>
   <data name="ConicGradientBrush" xml:space="preserve">
     <value>锥形渐变</value>
   </data>
@@ -2515,6 +2518,12 @@
   </data>
   <data name="Direction" xml:space="preserve">
     <value>方向</value>
+  </data>
+  <data name="Direction_Horizontal" xml:space="preserve">
+    <value>水平角度</value>
+  </data>
+  <data name="Direction_Vertical" xml:space="preserve">
+    <value>垂直角度</value>
   </data>
   <data name="Drawable" xml:space="preserve">
     <value>可绘制对象</value>

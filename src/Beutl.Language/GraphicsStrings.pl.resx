@@ -1763,6 +1763,9 @@
   <data name="Camera3D_Up" xml:space="preserve">
     <value>Góra</value>
   </data>
+  <data name="Camera3D_Roll" xml:space="preserve">
+    <value>Przechył</value>
+  </data>
   <data name="ConicGradientBrush" xml:space="preserve">
     <value>Gradient stożkowy</value>
   </data>
@@ -2515,6 +2518,12 @@
   </data>
   <data name="Direction" xml:space="preserve">
     <value>Kierunek</value>
+  </data>
+  <data name="Direction_Horizontal" xml:space="preserve">
+    <value>Kąt w poziomie</value>
+  </data>
+  <data name="Direction_Vertical" xml:space="preserve">
+    <value>Kąt w pionie</value>
   </data>
   <data name="Drawable" xml:space="preserve">
     <value>Obiekt rysowalny</value>

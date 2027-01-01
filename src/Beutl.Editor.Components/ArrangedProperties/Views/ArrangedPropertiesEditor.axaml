@@ -1,0 +1,19 @@
+﻿<UserControl x:Class="Beutl.Editor.Components.ArrangedProperties.Views.ArrangedPropertiesEditor"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:vm="using:Beutl.Editor.Components.ArrangedProperties.ViewModels"
+             x:CompileBindings="True"
+             x:DataType="vm:ArrangedPropertiesViewModel">
+    <StackPanel x:Name="rows">
+        <ItemsControl x:Name="properties" ItemsSource="{Binding Rows}" />
+        <StackPanel x:Name="detailRows" IsVisible="{Binding HasDetails.Value}">
+            <ToggleButton x:Name="detailsToggle"
+                          Margin="8,4"
+                          Content="{x:Static lang:Strings.Details}"
+                          IsChecked="{Binding IsExpanded.Value}"
+                          Theme="{DynamicResource PropertyEditorMiniExpanderToggleButton}" />
+            <ItemsControl x:Name="details" ItemsSource="{Binding Details}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

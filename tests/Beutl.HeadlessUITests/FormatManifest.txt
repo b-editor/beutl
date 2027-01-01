@@ -786,10 +786,10 @@ Beutl.Utilities
   abstract
 [Beutl.Engine]Beutl.Graphics3D.Camera:OrthographicCamera
   unsealed
-  keys: Animations, Expressions, FarPlane, Id, IsEnabled, Name, NearPlane, Position, Target, Up, Width
+  keys: Animations, Expressions, FarPlane, Id, IsEnabled, Name, NearPlane, Position, Roll, Target, Up, Width
 [Beutl.Engine]Beutl.Graphics3D.Camera:PerspectiveCamera
   unsealed
-  keys: Animations, BlurRadius, BokehHighlight, BokehQuality, BokehRotation, BokehShape, BokehSides, DepthOfField, Expressions, FarPlane, FieldOfView, FocusDistance, FocusMode, FocusRange, Id, IsEnabled, Name, NearPlane, Position, Target, Up
+  keys: Animations, BlurRadius, BokehHighlight, BokehQuality, BokehRotation, BokehShape, BokehSides, DepthOfField, Expressions, FarPlane, FieldOfView, FocusDistance, FocusMode, FocusRange, Id, IsEnabled, Name, NearPlane, Position, Roll, Target, Up
 [Beutl.Engine]Beutl.Graphics3D.Lighting:DirectionalLight3D
   unsealed
   keys: Animations, CastsShadow, Color, Direction, Expressions, Id, Intensity, IsEnabled, Name, ShadowBias, ShadowDistance, ShadowMapSize, ShadowNormalBias, ShadowSoftness, ShadowStrength

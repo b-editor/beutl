@@ -76,11 +76,11 @@ public sealed partial class ElementPanelTests
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new PointLight3D());
         var light = (PointLight3D)panel.Object;
-        Assert.That(panel.FieldNames(0), Has.Member(GraphicsStrings.Light3D_CastsShadow).And.No.Member(GraphicsStrings.Light3D_ShadowStrength));
+        Assert.That(ShownFields(panel), Has.Member(GraphicsStrings.Light3D_CastsShadow).And.No.Member(GraphicsStrings.Light3D_ShadowStrength));
 
         light.CastsShadow.Value = true;
         HeadlessTestHelpers.Render(3);
-        Assert.That(panel.FieldNames(0), Has.Member(GraphicsStrings.Light3D_ShadowStrength));
+        Assert.That(ShownFields(panel), Has.Member(GraphicsStrings.Light3D_ShadowStrength));
     }
 
     [AvaloniaTest]

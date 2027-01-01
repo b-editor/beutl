@@ -1763,6 +1763,9 @@
   <data name="Camera3D_Up" xml:space="preserve">
     <value>위</value>
   </data>
+  <data name="Camera3D_Roll" xml:space="preserve">
+    <value>기울기</value>
+  </data>
   <data name="ConicGradientBrush" xml:space="preserve">
     <value>원뿔형 그라데이션</value>
   </data>
@@ -2515,6 +2518,12 @@
   </data>
   <data name="Direction" xml:space="preserve">
     <value>방향</value>
+  </data>
+  <data name="Direction_Horizontal" xml:space="preserve">
+    <value>좌우 각도</value>
+  </data>
+  <data name="Direction_Vertical" xml:space="preserve">
+    <value>상하 각도</value>
   </data>
   <data name="Drawable" xml:space="preserve">
     <value>드로어블</value>
