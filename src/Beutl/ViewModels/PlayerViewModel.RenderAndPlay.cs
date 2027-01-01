@@ -161,10 +161,11 @@ public partial class PlayerViewModel
         FrameCacheManager cache = rendering.Cache;
         // Frames of other places go first when something needs room, and then those at the end of the range.
         cache.Refresh(start, end);
-        rendering.Missing = cache.CountMissing(start, end);
         // Frames that were ready can go meanwhile, such as those of a clip whose proxy is there now.
-        for (int pass = 0; pass < MaxRenderingPasses && cache.CountMissing(start, end) > 0; pass++)
+        for (int pass = 0; pass < MaxRenderingPasses; pass++)
         {
+            rendering.Missing = cache.CountMissing(start, end);
+            if (rendering.Missing == 0) return;
             rendering.Next = start;
             await RenderMissingFramesOnceAsync(rendering, rate);
             if (rendering.IsFull || rendering.State != RangeRenderingState.Running) return;
@@ -219,8 +220,8 @@ public partial class PlayerViewModel
             }
 
             frameBytes = Math.Max(frameBytes, bytes);
-            // Counted again, as frames at the end of the range can have gone for this one.
-            rendering.Missing = cache.CountMissing(start, end);
+            // Progress between passes is approximate. The next pass also counts any evictions.
+            if (rendering.Missing > 0) rendering.Missing--;
             rendering.Drawn++;
             if (sinceUpdate.Elapsed >= s_renderedBlocksInterval)
             {
@@ -293,6 +294,7 @@ public partial class PlayerViewModel
     private void ShowMemoryLimit(RangeRendering rendering, MediaTime limit)
     {
         int total = rendering.Range.EndFrame - rendering.Range.StartFrame;
+        rendering.Missing = rendering.Cache.CountMissing(rendering.Range.StartFrame, rendering.Range.EndFrame);
         Rendering.Value = new RenderingStatus(total - rendering.Missing, total, null, limit);
         _memoryLimitStatus = DispatcherTimer.RunOnce(ClearRenderingStatus, s_memoryLimitStatusTime);
     }

@@ -81,7 +81,7 @@ public sealed class FrameCacheBudget : IDisposable
     {
         lock (_lock)
         {
-            return manager.CalculateByteCount(start, frame) + bytes <= _limit;
+            return manager.TotalByteCount + bytes <= _limit || manager.CalculateByteCount(start, frame) + bytes <= _limit;
         }
     }
 

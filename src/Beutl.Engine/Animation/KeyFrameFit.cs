@@ -40,7 +40,7 @@ internal static class KeyFrameFit
     // another movement follows.
     public static List<Key> Fit(
         IReadOnlyList<Curve> curves, IReadOnlyCollection<int>? keptFrames = null, IReadOnlyList<Easing>? easings = null,
-        bool isLastShown = false)
+        bool isLastShown = false, bool allowHold = true)
     {
         int last = curves[0].Samples.Length / 2;
         var joints = new SortedSet<int>(keptFrames?.Where(frame => frame > 0 && frame < last) ?? []);
@@ -62,7 +62,7 @@ internal static class KeyFrameFit
             }
         }
 
-        var segments = new Segments(curves, easings ?? []);
+        var segments = new Segments(curves, easings ?? [], allowHold);
         var keys = new List<Key> { new(0, new SplineEasing()) };
         int[] between = [.. frames];
         int next = 0;
@@ -234,7 +234,7 @@ internal static class KeyFrameFit
 
     // The ways from one frame to another. Between two keyframes all numbers go the same share of their way at a time, so
     // one curve, that of the share, stands for them.
-    private sealed class Segments(IReadOnlyList<Curve> curves, IReadOnlyList<Easing> easings)
+    private sealed class Segments(IReadOnlyList<Curve> curves, IReadOnlyList<Easing> easings, bool allowHold = true)
     {
         // An easing that is one of those given matches far closer than one that happens to come near.
         private const double SameEasing = 0.1;
@@ -260,6 +260,7 @@ internal static class KeyFrameFit
             if (to - from == 1)
             {
                 var straight = new SplineEasing();
+                if (!allowHold) return straight;
                 var hold = new HoldEasing();
                 return MeasureHalves(from, to, hold) < MeasureHalves(from, to, straight) ? hold : straight;
             }
@@ -269,8 +270,11 @@ internal static class KeyFrameFit
             double off = Measure(from, to, spline);
             if (off <= 1) return spline;
 
-            var step = new HoldEasing();
-            if (Measure(from, to, step) <= 1) return step;
+            if (allowHold)
+            {
+                var step = new HoldEasing();
+                if (Measure(from, to, step) <= 1) return step;
+            }
 
             // Numbers that do not go the same share of their way together are off whatever the easing is.
             if (off > WorthRefining || MeasureApart(from, to, shares) > 1) return null;

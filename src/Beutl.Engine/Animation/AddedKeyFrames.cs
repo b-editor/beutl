@@ -28,15 +28,30 @@ internal sealed class AddedKeyFrames
     {
         (IKeyFrame? previous, IKeyFrame? next) = animation.GetPreviousAndNextKeyFrame(keyTime);
         Easing? easing = next?.Easing.Value;
+        int count = animation.KeyFrames.Count;
         if (insert() is not { } keyFrame)
             return null;
 
-        // Only splitting an easing in two splines gives the keyframe after another one.
-        bool split = previous is not null && next is not null && !ReferenceEquals(next.Easing.Value, easing);
-        _entries.Add(new Entry(
-            animation, keyFrame, keyFrame.Value, easing,
-            split ? new Part(animation, previous!, keyFrame) : null,
-            split ? new Part(animation, keyFrame, next!) : null));
+        // A fitted movement can need further keys between the same neighbours. Its handles are
+        // already bounded by KeyFrameFit, so only a two-way split needs fitting on subsequent edits.
+        var entry = new Entry(animation, keyFrame, keyFrame.Value);
+        if (previous != null && next != null && !ReferenceEquals(next.Easing.Value, easing))
+        {
+            entry.Next = next;
+            entry.Original = easing;
+            entry.Replacement = next.Easing.Value;
+            if (animation.KeyFrames.Count > count + 1)
+            {
+                entry.Further = [.. animation.KeyFrames.Skip(animation.KeyFrames.IndexOf(previous) + 1)
+                    .TakeWhile(key => key != next).Where(key => key != keyFrame)];
+            }
+            else if (keyFrame.Easing.Value is SplineEasing && next.Easing.Value is SplineEasing)
+            {
+                entry.Before = new Part(animation, previous, keyFrame);
+                entry.After = new Part(animation, keyFrame, next);
+            }
+        }
+        _entries.Add(entry);
         return keyFrame;
     }
 
@@ -86,8 +101,9 @@ internal sealed class AddedKeyFrames
             Entry entry = _entries[i];
             if (!entry.IsUnchanged || !entry.Animation.KeyFrames.Contains(entry.KeyFrame)) continue;
 
-            if (entry.After is { IsInPlace: true } after)
-                after.End.Easing.Value = entry.Easing!;
+            if (entry.Next is { } next && (entry.After?.IsInPlace ?? ReferenceEquals(next.Easing.Value, entry.Replacement)))
+                next.Easing.Value = entry.Original!;
+            foreach (IKeyFrame key in entry.Further) entry.Animation.KeyFrames.Remove(key);
             entry.Animation.KeyFrames.Remove(entry.KeyFrame);
             _entries.RemoveAt(i);
         }
@@ -142,11 +158,15 @@ internal sealed class AddedKeyFrames
         }
     }
 
-    // Value is what the animation made at the keyframe before, Easing what the keyframe after it had, and Before and After
-    // the two parts that splitting a spline left.
-    private sealed record Entry(
-        IKeyFrameAnimation Animation, IKeyFrame KeyFrame, object? Value, Easing? Easing, Part? Before, Part? After)
+    // One insertion and what it changed between its two neighbours.
+    private sealed record Entry(IKeyFrameAnimation Animation, IKeyFrame KeyFrame, object? Value)
     {
+        public IKeyFrame? Next { get; set; }
+        public Easing? Original { get; set; }
+        public Easing? Replacement { get; set; }
+        public IKeyFrame[] Further { get; set; } = [];
+        public Part? Before { get; set; }
+        public Part? After { get; set; }
         public bool IsUnchanged => Equals(KeyFrame.Value, Value);
     }
 

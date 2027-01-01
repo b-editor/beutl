@@ -202,7 +202,7 @@ internal static class AnimationOperations
 
         Scene? scene = FindScene(animation, fallbackOwner, fallbackScene);
         return animation.KeyFrames.FindKeyFrameOnFrame(keyTime, scene.GetFrameRate()) == null
-            ? KeyFrameInsertion.Insert(animation, easing, keyTime)
+            ? KeyFrameInsertion.Insert(animation, easing, keyTime, scene.GetFrameRate())
             : null;
     }
 

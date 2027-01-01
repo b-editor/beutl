@@ -418,7 +418,36 @@ public partial class EditViewModel
     {
         followerRanges = WithTransitions(
             _propertyReferences.GetAffectedElements(list).Select(element => element.Range));
-        return [.. WithTransitions(list.SelectMany(GetAffectedTimeRangesFromOperation)).Union(followerRanges)];
+        return [.. WithTransitions(GetEditedRanges(list)).Union(followerRanges)];
+    }
+
+    private IEnumerable<TimeRange> GetEditedRanges(IList<ChangeOperation> operations)
+    {
+        // A single edit can change both edges, more than once. Reconstruct the original range
+        // from the last state backwards, keeping the final range for the new picture.
+        var original = new Dictionary<Element, TimeRange>();
+        for (int i = operations.Count - 1; i >= 0; i--)
+        {
+            ChangeOperation operation = operations[i];
+            if (operation is IUpdatePropertyValueOperation { Object: Element element, OldValue: MediaTime time } update)
+            {
+                TimeRange range = original.GetValueOrDefault(element, element.Range);
+                switch (PropertyPathHelper.GetPropertyNameFromPath(update.PropertyPath))
+                {
+                    case nameof(Element.Start):
+                        original[element] = range.WithStart(time);
+                        break;
+                    case nameof(Element.Length):
+                        original[element] = range.WithDuration(time);
+                        break;
+                }
+            }
+
+            foreach (TimeRange affected in GetAffectedTimeRangesFromOperation(operation))
+                yield return affected;
+        }
+
+        foreach (TimeRange range in original.Values) yield return range;
     }
 
     private List<TimeRange> WithTransitions(IEnumerable<TimeRange> source)
@@ -476,6 +505,15 @@ public partial class EditViewModel
             {
                 yield return item!.Range;
             }
+
+            yield break;
+        }
+
+        // Editing a control point, a spring parameter or a node member leaves its property in place.
+        if (ChangeOperationTargets.Find(operation).Target is CoreObject target)
+        {
+            if (FindElementFromObject(target) is { } owner) yield return owner.Range;
+            else if (FindSceneInputFromObject(target) is not null) yield return InputRange();
         }
     }
 
@@ -524,22 +562,6 @@ public partial class EditViewModel
 
         if (obj is Element element)
         {
-            string propertyName = PropertyPathHelper.GetPropertyNameFromPath(propertyPath);
-            if (propertyName == nameof(Element.Start) || propertyName == nameof(Element.Length))
-            {
-                TimeRange currentRange = element.Range;
-
-                if (updateOp.OldValue is MediaTime oldTime)
-                {
-                    TimeRange oldRange = propertyName == nameof(Element.Start)
-                        ? currentRange.WithStart(oldTime)
-                        : currentRange.WithDuration(oldTime);
-                    return currentRange.Union(oldRange);
-                }
-
-                return currentRange;
-            }
-
             return element.Range;
         }
 
