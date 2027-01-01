@@ -199,7 +199,7 @@ public sealed class FadeNode : AudioNode
     // A drain context is built in clip-local time without a terminal (see ClipNode.Flush), so while draining
     // the end latched from the last live chunk is the one in this node's timeline.
     private MediaTime ResolveClipEnd(AudioProcessContext context, bool draining)
-        => context.ProcessEndTime ?? (draining && _lastClipEnd is { } latched ? latched : ClipDuration);
+        => context.ClipEndTime ?? context.ProcessEndTime ?? (draining && _lastClipEnd is { } latched ? latched : ClipDuration);
 
     private static long ToEndSampleSaturating(MediaTime time, int sampleRate)
     {

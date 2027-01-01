@@ -88,7 +88,8 @@ public sealed partial class SoundGroup : Sound, IFlowInputOperator, INestedInput
             context.Connect(shiftNode, tapNode);
             context.Connect(tapNode, mixerNode);
             // Let the mixer skip a child's already-recovered tail.
-            mixerNode.SetBranchEndTime(tapNode, original.TimeRange.Value.End - TimeRange.Value.Start);
+            mixerNode.SetBranchEndTime(tapNode,
+                original.TimeRange.Value.End + context.GetMargins(original.TimeRange.Value).After - TimeRange.Value.Start);
         }
 
         ComposeOutputStages(context, mixerNode, context.ChannelLayout);

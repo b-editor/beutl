@@ -77,7 +77,8 @@ internal sealed class AudioSourceStream(int sampleRate, int channels, Func<Media
             AudioProcessContext.GetDurationForSampleCount(requestedFrames, sampleRate));
         var subContext = new AudioProcessContext(range, sampleRate, context.AnimationSampler, context.OriginalTimeRange)
         {
-            ProcessEndTime = context.ProcessEndTime is { } processEnd ? mapTime(processEnd) : null
+            ProcessEndTime = context.ProcessEndTime is { } processEnd ? mapTime(processEnd) : null,
+            ClipEndTime = context.ClipEndTime is { } clipEnd ? mapTime(clipEnd) : null
         };
         // This reader consumes the pooled input fully; ownership does not escape it.
         using AudioBuffer result = draining ? input.Flush(subContext) : input.Process(subContext);

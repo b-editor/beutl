@@ -1,20 +1,25 @@
 ﻿using System.Collections.Immutable;
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using Beutl.Audio;
 using Beutl.Audio.Composing;
+using Beutl.Audio.Graph;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Language;
 using Beutl.Media;
 
 namespace Beutl.Graphics.AudioVisualizers;
 
-public abstract partial class AudioVisualizerDrawable : Drawable
+public abstract partial class AudioVisualizerDrawable : Drawable, IUncutEndInput
 {
     public AudioVisualizerDrawable()
     {
         ScanProperties<AudioVisualizerDrawable>();
+        HideProperty(ContinuedDuration);
+        HideProperty(UncutDuration);
         Fill.Value = new SolidColorBrush(Colors.White);
     }
 
@@ -37,6 +42,21 @@ public abstract partial class AudioVisualizerDrawable : Drawable
     [Display(Name = nameof(GraphicsStrings.AudioVisualizer_Gain), ResourceType = typeof(GraphicsStrings))]
     [Range(0.01f, 1000f)]
     public IExpressionProperty<float> Gain { get; } = Property.CreateAnimatable(1f);
+
+    // How much of the sound was drawn before the start of this piece of a split element.
+    [Browsable(false)]
+    [SettingKind(SettingKind.Content)]
+    public IProperty<MediaTime> ContinuedDuration { get; } = Property.CreateValue<MediaTime>();
+
+    // Time from the start of this piece to the end of the element before it was split.
+    [Browsable(false)]
+    [SettingKind(SettingKind.Content)]
+    public IProperty<MediaTime> UncutDuration { get; } = Property.CreateValue<MediaTime>();
+
+    internal override bool SavesProperty(IProperty property)
+        => (!ReferenceEquals(property, ContinuedDuration) || ContinuedDuration.Value != MediaTime.Zero)
+            && (!ReferenceEquals(property, UncutDuration) || UncutDuration.Value != MediaTime.Zero)
+            && base.SavesProperty(property);
 
     public abstract partial class Resource
     {
@@ -63,6 +83,9 @@ public abstract partial class AudioVisualizerDrawable : Drawable
 
         // The clock time the sound was read on, so the window and hold follow a source that came from a placement.
         internal MediaTime SampleClockTime { get; private set; }
+
+        // What a piece of a split element draws of the sound around it, as the uncut element did.
+        internal ClipMargins? Margins { get; private set; }
 
         /// <summary>
         /// Gets the number of valid samples in the cache. Zero means there is nothing to draw.
@@ -136,6 +159,14 @@ public abstract partial class AudioVisualizerDrawable : Drawable
             }
 
             _composer ??= new Composer { SampleRate = DefaultComposerSampleRate };
+            ClipMargins? margins = ClipMargins.Create(obj.TimeRange.Value, ContinuedDuration, UncutDuration);
+            // A sound with another range of its own was not cut with this element.
+            if (margins is { } found && _source.RequireOriginal().TimeRange.Value != found.Clip) margins = null;
+            if (Margins != margins)
+            {
+                Margins = margins;
+                _cachedSourceVersion = -1;
+            }
             (MediaTime start, MediaTime duration) = ComputeSampleWindow(SampleClockTime);
             EnsureSamplesComposed(start, duration);
         }
@@ -195,6 +226,7 @@ public abstract partial class AudioVisualizerDrawable : Drawable
         private int ComposeMonoInto(Composer composer, TimeRange range, ref float[] destination, ref int sampleRate)
         {
             Sound sound = _source!.RequireOriginal();
+            composer.Margins = Margins;
 
             if (!ReferenceEquals(_frameObjectsSource, _source))
             {

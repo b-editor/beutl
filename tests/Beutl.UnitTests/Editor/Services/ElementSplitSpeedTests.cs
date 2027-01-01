@@ -4376,7 +4376,12 @@ public sealed class ElementSplitSpeedTests
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
         var visualizer = SingleResource<AudioVisualizerDrawable.Resource>(
             compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single());
-        // CachedSampleSpan is protected, so read the array behind it.
+        return CachedSamples(visualizer);
+    }
+
+    // CachedSampleSpan is protected, so read the array behind it.
+    private static float[] CachedSamples(AudioVisualizerDrawable.Resource visualizer)
+    {
         var cache = (float[])typeof(AudioVisualizerDrawable.Resource)
             .GetField("_cachedSamples", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
             .GetValue(visualizer)!;
@@ -4397,12 +4402,12 @@ public sealed class ElementSplitSpeedTests
     }
 
     // Cuts an element that starts at 5 s and expects its visualizer to compose at each later time what it composed uncut.
-    // Each time, counted from the element's start, is late enough that the visualizer's whole window is after the cut.
+    // The times count from the element's start. Around the cut, the visualizer's window reaches over it.
     private void AssertSplitKeepsTheSamples(EngineObject[] objects, double[] times, double cutAt = 1, double length = 4)
     {
         if (_harness.Scene.FindHierarchicalParent<Project>() == null) PutSceneInAProject();
         Element element = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(length), objects);
-        MediaTime[] at = [.. times.Select(time => element.Start.Value + MediaTime.FromSeconds(time))];
+        MediaTime[] at = [.. times.Concat([cutAt - 0.02, cutAt, cutAt + 0.02]).Select(time => element.Start.Value + MediaTime.FromSeconds(time))];
         float[][] uncut = [.. at.Select(ComposedSamples)];
 
         _service.Split(_harness.Scene, [element], element.Start.Value + MediaTime.FromSeconds(cutAt));
@@ -4413,7 +4418,7 @@ public sealed class ElementSplitSpeedTests
     [TestCase(typeof(AudioWaveformDrawable), 4, new[] { 1.2, 2.0, 3.0 })]
     [TestCase(typeof(AudioSpectrumDrawable), 4, new[] { 1.2, 2.0, 3.0 })]
     // The spectrogram reaches back four seconds.
-    [TestCase(typeof(AudioSpectrogramDrawable), 8, new[] { 5.1, 6.0, 7.0 })]
+    [TestCase(typeof(AudioSpectrogramDrawable), 8, new[] { 2.0, 5.1, 7.0 })]
     public void Split_AudioVisualizer_ComposesTheSamplesItComposedUncut(Type type, double length, double[] times)
         => WithRampSound(source =>
         {
@@ -4451,25 +4456,26 @@ public sealed class ElementSplitSpeedTests
 
     [Test]
     public void Split_VisualizerOfASceneSound_ContinuesAtTheCut()
-        => WithRampSound(source =>
-        {
-            var inner = new Scene(100, 100, "inner")
-            {
-                Uri = new Uri(Path.Combine(_harness.BasePath, "inner.scene")),
-                Duration = { Value = MediaTime.FromSeconds(12) },
-            };
-            var element = new Element
-            {
-                Length = { Value = MediaTime.FromSeconds(12) },
-                Uri = new Uri(Path.Combine(_harness.BasePath, $"{Guid.NewGuid():N}.inner.belm")),
-            };
-            element.AddObject(RampSound(source));
-            inner.Children.Add(element);
-            var sound = new SceneSound { Speed = { Value = 200f } };
-            sound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+        => WithRampSound(source => AssertSplitKeepsTheSamples([Waveform(CreateSceneSound(source))], [1.2, 2, 3]));
 
-            AssertSplitKeepsTheSamples([Waveform(sound)], [1.2, 2, 3]);
-        });
+    private SceneSound CreateSceneSound(SoundSource source)
+    {
+        var inner = new Scene(100, 100, "inner")
+        {
+            Uri = new Uri(Path.Combine(_harness.BasePath, "inner.scene")),
+            Duration = { Value = MediaTime.FromSeconds(12) },
+        };
+        var element = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(12) },
+            Uri = new Uri(Path.Combine(_harness.BasePath, $"{Guid.NewGuid():N}.inner.belm")),
+        };
+        element.AddObject(RampSound(source));
+        inner.Children.Add(element);
+        var sound = new SceneSound { Speed = { Value = 200f } };
+        sound.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+        return sound;
+    }
 
     [Test]
     public void Split_VisualizerSoundSplitAgain_ContinuesAtBothCutsThroughUndoAndRedo()
@@ -4614,6 +4620,217 @@ public sealed class ElementSplitSpeedTests
                 Assert.That(element.Range,
                     Is.EqualTo(new TimeRange(MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(20))));
                 Assert.That(sound.OffsetPosition.Value, Is.EqualTo(MediaTime.Zero));
+            });
+        });
+
+    // A piece draws the sound on both sides of a cut, which its window reaches, as the uncut element does (#6448). The reach of the
+    // spectrogram, the peaks that the spectrum holds, and the sound ahead that the waveform shows all cross the cut.
+    [TestCase("waveform", "sound", "")]
+    [TestCase("spectrogram", "sound", "")]
+    [TestCase("spectrum", "sound that gets quiet at the cut", "")]
+    [TestCase("waveform", "speed keys", "")]
+    [TestCase("waveform", "group", "")]
+    [TestCase("waveform", "scene", "")]
+    [TestCase("waveform", "reference", "")]
+    [TestCase("waveform", "sound", "slow")]
+    [TestCase("waveform", "sound", "reverse")]
+    [TestCase("waveform", "sound", "frame rate")]
+    [TestCase("waveform", "sound", "another element's")]
+    public void Split_AudioVisualizer_ShowsEachFrameAsUncut(string kind, string soundKind, string controllerKind)
+        => WithRampSound(source =>
+        {
+            PutSceneInAProject();
+            var visualizer = kind switch
+            {
+                "waveform" => (AudioVisualizerDrawable)new AudioWaveformDrawable(),
+                "spectrum" => new AudioSpectrumDrawable(),
+                _ => new AudioSpectrogramDrawable { WindowSeconds = { Value = 1 } },
+            };
+            Sound sound = CreateSound();
+            List<EngineObject> objects = [visualizer];
+            if (soundKind == "reference")
+            {
+                visualizer.Source.Expression = new ReferenceExpression<Sound?>(sound.Id.Value);
+                objects.Add(sound);
+            }
+            else visualizer.Source.Value = sound;
+            MediaTime start = MediaTime.FromSeconds(5);
+            MediaTime length = MediaTime.FromSeconds(3);
+            if (controllerKind == "another element's")
+            {
+                AddElement(start, length, new PortalObject { Count = { Value = 1 } }, new DrawableTimeController { Speed = { Value = 50 } });
+                _harness.AddElement(start, length, zIndex: 1).AddObject(visualizer);
+            }
+            else
+            {
+                if (controllerKind != "") objects.Add(CreateController());
+                AddElement(start, length, [.. objects]);
+            }
+
+            var rate = new Rational(30);
+            MediaTime[] times = [.. FramesFrom(start, 0, 90, rate).Where((_, i) => i % 7 == 0 || Math.Abs(i - 30) < 4 || Math.Abs(i - 60) < 4)];
+            _harness.History.Commit("Setup");
+            float[][] uncut = Shown();
+            Cut(30);
+            float[][] once = Shown();
+            Cut(60);
+            float[][] twice = Shown();
+            _harness.History.Undo();
+            float[][] undone = Shown();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(uncut.Count(static frame => frame.Any(static value => value > 0)), Is.GreaterThan(times.Length * 0.9));
+                AssertSame(once, "after a cut");
+                AssertSame(twice, "after two cuts");
+                AssertSame(undone, "after an undo");
+            });
+
+            void Cut(int frame)
+            {
+                MediaTime at = start + MediaTime.FromFrames(frame, rate);
+                _service.Split(_harness.Scene, [.. _harness.Scene.Children.Where(
+                    item => item.Range.Contains(at) && item.Objects.Any(static obj => obj is AudioVisualizerDrawable))], at);
+            }
+
+            void AssertSame(float[][] shown, string when)
+            {
+                for (int i = 0; i < times.Length; i++)
+                    Assert.That(shown[i], Is.EqualTo(uncut[i]).Within(1e-5f), $"Frame {(times[i] - start).ToFrame(rate, MidpointRounding.AwayFromZero)} {when}.");
+            }
+
+            float[][] Shown()
+            {
+                using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+                return [.. times.Select(time =>
+                {
+                    var shown = compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().SelectMany(Descendants)
+                        .OfType<AudioVisualizerDrawable.Resource>().Single();
+                    return shown is AudioSpectrumDrawable.Resource bars ? bars.Bars.ToArray() : CachedSamples(shown);
+                })];
+            }
+
+            Sound CreateSound()
+            {
+                SourceSound made = RampSound(source);
+                switch (soundKind)
+                {
+                    case "sound that gets quiet at the cut":
+                        made.Gain.SetKeyFrameAnimation(new KeyFrameAnimation<float>
+                        {
+                            KeyFrames =
+                            {
+                                new KeyFrame<float> { Value = { Value = 100 } },
+                                new KeyFrame<float>
+                                {
+                                    KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 1 }, Easing = { Value = new HoldEasing() },
+                                },
+                            },
+                        });
+                        break;
+                    case "speed keys":
+                        made.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: false));
+                        break;
+                    case "group":
+                        return new SoundGroup { Children = { RampSound(source, 200), new SoundGroup { Children = { RampSound(source, 50) } } } };
+                    case "scene":
+                        return CreateSceneSound(source);
+                }
+                return made;
+            }
+
+            DrawableTimeController CreateController()
+            {
+                var made = new DrawableTimeController();
+                switch (controllerKind)
+                {
+                    case "slow": made.Speed.Value = 50; break;
+                    case "reverse": made.Reverse.Value = true; break;
+                    case "frame rate": made.FrameRate.Value = 4; break;
+                }
+                return made;
+            }
+        });
+
+    // A source has no sound before its beginning, which a piece that was slipped can ask for. The rest of the window is drawn.
+    [Test]
+    public void Split_VisualizerWhoseSoundThenStartsAtTheCut_DrawsItFromThere()
+        => WithRampSound(source =>
+        {
+            PutSceneInAProject();
+            Element element = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4),
+                new AudioSpectrogramDrawable { WindowSeconds = { Value = 1 }, Source = { Value = RampSound(source) } });
+            _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(6));
+            BackObject<AudioSpectrogramDrawable>(Back()).Source.Value!.OffsetPosition.Value = MediaTime.Zero;
+
+            float[] samples = ComposedSamples(MediaTime.FromSeconds(6.25));
+            Assert.Multiple(() =>
+            {
+                Assert.That(samples[..(samples.Length * 3 / 4 - 1)], Is.All.Zero);
+                Assert.That(samples[(samples.Length * 3 / 4 + 1)..], Is.All.GreaterThan(0f));
+            });
+        });
+
+    // Only a cut goes on with the sound before it. An element whose start was trimmed still begins with silence (#6448).
+    [Test]
+    public void TrimmedVisualizer_BeginsWithSilence()
+        => WithRampSound(source =>
+        {
+            PutSceneInAProject();
+            Element element = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4), Waveform(RampSound(source)));
+            new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders).Resize(_harness.Scene,
+                [new ElementResizeRequest(element, MediaTime.FromSeconds(6), MediaTime.FromSeconds(3), 0)]);
+
+            float[] samples = ComposedSamples(MediaTime.FromSeconds(6));
+            Assert.Multiple(() =>
+            {
+                Assert.That(samples[..(samples.Length / 2 - 1)], Is.All.Zero);
+                Assert.That(samples[(samples.Length / 2 + 1)..], Is.All.GreaterThan(0f));
+            });
+        });
+
+    // A roll of the cut keeps what each side draws, under a time controller too.
+    [TestCase(false, 9)]
+    [TestCase(false, -9)]
+    [TestCase(true, 9)]
+    [TestCase(true, -9)]
+    public void RollOfACut_BetweenVisualizers_KeepsEachFrame(bool slow, int frames)
+        => WithRampSound(source =>
+        {
+            PutSceneInAProject();
+            EngineObject[] objects = [Waveform(RampSound(source))];
+            if (slow) objects = [.. objects, new DrawableTimeController { Speed = { Value = 50 } }];
+            Element front = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4), objects);
+            var rate = new Rational(30);
+            MediaTime[] times = FramesFrom(MediaTime.FromSeconds(6), frames - 3, frames + 4, rate);
+            float[][] uncut = [.. times.Select(ComposedSamples)];
+            _service.Split(_harness.Scene, [front], MediaTime.FromSeconds(6));
+
+            new ElementResizeService(_harness.History, new Beutl.Configuration.EditorConfig(), _decoders)
+                .Roll(_harness.Scene, [new ElementTrimPair(front, Back())], MediaTime.FromFrames(frames, rate));
+
+            Assert.That(Back().Start.Value, Is.EqualTo(MediaTime.FromSeconds(6) + MediaTime.FromFrames(frames, rate)));
+            AssertComposes(times, uncut);
+        });
+
+    // The fade-out of a piece ends at the end of the piece, as the one that is heard does, and not where the uncut element ends.
+    [Test]
+    public void Split_VisualizerSoundWithAFadeOut_FadesOutAtTheEndOfEachPiece()
+        => WithRampSound(source =>
+        {
+            PutSceneInAProject();
+            SourceSound sound = RampSound(source);
+            sound.Effect.Value = new Beutl.Audio.Effects.FadeEffect { FadeOut = { Value = MediaTime.FromSeconds(0.5) } };
+            Element element = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4), Waveform(sound));
+            _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(6));
+
+            float[] samples = ComposedSamples(MediaTime.FromFrames(179, new Rational(30)));
+            float[] peaks = [.. samples.Chunk(samples.Length / 10).Select(static chunk => chunk.Max())];
+            Assert.Multiple(() =>
+            {
+                Assert.That(peaks[..8], Is.Ordered.Descending);
+                Assert.That(peaks[0], Is.GreaterThan(0f));
+                Assert.That(peaks[^1], Is.Zero);
             });
         });
 }

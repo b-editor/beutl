@@ -77,7 +77,7 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
         // What the held magnitudes were made with; any change makes them again. The decay is the share of the hold a
         // frame keeps: the smoothing, or, for a peak that would outlast the history, a rate the gain and the floor set.
         private readonly record struct HoldSettings(
-            int FftSize, int BarCount, FrequencyScale Scale, float Decay, int SampleRate, Rational FrameRate, int SourceVersion);
+            int FftSize, int BarCount, FrequencyScale Scale, float Decay, int SampleRate, Rational FrameRate, int SourceVersion, ClipMargins? Margins);
 
         /// <summary>Gets the bars the last reconcile made, from 0 at the floor to 1 at full scale.</summary>
         internal ReadOnlySpan<float> Bars => _normalizedBars.AsSpan(0, _shownBarCount);
@@ -132,7 +132,7 @@ public sealed partial class AudioSpectrumDrawable : AudioVisualizerDrawable
             // A hold made again takes in the windows of the frames after this one.
             (int history, float decay) = HoldHistory(smoothing, frameRate);
             var settings = new HoldSettings(
-                fftSize, barCount, FrequencyScale, decay, CachedSampleRate, frameRate, Source?.Version ?? 0);
+                fftSize, barCount, FrequencyScale, decay, CachedSampleRate, frameRate, Source?.Version ?? 0, Margins);
             if (_smoothedMagnitudes.Length < barCount) _smoothedMagnitudes = new float[barCount];
             if (_shownMagnitudes.Length < barCount) _shownMagnitudes = new float[barCount];
             if (_normalizedBars.Length < barCount) _normalizedBars = new float[barCount];

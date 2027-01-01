@@ -414,15 +414,15 @@ Beutl.Utilities
   keys: Animations, CenterLevel, ChannelMap, Effect, Expressions, Gain, Id, IsEnabled, LfeLevel, Name, OffsetPosition, Pan, Source, Speed, SurroundPan
 [Beutl.Engine]Beutl.Graphics.AudioVisualizers:AudioSpectrogramDrawable
   sealed
-  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FftSize, Fill, FilterEffect, FloorDb, FrequencyScale, Gain, Height, Id, IsEnabled, Name, Opacity, Source, TimeColumns, Transform, TransformOrigin, Width, WindowSeconds
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, ContinuedDuration, Expressions, FftSize, Fill, FilterEffect, FloorDb, FrequencyScale, Gain, Height, Id, IsEnabled, Name, Opacity, Source, TimeColumns, Transform, TransformOrigin, UncutDuration, Width, WindowSeconds
 [Beutl.Engine]Beutl.Graphics.AudioVisualizers:AudioSpectrumDrawable
   sealed
-  keys: AlignmentX, AlignmentY, Animations, BarCount, BlendMode, Expressions, FftSize, Fill, FilterEffect, FloorDb, FrequencyScale, Gain, Height, Id, IsEnabled, Name, Opacity, Shape, Smoothing, Source, Transform, TransformOrigin, Width
+  keys: AlignmentX, AlignmentY, Animations, BarCount, BlendMode, ContinuedDuration, Expressions, FftSize, Fill, FilterEffect, FloorDb, FrequencyScale, Gain, Height, Id, IsEnabled, Name, Opacity, Shape, Smoothing, Source, Transform, TransformOrigin, UncutDuration, Width
 [Beutl.Engine]Beutl.Graphics.AudioVisualizers:AudioVisualizerDrawable
   abstract
 [Beutl.Engine]Beutl.Graphics.AudioVisualizers:AudioWaveformDrawable
   sealed
-  keys: AlignmentX, AlignmentY, Animations, BarCount, BlendMode, Expressions, Fill, FilterEffect, Gain, Height, Id, IsEnabled, Name, Opacity, Shape, Source, Transform, TransformOrigin, Width, WindowSeconds
+  keys: AlignmentX, AlignmentY, Animations, BarCount, BlendMode, ContinuedDuration, Expressions, Fill, FilterEffect, Gain, Height, Id, IsEnabled, Name, Opacity, Shape, Source, Transform, TransformOrigin, UncutDuration, Width, WindowSeconds
 [Beutl.Engine]Beutl.Graphics.AudioVisualizers:BarSpectrumShape
   sealed
   keys: Animations, BarWidth, CornerRadius, Expressions, Id, IsEnabled, Name

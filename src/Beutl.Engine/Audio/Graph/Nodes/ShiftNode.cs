@@ -59,7 +59,8 @@ public class ShiftNode : AudioNode
             context.AnimationSampler,
             context.OriginalTimeRange)
         {
-            ProcessEndTime = context.ProcessEndTime + shift
+            ProcessEndTime = context.ProcessEndTime + shift,
+            ClipEndTime = context.ClipEndTime + shift
         };
     }
 }

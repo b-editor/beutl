@@ -151,7 +151,8 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
             context.AnimationSampler,
             context.OriginalTimeRange)
         {
-            ProcessEndTime = context.ProcessEndTime
+            ProcessEndTime = context.ProcessEndTime,
+            ClipEndTime = context.ClipEndTime
         };
     }
 
