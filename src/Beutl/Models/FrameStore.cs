@@ -40,6 +40,7 @@ internal sealed class FrameStore : IDisposable
     private string _root;
     private long _limit;
     private long _total;
+    private int _generation;
     private long _pendingBytes;
     private bool _hasReportedFailure;
     // Told by the worker, as a disk can take long to answer.
@@ -59,6 +60,9 @@ internal sealed class FrameStore : IDisposable
     // While the disk has less room than this, nothing is written.
     internal long MinFreeBytes { get; init; } = 10L * 1024 * 1024 * 1024;
 
+    // With more than this on the way, whoever renders further frames waits.
+    internal long MaxPendingBytes { get; init; } = 256L * 1024 * 1024;
+
     // Once the frames that were there before are known, and after some have gone to make room.
     public event Action? Changed;
 
@@ -68,6 +72,16 @@ internal sealed class FrameStore : IDisposable
         {
             lock (_lock)
                 return _limit > 0 && !_isDisposed;
+        }
+    }
+
+    // Another one once everything that there was has gone, as with another folder.
+    public int Generation
+    {
+        get
+        {
+            lock (_lock)
+                return _generation;
         }
     }
 
@@ -302,7 +316,8 @@ internal sealed class FrameStore : IDisposable
                 {
                     if (TryParseName(file.Name, out StoredFrameName name))
                         found.Add((folder, name, file.Length, file.LastWriteTimeUtc));
-                    else if (file.Name.EndsWith(TemporaryExtension, StringComparison.Ordinal) && DateTime.UtcNow - file.LastWriteTimeUtc > s_usePrecision)
+                    else if (file.Name.EndsWith(TemporaryExtension, StringComparison.Ordinal) && IsOwnFile(file.Name)
+                        && DateTime.UtcNow - file.LastWriteTimeUtc > s_usePrecision)
                         DeleteFile(file.FullName);
                 }
             }
@@ -486,6 +501,7 @@ internal sealed class FrameStore : IDisposable
     {
         _folders.Clear();
         _total = 0;
+        _generation++;
     }
 
     // Whether any had to go.
@@ -554,9 +570,7 @@ internal sealed class FrameStore : IDisposable
             {
                 foreach (string file in Directory.EnumerateFiles(directory))
                 {
-                    string name = Path.GetFileName(file);
-                    if (name.EndsWith(TemporaryExtension, StringComparison.Ordinal)) name = name[..^TemporaryExtension.Length];
-                    if (name == StateFileName || TryParseName(name, out _)) DeleteFile(file);
+                    if (IsOwnFile(Path.GetFileName(file))) DeleteFile(file);
                 }
 
                 if (!Directory.EnumerateFileSystemEntries(directory).Any()) Directory.Delete(directory);
@@ -566,6 +580,12 @@ internal sealed class FrameStore : IDisposable
         {
             _logger.LogWarning(ex, "Could not delete the stored frames.");
         }
+    }
+
+    private static bool IsOwnFile(string name)
+    {
+        if (name.EndsWith(TemporaryExtension, StringComparison.Ordinal)) name = name[..^TemporaryExtension.Length];
+        return name == StateFileName || TryParseName(name, out _);
     }
 
     private static IEnumerable<string> EnumerateFolders(string root)

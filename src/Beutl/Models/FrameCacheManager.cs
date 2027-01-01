@@ -10,7 +10,6 @@ namespace Beutl.Models;
 public sealed partial class FrameCacheManager : IDisposable
 {
     private const int MaxPendingBackgroundAdds = 4;
-    private const long MaxPendingStoreBytes = 256L * 1024 * 1024;
     // How many of the latest invalidations a frame is checked against. A frame evaluated before more of them is dropped.
     internal const int RecentInvalidationCount = 64;
 
@@ -387,7 +386,8 @@ public sealed partial class FrameCacheManager : IDisposable
 
             if (!_isDisposed && !_entries.ContainsKey(frame) && payload.TryAddRef())
             {
-                var entry = new CacheEntry(payload, diagnostics) { IsKept = true, IsStored = Frames.Write(frame, payload, diagnostics) };
+                var entry = new CacheEntry(payload, diagnostics) { IsKept = true };
+                StoreUnderLock(frame, entry);
                 _size += entry.ByteCount;
                 _totalSize += entry.ByteCount;
                 _entries.Add(frame, entry);
@@ -465,9 +465,13 @@ public sealed partial class FrameCacheManager : IDisposable
         => (_budget?.HasRoomToKeep(bytes) ?? CalculateKeptByteCount() + bytes <= _maxSize.Value)
             || Frames?.HasRoomFor(int.MinValue, int.MaxValue, bytes, GetShape()) == true;
 
-    // What memory has no room for goes to the disk, which has to keep up.
-    internal Task WaitForStoreAsync()
-        => Frames is { Store: { PendingBytes: > MaxPendingStoreBytes } store } ? store.FlushAsync() : Task.CompletedTask;
+    // What memory has no room for goes to the disk, which has to keep up. False once nothing waits for it any more.
+    internal async Task<bool> WaitForStoreAsync(CancellationToken token)
+    {
+        if (Frames is { Store: { } store } && store.PendingBytes > store.MaxPendingBytes)
+            await store.FlushAsync().WaitAsync(token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        return !token.IsCancellationRequested;
+    }
 
     // Puts the frames that were rendered to be played later on the disk. They stay in memory too.
     internal void StoreKept()
@@ -481,8 +485,10 @@ public sealed partial class FrameCacheManager : IDisposable
 
     private void StoreUnderLock(int frame, CacheEntry entry)
     {
-        if (Frames is not null && entry is { IsKept: true, IsStored: false, Payload: { } payload })
-            entry.IsStored = Frames.Write(frame, payload, entry.Diagnostics);
+        if (Frames is null || entry is not { IsKept: true, Payload: { } payload }) return;
+
+        int generation = Frames.Store.Generation;
+        if (entry.StoredIn != generation && Frames.Write(frame, payload, entry.Diagnostics)) entry.StoredIn = generation;
     }
 
     internal long CalculateKeptByteCount()
@@ -838,6 +844,8 @@ public sealed partial class FrameCacheManager : IDisposable
                 return 0;
             }
 
+            // The store may have dropped it since.
+            entry.StoredIn = null;
             StoreUnderLock(frame, entry);
             return RemoveEntryLocked(frame, entry);
         }

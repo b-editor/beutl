@@ -193,7 +193,8 @@ public partial class PlayerViewModel
                 return;
             }
 
-            await cache.WaitForStoreAsync();
+            if (!await cache.WaitForStoreAsync(rendering.Ended)) return;
+
             // Each frame is a job of its own, so that what the preview asks for waits for one frame at most.
             RenderedFrame? drawn = await RenderThread.Dispatcher.InvokeAsync(() => DrawFrame(rendering, frame, rate));
             if (drawn is null || rendering.State != RangeRenderingState.Running)
@@ -354,7 +355,11 @@ public partial class PlayerViewModel
     // Changed on the UI thread, except for State.
     private sealed class RangeRendering(PlaybackRange range, FrameCacheManager cache)
     {
+        private readonly CancellationTokenSource _ended = new();
         private int _state;
+
+        // Canceled when no further frame is wanted.
+        public CancellationToken Ended => _ended.Token;
 
         public PlaybackRange Range { get; } = range;
 
@@ -374,8 +379,15 @@ public partial class PlayerViewModel
         public bool IsFull { get; set; }
 
         public void PlayReady()
-            => Interlocked.CompareExchange(ref _state, (int)RangeRenderingState.PlaysReady, (int)RangeRenderingState.Running);
+        {
+            Interlocked.CompareExchange(ref _state, (int)RangeRenderingState.PlaysReady, (int)RangeRenderingState.Running);
+            _ended.Cancel();
+        }
 
-        public void Cancel() => Interlocked.Exchange(ref _state, (int)RangeRenderingState.Canceled);
+        public void Cancel()
+        {
+            Interlocked.Exchange(ref _state, (int)RangeRenderingState.Canceled);
+            _ended.Cancel();
+        }
     }
 }

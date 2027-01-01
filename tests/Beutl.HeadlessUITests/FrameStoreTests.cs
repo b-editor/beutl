@@ -117,9 +117,17 @@ public sealed class FrameStoreTests
         await WriteAsync(store, Name(1, 0));
         store.WriteState(Folder, "state");
         await store.FlushAsync();
-        string[] others = [Path.Combine(first, "holiday.txt"), Path.Combine(first, Folder, "notes.txt"), Path.Combine(first, "photos", "a.frame")];
+        string[] others = [Path.Combine(first, "holiday.txt"), Path.Combine(first, Folder, "notes.tmp"), Path.Combine(first, "photos", "a.frame")];
         Directory.CreateDirectory(Path.Combine(first, "photos"));
-        foreach (string file in others) File.WriteAllText(file, "mine");
+        foreach (string file in others)
+        {
+            File.WriteAllText(file, "mine");
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-2));
+        }
+
+        // Another Beutl that lists the folder leaves them too.
+        using (var other = new FrameStore(new BehaviorSubject<string>(first), new BehaviorSubject<long>(long.MaxValue), static _ => long.MaxValue))
+            await other.FlushAsync();
 
         root.OnNext(second);
         await WriteAsync(store, Name(1, 1));

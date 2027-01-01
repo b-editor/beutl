@@ -1,11 +1,14 @@
-﻿using System.Collections.Immutable;
+﻿using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using Avalonia.Threading;
 using Beutl.Configuration;
+using Beutl.Editor;
 using Beutl.Engine;
+using Beutl.Media;
 using Beutl.Media.Proxy;
 using Beutl.Models;
 using Beutl.ProjectSystem;
@@ -26,6 +29,7 @@ public partial class EditViewModel
 
     private readonly SceneFrames? _frames;
     private readonly DispatcherTimer _storeTimer = new(DispatcherPriority.Background) { Interval = s_storeDelay };
+    private readonly ConcurrentDictionary<string, string> _openedMedia = new(StringComparer.Ordinal);
     private Task _frameStateTask = Task.CompletedTask;
     // What was said the last time.
     private (long Revision, FrameVersions Versions, int Skipped)? _savedFrameState;
@@ -194,19 +198,23 @@ public partial class EditViewModel
     {
         GlobalConfiguration configuration = this.GetRequiredService<GlobalConfiguration>();
         // Another scene can be shown in this one, and through that one any other.
-        IEnumerable<Scene> scenes = Scene.EnumerateAllChildren<SceneDrawable>().Any() && Scene.FindHierarchicalParent<Project>() is { } project
-            ? project.Items.OfType<Scene>() : [Scene];
+        Scene[] scenes = Scene.EnumerateAllChildren<SceneDrawable>().Any() && Scene.FindHierarchicalParent<Project>() is { } project
+            ? [.. project.Items.OfType<Scene>()] : [Scene];
         ImmutableArray<string> documents =
         [
             .. scenes.SelectMany(static scene => scene.Children.Select(static element => element.Uri).Prepend(scene.Uri))
                 .Select(static uri => uri is { IsFile: true } ? uri.LocalPath : string.Empty)
         ];
-        ImmutableArray<string> media = [.. CollectMediaUris().Select(static uri => new Uri(uri).LocalPath)];
+        ImmutableArray<string> media =
+        [
+            .. scenes.Select(scene => ReferenceEquals(scene, Scene) ? _mediaReferences : new MediaReferenceIndex(scene))
+                .SelectMany(static index => MissingMediaService.GetFileUris(index.GetReferences())).Select(static uri => uri.LocalPath).Distinct(StringComparer.Ordinal)
+        ];
         string source = $"source {configuration.EditorConfig.PreviewSourceMode.Value} {configuration.ProxyStoreConfig.DefaultPreset.Value}";
         Type[] extensions = [.. ExtensionProvider.AllExtensions.Select(static extension => extension.GetType())];
         var fonts = this.GetRequiredService<Beutl.Media.FontManager>();
         var proxies = this.GetService<IProxyStore>();
-        return new FrameStampSource(documents, media, () => [source, .. DescribeEnvironment(extensions, fonts, proxies, [.. media])]);
+        return new FrameStampSource(documents, media, _openedMedia, () => [source, .. DescribeEnvironment(extensions, fonts, proxies, [.. media])]);
     }
 
     // Runs on any thread.
@@ -221,6 +229,11 @@ public partial class EditViewModel
 
         foreach (string name in fonts.FontFamilies.Select(static family => family.Name))
             yield return "font " + name;
+        foreach (string file in fonts.GetFontFiles().Values.SelectMany(static files => files).Distinct(StringComparer.Ordinal))
+            yield return "font " + FrameStampSource.Describe(file);
+
+        (FontFamily[] fallback, FontFamily? emoji) = fonts.GetFallbackFamilies();
+        yield return $"font order {fonts.DefaultTypeface.FontFamily.Name} {string.Join(',', fallback.Select(static family => family.Name))} {emoji?.Name}";
 
         foreach (ProxyEntry entry in proxies?.Enumerate() ?? (IReadOnlyList<ProxyEntry>)[])
         {

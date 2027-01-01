@@ -22,6 +22,8 @@ public partial class PlayerViewModel
 {
     // The renderer stays for a while, as the user may only have looked at something in between.
     private static readonly TimeSpan s_idleRendererLifetime = TimeSpan.FromSeconds(10);
+    // When it looks again while something that matters more goes on, such as a drag.
+    private static readonly TimeSpan s_retryTime = TimeSpan.FromMilliseconds(200);
     // How often what was rendered may go again without the user doing anything, for content that changes whenever it is drawn.
     private const int MaxIdleRenderings = 3;
     // A part that takes less of its own length to render than this plays without help.
@@ -63,6 +65,10 @@ public partial class PlayerViewModel
         }).DisposeWith(_disposables);
         EditorConfig.RenderSkippedParts.GetObservable().Skip(1).Subscribe(_ => Rest()).DisposeWith(_disposables);
         IsPlaying.Skip(1).Where(static playing => !playing).Subscribe(_ => Rest()).DisposeWith(_disposables);
+        // An export that an agent or another computer starts comes without any input.
+        Observable.Merge(
+                _editViewModel.EditorService.RunningOutputs.Skip(1).Select(static _ => true), _isEnabled.Skip(1), _isOnScreen.Skip(1))
+            .Subscribe(_ => Rest()).DisposeWith(_disposables);
 
         void OnEdited(object? sender, EventArgs e) => Rest();
         void OnUserInput()
@@ -110,6 +116,7 @@ public partial class PlayerViewModel
         // The one that was canceled is still on its last frame, or something that matters more goes on.
         if (!_idleTask.IsCompleted || IsPlaybackActive || IsRendering || UserInput.IsPointerDown || !_editViewModel.EditorService.RunningOutputs.Value.IsEmpty)
         {
+            _restTimer.Interval = s_retryTime;
             _restTimer.Start();
             return;
         }
@@ -174,8 +181,7 @@ public partial class PlayerViewModel
 
                 if (!cache.HasRoomToKeep(frameBytes)) return;
 
-                await cache.WaitForStoreAsync();
-                if (rendering.IsCanceled) return;
+                if (!await cache.WaitForStoreAsync(rendering.Token)) return;
 
                 rendering.Frame = frame;
                 SceneRenderer renderer = GetIdleRenderer(scene);

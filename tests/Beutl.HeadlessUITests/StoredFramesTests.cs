@@ -4,13 +4,19 @@ using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.TimelineTab.Models;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Services;
+using Beutl.Engine.Expressions;
+using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.Models;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
 
 namespace Beutl.HeadlessUITests;
 
@@ -23,6 +29,7 @@ public sealed class StoredFramesTests
     private static readonly TimeSpan s_timeout = TestLimits.Hang;
 
     private BehaviorSubject<long> _limit = null!;
+    private BehaviorSubject<string> _folder = null!;
     private FrameStore _store = null!;
     private Func<FrameStore>? _factory;
 
@@ -31,9 +38,9 @@ public sealed class StoredFramesTests
     [SetUp]
     public void SetUp()
     {
-        string root = Path.Combine(TestShell.NewWorkspace("stored-frames"), Guid.NewGuid().ToString("N"));
+        _folder = new BehaviorSubject<string>(NewFolder());
         _limit = new BehaviorSubject<long>(long.MaxValue);
-        _store = new FrameStore(new BehaviorSubject<string>(root), _limit, static _ => long.MaxValue);
+        _store = new FrameStore(_folder, _limit, static _ => long.MaxValue);
         _factory = TestShell.Editor.FrameStoreFactory;
         TestShell.Editor.FrameStoreFactory = () => _store;
     }
@@ -90,6 +97,121 @@ public sealed class StoredFramesTests
 
         await Until(() => _store.TotalBytes == 0);
         Assert.That(GetReady(editor), Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public async Task They_are_not_used_when_the_media_of_a_scene_that_is_shown_in_it_have_changed_meanwhile()
+    {
+        (Project project, EditViewModel editor) = await OpenEditor();
+        string folder = Path.Combine(TestShell.ProjectRoot(editor), "Inner"), picture = Path.Combine(folder, "picture.png");
+        var inner = new Scene(64, 36, "Inner") { Uri = new Uri(Path.Combine(folder, "Inner.scene")), Duration = { Value = Time(20) } };
+        var element = new Element { Uri = new Uri(Path.Combine(folder, "picture.layer")), Length = { Value = Time(20) } };
+        Directory.CreateDirectory(folder);
+        WritePicture(picture, 64);
+        element.Objects.Add(new SourceImage { Source = { Value = ImageSource.Open(picture) } });
+        CoreSerializer.StoreToUri(element, element.Uri);
+        inner.Children.Add(element);
+        CoreSerializer.StoreToUri(inner, inner.Uri);
+        using (TestShell.Editor.SuppressProjectItemActivation())
+            project.Items.Add(inner);
+        CoreSerializer.StoreToUri(project, project.Uri!);
+        await TestShell.AddElementAsync(editor, () => new SceneDrawable { ReferencedScene = { Expression = new ReferenceExpression<Scene?>(inner.Id.Value) } },
+            Time(0), Time(20), layer: 1);
+        await TestShell.WaitForAutoSavesAsync(editor);
+        await Render(editor, 4, 12);
+
+        editor = await ReopenAsync();
+        await Until(() => GetReady(editor).SequenceEqual([(4, 8)]));
+
+        await Close();
+        WritePicture(picture, 32);
+        editor = await ReopenAsync();
+        await Until(() => _store.TotalBytes == 0);
+        Assert.That(GetReady(editor), Is.Empty);
+
+        async Task<EditViewModel> ReopenAsync()
+        {
+            string file = project.Uri!.LocalPath;
+            await Close();
+            await _store.FlushAsync();
+            await TestShell.Project.OpenProject(file);
+            TestShell.Editor.ActivateTabItem(TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single(static scene => scene.Name.Value != "Inner"));
+            var opened = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+            opened.Player.RestTime = s_timeout;
+            return opened;
+        }
+    }
+
+    // The editor goes on showing what it has opened.
+    [AvaloniaTest]
+    public async Task They_are_not_used_when_a_picture_was_replaced_while_it_was_shown()
+    {
+        (Project project, EditViewModel editor) = await OpenEditor();
+        string picture = Path.Combine(TestShell.ProjectRoot(editor), "picture.png");
+        WritePicture(picture, 64);
+        await TestShell.AddElementAsync(editor, () => new SourceImage { Source = { Value = ImageSource.Open(picture) } }, Time(0), Time(20), layer: 1);
+        await TestShell.WaitForAutoSavesAsync(editor);
+        await Render(editor, 4, 12);
+        editor = await Reopen(project);
+        await Until(() => GetReady(editor).SequenceEqual([(4, 8)]));
+
+        WritePicture(picture, 32);
+        // Something new to say about the scene.
+        editor.Player.SkippedFrames.Restore(new Rational(Rate), [(15, 20)]);
+        editor = await Reopen(project);
+
+        await Until(() => _store.TotalBytes == 0);
+        Assert.That(GetReady(editor), Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public async Task A_disk_that_does_not_answer_holds_up_no_rendering_that_is_canceled()
+    {
+        using var answers = new ManualResetEventSlim();
+        int asked = 0;
+        using var store = new FrameStore(_folder, _limit, _ =>
+        {
+            if (Interlocked.Increment(ref asked) > 1) answers.Wait(s_timeout);
+            return long.MaxValue;
+        })
+        { MaxPendingBytes = 0 };
+        TestShell.Editor.FrameStoreFactory = () => store;
+        (_, EditViewModel editor) = await OpenEditor();
+        FrameCacheBudget budget = editor.EditorService.FrameCacheBudget;
+        long size = budget.MaxSize;
+        try
+        {
+            await Render(editor, 0, 1);
+            budget.MaxSize = editor.FrameCacheManager.Value.CalculateByteCount(0, 1) * 5 / 2;
+            Task rendering = Render(editor, 0, 12);
+            await Until(() => Volatile.Read(ref asked) > 1 && store.PendingBytes > 0);
+
+            editor.GetRequiredService<IEditorClock>().Seek(Time(15));
+
+            await rendering;
+            Assert.That(GetReady(editor).Sum(static block => block.Length), Is.LessThan(12));
+        }
+        finally
+        {
+            answers.Set();
+            budget.MaxSize = size;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task What_memory_has_goes_to_another_folder_too()
+    {
+        (Project project, EditViewModel editor) = await OpenEditor();
+        await Render(editor, 4, 12);
+        editor.FrameCacheManager.Value.StoreKept();
+        await _store.FlushAsync();
+
+        _folder.OnNext(NewFolder());
+        await _store.FlushAsync();
+        Assert.That(_store.TotalBytes, Is.Zero);
+
+        editor = await Reopen(project);
+        await Until(() => GetReady(editor).SequenceEqual([(4, 8)]));
     }
 
     [AvaloniaTest]
@@ -212,6 +334,16 @@ public sealed class StoredFramesTests
         await _store.FlushAsync();
         Assert.That(GetReady(editor), Is.Empty);
     }
+
+    private static void WritePicture(string path, int width)
+    {
+        using var bitmap = new SKBitmap(width, 36);
+        bitmap.Erase(SKColors.Red);
+        using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(path, data.ToArray());
+    }
+
+    private static string NewFolder() => Path.Combine(TestShell.NewWorkspace("stored-frames"), Guid.NewGuid().ToString("N"));
 
     private static (int Start, int Length)[] GetReady(EditViewModel editor)
         => [.. editor.FrameCacheManager.Value.CalculateBlocks().Select(static block => (block.Start, block.Length))];

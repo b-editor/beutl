@@ -35,8 +35,9 @@ public partial class FrameCacheManager
         // Rendered to be played later, rather than kept because it was shown. Those go last when something needs room.
         public bool IsKept { get; set; }
 
-        // On the disk, or on the way there.
-        public bool IsStored { get; set; }
+        // The generation of the store that has got it. One that the store has dropped since then to make room does not go there
+        // again before it leaves memory.
+        public int? StoredIn { get; set; }
 
         public bool IsStale { get; set; }
 
@@ -47,7 +48,7 @@ public partial class FrameCacheManager
             CachePayload? old = _payload;
             _payload = payload;
             IsStale = false;
-            IsStored = false;
+            StoredIn = null;
             Diagnostics = diagnostics;
             LastAccessTime = DateTime.UtcNow;
             AccessSequence = Interlocked.Increment(ref s_nextAccessSequence);

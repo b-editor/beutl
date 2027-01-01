@@ -1,4 +1,5 @@
 ﻿using System.Reactive.Linq;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Beutl.Configuration;
@@ -12,6 +13,8 @@ using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Button = Avalonia.Controls.Button;
+using Point = Avalonia.Point;
+using Window = Avalonia.Controls.Window;
 
 namespace Beutl.HeadlessUITests;
 
@@ -33,9 +36,11 @@ public sealed class IdleRenderingTests
     [SetUp]
     public void SetUp() => (_frameStore, TestShell.Editor.FrameStoreFactory) = (TestShell.Editor.FrameStoreFactory, null);
 
+    // The editor that a test leaves would hear the input of later ones.
     [TearDown]
-    public void TearDown()
+    public async Task TearDown()
     {
+        await TestReset.ResetShellAsync();
         Config.RenderSkippedParts.Value = true;
         TestShell.Editor.FrameStoreFactory = _frameStore;
     }
@@ -165,6 +170,52 @@ public sealed class IdleRenderingTests
 
         Assert.That(editor.Player.IsIdleRendering, Is.False);
         await editor.Player.Pause();
+    }
+
+    [AvaloniaTest]
+    public async Task A_button_that_is_held_down_puts_it_off()
+    {
+        EditViewModel editor = await OpenEditor(20);
+        FrameCacheManager cache = editor.FrameCacheManager.Value;
+        var window = new Window { Width = 100, Height = 100, Background = Avalonia.Media.Brushes.White };
+        window.Show();
+        try
+        {
+            window.MouseDown(new Point(50, 50), MouseButton.Left);
+            MarkSkipped(editor, 0, 10);
+            editor.Player.Rest();
+            HeadlessTestHelpers.Render(3);
+            Assert.That((editor.Player.IsIdleRendering, editor.Player.IsResting), Is.EqualTo((false, true)));
+
+            window.MouseUp(new Point(50, 50), MouseButton.Left);
+            await Until(() => cache.CountMissing(0, 10) == 0);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task An_export_ends_it_and_it_goes_on_afterwards()
+    {
+        EditViewModel editor = await OpenEditor(ManyFrames);
+        FrameCacheManager cache = editor.FrameCacheManager.Value;
+        MarkSkipped(editor, 0, ManyFrames);
+        editor.Player.Rest();
+        await Until(() => editor.Player.IsIdleRendering);
+
+        int missing;
+        // As one that an agent starts, without any input.
+        using (editor.EditorService.TrackRunningOutputOfAnyProject(new TestRunningOutput("launch.mp4")))
+        {
+            Assert.That(editor.Player.IsIdleRendering, Is.False);
+            await editor.Player.IdleTask.WaitAsync(s_timeout);
+            missing = cache.CountMissing(0, ManyFrames);
+            Assert.That(missing, Is.GreaterThan(0));
+        }
+
+        await Until(() => cache.CountMissing(0, ManyFrames) < missing);
     }
 
     [AvaloniaTest]
