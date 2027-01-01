@@ -193,6 +193,12 @@
   <data name="AddNode" xml:space="preserve">
     <value>ノードを追加</value>
   </data>
+  <data name="PasteNode" xml:space="preserve">
+    <value>ノードを貼り付け</value>
+  </data>
+  <data name="DuplicateNode" xml:space="preserve">
+    <value>ノードを複製</value>
+  </data>
   <data name="RemoveNode" xml:space="preserve">
     <value>ノードを削除</value>
   </data>

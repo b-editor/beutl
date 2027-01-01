@@ -138,6 +138,7 @@ public sealed class AvaloniaClipboardGateway : IClipboardGateway
             BeutlClipboardFormats.KeyFrame => BeutlDataFormats.KeyFrame,
             BeutlClipboardFormats.KeyFrameAnimation => BeutlDataFormats.KeyFrameAnimation,
             BeutlClipboardFormats.KeyFrameSelection => BeutlDataFormats.KeyFrameSelection,
+            BeutlClipboardFormats.GraphNodes => BeutlDataFormats.GraphNodes,
             KnownLibraryItemFormats.EngineObject => BeutlDataFormats.EngineObject,
             KnownLibraryItemFormats.Transform => BeutlDataFormats.Transform,
             KnownLibraryItemFormats.FilterEffect => BeutlDataFormats.FilterEffect,

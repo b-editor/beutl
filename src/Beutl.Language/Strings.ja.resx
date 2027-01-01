@@ -867,6 +867,9 @@
   <data name="RenameMenu" xml:space="preserve">
     <value>名前を変更…</value>
   </data>
+  <data name="EditMenu" xml:space="preserve">
+    <value>編集…</value>
+  </data>
   <data name="FinishEditing" xml:space="preserve">
     <value>編集を終了する</value>
   </data>

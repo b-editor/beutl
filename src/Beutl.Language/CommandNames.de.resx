@@ -197,6 +197,12 @@
   <data name="AddNode" xml:space="preserve">
     <value>Knoten hinzufügen</value>
   </data>
+  <data name="PasteNode" xml:space="preserve">
+    <value>Knoten einfügen</value>
+  </data>
+  <data name="DuplicateNode" xml:space="preserve">
+    <value>Knoten duplizieren</value>
+  </data>
   <data name="RemoveNode" xml:space="preserve">
     <value>Knoten entfernen</value>
   </data>

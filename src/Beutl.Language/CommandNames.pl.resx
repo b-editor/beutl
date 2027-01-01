@@ -197,6 +197,12 @@
   <data name="AddNode" xml:space="preserve">
     <value>Dodaj węzeł</value>
   </data>
+  <data name="PasteNode" xml:space="preserve">
+    <value>Wklej węzeł</value>
+  </data>
+  <data name="DuplicateNode" xml:space="preserve">
+    <value>Duplikuj węzeł</value>
+  </data>
   <data name="RemoveNode" xml:space="preserve">
     <value>Usuń węzeł</value>
   </data>

@@ -107,6 +107,7 @@ public partial class PlayerView
         menu.Opening += (sender, e) =>
         {
             AvaPoint? pressed = _rightPressImagePoint;
+            SceneMarker? pin = _rightPressPin;
             TakeMenuFramePoint();
             if (_textEdit is not null)
             {
@@ -115,7 +116,7 @@ public partial class PlayerView
                 return;
             }
 
-            if (pressed is { } point && OpenMotionPathMenu(point))
+            if (OpenPinMenu(pin) || (pressed is { } point && OpenMotionPathMenu(point)))
             {
                 ((System.ComponentModel.CancelEventArgs)e).Cancel = true;
                 return;

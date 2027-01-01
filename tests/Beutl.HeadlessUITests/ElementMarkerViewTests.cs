@@ -11,13 +11,16 @@ using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
+using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
+using Beutl.Language;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.HeadlessUITests;
 
@@ -102,6 +105,127 @@ public class ElementMarkerViewTests
 
             history.Undo();
             Assert.That(marker.Time.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        }
+        finally
+        {
+            foreach (Popup open in window?.OpenedPopups.ToArray() ?? []) open.Close();
+            TimelineTestHost.Close(view, window);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_menu_of_an_element_pastes_where_it_was_opened()
+    {
+        Window? window = null;
+        TimelineTabView? view = null;
+        try
+        {
+            (EditViewModel editor, TimelineTabViewModel timeline) = await TimelineTestHost.OpenTimelineAsync(
+                "element-menu-paste", [new(MediaTime.Zero, MediaTime.FromSeconds(4), 0, new ElementSource.EngineObject(() => new RectShape()))]);
+            view = new TimelineTabView { DataContext = timeline };
+            window = new Window { Content = view, Width = 1400, Height = 420 };
+            window.Show();
+            HeadlessTestHelpers.Render(5);
+            ClipboardHelper.OverrideClipboard = window.Clipboard;
+            AppHelper.OverrideTopLevel = window;
+            editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
+            await timeline.GetViewModelFor(editor.Scene.Children.Single())!.Copy.ExecuteAsync();
+            var element = view.GetVisualDescendants().OfType<ElementView>().Single();
+            Point at = element.TranslatePoint(new Point(MediaTime.FromSeconds(2).TimeToPixel(1), element.Bounds.Height - 6), window)!.Value;
+            window.MouseMove(at);
+            window.MouseDown(at, MouseButton.Right);
+            window.MouseUp(at, MouseButton.Right);
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(window, nameof(ElementMarkerViewTests), "element-menu");
+            FAMenuFlyoutItem paste = window.OpenedPopups.SelectMany(open => open.Child!.GetVisualDescendants().OfType<FAMenuFlyoutItem>())
+                .Single(item => item.Text == Strings.Paste && item.IsEffectivelyVisible);
+
+            HeadlessTestHelpers.Click(paste, move: true);
+            await HeadlessTestHelpers.WaitUntilAsync(() => editor.Scene.Children.Count == 2);
+
+            Element pasted = editor.Scene.Children[1];
+            Assert.Multiple(() =>
+            {
+                Assert.That(pasted.Start.Value.ToSeconds(), Is.EqualTo(2).Within(0.05), "The nearest free place is taken, as with any paste.");
+                Assert.That(pasted.ZIndex.Value, Is.EqualTo(1));
+                Assert.That(editor.Scene.Children[0].Length.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
+            });
+        }
+        finally
+        {
+            ClipboardHelper.OverrideClipboard = null;
+            AppHelper.OverrideTopLevel = null;
+            foreach (Popup open in window?.OpenedPopups.ToArray() ?? []) open.Close();
+            TimelineTestHost.Close(view, window);
+        }
+    }
+
+    // A marker has the same menu on the ruler and on an element, in place of the menu of what it is on.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_right_click_on_a_marker_edits_or_deletes_it(bool onElement)
+    {
+        Window? window = null;
+        TimelineTabView? view = null;
+        try
+        {
+            (EditViewModel editor, TimelineTabViewModel timeline) = await TimelineTestHost.OpenTimelineAsync(
+                "marker-menu", [new(MediaTime.Zero, MediaTime.FromSeconds(4), 0, new ElementSource.EngineObject(() => new RectShape()))]);
+            Element element = editor.Scene.Children.Single();
+            Marker marker = onElement ? new ElementMarker(MediaTime.FromSeconds(2), "intro") : new SceneMarker(MediaTime.FromSeconds(2), "intro");
+            if (marker is ElementMarker ofElement) element.Markers.Add(ofElement);
+            else editor.Scene.Markers.Add((SceneMarker)marker);
+            editor.HistoryManager.Commit("Add a marker");
+            view = new TimelineTabView { DataContext = timeline };
+            window = new Window { Content = view, Width = 1400, Height = 420 };
+            window.Show();
+            HeadlessTestHelpers.Render(5);
+            int steps = editor.HistoryManager.UndoCount;
+
+            HeadlessTestHelpers.Click(Open(Strings.EditMenu), move: true);
+            HeadlessTestHelpers.Render(4);
+            Popup popup = window.OpenedPopups.Single(open => open.Child is DraggablePickerFlyoutPresenter);
+            TextBox name = popup.Child!.GetVisualDescendants().OfType<TextBox>().First();
+            Assert.That(name.Text, Is.EqualTo("intro"));
+            popup.Close();
+            HeadlessTestHelpers.Render(3);
+
+            HeadlessTestHelpers.Click(Open(Strings.Delete), move: true);
+            HeadlessTestHelpers.Render(3);
+            Assert.That((element.Markers.Count, editor.Scene.Markers.Count), Is.EqualTo((0, 0)));
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(steps + 1));
+            editor.HistoryManager.Undo();
+            Assert.That(element.Markers.Count + editor.Scene.Markers.Count, Is.EqualTo(1));
+
+            FAMenuFlyoutItem Open(string text)
+            {
+                Point point = PointOn();
+                window.MouseMove(point);
+                window.MouseDown(point, MouseButton.Right);
+                window.MouseUp(point, MouseButton.Right);
+                HeadlessTestHelpers.Render(3);
+                HeadlessCapture.SaveIfRequested(window, nameof(ElementMarkerViewTests), $"marker-menu-{onElement}");
+                FAMenuFlyoutItem[] items = [.. window.OpenedPopups.SelectMany(open => open.Child!.GetVisualDescendants().OfType<FAMenuFlyoutItem>())];
+                Assert.That(items.Select(item => item.Text), Is.EqualTo(new[] { Strings.EditMenu, Strings.Delete }));
+                return items.Single(item => item.Text == text);
+            }
+
+            Point PointOn()
+            {
+                if (marker is SceneMarker ofScene)
+                {
+                    var ruler = view.FindControl<Beutl.Editor.Components.Views.TimelineScale>("Scale")!;
+                    double x = ofScene.Time.Value.TimeToPixel(ruler.Scale) - ruler.Offset.X;
+                    double y = Enumerable.Range(0, (int)ruler.Bounds.Height).First(row => ruler.HitTestMarker(x, row) is not null);
+                    return ruler.TranslatePoint(new Point(x, y + 1), window)!.Value;
+                }
+
+                ElementMarkerStrip strip = view.GetVisualDescendants().OfType<ElementMarkerStrip>().Single(item => item.Element == element);
+                Point point = strip.TranslatePoint(strip.GetPinBounds((ElementMarker)marker)!.Value.Center, window)!.Value;
+                TimelineTestHost.WaitForHitTest(window, strip, point);
+                return point;
+            }
         }
         finally
         {

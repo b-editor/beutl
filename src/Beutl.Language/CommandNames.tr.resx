@@ -197,6 +197,12 @@
   <data name="AddNode" xml:space="preserve">
     <value>Düğüm ekle</value>
   </data>
+  <data name="PasteNode" xml:space="preserve">
+    <value>Düğümü yapıştır</value>
+  </data>
+  <data name="DuplicateNode" xml:space="preserve">
+    <value>Düğümü çoğalt</value>
+  </data>
   <data name="RemoveNode" xml:space="preserve">
     <value>Düğümü kaldır</value>
   </data>
