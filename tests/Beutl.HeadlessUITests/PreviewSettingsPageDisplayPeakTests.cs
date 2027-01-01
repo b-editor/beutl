@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using System.Globalization;
+using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -60,7 +61,7 @@ public sealed class PreviewSettingsPageDisplayPeakTests
             viewModel.DisplayPeakLuminance.Value = "600";
             Assert.That(config.DisplayPeakLuminance.Value, Is.EqualTo(600f));
 
-            viewModel.DisplayPeakLuminance.Value = "486.25";
+            viewModel.DisplayPeakLuminance.Value = 486.25f.ToString(CultureInfo.CurrentCulture);
             Assert.That(config.DisplayPeakLuminance.Value, Is.EqualTo(486.25f));
             viewModel.DisplayPeakLuminance.Value = "NaN";
             Assert.That(config.DisplayPeakLuminance.Value, Is.EqualTo(486.25f));
