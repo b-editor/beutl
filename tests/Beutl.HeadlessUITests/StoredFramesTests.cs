@@ -1,5 +1,7 @@
 ﻿using System.Reactive.Subjects;
 using Avalonia.Headless.NUnit;
+using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.TimelineTab.Models;
@@ -350,6 +352,84 @@ public sealed class StoredFramesTests
         Assert.That(GetReady(editor), Is.EqualTo(new[] { (0, 5) }));
         using Ref<Bitmap> frame = Read(editor, 0);
         Assert.That(frame.Value.Width, Is.EqualTo(64));
+    }
+
+    [AvaloniaTest]
+    public async Task A_different_scene_size_cannot_reuse_the_same_preview_dimensions()
+    {
+        (_, EditViewModel editor) = await OpenEditor();
+        Config.FrameCacheScale.Value = FrameCacheConfigScale.Original;
+        await TestShell.AddElementAsync(editor, static () => new RectShape { Width = { Value = 24 }, Height = { Value = 18 } },
+            Time(0), Time(19), layer: 1);
+        await Render(editor, 4, 8);
+        await editor.StoreFramesAsync();
+        await _store.FlushAsync();
+        editor.Scene.FrameSize.Value = new PixelSize(128, 72);
+        editor.HistoryManager.Commit();
+        editor.PreviewScale.Value = RenderScale.Half;
+
+        await AssertRedrawn(editor, 6);
+    }
+
+    [AvaloniaTest]
+    public async Task Moving_and_shortening_an_element_drops_its_whole_old_range()
+    {
+        (_, EditViewModel editor) = await OpenEditor();
+        await TestShell.AddElementAsync(editor, static () => new RectShape(), Time(5), Time(12), layer: 1);
+        Element element = editor.Scene.Children.Single(e => e.ZIndex.Value == 1);
+        await Render(editor, 13, 18);
+        editor.GetRequiredService<IElementResizeService>().Resize(editor.Scene, [new ElementResizeRequest(element, Time(0), Time(7), 1)]);
+        Assert.That(element.Range, Is.EqualTo(new TimeRange(Time(0), Time(7))));
+        Assert.That(GetReady(editor), Is.EqualTo(new[] { (17, 1) }));
+        await AssertRedrawn(editor, 15);
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Editing_an_easing_in_place_invalidates_the_element(bool spring)
+    {
+        (_, EditViewModel editor) = await OpenEditor();
+        Easing easing = spring ? new SpringEasing() : new SplineEasing();
+        var animation = new KeyFrameAnimation<float>();
+        animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = 4 } });
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = Time(16) }, Value = { Value = 60 }, Easing = { Value = easing } });
+        var rect = new RectShape();
+        rect.Width.SetKeyFrameAnimation(animation);
+        await TestShell.AddElementAsync(editor, () => rect, Time(0), Time(19), layer: 1);
+        await Render(editor, 6, 11);
+        if (easing is SpringEasing springEasing) springEasing.Damping = 40;
+        else ((SplineEasing)easing).Y1 = 1;
+        editor.HistoryManager.Commit();
+
+        await AssertRedrawn(editor, 8);
+    }
+
+    private static async Task AssertRedrawn(EditViewModel editor, int frame)
+    {
+        Assert.That(editor.FrameCacheManager.Value.Contains(frame), Is.False);
+        await Render(editor, frame - 1, frame + 2);
+        using Ref<Bitmap> normal = Read(editor, frame);
+        editor.BufferStatus.ClearCache();
+        await Render(editor, frame - 1, frame + 2);
+        using Ref<Bitmap> forced = Read(editor, frame);
+        Assert.That(Pixels(normal), Is.EqualTo(Pixels(forced)));
+    }
+
+    [AvaloniaTest]
+    public async Task Clearing_the_last_frames_also_clears_previously_saved_skips()
+    {
+        (Project project, EditViewModel editor) = await OpenEditor();
+        await Render(editor, 4, 8);
+        editor.Player.SkippedFrames.Restore(new Rational(Rate), [(5, 7)]);
+        editor = await Reopen(project);
+        await Until(() => !editor.Player.SkippedFrames.IsEmpty);
+        editor.BufferStatus.ClearCache();
+        await Close();
+        await _store.FlushAsync();
+
+        string state = Directory.GetFiles(_folder.Value, FrameStore.StateFileName, SearchOption.AllDirectories).Single();
+        Assert.That(System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(state))!["Skipped"]!.AsArray(), Is.Empty);
     }
 
     [AvaloniaTest]

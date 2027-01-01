@@ -38,6 +38,7 @@ public partial class EditViewModel
     private (long Revision, FrameVersions Versions, string Skipped, int Generation)? _savedFrameState;
     // Until then, what the last session left would be taken for something that nothing needs.
     private bool _areStoredFramesLoaded;
+    private bool _hasStoredSkippedFrames;
     // Nothing is said any more.
     private bool _hasEndedFrames;
 
@@ -142,6 +143,7 @@ public partial class EditViewModel
             Rational rate = Scene.GetFrameRate();
             if (await Task.Run(() => frames.Load(stamp, rate)) is not { } skipped || _disposed || Scene.GetFrameRate() != rate) return;
 
+            _hasStoredSkippedFrames = skipped.Length > 0;
             Player.SkippedFrames.Restore(rate, skipped);
             FrameCacheManager.Value.UpdateBlocks();
             Player.Rest();
@@ -170,7 +172,8 @@ public partial class EditViewModel
         FrameVersions versions = frames.Versions;
         (int Start, int End)[] skipped = Player.SkippedFrames.GetRanges();
         (long, FrameVersions, string, int) state = (revision, versions, string.Join(' ', skipped), frames.Store.Generation);
-        if (_savedFrameState == state || (skipped.Length == 0 && frames.IsEmpty)) return;
+        // Even an empty cache must supersede skipped ranges saved before the user cleared it.
+        if (_savedFrameState == state || (!_hasStoredSkippedFrames && skipped.Length == 0 && frames.IsEmpty)) return;
 
         Rational rate = Scene.GetFrameRate();
         FrameStampSource source = DescribeSavedScene();
@@ -186,6 +189,7 @@ public partial class EditViewModel
                 // An edit that was saved meanwhile can be in the files, or what something else wrote there.
                 if (revision != _sceneChangeRevision || !ReferenceEquals(versions, frames.Versions) || SceneDiskChanges.HasChanged(Scene)) return;
                 frames.Save(stamp, versions, rate, skipped);
+                _hasStoredSkippedFrames = skipped.Length > 0;
                 _savedFrameState = state;
             }
             catch (Exception ex)

@@ -176,11 +176,11 @@ public sealed class RenderAndPlayTests
                 Assert.That(GetKept(editor), Is.EqualTo(new[] { (2, 2), (9, 3) }));
             }
 
-            var limits = new List<MediaTime>();
+            var limits = new List<(MediaTime Limit, int Done)>();
             using IDisposable subscription = editor.Player.Rendering
                 .Subscribe(status =>
                 {
-                    if (status?.Limit is { } limit) limits.Add(limit);
+                    if (status?.Limit is { } limit) limits.Add((limit, status.Done));
                 });
 
             SelectRange(editor, 2, 12);
@@ -189,7 +189,7 @@ public sealed class RenderAndPlayTests
             Assert.Multiple(() =>
             {
                 Assert.That(GetKept(editor), Is.EqualTo(new[] { (2, 5) }), "A frame of another place makes room first.");
-                Assert.That(limits, Is.EqualTo(new[] { Time(7) }));
+                Assert.That(limits, Is.EqualTo(new[] { (Time(7), 5) }));
             });
 
             await editor.Player.RenderAndPlayAsync().WaitAsync(s_timeout);
@@ -197,7 +197,7 @@ public sealed class RenderAndPlayTests
             Assert.Multiple(() =>
             {
                 Assert.That(GetKept(editor), Is.EqualTo(new[] { (2, 5) }), "A second time must not push out a frame that was ready.");
-                Assert.That(limits, Is.EqualTo(new[] { Time(7), Time(7) }));
+                Assert.That(limits, Is.EqualTo(new[] { (Time(7), 5), (Time(7), 5) }));
             });
         }
         finally

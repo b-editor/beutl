@@ -129,10 +129,18 @@ public sealed partial class EditViewModel
         FrameCacheBudget frameCacheBudget = editorService.FrameCacheBudget;
 
         _frames = CreateSceneFrames(scene);
+        PixelSize logicalSize = scene.FrameSize.Value;
         // Derived from Renderer so the swap is ordered: cache subscribers see the new Renderer.
         FrameCacheManager = Renderer
             .Select(renderer => CreateFrameCache(renderer, _frames))
             .DisposePreviousValue()
+            .Do(cache =>
+            {
+                // Different logical sizes can have the same preview dimensions. Invalidate after the
+                // previous cache handed its frames to the store and before the player sees this one.
+                if (logicalSize != cache.FrameSize) cache.Invalidate();
+                logicalSize = cache.FrameSize;
+            })
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables)!;
         _isOnScreen.Skip(1)
