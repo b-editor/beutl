@@ -16,6 +16,10 @@ internal enum MissingContentCause
 // far as it is known.
 internal readonly record struct MissingContent(MissingContentCause Cause, string? PackageId = null)
 {
+    // The assemblies that come with Beutl.
+    private static readonly Lazy<HashSet<string>> s_shipped = new(() =>
+        [.. Directory.EnumerateFiles(AppContext.BaseDirectory, "*.dll").Select(file => Path.GetFileNameWithoutExtension(file))]);
+
     public static MissingContent Of(IFallback fallback)
         => fallback.Reason == FallbackReason.DeserializationFailed ? new(MissingContentCause.Broken)
             : OfType(fallback.TryGetTypeName(out string? typeName) ? typeName : null);
@@ -30,8 +34,9 @@ internal readonly record struct MissingContent(MissingContentCause Cause, string
     }
 
     public static MissingContent OfAssembly(string? assembly)
-        => assembly is not null && IsPartOfBeutl(assembly)
-            ? new(MissingContentCause.NewerBeutl)
+        // The name is what a project file says, so it is no more than a name, and never a path.
+        => assembly is null || !IsName(assembly) ? new(MissingContentCause.Extension)
+            : IsPartOfBeutl(assembly) ? new(MissingContentCause.NewerBeutl)
             : new(MissingContentCause.Extension, assembly);
 
     // What can be said without asking the store.
@@ -48,5 +53,8 @@ internal readonly record struct MissingContent(MissingContentCause Cause, string
     // Extensions are loaded in contexts of their own.
     private static bool IsPartOfBeutl(string assembly)
         => AssemblyLoadContext.Default.Assemblies.Any(loaded => loaded.GetName().Name == assembly)
-           || File.Exists(Path.Combine(AppContext.BaseDirectory, assembly + ".dll"));
+           || s_shipped.Value.Contains(assembly);
+
+    private static bool IsName(string assembly)
+        => assembly.Length <= 100 && assembly.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is '.' or '_' or '-');
 }

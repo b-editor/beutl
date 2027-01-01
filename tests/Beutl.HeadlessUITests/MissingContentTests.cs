@@ -78,6 +78,16 @@ public sealed class MissingContentTests
         Assert.That(finder.ChecksForUpdates, Is.True);
     }
 
+    [TestCase(@"[\\server\share\x]Sparkle:Title")]
+    [TestCase("[../x]Sparkle:Title")]
+    [TestCase("[C:/x]Sparkle:Title")]
+    public void A_path_in_place_of_an_assembly_is_asked_for_nowhere(string typeName)
+    {
+        var finder = new Finder();
+        using var content = new MissingContentViewModel(MissingContent.OfType(typeName), finder);
+        Assert.That((content.Content, finder.IsAsked), Is.EqualTo((new MissingContent(MissingContentCause.Extension), false)));
+    }
+
     [AvaloniaTest]
     public async Task The_button_is_above_the_details_and_data_that_is_broken_has_none()
     {
