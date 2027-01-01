@@ -53,7 +53,7 @@ internal sealed class ElementObjectService : IElementObjectService
         element.RemoveObject(obj);
         ElementRecoveryService.TryCompleteRepair(element, _historyManager);
 
-        _historyManager.Commit(CommandNames.RemoveObject);
+        _historyManager.CommitUnlessJoined(CommandNames.RemoveObject);
         return true;
     }
 
@@ -123,7 +123,7 @@ internal sealed class ElementObjectService : IElementObjectService
         if (obj.IsEnabled.Value == isEnabled) return false;
 
         obj.IsEnabled.Value = isEnabled;
-        _historyManager.Commit(CommandNames.ChangeObjectEnabled);
+        _historyManager.CommitUnlessJoined(CommandNames.ChangeObjectEnabled);
         return true;
     }
 }

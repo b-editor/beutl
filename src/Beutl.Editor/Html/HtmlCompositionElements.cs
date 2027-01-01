@@ -61,6 +61,11 @@ internal static class HtmlCompositionElements
         return null;
     }
 
+    /// <summary>Whether <paramref name="clip"/> only ties the image, the video or the sound beside it to a page, and shows nothing itself.</summary>
+    public static bool IsTieOfMedia(Element element, HtmlClip clip)
+        => clip is { IsEnabled.Value: false, ClipId.Value: not null }
+           && GetContent(element, clip) is HtmlElementContent.Image or HtmlElementContent.Video or HtmlElementContent.Sound;
+
     /// <summary>The local file of the page that a tie names, or null.</summary>
     public static string? GetPath(HtmlClip clip)
         => clip.Source.Value is { HasUri: true } source && source.Uri.IsFile ? Normalize(source.Uri.LocalPath) : null;

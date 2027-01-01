@@ -245,13 +245,14 @@ public sealed class MultiElementEditSession : IDisposable
         public bool SharesAnObject() => Element.Objects.Any(_root.Shows);
 
         // The copy keeps the time and the layer of the element it was made from, so that its editors find keyframes
-        // where that element's editors do, and a lock of a layer keeps the copy as it keeps that element. The copy's own
-        // changes of time and layer reach no element.
+        // where that element's editors do, and a lock of a layer keeps the copy as it keeps that element, and whether that
+        // element is shown, which the eye says. The copy's own changes of these reach no element.
         public void KeepPlaceOf(Element shown)
         {
             if (Element.Start.Value != shown.Start.Value) Element.Start.Value = shown.Start.Value;
             if (Element.Length.Value != shown.Length.Value) Element.Length.Value = shown.Length.Value;
             if (Element.ZIndex.Value != shown.ZIndex.Value) Element.ZIndex.Value = shown.ZIndex.Value;
+            if (Element.IsEnabled.Value != shown.IsEnabled.Value) Element.IsEnabled.Value = shown.IsEnabled.Value;
         }
 
         // The copy can be edited while one of the elements can.

@@ -367,16 +367,19 @@ public sealed class ConfiguredLibraryItemTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public async Task A_configured_engine_object_dropped_on_the_element_property_tab_keeps_its_settings(bool insertAtObject)
+    public async Task A_configured_engine_object_dropped_on_either_page_of_the_property_tab_becomes_an_element_with_its_settings(bool onObject)
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("configured-property-drop");
         ElementAddResult result = await TestShell.AddElementAsync(
             editor, () => new RectShape(), MediaTime.Zero, MediaTime.FromSeconds(2));
         Element element = result.Elements.Single();
-        using var model = new ElementPropertyTabViewModel(editor);
+        // One that starts later must not cut short what is added.
+        await TestShell.AddElementAsync(editor, () => new RectShape(), MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 1);
+        using var model = new ElementPropertyTabViewModel(editor) { ShowsAllProperties = { Value = onObject } };
         model.Element.Value = element;
-        var existingShape = element.Objects.OfType<RectShape>().Single();
+        var view = new ElementPropertyTabView { DataContext = model };
+        var window = new Window { Width = 400, Height = 600, Content = view };
         const string id = "Beutl.HeadlessUITests.Configured.PropertyRect";
         var item = new SingleTypeLibraryItem(
             KnownLibraryItemFormats.EngineObject,
@@ -386,28 +389,37 @@ public sealed class ConfiguredLibraryItemTests
             id,
             () => new RectShape { Width = { Value = 77 }, Height = { Value = 55 } });
         using var registration = TestShell.Library.RegisterItems([item]);
-        Control target = insertAtObject
-            ? new EngineObjectPropertyView { DataContext = model.Items.Single() }
-            : new ElementPropertyTabView { DataContext = model };
-        using var transfer = new DataTransfer();
-        transfer.Add(DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(RectShape))));
-        transfer.Add(DataTransferItem.Create(BeutlDataFormats.LibraryItemId, id));
-        int undoCount = editor.HistoryManager.UndoCount;
-        var args = new DragEventArgs(DragDrop.DropEvent, transfer, target, default, KeyModifiers.None);
-
-        target.RaiseEvent(args);
-
-        RectShape dropped = element.Objects.OfType<RectShape>().Single(shape => !ReferenceEquals(shape, existingShape));
-        using (Assert.EnterMultipleScope())
+        try
         {
-            Assert.That(args.Handled, Is.True);
-            Assert.That(dropped.Width.Value, Is.EqualTo(77));
-            Assert.That(dropped.Height.Value, Is.EqualTo(55));
-            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
-        }
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            Control target = onObject ? view.GetVisualDescendants().OfType<EngineObjectPropertyView>().Single() : view;
+            using var transfer = new DataTransfer();
+            transfer.Add(DataTransferItem.Create(BeutlDataFormats.EngineObject, TypeFormat.ToString(typeof(RectShape))));
+            transfer.Add(DataTransferItem.Create(BeutlDataFormats.LibraryItemId, id));
+            int undoCount = editor.HistoryManager.UndoCount;
+            var args = new DragEventArgs(DragDrop.DropEvent, transfer, target, default, KeyModifiers.None);
 
-        Assert.That(editor.HistoryManager.Undo(), Is.True);
-        Assert.That(element.Objects.OfType<RectShape>(), Has.Exactly(1).Items);
+            Element added = await RaiseDropAndWaitForElement(editor.Scene, target, args);
+
+            var selection = (IEditorSelection)editor.GetService(typeof(IEditorSelection))!;
+            await HeadlessTestHelpers.WaitUntilAsync(() => selection.SelectedObject.Value == added);
+            var dropped = (RectShape)added.Objects.Single();
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(args.Handled, Is.True);
+                Assert.That(element.Objects, Has.Count.EqualTo(1));
+                Assert.That(added.Range, Is.EqualTo(element.Range));
+                Assert.That(added.ZIndex.Value, Is.GreaterThan(element.ZIndex.Value));
+                Assert.That((dropped.Width.Value, dropped.Height.Value), Is.EqualTo((77f, 55f)));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
+            }
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
     }
 
     [AvaloniaTest]

@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Beutl.Collections.Pooled;
 using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.ProjectSystem;
@@ -328,7 +329,7 @@ public sealed partial class TimelineTabView
             UnrealizedClip clip = _unrealizedClips[used++];
             bool showsMedia = ViewModel.ShowsMedia(element);
             double opacity = CompactElementLayer.ClipOpacity(
-                !scene.IsElementLocked(element), element.IsEnabled.Value, layers.ShouldSkip(element));
+                !scene.IsElementLocked(element), ElementVisibility.IsShown(element), layers.ShouldSkip(element));
             clip.Update(element, bounds, showsMedia, GetClipPaints(element.AccentColor.Value, showsMedia), opacity,
                 ViewModel.GetFlowInputWarning(element) is not null, ElementAgentMark.Find(agentMarks, element));
             _viewportClips.Add(clip);

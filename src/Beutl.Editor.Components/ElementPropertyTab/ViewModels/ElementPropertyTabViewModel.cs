@@ -10,6 +10,7 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -245,7 +246,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     {
         GroupElement? group = DisplayedElement.Value is { } element ? GroupElement.Of(element) : null;
         foreach (EngineObjectPropertyViewModel item in items)
-            item.IsPartOfGroup.Value = item.Model is PortalObject portal && group?.Covers(portal) == true;
+            item.IsAside.Value = ElementKind.IsAside(DisplayedElement.Value!, group, item.Model);
 
         // What several elements hold is not listed.
         Element? shown = group is null ? null : _stateOwner;
@@ -262,6 +263,22 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
     private void OnElementDetached(object? sender, HierarchyAttachmentEventArgs e)
     {
         Element.Value = null;
+    }
+
+    // Puts something new from the library on the timeline, as an element holds one object that it is about: in the group that
+    // the panel shows, or beside the shown element for as long as that lasts.
+    internal async Task AddElementAsync(Type type, string? libraryItemId)
+    {
+        if (GroupContent.Value is { } group)
+        {
+            await group.AddAsync(type, libraryItemId);
+        }
+        else if (DisplayedElement.Value is { } element && _editorContext.GetService<Scene>() is { } scene)
+        {
+            await ElementAdding.AddAndSelectAsync(_editorContext, LibraryElementDescription.Create(
+                _editorContext.GetRequiredService<LibraryService>(), libraryItemId, type, element.Start.Value, element.Length.Value,
+                PlayheadPlacement.FindLayer(scene, element.Range)));
+        }
     }
 
     // Shows the selected elements together while there are several, or the one element again.
@@ -431,8 +448,8 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
 
             if (!ShowsAllProperties.Value)
             {
-                IPropertyEditorContext? field = item.IsPartOfGroup.Value ? null : item.Fields.Find(target, propertyName);
-                if (field is not null || (ReferenceEquals(target, item.Model) && propertyName is null && !item.IsPartOfGroup.Value))
+                IPropertyEditorContext? field = item.IsAside.Value ? null : item.Fields.Find(target, propertyName);
+                if (field is not null || (ReferenceEquals(target, item.Model) && propertyName is null && !item.IsAside.Value))
                 {
                     RevealRequested.Execute((item, field));
                     return true;

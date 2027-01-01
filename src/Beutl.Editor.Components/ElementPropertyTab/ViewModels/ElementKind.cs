@@ -1,4 +1,5 @@
 ﻿using Beutl.Audio;
+using Beutl.Editor.Html;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
@@ -20,10 +21,25 @@ internal static class ElementKind
     public static EngineObject? FindOnlyObject(Element element)
     {
         GroupElement? group = GroupElement.Of(element);
-        return element.Objects.Where(obj => obj is not PortalObject portal || group?.Covers(portal) != true).Take(2).ToArray() is [var only]
-            ? only
-            : null;
+        EngineObject? only = null;
+        foreach (EngineObject obj in element.Objects)
+        {
+            if (IsAside(element, group, obj)) continue;
+            if (only is not null) return null;
+            only = obj;
+        }
+
+        return only;
     }
+
+    // Whether the object only serves the one that the element is about: a portal that its group speaks for, or what ties a
+    // picture or a sound to the HTML page it is from.
+    public static bool IsAside(Element element, GroupElement? group, EngineObject obj) => obj switch
+    {
+        PortalObject portal => group?.Covers(portal) == true,
+        HtmlClip clip => HtmlCompositionElements.IsTieOfMedia(element, clip),
+        _ => false,
+    };
 
     public static string GetName(EngineObject? obj)
         => obj is null ? "" : TypeDisplayHelpers.GetLocalizedName(obj.GetType());

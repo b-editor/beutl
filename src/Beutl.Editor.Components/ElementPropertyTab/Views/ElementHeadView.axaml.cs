@@ -11,8 +11,9 @@ using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Services;
-using Beutl.Engine;
+using Beutl.ProjectSystem;
 using Beutl.Services;
+using Beutl.Services.PrimitiveImpls;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.Views;
@@ -37,8 +38,6 @@ internal sealed partial class ElementHeadView : UserControl
     // The tab that shows the element, whose list of all properties the menu opens.
     private ElementPropertyTabViewModel? Tab
         => this.FindLogicalAncestorOfType<ElementPropertyTabView>()?.DataContext as ElementPropertyTabViewModel;
-
-    private EngineObject? MainObject => ViewModel is { } viewModel ? ElementKind.FindMainObject(viewModel.Element) : null;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -138,19 +137,21 @@ internal sealed partial class ElementHeadView : UserControl
         if (Tab is { } tab) tab.ShowsAllProperties.Value = true;
     }
 
+    // The element with what is linked with it and what it holds, as from its menu on the timeline.
     private void SaveAsTemplateClick(object? sender, RoutedEventArgs e)
     {
-        if (Tab is not { } tab || MainObject is not { } obj) return;
+        if (Tab is not { } tab || ViewModel is not { Element: { } element } || tab.GetService<Scene>() is not { } scene) return;
 
         var templates = tab.GetRequiredService<ObjectTemplateService>();
         TemplateSaving.ShowSaveFlyout(tab.GetRequiredService<INotificationService>(),
-            templates, tab.GetService<Media.FontManager>(), menuButton, obj,
-            templates.GetUniqueName(TypeDisplayHelpers.GetLocalizedName(obj.GetType())), showAtPointer: false);
+            templates, tab.GetService<Media.FontManager>(), menuButton,
+            ElementTemplateResolver.CreateTemplateContent(scene, DuplicateHelper.FindTargets(scene, [element.Id.Value])),
+            TimelineTabExtension.GetDefaultTemplateName(element, templates), showAtPointer: false);
     }
 
     private async void SendToAgentClick(object? sender, RoutedEventArgs e)
     {
-        if (Tab?.GetService<IEditorContext>() is { } editor && MainObject is { } obj)
-            await AgentComposerLauncher.SendObjectAsync(editor, obj);
+        if (Tab?.GetService<IEditorContext>() is { } editor && ViewModel is { } viewModel)
+            await AgentComposerLauncher.SendElementsAsync(editor, [viewModel.Element]);
     }
 }
