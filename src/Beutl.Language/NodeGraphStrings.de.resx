@@ -570,9 +570,6 @@
   <data name="RandomNumbers" xml:space="preserve">
     <value>Zufallszahlen</value>
   </data>
-  <data name="RandomFloat32" xml:space="preserve">
-    <value>Zufällige Gleitkommazahl (32 Bit)</value>
-  </data>
   <data name="RandomFloat64" xml:space="preserve">
     <value>Zufällige Gleitkommazahl (64 Bit)</value>
   </data>
@@ -659,6 +656,9 @@
   </data>
   <data name="Port_Minimum" xml:space="preserve">
     <value>Minimum</value>
+  </data>
+  <data name="Port_WholeNumbers" xml:space="preserve">
+    <value>Nur ganze Zahlen</value>
   </data>
   <data name="Port_Output" xml:space="preserve">
     <value>Ausgang</value>

@@ -570,9 +570,6 @@
   <data name="RandomNumbers" xml:space="preserve">
     <value>Rastgele sayılar</value>
   </data>
-  <data name="RandomFloat32" xml:space="preserve">
-    <value>Rastgele kayan nokta (32 bit)</value>
-  </data>
   <data name="RandomFloat64" xml:space="preserve">
     <value>Rastgele kayan nokta (64 bit)</value>
   </data>
@@ -659,6 +656,9 @@
   </data>
   <data name="Port_Minimum" xml:space="preserve">
     <value>En küçük</value>
+  </data>
+  <data name="Port_WholeNumbers" xml:space="preserve">
+    <value>Yalnızca tam sayılar</value>
   </data>
   <data name="Port_Output" xml:space="preserve">
     <value>Çıktı</value>

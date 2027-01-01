@@ -59,6 +59,7 @@ internal static class NodePortDisplays
     public static DisplayAttribute True => Create(nameof(NodeGraphStrings.Port_True));
     public static DisplayAttribute Unit => Create(nameof(NodeGraphStrings.Port_Unit));
     public static DisplayAttribute Value => Create(nameof(NodeGraphStrings.Port_Value));
+    public static DisplayAttribute WholeNumbers => Create(nameof(NodeGraphStrings.Port_WholeNumbers));
     public static DisplayAttribute Width => Create(nameof(NodeGraphStrings.Port_Width));
     public static DisplayAttribute X => Create(nameof(NodeGraphStrings.Port_X));
     public static DisplayAttribute Y => Create(nameof(NodeGraphStrings.Port_Y));

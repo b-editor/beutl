@@ -196,6 +196,36 @@ public class GraphNodeRegistryTests
         }
     }
 
+    // The ones of earlier versions keep their names, for the graphs that have them.
+    [Test]
+    public void The_menus_offer_one_node_for_random_numbers()
+    {
+        Type[] offered = [.. AllNodeTypes(NodeMenuCatalog.GetItems(null)).Where(type => type.Name.StartsWith("Random", StringComparison.Ordinal))];
+        Assert.Multiple(() =>
+        {
+            Assert.That(offered, Is.EqualTo(new[] { typeof(RandomSingleNode) }));
+            Assert.That(GraphNodeRegistry.FindItem(typeof(RandomSingleNode))?.DisplayName, Is.EqualTo(NodeGraphStrings.RandomNumbers));
+            Assert.That(GraphNodeRegistry.FindItem(typeof(RandomDoubleNode))?.DisplayName, Is.EqualTo(NodeGraphStrings.RandomFloat64));
+        });
+
+        static IEnumerable<Type> AllNodeTypes(IEnumerable<GraphNodeRegistry.BaseRegistryItem> items)
+            => items.SelectMany(item => item switch
+            {
+                GraphNodeRegistry.GroupableRegistryItem group => AllNodeTypes(group.Items),
+                GraphNodeRegistry.RegistryItem node => [node.Type],
+                _ => Array.Empty<Type>(),
+            });
+    }
+
+    [TestCase(0f, 1f, 6f, 1f)]
+    [TestCase(0.999999f, 1f, 6f, 6f)]
+    [TestCase(0.999999f, 6f, 1f, 6f)]
+    [TestCase(0.5f, -1.5f, 1.5f, 0f)]
+    [TestCase(0.5f, 3f, 3f, 3f)]
+    [TestCase(0.5f, 0.2f, 0.8f, 1f)]
+    public void A_random_whole_number_lies_between_the_two_and_can_be_either(float value, float minimum, float maximum, float expected)
+        => Assert.That(RandomSingleNode.PickWhole(value, minimum, maximum), Is.EqualTo(expected));
+
     private static GraphNodeRegistry.GroupableRegistryItem[] GetFilterEffectSections(LibraryService library)
         => NodeMenuCatalog.GetItems(library).OfType<GraphNodeRegistry.GroupableRegistryItem>()
             .Single(group => group.Id == NodesRegistrar.FilterEffectGroupId)

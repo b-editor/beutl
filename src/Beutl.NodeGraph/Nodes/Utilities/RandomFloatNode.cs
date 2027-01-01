@@ -2,6 +2,7 @@
 
 namespace Beutl.NodeGraph.Nodes.Utilities;
 
+// The one that the menus offer. Like the other nodes that give numbers, it gives them as float.
 public partial class RandomSingleNode : GraphNode
 {
     public RandomSingleNode()
@@ -9,6 +10,7 @@ public partial class RandomSingleNode : GraphNode
         Value = AddOutput<float>("Value", NodePortDisplays.Value);
         Maximum = AddInput<float>("Maximum", NodePortDisplays.Maximum);
         Minimum = AddInput<float>("Minimum", NodePortDisplays.Minimum);
+        WholeNumbers = AddInput<bool>("WholeNumbers", NodePortDisplays.WholeNumbers);
         Maximum.Property?.SetValue(1);
     }
 
@@ -18,13 +20,24 @@ public partial class RandomSingleNode : GraphNode
 
     public InputPort<float> Minimum { get; }
 
+    public InputPort<bool> WholeNumbers { get; }
+
     public partial class Resource
     {
         public override void Update(GraphCompositionContext context)
         {
             float value = Random.Shared.NextSingle();
-            Value = value * Maximum + (1 - value) * Minimum;
+            Value = WholeNumbers ? PickWhole(value, Minimum, Maximum) : value * Maximum + (1 - value) * Minimum;
         }
+    }
+
+    // One of the whole numbers between the two, which can both come up, for a value from 0 to below 1.
+    // With none between them, the next one above.
+    internal static float PickWhole(float value, float one, float other)
+    {
+        double low = Math.Ceiling(Math.Min(one, other));
+        double high = Math.Max(Math.Floor(Math.Max(one, other)), low);
+        return (float)Math.Min(Math.Floor(low + value * (high - low + 1)), high);
     }
 }
 

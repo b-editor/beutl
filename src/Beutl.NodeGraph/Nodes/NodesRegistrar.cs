@@ -143,9 +143,9 @@ public static class NodesRegistrar
             .AddGroup(NodeGraphStrings.Values, values => values
                 .WithId("Beutl.Nodes.ToolsAndValues.Values")
                 .Add<Utilities.TimeNode>(NodeGraphStrings.TimelineTime)
+                .Add<Utilities.RandomSingleNode>(NodeGraphStrings.RandomNumbers)
                 .AddGroup(NodeGraphStrings.RandomNumbers, o => o
                     .WithId("Beutl.Nodes.ToolsAndValues.RandomNumbers")
-                    .Add<Utilities.RandomSingleNode>(NodeGraphStrings.RandomFloat32)
                     .Add<Utilities.RandomDoubleNode>(NodeGraphStrings.RandomFloat64)
                     .Add<Utilities.RandomInt32Node>(NodeGraphStrings.RandomInt32)
                     .Add<Utilities.RandomInt64Node>(NodeGraphStrings.RandomInt64)
