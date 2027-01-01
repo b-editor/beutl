@@ -71,6 +71,28 @@ public sealed class AutoSplitSeveralTests
         Assert.That(scene.Children, Is.EquivalentTo(new[] { first, unreadable, locked, last }));
     }
 
+    // Two microphones of one recording.
+    [AvaloniaTest]
+    public async Task Linked_elements_over_each_other_are_analyzed_one_by_one_once_they_are_not_cut_together()
+    {
+        var (project, scene, editor) = await TestShell.OpenNewSceneAsync("auto-split-linked");
+        Scene silence = CreateSilence(project, editor);
+        Element[] elements = [.. Enumerable.Range(0, 2).Select(layer => Add(editor, 0, new SceneSound { ReferencedScene = { Value = silence } }, layer))];
+        scene.Groups.Add([.. elements.Select(element => element.Id.Value)]);
+        using var tab = new AutoSplitTabViewModel(editor);
+
+        tab.Show(elements, elements[1]);
+        Assert.That(tab.Target, Is.SameAs(elements[1]), "its cuts are for both");
+
+        tab.Silence.IncludeLinked.Value = false;
+        Assert.That(tab.Current.Value!.Items.Select(item => item.Element), Is.EqualTo(elements));
+        await ReadAsync(tab.Current.Value!);
+        Assert.That(tab.Current.Value!.CanApply.Value, Is.True);
+
+        tab.Silence.IncludeLinked.Value = true;
+        Assert.That(tab.Target, Is.SameAs(elements[1]));
+    }
+
     [AvaloniaTest]
     public async Task A_click_shows_one_of_them_large_and_another_shows_it_as_a_row_again()
     {
@@ -142,9 +164,9 @@ public sealed class AutoSplitSeveralTests
         }
     }
 
-    private static Element Add(EditViewModel editor, double start, Sound sound)
+    private static Element Add(EditViewModel editor, double start, Sound sound, int layer = 0)
     {
-        var element = new Element { Start = { Value = MediaTime.FromSeconds(start) }, Length = { Value = MediaTime.FromSeconds(10) } };
+        var element = new Element { Start = { Value = MediaTime.FromSeconds(start) }, Length = { Value = MediaTime.FromSeconds(10) }, ZIndex = { Value = layer } };
         element.Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), $"{element.Id.Value:N}.belm"));
         element.Name.Value = $"Narration {start}.wav";
         element.Objects.Add(sound);

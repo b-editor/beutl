@@ -131,8 +131,7 @@ internal sealed record SpeechTimeline(
     public static int[] FindLayers(Scene scene) => [.. FindClips(scene).Select(static clip => clip.Element.ZIndex.Value).Distinct().Order()];
 
     // Of all layers, or only of some.
-    public static SpeechTimeline Create(
-        Scene scene, Func<string, Transcript?> find, IReadOnlySet<int>? layers = null, double breath = DefaultBreath)
+    public static SpeechTimeline Create(Scene scene, Func<string, Transcript?> find, IReadOnlySet<int>? layers = null)
     {
         List<SpeechClip> clips = [.. FindClips(scene).Where(clip => layers?.Contains(clip.Element.ZIndex.Value) != false).OrderBy(static clip => clip.SceneStart).ThenBy(static clip => clip.Element.ZIndex.Value)];
         var transcripts = new Dictionary<string, Transcript>();
@@ -150,15 +149,15 @@ internal sealed record SpeechTimeline(
             {
                 double start = transcript.Cuts.Where(cut => cut.Start < clip.MediaStart && cut.End > clip.MediaStart - CutPlace.Tolerance)
                     .Select(static cut => cut.Start).DefaultIfEmpty(clip.MediaStart).Min();
-                AddItems(items, clip, transcript, start, clip.MediaStart, new CutPlace(clip, IsBefore: true, start, clip.MediaStart), breath);
+                AddItems(items, clip, transcript, start, clip.MediaStart, new CutPlace(clip, IsBefore: true, start, clip.MediaStart));
             }
 
-            AddItems(items, clip, transcript, clip.MediaStart, clip.MediaEnd, cut: null, breath);
+            AddItems(items, clip, transcript, clip.MediaStart, clip.MediaEnd, cut: null);
             double end = clips.Find(next => next.Follows(clip, transcript)) is { } next
                 ? next.MediaStart
                 : transcript.Cuts.Where(cut => cut.End > clip.MediaEnd && cut.Start < clip.MediaEnd + CutPlace.Tolerance)
                     .Select(static cut => cut.End).DefaultIfEmpty(clip.MediaEnd).Max();
-            AddItems(items, clip, transcript, clip.MediaEnd, end, new CutPlace(clip, IsBefore: false, clip.MediaEnd, end), breath);
+            AddItems(items, clip, transcript, clip.MediaEnd, end, new CutPlace(clip, IsBefore: false, clip.MediaEnd, end));
         }
 
         return new SpeechTimeline(clips, Divide(items), missing);
@@ -215,8 +214,7 @@ internal sealed record SpeechTimeline(
         missing[at] = missing[at] with { Range = new SpeechRange(Math.Min(known.Start, range.Start), Math.Max(known.End, range.End)) };
     }
 
-    private static void AddItems(
-        List<TranscriptItem> items, SpeechClip clip, Transcript transcript, double from, double to, CutPlace? cut, double breath)
+    private static void AddItems(List<TranscriptItem> items, SpeechClip clip, Transcript transcript, double from, double to, CutPlace? cut)
     {
         if (to <= from)
             return;
@@ -240,10 +238,11 @@ internal sealed record SpeechTimeline(
 
         void AddSilence(double end)
         {
-            // What was cut out of a silence is shorter than it was, and cuts are on frames. Those from before the breath was made
-            // shorter are shown too.
-            double shown = cut != null && !hasWords
-                ? Math.Max(0.1, ShownSilence - 2 * Math.Max(breath, DefaultBreath) * clip.Speed - 0.05) : ShownSilence;
+            // What was cut out of a silence is shorter than it was, and cuts are on frames. One that was cut by this text is there
+            // however much of it stayed.
+            double shown = cut == null || hasWords ? ShownSilence
+                : transcript.Cuts.Any(known => known.Start < at + CutPlace.Tolerance && known.End > end - CutPlace.Tolerance) ? CutPlace.Tolerance
+                : Math.Max(0.1, ShownSilence - 2 * DefaultBreath * clip.Speed - 0.05);
             if (isKnown && end - at >= shown)
                 items.Add(new TranscriptItem(clip, at, end) { Cut = cut });
         }

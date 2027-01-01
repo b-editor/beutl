@@ -36,6 +36,8 @@ public sealed class AutoSplitTabViewModel : IToolContext
             .ToReadOnlyReactivePropertySlim(string.Empty).AddTo(_disposables)!;
         Header = Title.Select(static title => ToolTabHeaderHelper.Compose(Strings.AutoSplit, title))
             .ToReadOnlyReactivePropertySlim(Strings.AutoSplit).AddTo(_disposables)!;
+        Silence.IncludeLinked.Skip(1).Subscribe(_ => UpdateTargets(AutoSplitKind.Silence)).AddTo(_disposables);
+        Cuts.IncludeLinked.Skip(1).Subscribe(_ => UpdateTargets(AutoSplitKind.Cuts)).AddTo(_disposables);
         IsSilence = _kind.Select(static kind => kind == AutoSplitKind.Silence).ToReadOnlyReactivePropertySlim().AddTo(_disposables);
     }
 
@@ -116,7 +118,7 @@ public sealed class AutoSplitTabViewModel : IToolContext
         Remove(kind);
         _kind.Value = kind;
         // They may be gone since.
-        Element[] targets = AutoSplitTargets.Find(_scene, _chosen, kind);
+        Element[] targets = FindTargets(kind);
         if (targets.Length == 0)
         {
             _current.Value = null;
@@ -131,6 +133,16 @@ public sealed class AutoSplitTabViewModel : IToolContext
         _batches[kind] = batch;
         _current.Value = batch;
         if (startAnalysis) _ = batch.AnalyzeAsync();
+    }
+
+    private Element[] FindTargets(AutoSplitKind kind)
+        => AutoSplitTargets.Find(_scene, _chosen, kind, (kind == AutoSplitKind.Cuts ? Cuts.IncludeLinked : Silence.IncludeLinked).Value);
+
+    // Elements that are linked with each other are analyzed one by one once they are not cut together.
+    private void UpdateTargets(AutoSplitKind kind)
+    {
+        if (_current.Value is { } batch && batch.Kind == kind && !batch.Items.Select(static item => item.Element).SequenceEqual(FindTargets(kind)))
+            Start(kind, startAnalysis: true);
     }
 
     private void Remove(AutoSplitKind kind)

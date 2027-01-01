@@ -574,8 +574,8 @@ public sealed class TranscriptTabViewModel : IToolContext
             Layers = null;
         }
 
-        SpeechTimeline whole = project == null ? SpeechTimeline.Empty : SpeechTimeline.Create(_scene, FindLater, breath: Breath);
-        Timeline = Layers == null || project == null ? whole : SpeechTimeline.Create(_scene, FindLater, Layers, Breath);
+        SpeechTimeline whole = project == null ? SpeechTimeline.Empty : SpeechTimeline.Create(_scene, FindLater);
+        Timeline = Layers == null || project == null ? whole : SpeechTimeline.Create(_scene, FindLater, Layers);
         _isLoading = isLoading;
         _lines = project == null ? [] : _editing.ReadSubtitles(whole, FindLater);
         CanAddSubtitles = TranscriptSubtitles.HasWordsWithout(whole, _lines, Layers);

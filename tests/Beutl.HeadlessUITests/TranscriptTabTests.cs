@@ -317,6 +317,28 @@ public class TranscriptTabTests
         }
     }
 
+    // Each of the two silences lost less than what makes a silence of the usual breath.
+    [AvaloniaTest]
+    public async Task ADeletedSilence_StaysInTheText_WhenLessIsToBeLeft()
+    {
+        IProperty<int> padding = TestShell.Configuration.EditorConfig.SilencePaddingMilliseconds;
+        try
+        {
+            await using Host host = await Host.OpenAsync();
+            padding.Value = 850;
+            host.Model.ToggleGroup(TranscriptGroup.Silences);
+            host.Model.CutSelection();
+            padding.Value = EditorConfig.DefaultSilencePaddingMilliseconds;
+            HeadlessTestHelpers.Render(3);
+
+            Assert.That(host.Model.Timeline.Items.Count(static item => item is { IsSilence: true, IsCut: true }), Is.EqualTo(2));
+        }
+        finally
+        {
+            padding.Value = EditorConfig.DefaultSilencePaddingMilliseconds;
+        }
+    }
+
     [AvaloniaTest]
     public async Task DoubleClick_CorrectsAWord_WhichCanBeUndone()
     {

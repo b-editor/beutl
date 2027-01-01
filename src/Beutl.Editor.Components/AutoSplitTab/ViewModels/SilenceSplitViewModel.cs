@@ -212,6 +212,13 @@ public sealed class SilenceSplitViewModel : IAutoSplitAnalysis
             if (_player != null) await _player.Pause();
             // The tab or scene can change while playback relinquishes its readers.
             if (!CanApply.Value || _stale || _disposed) return false;
+            // So can a scene that only another of them plays.
+            if (batch.Any(static item => item.IsStale))
+            {
+                Status.Value = Strings.SilenceSplit_Stale;
+                return false;
+            }
+
             // Keep observing during preparation, including failures. Publication invalidates these
             // ranges too, but a failed preparation with no document edits can still be retried.
             var progress = new Progress<int>(value =>

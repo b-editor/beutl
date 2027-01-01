@@ -208,17 +208,18 @@ public sealed class CutDetectionViewModel : IAutoSplitAnalysis
     {
         CutDetectionViewModel[] items = [.. batch.Cast<CutDetectionViewModel>()];
         return Settings.ModeIndex.Value == 1
-            ? ApplyCoreAsync(split: false,
+            ? ApplyCoreAsync(items, split: false,
                 token => _service.AddMarkers(_scene, [.. items.SelectMany(static item => item.Candidates)], token),
                 added => added > 0 ? string.Format(Strings.CutDetection_MarkersAdded, added) : Strings.CutDetection_None)
-            : ApplyCoreAsync(split: true,
+            : ApplyCoreAsync(items, split: true,
                 token => _service.ApplySplit(_scene, [.. items.Select(static item => new CutSplitRequest(item._element, item.Candidates))],
                     Settings.IncludeLinked.Value, token) ? 1 : 0,
                 changes => changes > 0 ? Strings.Completed : Strings.CutDetection_Stale);
     }
 
     // apply returns how many changes it made. A split shows indeterminate progress; adding markers leaves it alone.
-    private async Task<bool> ApplyCoreAsync(bool split, Func<CancellationToken, int> apply, Func<int, string> describe)
+    private async Task<bool> ApplyCoreAsync(
+        CutDetectionViewModel[] items, bool split, Func<CancellationToken, int> apply, Func<int, string> describe)
     {
         if (!CanApply.Value || _stale || _disposed || _applying) return false;
         _applying = true;
@@ -234,6 +235,13 @@ public sealed class CutDetectionViewModel : IAutoSplitAnalysis
         {
             if (_player != null) await _player.Pause();
             if (!CanApply.Value || _stale || _disposed) return false;
+            // Another of them can have changed meanwhile, which only that one knows.
+            if (items.Any(static item => item._stale))
+            {
+                Status.Value = Strings.CutDetection_Stale;
+                return false;
+            }
+
             int changes = apply(_lifetime.Token);
             if (_disposed) return false;
             _stale = true;
