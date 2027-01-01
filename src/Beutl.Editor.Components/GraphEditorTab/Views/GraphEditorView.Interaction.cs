@@ -361,7 +361,7 @@ public partial class GraphEditorView
 
     private void OnGraphKeyDown(object? sender, KeyEventArgs e)
     {
-        if (VelocityFlyout?.IsOpen == true || ValueScaleFlyout?.IsOpen == true || SpringFlyout?.IsOpen == true) return;
+        if (VelocityFlyout?.IsOpen == true || ValueScaleFlyout?.IsOpen == true || EasingList?.IsOpen == true) return;
         if (e.Source is TextBox || DataContext is not GraphEditorViewModel { SelectedView.Value: not null }) return;
         if (_space.HandleRepeat(e)) return;
 
@@ -442,11 +442,6 @@ public partial class GraphEditorView
             for (int i = 1; i < channel.KeyFrames.Count; i++)
             {
                 var item = channel.KeyFrames[i];
-                if (mode == "Hold")
-                {
-                    if (channel.KeyFrames[i - 1].IsSelected.Value) item.Model.Easing.Value = new HoldEasing();
-                    continue;
-                }
                 bool incoming = item.IsSelected.Value;
                 bool outgoing = channel.KeyFrames[i - 1].IsSelected.Value;
                 if (!incoming && !outgoing) continue;
@@ -477,11 +472,13 @@ public partial class GraphEditorView
             else ShowVelocityFlyout();
             return;
         }
-        else if (action == "Spring")
+        else if (action == "Easing")
         {
-            if (sender is FAMenuFlyoutItem) Dispatcher.UIThread.Post(ShowSpringFlyout);
-            else ShowSpringFlyout();
+            if (sender is FAMenuFlyoutItem) Dispatcher.UIThread.Post(Show);
+            else Show();
             return;
+
+            void Show() => ShowEasingList(EasingButton, PlacementMode.TopEdgeAlignedLeft);
         }
         else if (action == "ScaleValues")
         {
@@ -498,7 +495,7 @@ public partial class GraphEditorView
         else if (action == "FitSelection") FitGraph(true);
         else if (action == "DistributeEvenly") DistributeSelectionEvenly();
         else if (action == "Reverse") ReverseSelection();
-        else if (action is "Ease" or "EaseIn" or "EaseOut" or "Linear" or "Hold") ApplyEasing(action);
+        else if (action is "Ease" or "EaseIn" or "EaseOut") ApplyEasing(action);
         Focus();
     }
 }

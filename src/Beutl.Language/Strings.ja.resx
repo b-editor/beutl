@@ -639,8 +639,20 @@
   <data name="EasingCurve_SecondSelected" xml:space="preserve">
     <value>2 番目の制御点を選択中です。</value>
   </data>
-  <data name="Hold" xml:space="preserve">
-    <value>ホールド</value>
+  <data name="Easing_Basic" xml:space="preserve">
+    <value>基本</value>
+  </data>
+  <data name="Easing_StrengthFormat" xml:space="preserve">
+    <value>強さ {0} / {1}</value>
+  </data>
+  <data name="Easing_More" xml:space="preserve">
+    <value>その他のイージング…</value>
+  </data>
+  <data name="Easing_Several" xml:space="preserve">
+    <value>複数のイージング</value>
+  </data>
+  <data name="Easing_Menu" xml:space="preserve">
+    <value>イージング…</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>すべての要素をこの値にする</value>
@@ -680,24 +692,6 @@
   </data>
   <data name="Movement_Remove" xml:space="preserve">
     <value>アニメーションを削除</value>
-  </data>
-  <data name="Movement_Steady" xml:space="preserve">
-    <value>リニア</value>
-  </data>
-  <data name="Movement_SlowDown" xml:space="preserve">
-    <value>イーズアウト</value>
-  </data>
-  <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>イーズイン</value>
-  </data>
-  <data name="Movement_Smooth" xml:space="preserve">
-    <value>インアウト</value>
-  </data>
-  <data name="Movement_Overshoot" xml:space="preserve">
-    <value>バック</value>
-  </data>
-  <data name="Movement_Bounce" xml:space="preserve">
-    <value>バウンス</value>
   </data>
   <data name="Loop" xml:space="preserve">
     <value>ループ</value>
@@ -4242,10 +4236,10 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>イージーイーズ</value>
   </data>
   <data name="GraphEasyEaseIn" xml:space="preserve">
-    <value>イーズイン</value>
+    <value>イージーイーズイン</value>
   </data>
   <data name="GraphEasyEaseOut" xml:space="preserve">
-    <value>イーズアウト</value>
+    <value>イージーイーズアウト</value>
   </data>
   <data name="GraphValueGraph" xml:space="preserve">
     <value>値グラフ</value>
@@ -4276,12 +4270,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>キーフレーム速度</value>
-  </data>
-  <data name="GraphSpring" xml:space="preserve">
-    <value>バネ</value>
-  </data>
-  <data name="GraphSpringMenu" xml:space="preserve">
-    <value>バネ…</value>
   </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>アルファ</value>

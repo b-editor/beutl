@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
@@ -13,25 +14,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
-
-// A way to get from one keyframe to the next, as the panel offers it.
-internal sealed record MovementKind(Func<string> Name, Easing Easing)
-{
-    public static IReadOnlyList<MovementKind> All { get; } =
-    [
-        new(() => Strings.Movement_Steady, new LinearEasing()),
-        new(() => Strings.Movement_SlowDown, new CubicEaseOut()),
-        new(() => Strings.Movement_SpeedUp, new CubicEaseIn()),
-        new(() => Strings.Movement_Smooth, new CubicEaseInOut()),
-        new(() => Strings.Movement_Overshoot, new BackEaseOut()),
-        new(() => Strings.Movement_Bounce, new BounceEaseOut()),
-    ];
-
-    // Whether easing moves this way. The one a keyframe starts with is a spline that goes straight.
-    public bool Matches(Easing? easing)
-        => easing?.GetType() == Easing.GetType()
-           || (Easing is LinearEasing && easing is SplineEasing { X1: 0, Y1: 0, X2: 1, Y2: 1 });
-}
 
 // The stretch of an animation from one keyframe to the next that the playhead is in, or the nearest to it.
 internal readonly record struct MovementPart(int Index, IKeyFrame Start, IKeyFrame End, bool HoldsPlayhead)
@@ -81,6 +63,7 @@ internal sealed class MovementViewModel : IDisposable
         _player = editor.GetService<IPreviewPlayer>();
         Title = string.Format(CultureInfo.CurrentCulture, Strings.Movement_TitleFormat, editor.HeaderWithoutUnit);
         CanEdit = editor.CanEdit;
+        EasingItems = Helpers.EasingItems.CreateEditorItems(typeof(Easing), editor.GetRequiredService<LibraryService>());
         _disposables.Add(MovementPart.Observe(editor).Subscribe(Show));
         if (editor.PropertyAdapter is IExpressionPropertyAdapter expression)
             _disposables.Add(expression.ObserveExpression.Subscribe(_ => ShowLoop(expression.Expression)));
@@ -96,7 +79,10 @@ internal sealed class MovementViewModel : IDisposable
 
     public ReactivePropertySlim<IPropertyEditorContext?> End { get; } = new();
 
-    public ReactivePropertySlim<Easing?> Easing { get; } = new();
+    // What the list of easings changes, which is how the value gets to the end.
+    public ReactivePropertySlim<KeyFrameEasings?> Easings { get; } = new();
+
+    public IReadOnlyList<EasingItem> EasingItems { get; }
 
     // Null without a loop, and while another expression is there.
     public ReactivePropertySlim<KeyFrameLoop?> Loop { get; } = new();
@@ -117,14 +103,6 @@ internal sealed class MovementViewModel : IDisposable
 
     // Raised when the value does not move any more, which leaves nothing to show.
     public event EventHandler? Ended;
-
-    public void SetEasing(MovementKind kind)
-    {
-        if (_part is not { } part || !CanEdit.Value || kind.Matches(part.End.Easing.Value)) return;
-
-        part.End.Easing.Value = (Easing)Activator.CreateInstance(kind.Easing.GetType())!;
-        _editor.Commit(CommandNames.ChangeEasing);
-    }
 
     public void GoToPrevious() => GoTo(-1);
 
@@ -190,9 +168,15 @@ internal sealed class MovementViewModel : IDisposable
         }
 
         if (!ReferenceEquals(_part?.Start, shown.Start)) Replace(Start, shown.Start, Strings.Movement_Start);
-        if (!ReferenceEquals(_part?.End, shown.End)) Replace(End, shown.End, Strings.Movement_End);
+        if (!ReferenceEquals(_part?.End, shown.End))
+        {
+            Replace(End, shown.End, Strings.Movement_End);
+            // What follows another element's value shows in frames of its own, too.
+            Easings.Value = new KeyFrameEasings(
+                [shown.End], _editor, () => CanEdit.Value, () => _editor.LinkedFrom?.InvalidateFrameCache());
+        }
+
         _part = shown;
-        Easing.Value = shown.End.Easing.Value;
         int count = animation.KeyFrames.Count - 1;
         Position.Value = count > 1 ? $"{shown.Index + 1} / {count}" : null;
         HasPrevious.Value = shown.Index > 0;

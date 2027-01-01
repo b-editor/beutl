@@ -2,6 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
 
 namespace Beutl.Editor.Components.LibraryTab.Views.LibraryViews;
@@ -17,8 +18,8 @@ internal sealed class LibraryEasingTable
         LibraryEntryViewModel? Find(Type type)
             => entries.FirstOrDefault(entry => entry.Type == type && entry.Item.LibraryItemId == null);
 
-        LibraryEntryViewModel[] basic = [.. LibraryEasingNames.Basic.Select(Find).OfType<LibraryEntryViewModel>()];
-        var families = LibraryEasingNames.Families.Select(family => (LibraryEntryViewModel?[])[Find(family.In), Find(family.Out), Find(family.InOut)])
+        LibraryEntryViewModel[] basic = [.. EasingFamilies.Basic.Select(Find).OfType<LibraryEntryViewModel>()];
+        var families = EasingFamilies.Families.Select(family => (LibraryEntryViewModel?[])[Find(family.In), Find(family.Out), Find(family.InOut)])
             .Where(row => row.Any(entry => entry != null))
             .ToArray();
         LibraryEntryViewModel[] others = [.. entries.Except(basic).Except(families.SelectMany(row => row).OfType<LibraryEntryViewModel>())];
@@ -57,7 +58,7 @@ internal sealed class LibraryEasingTable
 
     private static Control CreateRow(LibraryEntryViewModel?[] entries)
     {
-        TextBlock family = CreateText(LibraryEasingNames.GetFamily(entries.OfType<LibraryEntryViewModel>().First().DisplayName), 0);
+        TextBlock family = CreateText(EasingFamilies.GetFamily(entries.OfType<LibraryEntryViewModel>().First().DisplayName), 0);
         family.TextTrimming = TextTrimming.CharacterEllipsis;
         Grid grid = CreateColumns(family);
         for (int i = 0; i < entries.Length; i++)

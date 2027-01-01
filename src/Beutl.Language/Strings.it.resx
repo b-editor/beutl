@@ -644,8 +644,20 @@
   <data name="EasingCurve_SecondSelected" xml:space="preserve">
     <value>Il secondo punto di controllo è selezionato.</value>
   </data>
-  <data name="Hold" xml:space="preserve">
-    <value>Mantieni</value>
+  <data name="Easing_Basic" xml:space="preserve">
+    <value>Base</value>
+  </data>
+  <data name="Easing_StrengthFormat" xml:space="preserve">
+    <value>Intensità {0} di {1}</value>
+  </data>
+  <data name="Easing_More" xml:space="preserve">
+    <value>Altri easing…</value>
+  </data>
+  <data name="Easing_Several" xml:space="preserve">
+    <value>Più easing</value>
+  </data>
+  <data name="Easing_Menu" xml:space="preserve">
+    <value>Easing…</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Imposta tutti gli elementi su questo valore</value>
@@ -685,24 +697,6 @@
   </data>
   <data name="Movement_Remove" xml:space="preserve">
     <value>Rimuovi tutto</value>
-  </data>
-  <data name="Movement_Steady" xml:space="preserve">
-    <value>Lineare</value>
-  </data>
-  <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Decelerazione</value>
-  </data>
-  <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Accelerazione</value>
-  </data>
-  <data name="Movement_Smooth" xml:space="preserve">
-    <value>Accel.-decel.</value>
-  </data>
-  <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Back</value>
-  </data>
-  <data name="Movement_Bounce" xml:space="preserve">
-    <value>Rimbalzo</value>
   </data>
   <data name="Loop" xml:space="preserve">
     <value>Ciclo</value>
@@ -4246,10 +4240,10 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Easy Ease (attenuazione)</value>
   </data>
   <data name="GraphEasyEaseIn" xml:space="preserve">
-    <value>Attenuazione in ingresso</value>
+    <value>Attenuazione all'arrivo</value>
   </data>
   <data name="GraphEasyEaseOut" xml:space="preserve">
-    <value>Attenuazione in uscita</value>
+    <value>Attenuazione alla partenza</value>
   </data>
   <data name="GraphValueGraph" xml:space="preserve">
     <value>Grafico dei valori</value>
@@ -4280,12 +4274,6 @@ quando la registrazione della cronologia è attiva.</value>
   </data>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Velocità del fotogramma chiave</value>
-  </data>
-  <data name="GraphSpring" xml:space="preserve">
-    <value>Molla</value>
-  </data>
-  <data name="GraphSpringMenu" xml:space="preserve">
-    <value>Molla…</value>
   </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alfa</value>

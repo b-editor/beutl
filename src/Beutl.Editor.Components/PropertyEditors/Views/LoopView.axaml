@@ -16,7 +16,7 @@
                                      Background="{DynamicResource SurfaceSunkenBrush}"
                                      BandBrush="{DynamicResource BlockFillBrush}"
                                      Curve="{Binding Curve.Value}"
-                                     LineBrush="{DynamicResource AnimatedBrush}"
+                                     LineBrush="{DynamicResource TextPrimaryBrush}"
                                      Playhead="{Binding Playhead.Value}"
                                      PlayheadBrush="{DynamicResource AccentBrush}" />
                 </Border>

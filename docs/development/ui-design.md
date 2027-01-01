@@ -119,7 +119,7 @@ Each theme has a value for every token: `ColorTokens.axaml` holds those of the l
 | `OnAccentBrush` | Text on the accent color | White, or black on a light accent color | The same |
 | `SuccessBrush`, `WarningBrush`, `ErrorBrush` | What succeeded, what needs care, and what failed or destroys something | #46C47F, #F5D04E, #FA6068 | #1B7F46, #8A6400, #C62F3B |
 | `SuccessBackgroundBrush`, `WarningBackgroundBrush`, `ErrorBackgroundBrush` | Behind a notice of that kind | #122B1C, #2D2910, #331719 | #E4F5EA, #FDF4D3, #FDE8EA |
-| `AnimatedBrush` | A keyframe, and a value that changes over time | #F2A93B | #C76A12 |
+| `AnimatedBrush` | A keyframe, and a value that changes over time. Not the curve of a choice, as in a list of easings, which is `TextPrimaryBrush` | #F2A93B | #C76A12 |
 | `ToolRazorBrush`, `ToolSlipBrush`, `ToolRollBrush`, `ToolSlideBrush` | The tools of the timeline | #FF7A59, #2BC4B6, #C58BFF, #5B9BFF | #C8431F, #0E7C73, #7C3AED, #2563EB |
 | `AgentBrush` | What a turn of an agent changed, while it is played | #B49CFF | #7350D6 |
 
@@ -158,7 +158,8 @@ Each theme has a value for every token: `ColorTokens.axaml` holds those of the l
 | The frame of a `Popup` | `Border` with the theme `PopupBorder` |
 | A field in a popup that is made in code | `PopupFields` |
 | A button with words among fields | `Button` with the theme `PropertyActionButton` |
-| An easing | `EasingEditor` with `EditorStyle="Field"`, which has the curve below the field |
+| An easing | `EasingEditor` with `EditorStyle="Field"`, which has the curve below the field. Its button opens the list of easings (`EasingPicker`) |
+| The easing of a keyframe | `KeyFrameEasings`, which has the items for its menu and opens the same list |
 | Where something is, how large, and how far it is turned | `PlacementSection`, which every property that holds a `Transform` has in place of a list of transforms |
 | A row of the settings | `OptionsDisplayItem` in an `OptionsGroupPanel`, and its texts in `SettingsSearchIndex`, by which the search of the settings finds it |
 | An icon button in the bar of a tab | `Button` with `ToolTabBarIconButtonTheme`, and its name as the tooltip |
@@ -202,6 +203,9 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - What is typed or chosen applies at once and is one step of the history. There is no button to apply it. A value that is not possible, such as a duration of zero, goes back to the one before, and a text that is no value stays to be corrected, as in every field.
 - The curve behind the name of a field says how its value gets from key to key, or how a loop repeats that (`MovementButton`). A loop is an expression that the window of the menu's **Loop…** reads and writes (`KeyFrameLoop`), so the diamond does not mark it as one.
 - A click on that curve opens a window for what is changed most often: the values, the easing, and the loop, whose field leads to its window. Both windows have the two ways to all of the keyframes (`KeyFrameEditingButtons`), which are the graph editor and the inline view on the timeline. The window of the easing goes when one of them is taken. That of the loop stays, so that the curve can be watched there.
+- Easings are chosen from one list everywhere (`EasingPicker`): the window of a moving field, a field, the menu of a keyframe, and the graph editor. A switch takes a way at once, such as **Ease Out**, and keeps the kind that was there. Below it are the kinds as cards with their names, and below those the handles of a spline or the values of a spring. The tooltip of a card tells its whole name and how strong it is.
+- The menu of a keyframe has **Linear** and the three ways with a dot at the one that is there, and **More easings…**, which opens the list at the keyframe. It is the same in the preview, in the inline view, and in the graph editor. An easing that is none of the four has its name at the end of that last item.
+- An easing is named for the way that leads to its keyframe. The graph editor's **Easy Ease** operations, which change the handles on both sides of a keyframe, have names of their own.
 - An element that shows another scene has a field for each input of that scene (`PlacedSceneInputsSectionViewModel`), after the fields that say which scene it is and how it plays. A sound has those that the sounds of the scene use, a picture the others, and one that both use is in both, each with its own value. A field shows the scene's value until an edit gives this element one of its own. Without inputs there is no section. Several selected elements have the section together when they show the same scene; an edit then goes to each of them, and so does the way back to the scene's value.
 - The parameters of a script (`ScriptParametersEditor`) look like those inputs: a section with a field for each, which has the name of the parameter and the editor of its value. The button in the title adds one and asks for its name at once, and the menu of the field renames, moves, and deletes it. In a script effect the same title and fields come below the script.
 - A dot in the accent color right behind the name of a field (`PropertyEditor.NameMark`) says that its value is not the one it would have without a change here, and the tooltip says which that is. The menu then has the way back, such as **Revert to Scene Value**, in the place of **Reset**.

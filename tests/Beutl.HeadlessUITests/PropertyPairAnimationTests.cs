@@ -511,6 +511,23 @@ public sealed class PropertyPairAnimationTests
         Assert.That(timeline.Inlines.Single().Property, Is.SameAs(pair), "A layer opened again follows the two again.");
     }
 
+    // The window of a field asks for its own property's animation, which has no row of its own while the two stand as one.
+    [AvaloniaTest]
+    public async Task The_graph_editor_opens_at_the_channel_of_one_of_two_joined_properties()
+    {
+        (EditViewModel editor, RectShape shape, Element element) = await CreateAsync();
+        using var tab = new GraphEditorTabViewModel(editor);
+        tab.Element.Value = element;
+        IKeyFrameAnimation width = shape.Width.GetKeyFrameAnimation()!, height = shape.Height.GetKeyFrameAnimation()!;
+
+        tab.Select(height);
+        Assert.That(tab.SelectedAnimation.Value?.Animation, Is.SameAs(Joined(shape)));
+        Assert.That(tab.SelectedAnimation.Value!.SelectedView.Value!.Name, Is.EqualTo("Height"));
+
+        tab.Select(width);
+        Assert.That(tab.SelectedAnimation.Value!.SelectedView.Value!.Name, Is.EqualTo("Width"));
+    }
+
     [AvaloniaTest]
     public async Task The_graph_editor_has_one_row_with_a_channel_for_each_value()
     {

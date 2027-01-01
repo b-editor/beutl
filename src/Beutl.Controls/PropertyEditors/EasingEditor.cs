@@ -54,13 +54,19 @@ public sealed class EasingItem
 
     public Easing Preview { get; }
 
+    // Whether it is one of several that an extension registered for a type, with values of its own.
+    internal bool IsPreset => _createInstance != null;
+
     public Easing CreateInstance() => _createInstance != null ? _createInstance() : (Easing)Activator.CreateInstance(Type)!;
 }
 
+// The name of an easing, which opens the list of them, above its curve and the values of a spring.
 public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
 {
     private readonly CompositeDisposable _templateDisposables = [];
-    private ComboBox? _comboBox;
+    private Button? _pickerButton;
+    private EasingPicker? _picker;
+    private Flyout? _pickerWindow;
     private Panel? _springPanel;
     private NumberEditor<float>? _springMassEditor;
     private NumberEditor<float>? _springStiffnessEditor;
@@ -73,13 +79,29 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     private SpringEasing? _springPreview;
     private EasingItem? _selectedItem;
     private Easing? _selectedValue;
-    private bool _syncingSelection;
 
     [GeneratedStyledProperty(DefaultBindingMode = BindingMode.TwoWay)]
     public partial Easing? Value { get; set; }
 
     [GeneratedStyledProperty]
     public partial IReadOnlyList<EasingItem>? Items { get; set; }
+
+    // The easing as the button names and draws it, also one that is not among the items, as of an extension that was unloaded.
+    internal EasingItem? ShownItem
+    {
+        get;
+        private set
+        {
+            field = value;
+            _pickerButton?.Content = value;
+        }
+    }
+
+    // The item that the value is of, or null for one that none offers.
+    private protected EasingItem? SelectedItem => _selectedItem;
+
+    // The list while it is open.
+    internal EasingPicker? OpenPicker => _pickerWindow is { IsOpen: true } ? _picker : null;
 
     public void Connect(IValueEditorContext<Easing?> context) => ConnectValue(context, ValueProperty);
 
@@ -89,8 +111,8 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         ObserveSpring(null);
         base.OnApplyTemplate(e);
 
-        _comboBox = e.NameScope.Find<ComboBox>("PART_InnerComboBox");
-        _comboBox?.AddDisposableHandler(SelectingItemsControl.SelectionChangedEvent, OnComboBoxSelectionChanged)
+        _pickerButton = e.NameScope.Find<Button>("PART_PickerButton");
+        _pickerButton?.AddDisposableHandler(Button.ClickEvent, OnPickerButtonClick)
             .DisposeWith(_templateDisposables);
 
         if (e.NameScope.Find<EasingCurveEditor>("PART_CurveEditor") is { } curveEditor)
@@ -239,7 +261,11 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         }
     }
 
-    private void OnSpringChanged(object? sender, EventArgs e) => SyncSpringEditors();
+    private void OnSpringChanged(object? sender, EventArgs e)
+    {
+        SyncSpringEditors();
+        SyncSelection();
+    }
 
     private void SyncSpringEditors()
     {
@@ -285,6 +311,7 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     {
         base.OnDetachedFromVisualTree(e);
         ObserveSpring(null);
+        _pickerWindow?.Hide();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -309,61 +336,84 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         if (change.Property == ValueProperty || change.Property == IsReadOnlyProperty)
         {
             UpdateSpringPanel();
+            _picker?.Value = Value;
+            _picker?.IsReadOnly = IsReadOnly;
         }
     }
 
     private void SyncSelection()
     {
-        if (_comboBox == null) return;
-
-        _syncingSelection = true;
-        try
-        {
-            IReadOnlyList<EasingItem>? items = Items;
-            if (!ReferenceEquals(_comboBox.ItemsSource, items))
-            {
-                _comboBox.ItemsSource = items;
-            }
-
-            Type? type = Value?.GetType();
-            int index = -1;
-            if (items != null && type != null)
-            {
-                for (int i = 0; i < items.Count; i++)
-                {
-                    if (items[i].Type != type) continue;
-
-                    // The item that was picked wins over the first one of its type.
-                    bool isPicked = ReferenceEquals(items[i], _selectedItem) && ReferenceEquals(Value, _selectedValue);
-                    if (index < 0 || isPicked) index = i;
-                    if (isPicked) break;
-                }
-            }
-
-            _selectedItem = index >= 0 ? items![index] : null;
-            _selectedValue = index >= 0 ? Value : null;
-            _comboBox.SelectedIndex = index;
-            // An easing outside the offered items (e.g. from an unloaded extension) is still named.
-            _comboBox.PlaceholderText = index < 0 && type != null ? TypeDisplayHelpers.GetLocalizedName(type) : null;
-        }
-        finally
-        {
-            _syncingSelection = false;
-        }
+        _selectedItem = FindItem();
+        _selectedValue = _selectedItem is null ? null : Value;
+        ShownItem = Value is { } value
+            ? new EasingItem(
+                _selectedItem?.DisplayName ?? TypeDisplayHelpers.GetLocalizedName(value.GetType()),
+                _selectedItem?.Description, value.GetType(), value, () => value)
+            : null;
+        OnSelectionSynced();
     }
 
-    private void OnComboBoxSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private protected virtual void OnSelectionSynced()
     {
-        if (_syncingSelection || _comboBox?.SelectedItem is not EasingItem item) return;
+    }
 
+    private EasingItem? FindItem()
+    {
+        if (Items is not { } items || Value is not { } value) return null;
+
+        // The item that was picked wins over the first one of its type.
+        if (_selectedItem is { } picked && ReferenceEquals(value, _selectedValue) && items.Contains(picked)) return picked;
+
+        // A spline that goes straight is what a keyframe starts with, and not one that somebody chose.
+        if (EasingFamilies.IsStraightSpline(value) && items.FirstOrDefault(item => item.Type == typeof(LinearEasing)) is { } linear)
+            return linear;
+
+        return items.FirstOrDefault(item => item.Type == value.GetType());
+    }
+
+    // Takes what item offers.
+    private protected void Choose(EasingItem item, Easing newValue)
+    {
         Easing? oldValue = Value;
-        if (ReferenceEquals(item, _selectedItem) && ReferenceEquals(oldValue, _selectedValue)) return;
-
-        Easing newValue = item.CreateInstance();
         _selectedItem = item;
         _selectedValue = newValue;
         Value = newValue;
         RaiseEvent(new PropertyEditorValueChangedEventArgs<Easing?>(newValue, oldValue, ValueConfirmedEvent));
+    }
+
+    private void OnPickerButtonClick(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not Control button || _pickerWindow is { IsOpen: true }) return;
+
+        var picker = new EasingPicker { Items = Items, Value = Value, IsReadOnly = IsReadOnly, Width = EasingPicker.UsualWidth };
+        // The list edits what this does, with the same steps. What it raises would otherwise go on to this through the popup.
+        picker.ValueChanged += (_, args) => Forward(args, ValueChangedEvent);
+        picker.ValueConfirmed += (_, args) => Forward(args, ValueConfirmedEvent);
+        var window = new Flyout { Content = picker, Placement = PlacementMode.BottomEdgeAlignedRight };
+        window.Closed += (_, _) =>
+        {
+            if (_pickerWindow != window) return;
+
+            _pickerWindow = null;
+            _picker = null;
+        };
+        _picker = picker;
+        _pickerWindow = window;
+        window.ShowAt(button);
+
+        void Forward(PropertyEditorValueChangedEventArgs e, RoutedEvent<PropertyEditorValueChangedEventArgs> routedEvent)
+        {
+            e.Handled = true;
+            if (e is not PropertyEditorValueChangedEventArgs<Easing?> args) return;
+
+            _selectedItem = picker.SelectedItem;
+            _selectedValue = args.NewValue;
+            Value = args.NewValue;
+            RaiseEvent(new PropertyEditorValueChangedEventArgs<Easing?>(args.NewValue, args.OldValue, routedEvent));
+            // The value can have been turned down or changed.
+            picker.Value = Value;
+        }
     }
 
     private void OnCurveEditing(object? sender, EasingCurveEditedEventArgs e)

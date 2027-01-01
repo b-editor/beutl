@@ -644,8 +644,20 @@
   <data name="EasingCurve_SecondSelected" xml:space="preserve">
     <value>İkinci kontrol noktası seçili.</value>
   </data>
-  <data name="Hold" xml:space="preserve">
-    <value>Sabit tut</value>
+  <data name="Easing_Basic" xml:space="preserve">
+    <value>Temel</value>
+  </data>
+  <data name="Easing_StrengthFormat" xml:space="preserve">
+    <value>Güç {0} / {1}</value>
+  </data>
+  <data name="Easing_More" xml:space="preserve">
+    <value>Diğer yumuşatmalar…</value>
+  </data>
+  <data name="Easing_Several" xml:space="preserve">
+    <value>Birden çok yumuşatma</value>
+  </data>
+  <data name="Easing_Menu" xml:space="preserve">
+    <value>Yumuşatma…</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Tüm öğeleri bu değere ayarla</value>
@@ -685,24 +697,6 @@
   </data>
   <data name="Movement_Remove" xml:space="preserve">
     <value>Animasyonu kaldır</value>
-  </data>
-  <data name="Movement_Steady" xml:space="preserve">
-    <value>Doğrusal</value>
-  </data>
-  <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Yumuşak çıkış</value>
-  </data>
-  <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Yumuşak giriş</value>
-  </data>
-  <data name="Movement_Smooth" xml:space="preserve">
-    <value>Giriş-çıkış</value>
-  </data>
-  <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Taşma</value>
-  </data>
-  <data name="Movement_Bounce" xml:space="preserve">
-    <value>Sekme</value>
   </data>
   <data name="Loop" xml:space="preserve">
     <value>Döngü</value>
@@ -4246,10 +4240,10 @@ indirilen medya burada görünür.</value>
     <value>Kolay yumuşatma</value>
   </data>
   <data name="GraphEasyEaseIn" xml:space="preserve">
-    <value>Yumuşak giriş</value>
+    <value>Yumuşak varış</value>
   </data>
   <data name="GraphEasyEaseOut" xml:space="preserve">
-    <value>Yumuşak çıkış</value>
+    <value>Yumuşak ayrılış</value>
   </data>
   <data name="GraphValueGraph" xml:space="preserve">
     <value>Değer grafiği</value>
@@ -4280,12 +4274,6 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Anahtar kare hızı</value>
-  </data>
-  <data name="GraphSpring" xml:space="preserve">
-    <value>Yay</value>
-  </data>
-  <data name="GraphSpringMenu" xml:space="preserve">
-    <value>Yay…</value>
   </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alfa</value>

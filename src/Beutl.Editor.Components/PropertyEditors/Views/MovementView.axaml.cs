@@ -1,10 +1,6 @@
-﻿using Avalonia;
-using Avalonia.Automation;
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
-using Avalonia.Markup.Xaml.MarkupExtensions;
-using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
 
@@ -14,12 +10,12 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 internal sealed partial class MovementView : UserControl
 {
     private readonly CompositeDisposable _subscriptions = [];
+    private readonly EasingPicker _easings = new();
 
     public MovementView()
     {
         InitializeComponent();
-        foreach (MovementKind kind in MovementKind.All)
-            kinds.Children.Add(CreateChoice(kind));
+        easings.Child = _easings;
         editingButtons.Opened += (_, _) => Left?.Invoke(this, EventArgs.Empty);
     }
 
@@ -37,10 +33,14 @@ internal sealed partial class MovementView : UserControl
         _subscriptions.Clear();
         if (ViewModel is not { } viewModel) return;
 
-        _subscriptions.Add(viewModel.Easing.Subscribe(easing =>
+        _easings.Items = viewModel.EasingItems;
+        var connection = new SerialDisposable();
+        _subscriptions.Add(connection);
+        _subscriptions.Add(viewModel.Easings.Subscribe(easings =>
         {
-            foreach (RadioButton choice in kinds.Children.OfType<RadioButton>())
-                choice.IsChecked = ((MovementKind)choice.Tag!).Matches(easing);
+            // Before the next one, so that a drag that goes on ends with the keyframe it began with.
+            connection.Disposable = null;
+            connection.Disposable = easings?.Connect(_easings);
         }));
         _subscriptions.Add(viewModel.Loop.CombineLatest(viewModel.HasOtherExpression).Subscribe(state =>
         {
@@ -48,38 +48,6 @@ internal sealed partial class MovementView : UserControl
             loopIcon.Mode = loop?.Mode;
             loopText.Text = isOther ? NodeGraphStrings.Port_Expression : LoopView.GetName(loop?.Mode);
         }));
-    }
-
-    private RadioButton CreateChoice(MovementKind kind)
-    {
-        string name = kind.Name();
-        var choice = new RadioButton
-        {
-            Tag = kind,
-            // The application's style for radio buttons leaves room for a mark, which a card has none of.
-            Padding = new Thickness(4, 8),
-            [!ThemeProperty] = new DynamicResourceExtension("PropertyFieldCardRadioButton"),
-            Content = new StackPanel
-            {
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Spacing = 6,
-                Children =
-                {
-                    new EasingGraph
-                    {
-                        Width = 20,
-                        Height = 20,
-                        Easing = kind.Easing,
-                        StrokeThickness = 1.6,
-                        [!BorderBrushProperty] = new DynamicResourceExtension("AnimatedBrush"),
-                    },
-                    new TextBlock { Text = name, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center },
-                },
-            },
-        };
-        AutomationProperties.SetName(choice, name);
-        choice.Click += (_, _) => ViewModel?.SetEasing(kind);
-        return choice;
     }
 
     private void PreviousClick(object? sender, RoutedEventArgs e) => ViewModel?.GoToPrevious();

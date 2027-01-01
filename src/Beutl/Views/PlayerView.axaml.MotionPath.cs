@@ -1,10 +1,9 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Beutl.Animation.Easings;
+using Beutl.Animation;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.LibraryTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
@@ -34,6 +33,9 @@ public partial class PlayerView
 
     // The menu that is open on a keyframe.
     internal FAMenuFlyout? KeyFrameMenu { get; private set; }
+
+    // The list of easings that the menu opened last.
+    internal Flyout? EasingList { get; private set; }
 
     // The frame takes the pointer itself. Beside it, where it is smaller than the preview, only the keyframes are there for a press.
     private void SetupMotionPath()
@@ -206,20 +208,11 @@ public partial class PlayerView
         var menu = new FAMenuFlyout();
         Add(new FAMenuFlyoutItem { Text = Strings.MotionPath_GoToTime }, () => SeekToKeyFrame(viewModel, model, element));
         menu.Items.Add(new FAMenuFlyoutSeparator());
-        menu.Items.Add(new FAMenuFlyoutItem { Text = key.Axis is { } axis ? $"{Strings.Easing} ({axis})" : Strings.Easing, IsEnabled = false });
-        Easing[] current = [.. new[] { model.X, model.Y }.OfType<Beutl.Animation.IKeyFrame>().Select(keyFrame => keyFrame.Easing.Value)];
-        foreach ((string name, Func<Easing> create) in s_pathEasings)
-        {
-            Type type = create().GetType();
-            Add(new FARadioMenuFlyoutItem
-            {
-                Text = name,
-                GroupName = nameof(ShowKeyFrameMenu),
-                IsChecked = current.All(easing => easing.GetType() == type
-                    || (type == typeof(LinearEasing) && easing is SplineEasing { X1: 0, Y1: 0, X2: 1, Y2: 1 })),
-                IsEnabled = canEdit,
-            }, () => Edit(edit => edit.SetEasing(create), CommandNames.ChangeEasing));
-        }
+        // One of the two can follow something that is not changed here.
+        IKeyFrame?[] keyFrames = [canEdit && !path.X.CanEdit ? null : model.X, canEdit && !path.Y.CanEdit ? null : model.Y];
+        var easings = new KeyFrameEasings([.. keyFrames.OfType<IKeyFrame>()], viewModel.EditViewModel, () => !RefusesEdit(element), OnEdited);
+        foreach (FAMenuFlyoutItem item in easings.CreateMenuItems(canEdit, ShowEasingList))
+            menu.Items.Add(item);
 
         menu.Items.Add(new FAMenuFlyoutSeparator());
         if (key.Axis is { } only && (only == "X" ? path.Y : path.X).CanEdit)
@@ -245,25 +238,28 @@ public partial class PlayerView
             menu.Items.Add(item);
         }
 
+        // Where the menu was.
+        void ShowEasingList()
+        {
+            if (Avalonia.VisualExtensions.TranslatePoint(image, key.Position, previewViewport) is { } place)
+                EasingList = easings.ShowList(previewViewport, PlacementMode.BottomEdgeAlignedLeft, new Avalonia.Rect(place, new Avalonia.Size(1, 1)));
+        }
+
+        void OnEdited()
+        {
+            InvalidatePath(viewModel, path, element);
+            ShowMotionPath();
+        }
+
         void Edit(Action<MotionPathEdit> change, string name)
         {
             if (RefusesEdit(element)) return;
 
             var edit = new MotionPathEdit(path, model, viewModel.EditViewModel.Scene, _logger);
             viewModel.EditViewModel.HistoryManager.ExecuteInTransaction(() => change(edit), name);
-            InvalidatePath(viewModel, path, element);
-            ShowMotionPath();
+            OnEdited();
         }
     }
-
-    // The way each family of easings ends its name is what the menu calls them.
-    private static readonly (string Name, Func<Easing> Create)[] s_pathEasings =
-    [
-        (GraphicsStrings.LinearEasing, () => new LinearEasing()),
-        (LibraryEasingNames.GetUse(GraphicsStrings.CubicEaseIn), () => new CubicEaseIn()),
-        (LibraryEasingNames.GetUse(GraphicsStrings.CubicEaseOut), () => new CubicEaseOut()),
-        (LibraryEasingNames.GetUse(GraphicsStrings.CubicEaseInOut), () => new CubicEaseInOut()),
-    ];
 
     // Adding and removing a keyframe tells the frame cache nothing.
     private static void InvalidatePath(PlayerViewModel viewModel, MotionPath path, Element element)

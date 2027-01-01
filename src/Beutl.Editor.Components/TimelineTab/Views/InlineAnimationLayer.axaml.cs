@@ -10,6 +10,7 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Language;
+using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
@@ -31,6 +32,9 @@ public partial class InlineAnimationLayer : UserControl
         AddHandler(DragDrop.DropEvent, OnDrop);
     }
 
+    // The list of easings that the menu of a keyframe opened last.
+    internal Flyout? EasingList { get; private set; }
+
     private void OnDrop(object? sender, DragEventArgs e)
     {
         if (DataContext is not InlineAnimationLayerViewModel viewModel) return;
@@ -49,6 +53,15 @@ public partial class InlineAnimationLayer : UserControl
         {
             e.Handled = true;
         }
+    }
+
+    private void KeyFrameMenuOpening(object? sender, EventArgs e)
+    {
+        if (sender is not FAMenuFlyout { Target: { DataContext: InlineKeyFrameViewModel viewModel } target } menu) return;
+
+        KeyFrameEasings easings = viewModel.Easings;
+        KeyFrameEasings.ReplaceItems(menu, easings.CreateMenuItems(
+            viewModel.Parent.IsEditable, () => EasingList = easings.ShowList(target, PlacementMode.BottomEdgeAlignedLeft)));
     }
 
     private void OnMaterialized(object? sender, ContainerPreparedEventArgs e)

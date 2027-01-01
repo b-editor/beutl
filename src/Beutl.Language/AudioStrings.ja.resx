@@ -503,7 +503,7 @@
     <value>フェードの形状。</value>
   </data>
   <data name="FadeCurve_Linear" xml:space="preserve">
-    <value>線形</value>
+    <value>リニア</value>
   </data>
   <data name="FadeCurve_Exponential" xml:space="preserve">
     <value>指数</value>

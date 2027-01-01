@@ -1,6 +1,7 @@
 ﻿using Avalonia.Input;
 using Beutl.Animation.Easings;
 using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.LibraryTab.Views.LibraryViews;
 using Beutl.Editor.Components.LibraryThumbnails;
 using Beutl.Services;
@@ -28,7 +29,7 @@ internal sealed class LibraryEntryViewModel(
     public string DisplayName => Item.DisplayName;
 
     // In a row an easing is called by its family and its use, which leaves room for both.
-    public string RowName { get; } = kind == LibraryKind.Easings ? LibraryEasingNames.GetRowName(type, item.DisplayName) : item.DisplayName;
+    public string RowName { get; } = kind == LibraryKind.Easings ? EasingFamilies.GetRowName(type, item.DisplayName) : item.DisplayName;
 
     public string? Description => string.IsNullOrEmpty(Item.Description) ? null : Item.Description;
 

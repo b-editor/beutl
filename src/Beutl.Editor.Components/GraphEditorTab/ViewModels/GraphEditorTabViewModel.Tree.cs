@@ -335,6 +335,22 @@ public sealed partial class GraphEditorTabViewModel
             graph.SelectedView.Value = channel;
     }
 
+    // Properties that stand as one have a row together, where the animation of each is a channel.
+    private GraphEditorTreeItemViewModel? FindRow(IKeyFrameAnimation animation)
+    {
+        foreach (GraphEditorTreeItemViewModel item in _treeCache.Values.Where(item => item.PropertyItem is null))
+        {
+            if (item.Animation == animation) return item;
+            if (item is not { Adapter: PropertyPair pair, HasSeparatedComponents.Value: false }) continue;
+
+            IKeyFrameAnimation?[] own = [.. pair.Properties.Select(property => property.GetKeyFrameAnimation())];
+            if (Array.IndexOf(own, animation) is >= 0 and var index)
+                return item.Children.Where(child => child.ChannelName is not null).ElementAtOrDefault(index) ?? item;
+        }
+
+        return null;
+    }
+
     private static void ExpandAncestors(GraphEditorTreeItemViewModel item)
     {
         for (var parent = item.Parent; parent != null; parent = parent.Parent)

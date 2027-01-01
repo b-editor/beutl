@@ -1,0 +1,279 @@
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Beutl.Animation;
+using Beutl.Animation.Easings;
+using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Services;
+using Beutl.ProjectSystem;
+using Beutl.Services;
+using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Beutl.Editor.Components.Helpers;
+
+// The ways that lead to some keyframes. The menus of the keyframes and the list of easings change all of them together, in one
+// step of the history, and each gets an easing of its own.
+internal sealed class KeyFrameEasings
+{
+    private const double MenuIconSize = 16;
+
+    private readonly IKeyFrame[] _keyFrames;
+    private readonly IServiceProvider _editor;
+    private readonly HistoryManager _history;
+    private readonly LibraryService _library;
+    private readonly Func<bool> _canEdit;
+    private readonly Action? _edited;
+
+    // edited is told of each change, also of those of a drag that goes on.
+    public KeyFrameEasings(IKeyFrame[] keyFrames, IServiceProvider editor, Func<bool> canEdit, Action? edited = null)
+    {
+        _keyFrames = keyFrames;
+        _editor = editor;
+        _history = editor.GetRequiredService<HistoryManager>();
+        _library = editor.GetRequiredService<LibraryService>();
+        _canEdit = canEdit;
+        _edited = edited;
+    }
+
+    // Null without a keyframe, and for several that are reached in different ways.
+    public static Easing? FindCommon(IReadOnlyList<IKeyFrame> keyFrames)
+        => keyFrames.Count > 0 && keyFrames[0].Easing.Value is var first && keyFrames.All(other => IsSame(first, other.Easing.Value))
+            ? first
+            : null;
+
+    // For a menu that ends with them and is there before its keyframe is known.
+    public static void ReplaceItems(FAMenuFlyout menu, FAMenuFlyoutItem[] items)
+    {
+        int start = menu.Items.IndexOf(menu.Items.OfType<FAMenuFlyoutSeparator>().Last()) + 1;
+        while (menu.Items.Count > start)
+            menu.Items.RemoveAt(menu.Items.Count - 1);
+        foreach (FAMenuFlyoutItem item in items)
+            menu.Items.Add(item);
+    }
+
+    private static bool IsSame(Easing first, Easing second)
+        => first.ValuesEqual(second) || (EasingFamilies.IsLinear(first) && EasingFamilies.IsLinear(second));
+
+    // The ones that one click takes, and the one that opens the list of all. The ways keep what kind of curve there is.
+    public FAMenuFlyoutItem[] CreateMenuItems(bool isEnabled, Action openList)
+    {
+        Easing? common = FindCommon(_keyFrames);
+        FARadioMenuFlyoutItem[] choices =
+        [
+            CreateChoice(EasingItems.GetName(new LinearEasing(), _library), _ => new LinearEasing(), EasingFamilies.IsLinear),
+            .. EasingFamilies.Ways.Select(way => CreateChoice(
+                EasingFamilies.GetName(way),
+                easing => EasingFamilies.WithWay(easing, way),
+                easing => EasingFamilies.Find(easing.GetType())?.Way == way)),
+        ];
+        var more = new FAMenuFlyoutItem { Text = Strings.Easing_More, IsEnabled = isEnabled };
+        if (common is not null && !choices.Any(choice => choice.IsChecked))
+            ItemDetail.SetText(more, EasingItems.GetName(common, _library));
+        // At the click the menu is still open.
+        more.Click += (_, _) => Dispatcher.UIThread.Post(openList);
+        return [.. choices, more];
+
+        FARadioMenuFlyoutItem CreateChoice(string name, Func<Easing?, Easing> create, Func<Easing, bool> isTaken)
+        {
+            bool isCurrent = _keyFrames.Length > 0 && _keyFrames.All(keyFrame => isTaken(keyFrame.Easing.Value));
+            var item = new FARadioMenuFlyoutItem
+            {
+                Text = name,
+                GroupName = nameof(KeyFrameEasings),
+                IsChecked = isCurrent,
+                IsEnabled = isEnabled,
+                IconSource = new FAPathIconSource { Data = EasingGraph.CreateIcon(create(common), MenuIconSize, strokeThickness: 1.5) },
+            };
+            item.Click += (_, _) =>
+            {
+                if (!isCurrent) Set(create);
+            };
+            return item;
+        }
+    }
+
+    // Opens the list, which stays open while easings are tried. place is where in target, or all of it.
+    public Flyout ShowList(Control target, PlacementMode placement, Rect? place = null)
+    {
+        var picker = new EasingPicker
+        {
+            Items = EasingItems.CreateEditorItems(typeof(Easing), _library),
+            Width = EasingPicker.UsualWidth,
+        };
+        var subscriptions = new CompositeDisposable { Connect(picker) };
+        var window = new Flyout { Content = picker, Placement = placement };
+        window.Closed += (_, _) => subscriptions.Dispose();
+        // Nothing is left to change when a keyframe is taken away meanwhile.
+        EventHandler<HierarchyAttachmentEventArgs> removed = (_, _) => window.Hide();
+        foreach (IKeyFrame keyFrame in _keyFrames)
+        {
+            keyFrame.DetachedFromHierarchy += removed;
+            subscriptions.Add(Disposable.Create(() => keyFrame.DetachedFromHierarchy -= removed));
+        }
+
+        window.Popup.PlacementRect = place;
+        if (target.IsAttachedToVisualTree()) window.ShowAt(target);
+        else subscriptions.Dispose();
+        return window;
+    }
+
+    // Lets picker show and change them until it is disposed. A drag of a handle or of a number shows while it goes on.
+    public IDisposable Connect(EasingPicker picker) => new Connection(this, picker);
+
+    private bool CanEdit()
+        => _keyFrames.Length > 0 && _canEdit() && _keyFrames.All(keyFrame => keyFrame.HierarchicalParent is not null);
+
+    private void Set(Func<Easing?, Easing> create)
+    {
+        if (!CanEdit()) return;
+
+        _history.ExecuteInTransaction(() =>
+        {
+            foreach (IKeyFrame keyFrame in _keyFrames)
+                keyFrame.Easing.Value = create(keyFrame.Easing.Value);
+        }, CommandNames.ChangeEasing);
+        OnEdited();
+    }
+
+    // The history drops the cached frames only once a change is complete.
+    private void OnEdited()
+    {
+        if (_editor.GetService<IFrameCacheInvalidator>() is { } frames)
+        {
+            foreach (Element element in _keyFrames.Select(keyFrame => keyFrame.FindHierarchicalParent<Element>()).OfType<Element>().Distinct())
+                frames.Invalidate(element.Range);
+        }
+
+        _edited?.Invoke();
+    }
+
+    private sealed class Connection : IDisposable
+    {
+        private readonly KeyFrameEasings _easings;
+        private readonly EasingPicker _picker;
+        private readonly CompositeDisposable _subscriptions = [];
+        private EditSession? _preview;
+        private bool _isWriting;
+
+        public Connection(KeyFrameEasings easings, EasingPicker picker)
+        {
+            _easings = easings;
+            _picker = picker;
+            picker.ValueChanged += OnPreviewed;
+            picker.ValueConfirmed += OnConfirmed;
+            // An undo and an edit from somewhere else show, too.
+            foreach (IKeyFrame keyFrame in easings._keyFrames)
+                _subscriptions.Add(keyFrame.Easing.GetObservable().Skip(1).Subscribe(_ => Show()));
+            Show();
+        }
+
+        private HistoryManager History => _easings._history;
+
+        // What a drag has reached by then stays.
+        public void Dispose()
+        {
+            _picker.ValueChanged -= OnPreviewed;
+            _picker.ValueConfirmed -= OnConfirmed;
+            _subscriptions.Dispose();
+            EndPreview(keeps: true);
+        }
+
+        private void Show()
+        {
+            if (!_isWriting) _picker.Value = FindCommon(_easings._keyFrames);
+        }
+
+        // The events of a popup go on to what it belongs to, so both stop here.
+        private void OnPreviewed(object? sender, PropertyEditorValueChangedEventArgs e)
+        {
+            e.Handled = true;
+            if (e is not PropertyEditorValueChangedEventArgs<Easing?> { NewValue: { } easing }) return;
+
+            if (TryBeginPreview() is { } preview)
+            {
+                using (preview.Enter())
+                    Write(easing);
+                _easings.OnEdited();
+            }
+            else
+            {
+                Show();
+            }
+        }
+
+        private void OnConfirmed(object? sender, PropertyEditorValueChangedEventArgs e)
+        {
+            e.Handled = true;
+            if (e is not PropertyEditorValueChangedEventArgs<Easing?> { NewValue: { } easing } args) return;
+
+            // A drag that ends where it began tells of the same easing twice.
+            bool isChanged = !ReferenceEquals(easing, args.OldValue);
+            if (_preview is { IsOpen: true } preview)
+            {
+                if (isChanged)
+                {
+                    using (preview.Enter())
+                        Write(easing);
+                }
+
+                EndPreview(keeps: isChanged);
+            }
+            else if (isChanged && _easings.CanEdit())
+            {
+                History.ExecuteInTransaction(() => Write(easing), CommandNames.ChangeEasing);
+            }
+
+            Show();
+            _easings.OnEdited();
+        }
+
+        // The first one takes what the picker holds, which it goes on with while a handle is dragged.
+        private void Write(Easing easing)
+        {
+            _isWriting = true;
+            try
+            {
+                IKeyFrame[] keyFrames = _easings._keyFrames;
+                for (int i = 0; i < keyFrames.Length; i++)
+                    keyFrames[i].Easing.Value = i == 0 ? easing : easing.Copy();
+            }
+            finally
+            {
+                _isWriting = false;
+            }
+        }
+
+        // Null while the keyframes cannot be edited, or something else is being dragged.
+        private EditSession? TryBeginPreview()
+        {
+            if (!_easings.CanEdit()) return null;
+            if (_preview is { IsOpen: true } open) return open;
+
+            History.FlushPendingMutations();
+            if (History.IsEditing) return null;
+
+            _preview = History.BeginYieldingEdit(CommandNames.ChangeEasing);
+            _preview.CancelRequested = () =>
+            {
+                EndPreview(keeps: false);
+                _easings.OnEdited();
+            };
+            return _preview;
+        }
+
+        private void EndPreview(bool keeps)
+        {
+            if (_preview is not { } preview) return;
+
+            _preview = null;
+            preview.CancelRequested = null;
+            if (!preview.IsOpen) return;
+
+            if (keeps) preview.Complete();
+            else preview.Cancel();
+        }
+    }
+}

@@ -3707,7 +3707,7 @@
     <value>質量</value>
   </data>
   <data name="SpringEasing_Stiffness" xml:space="preserve">
-    <value>ばね定数</value>
+    <value>バネ定数</value>
   </data>
   <data name="SpringEasing_Damping" xml:space="preserve">
     <value>減衰</value>

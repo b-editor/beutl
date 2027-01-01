@@ -220,7 +220,7 @@ public sealed class PropertyFieldTests
         var easing = new EasingEditor { Header = "Easing", Items = [item], Value = new LinearEasing() };
         using var host = new FieldHost(easing, 200);
         TextBlock name = Text(easing, item.DisplayName);
-        FluentIcon arrow = easing.GetVisualDescendants().OfType<FluentIcon>().Single(icon => icon.Name == "DropDownGlyph");
+        FluentIcon arrow = easing.GetVisualDescendants().OfType<FluentIcon>().Single();
         EasingCurveEditor curve = easing.GetVisualDescendants().OfType<EasingCurveEditor>().Single();
         Border field = FieldBorder(easing);
         Assert.Multiple(() =>

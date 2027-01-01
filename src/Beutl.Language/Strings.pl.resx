@@ -644,8 +644,20 @@
   <data name="EasingCurve_SecondSelected" xml:space="preserve">
     <value>Zaznaczono drugi punkt kontrolny.</value>
   </data>
-  <data name="Hold" xml:space="preserve">
-    <value>Przytrzymanie</value>
+  <data name="Easing_Basic" xml:space="preserve">
+    <value>Podstawowe</value>
+  </data>
+  <data name="Easing_StrengthFormat" xml:space="preserve">
+    <value>Siła {0} z {1}</value>
+  </data>
+  <data name="Easing_More" xml:space="preserve">
+    <value>Inne easingi…</value>
+  </data>
+  <data name="Easing_Several" xml:space="preserve">
+    <value>Różne easingi</value>
+  </data>
+  <data name="Easing_Menu" xml:space="preserve">
+    <value>Easing…</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Ustaw tę wartość dla wszystkich elementów</value>
@@ -685,24 +697,6 @@
   </data>
   <data name="Movement_Remove" xml:space="preserve">
     <value>Usuń animację</value>
-  </data>
-  <data name="Movement_Steady" xml:space="preserve">
-    <value>Liniowy</value>
-  </data>
-  <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Zwalnianie</value>
-  </data>
-  <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Przyspieszanie</value>
-  </data>
-  <data name="Movement_Smooth" xml:space="preserve">
-    <value>Płynnie</value>
-  </data>
-  <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Z cofnięciem</value>
-  </data>
-  <data name="Movement_Bounce" xml:space="preserve">
-    <value>Odbicie</value>
   </data>
   <data name="Loop" xml:space="preserve">
     <value>Pętla</value>
@@ -4246,10 +4240,10 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Płynne łagodzenie</value>
   </data>
   <data name="GraphEasyEaseIn" xml:space="preserve">
-    <value>Łagodne wejście</value>
+    <value>Łagodne dojście</value>
   </data>
   <data name="GraphEasyEaseOut" xml:space="preserve">
-    <value>Łagodne wyjście</value>
+    <value>Łagodne odejście</value>
   </data>
   <data name="GraphValueGraph" xml:space="preserve">
     <value>Wykres wartości</value>
@@ -4280,12 +4274,6 @@ gdy zapisywanie historii jest włączone.</value>
   </data>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Prędkość klatki kluczowej</value>
-  </data>
-  <data name="GraphSpring" xml:space="preserve">
-    <value>Sprężyna</value>
-  </data>
-  <data name="GraphSpringMenu" xml:space="preserve">
-    <value>Sprężyna…</value>
   </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alfa</value>

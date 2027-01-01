@@ -614,8 +614,20 @@
   <data name="EasingCurve_SecondSelected" xml:space="preserve">
     <value>두 번째 제어점이 선택되어 있습니다.</value>
   </data>
-  <data name="Hold" xml:space="preserve">
-    <value>유지</value>
+  <data name="Easing_Basic" xml:space="preserve">
+    <value>기본</value>
+  </data>
+  <data name="Easing_StrengthFormat" xml:space="preserve">
+    <value>강도 {0} / {1}</value>
+  </data>
+  <data name="Easing_More" xml:space="preserve">
+    <value>다른 이징…</value>
+  </data>
+  <data name="Easing_Several" xml:space="preserve">
+    <value>여러 이징</value>
+  </data>
+  <data name="Easing_Menu" xml:space="preserve">
+    <value>이징…</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>모든 요소를 이 값으로 설정</value>
@@ -655,24 +667,6 @@
   </data>
   <data name="Movement_Remove" xml:space="preserve">
     <value>애니메이션 제거</value>
-  </data>
-  <data name="Movement_Steady" xml:space="preserve">
-    <value>선형</value>
-  </data>
-  <data name="Movement_SlowDown" xml:space="preserve">
-    <value>이지 아웃</value>
-  </data>
-  <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>이지 인</value>
-  </data>
-  <data name="Movement_Smooth" xml:space="preserve">
-    <value>이지 인아웃</value>
-  </data>
-  <data name="Movement_Overshoot" xml:space="preserve">
-    <value>오버슈트</value>
-  </data>
-  <data name="Movement_Bounce" xml:space="preserve">
-    <value>바운스</value>
   </data>
   <data name="Loop" xml:space="preserve">
     <value>반복</value>
@@ -2916,10 +2910,10 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
     <value>이지 이즈</value>
   </data>
   <data name="GraphEasyEaseIn" xml:space="preserve">
-    <value>이지 인</value>
+    <value>이지 이즈 인</value>
   </data>
   <data name="GraphEasyEaseOut" xml:space="preserve">
-    <value>이지 아웃</value>
+    <value>이지 이즈 아웃</value>
   </data>
   <data name="GraphValueGraph" xml:space="preserve">
     <value>값 그래프</value>
@@ -2950,12 +2944,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>키프레임 속도</value>
-  </data>
-  <data name="GraphSpring" xml:space="preserve">
-    <value>스프링</value>
-  </data>
-  <data name="GraphSpringMenu" xml:space="preserve">
-    <value>스프링…</value>
   </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>알파</value>

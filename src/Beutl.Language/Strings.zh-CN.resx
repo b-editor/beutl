@@ -614,8 +614,20 @@
   <data name="EasingCurve_SecondSelected" xml:space="preserve">
     <value>已选择第二个控制点。</value>
   </data>
-  <data name="Hold" xml:space="preserve">
-    <value>保持</value>
+  <data name="Easing_Basic" xml:space="preserve">
+    <value>基本</value>
+  </data>
+  <data name="Easing_StrengthFormat" xml:space="preserve">
+    <value>强度 {0} / {1}</value>
+  </data>
+  <data name="Easing_More" xml:space="preserve">
+    <value>更多缓动…</value>
+  </data>
+  <data name="Easing_Several" xml:space="preserve">
+    <value>多个缓动</value>
+  </data>
+  <data name="Easing_Menu" xml:space="preserve">
+    <value>缓动…</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>将所有元素设为此值</value>
@@ -655,24 +667,6 @@
   </data>
   <data name="Movement_Remove" xml:space="preserve">
     <value>移除动画</value>
-  </data>
-  <data name="Movement_Steady" xml:space="preserve">
-    <value>线性</value>
-  </data>
-  <data name="Movement_SlowDown" xml:space="preserve">
-    <value>缓出</value>
-  </data>
-  <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>缓入</value>
-  </data>
-  <data name="Movement_Smooth" xml:space="preserve">
-    <value>缓入缓出</value>
-  </data>
-  <data name="Movement_Overshoot" xml:space="preserve">
-    <value>过冲</value>
-  </data>
-  <data name="Movement_Bounce" xml:space="preserve">
-    <value>弹跳</value>
   </data>
   <data name="Loop" xml:space="preserve">
     <value>循环</value>
@@ -2916,10 +2910,10 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>缓动</value>
   </data>
   <data name="GraphEasyEaseIn" xml:space="preserve">
-    <value>缓入</value>
+    <value>缓动（到达）</value>
   </data>
   <data name="GraphEasyEaseOut" xml:space="preserve">
-    <value>缓出</value>
+    <value>缓动（离开）</value>
   </data>
   <data name="GraphValueGraph" xml:space="preserve">
     <value>值图表</value>
@@ -2950,12 +2944,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>关键帧速度</value>
-  </data>
-  <data name="GraphSpring" xml:space="preserve">
-    <value>弹簧</value>
-  </data>
-  <data name="GraphSpringMenu" xml:space="preserve">
-    <value>弹簧…</value>
   </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alpha</value>

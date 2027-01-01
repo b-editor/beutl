@@ -99,6 +99,7 @@ public partial class GraphEditorView : UserControl
         if (sender is not FAMenuFlyout menu) return;
         foreach (FAMenuFlyoutItem item in menu.Items.OfType<FAMenuFlyoutItem>())
         {
+            if (item.Tag is "Easing") item.IsEnabled = (DataContext as GraphEditorViewModel)?.CanSetEasingOfSelection() == true;
             string? id = item.Tag switch
             {
                 "Ease" => "ease",
@@ -137,7 +138,7 @@ public partial class GraphEditorView : UserControl
         obj.SetClipboardViewContext(null);
         VelocityFlyout?.Hide();
         ValueScaleFlyout?.Hide();
-        SpringFlyout?.Hide();
+        EasingList?.Hide();
         FinishInteraction(obj, cancel: true);
         graphPanel.ContextFlyout?.Hide();
         _disposables.Clear();
@@ -152,6 +153,9 @@ public partial class GraphEditorView : UserControl
         obj.SetClipboardViewContext(() => ReferenceEquals(DataContext, obj) && IsEffectivelyVisible
             && TopLevel.GetTopLevel(this)?.PlatformImpl != null);
         AttachGraphInteractions(obj);
+        obj.EasingTargets.CombineLatest(obj.CanEdit)
+            .Subscribe(state => ShowSelectedEasing(obj, state.First, state.Second))
+            .DisposeWith(_disposables);
 
         foreach (GraphEditorViewViewModel view in obj.Views)
         {

@@ -191,9 +191,15 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
     {
         return ToolTabReuse.Find<GraphEditorTabViewModel>(
             editorContext,
-            t => t.Shown == shown && t.SelectedItem.Value?.Object == animation,
+            t => t.Shown == shown && t.Shows(animation),
             t => t.Shown is null,
             retargetAnyOpen: false);
+    }
+
+    private bool Shows(IKeyFrameAnimation? animation)
+    {
+        GraphEditorTreeItemViewModel? row = animation is null ? null : FindRow(animation);
+        return SelectedItem.Value?.Object == ((row?.PropertyItem ?? row)?.Animation ?? animation);
     }
 
     public void Select(IKeyFrameAnimation? animation)
@@ -206,8 +212,7 @@ public sealed partial class GraphEditorTabViewModel : IToolContext
         else
         {
             Refresh();
-            var item = _treeCache.Values.FirstOrDefault(i => i.PropertyItem == null && i.Animation == animation);
-            if (item != null)
+            if (FindRow(animation) is { } item)
             {
                 ExpandAncestors(item);
                 SelectedTreeItem.Value = item;
