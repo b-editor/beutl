@@ -95,7 +95,7 @@ public class PlaybackResolutionTests
                 HeadlessTestHelpers.Render(2);
                 Assert.Multiple(() =>
                 {
-                    Assert.That(Shown(view), Is.EqualTo(Strings.RenderScale_Quarter));
+                    Assert.That(Shown(view), Is.EqualTo("1/4"));
                     Assert.That(ToolTip.GetTip(view.resolutionComboBox), Is.EqualTo(Strings.RenderScale_Lowered_Tip));
                     Assert.That(view.resolutionComboBox.Bounds.Width, Is.EqualTo(width));
                     Assert.That(player.PreviewImage.Value!.Value.Width, Is.LessThan(editor.Renderer.Value.DeviceSize.Width));

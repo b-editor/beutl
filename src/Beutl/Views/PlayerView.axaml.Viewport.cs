@@ -6,7 +6,6 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Beutl.Controls;
-using Beutl.Editor.Components.Converters;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Models;
 using Beutl.Services;
@@ -265,14 +264,15 @@ public partial class PlayerView
         ToolTip.SetTip(resolutionComboBox, step is null ? Strings.PreviewRenderQuality : Strings.RenderScale_Lowered_Tip);
     }
 
-    // The preview itself can be smaller than any step, which then only takes fewer samples of a motion blur.
+    // Fractions alone, as in any language they fit in the place of the choice, where the names of the other choices may not. The
+    // preview itself can be smaller than any step, which then only takes fewer samples of a motion blur.
     private static string GetResolutionLabel(float scale)
-        => RenderScaleNameConverter.GetName(scale switch
+        => scale switch
         {
-            0.5f => RenderScale.Half,
-            0.25f => RenderScale.Quarter,
-            _ => RenderScale.FitToPreviewer,
-        });
+            0.5f => "1/2",
+            0.25f => "1/4",
+            _ => Strings.RenderScale_Auto,
+        };
 
     internal static KeyGesture? GetPreviewCommandGesture(string commandId)
         => GetCommandGestureExtension.GetKeyGesture(typeof(SceneEditorExtension), commandId);
