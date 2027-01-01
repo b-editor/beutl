@@ -23,7 +23,7 @@ internal static class FallbackEditorHelper
             .DisposeWith(disposables);
 
         IReadOnlyReactiveProperty<string> fallbackMessage = value.Select(FallbackHelper.GetFallbackMessage)
-            .ToReadOnlyReactivePropertySlim(MessageStrings.RestoreFailedTypeNotFound)
+            .ToReadOnlyReactivePropertySlim(UndisplayableDataStrings.NeedsUnknownExtension)
             .DisposeWith(disposables);
 
         return (isFallback, actualTypeName, fallbackMessage);

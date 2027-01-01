@@ -2,7 +2,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Animation;
+using Beutl.Audio.Effects;
 using Beutl.Engine;
+using Beutl.Graphics.Effects;
 using Beutl.Language;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
@@ -39,6 +41,11 @@ internal sealed record UndisplayableDataEntry
     public KeyFrame? KeyFrame { get; init; }
     public TimelineLayer? Layer { get; init; }
     public SceneMarker? Marker { get; init; }
+    // What the user calls the place: the element, and the setting of it where the element itself can be shown.
+    public required string Title { get; init; }
+    // The scene, the layer and the time of it.
+    public required string Place { get; init; }
+    // Every step to it in the saved data.
     public required string Breadcrumb { get; init; }
     public required UndisplayableDataKind Kind { get; init; }
     public string? TypeName { get; init; }
@@ -50,6 +57,20 @@ internal sealed record UndisplayableDataEntry
     public bool IsLegacyNodeTree { get; init; }
     public JsonNode? Json { get; init; }
     public byte[]? OriginalFile { get; init; }
+
+    // Why it cannot be shown.
+    public MissingContent Cause
+        => Kind switch
+        {
+            UndisplayableDataKind.TypeNotFound => MissingContent.OfType(TypeName),
+            // What the type of the object does not know is from a later version of it.
+            UndisplayableDataKind.UnknownMembers or UndisplayableDataKind.UnknownAnimations or UndisplayableDataKind.UnknownExpressions
+                => MissingContent.OfAssembly(TargetObject?.GetType().Assembly.GetName().Name),
+            UndisplayableDataKind.UnmigratedLegacyContent => new(MissingContentCause.Beutl1),
+            UndisplayableDataKind.LossyEasing or UndisplayableDataKind.DroppedValue when TypeName is { } type && TypeFormat.ToType(type) is null
+                => MissingContent.OfType(type),
+            _ => new(MissingContentCause.Broken),
+        };
 
     public bool HasPreview => Json is not null || OriginalFile is not null || Kind == UndisplayableDataKind.LossyEasing;
 
@@ -419,6 +440,8 @@ internal static class UndisplayableDataScanner
             KeyFrame = keyFrame,
             Layer = layer,
             Marker = marker,
+            Title = MakeTitle(project, scene, element, layer, marker, target, propertyOwner, propertyName),
+            Place = MakePlace(scene, element, layer, marker),
             Breadcrumb = MakeBreadcrumb(visit, project, scene, element, layer, marker, target, keyFrame, issue.Member),
             Kind = issue.Kind,
             TypeName = issue.TypeName,
@@ -431,6 +454,53 @@ internal static class UndisplayableDataScanner
             Json = issue.Json,
             OriginalFile = issue.IsUnreadable ? element?.SuppressedStorageSource?.RawBytes : null,
         };
+    }
+
+    private static string MakeTitle(
+        Project? project, Scene? scene, Element? element, TimelineLayer? layer, SceneMarker? marker, CoreObject? target,
+        CoreObject? propertyOwner, string? propertyName)
+    {
+        string owner = element is not null ? (string.IsNullOrWhiteSpace(element.Name.Value) ? NameOfContent(element) : element.Name.Value)
+            : marker is not null ? Name(marker, UndisplayableDataStrings.Marker)
+            : layer is not null ? LayerName(layer, layer.ZIndex.Value)
+            : scene is not null ? Name(scene, Strings.Scene)
+            : project is null ? UndisplayableDataStrings.WholeProject : Name(project, UndisplayableDataStrings.WholeProject);
+        string? part = target switch
+        {
+            _ when propertyOwner is null or Element && (target == element || IsContent(target)) => null,
+            FilterEffect or AudioEffect => GraphicsStrings.Effects,
+            _ when propertyOwner is NodeMember => propertyName,
+            _ when (propertyOwner as EngineObject)?.Properties.FirstOrDefault(property => property.Name == propertyName) is { } property
+                => Property.GetLocalizedName(property),
+            EngineObject content and not IFallback when !IsContent(content) => TypeDisplayHelpers.GetLocalizedName(content.GetType()),
+            _ => null,
+        };
+        return part is null || part == owner ? owner : $"{owner} › {part}";
+
+        bool IsContent(CoreObject? item) => item is EngineObject content && element?.Objects.Contains(content) == true;
+    }
+
+    // An element without a name goes by what it shows.
+    private static string NameOfContent(Element element)
+        => element.Objects.FirstOrDefault(content => content is not PortalObject) is { } shown
+            ? TypeDisplayHelpers.GetLocalizedName(shown.GetType())
+            : Strings.Element;
+
+    private static string MakePlace(Scene? scene, Element? element, TimelineLayer? layer, SceneMarker? marker)
+    {
+        List<string> parts = [];
+        if (scene is not null) parts.Add(Name(scene, Strings.Scene));
+        if (element is not null)
+        {
+            parts.Add(LayerName(layer, element.ZIndex.Value));
+            parts.Add(string.Format(CultureInfo.CurrentCulture, UndisplayableDataStrings.TimeSpan, FormatTime(element.Range.Start), FormatTime(element.Range.End)));
+        }
+        else if (marker is not null)
+        {
+            parts.Add(FormatTime(marker.Time.Value));
+        }
+
+        return string.Join(" · ", parts);
     }
 
     private static string MakeBreadcrumb(

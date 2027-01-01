@@ -10,6 +10,7 @@ using Beutl.Serialization;
 
 namespace Beutl.Audio;
 
+[Display(Name = nameof(UndisplayableDataStrings.Element), ResourceType = typeof(UndisplayableDataStrings))]
 public sealed partial class FallbackSound : Sound, IFallback
 {
     public partial class Resource

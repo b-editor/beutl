@@ -1,4 +1,7 @@
-﻿using Avalonia.Threading;
+﻿using System.Net;
+using Avalonia.Threading;
+using Beutl.Api.Objects;
+using Beutl.Api.Services;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.OutputTab;
@@ -8,6 +11,7 @@ using Beutl.ViewModels;
 using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Refit;
 
 namespace Beutl.Services;
 
@@ -34,6 +38,9 @@ internal sealed partial class AppRuntime : IExtensionFinder
 
     // Raised with the disposal of a window once its close was accepted while others are open.
     public event Action<MainViewModel, Task>? WindowClosed;
+
+    // What the store answered since the start, null for an extension it does not have.
+    private readonly Dictionary<string, Package?> _storePackages = new(StringComparer.OrdinalIgnoreCase);
 
     // Whether the extensions were started in the restricted mode, known once they have loaded. No startup tasks, no
     // restricted mode.
@@ -219,6 +226,60 @@ internal sealed partial class AppRuntime : IExtensionFinder
 
     // Opens the Extensions window on what the store has for keyword, over the window used last.
     void IExtensionFinder.Find(string keyword) => OpenExtensions(page => page.OpenSearch(keyword));
+
+    string? IExtensionFinder.FindInstalledName(string packageId)
+        => ApiApplication.GetResource<PackageManager>().FindLoadedPackage(packageId) is [{ } loaded, ..] ? PackageDisplayNames.Default.GetName(loaded)
+            : ApiApplication.GetResource<InstalledPackageRepository>().ExistsPackage(packageId) ? PackageDisplayNames.Default.GetName(packageId)
+            : null;
+
+    async Task<string?> IExtensionFinder.FindNameAsync(string packageId, CancellationToken cancellationToken)
+    {
+        if (_storePackages.TryGetValue(packageId, out Package? known)) return NameOf(known);
+
+        try
+        {
+            known = await ApiApplication.GetResource<DiscoverService>().GetPackage(packageId, cancellationToken);
+        }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+        }
+        catch (Exception) when (PackageDisplayNames.Default.Find(packageId) is not null)
+        {
+            // It was on this computer once.
+            return PackageDisplayNames.Default.GetName(packageId);
+        }
+
+        _storePackages[packageId] = known;
+        return NameOf(known);
+
+        static string? NameOf(Package? package) => package is null ? null
+            : package.DisplayName.Value is { Length: > 0 } name ? name : package.Name;
+    }
+
+    void IExtensionFinder.Show(string packageId)
+    {
+        if (((IExtensionFinder)this).FindInstalledName(packageId) is not null)
+            OpenExtensionsLibrary(checkUpdates: false);
+        else if (_storePackages.GetValueOrDefault(packageId) is { } package)
+            OpenExtensions(page => page.OpenPackage(package, version: null));
+        else
+            OpenExtensions(page => page.OpenSearch(packageId));
+    }
+
+    async void IExtensionFinder.CheckForUpdates()
+    {
+        if (LastUsedWindow is not { } window) return;
+
+        var notifications = window.Services.GetRequiredService<INotificationService>();
+        try
+        {
+            await CheckForUpdatesTask.CheckNowAsync(ApiApplication, window.Services.GetRequiredService<AppUpdateController>(), notifications);
+        }
+        catch (Exception ex)
+        {
+            await ex.Handle(notifications);
+        }
+    }
 
     private async void OpenExtensions(Action<ExtensionsPage> show)
     {

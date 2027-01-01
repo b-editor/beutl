@@ -163,12 +163,6 @@
   <data name="UpdateCheckTimedOut" xml:space="preserve">
     <value>更新检查超时。请检查您的网络连接。</value>
   </data>
-  <data name="RestoreFailedTypeNotFound" xml:space="preserve">
-    <value>无法还原，因为找不到该类型。</value>
-  </data>
-  <data name="RestoreFailedDeserializationError" xml:space="preserve">
-    <value>无法还原，因为反序列化期间发生异常。</value>
-  </data>
   <data name="EffectDoesNothingInside" xml:space="preserve">
     <value>此效果在{0}中不起作用。如需使用，请将其放在{0}之外。</value>
   </data>

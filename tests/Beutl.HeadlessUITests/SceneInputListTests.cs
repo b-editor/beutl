@@ -640,7 +640,7 @@ public sealed class SceneInputListTests
         {
             Assert.That(item.Editor, Is.Null);
             Assert.That(nameText.Text, Is.EqualTo(input.Name.Value));
-            Assert.That(messageText.Text, Is.EqualTo(MessageStrings.RestoreFailedTypeNotFound));
+            Assert.That(messageText.Text, Is.EqualTo(UndisplayableDataStrings.NeedsUnknownExtension));
         });
 
         Button menuButton = row.FindControl<Button>("fallbackMenuButton")!;

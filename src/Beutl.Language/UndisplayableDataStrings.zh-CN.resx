@@ -5,12 +5,71 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Title" xml:space="preserve"><value>无法显示的数据</value></data>
+  <data name="Element" xml:space="preserve">
+    <value>无法显示的元素</value>
+  </data>
+  <data name="Effect" xml:space="preserve">
+    <value>无法显示的效果</value>
+  </data>
+  <data name="Item" xml:space="preserve">
+    <value>无法显示的项目</value>
+  </data>
+  <data name="NeedsExtension" xml:space="preserve">
+    <value>需要扩展“{0}”才能显示。</value>
+  </data>
+  <data name="NeedsUnknownExtension" xml:space="preserve">
+    <value>需要扩展才能显示。</value>
+  </data>
+  <data name="ExtensionNotFound" xml:space="preserve">
+    <value>需要扩展才能显示，但在商店中找不到该扩展。</value>
+  </data>
+  <data name="ExtensionCannotShow" xml:space="preserve">
+    <value>已安装的扩展“{0}”无法显示此内容。</value>
+  </data>
+  <data name="NeedsNewerBeutl" xml:space="preserve">
+    <value>由更新版本的 Beutl 创建。</value>
+  </data>
+  <data name="Broken" xml:space="preserve">
+    <value>数据已损坏，无法加载。</value>
+  </data>
+  <data name="Kept" xml:space="preserve">
+    <value>保存项目时会保留其内容。</value>
+  </data>
+  <data name="ShowExtension" xml:space="preserve">
+    <value>显示扩展</value>
+  </data>
+  <data name="CheckForUpdates" xml:space="preserve">
+    <value>检查更新</value>
+  </data>
+  <data name="UpToDate" xml:space="preserve">
+    <value>Beutl 已是最新版本。</value>
+  </data>
+  <data name="Group_NeedsExtension" xml:space="preserve">
+    <value>需要“{0}”</value>
+  </data>
+  <data name="Group_ExtensionCannotShow" xml:space="preserve">
+    <value>“{0}”无法显示</value>
+  </data>
+  <data name="Group_ExtensionNotFound" xml:space="preserve">
+    <value>找不到的扩展</value>
+  </data>
+  <data name="Group_NewerBeutl" xml:space="preserve">
+    <value>需要更新版本的 Beutl</value>
+  </data>
+  <data name="Group_Broken" xml:space="preserve">
+    <value>损坏的数据</value>
+  </data>
+  <data name="GroupCount" xml:space="preserve">
+    <value>无法显示的项目：{0}</value>
+  </data>
+  <data name="TimeSpan" xml:space="preserve">
+    <value>{0}–{1}</value>
+  </data>
   <data name="WholeProject" xml:space="preserve"><value>整个项目</value></data>
   <data name="CurrentScene" xml:space="preserve"><value>当前场景</value></data>
   <data name="Scope" xml:space="preserve"><value>扫描范围</value></data>
   <data name="NoIssues" xml:space="preserve"><value>未发现无法显示的数据</value></data>
   <data name="EmptyDescription" xml:space="preserve"><value>缺失的类型和编辑器无法显示的数据会出现在这里。</value></data>
-  <data name="Locate" xml:space="preserve"><value>定位</value></data>
   <data name="ShowDetails" xml:space="preserve"><value>查看详情</value></data>
   <data name="TypeNotFound" xml:space="preserve"><value>类型缺失</value></data>
   <data name="DeserializationFailed" xml:space="preserve"><value>加载失败</value></data>
@@ -22,7 +81,7 @@
   <data name="UnknownExpressions" xml:space="preserve"><value>未知表达式</value></data>
   <data name="LossyEasing" xml:space="preserve"><value>已替换的缓动</value></data>
   <data name="DroppedValue" xml:space="preserve"><value>已丢弃的值</value></data>
-  <data name="TypeName" xml:space="preserve"><value>序列化类型 ($type)</value></data>
+  <data name="TypeName" xml:space="preserve"><value>类型名称</value></data>
   <data name="UnknownKeys" xml:space="preserve"><value>未知键</value></data>
   <data name="JsonPreview" xml:space="preserve"><value>原始 JSON</value></data>
   <data name="OriginalFileContents" xml:space="preserve"><value>原始文件内容</value></data>

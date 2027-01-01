@@ -90,7 +90,9 @@ public sealed class UndisplayableDataToolTests
                 Assert.That(tool.Rows.Value, Has.Count.EqualTo(2));
                 Assert.That(scopeSwitch.IsVisible, Is.True);
                 Assert.That(projectRow.CanLocate, Is.False);
-                Assert.That(RowControl<Button>(window, projectRow, "LocateButton").IsVisible, Is.False);
+                Assert.That(RowControl<Button>(window, projectRow, "LocateButton").IsEnabled, Is.False);
+                Assert.That(tool.Groups.Value.Select(group => group.Rows.Value.Count), Is.EqualTo(new[] { 1, 1 }),
+                    "An extension that is missing, and a setting of a newer Beutl.");
             });
             Assert.That(projectRow.LoadPreview(), Does.Contain("42"));
             TestShell.Project.CurrentProject.Value!.KeepUnknownMembers(new JsonObject { ["FutureProjectSetting"] = 43 });

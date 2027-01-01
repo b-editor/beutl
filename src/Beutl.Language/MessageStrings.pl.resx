@@ -163,12 +163,6 @@ ponieważ nowa nazwa koliduje z istniejącym folderem.</value>
   <data name="UpdateCheckTimedOut" xml:space="preserve">
     <value>Przekroczono czas sprawdzania aktualizacji. Sprawdź połączenie sieciowe.</value>
   </data>
-  <data name="RestoreFailedTypeNotFound" xml:space="preserve">
-    <value>Nie można przywrócić, ponieważ nie znaleziono typu.</value>
-  </data>
-  <data name="RestoreFailedDeserializationError" xml:space="preserve">
-    <value>Nie można przywrócić, ponieważ podczas deserializacji wystąpił wyjątek.</value>
-  </data>
   <data name="EffectDoesNothingInside" xml:space="preserve">
     <value>Ten efekt nie działa wewnątrz {0}. Umieść go poza {0}, aby go użyć.</value>
   </data>

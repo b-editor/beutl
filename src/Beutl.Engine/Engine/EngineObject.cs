@@ -1,9 +1,11 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using System.Reactive.Disposables;
 using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Composition;
 using Beutl.JsonConverters;
+using Beutl.Language;
 using Beutl.Media;
 using Beutl.Reactive;
 using Beutl.Serialization;
@@ -11,6 +13,7 @@ using Beutl.Validation;
 
 namespace Beutl.Engine;
 
+[Display(Name = nameof(UndisplayableDataStrings.Element), ResourceType = typeof(UndisplayableDataStrings))]
 public sealed partial class FallbackEngineObject : EngineObject, IFallback;
 
 [FallbackType(typeof(FallbackEngineObject))]

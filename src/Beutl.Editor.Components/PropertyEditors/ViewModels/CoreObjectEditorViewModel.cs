@@ -88,7 +88,7 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
             .DisposeWith(Disposables);
 
         FallbackMessage = Value.Select(FallbackHelper.GetFallbackMessage)
-            .ToReadOnlyReactivePropertySlim(MessageStrings.RestoreFailedTypeNotFound)
+            .ToReadOnlyReactivePropertySlim(UndisplayableDataStrings.NeedsUnknownExtension)
             .DisposeWith(Disposables);
     }
 
@@ -119,6 +119,8 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
     public IReadOnlyReactiveProperty<string> ActualTypeName { get; }
 
     public IReadOnlyReactiveProperty<string> FallbackMessage { get; }
+
+    public IObservable<IFallback?> GetFallback() => Value.Select(value => value as IFallback);
 
     public IObservable<string?> GetJsonString() => FallbackHelper.GetFallbackJson(Value);
 

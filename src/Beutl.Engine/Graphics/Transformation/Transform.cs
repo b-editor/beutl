@@ -1,9 +1,12 @@
-﻿using Beutl.Composition;
+﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.Language;
 using Beutl.Serialization;
 
 namespace Beutl.Graphics.Transformation;
 
+[Display(Name = nameof(UndisplayableDataStrings.Item), ResourceType = typeof(UndisplayableDataStrings))]
 public sealed partial class FallbackTransform : Transform, IFallback
 {
     // A transform whose type did not load leaves its target where it is.

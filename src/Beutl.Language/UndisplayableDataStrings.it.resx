@@ -7,6 +7,66 @@
   <data name="Title" xml:space="preserve">
     <value>Dati non visualizzabili</value>
   </data>
+  <data name="Element" xml:space="preserve">
+    <value>Elemento non visualizzabile</value>
+  </data>
+  <data name="Effect" xml:space="preserve">
+    <value>Effetto non visualizzabile</value>
+  </data>
+  <data name="Item" xml:space="preserve">
+    <value>Oggetto non visualizzabile</value>
+  </data>
+  <data name="NeedsExtension" xml:space="preserve">
+    <value>Per visualizzarlo serve l'estensione "{0}".</value>
+  </data>
+  <data name="NeedsUnknownExtension" xml:space="preserve">
+    <value>Per visualizzarlo serve un'estensione.</value>
+  </data>
+  <data name="ExtensionNotFound" xml:space="preserve">
+    <value>Per visualizzarlo serve un'estensione che non è presente nello store.</value>
+  </data>
+  <data name="ExtensionCannotShow" xml:space="preserve">
+    <value>La versione installata dell'estensione "{0}" non può visualizzarlo.</value>
+  </data>
+  <data name="NeedsNewerBeutl" xml:space="preserve">
+    <value>È stato creato con una versione più recente di Beutl.</value>
+  </data>
+  <data name="Broken" xml:space="preserve">
+    <value>I dati sono danneggiati e non è stato possibile caricarli.</value>
+  </data>
+  <data name="Kept" xml:space="preserve">
+    <value>Il contenuto resta nel progetto quando lo salvi.</value>
+  </data>
+  <data name="ShowExtension" xml:space="preserve">
+    <value>Mostra estensione</value>
+  </data>
+  <data name="CheckForUpdates" xml:space="preserve">
+    <value>Controlla aggiornamenti</value>
+  </data>
+  <data name="UpToDate" xml:space="preserve">
+    <value>Beutl è aggiornato.</value>
+  </data>
+  <data name="Group_NeedsExtension" xml:space="preserve">
+    <value>Serve "{0}"</value>
+  </data>
+  <data name="Group_ExtensionCannotShow" xml:space="preserve">
+    <value>"{0}" non può visualizzarli</value>
+  </data>
+  <data name="Group_ExtensionNotFound" xml:space="preserve">
+    <value>Estensione non trovata</value>
+  </data>
+  <data name="Group_NewerBeutl" xml:space="preserve">
+    <value>Serve un Beutl più recente</value>
+  </data>
+  <data name="Group_Broken" xml:space="preserve">
+    <value>Dati danneggiati</value>
+  </data>
+  <data name="GroupCount" xml:space="preserve">
+    <value>Non visualizzabili: {0}</value>
+  </data>
+  <data name="TimeSpan" xml:space="preserve">
+    <value>{0}–{1}</value>
+  </data>
   <data name="WholeProject" xml:space="preserve">
     <value>Intero progetto</value>
   </data>
@@ -21,9 +81,6 @@
   </data>
   <data name="EmptyDescription" xml:space="preserve">
     <value>Qui compariranno i tipi mancanti e i dati che l'editor non è in grado di visualizzare.</value>
-  </data>
-  <data name="Locate" xml:space="preserve">
-    <value>Individua</value>
   </data>
   <data name="ShowDetails" xml:space="preserve">
     <value>Mostra dettagli</value>
@@ -59,7 +116,7 @@
     <value>Valore scartato</value>
   </data>
   <data name="TypeName" xml:space="preserve">
-    <value>Tipo serializzato ($type)</value>
+    <value>Nome del tipo</value>
   </data>
   <data name="UnknownKeys" xml:space="preserve">
     <value>Chiavi sconosciute</value>

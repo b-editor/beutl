@@ -257,6 +257,8 @@ public sealed partial class BrushEditorViewModel : PropertyEditorViewModel, IFal
 
     public IReadOnlyReactiveProperty<string> FallbackMessage { get; }
 
+    public IObservable<IFallback?> GetFallback() => Value.Select(value => value as IFallback);
+
     public IObservable<string?> GetJsonString() => FallbackHelper.GetFallbackJson(Value);
 
     public void SetJsonString(string? str)

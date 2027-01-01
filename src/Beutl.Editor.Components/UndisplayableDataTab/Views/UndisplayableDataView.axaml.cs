@@ -24,6 +24,9 @@ public sealed partial class UndisplayableDataView : UserControl
             viewModel.Locate(row);
     }
 
+    private void GroupActionClick(object? sender, RoutedEventArgs e)
+        => ((sender as Control)?.DataContext as UndisplayableDataGroup)?.Act();
+
     private void DetailsCheckedChanged(object? sender, RoutedEventArgs e)
     {
         if (sender is ToggleButton { IsChecked: true, DataContext: UndisplayableDataRow { HasPreview: true } row })

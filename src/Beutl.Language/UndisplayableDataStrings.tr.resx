@@ -7,6 +7,66 @@
   <data name="Title" xml:space="preserve">
     <value>Görüntülenemeyen veriler</value>
   </data>
+  <data name="Element" xml:space="preserve">
+    <value>Gösterilemeyen öğe</value>
+  </data>
+  <data name="Effect" xml:space="preserve">
+    <value>Gösterilemeyen efekt</value>
+  </data>
+  <data name="Item" xml:space="preserve">
+    <value>Gösterilemeyen nesne</value>
+  </data>
+  <data name="NeedsExtension" xml:space="preserve">
+    <value>Göstermek için "{0}" eklentisi gerekiyor.</value>
+  </data>
+  <data name="NeedsUnknownExtension" xml:space="preserve">
+    <value>Göstermek için bir eklenti gerekiyor.</value>
+  </data>
+  <data name="ExtensionNotFound" xml:space="preserve">
+    <value>Göstermek için bir eklenti gerekiyor, ancak mağazada bulunamadı.</value>
+  </data>
+  <data name="ExtensionCannotShow" xml:space="preserve">
+    <value>"{0}" eklentisinin yüklü sürümü bunu gösteremiyor.</value>
+  </data>
+  <data name="NeedsNewerBeutl" xml:space="preserve">
+    <value>Beutl'un daha yeni bir sürümüyle oluşturulmuş.</value>
+  </data>
+  <data name="Broken" xml:space="preserve">
+    <value>Veriler hasarlı, yüklenemedi.</value>
+  </data>
+  <data name="Kept" xml:space="preserve">
+    <value>Projeyi kaydettiğinizde içerik korunur.</value>
+  </data>
+  <data name="ShowExtension" xml:space="preserve">
+    <value>Eklentiyi göster</value>
+  </data>
+  <data name="CheckForUpdates" xml:space="preserve">
+    <value>Güncellemeleri denetle</value>
+  </data>
+  <data name="UpToDate" xml:space="preserve">
+    <value>Beutl güncel.</value>
+  </data>
+  <data name="Group_NeedsExtension" xml:space="preserve">
+    <value>"{0}" gerekiyor</value>
+  </data>
+  <data name="Group_ExtensionCannotShow" xml:space="preserve">
+    <value>"{0}" bunları gösteremiyor</value>
+  </data>
+  <data name="Group_ExtensionNotFound" xml:space="preserve">
+    <value>Eklenti bulunamadı</value>
+  </data>
+  <data name="Group_NewerBeutl" xml:space="preserve">
+    <value>Daha yeni bir Beutl gerekiyor</value>
+  </data>
+  <data name="Group_Broken" xml:space="preserve">
+    <value>Hasarlı veriler</value>
+  </data>
+  <data name="GroupCount" xml:space="preserve">
+    <value>Gösterilemeyen: {0}</value>
+  </data>
+  <data name="TimeSpan" xml:space="preserve">
+    <value>{0}–{1}</value>
+  </data>
   <data name="WholeProject" xml:space="preserve">
     <value>Tüm proje</value>
   </data>
@@ -21,9 +81,6 @@
   </data>
   <data name="EmptyDescription" xml:space="preserve">
     <value>Eksik türler ve düzenleyicinin görüntüleyemediği veriler burada görünür.</value>
-  </data>
-  <data name="Locate" xml:space="preserve">
-    <value>Konumunu bul</value>
   </data>
   <data name="ShowDetails" xml:space="preserve">
     <value>Ayrıntıları göster</value>
@@ -59,7 +116,7 @@
     <value>Atlanan değer</value>
   </data>
   <data name="TypeName" xml:space="preserve">
-    <value>Serileştirilmiş tür ($type)</value>
+    <value>Tür adı</value>
   </data>
   <data name="UnknownKeys" xml:space="preserve">
     <value>Bilinmeyen anahtarlar</value>

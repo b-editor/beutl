@@ -34,6 +34,16 @@ public sealed class CheckForUpdatesTask : StartupTask
 
     public override Task Task { get; }
 
+    // For a check that the user asks for, which answers also when there is nothing new, and throws when it fails.
+    internal static async Task CheckNowAsync(BeutlApiApplication api, AppUpdateController controller, INotificationService notifications)
+    {
+        var (v1, v3) = await api.CheckForUpdatesAsync(BeutlApplication.Version, CancellationToken.None);
+        if (Classify(v1?.IsLatest ?? v3?.IsLatest ?? true, v1?.MustLatest ?? v3?.MustLatest ?? false) == UpdateCheckResult.UpToDate)
+            notifications.ShowInformation(Strings.Info, UndisplayableDataStrings.UpToDate);
+        else
+            await HandleUpdateCheckAsync(v1, v3, controller, notifications);
+    }
+
     internal static async Task HandleUpdateCheckAsync(CheckForUpdatesResponse? v1, AppUpdateResponse? v3,
         AppUpdateController controller, INotificationService notifications, Activity? activity = null)
     {
