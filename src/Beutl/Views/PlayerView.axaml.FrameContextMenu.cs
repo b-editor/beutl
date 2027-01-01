@@ -115,7 +115,7 @@ public partial class PlayerView
                 return;
             }
 
-            if (pressed is { } point && OpenKeyFrameMenu(point))
+            if (pressed is { } point && OpenMotionPathMenu(point))
             {
                 ((System.ComponentModel.CancelEventArgs)e).Cancel = true;
                 return;

@@ -48,6 +48,12 @@ public sealed class GraphEditorKeyFrameViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
+        // The parent does not know yet whether it is the selected view.
+        IsLineMarked = parent.Parent.MarkedLines.CombineLatest(
+                parent.Parent.SelectedView, (marked, view) => ReferenceEquals(view, parent) && marked.Contains(keyframe))
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+
         Decreasing = StartY.CombineLatest(EndY)
             .Select(x => x.First > x.Second)
             .ToReadOnlyReactivePropertySlim()
@@ -213,6 +219,9 @@ public sealed class GraphEditorKeyFrameViewModel : IDisposable
 
     // Whether the value goes on in a line to this keyframe, from the one before it or, as it is held, from the start.
     public ReadOnlyReactivePropertySlim<bool> ShowsLine { get; }
+
+    // Whether the line to this keyframe is one that a choice of an easing would change.
+    public ReadOnlyReactivePropertySlim<bool> IsLineMarked { get; }
 
     public ReadOnlyReactivePropertySlim<bool> IsSplineEasing { get; }
     public ReadOnlyReactivePropertySlim<bool> ShowControlPoint1 { get; }

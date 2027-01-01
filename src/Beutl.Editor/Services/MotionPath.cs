@@ -24,7 +24,7 @@ internal sealed class MotionPath
     private const int MaxFrames = 1000;
 
     private MotionPath(
-        MotionPathAxis x, MotionPathAxis y, IReadOnlyList<Point> line, IReadOnlyList<Point> frames, int frameStep,
+        MotionPathAxis x, MotionPathAxis y, IReadOnlyList<(MediaTime Time, Point Point)> line, IReadOnlyList<Point> frames, int frameStep,
         IReadOnlyList<MotionPathKey> allKeys, IReadOnlyList<MotionPathKey> keys)
     {
         X = x;
@@ -41,7 +41,7 @@ internal sealed class MotionPath
     public MotionPathAxis Y { get; }
 
     // Through the keyframes, which can be between two frames.
-    public IReadOnlyList<Point> Line { get; }
+    public IReadOnlyList<(MediaTime Time, Point Point)> Line { get; }
 
     // Where the object is every FrameStep frames, so that a wide gap is a fast movement.
     public IReadOnlyList<Point> Frames { get; }
@@ -54,6 +54,16 @@ internal sealed class MotionPath
     public IReadOnlyList<MotionPathKey> Keys { get; }
 
     public bool CanMove(MotionPathKey key) => (key.X is not null && X.CanEdit) || (key.Y is not null && Y.CanEdit);
+
+    // The keyframes that X and Y are on the way to at a time, of those that can be changed. None is before the first keyframe of an axis.
+    public IKeyFrame[] FindNext(MediaTime time)
+        => [.. new[] { X, Y }.Where(axis => axis.CanEdit).Select(axis => axis.FindWays().FirstOrDefault(way => time >= way.Start && time <= way.End).Key)
+            .OfType<IKeyFrame>()];
+
+    // When the object is on the way to a keyframe.
+    public (MediaTime Start, MediaTime End)? FindWay(IKeyFrame keyFrame)
+        => X.FindWays().Concat(Y.FindWays()).Where(way => ReferenceEquals(way.Key, keyFrame)).Select(way => ((MediaTime, MediaTime)?)(way.Start, way.End))
+            .FirstOrDefault();
 
     // Null for an object whose position does not move by keyframes. shown is when the object is there, and drawn what the renderer drew
     // it under last, which can be behind the keyframes while they are dragged.
@@ -103,7 +113,7 @@ internal sealed class MotionPath
 
         return new MotionPath(
             x, y,
-            [.. line.OrderBy(item => item.Time).Select(item => item.Point).Where(IsFinite)],
+            [.. line.OrderBy(item => item.Time).Where(item => IsFinite(item.Point))],
             [.. frames.Where(IsFinite)], step, allKeys, keys);
 
         MediaTime ToFrame(MediaTime time) => time.RoundToFrame(rate, MidpointRounding.AwayFromZero);
@@ -319,6 +329,9 @@ internal sealed class MotionPathAxis(IProperty<float>? edited, bool isAlone)
         => Animation is { } animation
             ? animation.KeyFrames.OfType<KeyFrame<float>>().Select(key => (animation.ToScene(key.KeyTime.Value), key))
             : [];
+
+    public IEnumerable<(MediaTime Start, MediaTime End, KeyFrame<float> Key)> FindWays()
+        => ReadKeys().Zip(ReadKeys().Skip(1), (previous, next) => (previous.Time, next.Time, next.Key));
 
     private static bool IsUnlocked(IProperty<float> property)
         => ElementEditability.IsEditable((property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true));

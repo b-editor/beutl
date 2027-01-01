@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using Beutl.Controls;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 
 namespace Beutl.Views;
@@ -19,6 +20,8 @@ internal sealed partial class MotionPathOverlay : Control
     private const double AxisLength = 9;
     // How much larger than a diamond the area is that a press takes.
     private const double KeyReach = 4;
+    // How near the pointer is to the line that it is on.
+    private const double LineReach = 6;
     // Dots closer than this become a second line, so some of them are left out.
     private const double DotDistance = 8;
     // With more keyframes than this the diamonds are smaller.
@@ -35,6 +38,7 @@ internal sealed partial class MotionPathOverlay : Control
     private static readonly IImmutableSolidColorBrush s_line = new ImmutableSolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
 
     private Content? _content;
+    private IReadOnlyList<IReadOnlyList<Point>> _marks = [];
 
     static MotionPathOverlay()
     {
@@ -71,6 +75,25 @@ internal sealed partial class MotionPathOverlay : Control
         HdrOverlay.InvalidateVisual(this);
     }
 
+    // The parts of the line that a choice of an easing would change.
+    internal IReadOnlyList<IReadOnlyList<Point>> Marks
+    {
+        get => _marks;
+        set
+        {
+            if (_marks.Count == 0 && value.Count == 0) return;
+
+            _marks = value;
+            HdrOverlay.InvalidateVisual(this);
+        }
+    }
+
+    // Where the line is under the point, or null beside it.
+    internal DrawnLine.Place? HitTestLine(Point point)
+        => _content is { Line.Count: > 1 } content && DrawnLine.FindNearest(content.Line, point) is var place && place.Distance <= LineReach / Zoom
+            ? place
+            : null;
+
     // The diamond under the point, the one of the current time first where several are in one place.
     internal Key? HitTest(Point point)
     {
@@ -105,6 +128,12 @@ internal sealed partial class MotionPathOverlay : Control
             var line = new PolylineGeometry(content.Line, isFilled: false);
             context.DrawGeometry(null, new ImmutablePen(s_shade, 3.5 / Zoom, lineJoin: PenLineJoin.Round), line);
             context.DrawGeometry(null, new ImmutablePen(s_line, 1.4 / Zoom, lineJoin: PenLineJoin.Round), line);
+            foreach (IReadOnlyList<Point> mark in Marks)
+            {
+                var marked = new PolylineGeometry(mark, isFilled: false);
+                context.DrawGeometry(null, new ImmutablePen(s_shade, 5.5 / Zoom, lineJoin: PenLineJoin.Round), marked);
+                context.DrawGeometry(null, new ImmutablePen(s_key, 3.2 / Zoom, lineJoin: PenLineJoin.Round), marked);
+            }
 
             int step = FindDotStep(content);
             var edge = new ImmutablePen(s_shade, 0.7 / Zoom);

@@ -11,6 +11,7 @@ using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Language;
 using Beutl.Services;
 using Beutl.Testing.Headless;
@@ -42,19 +43,120 @@ public class GraphEditorEasingTests
         Assert.That((button.IsEffectivelyEnabled, name.Text, curve.IsVisible), Is.EqualTo((false, Strings.Easing, false)));
 
         // A spline that goes straight is what a new keyframe has.
-        Select(graph, graph.Second);
+        Select(graph, graph.First);
         Assert.That((button.IsEffectivelyEnabled, name.Text), Is.EqualTo((true, GraphicsStrings.LinearEasing)));
 
         graph.Second.Easing.Value = new SpringEasing();
         HeadlessTestHelpers.Render(3);
         Assert.That((name.Text, curve.Easing), Is.EqualTo((GraphicsStrings.SpringEasing, graph.Second.Easing.Value)));
 
-        Select(graph, graph.Second, third);
+        Select(graph, graph.First, graph.Second, third);
         Assert.That((button.IsEffectivelyEnabled, name.Text, curve.IsVisible), Is.EqualTo((true, Strings.Easing_Several, false)));
+    }
 
-        // Nothing leads to the first one, which stands for the way from it.
-        Select(graph, graph.First);
-        Assert.That(name.Text, Is.EqualTo(GraphicsStrings.SpringEasing));
+    // Keyframes that are selected by their places, and the later ends of the lines that they stand for.
+    [TestCase("0", "1")]
+    [TestCase("1", "2")]
+    [TestCase("3", "3", Description = "Nothing follows the last one.")]
+    [TestCase("1,2", "2", Description = "What is beside the two stays as it is.")]
+    [TestCase("0,1,2,3", "1,2,3")]
+    [TestCase("0,3", "1,3")]
+    [TestCase("0,2,3", "1,3")]
+    [TestCase("", "")]
+    public void The_selected_keyframes_stand_for_the_lines_between_them(string selected, string expected)
+    {
+        IKeyFrame[] keyFrames = [.. Enumerable.Range(0, 4).Select(_ => new KeyFrame<float>())];
+        IKeyFrame[] chosen = Pick(selected);
+        Assert.That(KeyFrameEasings.FindLines(keyFrames, chosen.Contains), Is.EqualTo(Pick(expected)));
+        Assert.That(KeyFrameEasings.FindLines([keyFrames[0]], keyFrames[0]), Is.Empty, "One alone has no line.");
+
+        IKeyFrame[] Pick(string places) => [.. places.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(place => keyFrames[int.Parse(place)])];
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_right_click_on_a_line_opens_the_list_for_it(bool speed)
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        var third = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.8) }, Value = { Value = 200 } };
+        graph.Animation.KeyFrames.Add(third);
+        graph.Model.IsSpeedGraph.Value = speed;
+        HeadlessTestHelpers.Settle();
+        graph.Model.HistoryManager.Commit("test setup");
+        // Half of the way: the speed of a line that goes straight is the same all along.
+        Point first = graph.Position(graph.First), second = graph.Position(graph.Second);
+        Point middle = speed ? new Point((first.X + second.X) / 2, second.Y) : new Point((first.X + second.X) / 2, (first.Y + second.Y) / 2);
+
+        graph.Window.MouseMove(middle + new Point(0, 30));
+        Assert.That(graph.Model.MarkedLines.Value, Is.Empty);
+        graph.Window.MouseMove(middle + new Point(0, 4));
+        Assert.That(graph.Model.MarkedLines.Value, Is.EqualTo(new[] { graph.Second }));
+        graph.RightClick(middle + new Point(0, 4));
+        EasingPicker picker = PickerOf(() => graph.View.EasingList);
+        HeadlessCapture.SaveIfRequested(graph.Window, nameof(GraphEditorEasingTests), speed ? "graph-line-speed" : "graph-line");
+        Assert.Multiple(() =>
+        {
+            Assert.That(graph.BackgroundMenu.IsOpen, Is.False);
+            Assert.That(graph.Model.SelectedView.Value!.KeyFrames.Where(item => item.IsSelected.Value).Select(item => item.Model),
+                Is.EqualTo(new[] { graph.First, graph.Second }));
+        });
+
+        ChooseKind(picker, typeof(HoldEasing));
+        Assert.Multiple(() =>
+        {
+            Assert.That(graph.Second.Easing.Value, Is.InstanceOf<HoldEasing>());
+            Assert.That(third.Easing.Value, Is.Not.InstanceOf<HoldEasing>());
+            Assert.That(graph.Model.MarkedLines.Value, Is.EqualTo(new[] { graph.Second }));
+        });
+        graph.View.EasingList!.Hide();
+        graph.Window.MouseMove(new Point(5, 5));
+        HeadlessTestHelpers.Settle();
+        Assert.That(graph.Model.MarkedLines.Value, Is.Empty);
+
+        // Beside the lines, and on those of a clip that cannot be edited, there is the menu of the background.
+        graph.RightClick(middle + new Point(0, 30));
+        Assert.That(graph.BackgroundMenu.IsOpen, Is.True);
+        graph.BackgroundMenu.Hide();
+        graph.Model.HistoryManager.Undo();
+        graph.Model.Element!.IsLocked.Value = true;
+        HeadlessTestHelpers.Settle();
+        graph.RightClick(middle);
+        Assert.That((graph.BackgroundMenu.IsOpen, graph.View.EasingList.IsOpen), Is.EqualTo((true, false)));
+    }
+
+    // A right click on one of several selected lines is for all of them.
+    [AvaloniaTest]
+    public async Task A_right_click_on_a_line_of_the_selection_keeps_it()
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        var third = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.8) }, Value = { Value = 200 } };
+        graph.Animation.KeyFrames.Add(third);
+        Select(graph, graph.First, graph.Second, third);
+        Point first = graph.Position(graph.First), second = graph.Position(graph.Second);
+        graph.RightClick((first + second) / 2);
+        ChooseKind(PickerOf(() => graph.View.EasingList), typeof(HoldEasing));
+        Assert.That(new[] { graph.Second, third }.Select(key => key.Easing.Value), Is.All.InstanceOf<HoldEasing>());
+    }
+
+    [AvaloniaTest]
+    [TestCase(100, 500)]
+    [TestCase(500, 100)]
+    public async Task The_list_leaves_its_line_free(float from, float to)
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        graph.Window.Width = 1200;
+        graph.Window.Height = 900;
+        graph.First.Value.Value = from;
+        graph.Second.Value.Value = to;
+        HeadlessTestHelpers.Settle();
+        Point first = graph.Position(graph.First), second = graph.Position(graph.Second);
+        graph.RightClick((first + second) / 2);
+        EasingPicker picker = PickerOf(() => graph.View.EasingList);
+        Control list = picker.FindAncestorOfType<FlyoutPresenter>()!;
+        var area = new Rect(list.TranslatePoint(default, graph.Window)!.Value, list.Bounds.Size);
+        Assert.That(DrawnLine.MeasureInside([first, second], area), Is.Zero);
+        Assert.That(area.Inflate(12).Contains((first + second) / 2), Is.True, "It is beside the pointer.");
     }
 
     [AvaloniaTest]
@@ -70,7 +172,7 @@ public class GraphEditorEasingTests
             Easing = { Value = new BounceEaseOut() },
         };
         graph.Animation.KeyFrames.Add(third);
-        Select(graph, graph.Second, third);
+        Select(graph, graph.First, graph.Second, third);
         graph.Model.HistoryManager.Commit("test setup");
         int undo = graph.Model.HistoryManager.UndoCount;
 
@@ -110,7 +212,7 @@ public class GraphEditorEasingTests
         // Alone, it goes straight again, which reads as linear.
         second.X1 = 0.4f;
         history.Commit("move a handle");
-        Select(graph, graph.Second);
+        Select(graph, graph.First);
         EasingPicker picker = Open(graph, fromMenu: false);
         Assert.That(ChosenKind(picker), Is.EqualTo(GraphicsStrings.SplineEasing));
         history.Undo();
@@ -126,7 +228,7 @@ public class GraphEditorEasingTests
         history.Commit("test setup");
         ((SplineEasing)third.Easing.Value).X1 = 0.4f;
         history.Commit("move a handle");
-        Select(graph, graph.Second, third);
+        Select(graph, graph.First, graph.Second, third);
         picker = Open(graph, fromMenu: false);
         Assert.That(ChosenKind(picker), Is.Null);
         history.Undo();

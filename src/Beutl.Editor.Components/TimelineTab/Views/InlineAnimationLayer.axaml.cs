@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.Xaml.Interactivity;
@@ -12,6 +13,7 @@ using Beutl.Editor.Services;
 using Beutl.Language;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
+using AvaloniaPath = Avalonia.Controls.Shapes.Path;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
@@ -30,9 +32,14 @@ public partial class InlineAnimationLayer : UserControl
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
+        // Before the menu of the row.
+        AddHandler(ContextRequestedEvent, OnLineContextRequested, RoutingStrategies.Tunnel);
     }
 
-    // The list of easings that the menu of a keyframe opened last.
+    // Those of the list or the menu that is open, whose line stays marked.
+    private KeyFrameEasings? _openEasings;
+
+    // The list of easings that a line or the menu of a keyframe opened last.
     internal Flyout? EasingList { get; private set; }
 
     private void OnDrop(object? sender, DragEventArgs e)
@@ -57,12 +64,59 @@ public partial class InlineAnimationLayer : UserControl
 
     private void KeyFrameMenuOpening(object? sender, EventArgs e)
     {
-        if (sender is not FAMenuFlyout { Target: { DataContext: InlineKeyFrameViewModel viewModel } target } menu) return;
+        if (sender is not FAMenuFlyout { Target: { DataContext: InlineKeyFrameViewModel viewModel } } menu) return;
 
-        KeyFrameEasings easings = viewModel.Easings;
+        KeyFrameEasings easings = viewModel.CreateEasings();
+        bool canEdit = viewModel.Parent.IsEditable && easings.KeyFrames.Count > 0;
         KeyFrameEasings.ReplaceItems(menu, easings.CreateMenuItems(
-            viewModel.Parent.IsEditable, () => EasingList = easings.ShowList(target, PlacementMode.BottomEdgeAlignedLeft)));
+            canEdit, () => ShowEasingList(easings, graph.Bounds.X + viewModel.Left.Value)));
+        if (!canEdit) return;
+
+        KeepMarked(easings);
+        menu.Closed += OnClosed;
+
+        void OnClosed(object? sender, EventArgs e)
+        {
+            menu.Closed -= OnClosed;
+            if (ReferenceEquals(_openEasings, easings) && EasingList?.IsOpen != true) KeepMarked(null);
+        }
     }
+
+    private void OnLineContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (!e.TryGetPosition(this, out Point position) || FindLine(position, e.Source) is not { } line) return;
+
+        e.Handled = true;
+        ShowEasingList(line.CreateLineEasing(), position.X);
+    }
+
+    // Above or below the row, which is as high as the line.
+    private void ShowEasingList(KeyFrameEasings easings, double x)
+    {
+        var toRow = (Vector)graph.Bounds.Position;
+        Flyout list = easings.ShowList(this, new Rect(x, 0, 0, Bounds.Height),
+            [.. easings.KeyFrames.SelectMany(graph.FindLine).Select(line => line.Select(point => point + toRow).ToArray())]);
+        EasingList = list;
+        if (!list.IsOpen) return;
+
+        KeepMarked(easings);
+        list.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_openEasings, easings)) KeepMarked(null);
+        };
+    }
+
+    private void KeepMarked(KeyFrameEasings? easings)
+    {
+        _openEasings = easings;
+        graph.MarkedLine = easings?.KeyFrames.FirstOrDefault();
+    }
+
+    // The keyframe that the line under the pointer goes to. A keyframe itself comes first.
+    private InlineKeyFrameViewModel? FindLine(Point position, object? source)
+        => source is not AvaloniaPath && DataContext is InlineAnimationLayerViewModel { IsEditable: true }
+            ? graph.HitTestLine(position - graph.Bounds.Position)
+            : null;
 
     private void OnMaterialized(object? sender, ContainerPreparedEventArgs e)
     {
@@ -107,6 +161,14 @@ public partial class InlineAnimationLayer : UserControl
         if (DataContext is not InlineAnimationLayerViewModel viewModel) return;
         Point point = e.GetPosition(this);
         viewModel.UpdatePointerPosition(point.X);
+        if (_openEasings is null)
+            graph.MarkedLine = e.Properties.IsLeftButtonPressed ? null : FindLine(point, e.Source)?.Model;
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        if (_openEasings is null) graph.MarkedLine = null;
     }
 
     private sealed class _DragBehavior : Behavior<Control>

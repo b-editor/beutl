@@ -59,10 +59,20 @@
                        EndX="{Binding Right.Value}"
                        EndY="{Binding EndY.Value}"
                        IsVisible="{Binding ShowsLine.Value}"
+                       Classes.marked="{Binding IsLineMarked.Value}"
                        StartX="{Binding Left.Value}"
-                       StartY="{Binding StartY.Value}"
-                       Stroke="{Binding Stroke.Value}"
-                       StrokeThickness="2" />
+                       StartY="{Binding StartY.Value}">
+            <view:EaseLine.Styles>
+                <Style Selector="view|EaseLine">
+                    <Setter Property="Stroke" Value="{Binding Stroke.Value}" />
+                    <Setter Property="StrokeThickness" Value="2" />
+                </Style>
+                <Style Selector="view|EaseLine.marked">
+                    <Setter Property="Stroke" Value="{DynamicResource GraphEditorKeyFrameBrush}" />
+                    <Setter Property="StrokeThickness" Value="3.5" />
+                </Style>
+            </view:EaseLine.Styles>
+        </view:EaseLine>
     </DataTemplate>
 
 

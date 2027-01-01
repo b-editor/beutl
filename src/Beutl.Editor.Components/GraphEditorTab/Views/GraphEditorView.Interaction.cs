@@ -474,11 +474,9 @@ public partial class GraphEditorView
         }
         else if (action == "Easing")
         {
-            if (sender is FAMenuFlyoutItem) Dispatcher.UIThread.Post(Show);
-            else Show();
+            if (sender is FAMenuFlyoutItem) Dispatcher.UIThread.Post(ShowEasingList);
+            else ShowEasingList();
             return;
-
-            void Show() => ShowEasingList(EasingButton, PlacementMode.TopEdgeAlignedLeft);
         }
         else if (action == "ScaleValues")
         {

@@ -57,7 +57,8 @@
                                               Converter={StaticResource ColorToBrushConverter}}"
                 BorderThickness="1,0" />
 
-        <views:InlineEasingGraphControl Width="{CompiledBinding Element.Width.Value,
+        <views:InlineEasingGraphControl x:Name="graph"
+                                        Width="{CompiledBinding Element.Width.Value,
                                                               Mode=OneWay}"
                                         Margin="{Binding LeftMargin.Value}"
                                         Brush="{DynamicResource TextControlForeground}"

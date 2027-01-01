@@ -57,6 +57,28 @@ public class InlineKeyFrameDragTests
         EasingListHelper.ChooseKind(EasingListHelper.PickerOf(() => layer.EasingList), typeof(SineEaseInOut));
         Assert.That(graph.Second.Easing.Value, Is.InstanceOf<SineEaseInOut>());
 
+        // The line has the same list, and the rest of the row its menu.
+        layer.EasingList!.Hide();
+        var line = layer.GetVisualDescendants().OfType<InlineEasingGraphControl>().Single();
+        Point[] points = line.FindLine(graph.Second).Single();
+        Point middle = line.TranslatePoint(points[points.Length / 2], graph.Window)!.Value;
+        graph.Window.MouseMove(middle);
+        Assert.That(line.MarkedLine, Is.SameAs(graph.Second));
+        graph.RightClick(middle);
+        Assert.That(layer.ContextFlyout!.IsOpen, Is.False);
+        EasingListHelper.ChooseKind(EasingListHelper.PickerOf(() => layer.EasingList), typeof(BackEaseInOut));
+        HeadlessCapture.SaveIfRequested(graph.Window, nameof(InlineKeyFrameDragTests), "inline-line");
+        Control list = ((Control)layer.EasingList!.Content!).FindAncestorOfType<FlyoutPresenter>()!;
+        var area = new Rect(list.TranslatePoint(default, graph.Window)!.Value, list.Bounds.Size);
+        Assert.That(area.Inflate(layer.Bounds.Height).Contains(middle), Is.True, "It is beside the pointer.");
+        Assert.That(area.Contains(middle), Is.False);
+        Assert.That(graph.Second.Easing.Value, Is.InstanceOf<BackEaseInOut>());
+        layer.EasingList!.Hide();
+        HeadlessTestHelpers.Settle();
+        // The value does not change any more after the last keyframe.
+        graph.RightClick(new Point(key.TranslatePoint(default, graph.Window)!.Value.X + 30, middle.Y));
+        Assert.That((layer.ContextFlyout.IsOpen, layer.EasingList.IsOpen), Is.EqualTo((true, false)));
+
         FAMenuFlyout OpenMenu()
         {
             var flyout = (FAMenuFlyout)key.ContextFlyout!;

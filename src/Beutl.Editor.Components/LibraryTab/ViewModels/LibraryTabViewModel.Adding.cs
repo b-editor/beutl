@@ -17,6 +17,9 @@ public sealed partial class LibraryTabViewModel
 {
     private static readonly MediaTime s_defaultElementLength = MediaTime.FromSeconds(5);
 
+    // The easing under the pointer, and the graph that shows where it would go.
+    private (LibraryEntryViewModel? Entry, GraphEditorViewModel? Graph) _offered;
+
     private IEditorContext? EditorContext
         => _editor as IEditorContext ?? _editor?.GetService(typeof(IEditorContext)) as IEditorContext;
 
@@ -82,6 +85,18 @@ public sealed partial class LibraryTabViewModel
         return true;
     }
 
+    // Marks in the graph editor what an easing under the pointer would change, until it is no longer shown.
+    internal void OfferEasing(LibraryEntryViewModel entry, bool isOffered)
+    {
+        // The pointer can be on the next one already.
+        if (!isOffered && !ReferenceEquals(_offered.Entry, entry)) return;
+
+        GraphEditorViewModel? graph = isOffered ? FindGraph() : null;
+        if (!ReferenceEquals(graph, _offered.Graph) && _offered.Graph is { IsDisposed: false } last) last.IsEasingOffered.Value = false;
+        graph?.IsEasingOffered.Value = true;
+        _offered = (isOffered ? entry : null, graph);
+    }
+
     internal bool CanFindExtensions => _editor?.GetService(typeof(IExtensionFinder)) is IExtensionFinder;
 
     // Looks on the store for what the library does not have.
@@ -138,10 +153,10 @@ public sealed partial class LibraryTabViewModel
             : ElementEdge.End;
     }
 
+    private GraphEditorViewModel? FindGraph() => EditorContext?.FindToolTab<GraphEditorTabViewModel>()?.SelectedAnimation.Value;
+
     private GraphEditorViewModel? FindSelectedKeyFrames()
-        => EditorContext?.FindToolTab<GraphEditorTabViewModel>()?.SelectedAnimation.Value is { } graph && graph.CanSetEasingOfSelection()
-            ? graph
-            : null;
+        => FindGraph() is { } graph && graph.CanSetEasingOfSelection() ? graph : null;
 
     private static string Format(string format, Element element)
         => string.Format(CultureInfo.CurrentCulture, format, ElementKind.GetLabel(element));

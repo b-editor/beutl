@@ -173,8 +173,8 @@ public sealed class InlineAnimationLayerViewModel : IDisposable
         if (Property.Animation is IKeyFrameAnimation kfAnimation)
         {
             KeyFrameClipboardCommands.DropEasing(
-                kfAnimation, Timeline.Scene, Timeline.EditorContext.GetRequiredService<HistoryManager>(), easing,
-                keyTime, ConvertKeyTime(keyTime, kfAnimation), InsertKeyFrame, null);
+                KeyFrameClipboardCommands.FindEasingDropTarget(kfAnimation, ConvertKeyTime(keyTime, kfAnimation), Timeline.Scene),
+                Timeline.EditorContext.GetRequiredService<HistoryManager>(), easing, keyTime, InsertKeyFrame, null);
         }
     }
 

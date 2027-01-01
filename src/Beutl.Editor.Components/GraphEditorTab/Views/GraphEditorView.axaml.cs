@@ -55,6 +55,7 @@ public partial class GraphEditorView : UserControl
         LostFocus += (_, _) => _space.Reset();
         graphPanel.PointerMoved += OnGraphPanelPointerMoved;
         graphPanel.PointerReleased += OnGraphPanelPointerReleased;
+        SetupLines();
 
         RulerBar.AddHandler(PointerWheelChangedEvent, OnHorizontalScalePointerWheelChanged, RoutingStrategies.Tunnel);
         graphPanel.AddHandler(PointerWheelChangedEvent, OnContentPointerWheelChanged, RoutingStrategies.Tunnel);
@@ -139,6 +140,7 @@ public partial class GraphEditorView : UserControl
         VelocityFlyout?.Hide();
         ValueScaleFlyout?.Hide();
         EasingList?.Hide();
+        DetachEasings(obj);
         FinishInteraction(obj, cancel: true);
         graphPanel.ContextFlyout?.Hide();
         _disposables.Clear();
@@ -153,9 +155,7 @@ public partial class GraphEditorView : UserControl
         obj.SetClipboardViewContext(() => ReferenceEquals(DataContext, obj) && IsEffectivelyVisible
             && TopLevel.GetTopLevel(this)?.PlatformImpl != null);
         AttachGraphInteractions(obj);
-        obj.EasingTargets.CombineLatest(obj.CanEdit)
-            .Subscribe(state => ShowSelectedEasing(obj, state.First, state.Second))
-            .DisposeWith(_disposables);
+        AttachEasings(obj);
 
         foreach (GraphEditorViewViewModel view in obj.Views)
         {
