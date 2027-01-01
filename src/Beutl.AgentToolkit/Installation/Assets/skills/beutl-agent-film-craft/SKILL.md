@@ -31,11 +31,12 @@ Read in this order: `references/story.md`, `references/spec.md`, `references/loo
 | CSS transforms (`x`, `y`, `scale`, `rotation`) | The drawable's `Transform` (translate, scale, rotate), or a `TransformEffect` |
 | A camera push, punch-in, or pan | A `DrawableGroup` camera rig (`get_examples(name: "insert-camera-rig-portal")`), or `Scene3D` with a `PerspectiveCamera` |
 | `data-motion-blur` | The `MotionBlur` filter effect |
+| CSS `blur(15px)` | The `Blur` filter effect with `Sigma` 15 in both directions. It works on HDR footage too, so the references' `--sdr` is not needed for it |
 | Text that splits into words or lines | `TextBlock.SplitByCharacters` with `DelayAnimationEffect` (`get_examples(name: "insert-text-word-stagger")`) |
 | `npx hyperframes check` | `check_scene`. It reports no text below a size floor and no silent film: check text size on a small `render_storyboard` (`renderScale` about 0.35) and the whole mix with `measure_audio_loudness` |
 | `npx hyperframes snapshot` (`--review`, `--range`, `--at`) | `render_storyboard` and `render_still`. For the strip across a cut, pass `timeSeconds` at the cut −0.2 s, the cut, and +0.2 s. These times count from the scene's start, so subtract `SceneStartSeconds` from a timeline time a tool reports; move a time before the start or past the end to the scene's first or last frame and drop duplicates; `subdivisionLevel` adds evenly spaced frames between anchors, not that window. For `--composition`, pass times inside that part |
 | `npx hyperframes beats` | `analyze_audio_rhythm` |
 | `npx hyperframes audio`, `normalize-audio` | `measure_audio_loudness`, then set volumes (`beutl-agent-sound-design`). Without `path` it measures the scene's mix, so do not wait for a render as `review.md` says; after `export_video`, measure the file too with `path`. For when the sound hits, run `analyze_audio_rhythm` on the exported file |
 | The catalog, registry blocks, `capture`, `figma`, `/media-use` | No equivalent; find assets with `media-asset-sourcing` |
-| Studio, the desktop app, `memory`, `events`, `preview` | No equivalent; skip |
+| Studio, the desktop app, `memory`, `events`, `preview`, `open`, a Framey line | No equivalent; skip, including the "Desktop handoff" section of `review.md` |
 | `STORYLINES.md`, `STORYBOARD.md`, `REVIEW.md` | Write them in the project folder if they help |
