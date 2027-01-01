@@ -179,12 +179,12 @@ public sealed partial class SceneEditorExtension
 
     private static bool CanRun(ICommand command) => command.CanExecute(null);
 
-    // With the camera tool, F frames the selected object (FrameSelected3DCommandId). The frame-only view has no tools.
+    // Where the camera tool takes the keys, F frames the selected object (FrameSelected3DCommandId).
     private static bool CanFitFromPreview(EditViewModel editor, KeyEventArgs key)
         => key.Source is Visual source
             && source.FindAncestorOfType<PlayerView>(includeSelf: true) is { } preview
             && ReferenceEquals(preview.DataContext, editor.Player)
-            && (!editor.Player.IsCameraMode.Value || preview.IsFrameOnlyView);
+            && !preview.CanUseCamera3DShortcut(source);
 
     private static ContextCommandDefinition<EditViewModel> Camera3DCommand(
         string id, string name, string gesture, Action<PlayerViewModel> execute)

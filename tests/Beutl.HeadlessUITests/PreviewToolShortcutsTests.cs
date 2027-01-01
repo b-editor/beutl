@@ -238,14 +238,17 @@ public sealed class PreviewToolShortcutsTests
             var actions = new List<PreviewZoomAction>();
             using IDisposable subscription = editor.Player.PreviewZoomRequested.Subscribe(actions.Add);
             Press(fixture.Window, PhysicalKey.F);
-            Assert.That(actions, Is.EqualTo(new[] { PreviewZoomAction.Fit }));
+            editor.Player.SelectPreviewTool(PreviewTool.Camera3D);
+            Press(fixture.Window, PhysicalKey.F);
+            Assert.That(actions, Is.EqualTo(new[] { PreviewZoomAction.Fit, PreviewZoomAction.Fit }), "The camera takes no keys from the path.");
+            editor.Player.SelectPreviewTool(PreviewTool.Move);
 
             var input = new TextBox();
             preview.framePanel.Children.Add(input);
             HeadlessTestHelpers.Render();
             Assert.That(input.Focus(), Is.True);
             Press(fixture.Window, PhysicalKey.F);
-            Assert.That(actions, Has.Count.EqualTo(1));
+            Assert.That(actions, Has.Count.EqualTo(2));
             Press(fixture.Window, PhysicalKey.H);
             fixture.Window.KeyTextInput("h");
             Assert.That(input.Text, Is.EqualTo("h"));
