@@ -194,10 +194,8 @@ public sealed partial class SettingsSyncDialogTests
             SetOwn(values, "Editor.ToneMappingMode", mac.EnvironmentId, 99);
             SetOwn(values, "ProxyStore.DefaultPreset", mac.EnvironmentId, 99);
             SetOwn(values, "ProxyStore.MaxTotalBytes", mac.EnvironmentId, 1);
-            // Values the pages' boxes put back into their own ranges once they are loaded: a maximum below its
-            // minimum, and values beyond what a slider or a number box takes.
-            SetOwn(values, "Editor.NodeCacheMaxPixels", mac.EnvironmentId, 10);
-            SetOwn(values, "Editor.NodeCacheMinPixels", mac.EnvironmentId, 500);
+            // Values the pages' boxes put back into their own ranges once they are loaded, beyond what a slider or a number
+            // box takes.
             SetOwn(values, "Editor.ToneMappingExposure", mac.EnvironmentId, 9);
             SetOwn(values, "Editor.DisplayPeakLuminance", mac.EnvironmentId, 20000);
             SetOwn(values, "Editor.PreviewGuideOpacity", mac.EnvironmentId, 3);
@@ -395,7 +393,7 @@ public sealed partial class SettingsSyncDialogTests
         (DialogEnvironment here, SettingsSyncTestProcess mac, _) = await LaunchThreeEnvironmentsAsync();
         // As an environment whose build does not know a per-environment setting, and so never uploaded a value of it.
         _server.Update(Account, Settings, content =>
-            ((JsonObject)content["values"]!["Editor.NodeCacheMaxPixels"]!["environments"]!).Remove(mac.EnvironmentId));
+            ((JsonObject)content["values"]!["Editor.FrameStorageMaxSize"]!["environments"]!).Remove(mac.EnvironmentId));
         await here.Service.SyncNowAsync();
         using SettingsDialogViewModel viewModel = CreateDialogViewModel(here);
         SettingsDialog dialog = CreateDialog(viewModel);
@@ -409,7 +407,7 @@ public sealed partial class SettingsSyncDialogTests
             {
                 Assert.That(gpuEditor, Is.InstanceOf<ComboBox>());
                 Assert.That(UnsyncedRows(page).Where(row => !row.IsEffectivelyVisible), Is.Empty);
-                Assert.That(Row(page, "Editor.NodeCacheMaxPixels").IsEffectivelyVisible, Is.True);
+                Assert.That(Row(page, "Editor.FrameStorageMaxSize").IsEffectivelyVisible, Is.True);
             });
 
             page = await ChooseAsync(frame, mac.EnvironmentId);
@@ -428,8 +426,8 @@ public sealed partial class SettingsSyncDialogTests
                 Assert.That(UnsyncedRows(page), Is.Not.Empty);
                 Assert.That(UnsyncedRows(page).Where(row => row.IsEffectivelyVisible), Is.Empty);
                 // The environment has no value of it.
-                Assert.That(Row(page, "Editor.NodeCacheMaxPixels").IsVisible, Is.False);
-                Assert.That(Row(page, "Editor.NodeCacheMinPixels").IsEffectivelyVisible, Is.True);
+                Assert.That(Row(page, "Editor.FrameStorageMaxSize").IsVisible, Is.False);
+                Assert.That(Row(page, "Editor.IsNodeCacheEnabled").IsEffectivelyVisible, Is.True);
                 Assert.That(Row(page, "Editor.FrameCacheMaxSize").ActionButton, Is.InstanceOf<TextBox>());
                 Assert.That(Selector(page).IsEffectivelyVisible, Is.True);
                 Assert.That(here.Outbox, Is.Empty);
@@ -537,7 +535,7 @@ public sealed partial class SettingsSyncDialogTests
             {
                 Assert.That(Row(page, GpuKey).ActionButton, Is.InstanceOf<ComboBox>());
                 Assert.That(UnsyncedRows(page).Where(row => !row.IsEffectivelyVisible), Is.Empty);
-                Assert.That(Row(page, "Editor.NodeCacheMaxPixels").IsEffectivelyVisible, Is.True);
+                Assert.That(Row(page, "Editor.FrameStorageMaxSize").IsEffectivelyVisible, Is.True);
                 Assert.That(viewModel.Privacy, Is.SameAs(privacy), "The pages without synced settings are not built again.");
                 Assert.That(here.Service.EditScope, Is.EqualTo(SettingsSyncEditScope.ThisEnvironment));
                 Assert.That(here.Outbox, Is.Empty);

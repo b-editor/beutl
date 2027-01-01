@@ -116,30 +116,6 @@
     <value>控件在原位淡入，不再滑动、放大或推开相邻的控件。</value>
     <comment />
   </data>
-  <data name="Telemetry_Beutl_Application" xml:space="preserve">
-    <value>应用程序</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
-    <value>我们收集会话启动和运行时长、项目操作和导出的结果、使用的工具选项卡和功能、已提交的编辑、编辑过的属性名称以及已启用的效果类型。详细使用数据不包含项目或文件名称、路径、URL、提示词、搜索词、命令参数、属性值或媒体内容。您可以随时停止此项收集。</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
-    <value>包管理</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
-    <value>收集安装和加载扩展所花费的时间。</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
-    <value>API 客户端</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
-    <value>收集扩展商店和账户功能使用的 API 调用时间。</value>
-    <comment />
-  </data>
   <data name="Telemetry" xml:space="preserve">
     <value>遥测</value>
     <comment />
@@ -156,6 +132,24 @@
   <data name="Telemetry_Description" xml:space="preserve">
     <value>为了改进 Beutl，我们收集匿名的使用数据。这些设置将在应用程序重新启动后生效。有关详细信息，请参阅以下页面。</value>
     <comment />
+  </data>
+  <data name="Telemetry_Level" xml:space="preserve">
+    <value>要发送的数据</value>
+  </data>
+  <data name="Telemetry_Level_None" xml:space="preserve">
+    <value>不发送</value>
+  </data>
+  <data name="Telemetry_Level_Usage" xml:space="preserve">
+    <value>使用情况</value>
+  </data>
+  <data name="Telemetry_Level_Usage_Description" xml:space="preserve">
+    <value>使用的功能和处理时间。不包含项目名称和媒体内容。</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs" xml:space="preserve">
+    <value>使用情况和详细日志</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs_Description" xml:space="preserve">
+    <value>使用情况和应用日志。日志也会存储在 ".beutl/log" 中。</value>
   </data>
   <data name="AutoAdjustSceneDuration" xml:space="preserve">
     <value>自动调整场景时长</value>
@@ -195,14 +189,6 @@
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>在属性编辑器中拖动操作期间隐藏光标。（仅限 Windows 和 macOS）</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
-    <value>日志记录</value>
-    <comment />
-  </data>
-  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
-    <value>收集更详细的使用信息。发送的日志也会存储在 ".beutl/log" 目录下。</value>
     <comment />
   </data>
   <data name="ProxyMedia" xml:space="preserve">
@@ -289,8 +275,14 @@
     <comment />
   </data>
   <data name="FrameCacheColorType" xml:space="preserve">
-    <value>色彩空间</value>
+    <value>质量</value>
     <comment />
+  </data>
+  <data name="FrameCacheColorType_Quality" xml:space="preserve">
+    <value>画质优先</value>
+  </data>
+  <data name="FrameCacheColorType_Size" xml:space="preserve">
+    <value>容量优先</value>
   </data>
   <data name="PropertyEditor" xml:space="preserve">
     <value>属性编辑器</value>
@@ -306,14 +298,6 @@
   </data>
   <data name="EnableNodeCache" xml:space="preserve">
     <value>启用节点缓存</value>
-    <comment />
-  </data>
-  <data name="NodeCacheMaxPixels" xml:space="preserve">
-    <value>最大像素数</value>
-    <comment />
-  </data>
-  <data name="NodeCacheMinPixels" xml:space="preserve">
-    <value>最小像素数</value>
     <comment />
   </data>
   <data name="NodeCacheWarning" xml:space="preserve">

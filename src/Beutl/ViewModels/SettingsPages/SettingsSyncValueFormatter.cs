@@ -87,8 +87,12 @@ internal static class SettingsSyncValueFormatter
             FrameCacheConfigScale.Quarter => SettingsStrings.FrameCacheScale_Quarter,
             _ => null,
         }),
-        ["Editor.FrameCacheColorType"] = EnumName<FrameCacheConfigColorType>(
-            type => Enum.IsDefined(type) ? type.ToString() : null),
+        ["Editor.FrameCacheColorType"] = EnumName<FrameCacheConfigColorType>(type => type switch
+        {
+            FrameCacheConfigColorType.RGBA => SettingsStrings.FrameCacheColorType_Quality,
+            FrameCacheConfigColorType.YUV => SettingsStrings.FrameCacheColorType_Size,
+            _ => null,
+        }),
         ["Terminal.ColorScheme"] = EnumName<TerminalColorScheme>(scheme => scheme switch
         {
             TerminalColorScheme.FollowApplication => SettingsStrings.TerminalFollowApplication,

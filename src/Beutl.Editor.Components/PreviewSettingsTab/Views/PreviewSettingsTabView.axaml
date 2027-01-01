@@ -205,17 +205,6 @@
                                   IsVisible="{CompiledBinding IsNodeCacheEnabled.Value}"
                                   Message="{x:Static lang:SettingsStrings.NodeCacheWarning}"
                                   Severity="Warning" />
-                    <ItemsControl x:Name="NodeCacheLimits"
-                                  Classes="fields"
-                                  ItemTemplate="{StaticResource FieldTemplate}"
-                                  ItemsSource="{CompiledBinding NodeCacheProperties}">
-                        <ItemsControl.IsEnabled>
-                            <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                <Binding Path="IsNodeCacheEnabled.Value" />
-                                <Binding Converter="{x:Static BoolConverters.Not}" Path="IsPlaying.Value" />
-                            </MultiBinding>
-                        </ItemsControl.IsEnabled>
-                    </ItemsControl>
                 </StackPanel>
             </Border>
         </StackPanel>

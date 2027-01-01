@@ -112,30 +112,6 @@
     <value>コントロールがスライドや拡大をせず、その場でフェードして表示されます。まわりのコントロールもすぐに移動します。</value>
     <comment/>
   </data>
-  <data name="Telemetry_Beutl_Application" xml:space="preserve">
-    <value>アプリケーション</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
-    <value>セッション開始・稼働時間、プロジェクト操作・書き出しの結果、利用したツールタブと機能、確定した編集・編集したプロパティ名、有効なエフェクトの種類を収集します。詳細な使用状況にはプロジェクト名・ファイル名・パス・URL・プロンプト・検索語・コマンド引数・プロパティ値・素材の内容を含めません。この収集はいつでも停止できます。</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
-    <value>パッケージ管理</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
-    <value>拡張機能のインストール、ロードに要した時間を収集します。</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
-    <value>APIクライアント</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
-    <value>拡張機能ストア、アカウント機能で使用される、APIの呼び出し時間を収集します。</value>
-    <comment/>
-  </data>
   <data name="Telemetry" xml:space="preserve">
     <value>テレメトリ</value>
     <comment/>
@@ -152,6 +128,24 @@
   <data name="Telemetry_Description" xml:space="preserve">
     <value>Beutlを改善するために、匿名の使用状況データを収集します。これらの設定はアプリケーションの再起動後に変更が適用されます。詳しくは以下のページをご覧ください。</value>
     <comment/>
+  </data>
+  <data name="Telemetry_Level" xml:space="preserve">
+    <value>送信するデータ</value>
+  </data>
+  <data name="Telemetry_Level_None" xml:space="preserve">
+    <value>送信しない</value>
+  </data>
+  <data name="Telemetry_Level_Usage" xml:space="preserve">
+    <value>使用状況</value>
+  </data>
+  <data name="Telemetry_Level_Usage_Description" xml:space="preserve">
+    <value>使用した機能と処理時間。プロジェクト名や素材の内容は含みません。</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs" xml:space="preserve">
+    <value>使用状況と詳しいログ</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs_Description" xml:space="preserve">
+    <value>使用状況とアプリのログ。ログは ".beutl/log" にも保存されます。</value>
   </data>
   <data name="AutoAdjustSceneDuration" xml:space="preserve">
     <value>自動でシーンの長さを調整</value>
@@ -191,14 +185,6 @@
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>プロパティエディタのドラッグ操作中にカーソルを非表示にします。（Windows と macOS のみ）</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
-    <value>ログ</value>
-    <comment/>
-  </data>
-  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
-    <value>より詳細な使用状況を収集します。送信されるログは ".beutl/log" ディレクトリ下にも保存されます。</value>
     <comment/>
   </data>
   <data name="ProxyMedia" xml:space="preserve">
@@ -285,8 +271,14 @@
     <comment/>
   </data>
   <data name="FrameCacheColorType" xml:space="preserve">
-    <value>色空間</value>
+    <value>品質</value>
     <comment/>
+  </data>
+  <data name="FrameCacheColorType_Quality" xml:space="preserve">
+    <value>画質を優先</value>
+  </data>
+  <data name="FrameCacheColorType_Size" xml:space="preserve">
+    <value>容量を優先</value>
   </data>
   <data name="PropertyEditor" xml:space="preserve">
     <value>プロパティエディタ</value>
@@ -302,14 +294,6 @@
   </data>
   <data name="EnableNodeCache" xml:space="preserve">
     <value>ノードキャッシュを有効化</value>
-    <comment/>
-  </data>
-  <data name="NodeCacheMaxPixels" xml:space="preserve">
-    <value>最大ピクセル数</value>
-    <comment/>
-  </data>
-  <data name="NodeCacheMinPixels" xml:space="preserve">
-    <value>最小ピクセル数</value>
     <comment/>
   </data>
   <data name="NodeCacheWarning" xml:space="preserve">

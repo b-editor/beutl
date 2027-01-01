@@ -92,24 +92,6 @@
   <data name="ReduceMotion_Description" xml:space="preserve">
     <value>Các điều khiển sẽ mờ dần tại chỗ thay vì trượt, mở rộng hoặc đẩy các phần tử lân cận sang một bên.</value>
   </data>
-  <data name="Telemetry_Beutl_Application" xml:space="preserve">
-    <value>Ứng dụng</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
-    <value>Thu thập thời điểm bắt đầu phiên và thời gian chạy, kết quả của dự án và lần xuất, các tab công cụ và tính năng đã dùng, các chỉnh sửa đã xác nhận và tên thuộc tính đã chỉnh, cùng các loại hiệu ứng đã bật. Dữ liệu sử dụng chi tiết không bao gồm tên dự án/tệp, đường dẫn, URL, câu lệnh, cụm từ tìm kiếm, tham số lệnh, giá trị thuộc tính và nội dung phương tiện. Bạn có thể dừng việc thu thập này bất cứ lúc nào.</value>
-  </data>
-  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
-    <value>Quản lý gói</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
-    <value>Thu thập thời gian cài đặt và tải các tiện ích mở rộng.</value>
-  </data>
-  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
-    <value>Máy khách API</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
-    <value>Thu thập thời gian gọi API được dùng bởi cửa hàng tiện ích mở rộng và các chức năng tài khoản.</value>
-  </data>
   <data name="Telemetry" xml:space="preserve">
     <value>Telemetry</value>
   </data>
@@ -124,6 +106,24 @@
   </data>
   <data name="Telemetry_Description" xml:space="preserve">
     <value>Để cải thiện Beutl, chúng tôi thu thập dữ liệu sử dụng ẩn danh. Các cài đặt này sẽ được áp dụng sau khi ứng dụng khởi động lại. Để biết thêm thông tin, vui lòng xem các trang sau.</value>
+  </data>
+  <data name="Telemetry_Level" xml:space="preserve">
+    <value>Dữ liệu cần gửi</value>
+  </data>
+  <data name="Telemetry_Level_None" xml:space="preserve">
+    <value>Không gửi gì</value>
+  </data>
+  <data name="Telemetry_Level_Usage" xml:space="preserve">
+    <value>Mức sử dụng</value>
+  </data>
+  <data name="Telemetry_Level_Usage_Description" xml:space="preserve">
+    <value>Các tính năng đã dùng và thời gian xử lý. Không bao gồm tên dự án và nội dung phương tiện.</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs" xml:space="preserve">
+    <value>Mức sử dụng và nhật ký chi tiết</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs_Description" xml:space="preserve">
+    <value>Dữ liệu sử dụng và nhật ký của ứng dụng. Nhật ký cũng được lưu trong ".beutl/log".</value>
   </data>
   <data name="AutoAdjustSceneDuration" xml:space="preserve">
     <value>Tự động điều chỉnh thời lượng cảnh</value>
@@ -160,12 +160,6 @@
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Ẩn con trỏ trong khi kéo ở trình chỉnh sửa thuộc tính. (Chỉ Windows và macOS)</value>
-  </data>
-  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
-    <value>Ghi nhật ký</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
-    <value>Thu thập thông tin sử dụng chi tiết hơn. Các nhật ký đã gửi cũng được lưu trong thư mục ".beutl/log".</value>
   </data>
   <data name="ProxyMedia" xml:space="preserve">
     <value>Phương tiện proxy</value>
@@ -237,7 +231,13 @@
     <value>Một phần tư</value>
   </data>
   <data name="FrameCacheColorType" xml:space="preserve">
-    <value>Không gian màu</value>
+    <value>Chất lượng</value>
+  </data>
+  <data name="FrameCacheColorType_Quality" xml:space="preserve">
+    <value>Ưu tiên chất lượng</value>
+  </data>
+  <data name="FrameCacheColorType_Size" xml:space="preserve">
+    <value>Ưu tiên dung lượng</value>
   </data>
   <data name="PropertyEditor" xml:space="preserve">
     <value>Trình chỉnh sửa thuộc tính</value>
@@ -250,12 +250,6 @@
   </data>
   <data name="EnableNodeCache" xml:space="preserve">
     <value>Bật bộ nhớ đệm nút</value>
-  </data>
-  <data name="NodeCacheMaxPixels" xml:space="preserve">
-    <value>Số pixel tối đa</value>
-  </data>
-  <data name="NodeCacheMinPixels" xml:space="preserve">
-    <value>Số pixel tối thiểu</value>
   </data>
   <data name="NodeCacheWarning" xml:space="preserve">
     <value>Bật bộ nhớ đệm nút có thể làm thay đổi những gì bản xem trước kết xuất, và hiếm khi hữu ích khi nội dung đang chuyển động — nó có thể làm kết xuất chậm đi. Khi xuất luôn kết xuất mà không dùng nó, nên bản xem trước có thể không khớp với kết quả đã xuất.</value>

@@ -92,24 +92,6 @@
   <data name="ReduceMotion_Description" xml:space="preserve">
     <value>Kontrolki zanikają w miejscu zamiast się przesuwać, rosnąć lub odpychać sąsiednie elementy.</value>
   </data>
-  <data name="Telemetry_Beutl_Application" xml:space="preserve">
-    <value>Aplikacja</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
-    <value>Zbiera informacje o uruchomieniach sesji i czasie pracy, wynikach projektów i eksportów, używanych kartach narzędzi i funkcjach, zatwierdzonych edycjach i nazwach edytowanych właściwości oraz włączonych typach efektów. Szczegółowe dane o użyciu nie obejmują nazw projektów i plików, ścieżek, adresów URL, promptów, wyszukiwanych fraz, parametrów poleceń, wartości właściwości ani zawartości multimedialnej. Możesz w dowolnym momencie przerwać to zbieranie.</value>
-  </data>
-  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
-    <value>Zarządzanie pakietami</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
-    <value>Zbiera czas instalacji i wczytywania rozszerzeń.</value>
-  </data>
-  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
-    <value>Klient API</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
-    <value>Zbiera czasy wywołań API używanych przez funkcje sklepu z rozszerzeniami i konta.</value>
-  </data>
   <data name="Telemetry" xml:space="preserve">
     <value>Telemetria</value>
   </data>
@@ -124,6 +106,24 @@
   </data>
   <data name="Telemetry_Description" xml:space="preserve">
     <value>Aby ulepszać Beutl, zbieramy anonimowe dane o użyciu. Te ustawienia zostaną zastosowane po ponownym uruchomieniu aplikacji. Więcej informacji znajdziesz na poniższych stronach.</value>
+  </data>
+  <data name="Telemetry_Level" xml:space="preserve">
+    <value>Wysyłane dane</value>
+  </data>
+  <data name="Telemetry_Level_None" xml:space="preserve">
+    <value>Nie wysyłaj niczego</value>
+  </data>
+  <data name="Telemetry_Level_Usage" xml:space="preserve">
+    <value>Użycie</value>
+  </data>
+  <data name="Telemetry_Level_Usage_Description" xml:space="preserve">
+    <value>Używane funkcje i czasy przetwarzania. Bez nazw projektów i zawartości multimedialnej.</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs" xml:space="preserve">
+    <value>Użycie i szczegółowe dzienniki</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs_Description" xml:space="preserve">
+    <value>Użycie i dzienniki aplikacji. Dzienniki są też zapisywane w „.beutl/log”.</value>
   </data>
   <data name="AutoAdjustSceneDuration" xml:space="preserve">
     <value>Automatycznie dostosowuj czas trwania sceny</value>
@@ -160,12 +160,6 @@
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Ukrywa kursor podczas przeciągania w edytorze właściwości. (Tylko Windows i macOS)</value>
-  </data>
-  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
-    <value>Dzienniki</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
-    <value>Zbierane są bardziej szczegółowe informacje o użyciu. Wysłane dzienniki są też zapisywane w katalogu „.beutl/log”.</value>
   </data>
   <data name="ProxyMedia" xml:space="preserve">
     <value>Multimedia proxy</value>
@@ -237,7 +231,13 @@
     <value>Ćwierć</value>
   </data>
   <data name="FrameCacheColorType" xml:space="preserve">
-    <value>Przestrzeń kolorów</value>
+    <value>Jakość</value>
+  </data>
+  <data name="FrameCacheColorType_Quality" xml:space="preserve">
+    <value>Priorytet jakości</value>
+  </data>
+  <data name="FrameCacheColorType_Size" xml:space="preserve">
+    <value>Priorytet rozmiaru</value>
   </data>
   <data name="PropertyEditor" xml:space="preserve">
     <value>Edytor właściwości</value>
@@ -250,12 +250,6 @@
   </data>
   <data name="EnableNodeCache" xml:space="preserve">
     <value>Włącz pamięć podręczną węzłów</value>
-  </data>
-  <data name="NodeCacheMaxPixels" xml:space="preserve">
-    <value>Maksymalna liczba pikseli</value>
-  </data>
-  <data name="NodeCacheMinPixels" xml:space="preserve">
-    <value>Minimalna liczba pikseli</value>
   </data>
   <data name="NodeCacheWarning" xml:space="preserve">
     <value>Włączenie pamięci podręcznej węzłów może zmienić to, co renderuje podgląd, i rzadko pomaga, gdy zawartość jest animowana — może wręcz spowolnić renderowanie. Eksport zawsze renderuje bez niej, więc podgląd może nie odpowiadać wynikowi eksportu.</value>

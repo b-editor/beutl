@@ -117,8 +117,8 @@
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.FrameCacheColorType}" local:SettingsSyncRow.Keys="Editor.FrameCacheColorType">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding FrameCacheColorType.Value}">
-                                    <ComboBoxItem Content="RGBA" />
-                                    <ComboBoxItem Content="YUV" />
+                                    <ComboBoxItem Content="{x:Static lang:SettingsStrings.FrameCacheColorType_Quality}" />
+                                    <ComboBoxItem Content="{x:Static lang:SettingsStrings.FrameCacheColorType_Size}" />
                                 </ComboBox>
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
@@ -143,25 +143,6 @@
                                     IsOpen="{CompiledBinding IsNodeCacheEnabled.Value}"
                                     Message="{x:Static lang:SettingsStrings.NodeCacheWarning}"
                                     Severity="Warning" />
-
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.NodeCacheMaxPixels}" IsEnabled="{CompiledBinding IsNodeCacheEnabled.Value}" local:SettingsSyncRow.Keys="Editor.NodeCacheMaxPixels">
-                            <ctrls:OptionsDisplayItem.ActionButton>
-                                <NumericUpDown MinWidth="250"
-                                               FormatString="F0"
-                                               Minimum="{Binding NodeCacheMinPixels.Value}"
-                                               Value="{Binding NodeCacheMaxPixels.Value}" />
-                            </ctrls:OptionsDisplayItem.ActionButton>
-                        </ctrls:OptionsDisplayItem>
-
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.NodeCacheMinPixels}" IsEnabled="{CompiledBinding IsNodeCacheEnabled.Value}" local:SettingsSyncRow.Keys="Editor.NodeCacheMinPixels">
-                            <ctrls:OptionsDisplayItem.ActionButton>
-                                <NumericUpDown MinWidth="250"
-                                               FormatString="F0"
-                                               Maximum="{Binding NodeCacheMaxPixels.Value}"
-                                               Minimum="1"
-                                               Value="{Binding NodeCacheMinPixels.Value}" />
-                            </ctrls:OptionsDisplayItem.ActionButton>
-                        </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>
                 </Border>
 

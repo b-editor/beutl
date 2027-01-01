@@ -86,7 +86,6 @@ public class NodeCacheSettingsPlaybackTests
         EditViewModel editor = await OpenEditor(MediaTime.FromSeconds(10));
         EditorConfig config = TestShell.Configuration.EditorConfig;
         bool enabled = config.IsNodeCacheEnabled.Value;
-        // With the cache on, the pixel limits are enabled until playback starts.
         config.IsNodeCacheEnabled.Value = true;
         var viewModel = new PreviewSettingsTabViewModel(editor);
         var view = new PreviewSettingsTabView { DataContext = viewModel };
@@ -105,7 +104,6 @@ public class NodeCacheSettingsPlaybackTests
             Assert.Multiple(() =>
             {
                 Assert.That(view.NodeCacheToggle.IsEffectivelyEnabled, Is.True);
-                Assert.That(view.NodeCacheLimits.IsEffectivelyEnabled, Is.True);
             });
 
             // Mark the player as playing without starting playback, as the render quality option is tested.
@@ -114,7 +112,6 @@ public class NodeCacheSettingsPlaybackTests
             Assert.Multiple(() =>
             {
                 Assert.That(view.NodeCacheToggle.IsEffectivelyEnabled, Is.False);
-                Assert.That(view.NodeCacheLimits.IsEffectivelyEnabled, Is.False);
             });
 
             editor.Player.IsPlaying.Value = false;
@@ -122,7 +119,6 @@ public class NodeCacheSettingsPlaybackTests
             Assert.Multiple(() =>
             {
                 Assert.That(view.NodeCacheToggle.IsEffectivelyEnabled, Is.True);
-                Assert.That(view.NodeCacheLimits.IsEffectivelyEnabled, Is.True);
             });
         }
         finally

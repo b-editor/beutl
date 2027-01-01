@@ -26,8 +26,6 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
         FrameCacheColorType = SettingBinding.BindIndex(editorConfig.FrameCacheColorType, _disposables);
 
         IsNodeCacheEnabled = SettingBinding.Bind(editorConfig.IsNodeCacheEnabled, _disposables);
-        NodeCacheMaxPixels = SettingBinding.Bind(editorConfig.NodeCacheMaxPixels, _disposables);
-        NodeCacheMinPixels = SettingBinding.Bind(editorConfig.NodeCacheMinPixels, _disposables);
 
         // A blank path is the default store.
         ProxyStoreRootPath = SettingBinding.Bind(
@@ -94,10 +92,6 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
     public ReactiveProperty<int> FrameCacheColorType { get; }
 
     public ReactiveProperty<bool> IsNodeCacheEnabled { get; }
-
-    public ReactiveProperty<int> NodeCacheMaxPixels { get; }
-
-    public ReactiveProperty<int> NodeCacheMinPixels { get; }
 
     public ReactiveProperty<string> ProxyStoreRootPath { get; }
 

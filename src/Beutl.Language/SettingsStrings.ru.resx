@@ -92,24 +92,6 @@
   <data name="ReduceMotion_Description" xml:space="preserve">
     <value>Элементы управления плавно появляются на месте, а не выезжают, не увеличиваются и не раздвигают соседние элементы.</value>
   </data>
-  <data name="Telemetry_Beutl_Application" xml:space="preserve">
-    <value>Приложение</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Application" xml:space="preserve">
-    <value>Собираются сведения о запусках сеансов и времени работы, результатах проектов и экспорта, использованных вкладках инструментов и функциях, внесённых правках и именах изменённых свойств, а также о включённых типах эффектов. Подробные сведения об использовании не включают имена проектов и файлов, пути, URL, запросы, поисковые запросы, параметры команд, значения свойств и содержимое медиа. Сбор можно остановить в любой момент.</value>
-  </data>
-  <data name="Telemetry_Beutl_PackageManagement" xml:space="preserve">
-    <value>Управление пакетами</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_PackageManagement" xml:space="preserve">
-    <value>Собирать время установки и загрузки расширений.</value>
-  </data>
-  <data name="Telemetry_Beutl_Api_Client" xml:space="preserve">
-    <value>Клиент API</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Api_Client" xml:space="preserve">
-    <value>Собирать время вызовов API, используемых функциями магазина расширений и аккаунта.</value>
-  </data>
   <data name="Telemetry" xml:space="preserve">
     <value>Телеметрия</value>
   </data>
@@ -124,6 +106,24 @@
   </data>
   <data name="Telemetry_Description" xml:space="preserve">
     <value>Чтобы улучшать Beutl, мы собираем анонимные данные об использовании. Эти настройки применятся после перезапуска приложения. Подробнее см. на следующих страницах.</value>
+  </data>
+  <data name="Telemetry_Level" xml:space="preserve">
+    <value>Отправляемые данные</value>
+  </data>
+  <data name="Telemetry_Level_None" xml:space="preserve">
+    <value>Ничего не отправлять</value>
+  </data>
+  <data name="Telemetry_Level_Usage" xml:space="preserve">
+    <value>Использование</value>
+  </data>
+  <data name="Telemetry_Level_Usage_Description" xml:space="preserve">
+    <value>Использованные функции и время обработки. Имена проектов и содержимое медиа не включаются.</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs" xml:space="preserve">
+    <value>Использование и подробные журналы</value>
+  </data>
+  <data name="Telemetry_Level_UsageAndLogs_Description" xml:space="preserve">
+    <value>Использование и журналы приложения. Журналы также сохраняются в «.beutl/log».</value>
   </data>
   <data name="AutoAdjustSceneDuration" xml:space="preserve">
     <value>Автоматически подбирать длительность сцены</value>
@@ -160,12 +160,6 @@
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Скрывает курсор при перетаскивании в редакторе свойств. (Только Windows и macOS)</value>
-  </data>
-  <data name="Telemetry_Beutl_Logging" xml:space="preserve">
-    <value>Журналирование</value>
-  </data>
-  <data name="Telemetry_Description_Beutl_Logging" xml:space="preserve">
-    <value>Собирается более подробная информация об использовании. Отправляемые журналы также сохраняются в каталоге «.beutl/log».</value>
   </data>
   <data name="ProxyMedia" xml:space="preserve">
     <value>Прокси-медиа</value>
@@ -237,7 +231,13 @@
     <value>Четверть</value>
   </data>
   <data name="FrameCacheColorType" xml:space="preserve">
-    <value>Цветовое пространство</value>
+    <value>Качество</value>
+  </data>
+  <data name="FrameCacheColorType_Quality" xml:space="preserve">
+    <value>Приоритет качества</value>
+  </data>
+  <data name="FrameCacheColorType_Size" xml:space="preserve">
+    <value>Приоритет размера</value>
   </data>
   <data name="PropertyEditor" xml:space="preserve">
     <value>Редактор свойств</value>
@@ -250,12 +250,6 @@
   </data>
   <data name="EnableNodeCache" xml:space="preserve">
     <value>Включить кэш узлов</value>
-  </data>
-  <data name="NodeCacheMaxPixels" xml:space="preserve">
-    <value>Максимум пикселей</value>
-  </data>
-  <data name="NodeCacheMinPixels" xml:space="preserve">
-    <value>Минимум пикселей</value>
   </data>
   <data name="NodeCacheWarning" xml:space="preserve">
     <value>Включение кэша узлов может изменить то, что рендерится в предпросмотре, и редко помогает, пока содержимое анимируется — рендеринг может даже замедлиться. Экспорт всегда рендерится без него, поэтому предпросмотр может не совпадать с результатом экспорта.</value>

@@ -30,8 +30,10 @@ public enum FrameCacheConfigScale
 
 public enum FrameCacheConfigColorType
 {
+    [Display(Name = nameof(SettingsStrings.FrameCacheColorType_Quality), ResourceType = typeof(SettingsStrings))]
     RGBA,
 
+    [Display(Name = nameof(SettingsStrings.FrameCacheColorType_Size), ResourceType = typeof(SettingsStrings))]
     YUV
 }
 
@@ -156,13 +158,12 @@ public sealed partial class EditorConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<bool> IsNodeCacheEnabled { get; } = Property.CreateValue(false);
 
+    // The sizes that the cache takes are for the settings file, not for the settings page.
     [Range(1, int.MaxValue)]
-    [Display(Name = nameof(SettingsStrings.NodeCacheMaxPixels), ResourceType = typeof(SettingsStrings))]
     [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<int> NodeCacheMaxPixels { get; } = Property.CreateValue(1000 * 1000);
 
     [Range(1, int.MaxValue)]
-    [Display(Name = nameof(SettingsStrings.NodeCacheMinPixels), ResourceType = typeof(SettingsStrings))]
     [SyncScope(SettingSyncScope.PerEnvironment)]
     public IProperty<int> NodeCacheMinPixels { get; } = Property.CreateValue(1);
 
