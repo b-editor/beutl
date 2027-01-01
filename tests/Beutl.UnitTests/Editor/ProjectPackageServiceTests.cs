@@ -985,6 +985,18 @@ public class ProjectPackageServiceTests
     }
 
     [Test]
+    public async Task CreateFromTemplateAsync_KeepsOtherPackagedPalettesWhenTheNameIsTaken()
+    {
+        File.WriteAllText(Path.Combine(_projectDir, "Copy.palettes.json"), "other palette");
+        string package = await ExportTemplateAsync();
+
+        string file = await ProjectPackageService.Current.CreateFromTemplateAsync(package, _importDir, "Copy");
+
+        Assert.That(ProjectColorPaletteFile.Read(ProjectColorPaletteFile.GetPath(file), out _).Single().Name, Is.EqualTo("Brand"));
+        Assert.That(Directory.GetFiles(Path.GetDirectoryName(file)!, "*.json").Select(File.ReadAllText), Does.Contain("other palette"));
+    }
+
+    [Test]
     public async Task CreateFromTemplateAsync_GivesEachProjectAnIdOfItsOwn()
     {
         string package = await ExportTemplateAsync();

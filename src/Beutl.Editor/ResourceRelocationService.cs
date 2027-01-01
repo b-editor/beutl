@@ -409,7 +409,7 @@ public class ResourceRelocationService
         }
     }
 
-    private static string GetUniqueFilePath(string directory, string fileName)
+    internal static string GetUniqueFilePath(string directory, string fileName)
     {
         string destFilePath = Path.Combine(directory, fileName);
         if (!Path.Exists(destFilePath))
