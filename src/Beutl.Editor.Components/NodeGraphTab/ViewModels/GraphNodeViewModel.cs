@@ -255,7 +255,7 @@ public sealed class GraphNodeViewModel : IDisposable, IJsonSerializable, IProper
         if (port == null)
         {
             // The element panel hides it as well while it has nothing to edit.
-            if (context is IOptionalEditor optional) editor[!Visual.IsVisibleProperty] = optional.HasContent.ToBinding();
+            if (context is IOptionalEditor { HasContent: { } hasContent }) editor[!Visual.IsVisibleProperty] = hasContent.ToBinding();
             return editor;
         }
 

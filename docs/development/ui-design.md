@@ -195,7 +195,7 @@ A popup is a piece of the panel that it opens over, so look at both in one captu
 - What is typed, dragged, or chosen in a field applies at once and is one step of the history. There is no button to apply it. A value that is not possible goes back to the one before.
 - The settings of an item in a list open in place below its heading, not in a window. A field whose value has settings of its own, such as a stroke, opens them in a popup at the field. A popup shows what is set often, and has the rest on a page behind the row **Details**.
 - The fields of something that an object can lack, such as the transform of a brush, are there from the start and show its defaults. The first edit adds it, and looking at it changes nothing.
-- A field that only some choices of another field use is there while one of them is chosen (`IOptionalEditor`), right below that field.
+- A field that only some choices of another field use is there while one of them is chosen, right below that field. `[UsedWhen]` on the property says which choices those are.
 - What changes over time, or between the values of an effect, is a chart above the fields, which a drag on it edits too.
 - A dialog that makes something starts with the settings of what is open where it was asked for.
 

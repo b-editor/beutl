@@ -43,6 +43,7 @@ public partial class DelayAnimationEffect : FilterEffect, IContinuedInput
     public IExpressionProperty<DelayAnimationOrder> Order { get; } = Property.CreateAnimatable(DelayAnimationOrder.Forward);
 
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_RandomSeed), ResourceType = typeof(GraphicsStrings))]
+    [UsedWhen(nameof(Order), DelayAnimationOrder.Random)]
     public IExpressionProperty<int> RandomSeed { get; } = Property.CreateAnimatable(0);
 
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_Effect), ResourceType = typeof(GraphicsStrings))]

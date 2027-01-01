@@ -31,11 +31,13 @@ public sealed partial class Bokeh : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.Bokeh_Sides), ResourceType = typeof(GraphicsStrings))]
     [Range(3, 12)]
+    [UsedWhen(nameof(Shape), BokehShape.Polygon)]
     public IExpressionProperty<int> Sides { get; } = Property.CreateAnimatable(6);
 
     /// <summary>Clockwise, in degrees. At zero, a corner of the polygon points up.</summary>
     [Display(Name = nameof(GraphicsStrings.Bokeh_Rotation), ResourceType = typeof(GraphicsStrings))]
     [Unit(PropertyUnit.Degrees)]
+    [UsedWhen(nameof(Shape), BokehShape.Polygon)]
     public IExpressionProperty<float> Rotation { get; } = Property.CreateAnimatable(0f);
 
     /// <summary>How much brighter the bright parts get before they spread, in percent.</summary>
@@ -55,16 +57,20 @@ public sealed partial class Bokeh : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.Bokeh_FocusMode), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField))]
+    [UsedWhen(nameof(DepthMode), BokehDepthMode.SceneDepth)]
     public IExpressionProperty<BokehFocusMode> FocusMode { get; } = Property.CreateExpression(BokehFocusMode.Camera);
 
     [Display(Name = nameof(GraphicsStrings.PerspectiveCamera_FocusDistance), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField))]
     [Range(0.001f, float.MaxValue), NumberStep(10, 1)]
+    [UsedWhen(nameof(DepthMode), BokehDepthMode.SceneDepth)]
+    [UsedWhen(nameof(FocusMode), BokehFocusMode.Manual)]
     public IExpressionProperty<float> FocusDistance { get; } = Property.CreateAnimatable(Camera3D.DefaultDistance);
 
     [Display(Name = nameof(GraphicsStrings.PerspectiveCamera_FocusRange), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.Bokeh_DepthOfField))]
     [Range(0f, float.MaxValue), NumberStep(10, 1)]
+    [UsedWhen(nameof(DepthMode), BokehDepthMode.SceneDepth)]
     public IExpressionProperty<float> FocusRange { get; } = Property.CreateAnimatable(0f);
 
     // Rings around the middle, the last one on the outline of the shape. X and Y are where a sample is for a radius

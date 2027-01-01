@@ -48,20 +48,24 @@ public sealed partial class Bloom : FilterEffect
     [Display(Name = nameof(GraphicsStrings.Bloom_DepthNear), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.Bloom_Depth))]
     [Range(0, float.MaxValue), NumberStep(10, 1)]
+    [UsedWhen(nameof(UseDepth), true)]
     public IExpressionProperty<float> DepthNear { get; } = Property.CreateAnimatable(0f);
 
     [Display(Name = nameof(GraphicsStrings.Bloom_DepthFar), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.Bloom_Depth))]
     [Range(0, float.MaxValue), NumberStep(10, 1)]
+    [UsedWhen(nameof(UseDepth), true)]
     public IExpressionProperty<float> DepthFar { get; } = Property.CreateAnimatable(2000f);
 
     [Display(Name = nameof(GraphicsStrings.Bloom_DepthFalloff), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.Bloom_Depth))]
     [Range(0, float.MaxValue), NumberStep(10, 1)]
+    [UsedWhen(nameof(UseDepth), true)]
     public IExpressionProperty<float> DepthFalloff { get; } = Property.CreateAnimatable(200f);
 
     [Display(Name = nameof(GraphicsStrings.Bloom_InvertDepth), ResourceType = typeof(GraphicsStrings),
         GroupName = nameof(GraphicsStrings.Bloom_Depth))]
+    [UsedWhen(nameof(UseDepth), true)]
     public IExpressionProperty<bool> InvertDepth { get; } = Property.CreateAnimatable(false);
 
     public new partial class Resource

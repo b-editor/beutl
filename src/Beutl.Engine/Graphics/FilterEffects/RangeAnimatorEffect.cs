@@ -38,6 +38,7 @@ public sealed partial class RangeAnimatorEffect : FilterEffect
     public IExpressionProperty<DelayAnimationOrder> Order { get; } = Property.CreateAnimatable(DelayAnimationOrder.Forward);
 
     [Display(Name = nameof(GraphicsStrings.DelayAnimationEffect_RandomSeed), ResourceType = typeof(GraphicsStrings))]
+    [UsedWhen(nameof(Order), DelayAnimationOrder.Random)]
     public IExpressionProperty<int> RandomSeed { get; } = Property.CreateAnimatable(0);
 
     [Display(Name = nameof(GraphicsStrings.RangeAnimatorEffect_Shape), ResourceType = typeof(GraphicsStrings))]
@@ -47,6 +48,7 @@ public sealed partial class RangeAnimatorEffect : FilterEffect
         ResourceType = typeof(GraphicsStrings))]
     [Range(0, 100)]
     [Unit(PropertyUnit.Percent)]
+    [UsedWhen(nameof(Shape), RangeAnimatorShape.Square)]
     public IExpressionProperty<float> Smoothness { get; } = Property.CreateAnimatable(100f);
 
     [Display(Name = nameof(GraphicsStrings.Position), ResourceType = typeof(GraphicsStrings))]
