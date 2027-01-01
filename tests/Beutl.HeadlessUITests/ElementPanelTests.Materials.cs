@@ -43,16 +43,26 @@ public sealed partial class ElementPanelTests
         panel.History.Undo();
         HeadlessTestHelpers.Render(3);
         Assert.That((material.Metallic.Value, material.Emissive.Value, tiles[3].IsChecked), Is.EqualTo((1f, Colors.Black, (bool?)true)), "A look is one step.");
+
+        panel.Element.IsLocked.Value = true;
+        HeadlessTestHelpers.Render(3);
+        HeadlessTestHelpers.Click(tiles[0], ticks: 3);
+        Assert.That((material.Metallic.Value, tiles[0].IsEffectivelyEnabled), Is.EqualTo((1f, false)), "Not while the element is locked.");
     }
 
     [AvaloniaTest]
     public async Task Several_materials_take_a_look_together()
     {
-        PBRMaterial[] materials = [new(), new() { Metallic = { Value = 0.5f }, AlbedoMap = { Value = new ImageTextureSource() } }];
+        PBRMaterial[] materials = [new() { Roughness = { Value = 0.9f } }, new() { Metallic = { Value = 0.5f }, AlbedoMap = { Value = new ImageTextureSource() } }];
         using Panel_ panel = await OpenMaterialsAsync(materials);
         Assert.That(FindPicture(panel, materials[0].AlbedoMap).ContentName.Value, Is.EqualTo(Strings.PropertyPanel_Mixed));
-        HeadlessTestHelpers.Click(panel.View.GetVisualDescendants().OfType<MaterialLooksRow>().Single().GetVisualDescendants().OfType<ToggleButton>().ElementAt(2), ticks: 3);
+        Assert.That(Tiles().Select(tile => tile.IsChecked), Is.All.False, "Only the first is matte.");
+        HeadlessTestHelpers.Click(Tiles()[2], ticks: 3);
+        await panel.RestAsync();
+        Assert.That(Tiles()[2].IsChecked, Is.True);
         Assert.That(materials.Select(material => (material.Metallic.Value, material.Roughness.Value)), Is.All.EqualTo((1f, 0.35f)));
+
+        ToggleButton[] Tiles() => [.. panel.View.GetVisualDescendants().OfType<MaterialLooksRow>().Single().GetVisualDescendants().OfType<ToggleButton>()];
     }
 
     [AvaloniaTest]
@@ -77,7 +87,7 @@ public sealed partial class ElementPanelTests
             Assert.That(ShownFields(panel), Has.Member(GraphicsStrings.PBRMaterial_NormalMapStrength));
         });
 
-        panel.History.Undo();
+        normal.Reset();
         HeadlessTestHelpers.Render(3);
         Assert.That(material.NormalMap.Value, Is.Null);
         Assert.That(ShownFields(panel), Is.EqualTo(plain));

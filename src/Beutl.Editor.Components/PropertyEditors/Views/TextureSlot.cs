@@ -28,6 +28,7 @@ internal sealed class TextureSlot : Button
     private readonly CompositeDisposable _subscriptions = [];
     private Flyout? _settings;
     private string? _shownFile;
+    private Bitmap? _picture;
 
     public TextureSlot(TextureSourceEditorViewModel viewModel)
     {
@@ -71,6 +72,8 @@ internal sealed class TextureSlot : Button
     {
         _subscriptions.Clear();
         _settings?.Hide();
+        _shownFile = null;
+        ShowPicture(null);
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -157,6 +160,7 @@ internal sealed class TextureSlot : Button
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (_shownFile == file) ShowPicture(picture);
+            else picture?.Dispose();
         });
     }
 
@@ -164,5 +168,7 @@ internal sealed class TextureSlot : Button
     {
         _frame.Background = picture is null ? null : new AImageBrush(picture) { Stretch = AStretch.UniformToFill };
         _icon.IsVisible = picture is null;
+        _picture?.Dispose();
+        _picture = picture;
     }
 }

@@ -18,7 +18,7 @@ internal sealed class MaterialLooksRow : UserControl
     private static readonly Dictionary<string, Bitmap> s_pictures = [];
 
     private readonly List<ToggleButton> _tiles = [];
-    private IDisposable? _subscription;
+    private readonly CompositeDisposable _subscriptions = [];
 
     public MaterialLooksRow()
     {
@@ -62,8 +62,11 @@ internal sealed class MaterialLooksRow : UserControl
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        _subscription?.Dispose();
-        _subscription = (DataContext as MaterialLooksViewModel)?.Selected.Subscribe(Show);
+        _subscriptions.Clear();
+        if (DataContext is not MaterialLooksViewModel viewModel) return;
+
+        viewModel.Selected.Subscribe(Show).DisposeWith(_subscriptions);
+        viewModel.CanEdit.Subscribe(canEdit => IsEnabled = canEdit).DisposeWith(_subscriptions);
     }
 
     private void Show(int selected)

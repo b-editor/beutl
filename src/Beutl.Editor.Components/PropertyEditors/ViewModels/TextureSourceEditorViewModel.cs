@@ -2,8 +2,10 @@
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.SceneInputs.ViewModels;
 using Beutl.Editor.PropertyEditors;
+using Beutl.Graphics;
 using Beutl.Graphics3D.Textures;
 using Beutl.Media.Source;
+using Beutl.Serialization;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
@@ -38,15 +40,16 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
-        DrawableName = Value.Select(v => v as DrawableTextureSource)
-            .Select(x => x?.Drawable.Value?.GetType())
+        DrawableName = Value.Select(v => (v as DrawableTextureSource)?.Drawable.GetObservable() ?? Observable.ReturnThenNever<Drawable?>(null))
+            .Switch()
+            .Select(drawable => drawable?.GetType())
             .CombineLatest(ObserveExtensionProvider(), (type, _) => GetDrawableDisplayName(type))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
         ImageFile = Value.Select(v => (v as ImageTextureSource)?.Source.GetObservable() ?? Observable.ReturnThenNever<ImageSource?>(null))
             .Switch()
-            .Select(source => source is { HasUri: true, Uri: { IsAbsoluteUri: true, IsFile: true } uri } ? uri.LocalPath : null)
+            .ObserveLocalPath()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(Disposables);
 
@@ -102,10 +105,8 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
     public override void Reset()
     {
         if (HasExpression.Value) return;
-        if (GetDefaultValue() is { } defaultValue)
-        {
-            SetValue(Value.Value, (TextureSource?)defaultValue);
-        }
+        // There is no texture by default.
+        SetValue(Value.Value, GetDefaultValue() as TextureSource);
     }
 
     public void SetValue(TextureSource? oldValue, TextureSource? newValue)
@@ -130,7 +131,7 @@ public sealed class TextureSourceEditorViewModel : PropertyEditorViewModel
     public void ChooseImage(string path)
     {
         var source = new ImageSource();
-        source.ReadFrom(new Uri(path));
+        source.ReadFrom(UriHelper.CreateFromPath(path));
         SetValue(Value.Value, new ImageTextureSource { Source = { Value = source } });
     }
 

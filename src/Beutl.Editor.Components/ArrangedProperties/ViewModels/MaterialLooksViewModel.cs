@@ -2,13 +2,13 @@
 using Avalonia.Controls;
 using Beutl.Animation;
 using Beutl.Editor.Components.ArrangedProperties.Views;
-using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.SceneInputs.ViewModels;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
+using Beutl.Engine;
 using Beutl.Graphics3D.Materials;
 using Beutl.Media;
-using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.ArrangedProperties.ViewModels;
@@ -20,17 +20,22 @@ internal sealed record MaterialLook(string Name, string Picture, float Metallic,
 internal sealed class MaterialLooksViewModel : IPropertyRowContext
 {
     private readonly PBRMaterial _material;
-    private readonly IServiceProvider _services;
-    private readonly IDisposable _subscription;
+    private readonly IReadOnlyList<PropertyEditorViewModel> _editors;
+    private readonly CompositeDisposable _subscriptions = [];
 
-    public MaterialLooksViewModel(PBRMaterial material, IServiceProvider services)
+    // The editors are those of the numbers that a look sets.
+    public MaterialLooksViewModel(PBRMaterial material, IReadOnlyList<PropertyEditorViewModel> editors)
     {
         _material = material;
-        _services = services;
-        _subscription = Observable.Merge(
+        _editors = editors;
+        CanEdit = editors.Select(editor => editor.CanEdit).CombineLatest(all => all.All(canEdit => canEdit)).ToReadOnlyReactivePropertySlim();
+        IObservable<bool> areSame = editors.Select(editor => editor.ValueDifference).CombineLatest(all => all.All(difference => difference is null));
+        Observable.Merge(
                 AnimationOperations.ObserveShownChanges(material.Metallic), AnimationOperations.ObserveShownChanges(material.Roughness),
                 AnimationOperations.ObserveShownChanges(material.Emissive), AnimationOperations.ObserveShownChanges(material.EmissiveIntensity))
-            .Subscribe(_ => Selected.Value = Array.FindIndex(Looks, look => Has(material, look)));
+            .CombineLatest(areSame, (_, same) => same ? Array.FindIndex(Looks, look => Has(material, look)) : -1)
+            .Subscribe(index => Selected.Value = index)
+            .DisposeWith(_subscriptions);
     }
 
     public static MaterialLook[] Looks { get; } =
@@ -42,7 +47,14 @@ internal sealed class MaterialLooksViewModel : IPropertyRowContext
         new(GraphicsStrings.MaterialLook_Glow, "glow", 0, 0.5f, Glows: true),
     ];
 
-    // The look whose numbers the material has, or -1 for one of its own.
+    // The properties that a look sets.
+    public static bool Sets(IProperty property)
+        => property.Name is nameof(PBRMaterial.Metallic) or nameof(PBRMaterial.Roughness) or nameof(PBRMaterial.Emissive) or nameof(PBRMaterial.EmissiveIntensity);
+
+    // False while the element is locked.
+    public ReadOnlyReactivePropertySlim<bool> CanEdit { get; }
+
+    // The look whose numbers the material has, or -1 for one of its own, and for several elements that differ.
     public ReactivePropertySlim<int> Selected { get; } = new(-1);
 
     public PropertyEditorExtension Extension => ArrangedPropertiesExtension.Instance;
@@ -51,23 +63,30 @@ internal sealed class MaterialLooksViewModel : IPropertyRowContext
 
     public void Choose(MaterialLook look)
     {
-        _services.GetService<IPlacedSceneInputCommands>()?.KeepForEdit();
-        IReadOnlyList<PBRMaterial> materials = _services.GetService<MultiElementEditSession>()?.FindEditableTargets(_material) ?? [_material];
-        foreach (PBRMaterial material in materials)
+        if (!CanEdit.Value) return;
+
+        foreach (PropertyEditorViewModel editor in _editors)
         {
-            Set(material.Metallic, look.Metallic);
-            Set(material.Roughness, look.Roughness);
-            Set(material.Emissive, look.Glows ? Colors.White : Colors.Black);
-            if (look.Glows) Set(material.EmissiveIntensity, 1);
+            object? value = editor.PropertyAdapter.GetEngineProperty()!.Name switch
+            {
+                nameof(PBRMaterial.Metallic) => look.Metallic,
+                nameof(PBRMaterial.Roughness) => look.Roughness,
+                nameof(PBRMaterial.Emissive) => look.Glows ? Colors.White : Colors.Black,
+                _ => look.Glows ? 1f : null,
+            };
+            if (value is null) continue;
+
+            PlacedSceneInputEdits.Prepare(editor);
+            if (!editor.Mirrors((target, _) => Set(target, value), commit: false)) Set(editor, value);
         }
 
-        _services.GetService<HistoryManager>()?.Commit(EditNames.Change(GraphicsStrings.Object3D_Material));
+        _editors[0].Commit(EditNames.Change(GraphicsStrings.Object3D_Material));
     }
 
     // What moves or follows something keeps doing so.
-    private static void Set<T>(IExpressionProperty<T> property, T value)
+    private static void Set(PropertyEditorViewModel editor, object value)
     {
-        if (!property.HasExpression && property.GetPropertyAnimation() is null) property.Value = value;
+        if (editor is { HasExpression.Value: false, HasAnimation.Value: false }) editor.PropertyAdapter.SetValue(value);
     }
 
     private static bool Has(PBRMaterial material, MaterialLook look)
@@ -91,7 +110,8 @@ internal sealed class MaterialLooksViewModel : IPropertyRowContext
 
     public void Dispose()
     {
-        _subscription.Dispose();
+        _subscriptions.Dispose();
+        CanEdit.Dispose();
         Selected.Dispose();
     }
 }

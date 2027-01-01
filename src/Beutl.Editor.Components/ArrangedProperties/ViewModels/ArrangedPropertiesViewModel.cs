@@ -105,12 +105,6 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
         EngineObject? owner = properties.FirstOrDefault()?.GetEngineProperty()?.GetOwnerObject() as EngineObject;
         string[] order = owner is Material3D ? s_materialOrder : s_order;
         bool joinsPictures = owner is Material3D && surface.ShowsFields() && !isInNode;
-        if (joinsPictures && owner is PBRMaterial material)
-        {
-            _looks = new MaterialLooksViewModel(material, this);
-            Rows.Add(_looks);
-        }
-
         foreach (IPropertyAdapter property in properties.OrderBy(PlaceOf))
         {
             IProperty edited = property.GetEngineProperty()!;
@@ -140,6 +134,14 @@ public sealed class ArrangedPropertiesViewModel(IReadOnlyList<IPropertyAdapter> 
             }
 
             if (isDetail && IsChangedAnywhere(edited)) IsExpanded.Value = true;
+        }
+
+        if (joinsPictures && owner is PBRMaterial material)
+        {
+            PropertyEditorViewModel[] set =
+                [.. Properties.OfType<PropertyEditorViewModel>().Where(editor => editor.PropertyAdapter.GetEngineProperty() is { } property && MaterialLooksViewModel.Sets(property))];
+            _looks = new MaterialLooksViewModel(material, set);
+            Rows.Insert(0, _looks);
         }
 
         // What is not in the lists, such as the settings of a light of an extension, comes after what is.
