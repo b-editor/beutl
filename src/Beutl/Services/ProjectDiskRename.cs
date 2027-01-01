@@ -61,7 +61,7 @@ internal sealed class ProjectDiskRename(
 
         if (!DocumentRenameHelpers.IsValidFileSystemName(newName))
         {
-            Notifications.ShowError(Strings.RenameProject, MessageStrings.InvalidString);
+            Notifications.ShowError(Strings.RenameProject, MessageStrings.UnusableName);
             return null;
         }
 
@@ -210,7 +210,7 @@ internal sealed class ProjectDiskRename(
         IReadOnlyCollection<string> protectedFolders)
     {
         if (!DocumentRenameHelpers.IsValidFileSystemName(newName))
-            throw new ArgumentException(MessageStrings.InvalidString, nameof(newName));
+            throw new ArgumentException(MessageStrings.UnusableName, nameof(newName));
 
         ProjectDiskRenameTarget? current = Resolve(projectFile, protectedFolders);
         if (current is null)

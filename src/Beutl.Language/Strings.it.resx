@@ -1227,7 +1227,10 @@
     <value>Attiva/disattiva l'aggancio. Tenere premuto Alt / Option durante il trascinamento per ignorarlo.</value>
   </data>
   <data name="UseGlobalClock" xml:space="preserve">
-    <value>Usa il clock globale</value>
+    <value>Mantieni i fotogrammi chiave al tempo della scena</value>
+  </data>
+  <data name="UseGlobalClock_Description" xml:space="preserve">
+    <value>Conta i tempi dei fotogrammi chiave dall'inizio della timeline, non dell'elemento. Restano al loro posto quando l'elemento si sposta.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Modifica JSON</value>
@@ -5291,6 +5294,15 @@ quando la registrazione della cronologia è attiva.</value>
   </data>
   <data name="Automatic" xml:space="preserve">
     <value>Automatico</value>
+  </data>
+  <data name="ThreadCount" xml:space="preserve">
+    <value>Thread</value>
+  </data>
+  <data name="ThreadCount_Description" xml:space="preserve">
+    <value>Il numero massimo di thread della CPU utilizzati da ogni video o suono. Con -1 viene scelto automaticamente.</value>
+  </data>
+  <data name="HardwareAcceleration" xml:space="preserve">
+    <value>Accelerazione hardware</value>
   </data>
   <data name="EncoderQuality" xml:space="preserve">
     <value>Qualità codifica</value>

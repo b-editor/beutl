@@ -38,7 +38,7 @@
     <comment />
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>编辑器扩展优先级</value>
+    <value>打开文件的编辑器的优先级</value>
     <comment />
   </data>
   <data name="Higher" xml:space="preserve">
@@ -101,7 +101,7 @@
     <comment />
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>使用原生上下文菜单</value>
+    <value>使用 macOS 标准右键菜单</value>
     <comment />
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
@@ -178,19 +178,19 @@
     <value>找不到文件夹。</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>卸载空闲的项目</value>
+    <value>从内存中释放未使用的项目</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>在后台打开的项目一段时间内没有任何操作时，先保存其编辑内容，再将其从内存中卸载。再次选择时将从文件重新读取。</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>卸载空闲项目前的时间（分钟）</value>
+    <value>释放未使用项目前的时间（分钟）</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>后台项目在其最后一项操作结束后保持加载的时间。</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>启用指针锁定</value>
+    <value>拖动时隐藏光标</value>
     <comment />
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
@@ -218,11 +218,11 @@
     <comment />
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>最大存储大小</value>
+    <value>总大小上限</value>
     <comment />
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>当存储超过此大小时，将移除最近最少使用的代理。更改在重新启动后生效。</value>
+    <value>当代理的总大小超过此值时，将移除最近最少使用的代理。更改在重新启动后生效。</value>
     <comment />
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
@@ -1299,7 +1299,7 @@
     <value>默认（{0}）</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>字号 (DIP)</value>
+    <value>字号</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>回滚缓冲区行数</value>

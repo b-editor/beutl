@@ -33,7 +33,7 @@
     <value>Войти через браузер</value>
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>Приоритет расширений редактора</value>
+    <value>Редакторы для открытия файлов</value>
   </data>
   <data name="Higher" xml:space="preserve">
     <value>Выше</value>
@@ -81,7 +81,7 @@
     <value>Использовать свой акцентный цвет</value>
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>Использовать системные контекстные меню</value>
+    <value>Использовать стандартные меню правой кнопки macOS</value>
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
     <value>Показывает меню правой кнопки как стандартные меню macOS.</value>
@@ -144,19 +144,19 @@
     <value>Папка не найдена.</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>Выгружать неактивные проекты</value>
+    <value>Освобождать память от неиспользуемых проектов</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>Выгружает проект, открытый в фоне, если с ним долго ничего не происходило, предварительно сохранив его правки. При повторном выборе он читается из файла.</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>Минут до выгрузки неактивного проекта</value>
+    <value>Минут до освобождения неиспользуемого проекта</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>Как долго проект в фоне остаётся загруженным после завершения его последней активности.</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>Включить захват указателя</value>
+    <value>Скрывать курсор при перетаскивании</value>
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Скрывает курсор при перетаскивании в редакторе свойств. (Только Windows и macOS)</value>
@@ -177,10 +177,10 @@
     <value>Файлы прокси хранятся в этой папке. Изменения вступят в силу после перезапуска.</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>Максимальный размер хранилища</value>
+    <value>Предел общего размера</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>Когда хранилище превышает этот размер, наименее недавно использованные прокси удаляются. Изменения вступят в силу после перезапуска.</value>
+    <value>Когда общий размер прокси превышает этот предел, наименее недавно использованные удаляются. Изменения вступят в силу после перезапуска.</value>
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
     <value>Пресет по умолчанию</value>
@@ -1160,7 +1160,7 @@
     <value>По умолчанию ({0})</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>Размер шрифта (DIP)</value>
+    <value>Размер шрифта</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>Строк истории прокрутки</value>

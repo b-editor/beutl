@@ -33,7 +33,7 @@
     <value>Über den Browser anmelden</value>
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>Priorität der Editor-Erweiterungen</value>
+    <value>Editoren zum Öffnen von Dateien</value>
   </data>
   <data name="Higher" xml:space="preserve">
     <value>Höher</value>
@@ -81,7 +81,7 @@
     <value>Benutzerdefinierte Akzentfarbe verwenden</value>
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>Native Kontextmenüs verwenden</value>
+    <value>Standard-Rechtsklick-Menüs von macOS verwenden</value>
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
     <value>Zeigt Rechtsklick-Menüs als Standard-macOS-Menüs an.</value>
@@ -144,19 +144,19 @@
     <value>Ordner nicht gefunden.</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>Inaktive Projekte entladen</value>
+    <value>Nicht genutzte Projekte aus dem Speicher entfernen</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>Entlädt ein im Hintergrund geöffnetes Projekt, nachdem eine Weile nichts dafür gelaufen ist, und speichert zuvor seine Änderungen. Wenn Sie es erneut auswählen, wird es aus seiner Datei gelesen.</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>Minuten, bevor ein inaktives Projekt entladen wird</value>
+    <value>Minuten, bevor ein nicht genutztes Projekt entfernt wird</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>Wie lange ein Projekt im Hintergrund geladen bleibt, nachdem seine letzte Aktivität endet.</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>Zeigersperre aktivieren</value>
+    <value>Cursor beim Ziehen ausblenden</value>
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Blendet den Cursor bei Ziehvorgängen im Eigenschaftseditor aus. (Nur Windows und macOS)</value>
@@ -177,10 +177,10 @@
     <value>Proxy-Dateien werden in diesem Ordner gespeichert. Änderungen werden nach einem Neustart wirksam.</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>Maximale Speichergröße</value>
+    <value>Limit der Gesamtgröße</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>Die am längsten nicht verwendeten Proxys werden entfernt, wenn der Speicher diese Größe überschreitet. Änderungen werden nach einem Neustart wirksam.</value>
+    <value>Die am längsten nicht verwendeten Proxys werden entfernt, wenn alle zusammen diese Größe überschreiten. Änderungen werden nach einem Neustart wirksam.</value>
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
     <value>Standardvoreinstellung</value>
@@ -1160,7 +1160,7 @@
     <value>Standard ({0})</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>Schriftgröße (DIP)</value>
+    <value>Schriftgröße</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>Scrollback-Zeilen</value>

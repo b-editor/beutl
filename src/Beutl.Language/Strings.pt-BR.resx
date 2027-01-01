@@ -1227,7 +1227,10 @@
     <value>Alterna o ímã. Mantenha Alt / Option pressionada ao arrastar para ignorá-lo.</value>
   </data>
   <data name="UseGlobalClock" xml:space="preserve">
-    <value>Usar o relógio global</value>
+    <value>Manter os quadros-chave no tempo da cena</value>
+  </data>
+  <data name="UseGlobalClock_Description" xml:space="preserve">
+    <value>Conta os tempos dos quadros-chave a partir do início da linha do tempo, não do elemento. Eles ficam no lugar quando o elemento é movido.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Editar JSON</value>
@@ -5291,6 +5294,15 @@ quando o registro do histórico está ativado.</value>
   </data>
   <data name="Automatic" xml:space="preserve">
     <value>Automático</value>
+  </data>
+  <data name="ThreadCount" xml:space="preserve">
+    <value>Threads</value>
+  </data>
+  <data name="ThreadCount_Description" xml:space="preserve">
+    <value>O máximo de threads da CPU usados por cada vídeo ou som. Com -1, o número é escolhido automaticamente.</value>
+  </data>
+  <data name="HardwareAcceleration" xml:space="preserve">
+    <value>Aceleração de hardware</value>
   </data>
   <data name="EncoderQuality" xml:space="preserve">
     <value>Qualidade da codificação</value>

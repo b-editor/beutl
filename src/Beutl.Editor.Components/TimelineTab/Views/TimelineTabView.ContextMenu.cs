@@ -16,7 +16,7 @@ public sealed partial class TimelineTabView
     {
         AddElementSubMenu.Items.Clear();
         if (ViewModel is not { } viewModel) return;
-        foreach (LibraryItem item in viewModel.GetRequiredService<LibraryService>().Items)
+        foreach (LibraryItem item in viewModel.GetRequiredService<LibraryService>().Items.Where(LibraryElementCategories.IsOffered))
         {
             Control? menuItem = CreateMenuItemForLibraryItem(item);
             if (menuItem != null)

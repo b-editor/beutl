@@ -55,16 +55,16 @@
 „{1}”</value>
   </data>
   <data name="CannotDisplayContext" xml:space="preserve">
-    <value>Nie można wyświetlić tego kontekstu.</value>
+    <value>Nie można wyświetlić tej karty.</value>
   </data>
   <data name="ContextNotCreated" xml:space="preserve">
-    <value>Nie utworzono kontekstu.</value>
-  </data>
-  <data name="EditorContextAlreadyCreated" xml:space="preserve">
-    <value>Kontekst edytora został już utworzony.</value>
+    <value>Nie udało się otworzyć pliku</value>
   </data>
   <data name="InvalidString" xml:space="preserve">
-    <value>Nieprawidłowy ciąg znaków.</value>
+    <value>Wartość jest nieprawidłowa.</value>
+  </data>
+  <data name="UnusableName" xml:space="preserve">
+    <value>Tej nazwy nie można użyć.</value>
   </data>
   <data name="AnimationIsEnabled" xml:space="preserve">
     <value>Animacja jest włączona</value>
@@ -113,10 +113,10 @@ ponieważ nowa nazwa koliduje z istniejącym folderem.</value>
     <value>Nie udało się wczytać pakietów: {0}.</value>
   </data>
   <data name="AudioPlaybackException" xml:space="preserve">
-    <value>Podczas odtwarzania dźwięku wystąpił wyjątek.</value>
+    <value>Nie udało się odtworzyć dźwięku.</value>
   </data>
   <data name="FrameDrawingException" xml:space="preserve">
-    <value>Podczas rysowania klatki wystąpił wyjątek.</value>
+    <value>Nie udało się narysować klatki.</value>
   </data>
   <data name="PreviewWorkingScaleClamped" xml:space="preserve">
     <value>Ta klatka jest renderowana w podglądzie z niższą gęstością roboczą niż w eksporcie. Po wyeksportowaniu może wyglądać inaczej.</value>
@@ -237,7 +237,7 @@ W dużym projekcie może to chwilę potrwać.</value>
 Po zakończeniu możesz dalej edytować.</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
-    <value>Podczas zapisywania pliku wystąpił wyjątek.</value>
+    <value>Nie udało się zapisać pliku.</value>
   </data>
   <data name="CloseWithoutSaving_Title" xml:space="preserve">
     <value>Zamknij bez zapisywania</value>
@@ -255,7 +255,7 @@ Po zakończeniu możesz dalej edytować.</value>
     <value>Nie udało się otworzyć domyślnego układu edytora. Mogą brakować niektórych kart narzędzi — szczegóły w dzienniku.</value>
   </data>
   <data name="SvgPathParsingException" xml:space="preserve">
-    <value>Podczas analizowania ścieżki SVG wystąpił wyjątek.</value>
+    <value>Nie udało się odczytać ścieżki SVG.</value>
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Logowanie stało się nieważne. Zaloguj się ponownie.</value>
@@ -488,28 +488,13 @@ Czy chcesz uruchomić aplikację ponownie?</value>
     <value>Nie udało się skopiować animacji</value>
   </data>
   <data name="InvalidKeyframeDataFormat" xml:space="preserve">
-    <value>Nieprawidłowy format danych klatki kluczowej.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
-    <value>Nieprawidłowy format danych klatki kluczowej. Brak $type.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Nieprawidłowy format danych klatki kluczowej. $type nie jest KeyFrame.</value>
+    <value>Schowek nie zawiera klatek kluczowych, które można tu wkleić.</value>
   </data>
   <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
-    <value>Typ właściwości wklejonej klatki kluczowej nie pasuje. Zastosowano tylko easing.</value>
-  </data>
-  <data name="InvalidJSON_MissingType" xml:space="preserve">
-    <value>Nieprawidłowy JSON: brak $type</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
-    <value>Nieprawidłowy JSON: $type nie jest KeyFrameAnimation</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Nieprawidłowy JSON: $type nie jest KeyFrame</value>
+    <value>Skopiowana klatka kluczowa ma inny rodzaj wartości, więc wklejono tylko jej easing.</value>
   </data>
   <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
-    <value>Typ właściwości wklejonej animacji nie pasuje. (Oczekiwano: {0}, rzeczywisty: {1})</value>
+    <value>Nie można tu wkleić animacji, ponieważ ta właściwość ma inny rodzaj wartości.</value>
   </data>
   <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
     <value>W miejscu wklejenia już istnieje klatka kluczowa. Zaktualizowano easing i wartość.</value>

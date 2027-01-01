@@ -30,7 +30,7 @@ public partial class KeyFrameAnimation<T> : Hierarchical, IKeyFrameAnimation, IK
 
     public string ExpressionString => "[KeyFrames]";
 
-    [Display(Name = nameof(Strings.UseGlobalClock), ResourceType = typeof(Strings))]
+    [Display(Name = nameof(Strings.UseGlobalClock), Description = nameof(Strings.UseGlobalClock_Description), ResourceType = typeof(Strings))]
     public IProperty<bool> UseGlobalClock { get; } = Property.CreateValue(false);
 
     // Serialize and Deserialize write and read the key frames themselves.

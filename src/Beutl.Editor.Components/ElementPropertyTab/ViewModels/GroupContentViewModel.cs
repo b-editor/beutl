@@ -89,7 +89,7 @@ internal sealed class GroupContentViewModel : IDisposable
         PinnableLibraryItem[] items =
         [
             .. library.GetItemsFromFormat(Format)
-                .Where(item => item switch
+                .Where(item => LibraryElementCategories.IsOffered(item) && item switch
                 {
                     SingleTypeLibraryItem single => Takes(single.ImplementationType),
                     MultipleTypeLibraryItem multiple => Takes(multiple.Types[Format]),

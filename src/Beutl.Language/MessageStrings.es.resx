@@ -55,16 +55,16 @@
 '{1}'</value>
   </data>
   <data name="CannotDisplayContext" xml:space="preserve">
-    <value>No se puede mostrar este contexto.</value>
+    <value>Esta pestaña no se puede mostrar.</value>
   </data>
   <data name="ContextNotCreated" xml:space="preserve">
-    <value>No se creó el contexto.</value>
-  </data>
-  <data name="EditorContextAlreadyCreated" xml:space="preserve">
-    <value>El contexto del editor ya se ha creado.</value>
+    <value>No se pudo abrir el archivo</value>
   </data>
   <data name="InvalidString" xml:space="preserve">
-    <value>Cadena no válida.</value>
+    <value>El valor no es válido.</value>
+  </data>
+  <data name="UnusableName" xml:space="preserve">
+    <value>Este nombre no se puede usar.</value>
   </data>
   <data name="AnimationIsEnabled" xml:space="preserve">
     <value>La animación está habilitada</value>
@@ -113,10 +113,10 @@ porque el nuevo nombre entra en conflicto con una carpeta existente.</value>
     <value>No se pudieron cargar {0} paquetes.</value>
   </data>
   <data name="AudioPlaybackException" xml:space="preserve">
-    <value>Se produjo una excepción durante la reproducción de audio.</value>
+    <value>No se pudo reproducir el sonido.</value>
   </data>
   <data name="FrameDrawingException" xml:space="preserve">
-    <value>Se produjo una excepción al dibujar el fotograma.</value>
+    <value>No se pudo dibujar el fotograma.</value>
   </data>
   <data name="PreviewWorkingScaleClamped" xml:space="preserve">
     <value>La vista previa de este fotograma se renderiza con una densidad de trabajo menor que la exportación. El resultado exportado puede verse distinto.</value>
@@ -237,7 +237,7 @@ Puede tardar un poco en proyectos grandes.</value>
 Podrás seguir editando cuando termine.</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
-    <value>Se produjo una excepción al guardar el archivo.</value>
+    <value>No se pudo guardar el archivo.</value>
   </data>
   <data name="CloseWithoutSaving_Title" xml:space="preserve">
     <value>Cerrar sin guardar</value>
@@ -255,7 +255,7 @@ Podrás seguir editando cuando termine.</value>
     <value>No se pudo abrir el diseño predeterminado del editor. Es posible que falten algunas pestañas de herramientas; consulta el registro para obtener más detalles.</value>
   </data>
   <data name="SvgPathParsingException" xml:space="preserve">
-    <value>Se produjo una excepción al analizar la ruta SVG.</value>
+    <value>No se pudo leer la ruta SVG.</value>
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>El inicio de sesión ha dejado de ser válido. Vuelve a iniciar sesión.</value>
@@ -488,28 +488,13 @@ Podrás seguir editando cuando termine.</value>
     <value>No se pudo copiar la animación</value>
   </data>
   <data name="InvalidKeyframeDataFormat" xml:space="preserve">
-    <value>Formato de datos de fotograma clave no válido.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
-    <value>Formato de datos de fotograma clave no válido. Falta $type.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Formato de datos de fotograma clave no válido. $type no es KeyFrame.</value>
+    <value>El portapapeles no contiene fotogramas clave que se puedan pegar aquí.</value>
   </data>
   <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
-    <value>El tipo de propiedad del fotograma clave pegado no coincide. Solo se aplicó el suavizado.</value>
-  </data>
-  <data name="InvalidJSON_MissingType" xml:space="preserve">
-    <value>JSON no válido: falta $type</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
-    <value>JSON no válido: $type no es KeyFrameAnimation</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>JSON no válido: $type no es KeyFrame</value>
+    <value>El fotograma clave copiado tiene otro tipo de valor, así que solo se pegó su suavizado.</value>
   </data>
   <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
-    <value>El tipo de propiedad de la animación pegada no coincide. (Esperado: {0}, Real: {1})</value>
+    <value>La animación no se puede pegar aquí porque esta propiedad usa otro tipo de valor.</value>
   </data>
   <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
     <value>Ya existe un fotograma clave en la posición de pegado. El suavizado y el valor se han actualizado.</value>

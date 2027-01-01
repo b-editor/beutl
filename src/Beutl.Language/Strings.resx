@@ -1227,7 +1227,10 @@
     <value>Toggle snapping. Hold Alt / Option while dragging to ignore it.</value>
   </data>
   <data name="UseGlobalClock" xml:space="preserve">
-    <value>Use the Global Clock</value>
+    <value>Keep Keyframes at Scene Time</value>
+  </data>
+  <data name="UseGlobalClock_Description" xml:space="preserve">
+    <value>Counts the times of the keyframes from the start of the timeline, not of the element. They stay where they are when the element moves.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Edit Json</value>
@@ -5292,6 +5295,15 @@ when history recording is enabled.</value>
   </data>
   <data name="Automatic" xml:space="preserve">
     <value>Automatic</value>
+  </data>
+  <data name="ThreadCount" xml:space="preserve">
+    <value>Threads</value>
+  </data>
+  <data name="ThreadCount_Description" xml:space="preserve">
+    <value>The most CPU threads that each video or sound uses. -1 chooses the number automatically.</value>
+  </data>
+  <data name="HardwareAcceleration" xml:space="preserve">
+    <value>Hardware Acceleration</value>
   </data>
   <data name="EncoderQuality" xml:space="preserve">
     <value>Encoder Quality</value>

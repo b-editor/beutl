@@ -114,15 +114,9 @@ public sealed class InlineKeyFrameViewModel : IDisposable
         // locked while it was pending, and the writes below must honor that.
         if (!Parent.IsEditable) return;
 
-        if (!jsonObj.TryGetDiscriminator(out Type? type))
+        if (!jsonObj.TryGetDiscriminator(out Type? type) || !type.IsAssignableTo(typeof(KeyFrame)))
         {
-            Timeline.EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat_MissingType);
-            return;
-        }
-
-        if (!type.IsAssignableTo(typeof(KeyFrame)))
-        {
-            Timeline.EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat_TypeIsNotKeyFrame);
+            Timeline.EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.Paste, MessageStrings.InvalidKeyframeDataFormat);
             return;
         }
 

@@ -1024,7 +1024,7 @@ public sealed class StandardShortcutsTests
 
             Assert.That(KeyMapFlyout.TakeMenuKey(settingsKey), Is.True);
             HeadlessTestHelpers.Settle();
-            Assert.That(gestureBox.Text, Is.EqualTo(settingsKey.ToString()));
+            Assert.That(gestureBox.Text, Is.EqualTo(settingsKey.ToString("p", null)));
 
             presenter.RaiseEvent(KeyDown(presenter, Key.Escape, KeyModifiers.None));
             HeadlessTestHelpers.Render(3);

@@ -55,16 +55,16 @@
 '{1}'</value>
   </data>
   <data name="CannotDisplayContext" xml:space="preserve">
-    <value>Impossibile visualizzare questo contesto.</value>
+    <value>Questa scheda non si può visualizzare.</value>
   </data>
   <data name="ContextNotCreated" xml:space="preserve">
-    <value>Contesto non creato.</value>
-  </data>
-  <data name="EditorContextAlreadyCreated" xml:space="preserve">
-    <value>Il contesto dell'editor è già stato creato.</value>
+    <value>Impossibile aprire il file</value>
   </data>
   <data name="InvalidString" xml:space="preserve">
-    <value>Stringa non valida.</value>
+    <value>Il valore non è valido.</value>
+  </data>
+  <data name="UnusableName" xml:space="preserve">
+    <value>Questo nome non si può usare.</value>
   </data>
   <data name="AnimationIsEnabled" xml:space="preserve">
     <value>L'animazione è attiva</value>
@@ -113,10 +113,10 @@ perché il nuovo nome è in conflitto con una cartella esistente.</value>
     <value>Impossibile caricare {0} pacchetti.</value>
   </data>
   <data name="AudioPlaybackException" xml:space="preserve">
-    <value>Si è verificata un'eccezione durante la riproduzione audio.</value>
+    <value>Impossibile riprodurre il suono.</value>
   </data>
   <data name="FrameDrawingException" xml:space="preserve">
-    <value>Si è verificata un'eccezione durante il disegno del fotogramma.</value>
+    <value>Impossibile disegnare il fotogramma.</value>
   </data>
   <data name="PreviewWorkingScaleClamped" xml:space="preserve">
     <value>Nell'anteprima questo fotogramma viene renderizzato a una densità di lavoro inferiore rispetto all'esportazione. Il risultato esportato potrebbe apparire diverso.</value>
@@ -237,7 +237,7 @@ Può richiedere del tempo per un progetto di grandi dimensioni.</value>
 Sarà possibile continuare a modificare al termine.</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
-    <value>Si è verificata un'eccezione durante il salvataggio del file.</value>
+    <value>Impossibile salvare il file.</value>
   </data>
   <data name="CloseWithoutSaving_Title" xml:space="preserve">
     <value>Chiudi senza salvare</value>
@@ -255,7 +255,7 @@ Sarà possibile continuare a modificare al termine.</value>
     <value>Impossibile aprire il layout predefinito dell'editor. Alcune schede degli strumenti potrebbero mancare: consultare il log per i dettagli.</value>
   </data>
   <data name="SvgPathParsingException" xml:space="preserve">
-    <value>Si è verificata un'eccezione durante l'analisi del tracciato SVG.</value>
+    <value>Impossibile leggere il tracciato SVG.</value>
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>L'accesso non è più valido. Accedere di nuovo.</value>
@@ -488,28 +488,13 @@ Riavviare l'applicazione?</value>
     <value>Impossibile copiare l'animazione</value>
   </data>
   <data name="InvalidKeyframeDataFormat" xml:space="preserve">
-    <value>Formato dei dati del fotogramma chiave non valido.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
-    <value>Formato dei dati del fotogramma chiave non valido. $type mancante.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Formato dei dati del fotogramma chiave non valido. $type non è KeyFrame.</value>
+    <value>Gli appunti non contengono fotogrammi chiave che si possono incollare qui.</value>
   </data>
   <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
-    <value>Il tipo di proprietà del fotogramma chiave incollato non corrisponde. Viene applicato solo l'easing.</value>
-  </data>
-  <data name="InvalidJSON_MissingType" xml:space="preserve">
-    <value>JSON non valido: $type mancante</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
-    <value>JSON non valido: $type non è un KeyFrameAnimation</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>JSON non valido: $type non è un KeyFrame</value>
+    <value>Il fotogramma chiave copiato ha un altro tipo di valore, quindi è stato incollato solo il suo easing.</value>
   </data>
   <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
-    <value>Il tipo di proprietà dell'animazione incollata non corrisponde. (Previsto: {0}, effettivo: {1})</value>
+    <value>L'animazione non si può incollare qui, perché questa proprietà usa un altro tipo di valore.</value>
   </data>
   <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
     <value>Esiste già un fotogramma chiave nella posizione di incollamento. L'easing e il valore sono stati aggiornati.</value>

@@ -758,10 +758,10 @@ public class CreateNewProjectDialogTests
 
         // An invalid name shows before the disk has answered about it.
         viewModel.Name.Value = "a/b";
-        Assert.That(NameError(viewModel), Is.EqualTo(MessageStrings.InvalidString));
+        Assert.That(NameError(viewModel), Is.EqualTo(MessageStrings.UnusableName));
         disk.Release();
         await AnsweredAsync(viewModel);
-        Assert.That(NameError(viewModel), Is.EqualTo(MessageStrings.InvalidString));
+        Assert.That(NameError(viewModel), Is.EqualTo(MessageStrings.UnusableName));
 
         viewModel.Name.Value = "taken";
         await AnsweredAsync(viewModel);

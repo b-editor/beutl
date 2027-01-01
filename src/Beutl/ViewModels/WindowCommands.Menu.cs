@@ -206,6 +206,8 @@ internal sealed partial class WindowCommands
         [
             new(Strings.Editors)
             {
+                // With the editor of scenes alone there is nothing to choose.
+                IsVisible = EditorExtensions.ToObservableChangeSet().QueryWhenChanged(editors => editors.Count > 1).StartWith(false).ObserveOnUIDispatcher(),
                 Items = ToMenuItems(EditorExtensions.ToObservableChangeSet().ObserveOnUIDispatcher(), CreateEditorItem)
             },
             new(Strings.Tools)

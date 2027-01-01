@@ -73,7 +73,7 @@ internal sealed class SceneDiskRename(
 
         if (!DocumentRenameHelpers.IsValidFileSystemName(newName))
         {
-            Notifications.ShowError(Strings.RenameScene, MessageStrings.InvalidString);
+            Notifications.ShowError(Strings.RenameScene, MessageStrings.UnusableName);
             return null;
         }
 
@@ -320,7 +320,7 @@ internal sealed class SceneDiskRename(
         IReadOnlyCollection<string> protectedFolders)
     {
         if (!DocumentRenameHelpers.IsValidFileSystemName(newName))
-            throw new ArgumentException(MessageStrings.InvalidString, nameof(newName));
+            throw new ArgumentException(MessageStrings.UnusableName, nameof(newName));
 
         SceneDiskRenameTarget? current = Resolve(sceneFile, projectFile, protectedFolders);
         if (current is null)

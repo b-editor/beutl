@@ -183,7 +183,7 @@
     <value>Оставляет для переднего плана область вне фона.</value>
   </data>
   <data name="BlendMode_SrcOver" xml:space="preserve">
-    <value>Передний план поверх</value>
+    <value>Обычный</value>
   </data>
   <data name="BlendMode_SrcOver_Description" xml:space="preserve">
     <value>Помещает передний план поверх фона.</value>
@@ -900,7 +900,7 @@
     <value>Данные</value>
   </data>
   <data name="HighContrast" xml:space="preserve">
-    <value>Высокая контрастность</value>
+    <value>Контраст</value>
   </data>
   <data name="HighContrast_Contrast" xml:space="preserve">
     <value>Контраст</value>
@@ -930,10 +930,10 @@
     <value>Исключить альфа-канал</value>
   </data>
   <data name="LayerEffect" xml:space="preserve">
-    <value>Слой</value>
+    <value>Объединить слои</value>
   </data>
   <data name="Lighting" xml:space="preserve">
-    <value>Освещение</value>
+    <value>Умножение и сложение цвета</value>
   </data>
   <data name="Lighting_Add" xml:space="preserve">
     <value>Сложение</value>
@@ -942,7 +942,7 @@
     <value>Умножение</value>
   </data>
   <data name="LumaColor" xml:space="preserve">
-    <value>Цвет яркости</value>
+    <value>Яркость в альфа</value>
   </data>
   <data name="LutEffect" xml:space="preserve">
     <value>LUT (файл Cube)</value>
@@ -1164,7 +1164,7 @@
     <value>Наклон по Y</value>
   </data>
   <data name="SourceBackdrop" xml:space="preserve">
-    <value>Подложка</value>
+    <value>Корректирующий слой</value>
   </data>
   <data name="SourceBackdrop_Clear" xml:space="preserve">
     <value>Очищать буфер</value>
@@ -1692,7 +1692,7 @@
     <value>Порог</value>
   </data>
   <data name="TransformEffect_BitmapInterpolationMode" xml:space="preserve">
-    <value>Режим интерполяции растра</value>
+    <value>Качество</value>
   </data>
   <data name="TranslateTransform" xml:space="preserve">
     <value>Перемещение</value>
@@ -2355,7 +2355,7 @@
     <value>Выравнивание по Y</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>Интерполяция растра</value>
+    <value>Качество</value>
   </data>
   <data name="BitmapInterpolationMode_Default" xml:space="preserve">
     <value>По умолчанию</value>
@@ -2521,9 +2521,6 @@
   </data>
   <data name="Position" xml:space="preserve">
     <value>Позиция</value>
-  </data>
-  <data name="Presenter" xml:space="preserve">
-    <value>Презентер</value>
   </data>
   <data name="Radius" xml:space="preserve">
     <value>Радиус</value>

@@ -183,7 +183,7 @@
     <value>Arka planın dışındaki alanı ön plan için korur.</value>
   </data>
   <data name="BlendMode_SrcOver" xml:space="preserve">
-    <value>Ön plan üzerinde</value>
+    <value>Normal</value>
   </data>
   <data name="BlendMode_SrcOver_Description" xml:space="preserve">
     <value>Ön planı arka planın üzerine yerleştirir.</value>
@@ -900,7 +900,7 @@
     <value>Veri</value>
   </data>
   <data name="HighContrast" xml:space="preserve">
-    <value>Yüksek kontrast</value>
+    <value>Kontrast</value>
   </data>
   <data name="HighContrast_Contrast" xml:space="preserve">
     <value>Kontrast</value>
@@ -930,10 +930,10 @@
     <value>Alfa kanalını hariç tut</value>
   </data>
   <data name="LayerEffect" xml:space="preserve">
-    <value>Katman</value>
+    <value>Katmanları birleştir</value>
   </data>
   <data name="Lighting" xml:space="preserve">
-    <value>Aydınlatma</value>
+    <value>Renk çarpma ve toplama</value>
   </data>
   <data name="Lighting_Add" xml:space="preserve">
     <value>Toplama</value>
@@ -942,7 +942,7 @@
     <value>Çarpma</value>
   </data>
   <data name="LumaColor" xml:space="preserve">
-    <value>Luma rengi</value>
+    <value>Lumayı alfaya dönüştür</value>
   </data>
   <data name="LutEffect" xml:space="preserve">
     <value>LUT (Cube dosyası)</value>
@@ -1164,7 +1164,7 @@
     <value>Eğim Y</value>
   </data>
   <data name="SourceBackdrop" xml:space="preserve">
-    <value>Arka fon</value>
+    <value>Ayar katmanı</value>
   </data>
   <data name="SourceBackdrop_Clear" xml:space="preserve">
     <value>Arabelleği temizle</value>
@@ -1692,7 +1692,7 @@
     <value>Eşik</value>
   </data>
   <data name="TransformEffect_BitmapInterpolationMode" xml:space="preserve">
-    <value>Bit eşlem aradeğerleme modu</value>
+    <value>Kalite</value>
   </data>
   <data name="TranslateTransform" xml:space="preserve">
     <value>Öteleme</value>
@@ -2355,7 +2355,7 @@
     <value>Hizalama Y</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>Bit eşlem aradeğerlemesi</value>
+    <value>Kalite</value>
   </data>
   <data name="BitmapInterpolationMode_Default" xml:space="preserve">
     <value>Varsayılan</value>
@@ -2521,9 +2521,6 @@
   </data>
   <data name="Position" xml:space="preserve">
     <value>Konum</value>
-  </data>
-  <data name="Presenter" xml:space="preserve">
-    <value>Sunucu</value>
   </data>
   <data name="Radius" xml:space="preserve">
     <value>Yarıçap</value>

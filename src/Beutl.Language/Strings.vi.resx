@@ -1227,7 +1227,10 @@
     <value>Bật/tắt bắt dính. Giữ Alt / Option khi kéo để bỏ qua.</value>
   </data>
   <data name="UseGlobalClock" xml:space="preserve">
-    <value>Dùng đồng hồ toàn cục</value>
+    <value>Giữ khung hình chính theo thời gian cảnh</value>
+  </data>
+  <data name="UseGlobalClock_Description" xml:space="preserve">
+    <value>Tính thời gian của khung hình chính từ đầu timeline thay vì đầu phần tử. Chúng giữ nguyên vị trí khi phần tử di chuyển.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Sửa JSON</value>
@@ -5291,6 +5294,15 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="Automatic" xml:space="preserve">
     <value>Tự động</value>
+  </data>
+  <data name="ThreadCount" xml:space="preserve">
+    <value>Số luồng</value>
+  </data>
+  <data name="ThreadCount_Description" xml:space="preserve">
+    <value>Số luồng CPU tối đa mà mỗi video hoặc âm thanh sử dụng. Với -1, số này được chọn tự động.</value>
+  </data>
+  <data name="HardwareAcceleration" xml:space="preserve">
+    <value>Tăng tốc phần cứng</value>
   </data>
   <data name="EncoderQuality" xml:space="preserve">
     <value>Chất lượng mã hóa</value>

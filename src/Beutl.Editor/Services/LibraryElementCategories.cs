@@ -46,7 +46,7 @@ internal static class LibraryElementCategories
             new(Prefix + "ThreeD", GraphicsStrings.LibraryGroup3D) { GroupId = KnownLibraryGroupIds.ThreeD },
             new(Prefix + "GroupsAndReferences", Strings.Library_GroupsAndReferences,
                 typeof(DrawableGroup), typeof(SoundGroup), typeof(SourceBackdrop), typeof(DrawableDecorator),
-                typeof(DrawableTimeController), typeof(PortalObject), typeof(SceneDrawable), typeof(SceneSound)),
+                typeof(DrawableTimeController), typeof(SceneDrawable), typeof(SceneSound)),
         ];
         var groups = new List<(LibraryEffectCategory Category, List<LibraryItem> Items)>();
         var others = new List<LibraryItem>();
@@ -73,7 +73,7 @@ internal static class LibraryElementCategories
                 {
                     Walk(group.Items, parent ?? group);
                 }
-                else if (FindType(item) is { } type)
+                else if (IsOffered(item) && FindType(item) is { } type)
                 {
                     Add(item, type, parent);
                 }
@@ -107,6 +107,10 @@ internal static class LibraryElementCategories
                 groups[index].Items.Add(item);
         }
     }
+
+    // Whether the editor lists the item among what can be added. A group hands the layers below it on by itself, so nobody has
+    // to add a portal. It stays in the library for agents.
+    public static bool IsOffered(LibraryItem item) => FindType(item) != typeof(PortalObject);
 
     // What the item puts on the timeline, or else the first thing it offers, such as a brush, which only a drag can use.
     // Null for what the other tabs of the library show.

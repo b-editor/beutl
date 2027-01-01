@@ -1,5 +1,7 @@
-﻿using Beutl.Configuration;
+﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Configuration;
 using Beutl.Extensibility;
+using Beutl.Language;
 
 #if BEUTL_FFMPEG_WORKER
 namespace Beutl.FFmpegWorker.Encoding;
@@ -18,14 +20,16 @@ public sealed class FFmpegEncodingSettings : ExtensionSettings
         Acceleration.ValueChanged += (_, _) => OnChanged();
     }
 
+    [Display(Name = nameof(Strings.ThreadCount), Description = nameof(Strings.ThreadCount_Description), ResourceType = typeof(Strings))]
     public IProperty<int> ThreadCount { get; } = Property.CreateValue(-1);
 
+    [Display(Name = nameof(Strings.HardwareAcceleration), ResourceType = typeof(Strings))]
     public IProperty<AccelerationOptions> Acceleration { get; } = Property.CreateValue(AccelerationOptions.Software);
 
     public enum AccelerationOptions
     {
-        Software,
-        Auto,
+        [Display(Name = nameof(Strings.Off), ResourceType = typeof(Strings))] Software,
+        [Display(Name = nameof(Strings.Automatic), ResourceType = typeof(Strings))] Auto,
         VDPAU,
         CUDA,
         VAAPI,

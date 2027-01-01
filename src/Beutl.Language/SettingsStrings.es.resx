@@ -38,7 +38,7 @@
     <comment />
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>Prioridad de extensión del editor</value>
+    <value>Editores que abren los archivos</value>
     <comment />
   </data>
   <data name="Higher" xml:space="preserve">
@@ -101,7 +101,7 @@
     <comment />
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>Usar menús contextuales nativos</value>
+    <value>Usar los menús contextuales estándar de macOS</value>
     <comment />
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
@@ -178,19 +178,19 @@
     <value>No se encontró la carpeta.</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>Descargar proyectos inactivos</value>
+    <value>Liberar de la memoria los proyectos sin usar</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>Descarga un proyecto abierto en segundo plano cuando no se ha ejecutado nada en él durante un tiempo, después de guardar sus cambios. Al seleccionarlo de nuevo, se vuelve a leer desde su archivo.</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>Minutos antes de descargar un proyecto inactivo</value>
+    <value>Minutos antes de liberar un proyecto sin usar</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>Cuánto tiempo permanece cargado un proyecto en segundo plano después de que termine su última actividad.</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>Habilitar bloqueo de puntero</value>
+    <value>Ocultar el cursor al arrastrar</value>
     <comment />
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
@@ -218,11 +218,11 @@
     <comment />
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>Tamaño máximo de almacenamiento</value>
+    <value>Límite del tamaño total</value>
     <comment />
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>Los proxies usados menos recientemente se eliminan cuando el almacenamiento supera este tamaño. Los cambios surten efecto después de reiniciar.</value>
+    <value>Los proxies usados menos recientemente se eliminan cuando todos juntos superan este tamaño. Los cambios surten efecto después de reiniciar.</value>
     <comment />
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
@@ -1299,7 +1299,7 @@
     <value>Predeterminada ({0})</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>Tamaño de fuente (DIP)</value>
+    <value>Tamaño de fuente</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>Líneas de historial</value>

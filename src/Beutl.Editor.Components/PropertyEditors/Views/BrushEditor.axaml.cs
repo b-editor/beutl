@@ -165,7 +165,7 @@ public sealed partial class BrushEditor : UserControl
             ("RadialGradient", "IsRadialGradient.Value", GraphicsStrings.RadialGradientBrush),
             ("PerlinNoise", "IsPerlinNoise.Value", GraphicsStrings.PerlinNoiseBrush),
             ("Drawable", "IsDrawable.Value", GraphicsStrings.Drawable),
-            ("Presenter", "IsPresenter.Value", GraphicsStrings.Presenter),
+            ("Presenter", "IsPresenter.Value", Strings.Brush_ReferToAnother),
             ("Null", "!Value.Value", StatusStrings.None)
         };
         foreach ((string tag, string isChecked, string text) in items)

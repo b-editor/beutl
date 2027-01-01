@@ -55,16 +55,16 @@
 '{1}'</value>
   </data>
   <data name="CannotDisplayContext" xml:space="preserve">
-    <value>Bu bağlam görüntülenemiyor.</value>
+    <value>Bu sekme gösterilemiyor.</value>
   </data>
   <data name="ContextNotCreated" xml:space="preserve">
-    <value>Bağlam oluşturulmadı.</value>
-  </data>
-  <data name="EditorContextAlreadyCreated" xml:space="preserve">
-    <value>Düzenleyici bağlamı zaten oluşturulmuş.</value>
+    <value>Dosya açılamadı</value>
   </data>
   <data name="InvalidString" xml:space="preserve">
-    <value>Geçersiz dize.</value>
+    <value>Değer geçerli değil.</value>
+  </data>
+  <data name="UnusableName" xml:space="preserve">
+    <value>Bu ad kullanılamaz.</value>
   </data>
   <data name="AnimationIsEnabled" xml:space="preserve">
     <value>Animasyon etkin</value>
@@ -113,10 +113,10 @@
     <value>{0} paket yüklenemedi.</value>
   </data>
   <data name="AudioPlaybackException" xml:space="preserve">
-    <value>Ses oynatma sırasında bir istisna oluştu.</value>
+    <value>Ses oynatılamadı.</value>
   </data>
   <data name="FrameDrawingException" xml:space="preserve">
-    <value>Kare çizilirken bir istisna oluştu.</value>
+    <value>Kare çizilemedi.</value>
   </data>
   <data name="PreviewWorkingScaleClamped" xml:space="preserve">
     <value>Bu kare ön izlemede dışa aktarmadakinden daha düşük bir çalışma yoğunluğunda işleniyor. Dışa aktarıldığında farklı görünebilir.</value>
@@ -237,7 +237,7 @@ Büyük bir projede bu biraz zaman alabilir.</value>
 Bu bittiğinde düzenlemeye devam edebilirsiniz.</value>
   </data>
   <data name="FileSaveException" xml:space="preserve">
-    <value>Dosya kaydedilirken bir istisna oluştu.</value>
+    <value>Dosya kaydedilemedi.</value>
   </data>
   <data name="CloseWithoutSaving_Title" xml:space="preserve">
     <value>Kaydetmeden kapat</value>
@@ -255,7 +255,7 @@ Bu bittiğinde düzenlemeye devam edebilirsiniz.</value>
     <value>Varsayılan düzenleyici yerleşimi açılamadı. Bazı araç sekmeleri eksik olabilir — ayrıntılar için günlüğe bakın.</value>
   </data>
   <data name="SvgPathParsingException" xml:space="preserve">
-    <value>SVG yolu ayrıştırılırken bir istisna oluştu.</value>
+    <value>SVG yolu okunamadı.</value>
   </data>
   <data name="SigninInvalid" xml:space="preserve">
     <value>Oturum açma geçersiz hâle geldi. Lütfen yeniden oturum açın.</value>
@@ -488,28 +488,13 @@ Uygulamayı yeniden başlatmak istiyor musunuz?</value>
     <value>Animasyon kopyalanamadı</value>
   </data>
   <data name="InvalidKeyframeDataFormat" xml:space="preserve">
-    <value>Geçersiz anahtar kare veri biçimi.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_MissingType" xml:space="preserve">
-    <value>Geçersiz anahtar kare veri biçimi. $type eksik.</value>
-  </data>
-  <data name="InvalidKeyframeDataFormat_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Geçersiz anahtar kare veri biçimi. $type bir KeyFrame değil.</value>
+    <value>Panoda buraya yapıştırılabilecek anahtar kare yok.</value>
   </data>
   <data name="KeyframePropertyTypeMismatch_EasingApplied" xml:space="preserve">
-    <value>Yapıştırılan anahtar karenin özellik türü eşleşmiyor. Yalnızca yumuşatma uygulanır.</value>
-  </data>
-  <data name="InvalidJSON_MissingType" xml:space="preserve">
-    <value>Geçersiz JSON: $type eksik</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrameAnimation" xml:space="preserve">
-    <value>Geçersiz JSON: $type bir KeyFrameAnimation değil</value>
-  </data>
-  <data name="InvalidJSON_TypeIsNotKeyFrame" xml:space="preserve">
-    <value>Geçersiz JSON: $type bir KeyFrame değil</value>
+    <value>Kopyalanan anahtar karenin değeri başka türde olduğundan yalnızca yumuşatması yapıştırıldı.</value>
   </data>
   <data name="AnimationPropertyTypeMismatch" xml:space="preserve">
-    <value>Yapıştırılan animasyonun özellik türü eşleşmiyor. (Beklenen: {0}, Gerçek: {1})</value>
+    <value>Bu özellik başka tür bir değer aldığı için animasyon buraya yapıştırılamaz.</value>
   </data>
   <data name="KeyframeExistsAtPastePosition" xml:space="preserve">
     <value>Yapıştırma konumunda zaten bir anahtar kare var. Yumuşatma ve değer güncellendi.</value>

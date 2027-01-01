@@ -5,7 +5,7 @@ using Beutl.Language;
 
 namespace Beutl.Media;
 
-[Display(Name = nameof(GraphicsStrings.Presenter), ResourceType = typeof(GraphicsStrings))]
+[Display(Name = nameof(Strings.Brush_Reference), ResourceType = typeof(Strings))]
 public sealed partial class BrushPresenter : Brush, IPresenter<Brush>
 {
     public BrushPresenter()
@@ -13,7 +13,7 @@ public sealed partial class BrushPresenter : Brush, IPresenter<Brush>
         ScanProperties<BrushPresenter>();
     }
 
-    [Display(Name = nameof(GraphicsStrings.Target), ResourceType = typeof(GraphicsStrings))]
+    [Display(Name = nameof(Strings.Brush_Reference), ResourceType = typeof(Strings))]
     public IExpressionProperty<Brush?> Target { get; } = Property.CreateReference<Brush?>();
 
     public partial class Resource

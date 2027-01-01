@@ -189,7 +189,7 @@
     <value>Coller une animation</value>
   </data>
   <data name="ChangeUseGlobalClock" xml:space="preserve">
-    <value>Changer l'utilisation de l'horloge globale</value>
+    <value>Changer la base de temps des images clés</value>
   </data>
   <data name="DeleteAnimation" xml:space="preserve">
     <value>Supprimer une animation</value>

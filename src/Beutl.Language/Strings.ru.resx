@@ -1227,7 +1227,10 @@
     <value>Включить или выключить привязку. Удерживайте Alt / Option при перетаскивании, чтобы её игнорировать.</value>
   </data>
   <data name="UseGlobalClock" xml:space="preserve">
-    <value>Использовать глобальные часы</value>
+    <value>Привязать ключевые кадры ко времени сцены</value>
+  </data>
+  <data name="UseGlobalClock_Description" xml:space="preserve">
+    <value>Отсчитывает время ключевых кадров от начала таймлайна, а не элемента. При перемещении элемента они остаются на месте.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Изменить JSON</value>
@@ -5291,6 +5294,15 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="Automatic" xml:space="preserve">
     <value>Автоматически</value>
+  </data>
+  <data name="ThreadCount" xml:space="preserve">
+    <value>Потоки</value>
+  </data>
+  <data name="ThreadCount_Description" xml:space="preserve">
+    <value>Наибольшее число потоков процессора для каждого видео или звука. При -1 оно выбирается автоматически.</value>
+  </data>
+  <data name="HardwareAcceleration" xml:space="preserve">
+    <value>Аппаратное ускорение</value>
   </data>
   <data name="EncoderQuality" xml:space="preserve">
     <value>Качество кодирования</value>

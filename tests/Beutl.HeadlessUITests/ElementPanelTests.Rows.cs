@@ -304,6 +304,29 @@ public sealed partial class ElementPanelTests
         Assert.That(item.FindRows(AudioStrings.Sound_SurroundPan), Is.EqualTo(new[] { item.Properties.OfType<SoundPannerViewModel>().Single() }));
     }
 
+    [AvaloniaTest]
+    public async Task The_blend_modes_start_with_the_normal_one_and_go_by_what_they_do()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var drawable = (Drawable)panel.Object;
+        var editor = (EnumEditorViewModel<BlendMode>)panel.Editor(drawable.BlendMode);
+        var choices = (EnumEditor)panel.Field(drawable.BlendMode);
+        Assert.Multiple(() =>
+        {
+            Assert.That(choices.SelectedIndex, Is.Zero);
+            Assert.That(choices.Items!.Take(4).Select(item => item.DisplayName), Is.EqualTo(new[]
+            {
+                GraphicsStrings.BlendMode_SrcOver, GraphicsStrings.BlendMode_Darken, GraphicsStrings.BlendMode_Multiply,
+                GraphicsStrings.BlendMode_ColorBurn,
+            }));
+        });
+
+        editor.ConfirmEdit(0, 2);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(drawable.BlendMode.Value, Is.EqualTo(BlendMode.Multiply));
+        Assert.That(choices.SelectedIndex, Is.EqualTo(2));
+    }
+
     private static T Read<T>(string path)
         where T : IFileSource, new()
     {

@@ -183,7 +183,7 @@
     <value>전경에 대해 배경 바깥 영역을 유지합니다.</value>
   </data>
   <data name="BlendMode_SrcOver" xml:space="preserve">
-    <value>전경 위</value>
+    <value>표준</value>
   </data>
   <data name="BlendMode_SrcOver_Description" xml:space="preserve">
     <value>전경을 배경 위에 배치합니다.</value>
@@ -900,7 +900,7 @@
     <value>데이터</value>
   </data>
   <data name="HighContrast" xml:space="preserve">
-    <value>고대비</value>
+    <value>대비</value>
   </data>
   <data name="HighContrast_Contrast" xml:space="preserve">
     <value>대비</value>
@@ -930,10 +930,10 @@
     <value>알파 채널 제외</value>
   </data>
   <data name="LayerEffect" xml:space="preserve">
-    <value>레이어</value>
+    <value>레이어 병합</value>
   </data>
   <data name="Lighting" xml:space="preserve">
-    <value>조명</value>
+    <value>색상 곱하기 및 더하기</value>
   </data>
   <data name="Lighting_Add" xml:space="preserve">
     <value>더하기</value>
@@ -942,7 +942,7 @@
     <value>곱하기</value>
   </data>
   <data name="LumaColor" xml:space="preserve">
-    <value>루마 색상</value>
+    <value>휘도를 투명도로 변환</value>
   </data>
   <data name="LutEffect" xml:space="preserve">
     <value>LUT (큐브 파일)</value>
@@ -1164,7 +1164,7 @@
     <value>기울이기 Y</value>
   </data>
   <data name="SourceBackdrop" xml:space="preserve">
-    <value>배경</value>
+    <value>조정 레이어</value>
   </data>
   <data name="SourceBackdrop_Clear" xml:space="preserve">
     <value>버퍼 지우기</value>
@@ -1692,7 +1692,7 @@
     <value>임계값</value>
   </data>
   <data name="TransformEffect_BitmapInterpolationMode" xml:space="preserve">
-    <value>비트맵 보간 모드</value>
+    <value>품질</value>
   </data>
   <data name="TranslateTransform" xml:space="preserve">
     <value>이동</value>
@@ -2355,7 +2355,7 @@
     <value>정렬 Y</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>비트맵 보간</value>
+    <value>품질</value>
   </data>
   <data name="BitmapInterpolationMode_Default" xml:space="preserve">
     <value>기본값</value>
@@ -2521,9 +2521,6 @@
   </data>
   <data name="Position" xml:space="preserve">
     <value>위치</value>
-  </data>
-  <data name="Presenter" xml:space="preserve">
-    <value>프레젠터</value>
   </data>
   <data name="Radius" xml:space="preserve">
     <value>반경</value>

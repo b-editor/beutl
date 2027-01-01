@@ -153,7 +153,7 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
         => words.Match(group.Extension.DisplayName)
             ? group.Items
             : [.. group.Items.Where(item => words.Match(group.Extension.DisplayName, item.CommandName,
-                item.Command.Definition.Id, item.Command.Definition.Description, item.KeyGesture.Value?.ToString()))];
+                item.Command.Definition.Id, item.Command.Definition.Description, item.KeyGesture.Value?.ToString(), item.KeyGesture.Value?.ToString("p", null)))];
 
     // Whether a search for the text would show a command.
     internal bool HasMatch(string? text)

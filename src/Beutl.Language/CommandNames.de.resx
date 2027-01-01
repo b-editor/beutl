@@ -189,7 +189,7 @@
     <value>Animation einfügen</value>
   </data>
   <data name="ChangeUseGlobalClock" xml:space="preserve">
-    <value>Nutzung des globalen Takts ändern</value>
+    <value>Zeitbasis der Keyframes ändern</value>
   </data>
   <data name="DeleteAnimation" xml:space="preserve">
     <value>Animation löschen</value>

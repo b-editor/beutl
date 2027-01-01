@@ -33,7 +33,7 @@
     <value>Đăng nhập qua trình duyệt</value>
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>Mức ưu tiên của tiện ích mở rộng trình chỉnh sửa</value>
+    <value>Trình chỉnh sửa mở tệp</value>
   </data>
   <data name="Higher" xml:space="preserve">
     <value>Cao hơn</value>
@@ -81,7 +81,7 @@
     <value>Dùng màu nhấn tùy chỉnh</value>
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>Dùng menu ngữ cảnh gốc</value>
+    <value>Dùng menu nhấp chuột phải chuẩn của macOS</value>
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
     <value>Hiển thị menu nhấp chuột phải dưới dạng menu macOS chuẩn.</value>
@@ -144,19 +144,19 @@
     <value>Không tìm thấy thư mục.</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>Gỡ tải dự án nhàn rỗi</value>
+    <value>Giải phóng dự án không dùng khỏi bộ nhớ</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>Gỡ tải một dự án đang mở ở nền khi không có gì chạy cho nó trong một thời gian, sau khi lưu các chỉnh sửa. Chọn lại nó sẽ đọc lại từ tệp.</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>Số phút trước khi gỡ tải dự án nhàn rỗi</value>
+    <value>Số phút trước khi giải phóng dự án không dùng</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>Thời gian một dự án ở nền vẫn được tải sau khi hoạt động cuối cùng của nó kết thúc.</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>Bật khóa con trỏ</value>
+    <value>Ẩn con trỏ khi kéo</value>
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Ẩn con trỏ trong khi kéo ở trình chỉnh sửa thuộc tính. (Chỉ Windows và macOS)</value>
@@ -177,10 +177,10 @@
     <value>Các tệp proxy được lưu trong thư mục này. Thay đổi có hiệu lực sau khi khởi động lại.</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>Dung lượng lưu trữ tối đa</value>
+    <value>Giới hạn tổng dung lượng</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>Các proxy ít dùng gần đây nhất sẽ bị xóa khi kho vượt quá dung lượng này. Thay đổi có hiệu lực sau khi khởi động lại.</value>
+    <value>Khi tổng dung lượng proxy vượt quá mức này, các proxy ít dùng gần đây nhất sẽ bị xóa. Thay đổi có hiệu lực sau khi khởi động lại.</value>
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
     <value>Cài đặt sẵn mặc định</value>
@@ -1160,7 +1160,7 @@
     <value>Mặc định ({0})</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>Cỡ chữ (DIP)</value>
+    <value>Cỡ chữ</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>Số dòng cuộn lại</value>

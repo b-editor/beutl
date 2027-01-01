@@ -233,13 +233,15 @@ public class MultiElementPropertyTests
         using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
         var blendMode = (EnumEditorViewModel<BlendMode>)Editor(tab, Copy<RectShape>(tab).BlendMode);
         int before = editor.HistoryManager.UndoCount;
-        int shown = Array.IndexOf(Enum.GetValues<BlendMode>(), BlendMode.Multiply);
+        // The list has an order of its own.
+        object[] choices = [.. EnumEditorViewModel<BlendMode>.GetItems().Select(item => item.Value)];
+        int shown = Array.IndexOf(choices, BlendMode.Multiply);
 
         ((IValueEditorContext<int>)blendMode).ConfirmEdit(0, shown);
         Assert.That(shapes[1].BlendMode.Value, Is.EqualTo(BlendMode.SrcOver));
         Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before));
 
-        ((IValueEditorContext<int>)blendMode).ConfirmEdit(shown, Array.IndexOf(Enum.GetValues<BlendMode>(), BlendMode.Screen));
+        ((IValueEditorContext<int>)blendMode).ConfirmEdit(shown, Array.IndexOf(choices, BlendMode.Screen));
         Assert.That(shapes.Select(shape => shape.BlendMode.Value), Is.All.EqualTo(BlendMode.Screen));
     }
 

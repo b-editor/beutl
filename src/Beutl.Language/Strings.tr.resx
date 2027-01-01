@@ -1227,7 +1227,10 @@
     <value>Yakalamayı aç/kapat. Yok saymak için sürüklerken Alt / Option tuşuna basılı tutun.</value>
   </data>
   <data name="UseGlobalClock" xml:space="preserve">
-    <value>Genel saati kullan</value>
+    <value>Anahtar kareleri sahne zamanında tut</value>
+  </data>
+  <data name="UseGlobalClock_Description" xml:space="preserve">
+    <value>Anahtar karelerin zamanını öğenin değil zaman çizelgesinin başından sayar. Öğe taşındığında yerlerinde kalırlar.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>JSON'u düzenle</value>
@@ -5291,6 +5294,15 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="Automatic" xml:space="preserve">
     <value>Otomatik</value>
+  </data>
+  <data name="ThreadCount" xml:space="preserve">
+    <value>İş parçacıkları</value>
+  </data>
+  <data name="ThreadCount_Description" xml:space="preserve">
+    <value>Her video veya ses için kullanılan en fazla CPU iş parçacığı. -1 olduğunda sayı otomatik seçilir.</value>
+  </data>
+  <data name="HardwareAcceleration" xml:space="preserve">
+    <value>Donanım hızlandırma</value>
   </data>
   <data name="EncoderQuality" xml:space="preserve">
     <value>Kodlama kalitesi</value>

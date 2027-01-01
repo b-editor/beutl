@@ -41,7 +41,7 @@
     <comment/>
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>エディター拡張の優先順位</value>
+    <value>ファイルを開くエディターの優先順位</value>
     <comment/>
   </data>
   <data name="Higher" xml:space="preserve">
@@ -97,7 +97,7 @@
     <comment/>
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>ネイティブのコンテキストメニューを使用</value>
+    <value>macOS標準の右クリックメニューを使用</value>
     <comment/>
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
@@ -174,19 +174,19 @@
     <value>フォルダーが見つかりません。</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>アイドル状態のプロジェクトをアンロード</value>
+    <value>使用していないプロジェクトをメモリから解放</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>バックグラウンドで開いているプロジェクトで一定時間なにも実行されていないとき、編集内容を保存してからメモリから解放します。もう一度選択するとファイルから読み込みます。</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>アイドル状態のプロジェクトをアンロードするまでの時間 (分)</value>
+    <value>使用していないプロジェクトを解放するまでの時間 (分)</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>バックグラウンドのプロジェクトが、最後の処理が終わってから読み込まれたままになる時間です。</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>ポインターロックを有効化</value>
+    <value>ドラッグ中はカーソルを非表示</value>
     <comment/>
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
@@ -214,11 +214,11 @@
     <comment/>
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>最大ストアサイズ</value>
+    <value>合計サイズの上限</value>
     <comment/>
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>ストアがこのサイズを超えると、最も使われていないプロキシから削除されます。変更は再起動後に反映されます。</value>
+    <value>プロキシの合計がこのサイズを超えると、最も使われていないものから削除されます。変更は再起動後に反映されます。</value>
     <comment/>
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
@@ -1299,7 +1299,7 @@
     <value>既定 ({0})</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>フォントサイズ (DIP)</value>
+    <value>フォントサイズ</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>スクロール履歴の行数</value>

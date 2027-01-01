@@ -1227,7 +1227,10 @@
     <value>Einrasten umschalten. Halten Sie beim Ziehen Alt / Option gedrückt, um es zu ignorieren.</value>
   </data>
   <data name="UseGlobalClock" xml:space="preserve">
-    <value>Globalen Takt verwenden</value>
+    <value>Keyframes an der Szenenzeit halten</value>
+  </data>
+  <data name="UseGlobalClock_Description" xml:space="preserve">
+    <value>Zählt die Zeiten der Keyframes ab dem Anfang der Zeitleiste statt des Elements. Sie bleiben an ihrer Stelle, wenn das Element verschoben wird.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>JSON bearbeiten</value>
@@ -5291,6 +5294,15 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   </data>
   <data name="Automatic" xml:space="preserve">
     <value>Automatisch</value>
+  </data>
+  <data name="ThreadCount" xml:space="preserve">
+    <value>Threads</value>
+  </data>
+  <data name="ThreadCount_Description" xml:space="preserve">
+    <value>Die höchste Zahl der CPU-Threads, die jedes Video oder jeder Ton verwendet. Mit -1 wird sie automatisch gewählt.</value>
+  </data>
+  <data name="HardwareAcceleration" xml:space="preserve">
+    <value>Hardwarebeschleunigung</value>
   </data>
   <data name="EncoderQuality" xml:space="preserve">
     <value>Encoder-Qualität</value>

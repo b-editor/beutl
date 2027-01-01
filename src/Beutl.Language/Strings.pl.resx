@@ -1227,7 +1227,10 @@
     <value>Przełącza przyciąganie. Przytrzymaj Alt / Option podczas przeciągania, aby je pominąć.</value>
   </data>
   <data name="UseGlobalClock" xml:space="preserve">
-    <value>Użyj zegara globalnego</value>
+    <value>Trzymaj klatki kluczowe w czasie sceny</value>
+  </data>
+  <data name="UseGlobalClock_Description" xml:space="preserve">
+    <value>Liczy czasy klatek kluczowych od początku osi czasu, a nie elementu. Zostają na swoim miejscu, gdy element jest przesuwany.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Edytuj JSON</value>
@@ -5291,6 +5294,15 @@ gdy zapisywanie historii jest włączone.</value>
   </data>
   <data name="Automatic" xml:space="preserve">
     <value>Automatycznie</value>
+  </data>
+  <data name="ThreadCount" xml:space="preserve">
+    <value>Wątki</value>
+  </data>
+  <data name="ThreadCount_Description" xml:space="preserve">
+    <value>Największa liczba wątków procesora używanych przez każde wideo lub dźwięk. Przy -1 jest wybierana automatycznie.</value>
+  </data>
+  <data name="HardwareAcceleration" xml:space="preserve">
+    <value>Akceleracja sprzętowa</value>
   </data>
   <data name="EncoderQuality" xml:space="preserve">
     <value>Jakość kodowania</value>

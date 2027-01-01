@@ -1083,7 +1083,10 @@
     <value>스냅을 전환합니다. 드래그하는 동안 Alt / Option 키를 누르고 있으면 스냅하지 않습니다.</value>
   </data>
   <data name="UseGlobalClock" xml:space="preserve">
-    <value>전역 클록 사용</value>
+    <value>키프레임을 장면 시간에 고정</value>
+  </data>
+  <data name="UseGlobalClock_Description" xml:space="preserve">
+    <value>키프레임의 시각을 요소가 아니라 타임라인의 시작부터 셉니다. 요소를 옮겨도 키프레임은 제자리에 남습니다.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>JSON 편집</value>
@@ -5292,6 +5295,15 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="Automatic" xml:space="preserve">
     <value>자동</value>
+  </data>
+  <data name="ThreadCount" xml:space="preserve">
+    <value>스레드 수</value>
+  </data>
+  <data name="ThreadCount_Description" xml:space="preserve">
+    <value>동영상이나 소리 하나마다 사용할 CPU 스레드 수의 상한입니다. -1로 하면 자동으로 정해집니다.</value>
+  </data>
+  <data name="HardwareAcceleration" xml:space="preserve">
+    <value>하드웨어 가속</value>
   </data>
   <data name="EncoderQuality" xml:space="preserve">
     <value>인코딩 품질</value>

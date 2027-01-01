@@ -33,7 +33,7 @@
     <value>Accedi tramite il browser</value>
   </data>
   <data name="Editor_Extension_Priority" xml:space="preserve">
-    <value>Priorità delle estensioni dell'editor</value>
+    <value>Editor che aprono i file</value>
   </data>
   <data name="Higher" xml:space="preserve">
     <value>Più alta</value>
@@ -81,7 +81,7 @@
     <value>Usa colore di accento personalizzato</value>
   </data>
   <data name="UseNativeContextMenus" xml:space="preserve">
-    <value>Usa menu contestuali nativi</value>
+    <value>Usa i menu del tasto destro standard di macOS</value>
   </data>
   <data name="UseNativeContextMenus_Description" xml:space="preserve">
     <value>Mostra i menu del tasto destro come menu standard di macOS.</value>
@@ -144,19 +144,19 @@
     <value>Cartella non trovata.</value>
   </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
-    <value>Scarica i progetti inattivi</value>
+    <value>Libera dalla memoria i progetti inutilizzati</value>
   </data>
   <data name="AutoUnloadIdleProject_Description" xml:space="preserve">
     <value>Scarica un progetto aperto in background quando per un po' non è stato eseguito nulla al suo interno, dopo averne salvato le modifiche. Selezionandolo di nuovo, viene riletto dal suo file.</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes" xml:space="preserve">
-    <value>Minuti prima dello scaricamento di un progetto inattivo</value>
+    <value>Minuti prima del rilascio di un progetto inutilizzato</value>
   </data>
   <data name="IdleUnloadTimeoutMinutes_Description" xml:space="preserve">
     <value>Per quanto tempo un progetto in background resta caricato dopo la fine della sua ultima attività.</value>
   </data>
   <data name="EnablePointerLockInProperty" xml:space="preserve">
-    <value>Abilita il blocco del puntatore</value>
+    <value>Nascondi il cursore durante il trascinamento</value>
   </data>
   <data name="EnablePointerLockInProperty_Description" xml:space="preserve">
     <value>Nasconde il cursore durante le operazioni di trascinamento nell'editor delle proprietà. (Solo Windows e macOS)</value>
@@ -177,10 +177,10 @@
     <value>I file proxy sono archiviati in questa cartella. Le modifiche hanno effetto dopo il riavvio.</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB" xml:space="preserve">
-    <value>Dimensione massima dell'archivio</value>
+    <value>Limite della dimensione totale</value>
   </data>
   <data name="ProxyStoreMaxTotalGiB_Description" xml:space="preserve">
-    <value>I proxy usati meno di recente vengono rimossi quando l'archivio supera questa dimensione. Le modifiche hanno effetto dopo il riavvio.</value>
+    <value>I proxy usati meno di recente vengono rimossi quando il loro totale supera questa dimensione. Le modifiche hanno effetto dopo il riavvio.</value>
   </data>
   <data name="ProxyDefaultPreset" xml:space="preserve">
     <value>Preset predefinito</value>
@@ -1160,7 +1160,7 @@
     <value>Predefinito ({0})</value>
   </data>
   <data name="TerminalFontSize" xml:space="preserve">
-    <value>Dimensione del carattere (DIP)</value>
+    <value>Dimensione del carattere</value>
   </data>
   <data name="TerminalScrollback" xml:space="preserve">
     <value>Righe di scorrimento</value>

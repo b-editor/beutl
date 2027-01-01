@@ -179,7 +179,7 @@
     <value>背景部分を切り取り、前面の外側だけを描画します。</value>
   </data>
   <data name="BlendMode_SrcOver" xml:space="preserve">
-    <value>前面合成</value>
+    <value>通常</value>
   </data>
   <data name="BlendMode_SrcOver_Description" xml:space="preserve">
     <value>前面の内容を背景に重ねて描画します。</value>
@@ -896,7 +896,7 @@
     <value>データ</value>
   </data>
   <data name="HighContrast" xml:space="preserve">
-    <value>ハイコントラスト</value>
+    <value>コントラスト</value>
   </data>
   <data name="HighContrast_Contrast" xml:space="preserve">
     <value>コントラスト</value>
@@ -926,10 +926,10 @@
     <value>Alphaチャンネルを除外</value>
   </data>
   <data name="LayerEffect" xml:space="preserve">
-    <value>レイヤー</value>
+    <value>レイヤーの統合</value>
   </data>
   <data name="Lighting" xml:space="preserve">
-    <value>明るさ調整</value>
+    <value>カラーの乗算と加算</value>
   </data>
   <data name="Lighting_Add" xml:space="preserve">
     <value>加算</value>
@@ -938,7 +938,7 @@
     <value>乗算</value>
   </data>
   <data name="LumaColor" xml:space="preserve">
-    <value>ルマカラー</value>
+    <value>輝度を透明度に変換</value>
   </data>
   <data name="LutEffect" xml:space="preserve">
     <value>LUT (Cubeファイル)</value>
@@ -1142,7 +1142,7 @@
     <value>Y傾き</value>
   </data>
   <data name="SourceBackdrop" xml:space="preserve">
-    <value>バックドロップ</value>
+    <value>調整レイヤー</value>
   </data>
   <data name="SourceBackdrop_Clear" xml:space="preserve">
     <value>バッファをクリア</value>
@@ -1670,7 +1670,7 @@
     <value>二階調化</value>
   </data>
   <data name="TransformEffect_BitmapInterpolationMode" xml:space="preserve">
-    <value>ビットマップ補間モード</value>
+    <value>品質</value>
   </data>
   <data name="TranslateTransform" xml:space="preserve">
     <value>移動</value>
@@ -2351,7 +2351,7 @@
     <value>アライメントY</value>
   </data>
   <data name="TileBrush_BitmapInterpolationMode" xml:space="preserve">
-    <value>ビットマップ補間</value>
+    <value>品質</value>
   </data>
   <data name="BitmapInterpolationMode_Default" xml:space="preserve">
     <value>既定</value>
@@ -2517,9 +2517,6 @@
   </data>
   <data name="Position" xml:space="preserve">
     <value>位置</value>
-  </data>
-  <data name="Presenter" xml:space="preserve">
-    <value>プレゼンター</value>
   </data>
   <data name="Radius" xml:space="preserve">
     <value>半径</value>
