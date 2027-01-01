@@ -580,8 +580,6 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 }
             }
             ScheduleMediaFingerprints();
-            // All of them are read again.
-            _openedMedia.Clear();
             Renderer.Value.ClearAllCaches();
             FrameCacheManager.Value.Invalidate();
             Player.QueuePreviewRender();
