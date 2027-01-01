@@ -18,6 +18,32 @@ public class AddedKeyFramesTests
     // The control points that a value may reach beyond its two keyframes, which rounding in float can exceed.
     private const double Tolerance = 0.01;
 
+    [Test]
+    public void Fitting_a_bounce_preserves_the_rounded_integer_values()
+    {
+        var animation = CreateAnimation(0, 2, new BounceEaseOut());
+        animation.KeyFrames[^1].KeyTime.Value = Frame(11);
+        int[] before = Sample();
+
+        KeyFrameInsertion.Insert(animation, null, Frame(4));
+
+        Assert.That(Sample(), Is.EqualTo(before));
+        int[] Sample() => [.. Enumerable.Range(0, 12).Select(i => animation.Interpolate(Frame(i)))];
+    }
+
+    [Test]
+    public void A_key_inserted_one_frame_from_the_start_of_a_bounce_has_handles()
+    {
+        var animation = CreateAnimation(0f, 100f, new BounceEaseIn());
+        animation.KeyFrames[^1].KeyTime.Value = Frame(2);
+        float before = animation.Interpolate(Frame(1));
+
+        KeyFrame<float> inserted = KeyFrameInsertion.Insert(animation, null, Frame(1));
+
+        Assert.That(inserted.Value.Value, Is.EqualTo(before));
+        Assert.That(inserted.Easing.Value, Is.TypeOf<SplineEasing>());
+    }
+
     [TestCase(11, 4)]
     [TestCase(60, 45)]
     [TestCase(600, 1)]

@@ -630,6 +630,30 @@ public sealed class PreviewMotionPathTests
     }
 
     [AvaloniaTest]
+    public async Task Coincident_points_move_together_when_the_first_insertion_also_keys_the_second()
+    {
+        var box = Moving(Box(), [(0, 0), (11 / 30d, 100)], [(4 / 30d, 0), (8 / 30d, 0)]);
+        using var host = await OpenAsync(() => box);
+        var x = TranslateOf(host).X.GetKeyFrameAnimation()!;
+        var bounce = new BounceEaseOut();
+        x.KeyFrames[1].Easing.Value = bounce;
+        host.History.Commit("setup");
+        await host.RenderAsync();
+        MotionPath path = PathOf(host, box);
+        var edit = new MotionPathEdit(path, path.AllKeys[1], host.Editor.Scene, NullLogger.Instance);
+
+        edit.Move(new(60, 0), 12, onlyPressed: false);
+        Assert.That(x.Interpolate(path.AllKeys[1].Time), Is.EqualTo(160).Within(0.01));
+        Assert.That(x.Interpolate(path.AllKeys[2].Time), Is.EqualTo(160).Within(0.01));
+        edit.Move(new(40, 0), 12, onlyPressed: true);
+        Assert.That(x.Interpolate(path.AllKeys[1].Time), Is.EqualTo(140).Within(0.01));
+        Assert.That(x.Interpolate(path.AllKeys[2].Time), Is.EqualTo(100).Within(0.01));
+        edit.Move(default, 12, onlyPressed: false);
+        Assert.That(x.KeyFrames.Count, Is.EqualTo(2));
+        Assert.That(x.KeyFrames[1].Easing.Value, Is.SameAs(bounce));
+    }
+
+    [AvaloniaTest]
     public async Task Separate_clocks_limit_overshoot_on_X_without_changing_Y()
     {
         var box = Moving(Box(), [(1, 0), (2, 1)], [(1, 0), (2, 1)]);

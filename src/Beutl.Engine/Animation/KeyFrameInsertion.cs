@@ -66,11 +66,20 @@ internal static class KeyFrameInsertion
             ? (time - start).Flicks * (frame / left)
             : (time - start).Flicks + (end - time).Flicks * ((frame - left) / right);
 
+        // Integer keys round at every new endpoint. Fit the values the animator actually
+        // produces to within less than half a unit, so interpolating them rounds the same way.
+        bool integral = previous.Value is byte or sbyte or short or ushort or int or uint or long or ulong;
         var samples = new double[2 * (left + right) + 1];
         for (int i = 0; i < samples.Length; i++)
-            samples[i] = whole.Ease((float)(Offset(i * 0.5) / (end - start).Flicks));
+        {
+            double offset = Offset(i * 0.5);
+            samples[i] = integral
+                ? Convert.ToDouble(animation.Interpolate(start + new MediaTime((long)Math.Round(offset))))
+                : whole.Ease((float)(offset / (end - start).Flicks));
+        }
 
-        List<KeyFrameFit.Key> keys = KeyFrameFit.Fit([new KeyFrameFit.Curve(samples, 0.002)], [left], isLastShown: true);
+        var curve = new KeyFrameFit.Curve(samples, integral ? 0.49 : 0.002);
+        List<KeyFrameFit.Key> keys = KeyFrameFit.Fit([curve], [left], isLastShown: true, allowHold: false);
         var added = new List<KeyFrame<T>>();
         foreach (KeyFrameFit.Key key in keys.Skip(1).SkipLast(1))
         {
