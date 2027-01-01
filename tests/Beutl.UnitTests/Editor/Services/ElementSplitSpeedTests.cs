@@ -4224,6 +4224,35 @@ public sealed class ElementSplitSpeedTests
         Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
     }
 
+    [TestCase("group of a portal between them")]
+    [TestCase("expression for the layers")]
+    public void Split_LayerThatAControllerReachesIndirectly_PlaysOn(string kind)
+    {
+        PutSceneInAProject();
+        (Element element, Element layer) = AddLayerUnderAController(new DrawableTimeController { Speed = { Value = 200 }, Loop = { Value = true } });
+        PortalObject portal = element.Objects.OfType<PortalObject>().Single();
+        if (kind.Contains("group"))
+        {
+            portal.Count.Value = 1;
+            Element between = _harness.AddElement(layer.Start.Value, layer.Length.Value, 1);
+            between.Objects.Replace([new PortalObject { Count = { Value = 1 } }, new DrawableGroup()]);
+            layer.ZIndex.Value = 2;
+        }
+        else
+        {
+            // No layer where the layer starts, and one from then on.
+            portal.Count.Value = 0;
+            portal.Count.Expression = Expression.Create<int>("Time > 0.6 ? 1 : 0");
+        }
+
+        MediaTime[] times = FramesFrom(MediaTime.FromSeconds(1), 30, 120, new Rational(30));
+        double[] uncut = VideoPositions(times);
+
+        _service.Split(_harness.Scene, [layer], MediaTime.FromSeconds(2.6));
+
+        Assert.That(VideoPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
     [Test]
     public void Split_EmitterThatAControllerOfAnotherLayerPlays_EmitsOn([Values] bool inGroup, [Values] bool cutsBoth)
     {

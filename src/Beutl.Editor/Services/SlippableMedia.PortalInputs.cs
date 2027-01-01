@@ -10,18 +10,19 @@ namespace Beutl.Editor.Services;
 
 internal static partial class SlippableMedia
 {
-    // Whether a time controller of an element beside this one can play it through a portal.
+    // Whether a time controller of an element beside this one can play it through a portal, or through several ones after another.
     public static bool IsPlayedByOther(Scene scene, Element element)
     {
         using var beside = new PooledList<Element>();
         scene.ElementIndex.Query(element.Start.Value, element.Range.End, beside);
-        return beside.Any(other => other != element && other.Objects.OfType<DrawableTimeController>().Any()
-            && other.Objects.OfType<PortalObject>().Any(BringsIn));
+        // A portal takes only layers after its own, so this ends.
+        return beside.Any(other => other.Objects.OfType<PortalObject>().Any(BringsIn)
+            && (other.Objects.OfType<DrawableTimeController>().Any() || IsPlayedByOther(scene, other)));
 
         bool BringsIn(PortalObject portal)
         {
-            (int first, int last) = portal.GetInputLayerSpan(portal.Count.Evaluate(new EvaluationContext(element.Start.Value)));
-            return element.ZIndex.Value >= first && element.ZIndex.Value <= last;
+            (int first, int last) = portal.GetInputLayerSpan(portal.Count.Value);
+            return element.ZIndex.Value >= first && (element.ZIndex.Value <= last || portal.Count.HasExpression);
         }
     }
 
