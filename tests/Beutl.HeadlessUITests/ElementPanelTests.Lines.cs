@@ -201,19 +201,21 @@ public sealed partial class ElementPanelTests
         var headButtons = new List<Thickness>();
         Assert.Multiple(() =>
         {
-            Assert.That(new[] { Room<PenField>(), Room<OriginButton>(), Room<MovementButton>() }, Is.All.EqualTo(new Thickness(Edge)));
-            Assert.That(headButtons.Select(room => (room.Top, room.Right)), Is.EqualTo(new[] { (6d, 6d) }),
-                "The button in the head of a stroke is where the close button of other windows is.");
+            Assert.That(new[] { Room<PenField>(), Room<OriginButton>() }, Is.All.EqualTo(new Thickness(Edge)));
+            Assert.That(Room<MovementButton>(), Is.EqualTo(new Thickness(Edge, 40, Edge, Edge)), "Its fields start below the head.");
+            Assert.That(headButtons.Select(room => (room.Top, room.Right)), Is.EqualTo(new[] { (6d, 6d), (6d, 6d) }),
+                "The last button in the head of a stroke is where the close button of other windows is.");
             Assert.That(heavy, Is.Empty, "Every text has the same weight.");
         });
 
-        // What the window that opener opens leaves around everything in it but the button in its head.
+        // What the window that opener opens leaves around everything in it but its head, or the button there.
         Thickness Room<T>() where T : Control
         {
             T opener = panel.View.GetVisualDescendants().OfType<T>().First(control => control.IsEffectivelyVisible);
             HeadlessTestHelpers.Click(opener);
             HeadlessTestHelpers.Render(4);
-            FlyoutPresenter window = panel.Window.GetVisualDescendants().OfType<FlyoutPresenter>().Single();
+            ContentControl window = panel.Window.GetVisualDescendants().OfType<ContentControl>()
+                .Single(control => control is FlyoutPresenter or DraggablePickerFlyoutPresenter);
             heavy.AddRange(HeavyTexts(window));
             Rect inside = new Rect(window.Bounds.Size).Deflate(window.BorderThickness);
             object? headTheme = window.FindResource("PopupHeadButton");
@@ -221,10 +223,11 @@ public sealed partial class ElementPanelTests
                 .Where(control => control is Button or Avalonia.Controls.TextBlock or Border { Name: "FieldBorder" }
                     && control.IsEffectivelyVisible && control.FindAncestorOfType<ScrollBar>() is null)
                 .ToLookup(
-                    control => control is Button && control.Theme == headTheme,
+                    control => (control is Button && control.Theme == headTheme)
+                        || control.GetVisualAncestors().OfType<Panel>().Any(part => part.Name == "DragArea"),
                     control => new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(window)!.Value));
             Rect all = parts[false].Aggregate((one, other) => one.Union(other));
-            headButtons.AddRange(parts[true].Select(RoomAround));
+            if (parts[true].Any()) headButtons.Add(RoomAround(parts[true].MaxBy(part => part.Right)));
             panel.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
             HeadlessTestHelpers.Render(4);
             return RoomAround(all);
