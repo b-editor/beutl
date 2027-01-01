@@ -108,8 +108,15 @@ public sealed class TimelineCachedFramesTests
     public async Task A_command_takes_the_selected_range_or_the_frames_at_the_playhead()
     {
         using TimelineTestHost host = await CreateHostAsync();
-        await KeepAsync(host, 30, 90);
+        bool isAvailable = host.Model.FindCachedFrames() is not null;
         host.Model.Seek(MediaTime.FromSeconds(2));
+        // As the command palette does while it is open.
+        using (host.Model.CanExecuteChanged.Subscribe(_ => isAvailable = host.Model.FindCachedFrames() is not null))
+        {
+            await KeepAsync(host, 30, 90);
+            Assert.That(isAvailable, Is.True);
+        }
+
         Assert.That(Found(), Is.EqualTo((30, 60)));
 
         host.Model.FrameSelection.Value = new FrameSelectionRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1.5));

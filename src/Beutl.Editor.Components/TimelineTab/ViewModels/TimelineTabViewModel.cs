@@ -134,6 +134,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
         FitAll = new ReactiveCommandSlim().WithSubscribe(FitScene).DisposeWith(_disposables);
         FrameSelection.Skip(1).Subscribe(_ => RaiseCanExecuteChanged()).DisposeWith(_disposables);
+        BufferStatus.CacheBlocks.Skip(1).Subscribe(_ => RaiseCanExecuteChanged()).DisposeWith(_disposables);
 
         // Like the graph editor's, it waits for a selection. A selection change raises CanExecuteChanged.
         FitSelection = CanExecuteChanged.Select(_ => SelectedElements.Count > 0)
