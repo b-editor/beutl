@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Controls;
@@ -58,7 +60,7 @@ public class CaptionTemplatePickerTests
     }
 
     [AvaloniaTest]
-    public async Task EveryTemplate_HasAPicture_AlsoOneThatNoneWasSavedWith()
+    public async Task EveryTemplate_HasAPicture_AlsoOneThatNoneWasSavedWith_UntilThePickerCloses()
     {
         IReadOnlyList<CaptionTemplate> templates = await SaveAsync("Title");
         Assert.That(templates.Select(static item => item.Preview != null), Is.EqualTo(new[] { false, true }));
@@ -70,6 +72,13 @@ public class CaptionTemplatePickerTests
         await HeadlessTestHelpers.WaitUntilAsync(() => pictures.All(static picture => picture.Still != null));
 
         Assert.That(pictures.Select(static picture => picture.Still!.Size), Is.All.EqualTo(new Size(320, 180)));
+
+        Bitmap[] bitmaps = [.. pictures.Select(static picture => (DrawingGroup)((DrawingImage)picture.Still!).Drawing!)
+            .Select(static drawing => (Bitmap)drawing.Children.OfType<ImageDrawing>().Single().ImageSource!)];
+        picker.Dispose();
+        Assert.That(pictures.Select(static picture => picture.Still), Is.All.Null);
+        foreach (Bitmap bitmap in bitmaps)
+            Assert.That(() => bitmap.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
     }
 
     [AvaloniaTest]
@@ -124,7 +133,7 @@ public class CaptionTemplatePickerTests
     public async Task APicker_AtThePointer_HasTheFirstTemplateThere_WhileThereIsRoomBelow(double y, bool isBelow)
     {
         IReadOnlyList<CaptionTemplate> templates = await SaveAsync("Blue subtitle", "Red subtitle");
-        var panel = new Panel { Background = Avalonia.Media.Brushes.Black };
+        var panel = new Panel { Background = Brushes.Black };
         var window = new Window { Width = 700, Height = 640, Content = panel };
         window.Show();
         HeadlessTestHelpers.Render(3);

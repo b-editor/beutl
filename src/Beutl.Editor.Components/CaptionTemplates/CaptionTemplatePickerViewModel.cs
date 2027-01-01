@@ -14,6 +14,7 @@ internal sealed class CaptionTemplatePickerViewModel : SearchablePickerViewModel
     internal const string PinnedItemsKey = "CaptionTemplates.PinnedItems";
 
     private readonly CaptionTemplate _first;
+    private readonly CaptionTemplateThumbnail[] _thumbnails;
     private readonly CancellationTokenSource _closed = new();
 
     public CaptionTemplatePickerViewModel(
@@ -23,10 +24,11 @@ internal sealed class CaptionTemplatePickerViewModel : SearchablePickerViewModel
         _first = first;
         ShowTiles.Value = Preferences.Default.Get(SelectLibraryItemDialogViewModel.ShowTilesKey, true);
         ShowTiles.Skip(1).Subscribe(value => Preferences.Default.Set(SelectLibraryItemDialogViewModel.ShowTilesKey, value));
-        SetEntries(templates.Select(template => new SearchablePickerEntry<string>(
+        _thumbnails = [.. templates.Select(template => new CaptionTemplateThumbnail(template, renderServices, _closed.Token))];
+        SetEntries(templates.Zip(_thumbnails, static (template, thumbnail) => new SearchablePickerEntry<string>(
             template, template.Descriptor.Name, template.Descriptor.Id.Value, template.Descriptor.Name)
         {
-            Thumbnail = new CaptionTemplateThumbnail(template, renderServices, _closed.Token),
+            Thumbnail = thumbnail,
         }));
         SelectedItem.Value = Items[0];
     }
@@ -53,8 +55,12 @@ internal sealed class CaptionTemplatePickerViewModel : SearchablePickerViewModel
 
     protected override object? FirstValue => _first;
 
-    // Ends the drawing of the pictures that nobody waits for any more.
-    public void Dispose() => _closed.Cancel();
+    public void Dispose()
+    {
+        _closed.Cancel();
+        foreach (CaptionTemplateThumbnail thumbnail in _thumbnails)
+            thumbnail.Dispose();
+    }
 
     protected override Func<string, int?>? Search(string searchText)
     {

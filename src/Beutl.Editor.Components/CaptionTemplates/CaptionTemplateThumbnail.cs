@@ -15,7 +15,7 @@ namespace Beutl.Editor.Components.CaptionTemplates;
 // The picture of a template: the one saved with it, else a sample drawn when the picker first shows it. It is on the ground of
 // the library's pictures, as most captions are too bright to be read on that of a light theme.
 internal sealed class CaptionTemplateThumbnail(
-    CaptionTemplate template, SceneRenderServices services, CancellationToken cancellationToken) : IAnimatedThumbnailSource
+    CaptionTemplate template, SceneRenderServices services, CancellationToken cancellationToken) : IAnimatedThumbnailSource, IDisposable
 {
     private static readonly Rect s_frame = new(0, 0, 320, 180);
 
@@ -35,6 +35,7 @@ internal sealed class CaptionTemplateThumbnail(
 
     private readonly ILogger _logger = Log.CreateLogger<CaptionTemplateThumbnail>();
     private bool _requested;
+    private Bitmap? _picture;
 
     public IImage? Still { get; private set; }
 
@@ -55,6 +56,15 @@ internal sealed class CaptionTemplateThumbnail(
 
     public IDisposable RequestFrames() => Disposable.Empty;
 
+    // Once cancellationToken has been canceled, so that no other picture comes in.
+    public void Dispose()
+    {
+        Still = null;
+        Changed?.Invoke(this, EventArgs.Empty);
+        _picture?.Dispose();
+        _picture = null;
+    }
+
     private async Task LoadAsync()
     {
         try
@@ -64,6 +74,13 @@ internal sealed class CaptionTemplateThumbnail(
             if (png is null) return;
 
             Bitmap picture = await Task.Run(() => new Bitmap(new MemoryStream(png)), cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                picture.Dispose();
+                return;
+            }
+
+            _picture = picture;
             Still = PutOnBackdrop(picture);
             Changed?.Invoke(this, EventArgs.Empty);
         }
