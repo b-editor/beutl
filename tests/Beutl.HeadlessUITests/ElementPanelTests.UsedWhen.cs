@@ -6,6 +6,7 @@ using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Engine;
 using Beutl.Graphics.Effects;
+using Beutl.Graphics.Particles;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D.Lighting;
 using Beutl.Language;
@@ -80,6 +81,21 @@ public sealed partial class ElementPanelTests
         light.CastsShadow.Value = true;
         HeadlessTestHelpers.Render(3);
         Assert.That(panel.FieldNames(0), Has.Member(GraphicsStrings.Light3D_ShadowStrength));
+    }
+
+    [AvaloniaTest]
+    public async Task Only_a_box_of_an_emitter_has_a_height()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new ParticleEmitter { EmitterShape = { Value = EmitterShape.Line } });
+        var emitter = (ParticleEmitter)panel.Object;
+        Assert.That(Sizes(), Is.EqualTo(new[] { GraphicsStrings.ParticleEmitter_EmitterWidth }));
+
+        emitter.EmitterShape.Value = EmitterShape.Box;
+        HeadlessTestHelpers.Render(3);
+        Assert.That(Sizes(), Is.EqualTo(new[] { GraphicsStrings.ParticleEmitter_EmitterWidth, GraphicsStrings.ParticleEmitter_EmitterHeight }));
+
+        string[] Sizes()
+            => [.. panel.FieldNames(0).Where(name => name == GraphicsStrings.ParticleEmitter_EmitterWidth || name == GraphicsStrings.ParticleEmitter_EmitterHeight)];
     }
 
     private static RectShape WithEffect(FilterEffect effect)

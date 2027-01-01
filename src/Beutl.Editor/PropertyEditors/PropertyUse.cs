@@ -2,6 +2,7 @@
 using Beutl.Animation;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.ProjectSystem;
 using Beutl.Reactive;
 
 namespace Beutl.Editor.PropertyEditors;
@@ -17,7 +18,12 @@ internal static class PropertyUse
         foreach (IProperty property in properties)
         {
             UsedWhenAttribute[] conditions = [.. property.GetAttributes()?.OfType<UsedWhenAttribute>() ?? []];
-            if (conditions.Length == 0 || property.GetOwnerObject() is not CoreObject owner) return null;
+            // What holds the value of a scene's input has its other properties at their defaults, whatever the scene has.
+            if (conditions.Length == 0 || property.GetOwnerObject() is not CoreObject owner
+                || owner is IHierarchical { HierarchicalParent: SceneInputContent })
+            {
+                return null;
+            }
 
             foreach (CoreObject holder in others?.Invoke(owner).OfType<CoreObject>().Prepend(owner) ?? [owner])
             {
