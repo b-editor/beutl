@@ -35,6 +35,7 @@ These are fixed:
 | Between two fields, beside and below each other | 8 px | `PropertyFieldsPanel` |
 | Popup with fields | 8 px on all sides | `FlyoutPresenter` in `Popups.axaml`, the default |
 | Popup with a list | 4 px on all sides | `CompactFlyoutPresenterTheme` |
+| Card over the preview, its border included | 6 px around its buttons and fields, as in the bars of the timeline, or 4 px where the whole card is one button. A text starts 13 px from the left edge, and a line of text alone makes a card 36 px high | `PlayerView.axaml` |
 | Head of a popup, with its title, tabs, or close button | 40 px high | `DraggablePickerFlyoutPresenter` and the other presenters beside it |
 | Foot of a popup or a panel, with its buttons | 8 px around buttons that are 32 px high, with a line above | `PopupFoot`, or the panel itself |
 

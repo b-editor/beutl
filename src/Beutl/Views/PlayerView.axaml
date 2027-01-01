@@ -673,7 +673,8 @@
                 <!--  The cards come in from the edge they belong to and leave the same way, and keep their text until they have.  -->
                 <Border Name="effectComparisonPrompt"
                         Margin="12"
-                        Padding="10,7"
+                        MinHeight="36"
+                        Padding="12,6"
                         MaxWidth="420"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Top"
@@ -682,13 +683,15 @@
                         controls:RevealMotion.IsShown="{Binding IsSelectingEffectForComparison.Value}"
                         controls:RevealMotion.From="0,-12"
                         controls:RevealMotion.Mode="Slide">
-                    <live:SafeLiveRegionTextBlock AutomationProperties.LiveSetting="Polite"
+                    <live:SafeLiveRegionTextBlock VerticalAlignment="Center"
+                                                  AutomationProperties.LiveSetting="Polite"
                                                   Text="{x:Static lang:Strings.ChooseFilterEffectToCompare}"
                                                   TextWrapping="Wrap" />
                 </Border>
 
                 <Border Name="puppetPlacementHint"
-                        Padding="10,6"
+                        MinHeight="36"
+                        Padding="12,6"
                         Margin="12"
                         MaxWidth="420"
                         HorizontalAlignment="Center"
@@ -699,6 +702,7 @@
                         controls:RevealMotion.From="0,12"
                         controls:RevealMotion.Mode="Slide">
                     <live:SafeLiveRegionTextBlock Name="puppetPlacementMessage"
+                               VerticalAlignment="Center"
                                AutomationProperties.LiveSetting="Polite"
                                TextWrapping="Wrap" />
                 </Border>
@@ -709,7 +713,7 @@
                 <!--  What ends the picking of subjects and the match of colors, in the place of the hint above and with its frame and motion. Nothing under it is
                       picked. Where the preview is narrow the buttons go to a second line.  -->
                 <Border Name="subjectPickBar"
-                        Padding="6"
+                        Padding="5"
                         Margin="12"
                         MaxWidth="420"
                         HorizontalAlignment="Center"
@@ -732,7 +736,7 @@
                     </Border.Styles>
                     <WrapPanel ItemSpacing="4" LineSpacing="4" ItemsAlignment="Center">
                         <live:SafeLiveRegionTextBlock Name="subjectPickMessage"
-                                                      Margin="8,0,4,0"
+                                                      Margin="7,0,4,0"
                                                       VerticalAlignment="Center"
                                                       AutomationProperties.LiveSetting="Polite"
                                                       TextWrapping="Wrap" />
@@ -760,9 +764,9 @@
                 <!--  How far a range is that is rendered before it is played, or how much of it fits in memory. A rendering that is over
                       soon shows only in the ruler.  -->
                 <Border Name="renderingCard"
-                        Height="36"
+                        Height="40"
                         Margin="12"
-                        Padding="12,0,4,0"
+                        Padding="12,0,5,0"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Bottom"
                         Classes="OverlayCard"
@@ -776,7 +780,9 @@
                                    FontFeatures="+tnum"
                                    Foreground="{DynamicResource TextSecondaryBrush}" />
                         <Button Name="renderingCancelButton"
-                                Padding="8,4"
+                                Height="28"
+                                Padding="8,0"
+                                VerticalContentAlignment="Center"
                                 Click="OnRenderingCancelClick"
                                 Focusable="False"
                                 Theme="{StaticResource TransparentButton}">
@@ -793,7 +799,7 @@
 
                 <!--  The brush that corrects a cutout, and what ends the painting. Where the preview is narrow it takes more lines.  -->
                 <Border Name="cutoutBrushBar"
-                        Padding="6"
+                        Padding="5"
                         Margin="12"
                         MaxWidth="640"
                         HorizontalAlignment="Center"
@@ -814,11 +820,14 @@
                             <Setter Property="Focusable" Value="False" />
                         </Style>
                         <Style Selector="TabStripItem">
+                            <Setter Property="MinHeight" Value="0" />
+                            <Setter Property="Padding" Value="10,0" />
                             <Setter Property="Focusable" Value="False" />
                         </Style>
                     </Border.Styles>
                     <WrapPanel ItemSpacing="8" LineSpacing="4" ItemsAlignment="Center">
                         <TabStrip Name="brushKind"
+                                  Height="28"
                                   VerticalAlignment="Center"
                                   Theme="{StaticResource SegmentedTabStrip}">
                             <TabStripItem Name="brushKeeps">
@@ -847,6 +856,8 @@
                                     Focusable="False" />
                         </StackPanel>
                         <ComboBox Name="brushReach"
+                                  Height="28"
+                                  MinHeight="0"
                                   VerticalAlignment="Center"
                                   AutomationProperties.Name="{x:Static lang:GraphicsStrings.BackgroundRemoval_BrushReach}"
                                   Theme="{StaticResource LiteComboBoxStyle}" />
@@ -874,7 +885,8 @@
                 <!--  How far what was painted has been followed to the frames around.  -->
                 <Border Name="cutoutBrushProgress"
                         Margin="12"
-                        Padding="10,4"
+                        MinHeight="36"
+                        Padding="12,6"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Top"
                         Classes="OverlayCard"
@@ -882,12 +894,13 @@
                         controls:RevealMotion.IsShown="False"
                         controls:RevealMotion.From="0,-12"
                         controls:RevealMotion.Mode="Slide">
-                    <TextBlock Name="cutoutBrushProgressText" FontFeatures="tnum" />
+                    <TextBlock Name="cutoutBrushProgressText" VerticalAlignment="Center" FontFeatures="tnum" />
                 </Border>
 
                 <Border Name="previewRenderWarning"
                         Margin="12"
-                        Padding="10,7"
+                        MinHeight="36"
+                        Padding="12,6"
                         MaxWidth="420"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Top"
@@ -899,6 +912,7 @@
                         controls:RevealMotion.From="0,-12"
                         controls:RevealMotion.Mode="Slide">
                     <live:SafeLiveRegionTextBlock Name="previewRenderWarningMessage"
+                               VerticalAlignment="Center"
                                AutomationProperties.LiveSetting="Polite"
                                AutomationProperties.Name="{Binding PreviewRenderWarning.Value}"
                                Foreground="{DynamicResource TextPrimaryBrush}"
@@ -908,14 +922,16 @@
 
                 <Border Name="viewport3DProjectionBadge"
                         Margin="12"
-                        Padding="8,4"
+                        Padding="3"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Top"
                         Classes="OverlayCard"
                         controls:RevealMotion.IsShown="{Binding ShowViewport3DProjectionBadge.Value, FallbackValue=False}"
                         controls:RevealMotion.From="0,-12"
                         controls:RevealMotion.Mode="Slide">
-                    <Button Padding="2,0"
+                    <Button Height="24"
+                            Padding="9,0"
+                            VerticalContentAlignment="Center"
                             Click="OnToggleOrthographicPreviewClick"
                             Focusable="False"
                             Theme="{StaticResource TransparentButton}"
@@ -931,7 +947,7 @@
 
                 <Border Name="gizmoTransformHud"
                         Margin="12"
-                        Padding="10,6"
+                        Padding="12,5,5,5"
                         HorizontalAlignment="Center"
                         VerticalAlignment="Bottom"
                         Classes="OverlayCard"
@@ -947,7 +963,9 @@
                                    Text="{Binding Selected3DObjectLabel.Value}"
                                    TextTrimming="CharacterEllipsis" />
                         <Button Name="gizmoHudSpaceButton"
-                                Padding="6,2"
+                                Height="28"
+                                Padding="6,0"
+                                VerticalContentAlignment="Center"
                                 VerticalAlignment="Center"
                                 Click="OnGizmoSpaceToggleClick"
                                 Focusable="False"

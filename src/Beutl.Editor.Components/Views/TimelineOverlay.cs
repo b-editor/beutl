@@ -9,7 +9,7 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
 {
     private const double ReadoutWidth = 252;
     private const double ReadoutHeight = 44;
-    private const double ReadoutPadding = 9;
+    private const double ReadoutPadding = 10;
     // OverlayCornerRadius, as on every popup.
     private const double ReadoutCornerRadius = 12;
     private const double PointerGap = 12;
