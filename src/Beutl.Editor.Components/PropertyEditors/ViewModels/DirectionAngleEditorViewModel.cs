@@ -86,6 +86,9 @@ internal sealed class DirectionAngleEditorViewModel : PropertyEditorViewModel<Ve
 
     protected override bool CanEditUnderExpression => true;
 
+    // Each of the two angles would show all three numbers. The graph editor splits the direction, and the angles then edit what it has.
+    public override bool CanSeparateComponents => false;
+
     public override void Accept(IPropertyEditorContextVisitor visitor)
     {
         base.Accept(visitor);
