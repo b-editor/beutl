@@ -1,11 +1,12 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Beutl.Engine;
 using Beutl.Language;
+using Beutl.Services;
 
 namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.Dilate), ResourceType = typeof(GraphicsStrings))]
-public sealed partial class Dilate : FilterEffect
+public sealed partial class Dilate : FilterEffect, IHasInitialValues
 {
     public Dilate()
     {
@@ -18,6 +19,12 @@ public sealed partial class Dilate : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.Dilate_RadiusY), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> RadiusY { get; } = Property.CreateAnimatable<float>();
+
+    void IHasInitialValues.SetInitialValues()
+    {
+        RadiusX.Value = 5;
+        RadiusY.Value = 5;
+    }
 
     public new partial class Resource
     {

@@ -289,7 +289,7 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
-    public async Task An_effect_opens_in_place_says_what_it_is_set_to_and_goes_back_to_its_defaults()
+    public async Task An_effect_opens_in_place_says_what_it_is_set_to_and_goes_back_to_what_it_is_added_with()
     {
         var shadow = new DropShadow { Position = { Value = new Graphics.Point(0, 6) } };
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape
@@ -322,7 +322,7 @@ public sealed partial class ElementPanelTests
         HeadlessTestHelpers.Click(row.FindControl<Button>("resetButton")!);
         Assert.Multiple(() =>
         {
-            Assert.That(shadow.Position.Value, Is.EqualTo(shadow.Position.DefaultValue));
+            Assert.That(shadow.Position.Value, Is.EqualTo(new Graphics.Point(10, 10)));
             Assert.That(shadow.ShadowOnly.Value, Is.False);
         });
         panel.History.Undo();

@@ -2,11 +2,12 @@
 using Beutl.Engine;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Services;
 
 namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.InnerShadow), ResourceType = typeof(GraphicsStrings))]
-public partial class InnerShadow : FilterEffect
+public partial class InnerShadow : FilterEffect, IHasInitialValues
 {
     public InnerShadow()
     {
@@ -25,6 +26,13 @@ public partial class InnerShadow : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.ShadowOnly), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> ShadowOnly { get; } = Property.CreateAnimatable(false);
+
+    void IHasInitialValues.SetInitialValues()
+    {
+        Position.Value = new Point(8, 8);
+        Sigma.Value = new Size(6, 6);
+        Color.Value = Media.Color.FromArgb(0x99, 0, 0, 0);
+    }
 
     public new partial class Resource
     {

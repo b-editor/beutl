@@ -3,13 +3,14 @@ using Beutl.Engine;
 using Beutl.Graphics.Rendering;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Services;
 using Beutl.Utilities;
 using SkiaSharp;
 
 namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.FlatShadow), ResourceType = typeof(GraphicsStrings))]
-public partial class FlatShadow : FilterEffect
+public partial class FlatShadow : FilterEffect, IHasInitialValues
 {
     public FlatShadow()
     {
@@ -29,6 +30,12 @@ public partial class FlatShadow : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.ShadowOnly), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> ShadowOnly { get; } = Property.CreateAnimatable(false);
+
+    void IHasInitialValues.SetInitialValues()
+    {
+        Angle.Value = 45;
+        Length.Value = 60;
+    }
 
     private static Rect TransformBounds(
         (float Angle, float Length, Brush.Resource? Brush, bool ShadowOnly, TargetAnalysisCache<TracedOutline> Outlines) data,

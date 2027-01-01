@@ -1,11 +1,12 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Beutl.Engine;
 using Beutl.Language;
+using Beutl.Services;
 
 namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.Erode), ResourceType = typeof(GraphicsStrings))]
-public sealed partial class Erode : FilterEffect
+public sealed partial class Erode : FilterEffect, IHasInitialValues
 {
     public Erode()
     {
@@ -18,6 +19,12 @@ public sealed partial class Erode : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.Erode_RadiusY), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> RadiusY { get; } = Property.CreateAnimatable<float>();
+
+    void IHasInitialValues.SetInitialValues()
+    {
+        RadiusX.Value = 5;
+        RadiusY.Value = 5;
+    }
 
     public new partial class Resource
     {

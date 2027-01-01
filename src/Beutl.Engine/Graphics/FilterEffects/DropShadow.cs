@@ -2,11 +2,12 @@
 using Beutl.Engine;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Services;
 
 namespace Beutl.Graphics.Effects;
 
 [Display(Name = nameof(GraphicsStrings.DropShadow), ResourceType = typeof(GraphicsStrings))]
-public sealed partial class DropShadow : FilterEffect
+public sealed partial class DropShadow : FilterEffect, IHasInitialValues
 {
     public DropShadow()
     {
@@ -25,6 +26,13 @@ public sealed partial class DropShadow : FilterEffect
 
     [Display(Name = nameof(GraphicsStrings.ShadowOnly), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> ShadowOnly { get; } = Property.CreateAnimatable(false);
+
+    void IHasInitialValues.SetInitialValues()
+    {
+        Position.Value = new Point(10, 10);
+        Sigma.Value = new Size(10, 10);
+        Color.Value = Media.Color.FromArgb(0x99, 0, 0, 0);
+    }
 
     public new partial class Resource
     {
