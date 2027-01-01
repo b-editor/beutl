@@ -849,11 +849,11 @@ jobs:
           --collect "XPlat Code Coverage" --results-directory TestResults/webview2
           -- "DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=[Beutl.Editor.Components]Beutl.Editor.Components.WebBrowserTab*"
 
-      - name: Test keeping the system awake on Windows
+      - name: Test keeping the system awake and hiding dot files on Windows
         run: >-
           dotnet test tests/Beutl.HeadlessUITests/Beutl.HeadlessUITests.csproj
           --configuration Debug -f net11.0 --no-build
-          --filter FullyQualifiedName~SleepInhibitorTests
+          --filter "FullyQualifiedName~SleepInhibitorTests|FullyQualifiedName~FileBrowserMediaSearchTests"
           --logger "console;verbosity=normal"
 
       - name: Test remote device storage and approval on Windows
