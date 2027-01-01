@@ -3,11 +3,13 @@ using Beutl.Editor;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Extensibility;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
+using Beutl.Serialization;
 using static Beutl.HeadlessUITests.PropertyEditorTestHost;
 
 namespace Beutl.HeadlessUITests;
@@ -44,5 +46,53 @@ public sealed class TemplateHistoryNameTests
             Assert.That(history.History.Entries, Has.Count.EqualTo(entries + 1));
             Assert.That(history.History.Entries[^1].DisplayLabel, Is.EqualTo(CommandNames.ApplyTemplate));
         });
+    }
+
+    // Whichever way it comes, an effect for characters takes the text apart in the step that adds it.
+    [AvaloniaTest]
+    [TestCase("paste")]
+    [TestCase("template")]
+    [TestCase("beside")]
+    [TestCase("replace")]
+    public void An_effect_for_characters_takes_the_text_apart_however_it_is_added(string way)
+    {
+        var first = new Blur();
+        var effects = new FilterEffectGroup();
+        effects.Children.Add(first);
+        var text = new TextBlock { FilterEffect = { Value = effects } };
+        var element = new Element { Uri = new Uri("file:///template-text.belm") };
+        element.AddObject(text);
+        using var history = new HistoryScope(element);
+        bool onItem = way is "beside" or "replace";
+        IPropertyAdapter<FilterEffect?> adapter = onItem
+            ? new ListItemAccessorImpl<FilterEffect>(0, first, effects.Children)
+            : new SimplePropertyAdapter<FilterEffect?>((SimpleProperty<FilterEffect?>)text.FilterEffect, text);
+        using var viewModel = new FilterEffectEditorViewModel(adapter);
+        viewModel.Accept(new ServiceVisitor(
+            (typeof(Element), element),
+            (typeof(HistoryManager), history.History),
+            (typeof(Beutl.Api.Services.ExtensionProvider), TestShell.Extensions),
+            (typeof(IPropertyEditorFactory), new Beutl.Editor.Components.PropertyEditors.Services.PropertyEditorFactoryAdapter(TestShell.Extensions))));
+        int entries = history.History.Entries.Count;
+        var template = ObjectTemplateItem.CreateFromInstance(new RangeAnimatorEffect(), "Range");
+
+        bool added = way switch
+        {
+            "paste" => viewModel.TryPasteJson(CoreSerializer.SerializeToJsonString(new RangeAnimatorEffect())),
+            "beside" => viewModel.AddTemplateAsListItem(template),
+            _ => viewModel.ApplyTemplate(template),
+        };
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(added, Is.True);
+            Assert.That(effects.Children.OfType<RangeAnimatorEffect>().Count(), Is.EqualTo(1));
+            Assert.That(effects.Children.Contains(first), Is.EqualTo(way != "replace"));
+            Assert.That(text.SplitByCharacters.Value, Is.True);
+            Assert.That(history.History.Entries, Has.Count.EqualTo(entries + 1));
+        });
+
+        history.History.Undo();
+        Assert.That((text.SplitByCharacters.Value, effects.Children.Count), Is.EqualTo((false, 1)));
     }
 }

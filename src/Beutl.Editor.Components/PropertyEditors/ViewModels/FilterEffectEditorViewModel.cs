@@ -110,11 +110,18 @@ public sealed class FilterEffectEditorViewModel : GroupableEditorViewModel<Filte
 
     protected override IListProperty<FilterEffect> ChildrenOf(FilterEffectGroup group) => group.Children;
 
-    // The shown element can be a shape where another one is a text.
-    protected override void OnItemAdded(FilterEffect instance)
+    // Each selected element decides for itself: the shown one can be a shape where another is a text, and the setting can have
+    // keyframes in one of them.
+    protected override void OnItemAdded(FilterEffect item)
     {
-        TextSplitting.TurnOnFor(instance);
-        foreach (FilterEffect other in Mirror?.FindOthers(instance).OfType<FilterEffect>() ?? [])
+        if (Mirror is not { } mirror)
+        {
+            TextSplitting.TurnOnFor(item);
+            return;
+        }
+
+        mirror.RunAlone(() => TextSplitting.TurnOnFor(item));
+        foreach (FilterEffect other in mirror.FindOthers(item).OfType<FilterEffect>())
             TextSplitting.TurnOnFor(other);
     }
 

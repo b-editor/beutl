@@ -198,7 +198,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     protected void ChangeValue(T instance, string? commandName = null)
     {
         IsExpanded.Value = true;
-        SetValue(Value.Value, instance, commandName);
+        GroupedEditorHelper.SetAddedValue(this, Value.Value, instance, commandName);
     }
 
     public void ChangeType(Type type)
@@ -348,8 +348,13 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     {
     }
 
+    void IObjectEditorCommands.OnObjectAdded(object added)
+    {
+        if (added is T item) OnItemAdded(item);
+    }
+
     // Before the step of the history that adds the item ends.
-    protected virtual void OnItemAdded(T instance)
+    protected virtual void OnItemAdded(T item)
     {
     }
 

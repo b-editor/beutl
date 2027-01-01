@@ -24,24 +24,46 @@ internal static class GroupedEditorHelper
         if (!CoreObjectClipboard.TryDeserializeJson<TItem>(json, out var pasted)) return false;
 
         isExpanded.Value = true;
+        var commands = vm as IObjectEditorCommands;
         if (groupChildren != null)
         {
             PlacedSceneInputEdits.Prepare(vm);
             groupChildren.Add(pasted);
+            commands?.OnObjectAdded(pasted);
         }
         else if (vm.EditingKeyFrame.Value is null && vm.PropertyAdapter is ListItemAccessorImpl<TItem> listItemAccessor)
         {
             PlacedSceneInputEdits.Prepare(vm);
             listItemAccessor.List.Insert(listItemAccessor.Index, pasted);
+            commands?.OnObjectAdded(pasted);
         }
         else
         {
-            vm.SetValue(vm.GetEditingValue(), pasted, CommandNames.PasteObject);
+            SetAddedValue(vm, vm.GetEditingValue(), pasted, CommandNames.PasteObject);
             return true;
         }
 
         vm.Commit(CommandNames.PasteObject);
         return true;
+    }
+
+    // Sets a new object as the value, as one step of the history with what it needs around it.
+    public static void SetAddedValue<TItem>(PropertyEditorViewModel<TItem?> vm, TItem? oldValue, TItem added, string? commandName)
+        where TItem : class
+    {
+        bool defers = vm.DefersCommit;
+        vm.DefersCommit = true;
+        try
+        {
+            vm.SetValue(oldValue, added, commandName);
+            (vm as IObjectEditorCommands)?.OnObjectAdded(added);
+        }
+        finally
+        {
+            vm.DefersCommit = defers;
+        }
+
+        vm.Commit(commandName);
     }
 
     public static bool ApplyTemplate<TItem>(

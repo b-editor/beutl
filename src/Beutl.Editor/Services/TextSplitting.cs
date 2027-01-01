@@ -8,17 +8,22 @@ namespace Beutl.Editor.Services;
 internal static class TextSplitting
 {
     /// <summary>
-    /// Has the text that <paramref name="added"/> has just been added to draw its characters one by one, where the effect acts on
-    /// parts and would get the text in one piece. The caller commits both as one step of the history.
+    /// Has the text that <paramref name="added"/> has just been added to draw its characters one by one, where the effect, or one in
+    /// it, acts on parts and would get the text in one piece. The caller commits both as one step of the history.
     /// </summary>
     public static void TurnOnFor(FilterEffect added)
     {
-        if (!added.ActsOnParts) return;
+        if (added.ActsOnParts) TurnOn(added);
+        foreach (FilterEffect nested in added.GetNestedEffects())
+            TurnOnFor(nested);
+    }
 
-        IHierarchical current = added;
+    private static void TurnOn(FilterEffect effect)
+    {
+        IHierarchical current = effect;
         while (current.HierarchicalParent is FilterEffect parent)
         {
-            if (parent.GetNestedEffects().TakeWhile(effect => !ReferenceEquals(effect, current)).Any(MakesParts)) return;
+            if (parent.GetNestedEffects().TakeWhile(before => !ReferenceEquals(before, current)).Any(MakesParts)) return;
             current = parent;
         }
 
