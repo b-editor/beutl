@@ -11,7 +11,7 @@ public sealed class CurvesPropertiesViewModel(IReadOnlyList<IPropertyAdapter> pr
 
     public override PropertyEditorExtension Extension => CurvesPropertiesExtension.Instance;
 
-    // The curves that change the picture, in the order of Properties.
+    // The curves that change the picture, of any of the elements that are edited together, in the order of Properties.
     public CoreList<IPropertyEditorContext> Adjusted { get; } = [];
 
     public Curves? TryGetCurves() => Effect as Curves;
@@ -25,7 +25,7 @@ public sealed class CurvesPropertiesViewModel(IReadOnlyList<IPropertyAdapter> pr
             IObservable<bool> hasExpression = (adapter as IExpressionPropertyAdapter)?.ObserveExpression.Select(expression => expression is not null)
                 ?? Observable.Return(false);
             adapter.GetObservable()
-                .CombineLatest(hasExpression, (curve, bound) => bound || !Equals(curve, straight))
+                .CombineLatest(hasExpression, editor.ValueDifference, (curve, bound, difference) => bound || difference is not null || !Equals(curve, straight))
                 .DistinctUntilChanged()
                 .Subscribe(isAdjusted => Show(editor, isAdjusted))
                 .DisposeWith(_disposables);
