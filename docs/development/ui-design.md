@@ -36,6 +36,7 @@ These are fixed:
 | Between two fields, beside and below each other | 8 px | `PropertyFieldsPanel` |
 | Popup with fields | 8 px on all sides | `FlyoutPresenter` in `Popups.axaml`, the default |
 | Popup with a list | 4 px on all sides | `CompactFlyoutPresenterTheme` |
+| Card over the preview, its border included | 6 px around its buttons and fields, as in the bars of the timeline, or 4 px where the whole card is one button. A text starts 13 px from the left edge, and a line of text alone makes a card 36 px high | `PlayerView.axaml` |
 | Head of a popup, with its title, tabs, or close button | 40 px high | `DraggablePickerFlyoutPresenter` and the other presenters beside it |
 | Foot of a popup or a panel, with its buttons | 8 px around buttons that are 32 px high, with a line above | `PopupFoot`, or the panel itself |
 
@@ -84,6 +85,7 @@ These are not steps of the spacing ramp, because they line up shapes of differen
 - A row that only names something is plain text. It has a fill while the pointer is over it or while it is selected.
 - Lines divide sections and nothing else: 1 px in `LineDividerBrush`. A group of settings has one thin frame (`Border.options-group`) with lines between its rows.
 - Corners take `ControlCornerRadius` (8 px), or `OverlayCornerRadius` (12 px) on popups and dialogs. Write a number only for a circle, for some corners of a box, or inside a stroke, with a comment.
+- A card that lies over the preview or the timeline has the class `OverlayCard`, which brings the frame, the corners, and the shadow. A small tag on the picture and a card with only an icon keep `ControlCornerRadius`.
 
 ## Colors
 

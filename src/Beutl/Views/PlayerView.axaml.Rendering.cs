@@ -32,7 +32,7 @@ public partial class PlayerView
             renderingDetail.Text = isLimit ? Strings.RenderAndPlay_MemoryLimit : FormatRemaining(status.Remaining);
             renderingDetail.IsVisible = renderingDetail.Text is not null;
             renderingCancelButton.IsVisible = !isLimit;
-            renderingCard.Padding = new Thickness(12, 0, isLimit ? 12 : 4, 0);
+            renderingCard.Padding = new Thickness(12, 0, isLimit ? 12 : 5, 0);
         }
 
         RevealMotion.SetIsShown(renderingCard, status is not null);
