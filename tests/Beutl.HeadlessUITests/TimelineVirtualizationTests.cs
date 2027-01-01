@@ -888,9 +888,11 @@ public sealed class TimelineVirtualizationTests
 
             // A subsequent visible-range request with stale Small indices must trigger a full Large rebuild.
             model.OnVisibleRangeChanged(smallCount - 3, smallCount - 1);
+            // The strip gets a picture some time after the source has given it.
             await HeadlessTestHelpers.WaitUntilAsync(() =>
                 model.VideoThumbnailCount.Value < smallCount
-                && videoSource.YieldedAtHeight(64, model.VideoThumbnailCount.Value - 1));
+                && videoSource.YieldedAtHeight(64, model.VideoThumbnailCount.Value - 1)
+                && strip.GetMissingIndices(0, model.VideoThumbnailCount.Value - 1).Count == 0);
             HeadlessTestHelpers.Render(3);
             int largeCount = model.VideoThumbnailCount.Value;
             Assert.Multiple(() =>

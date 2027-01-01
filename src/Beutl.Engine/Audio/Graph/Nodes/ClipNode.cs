@@ -24,12 +24,21 @@ public class ClipNode : AudioNode
 
     internal MediaTime After { get; set; }
 
+    // Whether it lets through whatever it is asked for from its start on. What is around it ends it then: a group that plays it faster asks for
+    // more of it than the clip lasts.
+    internal bool IsOpen { get; set; }
+
+    private static readonly MediaTime s_never = new(long.MaxValue / 2);
+
     private MediaTime InputEnd => Duration + After;
 
     internal override double? GetFiniteSourceEndSample(int sampleRate)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sampleRate);
         double start = Start.ToSeconds() * sampleRate;
+        if (IsOpen)
+            return start + base.GetFiniteSourceEndSample(sampleRate);
+
         double end = start + InputEnd.ToSeconds() * sampleRate;
         int latency = GetMaxInputLatency(sampleRate, drain: false);
         if (latency == int.MaxValue)
@@ -46,7 +55,10 @@ public class ClipNode : AudioNode
         InlinePaddingSamples = 0;
         InlineDrainLatencySamples = null;
 
-        var range = new TimeRange(Start - Before, Before + InputEnd);
+        MediaTime from = Start - Before;
+        if (IsOpen && Before > MediaTime.Zero && context.TimeRange.Start < from)
+            from = context.TimeRange.Start;
+        var range = new TimeRange(from, (IsOpen ? s_never : Start + InputEnd) - from);
         TimeRange newRange;
         if (context.TimeRange.Intersects(range))
         {
@@ -66,10 +78,9 @@ public class ClipNode : AudioNode
             context.AnimationSampler,
             context.OriginalTimeRange)
         {
-            ProcessEndTime = context.ProcessEndTime is { } parentEnd
-                ? (parentEnd - Start < InputEnd ? parentEnd - Start : InputEnd)
-                : InputEnd,
-            ClipEndTime = After > MediaTime.Zero ? Duration : null
+            ProcessEndTime = IsOpen ? context.ProcessEndTime - Start
+                : context.ProcessEndTime is { } parentEnd && parentEnd - Start < InputEnd ? parentEnd - Start : InputEnd,
+            ClipEndTime = IsOpen ? context.ClipEndTime - Start : After > MediaTime.Zero ? Duration : null
         };
         _lastProcessedLocalEnd = newRange.End - Start;
         using var buffer = Inputs[0].Process(clippedContext);

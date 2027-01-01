@@ -4,6 +4,7 @@ using Beutl.Collections.Pooled;
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Language;
+using Beutl.Media;
 using Beutl.Media.Source;
 
 namespace Beutl.Audio;
@@ -58,11 +59,12 @@ public sealed partial class SoundGroup : Sound, IFlowInputOperator, INestedInput
         }
 
         // SoundGroupの処理を加える
+        TimeRange? openRange = Effect.Value is { IsEnabled.Value: true, ChangesSpeed: true } ? TimeRange.Value : context.OpenRange;
         var childOutputs = new List<(AudioNode Output, Sound Original)>();
         foreach (var child in r.Children)
         {
             Sound original = child.RequireOriginal();
-            foreach (var outputNode in ComposeChildInto(context, original, child))
+            foreach (var outputNode in ComposeChildInto(context, original, child, openRange))
             {
                 childOutputs.Add((outputNode, original));
             }
@@ -88,8 +90,11 @@ public sealed partial class SoundGroup : Sound, IFlowInputOperator, INestedInput
             context.Connect(shiftNode, tapNode);
             context.Connect(tapNode, mixerNode);
             // Let the mixer skip a child's already-recovered tail.
-            mixerNode.SetBranchEndTime(tapNode,
-                original.TimeRange.Value.End + context.GetMargins(original.TimeRange.Value).After - TimeRange.Value.Start);
+            if (openRange == original.TimeRange.Value)
+                mixerNode.ClearBranchEndTime(tapNode);
+            else
+                mixerNode.SetBranchEndTime(tapNode,
+                    original.TimeRange.Value.End + context.GetMargins(original.TimeRange.Value).After - TimeRange.Value.Start);
         }
 
         ComposeOutputStages(context, mixerNode, context.ChannelLayout);
@@ -97,9 +102,10 @@ public sealed partial class SoundGroup : Sound, IFlowInputOperator, INestedInput
 
     // Composes the child in a private context that reuses the child's previous nodes, moves its nodes into
     // the group's context and returns the child's outputs for the caller to route.
-    private static IEnumerable<AudioNode> ComposeChildInto(AudioContext context, Sound original, Sound.Resource child)
+    private static IEnumerable<AudioNode> ComposeChildInto(
+        AudioContext context, Sound original, Sound.Resource child, TimeRange? openRange = null)
     {
-        AudioContext internalContext = context.CreateChildContext();
+        AudioContext internalContext = context.CreateChildContext(openRange);
         original.Compose(internalContext, child);
         foreach (AudioNode node in internalContext.Nodes)
         {
