@@ -1230,7 +1230,7 @@
     <value>Keep Keyframes at Scene Time</value>
   </data>
   <data name="UseGlobalClock_Description" xml:space="preserve">
-    <value>Counts the times of the keyframes from the start of the scene, not of the element. They stay where they are when the element moves.</value>
+    <value>Counts the times of the keyframes from the start of the timeline, not of the element. They stay where they are when the element moves.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Edit Json</value>
@@ -5300,7 +5300,7 @@ when history recording is enabled.</value>
     <value>Threads</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>The most CPU threads that are used. -1 chooses the number automatically.</value>
+    <value>The most CPU threads that each video or sound uses. -1 chooses the number automatically.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Hardware Acceleration</value>

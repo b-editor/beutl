@@ -1230,7 +1230,7 @@
     <value>Mantieni i fotogrammi chiave al tempo della scena</value>
   </data>
   <data name="UseGlobalClock_Description" xml:space="preserve">
-    <value>Conta i tempi dei fotogrammi chiave dall'inizio della scena, non dell'elemento. Restano al loro posto quando l'elemento si sposta.</value>
+    <value>Conta i tempi dei fotogrammi chiave dall'inizio della timeline, non dell'elemento. Restano al loro posto quando l'elemento si sposta.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Modifica JSON</value>
@@ -5299,7 +5299,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Thread</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>Il numero massimo di thread della CPU utilizzati. Con -1 viene scelto automaticamente.</value>
+    <value>Il numero massimo di thread della CPU utilizzati da ogni video o suono. Con -1 viene scelto automaticamente.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Accelerazione hardware</value>

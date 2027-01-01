@@ -1230,7 +1230,7 @@
     <value>Garder les images clés au temps de la scène</value>
   </data>
   <data name="UseGlobalClock_Description" xml:space="preserve">
-    <value>Compte le temps des images clés depuis le début de la scène, et non de l'élément. Elles restent en place quand l'élément est déplacé.</value>
+    <value>Compte le temps des images clés depuis le début de la timeline, et non de l'élément. Elles restent en place quand l'élément est déplacé.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Modifier le JSON</value>
@@ -5299,7 +5299,7 @@ lorsque l'enregistrement de l'historique est activé.</value>
     <value>Threads</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>Le nombre maximal de threads du processeur utilisés. Avec -1, il est choisi automatiquement.</value>
+    <value>Le nombre maximal de threads du processeur utilisés par chaque vidéo ou son. Avec -1, il est choisi automatiquement.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Accélération matérielle</value>

@@ -1230,7 +1230,7 @@
     <value>Привязать ключевые кадры ко времени сцены</value>
   </data>
   <data name="UseGlobalClock_Description" xml:space="preserve">
-    <value>Отсчитывает время ключевых кадров от начала сцены, а не элемента. При перемещении элемента они остаются на месте.</value>
+    <value>Отсчитывает время ключевых кадров от начала таймлайна, а не элемента. При перемещении элемента они остаются на месте.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Изменить JSON</value>
@@ -5299,7 +5299,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Потоки</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>Наибольшее число используемых потоков процессора. При -1 оно выбирается автоматически.</value>
+    <value>Наибольшее число потоков процессора для каждого видео или звука. При -1 оно выбирается автоматически.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Аппаратное ускорение</value>

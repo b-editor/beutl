@@ -1230,7 +1230,7 @@
     <value>Anahtar kareleri sahne zamanında tut</value>
   </data>
   <data name="UseGlobalClock_Description" xml:space="preserve">
-    <value>Anahtar karelerin zamanını öğenin değil sahnenin başından sayar. Öğe taşındığında yerlerinde kalırlar.</value>
+    <value>Anahtar karelerin zamanını öğenin değil zaman çizelgesinin başından sayar. Öğe taşındığında yerlerinde kalırlar.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>JSON'u düzenle</value>
@@ -5299,7 +5299,7 @@ indirilen medya burada görünür.</value>
     <value>İş parçacıkları</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>Kullanılan en fazla CPU iş parçacığı. -1 olduğunda sayı otomatik seçilir.</value>
+    <value>Her video veya ses için kullanılan en fazla CPU iş parçacığı. -1 olduğunda sayı otomatik seçilir.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Donanım hızlandırma</value>

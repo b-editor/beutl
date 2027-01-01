@@ -1086,7 +1086,7 @@
     <value>Mantener los fotogramas clave en el tiempo de la escena</value>
   </data>
   <data name="UseGlobalClock_Description" xml:space="preserve">
-    <value>Cuenta los tiempos de los fotogramas clave desde el inicio de la escena, no del elemento. Se quedan en su sitio cuando el elemento se mueve.</value>
+    <value>Cuenta los tiempos de los fotogramas clave desde el inicio de la línea de tiempo, no del elemento. Se quedan en su sitio cuando el elemento se mueve.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Editar JSON</value>
@@ -5300,7 +5300,7 @@ cuando el registro del historial está activado.</value>
     <value>Hilos</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>El máximo de hilos de la CPU que se usan. Con -1, el número se elige automáticamente.</value>
+    <value>El máximo de hilos de la CPU que usa cada vídeo o sonido. Con -1, el número se elige automáticamente.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Aceleración por hardware</value>

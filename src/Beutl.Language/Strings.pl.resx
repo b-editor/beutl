@@ -1230,7 +1230,7 @@
     <value>Trzymaj klatki kluczowe w czasie sceny</value>
   </data>
   <data name="UseGlobalClock_Description" xml:space="preserve">
-    <value>Liczy czasy klatek kluczowych od początku sceny, a nie elementu. Zostają na swoim miejscu, gdy element jest przesuwany.</value>
+    <value>Liczy czasy klatek kluczowych od początku osi czasu, a nie elementu. Zostają na swoim miejscu, gdy element jest przesuwany.</value>
   </data>
   <data name="EditJson" xml:space="preserve">
     <value>Edytuj JSON</value>
@@ -5299,7 +5299,7 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Wątki</value>
   </data>
   <data name="ThreadCount_Description" xml:space="preserve">
-    <value>Największa liczba używanych wątków procesora. Przy -1 jest wybierana automatycznie.</value>
+    <value>Największa liczba wątków procesora używanych przez każde wideo lub dźwięk. Przy -1 jest wybierana automatycznie.</value>
   </data>
   <data name="HardwareAcceleration" xml:space="preserve">
     <value>Akceleracja sprzętowa</value>
