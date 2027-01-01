@@ -200,13 +200,11 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
     private async Task ReadHtmlCompositionsAsync(string projectPath)
     {
-        // A gesture of the user holds up the edits of everyone else, and can take long.
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         foreach (EditViewModel editor in await Dispatcher.UIThread.InvokeAsync(() => endpoint.EditorsOf(projectPath)))
         {
             try
             {
-                await editor.ReadHtmlCompositionsAsync(limit.Token);
+                await editor.ReadHtmlCompositionsAsync();
             }
             catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
             {

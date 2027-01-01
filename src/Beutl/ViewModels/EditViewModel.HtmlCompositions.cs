@@ -102,17 +102,22 @@ public sealed partial class EditViewModel
         }
     }
 
-    // What was done to the files until now is read, rather than after a moment.
-    internal async Task ReadHtmlCompositionsAsync(CancellationToken cancellationToken)
+    // What was done to the files until now is read, rather than after a moment. In the middle of an edit of the user it is left to the watcher.
+    internal async Task ReadHtmlCompositionsAsync()
     {
         if (_htmlCompositions is not { } sync)
         {
             return;
         }
 
-        await Task.Run(sync.PrepareAll, cancellationToken);
-        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(
-            () => _disposed ? Task.CompletedTask : HistoryManager.RunAfterEditAsync(sync.ReadChanged, cancellationToken));
+        await Task.Run(sync.PrepareAll);
+        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (!_disposed && !HistoryManager.IsEditing)
+            {
+                sync.ReadChanged();
+            }
+        });
     }
 
     // A composition that an edit added is read before that edit is saved, so that the file of the scene remembers what was read of it
