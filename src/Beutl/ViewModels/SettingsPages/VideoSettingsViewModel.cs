@@ -16,21 +16,25 @@ public sealed class VideoSettingsViewModel : IDisposable
     private const string FFmpegComponentId = "ffmpeg";
 
     private readonly CompositeDisposable _disposables = [];
+    private readonly ExtensionProvider _extensions;
     private readonly RuntimeComponentManager? _components;
+    private readonly string[] _accelerations = [.. FindAccelerations(GraphicsContextFactory.GetAvailableDevices())];
     private readonly ReactivePropertySlim<bool> _hasFFmpeg = new();
+    private readonly ReactivePropertySlim<CodecSettingsViewModel?> _decoding = new();
+    private readonly ReactivePropertySlim<CodecSettingsViewModel?> _encoding = new();
     private bool _isDisposed;
 
     internal VideoSettingsViewModel(ExtensionProvider extensions, RuntimeComponentManager? components)
     {
+        _extensions = extensions;
         _components = components;
-        string[] accelerations = [.. FindAccelerations(GraphicsContextFactory.GetAvailableDevices())];
-        if (Find<FFmpegDecodingExtension>(extensions)?.Settings is { } decoding)
-            Decoding = CodecSettingsViewModel.Create(decoding.Acceleration, decoding.ThreadCount, accelerations, _disposables);
-        if (Find<FFmpegControlledEncodingExtension>(extensions)?.Settings is { } encoding)
-            Encoding = CodecSettingsViewModel.Create(encoding.Acceleration, encoding.ThreadCount, accelerations, _disposables);
-
-        ShowsDecoding = _hasFFmpeg.Select(has => has && Decoding is not null).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        ShowsEncoding = _hasFFmpeg.Select(has => has && Encoding is not null).ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        ShowsDecoding = _hasFFmpeg.CombineLatest(_decoding, (has, decoding) => has && decoding is not null)
+            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        ShowsEncoding = _hasFFmpeg.CombineLatest(_encoding, (has, encoding) => has && encoding is not null)
+            .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
+        // While Beutl starts, its own extensions can come after the page.
+        extensions.ExtensionsChanged += OnExtensionsChanged;
+        FindSettings();
         if (components is null) return;
 
         components.StatusChanged += OnStatusChanged;
@@ -38,9 +42,9 @@ public sealed class VideoSettingsViewModel : IDisposable
         LookForFFmpeg();
     }
 
-    public CodecSettingsViewModel? Decoding { get; }
+    public IReadOnlyReactiveProperty<CodecSettingsViewModel?> Decoding => _decoding;
 
-    public CodecSettingsViewModel? Encoding { get; }
+    public IReadOnlyReactiveProperty<CodecSettingsViewModel?> Encoding => _encoding;
 
     public ReadOnlyReactivePropertySlim<bool> ShowsDecoding { get; }
 
@@ -52,6 +56,7 @@ public sealed class VideoSettingsViewModel : IDisposable
     public void Dispose()
     {
         _isDisposed = true;
+        _extensions.ExtensionsChanged -= OnExtensionsChanged;
         if (_components is not null)
         {
             _components.StatusChanged -= OnStatusChanged;
@@ -60,6 +65,8 @@ public sealed class VideoSettingsViewModel : IDisposable
 
         _disposables.Dispose();
         _hasFFmpeg.Dispose();
+        _decoding.Dispose();
+        _encoding.Dispose();
     }
 
     // What can decode or encode on this PC: what its system has, without what needs a graphics card of another maker.
@@ -84,9 +91,23 @@ public sealed class VideoSettingsViewModel : IDisposable
         ];
     }
 
-    private static T? Find<T>(ExtensionProvider extensions)
+    private void OnExtensionsChanged(object? sender, EventArgs e)
+        => Dispatcher.UIThread.Post(() =>
+        {
+            if (!_isDisposed) FindSettings();
+        });
+
+    private void FindSettings()
+    {
+        if (_decoding.Value is null && Find<FFmpegDecodingExtension>()?.Settings is { } decoding)
+            _decoding.Value = CodecSettingsViewModel.Create(decoding.Acceleration, decoding.ThreadCount, _accelerations, _disposables);
+        if (_encoding.Value is null && Find<FFmpegControlledEncodingExtension>()?.Settings is { } encoding)
+            _encoding.Value = CodecSettingsViewModel.Create(encoding.Acceleration, encoding.ThreadCount, _accelerations, _disposables);
+    }
+
+    private T? Find<T>()
         where T : Extension
-        => extensions.AllExtensions.OfType<T>().FirstOrDefault();
+        => _extensions.AllExtensions.OfType<T>().FirstOrDefault();
 
     private void OnStatusChanged(RuntimeComponentInstaller installer)
     {

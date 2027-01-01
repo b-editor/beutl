@@ -29,7 +29,6 @@ public sealed class VideoSettingsTests
         var decoding = new FFmpegDecodingExtension();
         var encoding = new FFmpegControlledEncodingExtension();
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        provider.AddExtensions(901, [decoding, encoding]);
         using var components = new RuntimeComponentManager();
         var ffmpeg = new SampleFFmpeg();
         components.Register(ffmpeg);
@@ -45,6 +44,7 @@ public sealed class VideoSettingsTests
             Assert.That(Titles(page), Has.No.Member(SettingsStrings.VideoEncoding));
 
             await components.Installers.Single().InstallAsync(reinstall: false, CancellationToken.None);
+            provider.AddExtensions(901, [decoding, encoding]);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.Video!.ShowsDecoding.Value);
             HeadlessTestHelpers.Render(3);
             Assert.Multiple(() =>

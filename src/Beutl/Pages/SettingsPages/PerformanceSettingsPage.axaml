@@ -51,8 +51,8 @@
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.HardwareAcceleration}" IsVisible="{CompiledBinding Video.ShowsDecoding.Value, FallbackValue=False}">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250"
-                                          ItemsSource="{CompiledBinding Video.Decoding.Accelerations}"
-                                          SelectedIndex="{CompiledBinding Video.Decoding.Acceleration.Value}" />
+                                          ItemsSource="{CompiledBinding Video.Decoding.Value.Accelerations}"
+                                          SelectedIndex="{CompiledBinding Video.Decoding.Value.Acceleration.Value}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
@@ -62,10 +62,10 @@
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250"
                                           IsEditable="True"
-                                          ItemsSource="{CompiledBinding Video.Decoding.ThreadCounts}"
+                                          ItemsSource="{CompiledBinding Video.Decoding.Value.ThreadCounts}"
                                           LostFocus="OnThreadCountLostFocus"
-                                          Tag="{CompiledBinding Video.Decoding}"
-                                          Text="{CompiledBinding Video.Decoding.ThreadCount.Value}" />
+                                          Tag="{CompiledBinding Video.Decoding.Value}"
+                                          Text="{CompiledBinding Video.Decoding.Value.ThreadCount.Value}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
@@ -86,8 +86,8 @@
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.HardwareAcceleration}" IsVisible="{CompiledBinding Video.ShowsEncoding.Value, FallbackValue=False}">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250"
-                                          ItemsSource="{CompiledBinding Video.Encoding.Accelerations}"
-                                          SelectedIndex="{CompiledBinding Video.Encoding.Acceleration.Value}" />
+                                          ItemsSource="{CompiledBinding Video.Encoding.Value.Accelerations}"
+                                          SelectedIndex="{CompiledBinding Video.Encoding.Value.Acceleration.Value}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
 
@@ -97,10 +97,10 @@
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ComboBox MinWidth="250"
                                           IsEditable="True"
-                                          ItemsSource="{CompiledBinding Video.Encoding.ThreadCounts}"
+                                          ItemsSource="{CompiledBinding Video.Encoding.Value.ThreadCounts}"
                                           LostFocus="OnThreadCountLostFocus"
-                                          Tag="{CompiledBinding Video.Encoding}"
-                                          Text="{CompiledBinding Video.Encoding.ThreadCount.Value}" />
+                                          Tag="{CompiledBinding Video.Encoding.Value}"
+                                          Text="{CompiledBinding Video.Encoding.Value.ThreadCount.Value}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>
