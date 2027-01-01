@@ -112,6 +112,7 @@ public sealed class KeyMapSettingsTests
             Assert.That(model.Group.SelectMany(group => group.Items).Select(item => item.Command.Definition.Id), Is.Unique);
             Assert.That(model.Group[1].Items.Take(2).Select(item => item.CommandName), Is.EqualTo(new[] { Strings.Undo, Strings.Redo }));
             Assert.That(model.Group.SelectMany(group => group.Items).Where(item => item.Keys.Length > 3).Select(item => item.CommandName), Is.Empty);
+            Assert.That(model.HasMatch(SettingsStrings.Keymap_RefreshExtensions), Is.True, "A row is found by what it is called.");
         });
     }
 
@@ -152,6 +153,10 @@ public sealed class KeyMapSettingsTests
 
         Assert.That(new KeyMapSettingsItem(bend, manager).Keys.Select(key => key.KeyGesture.Value),
             Is.EqualTo(new[] { KeyGesture.Parse("B"), KeyGesture.Parse("F8") }));
+
+        manager.ChangeKeyGesture(bend, KeyGesture.Parse("F9"), ContextCommandManager.CurrentPlatform);
+        Assert.That(new KeyMapSettingsItem(bend, manager).Keys.Select(key => key.KeyGesture.Value),
+            Is.EqualTo(new[] { KeyGesture.Parse("F9"), KeyGesture.Parse("F8") }), "It stays when the other key changes.");
     }
 
     [AvaloniaTest]

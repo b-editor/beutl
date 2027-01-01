@@ -143,8 +143,8 @@ public class ContextCommandManager : IBeutlApiResource
             else if (changed)
             {
                 if (!IsVariant(entry, platform, seen)) break;
-
-                entry.KeyGestures[i] = gesture with { KeyGesture = null };
+                // One with a key of its own is a key like any other.
+                if (!IsListed(entry, platform, seen)) entry.KeyGestures[i] = gesture with { KeyGesture = null };
             }
 
             seen++;

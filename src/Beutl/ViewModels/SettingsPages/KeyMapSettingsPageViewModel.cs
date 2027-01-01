@@ -7,8 +7,11 @@ using Reactive.Bindings;
 
 namespace Beutl.ViewModels.SettingsPages;
 
-public class KeyMapSettingsGroup(string title, KeyMapSettingsItem[] items)
+public class KeyMapSettingsGroup(int order, string title, KeyMapSettingsItem[] items)
 {
+    // An extension can be called like one of Beutl's groups, so the title alone does not tell which one this is.
+    internal (int Order, string Title) Key => (order, Title);
+
     public string Title { get; } = title;
 
     public KeyMapSettingsItem[] Items { get; } = items;
@@ -110,7 +113,7 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
     {
         if (_disposed) return;
 
-        var expanded = _allGroups.ToDictionary(group => group.Title, group => group.IsExpanded);
+        var expanded = _allGroups.ToDictionary(group => group.Key, group => group.IsExpanded);
         var listed = new List<((int Order, string Title) Group, KeyMapSettingsItem Item)>();
         foreach (IGrouping<Type, ContextCommandEntry> entries in _commandManager.GetDefinitions()
                      .Where(entry => entry.Definition.RunsFromKeys)
@@ -128,9 +131,9 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
         [
             .. listed.GroupBy(entry => entry.Group, entry => entry.Item)
                 .OrderBy(group => group.Key.Order)
-                .Select(group => new KeyMapSettingsGroup(group.Key.Title, [.. group.OrderByDescending(item => KeyMapGroups.IsFirst(item.Command))])
+                .Select(group => new KeyMapSettingsGroup(group.Key.Order, group.Key.Title, [.. group.OrderByDescending(item => KeyMapGroups.IsFirst(item.Command))])
                 {
-                    IsExpanded = expanded.GetValueOrDefault(group.Key.Title) ?? new(false)
+                    IsExpanded = expanded.GetValueOrDefault(group.Key) ?? new(false)
                 }),
         ];
 
@@ -172,7 +175,7 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
             ? group.Items
             : [.. group.Items.Where(item => words.Match(
             [
-                group.Title, item.CommandName, item.Command.Definition.Id, item.Command.Definition.Description,
+                group.Title, item.DisplayName, item.CommandName, item.Command.Definition.Id, item.Command.Definition.Description,
                 .. ContextCommandManager.CurrentGestures(item.Command).SelectMany(gesture => new[] { gesture?.ToString(), gesture?.ToString("p", null) }),
             ]))];
 
@@ -195,7 +198,7 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
                 KeyMapSettingsItem[] matches = FindItems(group, words);
                 if (matches.Length == 0) continue;
 
-                result = new KeyMapSettingsGroup(group.Title, matches) { IsExpanded = new(true) };
+                result = new KeyMapSettingsGroup(group.Key.Order, group.Title, matches) { IsExpanded = new(true) };
             }
 
             foreach (KeyMapSettingsItem item in result.Items)
