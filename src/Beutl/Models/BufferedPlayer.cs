@@ -498,6 +498,8 @@ internal sealed class BufferedPlayer : IDisposable
                 LoweredTo = loweredTo
             });
             resolution?.Report(compositionFrame, startTimestamp, readyFrames);
+            // It could not be drawn in time as the preview shows it, so the part is one to render while nothing else goes on.
+            if (result == EnqueueResult.Queued && loweredTo is not null) _editViewModel.Player.SkippedFrames.Add(frame);
             // Offload CPU format conversion / YUV compression off RenderThread; invalidations prevents a stale
             // frame rendered across an edit from being committed after DeleteAndUpdateBlocks. A paused preview and the next
             // playback show what is kept, so that is only what was drawn as they do.

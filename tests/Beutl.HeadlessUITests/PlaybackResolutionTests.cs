@@ -49,6 +49,8 @@ public class PlaybackResolutionTests
         int firstLowered = frames.FindIndex(static frame => frame.Step is not null);
         await HeadlessTestHelpers.WaitUntilAsync(() => cache.CalculateByteCount(firstLowered - 1, firstLowered) > 0);
         Assert.That(cache.CalculateByteCount(firstLowered, 30), Is.Zero);
+        (int start, int end) = editor.Player.SkippedFrames.GetRanges()[0];
+        Assert.That((start, end >= 30), Is.EqualTo((0, true)), "The part is rendered as the preview shows it while nothing else goes on.");
     }
 
     // The window shows the scene to somebody else.
