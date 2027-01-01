@@ -41,7 +41,7 @@ internal static class LightGizmo
         Vector3 toTarget = camera.Target - camera.Position;
         float targetDistance = toTarget.Length();
         Vector3 forward = targetDistance > 1e-6f ? toTarget / targetDistance : Vector3.UnitZ;
-        Vector3 up = camera.Up;
+        Vector3 up = camera.PictureUp;
         Vector3 right = Vector3.Cross(forward, up);
         right = right.LengthSquared() > 1e-12f ? Vector3.Normalize(right) : Vector3.UnitX;
         Vector3 cameraUp = Vector3.Cross(right, forward);

@@ -6,6 +6,8 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ArrangedProperties.Views;
+using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Lighting;
@@ -58,6 +60,26 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task An_angle_leaves_the_other_one_of_each_element_and_of_what_is_under_an_expression()
+    {
+        DirectionalLight3D[] lights = [new() { Direction = { Value = Vector3.UnitZ } }, new() { Direction = { Value = new Vector3(0, 2, 2) } }];
+        using (Panel_ several = await Panel_.OpenAsync([.. lights.Select(light => (Func<EngineObject>)(() => light))]))
+        {
+            several.Type(NamedField(several, GraphicsStrings.Direction_Horizontal), "90");
+            Assert.Multiple(() =>
+            {
+                Assert.That(Vector3.Distance(lights[0].Direction.Value, Vector3.UnitX), Is.LessThan(1e-4));
+                Assert.That(Vector3.Distance(lights[1].Direction.Value, new Vector3(2, 2, 0)), Is.LessThan(1e-3), "Still down by 45 degrees, and as long.");
+            });
+        }
+
+        var moving = new DirectionalLight3D { Direction = { Value = new Vector3(0, 2, 2), Expression = new StringExpression<Vector3>("new Vector3(0, 0, 1)") } };
+        using Panel_ panel = await Panel_.OpenAsync(() => moving);
+        panel.Type(NamedField(panel, GraphicsStrings.Direction_Horizontal), "90");
+        Assert.That(Vector3.Distance(moving.Direction.Value, new Vector3(2, 2, 0)), Is.LessThan(1e-3));
+    }
+
+    [AvaloniaTest]
     public async Task The_numbers_of_a_light_are_under_details_which_are_open_once_one_of_them_was_changed()
     {
         string[] numbers = [GraphicsStrings.PointLight3D_ConstantAttenuation, GraphicsStrings.PointLight3D_LinearAttenuation, GraphicsStrings.PointLight3D_QuadraticAttenuation];
@@ -80,13 +102,16 @@ public sealed partial class ElementPanelTests
         using (Panel_ plain = await OpenCameraAsync(new PerspectiveCamera { NearPlane = { Value = 2 } }))
             Assert.That(ShownFields(plain), Has.Member(GraphicsStrings.Camera3D_Roll).And.Member(GraphicsStrings.Camera3D_NearPlane).And.No.Member(GraphicsStrings.Camera3D_Up));
 
-        using Panel_ old = await OpenCameraAsync(new PerspectiveCamera { Up = { Value = Vector3.UnitX } });
-        Assert.That(ShownFields(old), Has.Member(GraphicsStrings.Camera3D_Up));
+        using (Panel_ old = await OpenCameraAsync(new PerspectiveCamera { Up = { Value = Vector3.UnitX } }))
+            Assert.That(ShownFields(old), Has.Member(GraphicsStrings.Camera3D_Up));
+
+        using Panel_ several = await OpenCameraAsync(new PerspectiveCamera(), new PerspectiveCamera { Up = { Value = Vector3.UnitX } });
+        Assert.That(ShownFields(several), Has.Member(GraphicsStrings.Camera3D_Up), "Another of the selected ones has it.");
     }
 
-    private static async Task<Panel_> OpenCameraAsync(Camera3D camera)
+    private static async Task<Panel_> OpenCameraAsync(params Camera3D[] cameras)
     {
-        Panel_ panel = await Panel_.OpenAsync(() => new Scene3D { Camera = { Value = camera } });
+        Panel_ panel = await Panel_.OpenAsync([.. cameras.Select(camera => (Func<EngineObject>)(() => new Scene3D { Camera = { Value = camera } }))]);
         panel.Window.Height = 2400;
         foreach (ToggleButton toggle in panel.View.GetVisualDescendants().OfType<ToggleButton>().Where(toggle => toggle.Name == "expandToggle").ToArray())
             toggle.IsChecked = true;

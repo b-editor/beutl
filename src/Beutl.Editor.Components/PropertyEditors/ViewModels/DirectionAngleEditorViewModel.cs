@@ -69,6 +69,8 @@ internal sealed class DirectionAngleEditorViewModel(DirectionAngleAdapter adapte
 
     private readonly bool _isVertical = adapter.IsVertical;
 
+    protected override bool CanEditUnderExpression => true;
+
     public override void Accept(IPropertyEditorContextVisitor visitor)
     {
         base.Accept(visitor);
@@ -94,14 +96,18 @@ internal sealed class DirectionAngleEditorViewModel(DirectionAngleAdapter adapte
         return _isVertical ? vertical : horizontal;
     }
 
-    protected override Vector3 FromEdit(float edit)
-    {
-        Vector3 shown = ShownValue.Value;
-        (float horizontal, float vertical) = ToAngles(shown);
-        if (_isVertical) vertical = edit;
-        else horizontal = edit;
+    protected override Vector3 FromEdit(float edit) => Turn(ShownValue.Value, edit);
 
-        float length = shown.Length();
+    // What another element has, or what is under an expression, takes this angle and keeps the other one and its length.
+    protected override Vector3 ReplaceUnderExpression(Vector3 underlying, Vector3 shown, Vector3 input) => Turn(underlying, ToEdit(input));
+
+    private Vector3 Turn(Vector3 direction, float angle)
+    {
+        (float horizontal, float vertical) = ToAngles(direction);
+        if (_isVertical) vertical = angle;
+        else horizontal = angle;
+
+        float length = direction.Length();
         return ToVector(horizontal, vertical) * (length > 0 && float.IsFinite(length) ? length : 1);
     }
 

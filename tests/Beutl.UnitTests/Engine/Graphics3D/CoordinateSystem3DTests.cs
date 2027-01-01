@@ -42,6 +42,11 @@ public class CoordinateSystem3DTests
 
         Assert.That(screen.X, Is.EqualTo(960).Within(0.01f));
         Assert.That(screen.Y, Is.EqualTo(440).Within(0.01f));
+
+        // What a drag in the preview follows.
+        Vector2 up = Project(camera, camera.Target + (camera.PictureUp * 100), 1920, 1080);
+        Assert.That(up.X, Is.EqualTo(960).Within(0.01f));
+        Assert.That(up.Y, Is.LessThan(540));
     }
 
     [Test]

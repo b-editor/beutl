@@ -659,7 +659,7 @@ public partial class PlayerView
                 var cameraPosition = _camera.Position.Evaluate(CompositionContext);
                 var cameraTarget = _camera.Target.Evaluate(CompositionContext);
                 var forward = Vector3.Normalize(cameraTarget - cameraPosition);
-                var up = _camera.Up.Evaluate(CompositionContext);
+                var up = _camera.EvaluatePictureUp(CompositionContext);
                 var right = Vector3.Normalize(Vector3.Cross(forward, up));
                 var cameraUp = Vector3.Normalize(Vector3.Cross(right, forward));
 
@@ -1360,7 +1360,7 @@ public partial class PlayerView
             var position = _camera.Position.Evaluate(CompositionContext);
             var target = _camera.Target.Evaluate(CompositionContext);
             var forward = Vector3.Normalize(target - position);
-            var up = _camera.Up.Evaluate(CompositionContext);
+            var up = _camera.EvaluatePictureUp(CompositionContext);
             var right = Vector3.Normalize(Vector3.Cross(forward, up));
 
             var movement = Vector3.Zero;

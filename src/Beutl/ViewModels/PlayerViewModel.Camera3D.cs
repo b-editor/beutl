@@ -740,7 +740,7 @@ public partial class PlayerViewModel
 
         Vector3 currentPos = camera.Position.Evaluate(context);
         Vector3 currentTarget = camera.Target.Evaluate(context);
-        Vector3 currentUp = camera.Up.Evaluate(context);
+        Vector3 currentUp = camera.EvaluatePictureUp(context);
         Vector3 forward = currentTarget - currentPos;
         if (forward.LengthSquared() < 1e-6f)
             forward = Vector3.UnitZ;
@@ -839,7 +839,7 @@ public partial class PlayerViewModel
         var context = new CompositionContext(DisplayedTime);
         Vector3 pos = baseCamera.Position.Evaluate(context);
         Vector3 target = baseCamera.Target.Evaluate(context);
-        Vector3 up = baseCamera.Up.Evaluate(context);
+        Vector3 up = baseCamera.EvaluatePictureUp(context);
         float near = baseCamera.NearPlane.Evaluate(context);
         float far = baseCamera.FarPlane.Evaluate(context);
         float renderWidth = MathF.Max(scene.RenderWidth.Evaluate(context), 1f);
