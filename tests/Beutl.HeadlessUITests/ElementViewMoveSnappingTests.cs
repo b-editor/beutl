@@ -276,8 +276,7 @@ public class ElementViewMoveSnappingTests
             Assert.That(clip.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(4)), "The model changes only on commit.");
             HeadlessCapture.SaveIfRequested(window, nameof(ElementViewMoveSnappingTests), $"grab-{grabOffset}-scale-{scale}-group-{grouped}");
             window.MouseUp(release, MouseButton.Left);
-            await Task.Delay(300);
-            HeadlessTestHelpers.Render(5);
+            FrameClock.SkipMotion(window);
             Assert.Multiple(() =>
             {
                 Assert.That(clip.Model.Start.Value, Is.EqualTo(MediaTime.FromSeconds(3)));

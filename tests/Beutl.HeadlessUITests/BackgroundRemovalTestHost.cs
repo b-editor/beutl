@@ -34,7 +34,7 @@ internal sealed class DarkBorderTheme : IDisposable
 // an analysis can be held for as long as it is looked at.
 internal sealed class BackgroundRemovalTestHost : IDisposable
 {
-    public static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan Limit = TestLimits.Hang;
     // The frames a second of the video that subjects are picked on.
     public const int PickRate = 10;
     // The time that each frame takes by the clock that measures it.

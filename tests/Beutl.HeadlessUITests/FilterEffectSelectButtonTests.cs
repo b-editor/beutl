@@ -41,7 +41,7 @@ public sealed class FilterEffectSelectButtonTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public async Task The_crosshair_left_of_the_eye_selects_an_item_with_editing_handles(bool light)
+    public void The_crosshair_left_of_the_eye_selects_an_item_with_editing_handles(bool light)
     {
         var blur = new Blur();
         var handles = new EditingHandleTestEffect();
@@ -66,8 +66,7 @@ public sealed class FilterEffectSelectButtonTests
             window.Show();
             Flatten(tab.Items.Single().Properties, includeGroups: false)
                 .OfType<FilterEffectEditorViewModel>().Single().IsExpanded.Value = true;
-            await Task.Delay(350);
-            HeadlessTestHelpers.Render(3);
+            FrameClock.SkipMotion(window);
 
             FilterEffectListItemEditor[] rows = [.. window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()];
             FilterEffectListItemEditor row = rows.Single(row => Effect(row) == handles);
@@ -160,8 +159,7 @@ public sealed class FilterEffectSelectButtonTests
             await RenderPreview(editor);
             Flatten(tab.Items.Single().Properties, includeGroups: false)
                 .OfType<FilterEffectEditorViewModel>().Single().IsExpanded.Value = true;
-            await Task.Delay(350);
-            HeadlessTestHelpers.Render(3);
+            FrameClock.SkipMotion(window);
             FilterEffectListItemEditor row = window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
                 .Single(row => Effect(row) == effect);
             row.BringIntoView();

@@ -50,8 +50,7 @@ public sealed class MeshWarpEditingHandleTests
         FilterEffectEditorViewModel group = Flatten(preview.Inspector!.Items.Single().Properties, includeGroups: false)
             .OfType<FilterEffectEditorViewModel>().Single();
         group.IsExpanded.Value = true;
-        await Task.Delay(350);
-        HeadlessTestHelpers.Render(3);
+        FrameClock.SkipMotion(preview.Window);
         var row = preview.Window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
             .Single(row => ReferenceEquals(((FilterEffectEditorViewModel)row.DataContext!).Value.Value, effect));
         row.BringIntoView();
@@ -73,8 +72,7 @@ public sealed class MeshWarpEditingHandleTests
         }
 
         ((FilterEffectEditorViewModel)row.DataContext!).IsExpanded.Value = true;
-        await Task.Delay(350);
-        HeadlessTestHelpers.Render(3);
+        FrameClock.SkipMotion(preview.Window);
         var meshEditor = preview.Window.GetVisualDescendants().OfType<MeshWarpGridEditor>().Single();
         var vm = (MeshWarpGridEditorViewModel)meshEditor.DataContext!;
         Assert.That(vm.Summary.Value, Is.EqualTo("4 × 4"));

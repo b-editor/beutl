@@ -580,15 +580,14 @@ public class NumberSliderFieldTests
     // The slider lies over the text, so a fill that hid what is under it would hide the number.
     [AvaloniaTest]
     [TestCaseSource(nameof(s_themes))]
-    public async Task The_number_shows_through_the_slider_in_every_theme(ThemeVariant theme)
+    public void The_number_shows_through_the_slider_in_every_theme(ThemeVariant theme)
     {
         using var host = new FieldHost(effect => effect.Temperature, start: 20, theme);
         AvaPoint press = host.PointAt(20);
         host.Window.MouseMove(press);
         host.Window.MouseDown(press, MouseButton.Left);
         host.Window.MouseMove(host.PointAt(60), RawInputModifiers.LeftMouseButton);
-        await Task.Delay(250);
-        HeadlessTestHelpers.Render(3);
+        FrameClock.SkipMotion(host.Window);
 
         Assert.Multiple(() =>
         {

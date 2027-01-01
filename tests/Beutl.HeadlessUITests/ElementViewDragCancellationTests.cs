@@ -166,8 +166,7 @@ public class ElementViewDragCancellationTests
             HeadlessTestHelpers.Settle(4);
             AssertDraggedState();
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
-            await Task.Delay(300);
-            HeadlessTestHelpers.Render(5);
+            FrameClock.SkipMotion(window);
             foreach (ElementViewModel vm in elements) AssertVisualMatchesModel(vm);
 
             void AssertDraggedState()
@@ -251,8 +250,7 @@ public class ElementViewDragCancellationTests
 
             pointer!.Capture(null);
             HeadlessTestHelpers.Settle(4);
-            await Task.Delay(300);
-            HeadlessTestHelpers.Render(5);
+            FrameClock.SkipMotion(window);
             foreach (ElementViewModel vm in elements) AssertVisualMatchesModel(vm);
             Assert.Multiple(() =>
             {
@@ -326,8 +324,7 @@ public class ElementViewDragCancellationTests
                 editor.Player.IsPlaying.Value = false;
             window.MouseUp(moved, MouseButton.Left);
             HeadlessTestHelpers.Settle(4);
-            await Task.Delay(300);
-            HeadlessTestHelpers.Render(5);
+            FrameClock.SkipMotion(window);
 
             bool confirmed = end == DragEnd.Playback;
             Assert.Multiple(() =>
