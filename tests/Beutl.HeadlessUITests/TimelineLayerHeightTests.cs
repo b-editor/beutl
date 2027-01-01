@@ -12,6 +12,7 @@ using Beutl.Animation;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Engine;
@@ -149,6 +150,57 @@ public sealed class TimelineLayerHeightTests
         {
             size.Value = previous;
         }
+    }
+
+    [AvaloniaTest]
+    public async Task Deleting_an_element_closes_its_inline_rows()
+    {
+        await TestReset.ResetShellAsync();
+        var shape = new RectShape();
+        using var host = await TimelineTestHost.CreateAsync(
+            "timeline-inline-row-delete", MediaTime.FromSeconds(10),
+            [
+                new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(2), 1,
+                    new ElementSource.EngineObject(() => shape)),
+                Clip(2)
+            ], theme: ThemeVariant.Dark);
+        Element animated = host.Scene.Children.Single(clip => clip.ZIndex.Value == 1);
+        // The width and the height stand as one and share a row.
+        foreach (AnimatableProperty<float> property in
+                 new[] { shape.Width, shape.Height, shape.Opacity }.Cast<AnimatableProperty<float>>())
+        {
+            var animation = new KeyFrameAnimation<float>();
+            animation.KeyFrames.Add(new KeyFrame<float>
+            { KeyTime = { Value = MediaTime.FromSeconds(0.5) }, Value = { Value = 100 } });
+            property.SetKeyFrameAnimation(animation);
+        }
+
+        host.Model.AttachInline(PropertyPair.Find(shape.Width)!, animated);
+        host.Model.AttachInline(
+            new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Opacity, shape), animated);
+        HeadlessTestHelpers.Render(3);
+        LayerHeaderViewModel header = host.Model.LayerHeaders[1];
+        double rowHeight = host.Model.LayerRowHeight.Value;
+        Assert.That(header.Inlines, Has.Count.EqualTo(2));
+        Assert.That(FindClip(host, 2).Bounds.Y, Is.EqualTo(4 * rowHeight));
+        HeadlessCapture.SaveIfRequested(host.Window, nameof(TimelineLayerHeightTests), "inline-before-delete");
+
+        host.Model.SelectSingleElement(animated);
+        host.Model.GetViewModelFor(animated)!.Delete.Execute();
+        HeadlessTestHelpers.Settle();
+        HeadlessTestHelpers.Render(3);
+        HeadlessCapture.SaveIfRequested(host.Window, nameof(TimelineLayerHeightTests), "inline-after-delete");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Scene.Children, Does.Not.Contain(animated));
+            Assert.That(host.Model.Inlines, Is.Empty);
+            Assert.That(header.Inlines, Is.Empty);
+            Assert.That(header.Height.Value, Is.EqualTo(rowHeight));
+            Assert.That(host.Timeline.Children.OfType<InlineAnimationLayer>(), Is.Empty);
+            Assert.That(FindHeader(host, 1).GetVisualDescendants().OfType<InlineAnimationLayerHeader>(), Is.Empty);
+            Assert.That(FindClip(host, 2).Bounds.Y, Is.EqualTo(2 * rowHeight));
+        });
     }
 
     [AvaloniaTest]
