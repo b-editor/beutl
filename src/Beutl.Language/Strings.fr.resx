@@ -356,6 +356,9 @@
   <data name="DeselectAll" xml:space="preserve">
     <value>Tout désélectionner</value>
   </data>
+  <data name="TimeRange_Deselect" xml:space="preserve">
+    <value>Désélectionner la plage</value>
+  </data>
   <data name="Split" xml:space="preserve">
     <value>Diviser</value>
   </data>

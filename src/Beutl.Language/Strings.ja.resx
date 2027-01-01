@@ -363,6 +363,9 @@
   <data name="DeselectAll" xml:space="preserve">
     <value>すべての選択を解除</value>
   </data>
+  <data name="TimeRange_Deselect" xml:space="preserve">
+    <value>範囲の選択を解除</value>
+  </data>
   <data name="Remove" xml:space="preserve">
     <value>削除</value>
   </data>

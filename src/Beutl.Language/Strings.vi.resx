@@ -356,6 +356,9 @@
   <data name="DeselectAll" xml:space="preserve">
     <value>Bỏ chọn tất cả</value>
   </data>
+  <data name="TimeRange_Deselect" xml:space="preserve">
+    <value>Bỏ chọn phạm vi</value>
+  </data>
   <data name="Split" xml:space="preserve">
     <value>Tách</value>
   </data>

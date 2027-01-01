@@ -55,6 +55,7 @@ public sealed partial class TimelineTabView
         double x = e.TryGetPosition(Scale, out Point position) ? position.X : viewModel.SeekBarMargin.Value.Left - Scale.Offset.X;
         CacheBlock? target = viewModel.FindCachedFrames((x + Scale.Offset.X).PixelToTime(viewModel.Options.Value.Scale));
         bool hasFrames = viewModel.BufferStatus.CacheBlocks.Value.Length > 0;
+        DeselectRangeItem.IsVisible = viewModel.FrameSelection.Value is not null;
         DeleteCachedFramesItem.IsVisible = target is not null;
         DeleteAllCachedFramesItem.IsVisible = CachedFramesSeparator.IsVisible = hasFrames;
 

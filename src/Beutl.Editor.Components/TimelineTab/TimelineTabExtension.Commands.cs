@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Reactive;
 using System.Runtime.InteropServices;
+using Avalonia.Input;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
@@ -87,9 +88,6 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
             [new("Ctrl+D"), new("Cmd+D", OSPlatform.OSX)], timeline => timeline.Duplicate.Execute(), HasSelection),
         Command("timeline.selectAll", Strings.SelectAll, "",
             [new("Ctrl+A"), new("Cmd+A", OSPlatform.OSX)], timeline => timeline.SelectAll(), opensToolTab: true),
-        Command("timeline.deselectAll", Strings.DeselectAll, "",
-            [new("Ctrl+Shift+A"), new("Cmd+Shift+A", OSPlatform.OSX)], timeline => timeline.ClearSelected(),
-            timeline => timeline.FrameSelection.Value is not null || HasSelection(timeline)),
         // Both Cmd+= and Cmd++ zoom in. Each reports OemPlus for its character, with Shift for + on a US or JIS layout.
         Command("timeline.zoomIn", Strings.TimelineZoomIn, "",
             [new("Ctrl+OemPlus"), new("Ctrl+Shift+OemPlus"), new("Cmd+OemPlus", OSPlatform.OSX), new("Cmd+Shift+OemPlus", OSPlatform.OSX)],
@@ -127,7 +125,7 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
             timeline => timeline.GoToEditPoint(forward: true), HasEditPoint),
         Shortcut("timeline.playAroundEditPoint", Strings.EditPoint_PlayAround, [new("Shift+OemQuestion")],
             timeline => _ = timeline.PlayAroundEditPointAsync(), HasEditPoint),
-        // Escape leaves the point first, and the tool with the next press.
+        // Escape leaves the point first, the tool with the next press, and then the selection.
         Shortcut("timeline.deselectEditPoint", Strings.EditPoint_Deselect, "", [new("Escape")],
             timeline => timeline.ClearEditPoint(), HasEditPoint, exclusiveKeyboardGroup: "timeline.editModeExit"),
         Command("timeline.group", Strings.GroupSelectedElements, "",
@@ -168,6 +166,20 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
             [new("D")], timeline => timeline.IsSlideMode),
         ExitToolMode("timeline.exitSlideMode", Strings.ExitSlideTool, Strings.ExitSlideTool_Description,
             timeline => timeline.IsSlideMode),
+        // After every other command on Escape, as the first that can run takes the key: the edit point and the tool go first.
+        new ContextCommandDefinition<TimelineTabViewModel>("timeline.deselectAll", Strings.DeselectAll, "",
+            [new("Ctrl+Shift+A"), new("Escape"), new("Cmd+Shift+A", OSPlatform.OSX), new("Escape", OSPlatform.OSX)])
+        {
+            ExclusiveKeyboardGroup = "timeline.editModeExit",
+            CanExecuteOn = (timeline, execution) => (timeline.FrameSelection.Value is not null || HasSelection(timeline))
+                && !IsEscapeForOthers(timeline, execution.KeyEventArgs),
+            ExecuteOnAsync = (timeline, _) =>
+            {
+                timeline.FlushPendingNudgeCommit();
+                timeline.ClearSelected();
+                return Task.CompletedTask;
+            }
+        },
         Shortcut("timeline.closeGap", Strings.CloseGap, [new("OemSemicolon")],
             timeline => timeline.CloseGap.Execute(), HasSelection),
         Shortcut("timeline.closeAllGaps", Strings.CloseAllGaps, [new("Shift+Alt+OemSemicolon")],
@@ -181,6 +193,12 @@ public sealed partial class TimelineTabExtension : IContextCommandEditorStateNot
     private static bool HasSelection(TimelineTabViewModel timeline) => timeline.SelectedElements.Count > 0;
 
     private static bool HasEditPoint(TimelineTabViewModel timeline) => timeline.EditPoint.Value is not null;
+
+    // A text box, and what the preview does or shows in place of the scene, end with Escape before the selection does.
+    private static bool IsEscapeForOthers(TimelineTabViewModel timeline, KeyEventArgs? args)
+        => args?.Key == Key.Escape
+            && (TimelineTabViewModel.IsTextInputSource(args.Source)
+                || timeline.EditorContext.GetService<IPreviewPlayer>()?.UsesEscape == true);
 
     // A timeline command first commits a pending nudge, so the two do not end up in one undo step.
     private static ContextCommandDefinition<TimelineTabViewModel> Command(

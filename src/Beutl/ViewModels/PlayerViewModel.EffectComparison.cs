@@ -105,6 +105,10 @@ public partial class PlayerViewModel : IEffectComparisonSelection
         e.Handled = true;
     }
 
+    // What HandleEscape has something to end for.
+    bool Beutl.Editor.Services.IPreviewPlayer.UsesEscape
+        => _rendering is { State: not RangeRenderingState.Canceled } || _review is not null || IsEffectComparisonActive.Value;
+
     private void EndEffectComparison()
     {
         IsSelectingEffectForComparison.Value = false;

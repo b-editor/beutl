@@ -74,6 +74,10 @@
                                              usage:UsageTracking.Feature="Timeline.RenderAndPlay"
                                              Command="{Binding RenderAndPlay}"
                                              Text="{x:Static lang:Strings.RenderAndPlay}" />
+                        <ui:FAMenuFlyoutItem x:Name="DeselectRangeItem"
+                                             usage:UsageTracking.Feature="Timeline.DeselectRange"
+                                             Click="DeselectRange_Click"
+                                             Text="{x:Static lang:Strings.TimeRange_Deselect}" />
                         <ui:FAMenuFlyoutSeparator />
                         <ui:FAMenuFlyoutItem x:Name="DeleteCachedFramesItem"
                                              usage:UsageTracking.Feature="Timeline.DeleteFrameCache"

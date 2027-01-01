@@ -48,10 +48,11 @@ public sealed class TimelineCachedFramesTests
         Control popup = (Control)menu.Popup.Child!;
         Assert.Multiple(() =>
         {
-            Assert.That(VisibleItems(menu), Is.EqualTo(new[]
-            {
-                Strings.RenderAndPlay, Strings.DeleteCachedFrameRange, Strings.DeleteAllCachedFrames, Strings.MarkerSearch_Title,
-            }));
+            string[] range = selects ? [Strings.TimeRange_Deselect] : [];
+            Assert.That(VisibleItems(menu), Is.EqualTo((string[])
+            [
+                Strings.RenderAndPlay, .. range, Strings.DeleteCachedFrameRange, Strings.DeleteAllCachedFrames, Strings.MarkerSearch_Title,
+            ]));
             Assert.That(popup.TranslatePoint(default, host.Window)!.Value.Y,
                 Is.GreaterThanOrEqualTo(host.Ruler.TranslatePoint(new Point(0, host.Ruler.Bounds.Height), host.Window)!.Value.Y),
                 "The menu must not hide the line.");
