@@ -42,7 +42,7 @@ public class ListItemExpansionTests
     [TestCase(280, true)]
     [TestCase(400, true)]
     [TestCase(760, true)]
-    public async Task List_headers_keep_original_expansion_without_checked_grip_background(int width, bool light)
+    public void List_headers_keep_original_expansion_without_checked_grip_background(int width, bool light)
     {
         var blur = new Blur { Sigma = { Value = new Beutl.Graphics.Size(8, 8) } };
         var shadow = new DropShadow
@@ -104,7 +104,7 @@ public class ListItemExpansionTests
                 if (context is FilterEffectEditorViewModel filter) filter.IsExpanded.Value = true;
                 if (context is TransformEditorViewModel transform) transform.IsExpanded.Value = true;
             }
-            await Settle();
+            FrameClock.SkipMotion(window);
             var filterRows = view.GetVisualDescendants().OfType<FilterEffectListItemEditor>().ToArray();
             var transformRows = view.GetVisualDescendants().OfType<TransformListItemEditor>().ToArray();
             Assert.That(filterRows, Has.Length.EqualTo(2));
@@ -115,7 +115,7 @@ public class ListItemExpansionTests
                 Assert.That(((TransformEditorViewModel)row.DataContext!).IsExpanded.Value, Is.True);
                 ((TransformEditorViewModel)row.DataContext!).IsExpanded.Value = false;
             }
-            await Settle();
+            FrameClock.SkipMotion(window);
             var filterHeader = (ToggleButton)filterRows[0].ReorderHandle!;
             var transformHeader = (ToggleButton)transformRows[0].ReorderHandle!;
             foreach (var header in filterRows.Select(r => (ToggleButton)r.ReorderHandle!)
@@ -124,22 +124,22 @@ public class ListItemExpansionTests
             Assert.That(filterHeader.GetVisualDescendants().OfType<FluentIcon>()
                 .Any(c => c.IsEffectivelyVisible && c.Icon.ToString() == "ReOrderDotsVertical"), Is.True);
             window.MouseMove(default);
-            await Settle();
+            FrameClock.SkipMotion(window);
             var closedBackground = GripBackground(filterHeader);
             var closedTransformBackground = GripBackground(transformHeader);
 
             window.MouseMove(Center(Grip(filterHeader)));
-            await Settle();
+            FrameClock.SkipMotion(window);
             var closedHoverBackground = GripBackground(filterHeader);
             Assert.That(closedHoverBackground.Color.A, Is.GreaterThan(0));
             HeadlessTestHelpers.Click(Grip(filterHeader), ticks: 3);
-            await Settle();
+            FrameClock.SkipMotion(window);
             AssertState(filterHeader, true);
             Assert.That(GripBackground(filterHeader), Is.EqualTo(closedHoverBackground));
 
             HeadlessTestHelpers.Click(Grip(transformHeader), ticks: 3);
             window.MouseMove(default);
-            await Settle();
+            FrameClock.SkipMotion(window);
             AssertState(filterHeader, true);
             // An open transform has no row for its name, and its handle is the icon beside its first row.
             transformHeader = (ToggleButton)transformRows[0].ReorderHandle!;
@@ -169,17 +169,17 @@ public class ListItemExpansionTests
 
             HeadlessTestHelpers.Click(Title(filterHeader), ticks: 3);
             HeadlessTestHelpers.Click(Grip(transformHeader), ticks: 3);
-            await Settle();
+            FrameClock.SkipMotion(window);
             AssertState(filterHeader, false);
             transformHeader = (ToggleButton)transformRows[0].ReorderHandle!;
             AssertState(transformHeader, false);
             Assert.That(filterRows[0].FindControl<Panel>("content")!.IsVisible, Is.False);
             Assert.That(filterHeader.Focus(NavigationMethod.Tab), Is.True);
             PressSpace();
-            await Settle();
+            FrameClock.SkipMotion(window);
             AssertState(filterHeader, true);
             PressSpace();
-            await Settle();
+            FrameClock.SkipMotion(window);
             AssertState(filterHeader, false);
 
             var visibility = filterRows[0].GetVisualDescendants().OfType<ToggleButton>()
@@ -197,7 +197,7 @@ public class ListItemExpansionTests
             window.MouseMove(start + new Vector(0, 8), RawInputModifiers.LeftMouseButton);
             window.MouseMove(end, RawInputModifiers.LeftMouseButton);
             window.MouseUp(end, MouseButton.Left);
-            await Settle();
+            FrameClock.SkipMotion(window);
             Assert.That(effects.Children[0], Is.SameAs(shadow));
             Assert.That(effects.Children[1], Is.SameAs(blur));
             // Reordering rematerializes item views; continue with their current controls.
@@ -220,11 +220,6 @@ public class ListItemExpansionTests
         }
         finally { window.Close(); }
 
-        async Task Settle()
-        {
-            await Task.Delay(350);
-            HeadlessTestHelpers.Render(3);
-        }
         Point Center(Control control) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
         void PressSpace()
         {

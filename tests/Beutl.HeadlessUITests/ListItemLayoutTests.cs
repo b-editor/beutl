@@ -42,7 +42,7 @@ public sealed class ListItemLayoutTests
     private const double NameStart = 40;
 
     [AvaloniaTest]
-    public async Task An_items_rows_start_under_its_name_and_its_line_runs_under_its_grip()
+    public void An_items_rows_start_under_its_name_and_its_line_runs_under_its_grip()
     {
         var blur = new Blur();
         var group = new FilterEffectGroup { Children = { blur } };
@@ -52,8 +52,8 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
-            AssertLinesUp(await Expand(window, blur), window, itemLeft: 0);
+            FrameClock.SkipMotion(window);
+            AssertLinesUp(Expand(window, blur), window, itemLeft: 0);
         }
         finally
         {
@@ -62,7 +62,7 @@ public sealed class ListItemLayoutTests
     }
 
     [AvaloniaTest]
-    public async Task An_items_line_meets_its_grip_and_the_grip_of_the_next_item_alike()
+    public void An_items_line_meets_its_grip_and_the_grip_of_the_next_item_alike()
     {
         var first = new Blur();
         var second = new Blur();
@@ -73,8 +73,8 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
-            FilterEffectListItemEditor item = await Expand(window, first);
+            FrameClock.SkipMotion(window);
+            FilterEffectListItemEditor item = Expand(window, first);
             FilterEffectListItemEditor next = window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
                 .Single(i => i != item);
 
@@ -90,7 +90,7 @@ public sealed class ListItemLayoutTests
     }
 
     [AvaloniaTest]
-    public async Task An_item_of_a_nested_group_starts_its_grip_under_the_name_of_the_group()
+    public void An_item_of_a_nested_group_starts_its_grip_under_the_name_of_the_group()
     {
         var blur = new Blur();
         var inner = new FilterEffectGroup { Children = { blur } };
@@ -101,9 +101,9 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
-            FilterEffectListItemEditor outerItem = await Expand(window, inner);
-            FilterEffectListItemEditor innerItem = await Expand(window, blur);
+            FrameClock.SkipMotion(window);
+            FilterEffectListItemEditor outerItem = Expand(window, inner);
+            FilterEffectListItemEditor innerItem = Expand(window, blur);
 
             Assert.That(Left(Grip(innerItem), window), Is.EqualTo(Left(Title(outerItem), window)));
             AssertLinesUp(innerItem, window, itemLeft: NameStart - 8);
@@ -116,7 +116,7 @@ public sealed class ListItemLayoutTests
     }
 
     [AvaloniaTest]
-    public async Task A_presenter_item_keeps_the_grip_and_the_delete_button_of_the_other_items()
+    public void A_presenter_item_keeps_the_grip_and_the_delete_button_of_the_other_items()
     {
         var group = new FilterEffectGroup { Children = { new Blur(), new FilterEffectPresenter() } };
         using var history = new HistoryScope(group);
@@ -125,7 +125,7 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
             FilterEffectListItemEditor[] items = window.GetVisualDescendants().OfType<FilterEffectListItemEditor>().ToArray();
             FilterEffectListItemEditor effect = items.Single(i => i.ReorderHandle is ToggleButton);
             FilterEffectListItemEditor presenter = items.Single(i => i != effect);
@@ -166,7 +166,7 @@ public sealed class ListItemLayoutTests
     [AvaloniaTest]
     [TestCase(true)]
     [TestCase(false)]
-    public async Task Only_an_effect_that_is_not_a_group_has_a_line_beside_its_content(bool isGroup)
+    public void Only_an_effect_that_is_not_a_group_has_a_line_beside_its_content(bool isGroup)
     {
         var shape = new RectShape { FilterEffect = { Value = isGroup ? new FilterEffectGroup { Children = { new Blur() } } : new Blur() } };
         using var history = new HistoryScope(shape);
@@ -177,7 +177,7 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
 
             TreeLineDecorator line = window.GetVisualDescendants().OfType<EffectEditorContent>().Single()
                 .GetVisualDescendants().OfType<TreeLineDecorator>().First();
@@ -190,7 +190,7 @@ public sealed class ListItemLayoutTests
     }
 
     [AvaloniaTest]
-    public async Task The_figures_of_a_geometry_are_not_beside_the_line_of_its_own_properties()
+    public void The_figures_of_a_geometry_are_not_beside_the_line_of_its_own_properties()
     {
         var geometry = new PathGeometry();
         geometry.Figures.Add(new PathFigure());
@@ -203,7 +203,7 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
 
             PathFigureListItemEditor figure = window.GetVisualDescendants().OfType<PathFigureListItemEditor>().Single();
             Assert.That(figure.GetVisualAncestors().OfType<TreeLineDecorator>(), Is.Empty);
@@ -218,7 +218,7 @@ public sealed class ListItemLayoutTests
     [AvaloniaTest]
     [TestCase(640)]
     [TestCase(300)]
-    public async Task An_open_transform_shows_its_first_property_in_place_of_its_name(int width)
+    public void An_open_transform_shows_its_first_property_in_place_of_its_name(int width)
     {
         var move = new TranslateTransform();
         var scale = new ScaleTransform();
@@ -229,7 +229,7 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
 
             foreach (Transform transform in new Transform[] { move, scale })
             {
@@ -254,7 +254,7 @@ public sealed class ListItemLayoutTests
     }
 
     [AvaloniaTest]
-    public async Task A_transforms_line_runs_from_under_its_icon_to_its_last_row_and_a_single_row_has_none()
+    public void A_transforms_line_runs_from_under_its_icon_to_its_last_row_and_a_single_row_has_none()
     {
         var move = new TranslateTransform();
         var scale = new ScaleTransform();
@@ -265,7 +265,7 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
 
             Assert.That(Line(Item(window, move)).Bounds.Height, Is.Zero);
 
@@ -286,7 +286,7 @@ public sealed class ListItemLayoutTests
 
     // Apart, the X and the Y of a pair take a row each in one item of the rows.
     [AvaloniaTest]
-    public async Task A_transforms_line_runs_to_the_second_row_of_a_pair_shown_apart()
+    public void A_transforms_line_runs_to_the_second_row_of_a_pair_shown_apart()
     {
         var move = new TranslateTransform();
         var group = new TransformGroup { Children = { move } };
@@ -296,12 +296,12 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
             TransformListItemEditor item = Item(window, move);
             PointRow pair = ((TransformEditorViewModel)item.DataContext!).Properties.Value!
                 .Properties.OfType<PointRow>().Single();
             pair.SeparateComponents();
-            await Settle();
+            FrameClock.SkipMotion(window);
 
             TextBlock[] labels = Labels(item).ToArray();
             Assert.That(labels.Select(l => l.Text), Is.EqualTo(new[] { "X", "Y" }));
@@ -313,7 +313,7 @@ public sealed class ListItemLayoutTests
             Assert.That(Top(line, window) + line.Bounds.Height, Is.EqualTo(Top(content, window) + content.Bounds.Height));
 
             pair.UnseparateComponents();
-            await Settle();
+            FrameClock.SkipMotion(window);
             Assert.That(Line(item).Bounds.Height, Is.Zero);
         }
         finally
@@ -324,7 +324,7 @@ public sealed class ListItemLayoutTests
 
     // Too narrow for the boxes of a pair beside its label, the row stacks them under it.
     [AvaloniaTest]
-    public async Task A_transforms_line_runs_beside_the_value_its_only_row_stacks_under_its_label()
+    public void A_transforms_line_runs_beside_the_value_its_only_row_stacks_under_its_label()
     {
         var move = new TranslateTransform();
         var group = new TransformGroup { Children = { move } };
@@ -334,7 +334,7 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
             TransformListItemEditor item = Item(window, move);
             TextBlock label = Labels(item).Single();
             Border box = item.GetVisualDescendants().OfType<Border>()
@@ -355,7 +355,7 @@ public sealed class ListItemLayoutTests
     }
 
     [AvaloniaTest]
-    public async Task Clicking_the_icon_of_a_transform_closes_it_to_a_row_with_its_name_and_back()
+    public void Clicking_the_icon_of_a_transform_closes_it_to_a_row_with_its_name_and_back()
     {
         var scale = new ScaleTransform();
         var group = new TransformGroup { Children = { scale } };
@@ -365,7 +365,7 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
             TransformListItemEditor item = Item(window, scale);
             var icon = (ToggleButton)item.ReorderHandle!;
             ToggleButton nameRow = item.FindControl<ToggleButton>("reorderHandle")!;
@@ -376,7 +376,7 @@ public sealed class ListItemLayoutTests
             HeadlessTestHelpers.Click(Grip(icon), ticks: 1);
             Assert.That(content.IsVisible, Is.False);
             Assert.That(nameRow.IsEffectivelyVisible, Is.True);
-            await Settle();
+            FrameClock.SkipMotion(window);
             Assert.That(item.ReorderHandle, Is.SameAs(nameRow));
             // The row with the name shows the buttons to hide and remove the transform.
             Button[] buttons = NameRowButtons(item);
@@ -391,14 +391,14 @@ public sealed class ListItemLayoutTests
             Assert.That(content.IsVisible, Is.True);
             Assert.That(content.Opacity, Is.EqualTo(1));
             Assert.That(nameRow.IsEffectivelyVisible, Is.False);
-            await Settle();
+            FrameClock.SkipMotion(window);
             Assert.That(item.ReorderHandle, Is.SameAs(icon));
             Assert.That(buttons, Has.None.Matches<Button>(b => b is { IsEffectivelyVisible: true }));
 
             HeadlessTestHelpers.Click(Grip(icon), ticks: 3);
-            await Settle();
+            FrameClock.SkipMotion(window);
             HeadlessTestHelpers.Click(buttons.Single(b => b is not ToggleButton), ticks: 3);
-            await Settle();
+            FrameClock.SkipMotion(window);
             Assert.That(group.Children, Is.Empty);
         }
         finally
@@ -408,7 +408,7 @@ public sealed class ListItemLayoutTests
     }
 
     [AvaloniaTest]
-    public async Task Space_keeps_closing_and_opening_a_transform_as_its_handle_changes()
+    public void Space_keeps_closing_and_opening_a_transform_as_its_handle_changes()
     {
         var scale = new ScaleTransform();
         var group = new TransformGroup { Children = { scale } };
@@ -418,7 +418,7 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
             TransformListItemEditor item = Item(window, scale);
             var viewModel = (TransformEditorViewModel)item.DataContext!;
             var icon = (ToggleButton)item.ReorderHandle!;
@@ -426,12 +426,12 @@ public sealed class ListItemLayoutTests
             Assert.That(icon.Focus(NavigationMethod.Tab), Is.True);
 
             PressSpace(window);
-            await Settle();
+            FrameClock.SkipMotion(window);
             Assert.That(viewModel.IsExpanded.Value, Is.False);
             Assert.That(nameRow.IsFocused, Is.True);
 
             PressSpace(window);
-            await Settle();
+            FrameClock.SkipMotion(window);
             Assert.That(viewModel.IsExpanded.Value, Is.True);
             Assert.That(icon.IsFocused, Is.True);
         }
@@ -442,7 +442,7 @@ public sealed class ListItemLayoutTests
     }
 
     [AvaloniaTest]
-    public async Task Dragging_the_icon_of_a_transform_reorders_it_and_leaves_it_open()
+    public void Dragging_the_icon_of_a_transform_reorders_it_and_leaves_it_open()
     {
         var move = new TranslateTransform();
         var scale = new ScaleTransform();
@@ -453,7 +453,7 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
             ContentPresenter from = Grip((ToggleButton)Item(window, move).ReorderHandle!);
             Point start = from.TranslatePoint(new Point(from.Bounds.Width / 2, from.Bounds.Height / 2), window)!.Value;
             // Past the middle of the next item, which has two rows.
@@ -463,7 +463,7 @@ public sealed class ListItemLayoutTests
             window.MouseMove(start + new Vector(0, 8), RawInputModifiers.LeftMouseButton);
             window.MouseMove(end, RawInputModifiers.LeftMouseButton);
             window.MouseUp(end, MouseButton.Left);
-            await Settle();
+            FrameClock.SkipMotion(window);
 
             Assert.That(group.Children, Is.EqualTo(new Transform[] { scale, move }));
             Assert.That(((TransformEditorViewModel)Item(window, move).DataContext!).IsExpanded.Value, Is.True);
@@ -475,7 +475,7 @@ public sealed class ListItemLayoutTests
     }
 
     [AvaloniaTest]
-    public async Task A_right_click_on_any_row_of_a_transform_offers_hiding_and_removing_it()
+    public void A_right_click_on_any_row_of_a_transform_offers_hiding_and_removing_it()
     {
         var move = new TranslateTransform();
         var scale = new ScaleTransform();
@@ -486,7 +486,7 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
             TransformListItemEditor item = Item(window, scale);
             var flyout = (FAMenuFlyout)item.ContextFlyout!;
             var root = (Grid)item.Content!;
@@ -498,7 +498,7 @@ public sealed class ListItemLayoutTests
             Assert.That(visible.Text, Is.EqualTo(Strings.Visible));
             Assert.That(visible.IsChecked, Is.True);
             HeadlessTestHelpers.Click(visible);
-            await Settle();
+            FrameClock.SkipMotion(window);
             Assert.That(scale.IsEnabled.Value, Is.False);
             Assert.That(flyout.IsOpen, Is.False);
             // With no button left to show it, the row itself tells that the transform is hidden.
@@ -508,7 +508,7 @@ public sealed class ListItemLayoutTests
             Assert.That(flyout.IsOpen, Is.True);
             Assert.That(visible.IsChecked, Is.False);
             HeadlessTestHelpers.Click(flyout.Items.OfType<FAMenuFlyoutItem>().Single(i => i.Text == Strings.Remove));
-            await Settle();
+            FrameClock.SkipMotion(window);
             Assert.That(group.Children.Single(), Is.SameAs(move));
         }
         finally
@@ -518,7 +518,7 @@ public sealed class ListItemLayoutTests
     }
 
     [AvaloniaTest]
-    public async Task A_transform_in_a_node_keeps_the_row_with_its_name_when_open()
+    public void A_transform_in_a_node_keeps_the_row_with_its_name_when_open()
     {
         var scale = new ScaleTransform();
         var group = new TransformGroup { Children = { scale } };
@@ -536,13 +536,13 @@ public sealed class ListItemLayoutTests
             try
             {
                 window.Show();
-                await Settle();
+                FrameClock.SkipMotion(window);
                 TransformListItemEditor item = Item(window, scale);
                 var viewModel = (TransformEditorViewModel)item.DataContext!;
                 Assert.That(viewModel.IsExpanded.Value, Is.False);
 
                 viewModel.IsExpanded.Value = true;
-                await Settle();
+                FrameClock.SkipMotion(window);
 
                 ToggleButton nameRow = item.FindControl<ToggleButton>("reorderHandle")!;
                 Assert.That(item.ReorderHandle, Is.SameAs(nameRow));
@@ -558,7 +558,7 @@ public sealed class ListItemLayoutTests
     }
 
     [AvaloniaTest]
-    public async Task A_presenter_transform_lines_up_with_the_boxes_of_the_other_rows()
+    public void A_presenter_transform_lines_up_with_the_boxes_of_the_other_rows()
     {
         var move = new TranslateTransform();
         var presenter = new TransformPresenter();
@@ -569,7 +569,7 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
 
             TransformListItemEditor item = Item(window, presenter);
             ReferenceEditor reference = item.GetVisualDescendants().OfType<ReferenceEditor>().Single();
@@ -591,7 +591,7 @@ public sealed class ListItemLayoutTests
     [AvaloniaTest]
     [TestCase(300)]
     [TestCase(420)]
-    public async Task The_boxes_of_a_transforms_number_and_vector_rows_end_at_one_edge(int width)
+    public void The_boxes_of_a_transforms_number_and_vector_rows_end_at_one_edge(int width)
     {
         var scale = new ScaleTransform();
         var group = new TransformGroup { Children = { scale } };
@@ -601,7 +601,7 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
+            FrameClock.SkipMotion(window);
             TransformListItemEditor item = Item(window, scale);
 
             Assert.That(Right(Box(item, "PART_InnerTextBox"), window), Is.EqualTo(Right(Box(item, "PART_InnerSecondTextBox"), window)),
@@ -616,7 +616,7 @@ public sealed class ListItemLayoutTests
     // Too narrow for a label and a value at their widths, a row of an effect gives the label less room: its value, an
     // enum's or a number's alike, stays in the value's column, where the values of the rows around it end.
     [AvaloniaTest]
-    public async Task An_effects_values_stay_in_their_column_in_a_narrow_panel()
+    public void An_effects_values_stay_in_their_column_in_a_narrow_panel()
     {
         var bokeh = new Bokeh();
         var group = new FilterEffectGroup { Children = { bokeh } };
@@ -626,8 +626,8 @@ public sealed class ListItemLayoutTests
         try
         {
             window.Show();
-            await Settle();
-            FilterEffectListItemEditor item = await Expand(window, bokeh);
+            FrameClock.SkipMotion(window);
+            FilterEffectListItemEditor item = Expand(window, bokeh);
 
             PropertyEditorGrid[] rows = item.GetVisualDescendants().OfType<PropertyEditorGrid>()
                 .Where(row => row.IsEffectivelyVisible).ToArray();
@@ -708,19 +708,13 @@ public sealed class ListItemLayoutTests
 
     private static double Center(Control control, Visual root) => Left(control, root) + control.Bounds.Width / 2;
 
-    private static async Task<FilterEffectListItemEditor> Expand(Window window, FilterEffect effect)
+    private static FilterEffectListItemEditor Expand(Window window, FilterEffect effect)
     {
         FilterEffectListItemEditor item = window.GetVisualDescendants().OfType<FilterEffectListItemEditor>()
             .Single(i => ((FilterEffectEditorViewModel)i.DataContext!).Value.Value == effect);
         ((FilterEffectEditorViewModel)item.DataContext!).IsExpanded.Value = true;
-        await Settle();
+        FrameClock.SkipMotion(window);
         return item;
-    }
-
-    private static async Task Settle()
-    {
-        await Task.Delay(350);
-        HeadlessTestHelpers.Render(3);
     }
 
     private static void PressSpace(Window window)

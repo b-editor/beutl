@@ -153,7 +153,10 @@ public sealed class BackgroundRemovalTimelineTests
         await TestReset.ResetShellAsync();
         using var host = new BackgroundRemovalTestHost(canPick: true);
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("background-marks");
-        Element element = await AddVideoAsync(editor, scene, host, "cat", layer: 0, seconds: 1);
+        // Six frames, as CI takes some 0.4 s to follow two subjects to one and make its matte.
+        Element element = await AddVideoAsync(editor, scene, host, "cat", layer: 0, seconds: 0.2);
+        var timeline = editor.FindToolTab<TimelineTabViewModel>()!;
+        timeline.Options.Value = timeline.Options.Value with { Scale = TimelineOptions.MaxScale };
         var removal = (BackgroundRemoval)((FilterEffectGroup)((SourceVideo)element.Objects[0]).FilterEffect.Value!).Children.Single();
         var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 800 };
         try
@@ -161,13 +164,12 @@ public sealed class BackgroundRemovalTimelineTests
             window.Show();
             var session = (BackgroundRemovalSession)editor.GetService(typeof(BackgroundRemovalSession))!;
             await WaitAsync(() => session.IsSettled && View(window, element) != null);
-            // The first frame, the one in the middle, and the first one again for another subject. The video is short, as every frame of it is
-            // followed for two subjects before the line goes.
+            // The first frame, the one in the middle, and the first one again for another subject.
             removal.Subjects.Value = BackgroundRemovalSubjects.Picked;
             removal.Picks.Value = new BackgroundRemovalPicks(
             [
                 new BackgroundRemovalPick(0, 0.3f, 0.5f, true, 0),
-                new BackgroundRemovalPick(15, 0.3f, 0.5f, true, 0),
+                new BackgroundRemovalPick(3, 0.3f, 0.5f, true, 0),
                 new BackgroundRemovalPick(0, 0.7f, 0.5f, true, 1),
             ]);
             editor.HistoryManager.Commit(CommandNames.PickSubject);
