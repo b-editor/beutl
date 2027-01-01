@@ -109,6 +109,9 @@ public sealed class SelectedRangePlaybackTests
         clock.Seek(Time(4));
         editor.Player.IsLoopEnabled.Value = true;
 
+        Assert.Throws<InvalidOperationException>(
+            () => editor.Player.ObserveLoopPlaybackPasses(_ => { }));
+
         var shown = new List<int>();
         using IDisposable subscription = clock.CurrentTime.Skip(1).Subscribe(time => shown.Add(Frame(time)));
         try
@@ -116,6 +119,29 @@ public sealed class SelectedRangePlaybackTests
             editor.Player.Play();
             await HeadlessTestHelpers.WaitUntilAsync(() => shown.Count(x => x == 2) >= 2, s_timeout, pump: false);
             Assert.That(shown, Has.All.InRange(2, 7));
+        }
+        finally
+        {
+            await editor.Player.Pause();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Observing_loop_passes_rejects_non_loop_playback()
+    {
+        EditViewModel editor = await OpenEditor(180);
+        editor.Player.IsLoopEnabled.Value = false;
+        int shown = 0;
+        using IDisposable subscription = editor.GetRequiredService<IEditorClock>().CurrentTime
+            .Skip(1).Subscribe(_ => shown++);
+
+        try
+        {
+            editor.Player.Play();
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => shown > 0, s_timeout, pump: false);
+            Assert.Throws<InvalidOperationException>(
+                () => editor.Player.ObserveLoopPlaybackPasses(_ => { }));
         }
         finally
         {
@@ -149,6 +175,8 @@ public sealed class SelectedRangePlaybackTests
             var firstPass = initialPass!.Value;
             int passLength = firstPass.Range.EndFrame - firstPass.Range.StartFrame;
             var nextRange = clear ? new PlaybackRange(0, 19) : new PlaybackRange(13, 17);
+            Assert.Throws<ArgumentNullException>(
+                () => editor.Player.ObserveLoopPlaybackPasses(null!));
             var changedPasses = new ConcurrentQueue<(PlaybackRange Range, int Position, long Sample)>();
             using IDisposable passSubscription = editor.Player.ObserveLoopPlaybackPasses(pass =>
             {

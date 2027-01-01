@@ -22,6 +22,22 @@ public sealed class LoopPlaybackAudioTests
     private const int RangeStart = 3 * SamplesPerFrame;
     private const int RangeEnd = 10 * SamplesPerFrame;
 
+    [Test]
+    public void A_pass_can_be_added_without_observers()
+    {
+        var first = new PlaybackRange(0, 1);
+        var next = new PlaybackRange(4, 6);
+        var loop = new LoopPlayback(first, new Rational(10), SampleRate, () => next);
+
+        using AudioBuffer audio = loop.ComposeAudio(MediaTime.FromSamples(SampleRate / 10, SampleRate), 1,
+            (_, _) => new AudioBuffer(SampleRate, 1, SampleRate / 10));
+
+        int position = loop.GetPosition(MediaTime.FromSamples(SampleRate / 10, SampleRate), out var pass);
+        Assert.That(audio.SampleCount, Is.EqualTo(SampleRate / 10));
+        Assert.That(position, Is.EqualTo(1));
+        Assert.That(pass.Range, Is.EqualTo(next));
+    }
+
     // Starting 9,592 samples before the range end puts the first wrap 8 samples before a buffer boundary.
     [AvaloniaTest]
     [TestCase(RangeStart)]
