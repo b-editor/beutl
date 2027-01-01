@@ -573,9 +573,6 @@
   <data name="RandomFloat32" xml:space="preserve">
     <value>Float aleatório (32 bits)</value>
   </data>
-  <data name="RandomFloat64" xml:space="preserve">
-    <value>Float aleatório (64 bits)</value>
-  </data>
   <data name="RandomInt32" xml:space="preserve">
     <value>Inteiro aleatório (32 bits)</value>
   </data>
@@ -659,6 +656,9 @@
   </data>
   <data name="Port_Minimum" xml:space="preserve">
     <value>Mínimo</value>
+  </data>
+  <data name="Port_WholeNumbers" xml:space="preserve">
+    <value>Somente números inteiros</value>
   </data>
   <data name="Port_Output" xml:space="preserve">
     <value>Saída</value>

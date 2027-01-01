@@ -28,6 +28,7 @@ public partial class RandomSingleNode : GraphNode
     }
 }
 
+// The one that the menus offer. What its value goes to takes it in a type of its own.
 public partial class RandomDoubleNode : GraphNode
 {
     public RandomDoubleNode()
@@ -35,6 +36,7 @@ public partial class RandomDoubleNode : GraphNode
         Value = AddOutput<double>("Value", NodePortDisplays.Value);
         Maximum = AddInput<double>("Maximum", NodePortDisplays.Maximum);
         Minimum = AddInput<double>("Minimum", NodePortDisplays.Minimum);
+        WholeNumbers = AddInput<bool>("WholeNumbers", NodePortDisplays.WholeNumbers);
         Maximum.Property?.SetValue(1);
     }
 
@@ -44,13 +46,23 @@ public partial class RandomDoubleNode : GraphNode
 
     public InputPort<double> Minimum { get; }
 
+    public InputPort<bool> WholeNumbers { get; }
+
     public partial class Resource
     {
         public override void Update(GraphCompositionContext context)
         {
             double value = Random.Shared.NextDouble();
-            Value = value * Maximum + (1 - value) * Minimum;
+            Value = WholeNumbers ? PickWhole(value, Minimum, Maximum) : value * Maximum + (1 - value) * Minimum;
         }
+    }
+
+    // One of the whole numbers between the two, which can both come up, for a value from 0 to below 1.
+    internal static double PickWhole(double value, double one, double other)
+    {
+        double low = Math.Ceiling(Math.Min(one, other));
+        double high = Math.Max(Math.Floor(Math.Max(one, other)), low);
+        return Math.Min(Math.Floor(low + value * (high - low + 1)), high);
     }
 }
 

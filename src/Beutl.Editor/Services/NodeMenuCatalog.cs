@@ -1,5 +1,6 @@
 ﻿using Beutl.Language;
 using Beutl.NodeGraph.Nodes;
+using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.Services;
 using static Beutl.NodeGraph.GraphNodeRegistry;
 
@@ -7,9 +8,15 @@ namespace Beutl.Editor.Services;
 
 internal static class NodeMenuCatalog
 {
+    // Graphs of earlier versions have these, in place of which there is one node for every random number.
+    private static readonly Type[] s_superseded = [typeof(RandomSingleNode), typeof(RandomInt32Node), typeof(RandomInt64Node)];
+
     public static IList<BaseRegistryItem> GetItems(LibraryService? library)
     {
+        // The registry returns a detached tree, which can be changed.
         IList<BaseRegistryItem> items = GetRegistered();
+        foreach (GroupableRegistryItem group in items.OfType<GroupableRegistryItem>()) RemoveSuperseded(group);
+
         if (items.OfType<GroupableRegistryItem>().FirstOrDefault(group => group.Id == NodesRegistrar.FilterEffectGroupId)
             is { } effects)
         {
@@ -17,6 +24,14 @@ internal static class NodeMenuCatalog
         }
 
         return items;
+    }
+
+    private static bool RemoveSuperseded(BaseRegistryItem item)
+    {
+        if (item is not GroupableRegistryItem group)
+            return item is RegistryItem node && s_superseded.Contains(node.Type);
+
+        return group.Items.RemoveAll(RemoveSuperseded) > 0 && group.Items.Count == 0;
     }
 
     private static void GroupFilterEffects(GroupableRegistryItem effects, LibraryService? library)
@@ -34,7 +49,7 @@ internal static class NodeMenuCatalog
             Id = NodesRegistrar.FilterEffectGroupId + ".Other"
         };
 
-        // The registry returns a detached tree. Move the effect wrappers out of their old positions in it.
+        // Move the effect wrappers out of their old positions in the tree.
         effects.Items.RemoveAll(MoveEffectNode);
         effects.Items.InsertRange(0, sections.Where(section => section.Items.Count > 0));
         if (other.Items.Count > 0)

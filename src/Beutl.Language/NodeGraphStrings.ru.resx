@@ -573,9 +573,6 @@
   <data name="RandomFloat32" xml:space="preserve">
     <value>Случайное вещественное (32 бита)</value>
   </data>
-  <data name="RandomFloat64" xml:space="preserve">
-    <value>Случайное вещественное (64 бита)</value>
-  </data>
   <data name="RandomInt32" xml:space="preserve">
     <value>Случайное целое (32 бита)</value>
   </data>
@@ -659,6 +656,9 @@
   </data>
   <data name="Port_Minimum" xml:space="preserve">
     <value>Минимум</value>
+  </data>
+  <data name="Port_WholeNumbers" xml:space="preserve">
+    <value>Только целые числа</value>
   </data>
   <data name="Port_Output" xml:space="preserve">
     <value>Выход</value>
