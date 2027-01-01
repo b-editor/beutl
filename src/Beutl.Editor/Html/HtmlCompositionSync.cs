@@ -162,8 +162,9 @@ internal sealed partial class HtmlCompositionSync : IDisposable
         {
             lock (_gate)
             {
-                return _placements.Values.Where(placement => placement.LastText is not null)
-                    .ToDictionary(placement => placement.Path, placement => placement.LastText!, PathComparer);
+                // Of a composition that has only copies of clips here, nothing but what they show is known.
+                return _placements.Values.Select(placement => (placement.Path, Text: placement.LastText ?? placement.ShownText))
+                    .Where(item => item.Text is not null).ToDictionary(item => item.Path, item => item.Text!, PathComparer);
             }
         }
     }

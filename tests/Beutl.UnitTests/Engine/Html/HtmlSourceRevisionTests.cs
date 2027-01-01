@@ -97,8 +97,8 @@ public sealed class HtmlSourceRevisionTests
             Assert.That(file.Revision, Is.Positive);
             Assert.That(before, Is.Negative, "No number of a file.");
             Assert.That(second.Revision, Is.EqualTo(before), "Clips of one text share its page.");
-            Assert.That((bumped, first.Revision), Is.Not.EqualTo((true, before)));
-            Assert.That(first.Revision, Is.Negative);
+            Assert.That(bumped);
+            Assert.That(first.Revision, Is.Negative.And.Not.EqualTo(before));
             Assert.That((first.IsOffline, second.Text, first.Text), Is.EqualTo((false, text, other)));
         }
     }
