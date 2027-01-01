@@ -197,6 +197,12 @@
   <data name="AddNode" xml:space="preserve">
     <value>Add Node</value>
   </data>
+  <data name="PasteNode" xml:space="preserve">
+    <value>Paste Node</value>
+  </data>
+  <data name="DuplicateNode" xml:space="preserve">
+    <value>Duplicate Node</value>
+  </data>
   <data name="RemoveNode" xml:space="preserve">
     <value>Remove Node</value>
   </data>

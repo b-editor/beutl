@@ -86,17 +86,7 @@ public partial class NodeGraphView : UserControl
 
     internal bool DeleteSelectedNodes(object? source)
     {
-        if (DataContext is not NodeGraphViewModel model) return false;
-
-        GraphNodeViewModel[] nodes = [.. model.Nodes.Where(node => node.IsSelected.Value)];
-        if (nodes.Length == 0 && source is Visual visual
-            && visual.FindAncestorOfType<GraphNodeView>(includeSelf: true) is
-            { IsHeaderFocused: true, DataContext: GraphNodeViewModel focusedNode })
-        {
-            nodes = [focusedNode];
-        }
-
-        return model.DeleteNodes(nodes);
+        return DataContext is NodeGraphViewModel model && model.DeleteNodes(FindNodes(source));
     }
 
     // The node whose header has the focus, or the one that is selected. With several selected, none is meant.
@@ -290,6 +280,7 @@ public partial class NodeGraphView : UserControl
     private void CanvasMenuOpening(object? sender, EventArgs e)
     {
         RebuildAddNodeMenu();
+        PreparePasteItem(pasteItem);
         fitAllItem.IsEnabled = CanFit(selection: false);
         fitSelectionItem.IsEnabled = CanFit(selection: true);
         fitAllItem.InputGesture = GetCommandGestureExtension.GetKeyGesture(typeof(NodeGraphTabExtension), NodeGraphTabExtension.FitAllCommandId);

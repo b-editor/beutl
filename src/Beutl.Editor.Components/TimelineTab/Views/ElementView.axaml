@@ -167,6 +167,16 @@
                         <icons:FluentIconSource Icon="Copy" />
                     </ui:FAMenuFlyoutItem.IconSource>
                 </ui:FAMenuFlyoutItem>
+                <ui:FAMenuFlyoutItem x:Name="paste"
+                                     usage:UsageTracking.Feature="Timeline.Paste"
+                                     Command="{Binding Timeline.Paste}"
+                                     InputGesture="{h:GetCommandGesture timeline.paste,
+                                                                     ExtensionType={x:Type p:TimelineTabExtension}}"
+                                     Text="{x:Static lang:Strings.Paste}">
+                    <ui:FAMenuFlyoutItem.IconSource>
+                        <icons:FluentIconSource Icon="ClipboardPaste" />
+                    </ui:FAMenuFlyoutItem.IconSource>
+                </ui:FAMenuFlyoutItem>
                 <ui:FAMenuFlyoutSubItem x:Name="pasteSettingsMenu" Text="{x:Static lang:Strings.PasteSettings}" />
                 <ui:FAMenuFlyoutItem x:Name="duplicate"
                                      usage:UsageTracking.Feature="Timeline.Duplicate"

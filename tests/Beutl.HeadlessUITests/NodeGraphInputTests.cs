@@ -5,14 +5,18 @@ using Avalonia.Controls.PanAndZoom;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
+using Beutl.Editor;
+using Beutl.Editor.Components;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.NodeGraphTab;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.NodeGraphTab.Views;
+using Beutl.Editor.Components.Services;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.NodeGraph;
@@ -185,6 +189,149 @@ public class NodeGraphInputTests
             HeadlessTestHelpers.Render(2);
         }
     }
+
+    [AvaloniaTest]
+    public async Task Copied_nodes_are_pasted_beside_the_originals_with_their_connection()
+    {
+        using GraphSession session = await GraphSession.CreateAsync(attachToScene: true);
+        HistoryManager history = ((EditViewModel)session.Model.EditorContext).HistoryManager;
+        foreach (GraphNodeViewModel node in session.Model.Nodes) node.IsSelected.Value = true;
+        Assert.That(session.Zoom.Focus(), Is.True);
+        int before = history.UndoCount;
+
+        Assert.That(session.PressKey(Key.C, CommandKey).Handled, Is.True);
+        Assert.That(history.UndoCount, Is.EqualTo(before), "Copying is no edit.");
+        await Paste(4);
+        await Paste(6);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Positions(), Is.EqualTo(new[] { (24, 24), (320, 96), (48, 48), (344, 120), (72, 72), (368, 144) }));
+            Assert.That(session.Model.AllConnections, Has.Count.EqualTo(3));
+            Assert.That(session.Model.Nodes.Select(node => node.IsSelected.Value), Is.EqualTo(new[] { false, false, false, false, true, true }));
+            Assert.That(history.UndoCount, Is.EqualTo(before + 2));
+        });
+        HeadlessCapture.SaveIfRequested(session.Window, nameof(NodeGraphInputTests), "pasted");
+
+        Assert.That(session.PressKey(Key.X, CommandKey).Handled, Is.True);
+        await HeadlessTestHelpers.WaitUntilAsync(() => session.Model.Nodes.Count == 4);
+        Assert.That(history.UndoCount, Is.EqualTo(before + 3));
+        await Paste(6);
+        Assert.That(Positions()[4..], Is.EqualTo(new[] { (72, 72), (368, 144) }), "Nothing is where they were cut.");
+
+        history.Undo();
+        history.Undo();
+        history.Undo();
+        history.Undo();
+        Assert.That((session.Model.Nodes.Count, session.Model.AllConnections.Count), Is.EqualTo((2, 1)));
+
+        async Task Paste(int expected)
+        {
+            Assert.That(session.PressKey(Key.V, CommandKey).Handled, Is.True);
+            await HeadlessTestHelpers.WaitUntilAsync(() => session.Model.Nodes.Count == expected);
+            HeadlessTestHelpers.Render(2);
+        }
+
+        (int, int)[] Positions() => [.. session.Model.Nodes.Select(node => ((int)node.Position.Value.X, (int)node.Position.Value.Y))];
+    }
+
+    [AvaloniaTest]
+    public async Task Duplicate_takes_the_focused_node_and_leaves_the_clipboard_alone()
+    {
+        using GraphSession session = await GraphSession.CreateAsync(attachToScene: true);
+        var clipboard = TopLevel.GetTopLevel(session.View)!.Clipboard!;
+        await clipboard.SetTextAsync("kept");
+        GraphNodeView view = session.Canvas.Children.OfType<GraphNodeView>().Single(item => item.DataContext == session.Model.Nodes[0]);
+        Assert.That(view.FindControl<Border>("handle")!.Focus(), Is.True);
+
+        Assert.That(session.PressKey(Key.D, CommandKey).Handled, Is.True);
+
+        var copy = (ExpressionNode)session.Model.Nodes[2].GraphNode;
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.Model.Nodes, Has.Count.EqualTo(3));
+            Assert.That(copy.Expression.Property!.GetValue(), Is.EqualTo("1"));
+            Assert.That(session.Model.AllConnections, Has.Count.EqualTo(1), "The one to the output node is not copied.");
+        });
+        Assert.That(await clipboard.TryGetTextAsync(), Is.EqualTo("kept"));
+    }
+
+    [AvaloniaTest]
+    public async Task Copied_nodes_go_into_another_graph_where_its_menu_was_opened_or_where_it_shows()
+    {
+        using GraphSession from = await GraphSession.CreateAsync(attachToScene: true);
+        var clipboard = TopLevel.GetTopLevel(from.View)!.Clipboard!;
+        Assert.That(await from.Model.CopyNodesAsync([from.Model.Nodes[0]], new AvaloniaClipboardGateway(clipboard)), Is.True);
+        string json = (await clipboard.TryGetValueAsync(BeutlDataFormats.GraphNodes))!;
+        using GraphSession session = await GraphSession.CreateAsync(attachToScene: true);
+        await TopLevel.GetTopLevel(session.View)!.Clipboard!.SetValueAsync(BeutlDataFormats.GraphNodes, json);
+
+        var point = new Point(300, 250);
+        session.Window.MouseDown(point, MouseButton.Right);
+        session.Window.MouseUp(point, MouseButton.Right);
+        var menu = (FAMenuFlyout)session.Zoom.ContextFlyout!;
+        FAMenuFlyoutItem paste = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == Strings.Paste);
+        await HeadlessTestHelpers.WaitUntilAsync(() => paste.IsEnabled);
+        HeadlessTestHelpers.Render(2);
+        HeadlessCapture.SaveIfRequested(menu.Popup.Child!, nameof(NodeGraphInputTests), "graph-menu-paste");
+        HeadlessTestHelpers.Click(paste, move: true);
+        await HeadlessTestHelpers.WaitUntilAsync(() => session.Model.Nodes.Count == 3);
+        session.AssertRenderedPoint(session.Model.Nodes[2].Position.Value, point);
+
+        // Far from where the node was copied.
+        session.Zoom.SetMatrix(Matrix.CreateTranslation(-5000, -5000), true);
+        Assert.That(session.Zoom.Focus(), Is.True);
+        session.PressKey(Key.V, CommandKey);
+        await HeadlessTestHelpers.WaitUntilAsync(() => session.Model.Nodes.Count == 4);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(session.NodesInView(), Is.EqualTo(new[] { false, false, false, true }));
+    }
+
+    [AvaloniaTest]
+    public async Task The_menu_of_a_node_acts_on_all_selected_nodes()
+    {
+        using GraphSession session = await GraphSession.CreateAsync(attachToScene: true);
+        GraphNodeView view = session.Canvas.Children.OfType<GraphNodeView>().Single(item => item.DataContext == session.Model.Nodes[0]);
+        var handle = view.FindControl<Border>("handle")!;
+        var menu = (FAMenuFlyout)handle.ContextFlyout!;
+
+        Choose(Strings.Duplicate);
+        Assert.That(session.Model.Nodes, Has.Count.EqualTo(3), "Only this one while it is not selected.");
+        session.Model.Nodes[0].IsSelected.Value = session.Model.Nodes[1].IsSelected.Value = true;
+        session.Model.Nodes[2].IsSelected.Value = false;
+        menu.ShowAt(handle);
+        HeadlessTestHelpers.Render(2);
+        HeadlessCapture.SaveIfRequested(menu.Popup.Child!, nameof(NodeGraphInputTests), "node-menu");
+        menu.Hide();
+        Choose(Strings.Delete);
+        Assert.That(session.Model.Nodes, Has.Count.EqualTo(1));
+
+        void Choose(string text)
+        {
+            menu.ShowAt(handle);
+            HeadlessTestHelpers.Render(2);
+            HeadlessTestHelpers.Click(menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Text == text), move: true);
+            HeadlessTestHelpers.Render(2);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_keys_leave_the_nodes_alone_while_a_field_of_one_has_the_focus()
+    {
+        using GraphSession session = await GraphSession.CreateAsync(attachToScene: true);
+        foreach (GraphNodeViewModel node in session.Model.Nodes) node.IsSelected.Value = true;
+        TextBox input = session.View.GetVisualDescendants().OfType<TextBox>().Single();
+        Assert.That(input.Focus(), Is.True);
+        input.SelectAll();
+
+        session.PressKey(Key.C, CommandKey);
+        Assert.That(await session.Window.Clipboard!.GetDataFormatsAsync(), Has.No.Member(BeutlDataFormats.GraphNodes));
+        session.PressKey(Key.X, CommandKey);
+        session.PressKey(Key.D, CommandKey);
+        HeadlessTestHelpers.Settle();
+        Assert.That(session.Model.Nodes, Has.Count.EqualTo(2));
+    }
+
+    private static RawInputModifiers CommandKey => OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
 
     [AvaloniaTest]
     public async Task The_menu_of_the_graph_fits_it_and_shows_the_keys()

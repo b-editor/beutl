@@ -2882,9 +2882,13 @@ main.showSettings
 main.showTutorials
 main.toggleFullScreen
 main.undo
+nodeGraph.copy
+nodeGraph.cut
 nodeGraph.delete
+nodeGraph.duplicate
 nodeGraph.fitAll
 nodeGraph.fitSelection
+nodeGraph.paste
 nodeGraph.rename
 pathEditor.bend
 pathEditor.cancel

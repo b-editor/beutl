@@ -197,6 +197,12 @@
   <data name="AddNode" xml:space="preserve">
     <value>노드 추가</value>
   </data>
+  <data name="PasteNode" xml:space="preserve">
+    <value>노드 붙여넣기</value>
+  </data>
+  <data name="DuplicateNode" xml:space="preserve">
+    <value>노드 복제</value>
+  </data>
   <data name="RemoveNode" xml:space="preserve">
     <value>노드 제거</value>
   </data>

@@ -197,6 +197,12 @@
   <data name="AddNode" xml:space="preserve">
     <value>Ajouter un nœud</value>
   </data>
+  <data name="PasteNode" xml:space="preserve">
+    <value>Coller un nœud</value>
+  </data>
+  <data name="DuplicateNode" xml:space="preserve">
+    <value>Dupliquer un nœud</value>
+  </data>
   <data name="RemoveNode" xml:space="preserve">
     <value>Supprimer un nœud</value>
   </data>

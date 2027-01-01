@@ -197,6 +197,12 @@
   <data name="AddNode" xml:space="preserve">
     <value>Thêm nút</value>
   </data>
+  <data name="PasteNode" xml:space="preserve">
+    <value>Dán nút</value>
+  </data>
+  <data name="DuplicateNode" xml:space="preserve">
+    <value>Nhân bản nút</value>
+  </data>
   <data name="RemoveNode" xml:space="preserve">
     <value>Xóa nút</value>
   </data>

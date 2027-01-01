@@ -14,7 +14,7 @@ using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.NodeGraphTab.ViewModels;
 
-public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
+public sealed partial class NodeGraphViewModel : IDisposable, IJsonSerializable
 {
     private readonly CompositeDisposable _disposables = [];
     private readonly ReactivePropertySlim<bool> _canEdit = new(true);

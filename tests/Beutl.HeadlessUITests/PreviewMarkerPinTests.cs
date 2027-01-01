@@ -7,6 +7,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
 using Beutl.Editor.Services;
@@ -145,6 +146,19 @@ public class PreviewMarkerPinTests
             Assert.That(scene.Markers, Has.Count.EqualTo(2));
             editor.ToggleMarkerAtCurrentTime();
             Assert.That(scene.Markers, Is.EqualTo(new[] { pin }));
+
+            // A right click on the pin opens the menu of the marker in place of the frame's.
+            editor.Player.IsMoveMode.Value = true;
+            Point onPin = view.markerOverlay.TranslatePoint(view.markerOverlay.GetHeadBounds(pin)!.Value.Center, window)!.Value;
+            window.MouseMove(onPin);
+            window.MouseDown(onPin, MouseButton.Right);
+            window.MouseUp(onPin, MouseButton.Right);
+            HeadlessTestHelpers.Render(3);
+            FAMenuFlyoutItem[] items = [.. window.OpenedPopups.SelectMany(open => open.Child!.GetVisualDescendants().OfType<FAMenuFlyoutItem>())];
+            Assert.That(items.Select(item => item.Text), Is.EqualTo(new[] { Strings.EditMenu, Strings.Delete }));
+            HeadlessTestHelpers.Click(items[1], move: true);
+            HeadlessTestHelpers.Render(2);
+            Assert.That(scene.Markers, Is.Empty);
         }
         finally
         {

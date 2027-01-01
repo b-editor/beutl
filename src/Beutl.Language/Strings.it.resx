@@ -872,6 +872,9 @@
   <data name="RenameMenu" xml:space="preserve">
     <value>Rinomina…</value>
   </data>
+  <data name="EditMenu" xml:space="preserve">
+    <value>Modifica…</value>
+  </data>
   <data name="FinishEditing" xml:space="preserve">
     <value>Termina modifica</value>
   </data>
