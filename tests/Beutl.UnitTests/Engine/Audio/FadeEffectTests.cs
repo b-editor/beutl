@@ -421,7 +421,7 @@ public class FadeEffectTests
         {
             Assert.That(DisplayedNames(Enum.GetValues<FadeCurve>()), Is.EqualTo(new[]
             {
-                "線形", "指数", "対数", "S字カーブ",
+                "リニア", "指数", "対数", "S字カーブ",
             }));
         }
         finally

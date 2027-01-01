@@ -6,14 +6,17 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Engine;
+using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using FluentAvalonia.UI.Controls;
 using AvaloniaPath = Avalonia.Controls.Shapes.Path;
 using GraphScope = Beutl.HeadlessUITests.GraphEditorContextMenuTests.GraphScope;
 using RectShape = Beutl.Graphics.Shapes.RectShape;
@@ -24,6 +27,51 @@ namespace Beutl.HeadlessUITests;
 public class InlineKeyFrameDragTests
 {
     public enum DragEnd { CaptureLoss, Playback, Escape, Undo }
+
+    [AvaloniaTest]
+    public async Task The_menu_of_an_inline_keyframe_changes_its_easing()
+    {
+        using GraphScope graph = await GraphScope.CreateAsync();
+        var editor = (EditViewModel)graph.Model.EditorContext;
+        Element element = graph.Model.Element!;
+        var shape = element.Objects.OfType<RectShape>().Single();
+        TimelineTabViewModel timeline = editor.FindToolTab<TimelineTabViewModel>()!;
+        timeline.AttachInline(new AnimatablePropertyAdapter<float>((AnimatableProperty<float>)shape.Width, shape), element);
+        graph.Window.Content = new TimelineTabView { DataContext = timeline };
+        graph.Window.Width = 960;
+        HeadlessTestHelpers.Render(3);
+        InlineAnimationLayer layer = graph.Window.GetVisualDescendants().OfType<InlineAnimationLayer>().Single();
+        AvaloniaPath key = layer.GetVisualDescendants().OfType<AvaloniaPath>()
+            .Single(item => item.DataContext is InlineKeyFrameViewModel { Model: var model } && model == graph.Second);
+        int undo = editor.HistoryManager.UndoCount;
+
+        FAMenuFlyout menu = OpenMenu();
+        Assert.That(menu.Items.OfType<FARadioMenuFlyoutItem>().Single(item => item.IsChecked).Text, Is.EqualTo(GraphicsStrings.LinearEasing));
+        HeadlessCapture.SaveIfRequested(graph.Window, nameof(InlineKeyFrameDragTests), "inline-key-menu");
+        Click(menu.Items.OfType<FARadioMenuFlyoutItem>().Last());
+        Assert.That(graph.Second.Easing.Value, Is.InstanceOf<CubicEaseInOut>());
+        Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undo + 1));
+
+        menu = OpenMenu();
+        Click((FAMenuFlyoutItem)menu.Items[^1]!);
+        EasingListHelper.ChooseKind(EasingListHelper.PickerOf(() => layer.EasingList), typeof(SineEaseInOut));
+        Assert.That(graph.Second.Easing.Value, Is.InstanceOf<SineEaseInOut>());
+
+        FAMenuFlyout OpenMenu()
+        {
+            var flyout = (FAMenuFlyout)key.ContextFlyout!;
+            flyout.ShowAt(key);
+            HeadlessTestHelpers.Render(2);
+            return flyout;
+        }
+
+        void Click(FAMenuFlyoutItem item)
+        {
+            item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            key.ContextFlyout!.Hide();
+            HeadlessTestHelpers.Render(3);
+        }
+    }
 
     [AvaloniaTest]
     [TestCase(DragEnd.CaptureLoss, false)]

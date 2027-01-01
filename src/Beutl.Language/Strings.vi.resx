@@ -644,8 +644,20 @@
   <data name="EasingCurve_SecondSelected" xml:space="preserve">
     <value>Điểm điều khiển thứ hai đang được chọn.</value>
   </data>
-  <data name="Hold" xml:space="preserve">
-    <value>Giữ</value>
+  <data name="Easing_Basic" xml:space="preserve">
+    <value>Cơ bản</value>
+  </data>
+  <data name="Easing_StrengthFormat" xml:space="preserve">
+    <value>Độ mạnh {0} / {1}</value>
+  </data>
+  <data name="Easing_More" xml:space="preserve">
+    <value>Easing khác…</value>
+  </data>
+  <data name="Easing_Several" xml:space="preserve">
+    <value>Nhiều easing</value>
+  </data>
+  <data name="Easing_Menu" xml:space="preserve">
+    <value>Easing…</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Đặt mọi phần tử về giá trị này</value>
@@ -685,24 +697,6 @@
   </data>
   <data name="Movement_Remove" xml:space="preserve">
     <value>Xóa hoạt ảnh</value>
-  </data>
-  <data name="Movement_Steady" xml:space="preserve">
-    <value>Tuyến tính</value>
-  </data>
-  <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Chậm dần ra</value>
-  </data>
-  <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Chậm dần vào</value>
-  </data>
-  <data name="Movement_Smooth" xml:space="preserve">
-    <value>Vào-ra</value>
-  </data>
-  <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Vượt quá</value>
-  </data>
-  <data name="Movement_Bounce" xml:space="preserve">
-    <value>Nảy</value>
   </data>
   <data name="Loop" xml:space="preserve">
     <value>Lặp</value>
@@ -4246,10 +4240,10 @@ khi bật ghi lịch sử.</value>
     <value>Easy Ease</value>
   </data>
   <data name="GraphEasyEaseIn" xml:space="preserve">
-    <value>Ease In</value>
+    <value>Easy Ease In</value>
   </data>
   <data name="GraphEasyEaseOut" xml:space="preserve">
-    <value>Ease Out</value>
+    <value>Easy Ease Out</value>
   </data>
   <data name="GraphValueGraph" xml:space="preserve">
     <value>Đồ thị giá trị</value>
@@ -4280,12 +4274,6 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Vận tốc khung hình chính</value>
-  </data>
-  <data name="GraphSpring" xml:space="preserve">
-    <value>Lò xo</value>
-  </data>
-  <data name="GraphSpringMenu" xml:space="preserve">
-    <value>Lò xo…</value>
   </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alpha</value>

@@ -1,0 +1,314 @@
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.VisualTree;
+using Beutl.Animation;
+using Beutl.Animation.Easings;
+using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.GraphEditorTab.ViewModels;
+using Beutl.Language;
+using Beutl.Testing.Headless;
+using FluentAvalonia.UI.Controls;
+using static Beutl.HeadlessUITests.EasingListHelper;
+using GraphScope = Beutl.HeadlessUITests.GraphEditorContextMenuTests.GraphScope;
+
+namespace Beutl.HeadlessUITests;
+
+// The button in the graph editor's bar and the menus that change how the selected keyframes are reached.
+[TestFixture]
+public class GraphEditorEasingTests
+{
+    [AvaloniaTest]
+    public async Task The_button_names_the_easing_of_the_selected_keyframes()
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        var third = new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(1.8) },
+            Value = { Value = 200 },
+            Easing = { Value = new BounceEaseOut() },
+        };
+        graph.Animation.KeyFrames.Add(third);
+        HeadlessTestHelpers.Render(3);
+        Button button = ListButton(graph);
+        TextBlock name = button.GetVisualDescendants().OfType<TextBlock>().Single();
+        EasingGraph curve = button.GetVisualDescendants().OfType<EasingGraph>().Single();
+        Assert.That((button.IsEffectivelyEnabled, name.Text, curve.IsVisible), Is.EqualTo((false, Strings.Easing, false)));
+
+        // A spline that goes straight is what a new keyframe has.
+        Select(graph, graph.Second);
+        Assert.That((button.IsEffectivelyEnabled, name.Text), Is.EqualTo((true, GraphicsStrings.LinearEasing)));
+
+        graph.Second.Easing.Value = new SpringEasing();
+        HeadlessTestHelpers.Render(3);
+        Assert.That((name.Text, curve.Easing), Is.EqualTo((GraphicsStrings.SpringEasing, graph.Second.Easing.Value)));
+
+        Select(graph, graph.Second, third);
+        Assert.That((button.IsEffectivelyEnabled, name.Text, curve.IsVisible), Is.EqualTo((true, Strings.Easing_Several, false)));
+
+        // Nothing leads to the first one, which stands for the way from it.
+        Select(graph, graph.First);
+        Assert.That(name.Text, Is.EqualTo(GraphicsStrings.SpringEasing));
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task The_list_gives_the_selected_keyframes_an_easing_each_in_one_step(bool fromMenu)
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        var third = new KeyFrame<float>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(1.8) },
+            Value = { Value = 200 },
+            Easing = { Value = new BounceEaseOut() },
+        };
+        graph.Animation.KeyFrames.Add(third);
+        Select(graph, graph.Second, third);
+        graph.Model.HistoryManager.Commit("test setup");
+        int undo = graph.Model.HistoryManager.UndoCount;
+
+        EasingPicker picker = Open(graph, fromMenu);
+        Assert.That((Ways(picker).SelectedIndex, ChosenKind(picker)), Is.EqualTo((-1, (string?)null)));
+        ChooseKind(picker, typeof(SplineEasing));
+        Assert.Multiple(() =>
+        {
+            Assert.That(graph.Second.Easing.Value, Is.InstanceOf<SplineEasing>());
+            Assert.That(third.Easing.Value, Is.InstanceOf<SplineEasing>().And.Not.SameAs(graph.Second.Easing.Value));
+            Assert.That(ChosenKind(picker), Is.EqualTo(GraphicsStrings.SplineEasing));
+            Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo + 1));
+        });
+
+        graph.Model.HistoryManager.Undo();
+        HeadlessTestHelpers.Render(2);
+        Assert.That(third.Easing.Value, Is.InstanceOf<BounceEaseOut>());
+        Assert.That(ChosenKind(picker), Is.Null);
+    }
+
+    [AvaloniaTest]
+    public async Task The_values_of_a_spring_show_in_the_graph_and_are_one_step()
+    {
+        using var graph = await GraphScope.CreateAsync();
+        graph.Second.Easing.Value = new SpringEasing(1f, 100f, 0f, 0f);
+        graph.Model.HistoryManager.Commit("test setup");
+        HeadlessTestHelpers.Render(3);
+        int undo = graph.Model.HistoryManager.UndoCount;
+        double height = graph.Model.MinHeight.Value;
+
+        EasingPicker picker = Open(graph, fromMenu: false);
+        HeadlessCapture.SaveIfRequested(graph.Window, nameof(GraphEditorEasingTests), "graph-easing-list");
+        NumberEditor<float> damping = picker.GetVisualDescendants().OfType<NumberEditor<float>>()
+            .Single(editor => editor.Name == "PART_SpringDampingEditor");
+        Raise(damping, 50, PropertyEditor.ValueChangedEvent);
+        Assert.That(((SpringEasing)graph.Second.Easing.Value).Damping, Is.EqualTo(50), "It shows before it is confirmed.");
+        Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo));
+
+        Raise(damping, 100, PropertyEditor.ValueChangedEvent);
+        Raise(damping, 100, PropertyEditor.ValueConfirmedEvent);
+        HeadlessTestHelpers.Render(3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(((SpringEasing)graph.Second.Easing.Value).Damping, Is.EqualTo(100));
+            Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo + 1));
+            Assert.That(graph.Model.MinHeight.Value, Is.LessThan(height), "It swings no more.");
+        });
+
+        graph.Model.HistoryManager.Undo();
+        HeadlessTestHelpers.Render(3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(((SpringEasing)graph.Second.Easing.Value).Damping, Is.Zero);
+            Assert.That(damping.Value, Is.Zero);
+            Assert.That(graph.Model.MinHeight.Value, Is.EqualTo(height).Within(0.5));
+        });
+
+        static void Raise(NumberEditor<float> editor, float value, RoutedEvent<PropertyEditorValueChangedEventArgs> routedEvent)
+        {
+            float old = editor.Value;
+            editor.Value = value;
+            editor.RaiseEvent(new PropertyEditorValueChangedEventArgs<float>(value, old, routedEvent));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Escape_takes_back_a_drag_and_leaves_the_list_open()
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        var spline = new SplineEasing(0.2f, 0.3f, 0.7f, 0.9f);
+        graph.Second.Easing.Value = spline;
+        Select(graph, graph.Second);
+        graph.Model.HistoryManager.Commit("test setup");
+        int undo = graph.Model.HistoryManager.UndoCount;
+        EasingPicker picker = Open(graph, fromMenu: false);
+        EasingCurveEditor curve = picker.GetVisualDescendants().OfType<EasingCurveEditor>().Single();
+        TopLevel window = TopLevel.GetTopLevel(curve)!;
+        Rect plot = new Rect(curve.Bounds.Size).Deflate(12);
+
+        window.MouseMove(At(0.2, 0.3));
+        window.MouseDown(At(0.2, 0.3), MouseButton.Left);
+        window.MouseMove(At(0.4, 0.5));
+        Assert.That(graph.Second.Easing.Value, Is.Not.SameAs(spline));
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        window.MouseMove(At(0.6, 0.5));
+        window.MouseUp(At(0.6, 0.5), MouseButton.Left);
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(graph.Second.Easing.Value, Is.SameAs(spline));
+            Assert.That(graph.Model.HistoryManager.UndoCount, Is.EqualTo(undo));
+            Assert.That(graph.Model.HistoryManager.IsEditing, Is.False);
+            Assert.That(graph.View.EasingList!.IsOpen, Is.True);
+        });
+
+        window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+        HeadlessTestHelpers.Settle();
+        Assert.That(graph.View.EasingList!.IsOpen, Is.False);
+
+        Point At(double x, double y)
+            => curve.TranslatePoint(new Point(plot.X + (x * plot.Width), plot.Bottom - (y * plot.Height)), window)!.Value;
+    }
+
+    [AvaloniaTest]
+    public async Task The_menu_of_a_keyframe_has_the_ways_and_keeps_the_kind()
+    {
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
+        graph.Second.Easing.Value = new SineEaseIn();
+        Select(graph, graph.Second);
+        graph.Model.HistoryManager.Commit("test setup");
+
+        FAMenuFlyout menu = OpenMenu();
+        FARadioMenuFlyoutItem[] ways = [.. menu.Items.OfType<FARadioMenuFlyoutItem>()];
+        Assert.Multiple(() =>
+        {
+            Assert.That(ways.Select(way => way.Text), Is.EqualTo(new[]
+            {
+                GraphicsStrings.LinearEasing, EasingFamilies.GetName(EasingWay.In), EasingFamilies.GetName(EasingWay.Out),
+                EasingFamilies.GetName(EasingWay.InOut),
+            }));
+            Assert.That(ways.Single(way => way.IsChecked), Is.SameAs(ways[1]));
+            Assert.That(ItemDetail.GetText((Control)menu.Items[^1]!), Is.Null);
+        });
+        HeadlessCapture.SaveIfRequested(graph.Window, nameof(GraphEditorEasingTests), "graph-key-menu");
+        Click(ways[2]);
+        Assert.That(graph.Second.Easing.Value, Is.InstanceOf<SineEaseOut>());
+
+        // One that is none of them has its name beside the item that opens the list.
+        graph.Second.Easing.Value = new HoldEasing();
+        menu = OpenMenu();
+        Assert.That(menu.Items.OfType<FARadioMenuFlyoutItem>().Count(), Is.EqualTo(4), "They come once, however often the menu opens.");
+        Assert.That(menu.Items.OfType<FARadioMenuFlyoutItem>().Any(way => way.IsChecked), Is.False);
+        var more = (FAMenuFlyoutItem)menu.Items[^1]!;
+        Assert.That((more.Text, ItemDetail.GetText(more)), Is.EqualTo((Strings.Easing_More, GraphicsStrings.HoldEasing)));
+        Click(more);
+        Assert.That(ChosenKind(PickerOf(() => graph.View.EasingList)), Is.EqualTo(GraphicsStrings.HoldEasing));
+
+        FAMenuFlyout OpenMenu()
+        {
+            var key = graph.KeyFrame(graph.Second);
+            var menu = (FAMenuFlyout)key.ContextFlyout!;
+            menu.ShowAt(key);
+            HeadlessTestHelpers.Render(2);
+            return menu;
+        }
+
+        void Click(FAMenuFlyoutItem item)
+        {
+            item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            graph.KeyFrame(graph.Second).ContextFlyout!.Hide();
+            HeadlessTestHelpers.Render(3);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Value_graph_scroll_extent_includes_spring_overshoot()
+    {
+        using var graph = await GraphScope.CreateAsync(separateHandles: true);
+        var spring = new SpringEasing(1f, 100f, 0f, 0f);
+        graph.Second.Easing.Value = spring;
+        graph.Model.RefreshVerticalRange();
+        GraphEditorViewViewModel channel = graph.Model.SelectedView.Value!;
+        double min = 0, max = 0;
+        channel.GetVerticalRange(ref min, ref max);
+        GraphEditorKeyFrameViewModel last = channel.KeyFrames.Single(x => x.Model == graph.Second);
+        double maxEased = Enumerable.Range(0, 129).Max(i => spring.Ease(i / 128f));
+        double expected = last.StartY.Value + maxEased * (last.EndY.Value - last.StartY.Value);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(maxEased, Is.GreaterThan(1.5), "The undamped spring overshoots the segment.");
+            Assert.That(max, Is.GreaterThanOrEqualTo(expected - 1e-6));
+            Assert.That(graph.Model.MinHeight.Value, Is.GreaterThan(expected + graph.Model.Padding));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Spring_range_uses_conservative_bounds_for_both_graph_modes_and_decreasing_segments()
+    {
+        using var graph = await GraphScope.CreateAsync(separateHandles: true);
+        graph.First.Value.Value = 0;
+        graph.Second.Value.Value = 1000;
+        graph.Model.ScaleY.Value = 1;
+        var spring = new SpringEasing(1f, 646809f, 0f, 0f);
+        graph.Second.Easing.Value = spring;
+        Assert.That(spring.TryGetOutputRange(out float easeMin, out float easeMax), Is.True);
+        GraphEditorViewViewModel channel = graph.Model.SelectedView.Value!;
+
+        double min = 0, max = 0;
+        channel.GetGraphRange(ref min, ref max);
+        double verticalMin = 0, verticalMax = 0;
+        channel.GetVerticalRange(ref verticalMin, ref verticalMax);
+        Assert.Multiple(() =>
+        {
+            Assert.That(max, Is.GreaterThanOrEqualTo(1000d * easeMax - 1e-6));
+            Assert.That(verticalMax, Is.GreaterThanOrEqualTo(1000d * easeMax - 1e-6));
+            Assert.That(min, Is.LessThanOrEqualTo(1000d * easeMin + 1e-6));
+            Assert.That(verticalMin, Is.LessThanOrEqualTo(1000d * easeMin + 1e-6));
+        });
+
+        graph.First.Value.Value = 1000;
+        graph.Second.Value.Value = 0;
+        HeadlessTestHelpers.Settle();
+        double decreasingMin = 0, decreasingMax = 0;
+        channel.GetGraphRange(ref decreasingMin, ref decreasingMax);
+        double verticalDecreasingMin = 0, verticalDecreasingMax = 0;
+        channel.GetVerticalRange(ref verticalDecreasingMin, ref verticalDecreasingMax);
+        Assert.Multiple(() =>
+        {
+            Assert.That(decreasingMin, Is.LessThanOrEqualTo(1000d - 1000d * easeMax + 1e-6));
+            Assert.That(verticalDecreasingMin, Is.LessThanOrEqualTo(1000d - 1000d * easeMax + 1e-6));
+            Assert.That(decreasingMax, Is.GreaterThanOrEqualTo(1000d - 1000d * easeMin - 1e-6));
+            Assert.That(verticalDecreasingMax, Is.GreaterThanOrEqualTo(1000d - 1000d * easeMin - 1e-6));
+        });
+    }
+
+    private static Button ListButton(GraphScope graph) => graph.View.FindControl<DropDownButton>("EasingButton")!;
+
+    private static void Select(GraphScope graph, params IKeyFrame[] keyFrames)
+    {
+        graph.Model.SelectedView.Value!.SetSelection(keyFrames);
+        HeadlessTestHelpers.Render(3);
+    }
+
+    private static EasingPicker Open(GraphScope graph, bool fromMenu)
+    {
+        if (fromMenu)
+        {
+            graph.BackgroundMenu.ShowAt(graph.View.FindControl<Panel>("graphPanel")!);
+            HeadlessTestHelpers.Render();
+            FAMenuFlyoutItem item = graph.BackgroundMenu.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Tag, "Easing"));
+            Assert.That(item.IsEnabled, Is.True);
+            item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            graph.BackgroundMenu.Hide();
+        }
+        else
+        {
+            Click(ListButton(graph));
+        }
+
+        return PickerOf(() => graph.View.EasingList);
+    }
+}

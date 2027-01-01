@@ -37,8 +37,8 @@ public sealed partial class EasingCurveEditor : Control
     private SplineEasing? _dragStart;
     private Point _pressPosition;
     private IPointer? _capturedPointer;
-    // The vertical range follows the curve, so it is held still while a handle is dragged
-    // or the plot would rescale under the pointer.
+    // The vertical range at the press, by which the pointer is read while a handle is dragged. What is shown only grows
+    // meanwhile, so that the handle stays in sight when the pointer goes on outside the plot.
     private ValueRange? _frozenRange;
     private Easing? _observedEasing;
     private bool _isAttached;
@@ -382,7 +382,8 @@ public sealed partial class EasingCurveEditor : Control
         Edited?.Invoke(this, new EasingCurveEditedEventArgs(start, unchanged ? start : end));
     }
 
-    private void CancelDrag()
+    // Leaves the curve where it is and tells nothing of it, for an owner that has ended the edit itself.
+    internal void CancelDrag()
     {
         if (!IsDragging) return;
 
@@ -449,10 +450,8 @@ public sealed partial class EasingCurveEditor : Control
     // and would leave much of the plot empty.
     private ValueRange GetRange(Easing? easing)
     {
-        if (_frozenRange is { } frozen) return frozen;
-
-        double minimum = 0;
-        double maximum = 1;
+        double minimum = _frozenRange?.Minimum ?? 0;
+        double maximum = _frozenRange?.Maximum ?? 1;
         if (easing != null)
         {
             for (int i = 0; i <= SampleCount; i++)

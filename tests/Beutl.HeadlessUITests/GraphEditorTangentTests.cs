@@ -3,12 +3,14 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.GraphEditorTab.Views;
 using Beutl.Testing.Headless;
+using FluentAvalonia.UI.Controls;
 using AvaloniaPath = Avalonia.Controls.Shapes.Path;
 using GraphScope = Beutl.HeadlessUITests.GraphEditorContextMenuTests.GraphScope;
 
@@ -28,7 +30,7 @@ public class GraphEditorTangentTests
         var midpointValues = new Dictionary<string, float>();
         foreach (string mode in new[] { "Ease", "EaseIn", "EaseOut" })
         {
-            ChoosePreset(graph, "Linear", false);
+            graph.Second.Easing.Value = new LinearEasing();
             ChoosePreset(graph, mode, false);
             midpointValues[mode] = graph.Second.Easing.Value.Ease(0.5f);
             graph.View.Focus();
@@ -286,19 +288,6 @@ public class GraphEditorTangentTests
     }
 
     [AvaloniaTest]
-    public async Task Linear_preset_resets_custom_tangent_influence_and_time_mapping()
-    {
-        using var graph = await GraphScope.CreateAsync(separateHandles: true);
-        graph.Second.Easing.Value = new SplineEasing(0.05f, -0.3f, 0.4f, 1.7f);
-        ChoosePreset(graph, "Linear", false);
-        var spline = (SplineEasing)graph.Second.Easing.Value;
-        Assert.That(spline.X1, Is.EqualTo(1f / 3));
-        Assert.That(spline.X2, Is.EqualTo(2f / 3));
-        for (int i = 0; i <= 20; i++)
-            Assert.That(spline.Ease(i / 20f), Is.EqualTo(i / 20f).Within(0.001));
-    }
-
-    [AvaloniaTest]
     [TestCase(false, false)]
     [TestCase(false, true)]
     [TestCase(true, false)]
@@ -364,7 +353,7 @@ public class GraphEditorTangentTests
         using var graph = await GraphScope.CreateAsync(separateHandles: true);
         graph.Model.IsSpeedGraph.Value = speed;
         HeadlessTestHelpers.Render(3);
-        foreach (string mode in new[] { "Ease", "EaseIn", "EaseOut", "Linear", "EaseOut", "EaseIn", "Ease" })
+        foreach (string mode in new[] { "Ease", "EaseIn", "EaseOut", "EaseIn", "Ease" })
         {
             float before = graph.Second.Easing.Value.Ease(0.25f);
             int undo = graph.Model.HistoryManager.UndoCount;
@@ -411,7 +400,7 @@ public class GraphEditorTangentTests
 
     private static void ChoosePreset(GraphScope graph, string mode, bool keyboard)
     {
-        if (keyboard && mode != "Linear")
+        if (keyboard)
         {
             graph.View.Focus();
             var modifiers = mode == "EaseIn" ? RawInputModifiers.Shift : mode == "EaseOut" ? GraphScope.ShortcutModifier : RawInputModifiers.None;
@@ -420,12 +409,8 @@ public class GraphEditorTangentTests
         }
         else
         {
-            var button = graph.View.GetVisualDescendants().OfType<Button>().Single(x => Equals(x.Tag, mode));
-            var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), graph.Window)!.Value;
-            graph.HitTest(point);
-            graph.Window.MouseMove(point);
-            graph.Window.MouseDown(point, MouseButton.Left);
-            graph.Window.MouseUp(point, MouseButton.Left);
+            graph.BackgroundMenu.Items.OfType<FAMenuFlyoutItem>().Single(x => Equals(x.Tag, mode))
+                .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
         }
         HeadlessTestHelpers.Render(3);
     }

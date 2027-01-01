@@ -127,6 +127,8 @@
                                         <icons:FluentIconSource Icon="Delete" />
                                     </ui:FAMenuFlyoutItem.IconSource>
                                 </ui:FAMenuFlyoutItem>
+                                <!--  The easings follow when the menu opens.  -->
+                                <ui:FAMenuFlyoutSeparator />
                             </ui:FAMenuFlyout>
                         </Path.ContextFlyout>
                     </Path>

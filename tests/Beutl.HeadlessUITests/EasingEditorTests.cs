@@ -21,6 +21,7 @@ using Beutl.Language;
 using Beutl.PropertyAdapters;
 using Beutl.Services;
 using Beutl.Testing.Headless;
+using static Beutl.HeadlessUITests.EasingListHelper;
 using static Beutl.HeadlessUITests.PropertyEditorTestHost;
 
 namespace Beutl.HeadlessUITests;
@@ -183,21 +184,21 @@ public sealed class EasingEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            ComboBox comboBox = scope.Editor.GetVisualDescendants().OfType<ComboBox>().Single();
+            EasingPicker picker = Open(scope.Editor);
             EasingItem first = scope.Editor.Items!.Single(item => item.DisplayName == "First configured spline");
             EasingItem second = scope.Editor.Items!.Single(item => item.DisplayName == "Second configured spline");
 
-            comboBox.SelectedItem = first;
+            Click(Kinds(picker).Single(kind => kind.Tag == first));
             HeadlessTestHelpers.Render();
             Easing? firstValue = holder.Curve.Value;
-            comboBox.SelectedItem = second;
+            Click(Kinds(picker).Single(kind => kind.Tag == second));
             HeadlessTestHelpers.Render();
 
             Assert.Multiple(() =>
             {
                 Assert.That(firstValue, Is.TypeOf<SplineEasing>());
                 Assert.That(holder.Curve.Value, Is.Not.SameAs(firstValue));
-                Assert.That(comboBox.SelectedItem, Is.SameAs(second));
+                Assert.That(ChosenKind(picker), Is.EqualTo(second.DisplayName));
             });
         }
         finally
@@ -217,26 +218,22 @@ public sealed class EasingEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            ComboBox comboBox = scope.Editor.GetVisualDescendants().OfType<ComboBox>().Single();
             EasingItem circular = scope.Editor.Items!.Single(item => item.Type == typeof(CircularEaseInOut));
-
             Assert.Multiple(() =>
             {
                 Assert.That(circular.DisplayName, Is.EqualTo(GraphicsStrings.CircularEaseInOut));
                 Assert.That(circular.DisplayName, Is.Not.EqualTo(nameof(CircularEaseInOut)));
                 Assert.That(circular.DisplayName, Does.Contain("·"));
-                Assert.That(((EasingItem)comboBox.SelectedItem!).DisplayName, Is.EqualTo(circular.DisplayName));
+                Assert.That(PickerButton(scope.Editor).GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                    Does.Contain(circular.DisplayName));
             });
 
-            comboBox.IsDropDownOpen = true;
-            HeadlessTestHelpers.Render(3);
-            string[] rendered = [.. comboBox.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? "")];
+            EasingPicker picker = Open(scope.Editor);
             Assert.Multiple(() =>
             {
-                Assert.That(rendered, Does.Contain(GraphicsStrings.CircularEaseInOut),
-                    "The ComboBox renders the readable display name.");
-                Assert.That(rendered, Does.Not.Contain(nameof(CircularEaseInOut)),
-                    "The ComboBox does not fall back to the class name.");
+                Assert.That(ChosenKind(picker), Is.EqualTo(circular.DisplayName));
+                Assert.That(picker.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text),
+                    Does.Contain(EasingFamilies.GetFamily(circular.DisplayName)).And.Not.Contain(nameof(CircularEaseInOut)));
             });
             HeadlessCapture.SaveIfRequested(window, nameof(EasingEditorTests), "localized-preset-names");
         }
@@ -258,17 +255,16 @@ public sealed class EasingEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            ComboBox comboBox = editor.GetVisualDescendants().OfType<ComboBox>().Single();
-            Assert.That(SelectedType(comboBox), Is.EqualTo(typeof(LinearEasing)));
-            EasingItem back = editor.Items!.Single(item => item.Type == typeof(BackEaseOut));
+            EasingPicker picker = Open(editor);
+            Assert.That(editor.ShownItem!.Type, Is.EqualTo(typeof(LinearEasing)));
+            EasingItem cubic = editor.Items!.Single(item => item.Type == typeof(CubicEaseOut));
 
-            comboBox.SelectedItem = back;
-            HeadlessTestHelpers.Settle();
+            ChooseWay(picker, EasingWay.Out);
 
             Assert.Multiple(() =>
             {
-                Assert.That(holder.Curve.Value, Is.TypeOf<BackEaseOut>());
-                Assert.That(holder.Curve.Value, Is.Not.SameAs(back.Preview),
+                Assert.That(holder.Curve.Value, Is.TypeOf<CubicEaseOut>());
+                Assert.That(holder.Curve.Value, Is.Not.SameAs(cubic.Preview),
                     "The item preview must not be shared with the property.");
                 Assert.That(scope.History.UndoCount, Is.EqualTo(1));
             });
@@ -278,14 +274,16 @@ public sealed class EasingEditorTests
             Assert.Multiple(() =>
             {
                 Assert.That(holder.Curve.Value, Is.SameAs(original));
-                Assert.That(SelectedType(comboBox), Is.EqualTo(typeof(LinearEasing)));
+                Assert.That(editor.ShownItem!.Type, Is.EqualTo(typeof(LinearEasing)));
+                Assert.That(Ways(picker).SelectedIndex, Is.Zero);
                 Assert.That(scope.History.UndoCount, Is.EqualTo(0), "Following an undo must not record an edit.");
                 Assert.That(scope.History.RedoCount, Is.EqualTo(1));
             });
 
             Assert.That(scope.History.Redo(), Is.True);
             HeadlessTestHelpers.Settle();
-            Assert.That(SelectedType(comboBox), Is.EqualTo(typeof(BackEaseOut)));
+            Assert.That(editor.ShownItem!.Type, Is.EqualTo(typeof(CubicEaseOut)));
+            Assert.That(ChosenKind(picker), Is.EqualTo(cubic.DisplayName));
         }
         finally
         {
@@ -578,7 +576,6 @@ public sealed class EasingEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(2);
-            ComboBox comboBox = editor.GetVisualDescendants().OfType<ComboBox>().Single();
             NumberEditor<float> massEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
                 .Single(candidate => candidate.Name == "PART_SpringMassEditor");
             NumberEditor<float> stiffnessEditor = editor.GetVisualDescendants().OfType<NumberEditor<float>>()
@@ -596,13 +593,13 @@ public sealed class EasingEditorTests
             window.KeyTextInput("x");
             HeadlessTestHelpers.Settle();
             // The invalid text leaves the preview pending without a confirmation.
-            comboBox.Focus();
+            PickerButton(editor).Focus();
             HeadlessTestHelpers.Settle();
 
-            comboBox.SelectedItem = editor.Items!.Single(item => item.Type == typeof(LinearEasing));
-            HeadlessTestHelpers.Settle();
-            comboBox.SelectedItem = editor.Items!.Single(item => item.Type == typeof(SpringEasing));
-            HeadlessTestHelpers.Settle();
+            EasingPicker picker = Open(editor);
+            ChooseKind(picker, typeof(LinearEasing));
+            ChooseKind(picker, typeof(SpringEasing));
+            Close(editor);
             Assert.Multiple(() =>
             {
                 Assert.That(holder.Curve.Value, Is.TypeOf<SpringEasing>());
@@ -725,8 +722,50 @@ public sealed class EasingEditorTests
         }
     }
 
+    // The handle cannot be let go of in a place where it is out of reach.
     [AvaloniaTest]
-    public void Curve_editor_holds_its_vertical_range_while_a_handle_leaves_the_unit_square()
+    [TestCase(1.9)]
+    [TestCase(-0.9)]
+    public void A_handle_stays_in_sight_while_it_is_dragged_out_of_the_plot(double y)
+    {
+        var curve = new EasingCurveEditor
+        {
+            Easing = new SplineEasing(0.25f, 0.1f, 0.25f, 1f),
+            Background = Brushes.Black,
+            GridBrush = Brushes.Black,
+            CurveBrush = Brushes.Black,
+            HandleBrush = Brushes.Magenta,
+        };
+        curve.Editing += (_, e) => curve.Easing = e.NewValue;
+        var window = new Window { Content = curve, Width = 300, Height = 200 };
+        try
+        {
+            window.Show();
+            Point start = ToWindow(window, curve, 0.25, 0.1);
+            TimelineTestHost.WaitForHitTest(window, curve, start);
+            HeadlessTestHelpers.Render(2);
+            int pixels = HandlePixels(window);
+
+            window.MouseMove(start);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(ToWindow(window, curve, 0.6, y));
+            HeadlessTestHelpers.Render(2);
+
+            Assert.That(curve.IsDragging, Is.True);
+            var dragged = (SplineEasing)curve.Easing!;
+            Assert.That((double)dragged.X1, Is.EqualTo(0.6).Within(0.01));
+            Assert.That((double)dragged.Y1, Is.EqualTo(y).Within(0.01));
+            Assert.That(HandlePixels(window), Is.GreaterThan(pixels * 0.9));
+            window.MouseUp(start, MouseButton.Left);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public void Curve_editor_reads_the_pointer_by_the_range_that_a_drag_began_with()
     {
         var spline = new SplineEasing(0.25f, 0.1f, 0.25f, 1f);
         var curve = new EasingCurveEditor { Easing = spline };
@@ -919,16 +958,18 @@ public sealed class EasingEditorTests
         {
             window.Show();
             HeadlessTestHelpers.Render(3);
-            ComboBox comboBox = editor.GetVisualDescendants().OfType<ComboBox>().Single();
-
-            comboBox.SelectedItem = editor.Items!.Single(item => item.Type == typeof(ElasticEaseOut));
-            HeadlessTestHelpers.Settle();
+            EasingPicker picker = Open(editor);
+            ChooseWay(picker, EasingWay.Out);
+            Assert.That(holder.Bounded.Value, Is.InstanceOf<CubicEaseOut>());
+            // The property goes back to its default instead.
+            ChooseKind(picker, typeof(ElasticEaseOut));
 
             Assert.Multiple(() =>
             {
                 Assert.That(holder.Bounded.Value, Is.SameAs(original));
                 Assert.That(editor.Value, Is.SameAs(original));
-                Assert.That(SelectedType(comboBox), Is.EqualTo(typeof(SplineEasing)));
+                Assert.That(picker.Value, Is.SameAs(original));
+                Assert.That(ChosenKind(picker), Is.EqualTo(GraphicsStrings.SplineEasing));
             });
         }
         finally
@@ -1158,7 +1199,7 @@ public sealed class EasingEditorTests
             HeadlessTestHelpers.Render();
 
             EasingCurveEditor curve = scope.Editor.GetVisualDescendants().OfType<EasingCurveEditor>().Single();
-            ComboBox box = scope.Editor.GetVisualDescendants().OfType<ComboBox>().Single();
+            Button box = PickerButton(scope.Editor);
             double Left(Control control) => control.TranslatePoint(default, scope.Window)!.Value.X;
             Assert.Multiple(() =>
             {
@@ -1515,8 +1556,6 @@ public sealed class EasingEditorTests
         }
         return count;
     }
-
-    private static Type? SelectedType(ComboBox comboBox) => (comboBox.SelectedItem as EasingItem)?.Type;
 
     private static void Drag(Window window, Point from, Point to)
     {

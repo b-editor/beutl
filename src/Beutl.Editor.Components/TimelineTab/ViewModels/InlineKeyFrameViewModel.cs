@@ -60,6 +60,8 @@ public sealed class InlineKeyFrameViewModel : IDisposable
     // belongs to, or 0 on the global clock.
     internal MediaTime TimeOrigin => AnimationOperations.GetTimeOrigin(Animation);
 
+    internal KeyFrameEasings Easings => new([Model], Timeline.EditorContext, () => Parent.IsEditable);
+
     public AsyncReactiveCommand CopyCommand { get; }
 
     public AsyncReactiveCommand PasteCommand { get; }

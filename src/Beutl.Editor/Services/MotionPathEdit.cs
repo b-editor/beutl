@@ -74,12 +74,6 @@ internal sealed class MotionPathEdit
         if (_pressed.Y is null && _path.Y.CanEdit) _y.Apply(new() { [_pressed] = 0 });
     }
 
-    public void SetEasing(Func<Easing> create)
-    {
-        if (_path.X.CanEdit) _pressed.X?.Easing.Value = create();
-        if (_path.Y.CanEdit) _pressed.Y?.Easing.Value = create();
-    }
-
     public void Remove()
     {
         _x.Remove(_pressed);

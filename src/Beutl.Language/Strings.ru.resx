@@ -644,8 +644,20 @@
   <data name="EasingCurve_SecondSelected" xml:space="preserve">
     <value>Выбрана вторая контрольная точка.</value>
   </data>
-  <data name="Hold" xml:space="preserve">
-    <value>Удержание</value>
+  <data name="Easing_Basic" xml:space="preserve">
+    <value>Базовые</value>
+  </data>
+  <data name="Easing_StrengthFormat" xml:space="preserve">
+    <value>Сила {0} из {1}</value>
+  </data>
+  <data name="Easing_More" xml:space="preserve">
+    <value>Другие плавности…</value>
+  </data>
+  <data name="Easing_Several" xml:space="preserve">
+    <value>Разные плавности</value>
+  </data>
+  <data name="Easing_Menu" xml:space="preserve">
+    <value>Плавность…</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Задать это значение всем элементам</value>
@@ -685,24 +697,6 @@
   </data>
   <data name="Movement_Remove" xml:space="preserve">
     <value>Удалить всё</value>
-  </data>
-  <data name="Movement_Steady" xml:space="preserve">
-    <value>Линейно</value>
-  </data>
-  <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Замедление</value>
-  </data>
-  <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Ускорение</value>
-  </data>
-  <data name="Movement_Smooth" xml:space="preserve">
-    <value>Плавно</value>
-  </data>
-  <data name="Movement_Overshoot" xml:space="preserve">
-    <value>С перелётом</value>
-  </data>
-  <data name="Movement_Bounce" xml:space="preserve">
-    <value>Отскок</value>
   </data>
   <data name="Loop" xml:space="preserve">
     <value>Цикл</value>
@@ -4246,10 +4240,10 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Плавное ускорение и замедление</value>
   </data>
   <data name="GraphEasyEaseIn" xml:space="preserve">
-    <value>Плавное ускорение</value>
+    <value>Плавный подход</value>
   </data>
   <data name="GraphEasyEaseOut" xml:space="preserve">
-    <value>Плавное замедление</value>
+    <value>Плавный уход</value>
   </data>
   <data name="GraphValueGraph" xml:space="preserve">
     <value>График значений</value>
@@ -4280,12 +4274,6 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Скорость ключевого кадра</value>
-  </data>
-  <data name="GraphSpring" xml:space="preserve">
-    <value>Пружина</value>
-  </data>
-  <data name="GraphSpringMenu" xml:space="preserve">
-    <value>Пружина…</value>
   </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Альфа</value>

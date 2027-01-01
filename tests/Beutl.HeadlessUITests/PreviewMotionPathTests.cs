@@ -9,6 +9,7 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Collections;
 using Beutl.Controls;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
@@ -899,9 +900,21 @@ public sealed class PreviewMotionPathTests
         host.History.Commit("test setup");
         FAMenuFlyout menu = OpenMenu(host, At(host, 1));
         Assert.That(menu.Items.OfType<FARadioMenuFlyoutItem>().Single(item => item.IsChecked).Text, Is.EqualTo(GraphicsStrings.LinearEasing));
+        Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().All(item => item.IsEnabled), Is.True);
         await host.CaptureAsync("motion-path-menu");
         await ChooseAsync(host, menu, menu.Items.OfType<FARadioMenuFlyoutItem>().ElementAt(2).Text);
         Assert.That(translate.Y.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value, Is.InstanceOf<CubicEaseOut>());
+
+        // The rest of them are in the list that the properties have, too.
+        await ChooseAsync(host, OpenMenu(host, At(host, 1)), Strings.Easing_More);
+        EasingPicker picker = EasingListHelper.PickerOf(() => host.View.EasingList);
+        Assert.That(EasingListHelper.ChosenKind(picker), Is.EqualTo(GraphicsStrings.CubicEaseOut));
+        await host.CaptureAsync("motion-path-easings");
+        EasingListHelper.ChooseKind(picker, typeof(BackEaseOut));
+        Assert.That(translate.Y.GetKeyFrameAnimation()!.KeyFrames[1].Easing.Value, Is.InstanceOf<BackEaseOut>());
+        host.View.EasingList!.Hide();
+        host.History.Undo();
+        await host.RenderAsync();
 
         Point place = At(host, 1);
         await ChooseAsync(host, OpenMenu(host, place), string.Format(Strings.MotionPath_AddKeyFrame, "X"));

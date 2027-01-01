@@ -83,7 +83,7 @@
                           VerticalAlignment="Center"
                           Fill="{DynamicResource AnimatedBrush}">
                         <Path.ContextFlyout>
-                            <ui:FAMenuFlyout>
+                            <ui:FAMenuFlyout Opening="KeyFrameMenuOpening">
                                 <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="Timeline.CopyCommand"
                                                      Command="{Binding CopyCommand}"
                                                      Text="{x:Static lang:Strings.Copy}">
@@ -105,6 +105,8 @@
                                         <icons:FluentIconSource Icon="Delete" />
                                     </ui:FAMenuFlyoutItem.IconSource>
                                 </ui:FAMenuFlyoutItem>
+                                <!--  The easings follow when the menu opens.  -->
+                                <ui:FAMenuFlyoutSeparator />
                             </ui:FAMenuFlyout>
                         </Path.ContextFlyout>
                         <Path.Data>

@@ -644,8 +644,20 @@
   <data name="EasingCurve_SecondSelected" xml:space="preserve">
     <value>The second control point is selected.</value>
   </data>
-  <data name="Hold" xml:space="preserve">
-    <value>Hold</value>
+  <data name="Easing_Basic" xml:space="preserve">
+    <value>Basic</value>
+  </data>
+  <data name="Easing_StrengthFormat" xml:space="preserve">
+    <value>Strength {0} of {1}</value>
+  </data>
+  <data name="Easing_More" xml:space="preserve">
+    <value>More easings…</value>
+  </data>
+  <data name="Easing_Several" xml:space="preserve">
+    <value>Several easings</value>
+  </data>
+  <data name="Easing_Menu" xml:space="preserve">
+    <value>Easing…</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Set All Elements to This Value</value>
@@ -685,24 +697,6 @@
   </data>
   <data name="Movement_Remove" xml:space="preserve">
     <value>Remove animation</value>
-  </data>
-  <data name="Movement_Steady" xml:space="preserve">
-    <value>Linear</value>
-  </data>
-  <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Ease out</value>
-  </data>
-  <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Ease in</value>
-  </data>
-  <data name="Movement_Smooth" xml:space="preserve">
-    <value>Ease in-out</value>
-  </data>
-  <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Overshoot</value>
-  </data>
-  <data name="Movement_Bounce" xml:space="preserve">
-    <value>Bounce</value>
   </data>
   <data name="Loop" xml:space="preserve">
     <value>Loop</value>
@@ -4247,10 +4241,10 @@ when history recording is enabled.</value>
     <value>Easy Ease</value>
   </data>
   <data name="GraphEasyEaseIn" xml:space="preserve">
-    <value>Ease In</value>
+    <value>Easy Ease In</value>
   </data>
   <data name="GraphEasyEaseOut" xml:space="preserve">
-    <value>Ease Out</value>
+    <value>Easy Ease Out</value>
   </data>
   <data name="GraphValueGraph" xml:space="preserve">
     <value>Value Graph</value>
@@ -4281,12 +4275,6 @@ when history recording is enabled.</value>
   </data>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Keyframe velocity</value>
-  </data>
-  <data name="GraphSpring" xml:space="preserve">
-    <value>Spring</value>
-  </data>
-  <data name="GraphSpringMenu" xml:space="preserve">
-    <value>Spring…</value>
   </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alpha</value>

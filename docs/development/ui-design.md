@@ -119,7 +119,7 @@ Each theme has a value for every token: `ColorTokens.axaml` holds those of the l
 | `OnAccentBrush` | Text on the accent color | White, or black on a light accent color | The same |
 | `SuccessBrush`, `WarningBrush`, `ErrorBrush` | What succeeded, what needs care, and what failed or destroys something | #46C47F, #F5D04E, #FA6068 | #1B7F46, #8A6400, #C62F3B |
 | `SuccessBackgroundBrush`, `WarningBackgroundBrush`, `ErrorBackgroundBrush` | Behind a notice of that kind | #122B1C, #2D2910, #331719 | #E4F5EA, #FDF4D3, #FDE8EA |
-| `AnimatedBrush` | A keyframe, and a value that changes over time | #F2A93B | #C76A12 |
+| `AnimatedBrush` | A keyframe, and a value that changes over time. Not the curve of a choice, as in a list of easings, which is `TextPrimaryBrush` | #F2A93B | #C76A12 |
 | `ToolRazorBrush`, `ToolSlipBrush`, `ToolRollBrush`, `ToolSlideBrush` | The tools of the timeline | #FF7A59, #2BC4B6, #C58BFF, #5B9BFF | #C8431F, #0E7C73, #7C3AED, #2563EB |
 | `AgentBrush` | What a turn of an agent changed, while it is played | #B49CFF | #7350D6 |
 
@@ -157,7 +157,8 @@ Each theme has a value for every token: `ColorTokens.axaml` holds those of the l
 | The frame of a `Popup` | `Border` with the theme `PopupBorder` |
 | A field in a popup that is made in code | `PopupFields` |
 | A button with words among fields | `Button` with the theme `PropertyActionButton` |
-| An easing | `EasingEditor` with `EditorStyle="Field"`, which has the curve below the field |
+| An easing | `EasingEditor` with `EditorStyle="Field"`, which has the curve below the field. Its button opens the list of easings (`EasingPicker`) |
+| The easing of a keyframe | `KeyFrameEasings`, which has the items for its menu and opens the same list |
 | Where something is, how large, and how far it is turned | `PlacementSection`, which every property that holds a `Transform` has in place of a list of transforms |
 | A row of the settings | `OptionsDisplayItem` in an `OptionsGroupPanel`, and its texts in `SettingsSearchIndex`, by which the search of the settings finds it |
 | An icon button in the bar of a tab | `Button` with `ToolTabBarIconButtonTheme`, and its name as the tooltip |

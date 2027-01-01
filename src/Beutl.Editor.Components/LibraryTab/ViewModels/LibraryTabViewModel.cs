@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Avalonia.Threading;
 using Beutl.Animation.Easings;
 using Beutl.Configuration;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.LibraryThumbnails;
 using Beutl.Editor.Services;
@@ -254,7 +255,7 @@ public sealed partial class LibraryTabViewModel : IDisposable, IToolContext
                 LibraryEntryViewModel[] easings =
                 [
                     .. EasingItems.CreateLibraryItems(_libraryService)
-                        .OrderBy(pair => (uint)Array.IndexOf(LibraryEasingNames.Basic, pair.Type))
+                        .OrderBy(pair => (uint)Array.IndexOf(EasingFamilies.Basic, pair.Type))
                         .Select(pair => Reuse(pair.Item, pair.Type, () => new LibraryEntryViewModel(
                             kind.Kind, LibraryItemViewModel.CreateFromLibraryItem(pair.Item, kind.Title),
                             KnownLibraryItemFormats.Easing, pair.Type, null, pair.Preview))),

@@ -27,8 +27,7 @@ public sealed partial class GraphEditorViewModel : IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
     private readonly ReactivePropertySlim<bool> _canEdit = new(true);
-    private readonly ReactivePropertySlim<bool> _canEditSpringSelection = new();
-    private readonly EventHandler _springSelectionRefresh;
+    private readonly EventHandler _selectionChanged;
     private readonly IEditorClock _editorClock;
     private readonly EngineObject? _animationOwner;
     private readonly ILogger _logger = Log.CreateLogger<GraphEditorViewModel>();
@@ -45,7 +44,7 @@ public sealed partial class GraphEditorViewModel : IDisposable
     internal GraphEditorViewModel(IEditorContext editorContext, IKeyFrameAnimation animation, Element? element,
         EngineObject? animationOwner)
     {
-        _springSelectionRefresh = (_, _) => RefreshCanEditSpringSelection();
+        _selectionChanged = (_, _) => RefreshEasingTargets();
         _logger.LogInformation("Initializing GraphEditorViewModel");
         EditorContext = editorContext;
         Element = element;
@@ -126,15 +125,10 @@ public sealed partial class GraphEditorViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
         CanReverseSelection = selectionCount.CombineLatest(_canEdit, (count, editable) => count >= 2 && editable)
             .ToReadOnlyReactivePropertySlim().DisposeWith(_disposables);
-        _canEditSpringSelection.DisposeWith(_disposables);
-        _canEdit.Subscribe(_ => RefreshCanEditSpringSelection()).DisposeWith(_disposables);
-        selectionCount.Subscribe(_ => RefreshCanEditSpringSelection()).DisposeWith(_disposables);
+        EasingTargets.DisposeWith(_disposables);
+        SelectedView.Subscribe(_ => RefreshEasingTargets()).DisposeWith(_disposables);
         foreach (GraphEditorViewViewModel item in Views)
-        {
-            item.SelectionChanged += _springSelectionRefresh;
-            item.VerticalRangeChanged += _springSelectionRefresh;
-        }
-        RefreshCanEditSpringSelection();
+            item.SelectionChanged += _selectionChanged;
 
         CalculateMaxHeight();
 
@@ -205,17 +199,12 @@ public sealed partial class GraphEditorViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<bool> CanReverseSelection { get; }
 
-    // True when the selection holds a spring easing that may be edited here, without leaving the graph.
-    public IReadOnlyReactiveProperty<bool> CanEditSpringSelection => _canEditSpringSelection;
+    // The keyframes whose easings the button and the menus change. It tells of them again when an easing may have changed.
+    internal ReactivePropertySlim<IKeyFrame[]> EasingTargets { get; } = new([], ReactivePropertyMode.RaiseLatestValueOnSubscribe);
 
-    private void RefreshCanEditSpringSelection()
+    private void RefreshEasingTargets()
     {
-        if (_disposed) return;
-        bool hasSpring = SelectedView.Value is { } view
-            && view.KeyFrames.Any(x => x.IsSelected.Value && x.Model.Easing.Value is SpringEasing);
-        bool value = hasSpring && _canEdit.Value;
-        if (_canEditSpringSelection.Value != value)
-            _canEditSpringSelection.Value = value;
+        if (!_disposed) EasingTargets.Value = FindEasingTargets();
     }
 
     public IKeyFrameAnimation Animation { get; }
@@ -320,7 +309,9 @@ public sealed partial class GraphEditorViewModel : IDisposable
         Dispatcher.UIThread.Post(() =>
         {
             _rangeUpdatePending = false;
-            if (!_disposed) CalculateMaxHeight();
+            if (_disposed) return;
+            CalculateMaxHeight();
+            RefreshEasingTargets();
         });
     }
 
@@ -391,6 +382,9 @@ public sealed partial class GraphEditorViewModel : IDisposable
         HistoryManager.Commit(CommandNames.ChangeEasing);
     }
 
+    internal KeyFrameEasings CreateEasingsOfSelection(Action edited)
+        => new(FindEasingTargets(), EditorContext, () => CanEdit.Value, edited);
+
     // An easing leads to its keyframe, so the first one has no use for it. Selected alone, it stands for the way to the next.
     private IKeyFrame[] FindEasingTargets()
     {
@@ -422,8 +416,7 @@ public sealed partial class GraphEditorViewModel : IDisposable
         {
             item.VerticalRangeChanged -= OnItemVerticalRangeChanged;
             item.SelectionChanged -= OnClipboardSelectionChanged;
-            item.SelectionChanged -= _springSelectionRefresh;
-            item.VerticalRangeChanged -= _springSelectionRefresh;
+            item.SelectionChanged -= _selectionChanged;
             item.Dispose();
         }
 

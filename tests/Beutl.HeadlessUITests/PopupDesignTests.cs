@@ -43,7 +43,6 @@ public sealed class PopupDesignTests
         ("marker", () => new MarkerEditFlyout { MarkerName = "Chorus", Note = "Cut here", CanSend = true }),
         ("scale", () => new KeyFrameValueScaleFlyout("X")),
         ("velocity", () => new KeyFrameVelocityFlyout(new(0, 0.33, 100, 0.33), true, true)),
-        ("spring", () => new KeyFrameSpringFlyout(new(1, 100, 10, 0))),
         ("shortcut", () => new KeyMapFlyout { Title = "Save", Gesture = new KeyGesture(Key.S, KeyModifiers.Control) }),
         ("expression", () => new ExpressionEditorFlyout { ExpressionText = "Sin(Time)" }),
         ("color", () => new SimpleColorPickerFlyout()),
@@ -145,7 +144,6 @@ public sealed class PopupDesignTests
     [TestCase("bpm-estimate")]
     [TestCase("scale")]
     [TestCase("velocity")]
-    [TestCase("spring")]
     public void A_number_that_was_cleared_is_not_confirmed(string name)
     {
         using var scope = new PopupScope(name);

@@ -614,8 +614,20 @@
   <data name="EasingCurve_SecondSelected" xml:space="preserve">
     <value>Está seleccionado el segundo punto de control.</value>
   </data>
-  <data name="Hold" xml:space="preserve">
-    <value>Mantener</value>
+  <data name="Easing_Basic" xml:space="preserve">
+    <value>Básicos</value>
+  </data>
+  <data name="Easing_StrengthFormat" xml:space="preserve">
+    <value>Intensidad {0} de {1}</value>
+  </data>
+  <data name="Easing_More" xml:space="preserve">
+    <value>Más suavizados…</value>
+  </data>
+  <data name="Easing_Several" xml:space="preserve">
+    <value>Varios suavizados</value>
+  </data>
+  <data name="Easing_Menu" xml:space="preserve">
+    <value>Suavizado…</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Aplicar este valor a todos los elementos</value>
@@ -655,24 +667,6 @@
   </data>
   <data name="Movement_Remove" xml:space="preserve">
     <value>Eliminar todo</value>
-  </data>
-  <data name="Movement_Steady" xml:space="preserve">
-    <value>Lineal</value>
-  </data>
-  <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Salida</value>
-  </data>
-  <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Entrada</value>
-  </data>
-  <data name="Movement_Smooth" xml:space="preserve">
-    <value>Entrada-salida</value>
-  </data>
-  <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Retroceso</value>
-  </data>
-  <data name="Movement_Bounce" xml:space="preserve">
-    <value>Rebote</value>
   </data>
   <data name="Loop" xml:space="preserve">
     <value>Bucle</value>
@@ -2916,10 +2910,10 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Suavizado</value>
   </data>
   <data name="GraphEasyEaseIn" xml:space="preserve">
-    <value>Suavizado de entrada</value>
+    <value>Suavizar llegada</value>
   </data>
   <data name="GraphEasyEaseOut" xml:space="preserve">
-    <value>Suavizado de salida</value>
+    <value>Suavizar partida</value>
   </data>
   <data name="GraphValueGraph" xml:space="preserve">
     <value>Gráfico de valores</value>
@@ -2950,12 +2944,6 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   </data>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Velocidad de fotograma clave</value>
-  </data>
-  <data name="GraphSpring" xml:space="preserve">
-    <value>Resorte</value>
-  </data>
-  <data name="GraphSpringMenu" xml:space="preserve">
-    <value>Resorte…</value>
   </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alfa</value>

@@ -736,7 +736,7 @@ public class GraphEditorEditingTests
         HeadlessTestHelpers.Render(3);
         var toolbar = graph.View.FindControl<WrapPanel>("GraphToolbar")!;
         var actions = toolbar.GetVisualDescendants().OfType<Button>().Where(button => button.Tag is string).ToArray();
-        Assert.That(actions.Length, Is.GreaterThanOrEqualTo(10));
+        Assert.That(actions.Length, Is.GreaterThanOrEqualTo(8));
         foreach (var button in actions)
         {
             var bounds = new Rect(button.TranslatePoint(default, graph.Window)!.Value, button.Bounds.Size);

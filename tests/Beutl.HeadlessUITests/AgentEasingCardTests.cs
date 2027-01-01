@@ -163,7 +163,7 @@ public sealed class AgentEasingCardTests
                 Assert.That(Snapshot(cards[2]).Easing, Is.TypeOf<BounceEaseOut>());
                 // Fitted to the narrow dock: nothing spills past the card.
                 Assert.That(cards.SelectMany(card => card.GetVisualDescendants().OfType<Control>()
-                        .Where(control => control is Button or EasingCurveEditor or ComboBox)
+                        .Where(control => control is Button or EasingCurveEditor)
                         .Select(control => control.TranslatePoint(new Point(control.Bounds.Width, 0), card)!.Value.X - card.Bounds.Width)),
                     Has.All.LessThanOrEqualTo(0.5));
             });
@@ -172,12 +172,12 @@ public sealed class AgentEasingCardTests
 
             // Picking a preset replaces the keyframe's easing as one undo step.
             int undoCount = editor.HistoryManager.UndoCount;
-            ComboBox presets = cards[0].GetVisualDescendants().OfType<ComboBox>().Single();
-            presets.SelectedItem = presets.Items.OfType<EasingItem>().Single(item => item.Type == typeof(BackEaseOut));
-            HeadlessTestHelpers.Settle();
+            EasingEditor presets = cards[0].GetVisualDescendants().OfType<EasingEditor>().Single();
+            EasingListHelper.ChooseWay(EasingListHelper.Open(presets), EasingWay.In);
+            EasingListHelper.Close(presets);
             Assert.Multiple(() =>
             {
-                Assert.That(slideIn.Easing.Value, Is.TypeOf<BackEaseOut>());
+                Assert.That(slideIn.Easing.Value, Is.TypeOf<CubicEaseIn>());
                 Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
             });
             Assert.That(editor.HistoryManager.Undo(), Is.True);

@@ -114,7 +114,7 @@ public class GraphEditorContextMenuTests
 
         FAMenuFlyout menu = (FAMenuFlyout)keyFrame.ContextFlyout!;
         var model = (GraphEditorKeyFrameViewModel)keyFrame.DataContext!;
-        Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text),
+        Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Take(3).Select(item => item.Text),
             Is.EqualTo(new[] { Strings.Copy, Strings.Paste, Strings.Delete }));
         FAMenuFlyoutItem delete = menu.Items.OfType<FAMenuFlyoutItem>().Single(item => Equals(item.Text, Strings.Delete));
         Assert.That(delete.Command, Is.SameAs(model.RemoveCommand));

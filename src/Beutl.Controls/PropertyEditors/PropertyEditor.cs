@@ -245,7 +245,7 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     }
 
     // An interrupted gesture clears its state before releasing capture, which can call the pointer handlers again.
-    private void StopValueDrag()
+    internal void StopValueDrag()
     {
         if (_valueDrag is not { } drag)
             return;

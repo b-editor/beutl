@@ -1,9 +1,11 @@
 ﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Xaml.Interactivity;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
+using FluentAvalonia.UI.Controls;
 
 using Path = Avalonia.Controls.Shapes.Path;
 
@@ -26,6 +28,8 @@ public class KeyTimeMoveState
 
 public class KeyTimeBehavior : GraphEditorPathBehavior
 {
+    private FAMenuFlyout? _menu;
+
     public static void SetAttached(Path obj, bool value)
     {
         if (value)
@@ -42,6 +46,9 @@ public class KeyTimeBehavior : GraphEditorPathBehavior
         if (AssociatedObject == null) return;
         AssociatedObject.PointerPressed += OnControlPointPointerPressed;
         AssociatedObject.ContextRequested += OnContextRequested;
+        // The menu comes after this in the template.
+        AssociatedObject.PropertyChanged += OnPropertyChanged;
+        Follow(AssociatedObject.ContextFlyout as FAMenuFlyout);
     }
 
     protected override void OnDetaching()
@@ -51,6 +58,26 @@ public class KeyTimeBehavior : GraphEditorPathBehavior
         if (AssociatedObject == null) return;
         AssociatedObject.PointerPressed -= OnControlPointPointerPressed;
         AssociatedObject.ContextRequested -= OnContextRequested;
+        AssociatedObject.PropertyChanged -= OnPropertyChanged;
+        Follow(null);
+    }
+
+    private void OnPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Control.ContextFlyoutProperty) Follow(e.NewValue as FAMenuFlyout);
+    }
+
+    private void Follow(FAMenuFlyout? menu)
+    {
+        _menu?.Opening -= OnMenuOpening;
+        _menu = menu;
+        _menu?.Opening += OnMenuOpening;
+    }
+
+    private void OnMenuOpening(object? sender, EventArgs e)
+    {
+        if (_menu is not null && AssociatedObject is { } target && TryGetValues(out var view, out _, out _))
+            view.AddEasings(_menu, target);
     }
 
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)

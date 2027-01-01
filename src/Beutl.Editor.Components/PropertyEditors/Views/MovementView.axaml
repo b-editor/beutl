@@ -52,11 +52,7 @@
             <ContentPresenter Content="{Binding $parent[local:MovementView].((vm:MovementViewModel)DataContext).End.Value}" ContentTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Field}" />
         </local:PropertyFieldsPanel>
 
-        <UniformGrid x:Name="kinds"
-                     Columns="3"
-                     ColumnSpacing="8"
-                     IsEnabled="{Binding CanEdit.Value}"
-                     RowSpacing="8" />
+        <Decorator x:Name="easings" IsEnabled="{Binding CanEdit.Value}" />
 
         <Border IsVisible="{Binding OffersLoop.Value}" Theme="{StaticResource PropertyFieldBorder}">
             <Button x:Name="loopButton"
@@ -75,7 +71,7 @@
                                                 Width="20"
                                                 Height="14"
                                                 IsVisible="{Binding !HasOtherExpression.Value}"
-                                                Stroke="{DynamicResource AnimatedBrush}" />
+                                                Stroke="{DynamicResource TextPrimaryBrush}" />
                             <icons:FluentIcon FontSize="16"
                                               Foreground="{DynamicResource SuccessBrush}"
                                               Icon="MathFormula"

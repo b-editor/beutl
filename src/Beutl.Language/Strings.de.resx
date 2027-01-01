@@ -644,8 +644,20 @@
   <data name="EasingCurve_SecondSelected" xml:space="preserve">
     <value>Der zweite Kontrollpunkt ist ausgewählt.</value>
   </data>
-  <data name="Hold" xml:space="preserve">
-    <value>Halten</value>
+  <data name="Easing_Basic" xml:space="preserve">
+    <value>Einfach</value>
+  </data>
+  <data name="Easing_StrengthFormat" xml:space="preserve">
+    <value>Stärke {0} von {1}</value>
+  </data>
+  <data name="Easing_More" xml:space="preserve">
+    <value>Weitere Easings …</value>
+  </data>
+  <data name="Easing_Several" xml:space="preserve">
+    <value>Mehrere Easings</value>
+  </data>
+  <data name="Easing_Menu" xml:space="preserve">
+    <value>Easing …</value>
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Alle Elemente auf diesen Wert setzen</value>
@@ -685,24 +697,6 @@
   </data>
   <data name="Movement_Remove" xml:space="preserve">
     <value>Alle entfernen</value>
-  </data>
-  <data name="Movement_Steady" xml:space="preserve">
-    <value>Linear</value>
-  </data>
-  <data name="Movement_SlowDown" xml:space="preserve">
-    <value>Ease out</value>
-  </data>
-  <data name="Movement_SpeedUp" xml:space="preserve">
-    <value>Ease in</value>
-  </data>
-  <data name="Movement_Smooth" xml:space="preserve">
-    <value>Ease in-out</value>
-  </data>
-  <data name="Movement_Overshoot" xml:space="preserve">
-    <value>Überschwingen</value>
-  </data>
-  <data name="Movement_Bounce" xml:space="preserve">
-    <value>Abprallen</value>
   </data>
   <data name="Loop" xml:space="preserve">
     <value>Schleife</value>
@@ -4246,10 +4240,10 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>Easy Ease</value>
   </data>
   <data name="GraphEasyEaseIn" xml:space="preserve">
-    <value>Ease In</value>
+    <value>Easy Ease In</value>
   </data>
   <data name="GraphEasyEaseOut" xml:space="preserve">
-    <value>Ease Out</value>
+    <value>Easy Ease Out</value>
   </data>
   <data name="GraphValueGraph" xml:space="preserve">
     <value>Wertegraph</value>
@@ -4280,12 +4274,6 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   </data>
   <data name="GraphVelocityTitle" xml:space="preserve">
     <value>Keyframe-Geschwindigkeit</value>
-  </data>
-  <data name="GraphSpring" xml:space="preserve">
-    <value>Feder</value>
-  </data>
-  <data name="GraphSpringMenu" xml:space="preserve">
-    <value>Feder…</value>
   </data>
   <data name="GraphAlpha" xml:space="preserve">
     <value>Alpha</value>

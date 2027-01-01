@@ -714,13 +714,28 @@ public sealed partial class ElementPanelTests
 
         movement.GoToNext();
         Assert.That(movement.Position.Value, Is.EqualTo("2 / 2"));
-        MovementKind smooth = MovementKind.All.Single(kind => kind.Easing is CubicEaseInOut);
-        movement.SetEasing(smooth);
+        var view = new MovementView { DataContext = movement };
+        var window = new Window { Content = view, Width = 400, Height = 600 };
+        window.Show();
+        HeadlessTestHelpers.Render(3);
+        EasingPicker easings = view.GetVisualDescendants().OfType<EasingPicker>().Single();
+        EasingListHelper.ChooseWay(easings, EasingWay.InOut);
         Assert.Multiple(() =>
         {
-            Assert.That(animation.KeyFrames[2].Easing.Value, Is.InstanceOf<CubicEaseInOut>().And.Not.SameAs(smooth.Easing));
+            Assert.That(animation.KeyFrames[2].Easing.Value, Is.InstanceOf<CubicEaseInOut>());
             Assert.That(animation.KeyFrames[1].Easing.Value, Is.Not.InstanceOf<CubicEaseInOut>());
         });
+
+        // The list goes with the part that is shown.
+        movement.GoToPrevious();
+        HeadlessTestHelpers.Render(2);
+        Assert.That(EasingListHelper.Ways(easings).SelectedIndex, Is.Zero);
+        EasingListHelper.ChooseKind(easings, typeof(HoldEasing));
+        Assert.That(animation.KeyFrames[1].Easing.Value, Is.InstanceOf<HoldEasing>());
+        Assert.That(animation.KeyFrames[2].Easing.Value, Is.InstanceOf<CubicEaseInOut>());
+        panel.History.Undo();
+        movement.GoToNext();
+        window.Close();
 
         ((PropertyEditorViewModel<float>)movement.End.Value!).SetValue(90, 120);
         Assert.That(((KeyFrame<float>)animation.KeyFrames[2]).Value.Value, Is.EqualTo(120));
@@ -739,6 +754,82 @@ public sealed partial class ElementPanelTests
         });
         panel.History.Undo();
         Assert.That(shape.Width.GetPropertyAnimation(), Is.SameAs(animation));
+    }
+
+    // The playhead can go on to the next part meanwhile, and an undo takes the drag back.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_drag_of_a_handle_ends_with_the_keyframe_it_began_with(bool isUndone)
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), start: 1);
+        var shape = (RectShape)panel.Object;
+        KeyFrameAnimation<float> animation = Animate(shape.Width, (0, 10), (0.5, 60), (1.5, 90));
+        var first = new SplineEasing(0.2f, 0.3f, 0.7f, 0.9f);
+        var second = new SplineEasing(0.4f, 0.1f, 0.6f, 0.8f);
+        (animation.KeyFrames[1].Easing.Value, animation.KeyFrames[2].Easing.Value) = (first, second);
+        panel.History.Commit("test setup");
+        panel.Clock.Seek(MediaTime.FromSeconds(1.2));
+        int undo = panel.History.UndoCount;
+        using var movement = new MovementViewModel(panel.Editor(shape.Width));
+        var window = new Window { Content = new MovementView { DataContext = movement }, Width = 400, Height = 600 };
+        window.Show();
+        try
+        {
+            HeadlessTestHelpers.Render(3);
+            EasingCurveEditor curve = window.GetVisualDescendants().OfType<EasingCurveEditor>().Single();
+            Avalonia.Rect plot = new Avalonia.Rect(curve.Bounds.Size).Deflate(12);
+            Point press = At(0.2, 0.3);
+            TimelineTestHost.WaitForHitTest(window, curve, press);
+            window.MouseMove(press);
+            window.MouseDown(press, MouseButton.Left);
+            window.MouseMove(At(0.3, 0.5));
+            Assert.That(animation.KeyFrames[1].Easing.Value, Is.Not.SameAs(first));
+
+            if (isUndone) await ((IUndoRedoEditorContext)panel.EditorContext).UndoAsync();
+            else panel.Clock.Seek(MediaTime.FromSeconds(1.8));
+            HeadlessTestHelpers.Settle();
+            window.MouseMove(At(0.5, 0.5));
+            window.MouseUp(At(0.5, 0.5), MouseButton.Left);
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(animation.KeyFrames[2].Easing.Value, Is.SameAs(second));
+                if (isUndone) Assert.That(animation.KeyFrames[1].Easing.Value, Is.SameAs(first));
+                else Assert.That((double)((SplineEasing)animation.KeyFrames[1].Easing.Value).X1, Is.EqualTo(0.3).Within(0.01));
+                Assert.That(panel.History.UndoCount, Is.EqualTo(isUndone ? undo : undo + 1));
+                Assert.That(panel.History.IsEditing, Is.False);
+            });
+
+            Point At(double x, double y)
+                => curve.TranslatePoint(new Point(plot.X + (x * plot.Width), plot.Bottom - (y * plot.Height)), window)!.Value;
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_closed_movement_window_follows_its_keyframe_no_more()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), start: 1);
+        var shape = (RectShape)panel.Object;
+        KeyFrameAnimation<float> animation = Animate(shape.Width, (0, 10), (0.5, 60));
+        var movement = new MovementViewModel(panel.Editor(shape.Width));
+        var view = new MovementView { DataContext = movement };
+        var window = new Window { Content = view, Width = 400, Height = 600 };
+        window.Show();
+        HeadlessTestHelpers.Render(3);
+        EasingPicker easings = view.GetVisualDescendants().OfType<EasingPicker>().Single();
+        animation.KeyFrames[1].Easing.Value = new HoldEasing();
+        Assert.That(easings.Value, Is.InstanceOf<HoldEasing>());
+
+        window.Close();
+        movement.Dispose();
+        animation.KeyFrames[1].Easing.Value = new BounceEaseOut();
+        Assert.That(easings.Value, Is.InstanceOf<HoldEasing>());
     }
 
     // A keyframe does not know what its value is for.
