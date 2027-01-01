@@ -48,7 +48,7 @@ public sealed class GivenCloudFilesTests
                 await HeadlessTestHelpers.WaitUntilAsync(() => row.IsEffectivelyVisible && delete.IsEffectivelyEnabled);
                 page.GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
-                    row.GetVisualDescendants().OfType<TextBlock>().Any(text => text is { Text: "3.5 MB", Bounds.Width: > 0 }), TimeSpan.FromSeconds(10));
+                    row.GetVisualDescendants().OfType<TextBlock>().Any(text => text is { Text: "3.5 MB", Bounds.Width: > 0 }));
                 HeadlessCapture.SaveIfRequested(dialog, "given-cloud-files", "row");
 
                 HeadlessTestHelpers.Click(delete, ticks: 3);
