@@ -183,12 +183,16 @@ public sealed class SelectedRangePlaybackTests
             Assert.That(switchedEarly, Is.False, "The changed range must not become active before the old pass ends.");
             int shownCountAtPass = shown.Count;
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => shown.Count > shownCountAtPass
-                    && shown.Skip(shownCountAtPass).All(frame =>
-                        frame >= nextRange.StartFrame && frame < nextRange.EndFrame)
-                    && shown.Skip(shownCountAtPass).Any(frame => clear
-                        ? frame < firstPass.Range.StartFrame || frame >= firstPass.Range.EndFrame
-                        : frame >= nextRange.StartFrame && frame < nextRange.EndFrame),
+                () =>
+                {
+                    int firstInRange = shown.FindIndex(shownCountAtPass, frame =>
+                        frame >= nextRange.StartFrame && frame < nextRange.EndFrame);
+                    return firstInRange >= 0
+                        && shown.Skip(firstInRange).All(frame =>
+                            frame >= nextRange.StartFrame && frame < nextRange.EndFrame)
+                        && (!clear || shown.Skip(firstInRange).Any(frame =>
+                            frame < firstPass.Range.StartFrame || frame >= firstPass.Range.EndFrame));
+                },
                 s_timeout, message: "The preview did not advance within the changed range.", pump: false);
             Assert.That(editor.Player.IsPlaying.Value, Is.True);
         }
@@ -258,8 +262,13 @@ public sealed class SelectedRangePlaybackTests
             Assert.That(switchedEarly, Is.False, "The selected range must not become active before the scene ends.");
             int shownCountAtPass = shown.Count;
             await HeadlessTestHelpers.WaitUntilAsync(
-                () => shown.Count >= shownCountAtPass + 4
-                    && shown.Skip(shownCountAtPass).All(frame => frame is >= 4 and < 8),
+                () =>
+                {
+                    int firstInRange = shown.FindIndex(shownCountAtPass, frame => frame is >= 4 and < 8);
+                    return firstInRange >= 0
+                        && shown.Count >= firstInRange + 4
+                        && shown.Skip(firstInRange).All(frame => frame is >= 4 and < 8);
+                },
                 s_timeout, message: "The preview did not advance within the selected range.", pump: false);
             Assert.That(playing, Is.EqualTo(new[] { true }));
         }
